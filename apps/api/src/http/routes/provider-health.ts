@@ -8,7 +8,7 @@ import { requireApiPermission } from "@/http/require-api-permission.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
 export function registerProviderHealthRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getProviderHealthRoute, async (c) => {
     const denied = await requireApiPermission(deps, {

@@ -198,7 +198,7 @@ describe("tests.oxlintrc.json legacy timeout allowlist", () => {
   const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
   const config = join(repoRoot, "tools/oxlint/tests.oxlintrc.json");
   const oxlint = join(repoRoot, "node_modules/.bin/oxlint");
-  const allowlisted = "apps/api/src/http/routes/schedule-change-responses.test.ts";
+  const allowlisted = "apps/api/scripts/seed-demo/demo-superuser.integration.test.ts";
   const scratch = mkdtempSync(join(tmpdir(), "futrob-lint-tests-"));
 
   afterAll(() => {

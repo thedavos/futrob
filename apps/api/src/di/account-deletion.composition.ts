@@ -6,6 +6,7 @@ import {
   GetAccountDeletionStatusUseCase,
   RequestAccountDeletionUseCase,
   type AccountDeletionBlockersPort,
+  type ActorIdentityEraserPort,
   type ActorSessionsPort,
 } from "@futrob/identity";
 import {
@@ -22,9 +23,11 @@ import {
   InMemoryAccountDeletionRepository,
   InMemoryCredentialVerifier,
   PostgresAccountDeletionRepository,
-  PostgresActorSessions,
-  PostgresCredentialVerifier,
 } from "@/adapters/identity/account-deletion.repositories.ts";
+import {
+  createUnconfiguredAuthInternalAdapters,
+  type AuthInternalAdapters,
+} from "@/adapters/identity/http-auth-internal.client.ts";
 import {
   closeDeletedActorActivity,
   retireDeletedActorEmail,
@@ -78,18 +81,23 @@ export function createAccountDeletion(input: {
   readonly pool: Pool | undefined;
   readonly clock: ClockPort;
   readonly transaction: TransactionPort;
+  /** Auth-owned internal operations (`apps/auth`); required in Postgres mode. */
+  readonly authInternal?: AuthInternalAdapters;
   readonly graceDays?: number;
 }) {
   const { pool } = input;
+  const authAdapters =
+    input.authInternal ?? (pool ? createUnconfiguredAuthInternalAdapters() : undefined);
   const accounts = pool
     ? new PostgresAccountDeletionRepository(pool)
     : new InMemoryAccountDeletionRepository();
-  const credentials = pool
-    ? new PostgresCredentialVerifier(pool)
-    : new InMemoryCredentialVerifier();
-  const sessions: ActorSessionsPort = pool
-    ? new PostgresActorSessions(pool)
-    : { revokeAll: async () => undefined };
+  const credentials = authAdapters?.credentials ?? new InMemoryCredentialVerifier();
+  const sessions: ActorSessionsPort = authAdapters?.sessions ?? {
+    revokeAll: async () => undefined,
+  };
+  const identityEraser: ActorIdentityEraserPort = authAdapters?.identityEraser ?? {
+    eraseIdentity: async () => undefined,
+  };
   // Without Postgres there are no organizations or rosters that outlive the process.
   const blockers: AccountDeletionBlockersPort = pool
     ? {
@@ -120,6 +128,7 @@ export function createAccountDeletion(input: {
       accounts,
       blockers,
       events,
+      identityEraser,
       transaction: input.transaction,
       clock: input.clock,
     }),

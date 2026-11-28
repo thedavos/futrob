@@ -26,6 +26,7 @@ interface RateLimitLogger {
 
 type RateLimitBindings = Readonly<{
   ENVIRONMENT?: string;
+  BFF_SERVICE_SECRET?: string;
   INTERNAL_JOB_SECRET?: string;
   FUTROB_API_BASE_URL?: string;
 }>;
@@ -129,11 +130,17 @@ function defaultLimiter(
   bindings: RateLimitBindings | undefined,
   requestId: RequestId,
 ): BffRateLimiter {
-  const internalJobSecret = bindings?.INTERNAL_JOB_SECRET ?? process.env.INTERNAL_JOB_SECRET;
-  if (!internalJobSecret) throw new BffRateLimitUnavailableError();
+  // Match `resolveServiceConfig` precedence: BFF_SERVICE_SECRET (bindings → env),
+  // falling back to INTERNAL_JOB_SECRET (bindings → env).
+  const bffSecret =
+    bindings?.BFF_SERVICE_SECRET?.trim() ||
+    process.env.BFF_SERVICE_SECRET?.trim() ||
+    bindings?.INTERNAL_JOB_SECRET?.trim() ||
+    process.env.INTERNAL_JOB_SECRET?.trim();
+  if (!bffSecret) throw new BffRateLimitUnavailableError();
   return productApiRateLimiter(
     createServiceProductApiClient({
-      internalJobSecret,
+      internalJobSecret: bffSecret,
       requestId,
       baseUrl: bindings?.FUTROB_API_BASE_URL,
     }),

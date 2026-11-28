@@ -190,7 +190,6 @@ describe("authenticated official-selection BFF over HTTP", () => {
     if (!address || typeof address === "string") throw new Error("HTTP harness did not bind");
     vi.mocked(getWorkerBindings).mockResolvedValue({
       APP_BASE_URL: "https://web.example",
-      BETTER_AUTH_SECRET: "a-long-auth-secret-for-the-test-harness",
       INTERNAL_JOB_SECRET: "service-secret",
       FUTROB_API_BASE_URL: `http://127.0.0.1:${address.port}/api/v1`,
       FUTROB_AUTH_BASE_URL: `http://127.0.0.1:${address.port}`,

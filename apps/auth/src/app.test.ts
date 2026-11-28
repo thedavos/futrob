@@ -60,4 +60,68 @@ describe("auth app", () => {
     });
     expect(deps.reportDefect).toHaveBeenCalledWith(defect);
   });
+
+  it("protects /internal/actors/* with AUTH_INTERNAL_SECRET and delegates actor ops", async () => {
+    const unconfigured = app();
+    expect(
+      (
+        await unconfigured.app.request("/internal/actors/actor-1/sessions/revoke", {
+          method: "POST",
+        })
+      ).status,
+    ).toBe(503);
+
+    const actors = {
+      verifyPassword: vi.fn(async (_actorId: string, password: string) => password === "valid"),
+      revokeSessions: vi.fn(async () => undefined),
+      eraseIdentity: vi.fn(async () => undefined),
+    };
+    const { app: server } = app({
+      internal: { secret: "internal-auth-secret-of-at-least-32-chars", actors },
+    });
+
+    expect(
+      (
+        await server.request("/internal/actors/actor-1/sessions/revoke", {
+          method: "POST",
+          headers: { authorization: "Bearer wrong" },
+        })
+      ).status,
+    ).toBe(401);
+
+    const headers = {
+      authorization: "Bearer internal-auth-secret-of-at-least-32-chars",
+      "content-type": "application/json",
+    };
+
+    const badBody = await server.request("/internal/actors/actor-1/verify-password", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({}),
+    });
+    expect(badBody.status).toBe(400);
+
+    const verified = await server.request("/internal/actors/actor-1/verify-password", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ password: "valid" }),
+    });
+    expect(verified.status).toBe(200);
+    await expect(verified.json()).resolves.toEqual({ verified: true });
+    expect(actors.verifyPassword).toHaveBeenCalledWith("actor-1", "valid");
+
+    const revoked = await server.request("/internal/actors/actor-1/sessions/revoke", {
+      method: "POST",
+      headers,
+    });
+    expect(revoked.status).toBe(200);
+    expect(actors.revokeSessions).toHaveBeenCalledWith("actor-1");
+
+    const erased = await server.request("/internal/actors/actor-1/erase-identity", {
+      method: "POST",
+      headers,
+    });
+    expect(erased.status).toBe(200);
+    expect(actors.eraseIdentity).toHaveBeenCalledWith("actor-1");
+  });
 });

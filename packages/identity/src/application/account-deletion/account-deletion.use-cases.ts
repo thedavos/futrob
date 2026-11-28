@@ -16,6 +16,7 @@ import {
 import type {
   AccountDeletionBlockersPort,
   AccountDeletionRepository,
+  ActorIdentityEraserPort,
   ActorSessionsPort,
   CredentialVerifierPort,
 } from "../../domain/ports/account-deletion.port.ts";
@@ -152,9 +153,10 @@ export interface ExecuteAccountDeletionResult {
 }
 
 /**
- * Run by the scheduled job. Each due account is anonymized in its own transaction together
- * with every reaction to `identity.actor-deleted`, so a crash leaves it scheduled and the
- * next run finishes it. Running again finds nothing due.
+ * Run by the scheduled job. Each due account first erases its auth-owned identity
+ * (`apps/auth`, idempotent, outside any DB lock), then atomically marks `deleted_at`
+ * and cleans up every product context in one Postgres transaction. If either phase
+ * fails, `deleted_at` stays null and the next run converges cleanly.
  */
 export class ExecuteAccountDeletionUseCase {
   constructor(
@@ -164,6 +166,8 @@ export class ExecuteAccountDeletionUseCase {
       readonly events: EventPublisherPort;
       readonly transaction: TransactionPort;
       readonly clock: ClockPort;
+      /** Erases auth-owned users, sessions and identity mappings through `apps/auth`. */
+      readonly identityEraser: ActorIdentityEraserPort;
       readonly batchSize?: number;
     },
   ) {}
@@ -174,9 +178,7 @@ export class ExecuteAccountDeletionUseCase {
     let deleted = 0;
     let postponed = 0;
     for (const actorId of due) {
-      const outcome = await this.deps.transaction.runInTransaction(() =>
-        this.deleteOne(actorId, now),
-      );
+      const outcome = await this.deleteOne(actorId, now);
       if (outcome === "deleted") deleted += 1;
       if (outcome === "postponed") postponed += 1;
     }
@@ -187,17 +189,27 @@ export class ExecuteAccountDeletionUseCase {
     actorId: ActorId,
     now: Date,
   ): Promise<"deleted" | "postponed" | "skipped"> {
-    const state = await this.deps.accounts.findState(actorId);
-    if (state.kind !== "scheduled" || state.scheduledFor > now) return "skipped";
+    // Check eligibility and erase auth identity BEFORE opening the DB transaction so
+    // product row locks are never held across network I/O to `apps/auth`.
+    const preState = await this.deps.accounts.findState(actorId);
+    if (preState.kind !== "scheduled" || preState.scheduledFor > now) return "skipped";
     if ((await this.deps.blockers.listBlockers(actorId)).length > 0) return "postponed";
 
-    if (!(await this.deps.accounts.anonymize({ actorId, deletedAt: now }))) return "skipped";
-    const event: ActorDeletedEvent = {
-      eventName: ACTOR_DELETED_EVENT,
-      occurredAt: now.toISOString(),
-      payload: { actorId },
-    };
-    await this.deps.events.publish(event);
-    return "deleted";
+    await this.deps.identityEraser.eraseIdentity(actorId);
+
+    return this.deps.transaction.runInTransaction(async () => {
+      const state = await this.deps.accounts.findState(actorId);
+      if (state.kind !== "scheduled" || state.scheduledFor > now) return "skipped";
+      if ((await this.deps.blockers.listBlockers(actorId)).length > 0) return "postponed";
+
+      if (!(await this.deps.accounts.anonymize({ actorId, deletedAt: now }))) return "skipped";
+      const event: ActorDeletedEvent = {
+        eventName: ACTOR_DELETED_EVENT,
+        occurredAt: now.toISOString(),
+        payload: { actorId },
+      };
+      await this.deps.events.publish(event);
+      return "deleted";
+    });
   }
 }

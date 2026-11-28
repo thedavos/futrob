@@ -6,6 +6,7 @@ import {
   buildAuthProxyTarget,
   buildAuthSessionHeaders,
   createHttpAuthService,
+  fetchAuthSession,
   fetchAuthSessionActorId,
   forwardAuthRequest,
   isAuthApiPath,
@@ -335,5 +336,67 @@ describe("fetchAuthSessionActorId", () => {
         fetch: async () => new Response("nope", { status: 500 }),
       }),
     ).rejects.toBeInstanceOf(AuthServiceUnavailableError);
+  });
+});
+
+describe("fetchAuthSession", () => {
+  it("returns actorId and trimmed userName from a single get-session call", async () => {
+    const fetchMock = vi.fn<AuthServiceBinding["fetch"]>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            user: { id: "user-1", name: "  Alex Rivera  " },
+            session: { id: "sess-1" },
+            actorId: "actor-1",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+
+    const session = await fetchAuthSession(
+      new Request("http://localhost:3000/api/v1/organizations/org-1/roster-invitations", {
+        headers: { cookie: "better-auth.session_token=abc" },
+      }),
+      { fetch: fetchMock },
+    );
+
+    expect(session).toEqual({ actorId: "actor-1", userName: "Alex Rivera" });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("normalizes blank or absent user names to null", async () => {
+    const session = await fetchAuthSession(new Request("http://localhost:3000/api/v1/players/me"), {
+      fetch: async () =>
+        new Response(JSON.stringify({ user: { id: "user-1", name: "   " }, actorId: "actor-1" }), {
+          status: 200,
+        }),
+    });
+    expect(session).toEqual({ actorId: "actor-1", userName: null });
+  });
+
+  it("memoizes get-session per Request and evicts failed lookups", async () => {
+    const fetchMock = vi
+      .fn<AuthServiceBinding["fetch"]>()
+      .mockResolvedValueOnce(new Response("boom", { status: 500 }))
+      .mockResolvedValue(
+        new Response(JSON.stringify({ user: { id: "user-1", name: "Alex" }, actorId: "actor-1" }), {
+          status: 200,
+        }),
+      );
+    const authService: AuthServiceBinding = { fetch: fetchMock };
+    const request = new Request("http://localhost:3000/api/v1/players/me", {
+      headers: { cookie: "better-auth.session_token=abc" },
+    });
+
+    await expect(fetchAuthSession(request, authService)).rejects.toBeInstanceOf(
+      AuthServiceUnavailableError,
+    );
+    const [first, second] = await Promise.all([
+      fetchAuthSession(request, authService),
+      fetchAuthSession(request, authService),
+    ]);
+    expect(first).toEqual({ actorId: "actor-1", userName: "Alex" });
+    expect(second).toEqual(first);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

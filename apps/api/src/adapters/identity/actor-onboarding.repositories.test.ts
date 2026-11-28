@@ -82,107 +82,103 @@ const cases: Array<[string, () => Promise<RepositoryCase> | RepositoryCase]> = [
 ];
 if (databaseUrl) cases.push(["Postgres", postgresCase]);
 
-describe.each(cases)(
-  "actor onboarding %s repository",
-  { timeout: TEST_TIMEOUT_MS },
-  (_name, createCase) => {
-    it("saves, retrieves and completes progress while clearing the current step", async () => {
-      const { repository } = await createCase();
-      const actorId = asActorId("actor-resume");
+describe.each(cases)("actor onboarding %s repository", (_name, createCase) => {
+  it("saves, retrieves and completes progress while clearing the current step", async () => {
+    const { repository } = await createCase();
+    const actorId = asActorId("actor-resume");
 
-      await repository.saveProgress({
+    await repository.saveProgress({
+      actorId,
+      path: "player",
+      currentStep: "game-account",
+      version: 3,
+      updatedAt: new Date("2026-07-30T10:00:00.000Z"),
+    });
+
+    await expect(repository.findByActor(actorId)).resolves.toMatchObject({
+      completed: false,
+      path: "player",
+      currentStep: "game-account",
+    });
+
+    await repository.saveCompleted({
+      actorId,
+      completedAt: new Date("2026-07-30T11:00:00.000Z"),
+      version: 1,
+      path: "player",
+    });
+
+    await expect(repository.findByActor(actorId)).resolves.toEqual({
+      actorId,
+      completed: true,
+      completedAt: new Date("2026-07-30T11:00:00.000Z"),
+      version: 1,
+      path: "player",
+      currentStep: null,
+    });
+  });
+
+  it("records one history entry per real transition, none for repeats or after completion", async () => {
+    const { repository, history } = await createCase();
+    const actorId = asActorId("actor-funnel");
+    const progress = (
+      path: "player" | null,
+      currentStep: "intention" | "game-account" | "club" | "review",
+      at: string,
+    ) =>
+      repository.saveProgress({
         actorId,
-        path: "player",
-        currentStep: "game-account",
+        path,
+        currentStep,
         version: 3,
-        updatedAt: new Date("2026-07-30T10:00:00.000Z"),
+        updatedAt: new Date(at),
       });
 
-      await expect(repository.findByActor(actorId)).resolves.toMatchObject({
-        completed: false,
-        path: "player",
-        currentStep: "game-account",
-      });
-
+    await progress(null, "intention", "2026-11-02T10:00:00.000Z");
+    await progress("player", "game-account", "2026-11-02T10:01:00.000Z");
+    await progress("player", "game-account", "2026-11-02T10:01:30.000Z");
+    await progress("player", "club", "2026-11-02T10:02:00.000Z");
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       await repository.saveCompleted({
         actorId,
-        completedAt: new Date("2026-07-30T11:00:00.000Z"),
-        version: 1,
         path: "player",
+        version: 3,
+        completedAt: new Date("2026-11-02T10:03:00.000Z"),
       });
+    }
+    await progress("player", "review", "2026-11-02T10:04:00.000Z");
 
-      await expect(repository.findByActor(actorId)).resolves.toEqual({
+    await expect(history()).resolves.toEqual([
+      ["step-entered", null, "intention", 3, "2026-11-02T10:00:00.000Z"],
+      ["step-entered", "player", "game-account", 3, "2026-11-02T10:01:00.000Z"],
+      ["step-entered", "player", "club", 3, "2026-11-02T10:02:00.000Z"],
+      ["completed", "player", null, 3, "2026-11-02T10:03:00.000Z"],
+    ]);
+  });
+
+  it("never lets a pathless entry write replace a chosen path", async () => {
+    const { repository, history } = await createCase();
+    const actorId = asActorId("actor-resume");
+    const save = (path: "player" | null, currentStep: "intention" | "game-account", at: string) =>
+      repository.saveProgress({
         actorId,
-        completed: true,
-        completedAt: new Date("2026-07-30T11:00:00.000Z"),
-        version: 1,
-        path: "player",
-        currentStep: null,
+        path,
+        currentStep,
+        version: 3,
+        updatedAt: new Date(at),
       });
+
+    await save(null, "intention", "2026-11-02T10:00:00.000Z");
+    await save("player", "game-account", "2026-11-02T10:01:00.000Z");
+    await save(null, "intention", "2026-11-02T10:02:00.000Z");
+
+    await expect(repository.findByActor(actorId)).resolves.toMatchObject({
+      path: "player",
+      currentStep: "game-account",
     });
-
-    it("records one history entry per real transition, none for repeats or after completion", async () => {
-      const { repository, history } = await createCase();
-      const actorId = asActorId("actor-funnel");
-      const progress = (
-        path: "player" | null,
-        currentStep: "intention" | "game-account" | "club" | "review",
-        at: string,
-      ) =>
-        repository.saveProgress({
-          actorId,
-          path,
-          currentStep,
-          version: 3,
-          updatedAt: new Date(at),
-        });
-
-      await progress(null, "intention", "2026-11-02T10:00:00.000Z");
-      await progress("player", "game-account", "2026-11-02T10:01:00.000Z");
-      await progress("player", "game-account", "2026-11-02T10:01:30.000Z");
-      await progress("player", "club", "2026-11-02T10:02:00.000Z");
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        await repository.saveCompleted({
-          actorId,
-          path: "player",
-          version: 3,
-          completedAt: new Date("2026-11-02T10:03:00.000Z"),
-        });
-      }
-      await progress("player", "review", "2026-11-02T10:04:00.000Z");
-
-      await expect(history()).resolves.toEqual([
-        ["step-entered", null, "intention", 3, "2026-11-02T10:00:00.000Z"],
-        ["step-entered", "player", "game-account", 3, "2026-11-02T10:01:00.000Z"],
-        ["step-entered", "player", "club", 3, "2026-11-02T10:02:00.000Z"],
-        ["completed", "player", null, 3, "2026-11-02T10:03:00.000Z"],
-      ]);
-    });
-
-    it("never lets a pathless entry write replace a chosen path", async () => {
-      const { repository, history } = await createCase();
-      const actorId = asActorId("actor-resume");
-      const save = (path: "player" | null, currentStep: "intention" | "game-account", at: string) =>
-        repository.saveProgress({
-          actorId,
-          path,
-          currentStep,
-          version: 3,
-          updatedAt: new Date(at),
-        });
-
-      await save(null, "intention", "2026-11-02T10:00:00.000Z");
-      await save("player", "game-account", "2026-11-02T10:01:00.000Z");
-      await save(null, "intention", "2026-11-02T10:02:00.000Z");
-
-      await expect(repository.findByActor(actorId)).resolves.toMatchObject({
-        path: "player",
-        currentStep: "game-account",
-      });
-      await expect(history()).resolves.toEqual([
-        ["step-entered", null, "intention", 3, "2026-11-02T10:00:00.000Z"],
-        ["step-entered", "player", "game-account", 3, "2026-11-02T10:01:00.000Z"],
-      ]);
-    });
-  },
-);
+    await expect(history()).resolves.toEqual([
+      ["step-entered", null, "intention", 3, "2026-11-02T10:00:00.000Z"],
+      ["step-entered", "player", "game-account", 3, "2026-11-02T10:01:00.000Z"],
+    ]);
+  });
+});

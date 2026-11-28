@@ -52,7 +52,7 @@ describe.skipIf(!databaseUrl)("competition discovery Postgres", () => {
              ('e-2', 'org-1', 'c-3', 't-2', 'pending', NOW()),
              ('foreign', 'org-2', 'c-3', 'foreign', 'approved', NOW());
     `);
-  }, MIGRATION_HOOK_TIMEOUT_MS);
+  });
 
   afterAll(async () => {
     await pool.end();

@@ -29,7 +29,7 @@ import { jsonResponse } from "@/utils/http-response.ts";
 
 export function registerOnboardingRoutes(app: Hono, deps: AppDeps): void {
   const { competitions, identity, onboardingCompletion, organizations } = deps.modules;
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getOnboardingStatusRoute, async (c) => {
     const status = await identity.getOnboardingStatus.execute({ actorId: c.get("actorId") });

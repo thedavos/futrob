@@ -28,6 +28,14 @@ export interface ActorSessionsPort {
   revokeAll(actorId: ActorId): Promise<void>;
 }
 
+/**
+ * Erases provider credentials, sessions and identity subject mappings owned by `apps/auth`.
+ * Must be idempotent so retries after a partial failure converge safely.
+ */
+export interface ActorIdentityEraserPort {
+  eraseIdentity(actorId: ActorId): Promise<void>;
+}
+
 export interface CredentialVerifierPort {
   verifyPassword(input: { readonly actorId: ActorId; readonly password: string }): Promise<boolean>;
 }

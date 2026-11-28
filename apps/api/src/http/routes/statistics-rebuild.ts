@@ -10,7 +10,7 @@ import { failureToHttp, isHttpMappableFailure } from "@/http/errors.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
 export function registerStatisticsRebuildRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
   secured.openapi(rebuildCompetitionStatisticsRoute, async (c) => {
     const denied = await requireApiPermission(deps, {
       actorId: c.get("actorId"),

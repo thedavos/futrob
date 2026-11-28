@@ -54,7 +54,7 @@ function observable(request: ScheduleChangeRequest) {
   };
 }
 
-suite("durable aggregate read coherence", { timeout: 60_000 }, () => {
+suite("durable aggregate read coherence", () => {
   it.each([
     "findById",
     "findByIdempotencyKey",

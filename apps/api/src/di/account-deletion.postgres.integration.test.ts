@@ -1,6 +1,6 @@
 import type { EmailMessage } from "@futrob/notifications";
 import { asActorId, ok } from "@futrob/shared-kernel";
-import { hashPassword } from "better-auth/crypto";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createModules } from "@/di/create-modules.ts";
 import {
@@ -58,6 +58,42 @@ suite("account deletion on Postgres", () => {
           },
         },
         webBaseUrl: "https://futrob.test",
+      },
+      // Test seam simulating `apps/auth`'s `/internal/actors/*` endpoints against the same schema.
+      authInternal: {
+        credentials: {
+          verifyPassword: async ({ actorId, password }) => {
+            const rows = await isolated.pool.query<{ password: string }>(
+              `SELECT account.password FROM auth_accounts account
+               WHERE account.provider_id = 'credential' AND account.password IS NOT NULL
+                 AND account.user_id IN (SELECT subject FROM identity_subjects WHERE actor_id = $1)`,
+              [actorId],
+            );
+            for (const row of rows.rows) {
+              if (await verifyPassword({ hash: row.password, password })) return true;
+            }
+            return false;
+          },
+        },
+        sessions: {
+          revokeAll: async (actorId) => {
+            await isolated.pool.query(
+              `DELETE FROM auth_sessions WHERE user_id IN (SELECT subject FROM identity_subjects WHERE actor_id = $1)`,
+              [actorId],
+            );
+          },
+        },
+        identityEraser: {
+          eraseIdentity: async (actorId) => {
+            await isolated.pool.query(
+              `DELETE FROM auth_users WHERE id IN (SELECT subject FROM identity_subjects WHERE actor_id = $1)`,
+              [actorId],
+            );
+            await isolated.pool.query(`DELETE FROM identity_subjects WHERE actor_id = $1`, [
+              actorId,
+            ]);
+          },
+        },
       },
     });
     await seedActors(isolated.pool, alex, "actor-bea");

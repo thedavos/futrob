@@ -26,7 +26,6 @@ import { createModules, type AppModules } from "./create-modules.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
-const TEST_TIMEOUT_MS = 180_000;
 
 const KICKOFF = new Date("2026-10-10T20:00:00.000Z");
 const ORG = asOrganizationId("org-sync-association");
@@ -52,267 +51,100 @@ suite("provider sync candidate association on Postgres", () => {
   beforeEach(async () => {
     isolated = await createIsolatedSchema(databaseUrl ?? "", "provider_sync_association");
     await migrateIsolatedSchema(isolated.pool);
-  }, TEST_TIMEOUT_MS);
+  });
 
   afterEach(async () => {
     vi.restoreAllMocks();
     await isolated?.drop();
-  }, TEST_TIMEOUT_MS);
+  });
 
-  it(
-    "recovers a crash after ingestion and converges tenant-scoped candidates without officializing",
-    async () => {
-      let providerCalls = 0;
-      const fetcher: typeof fetch = async () => {
-        providerCalls += 1;
-        return Response.json(providerPayload());
-      };
-      const modules = createModules({
-        fetcher,
-        eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
-        pool: isolated.pool,
-      });
-      await seedActors(isolated.pool, CAPTAIN, CREATOR);
-      await seedScenario(modules);
-      await seedUntouchedCandidate(modules, ORG, UNAFFECTED, "prior-unaffected");
-      await seedUntouchedCandidate(modules, FOREIGN_ORG, FOREIGN_ENCOUNTER, "prior-foreign");
-      for (const encounterId of [OTHER_TEAMS, OTHER_EDITION, OTHER_PLATFORM]) {
-        await seedUntouchedCandidate(modules, ORG, encounterId, `prior-${encounterId}`);
-      }
-      const untouchedBefore = await untouchedContent();
+  it("recovers a crash after ingestion and converges tenant-scoped candidates without officializing", async () => {
+    let providerCalls = 0;
+    const fetcher: typeof fetch = async () => {
+      providerCalls += 1;
+      return Response.json(providerPayload());
+    };
+    const modules = createModules({
+      fetcher,
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: isolated.pool,
+    });
+    await seedActors(isolated.pool, CAPTAIN, CREATOR);
+    await seedScenario(modules);
+    await seedUntouchedCandidate(modules, ORG, UNAFFECTED, "prior-unaffected");
+    await seedUntouchedCandidate(modules, FOREIGN_ORG, FOREIGN_ENCOUNTER, "prior-foreign");
+    for (const encounterId of [OTHER_TEAMS, OTHER_EDITION, OTHER_PLATFORM]) {
+      await seedUntouchedCandidate(modules, ORG, encounterId, `prior-${encounterId}`);
+    }
+    const untouchedBefore = await untouchedContent();
 
-      const queued = queuedJob(
-        await modules.gameData.enqueueProviderSyncJob.execute({
-          organizationId: ORG,
-          providerKey: "ea-clubs",
-          requestId: "request-sync-association",
-          sync: {
-            externalClubId: "club-home",
-            platform: "common-gen5",
-            gameEdition: "fc26",
-            matchType: "friendlyMatch",
-            maxResultCount: 10,
-          },
-        }),
-      );
-      vi.spyOn(modules.results.associateEncounterCandidates, "execute").mockRejectedValueOnce(
-        new Error("simulated process crash after provider persistence"),
-      );
+    const queued = queuedJob(
+      await modules.gameData.enqueueProviderSyncJob.execute({
+        organizationId: ORG,
+        providerKey: "ea-clubs",
+        requestId: "request-sync-association",
+        sync: {
+          externalClubId: "club-home",
+          platform: "common-gen5",
+          gameEdition: "fc26",
+          matchType: "friendlyMatch",
+          maxResultCount: 10,
+        },
+      }),
+    );
+    vi.spyOn(modules.results.associateEncounterCandidates, "execute").mockRejectedValueOnce(
+      new Error("simulated process crash after provider persistence"),
+    );
 
-      await expect(modules.gameData.executeProviderSyncJob.execute(queued.id)).rejects.toThrow(
-        "simulated process crash after provider persistence",
-      );
+    await expect(modules.gameData.executeProviderSyncJob.execute(queued.id)).rejects.toThrow(
+      "simulated process crash after provider persistence",
+    );
 
-      await expect(persistedJobStatus(queued.id)).resolves.toBe("running");
-      await expect(persistedExternalMatchIds()).resolves.toEqual(["m-1", "m-2"]);
-      const matchIdentities = await isolated.pool.query(
-        "SELECT id, external_match_id, home_goals, away_goals FROM provider_matches ORDER BY external_match_id",
-      );
-      expect(matchIdentities.rows).toEqual([
-        { id: "ea-clubs:m-1", external_match_id: "m-1", home_goals: 2, away_goals: 1 },
-        { id: "ea-clubs:m-2", external_match_id: "m-2", home_goals: 2, away_goals: 1 },
-      ]);
-      await expect(countRows("raw_provider_observations")).resolves.toBe(2);
-      const checkpoint = await isolated.pool.query(
-        "SELECT ingested_matches_json FROM provider_sync_jobs WHERE id = $1",
-        [queued.id],
-      );
-      expect(checkpoint.rows[0].ingested_matches_json).toEqual([
-        target("m-1", "2026-10-10T21:00:00.000Z"),
-        target("m-2", "2026-10-11T03:00:00.000Z"),
-      ]);
-      await expect(candidateRefs(ORG, ENCOUNTER)).resolves.toEqual([]);
-      await expect(candidateRefs(ORG, UNAFFECTED)).resolves.toEqual(["prior-unaffected"]);
-      await expect(candidateRefs(FOREIGN_ORG, FOREIGN_ENCOUNTER)).resolves.toEqual([
-        "prior-foreign",
-      ]);
+    await expect(persistedJobStatus(queued.id)).resolves.toBe("running");
+    await expect(persistedExternalMatchIds()).resolves.toEqual(["m-1", "m-2"]);
+    const matchIdentities = await isolated.pool.query(
+      "SELECT id, external_match_id, home_goals, away_goals FROM provider_matches ORDER BY external_match_id",
+    );
+    expect(matchIdentities.rows).toEqual([
+      { id: "ea-clubs:m-1", external_match_id: "m-1", home_goals: 2, away_goals: 1 },
+      { id: "ea-clubs:m-2", external_match_id: "m-2", home_goals: 2, away_goals: 1 },
+    ]);
+    await expect(countRows("raw_provider_observations")).resolves.toBe(2);
+    const checkpoint = await isolated.pool.query(
+      "SELECT ingested_matches_json FROM provider_sync_jobs WHERE id = $1",
+      [queued.id],
+    );
+    expect(checkpoint.rows[0].ingested_matches_json).toEqual([
+      target("m-1", "2026-10-10T21:00:00.000Z"),
+      target("m-2", "2026-10-11T03:00:00.000Z"),
+    ]);
+    await expect(candidateRefs(ORG, ENCOUNTER)).resolves.toEqual([]);
+    await expect(candidateRefs(ORG, UNAFFECTED)).resolves.toEqual(["prior-unaffected"]);
+    await expect(candidateRefs(FOREIGN_ORG, FOREIGN_ENCOUNTER)).resolves.toEqual(["prior-foreign"]);
 
-      await isolated.pool.query(
-        `UPDATE provider_sync_jobs
+    await isolated.pool.query(
+      `UPDATE provider_sync_jobs
          SET lease_expires_at = NOW() - INTERVAL '1 second'
          WHERE id = $1`,
-        [queued.id],
-      );
-      const restartPool = new Pool({
-        connectionString: databaseUrl,
-        options: `-c search_path=${isolated.schema}`,
-      });
-      const restarted = createModules({
-        // Recent matches can disappear from EA between ingestion and recovery.
-        fetcher: async () => {
-          providerCalls += 1;
-          return Response.json([]);
-        },
-        eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
-        pool: restartPool,
-      });
-      try {
-        const recovered = await restarted.gameData.executeProviderSyncJob.execute(queued.id);
+      [queued.id],
+    );
+    const restartPool = new Pool({
+      connectionString: databaseUrl,
+      options: `-c search_path=${isolated.schema}`,
+    });
+    const restarted = createModules({
+      // Recent matches can disappear from EA between ingestion and recovery.
+      fetcher: async () => {
+        providerCalls += 1;
+        return Response.json([]);
+      },
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: restartPool,
+    });
+    try {
+      const recovered = await restarted.gameData.executeProviderSyncJob.execute(queued.id);
 
-        expect(recovered).toMatchObject({ status: "succeeded", attempt: 2 });
-        expect(await candidateRows(ORG, ENCOUNTER)).toEqual([
-          {
-            id: `${ORG}:${ENCOUNTER}:ea-clubs:m-1`,
-            external_match_id: "m-1",
-            eligible: true,
-          },
-        ]);
-        expect(await candidateRefs(ORG, UNAFFECTED)).toEqual(["prior-unaffected"]);
-        expect(await candidateRefs(FOREIGN_ORG, FOREIGN_ENCOUNTER)).toEqual(["prior-foreign"]);
-
-        const beforeReplay = await candidateRows(ORG, ENCOUNTER);
-        const replay = await restarted.gameData.executeProviderSyncJob.execute(queued.id);
-        expect(replay).toMatchObject({ status: "succeeded", attempt: 2 });
-        expect(await candidateRows(ORG, ENCOUNTER)).toEqual(beforeReplay);
-        expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
-        expect(await countRows("raw_provider_observations")).toBe(2);
-        expect(
-          (
-            await isolated.pool.query(
-              "SELECT id, external_match_id, home_goals, away_goals FROM provider_matches ORDER BY external_match_id",
-            )
-          ).rows,
-        ).toEqual(matchIdentities.rows);
-        expect(providerCalls).toBe(1);
-        expect(await untouchedContent()).toEqual(untouchedBefore);
-
-        // Compare with the normal path starting without any target associations.
-        await isolated.pool.query(
-          "DELETE FROM encounter_candidates WHERE organization_id = $1 AND encounter_id = $2",
-          [ORG, ENCOUNTER],
-        );
-        await isolated.pool.query(
-          "DELETE FROM encounter_candidate_sets WHERE organization_id = $1 AND encounter_id = $2",
-          [ORG, ENCOUNTER],
-        );
-        const fresh = queuedJob(
-          await modules.gameData.enqueueProviderSyncJob.execute({
-            organizationId: ORG,
-            providerKey: "ea-clubs",
-            requestId: "request-fresh-sync",
-            sync: queued.sync,
-          }),
-        );
-        expect(await modules.gameData.executeProviderSyncJob.execute(fresh.id)).toMatchObject({
-          status: "succeeded",
-          attempt: 1,
-        });
-        expect(await candidateRows(ORG, ENCOUNTER)).toEqual(beforeReplay);
-        expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
-        expect(await countRows("raw_provider_observations")).toBe(2);
-        expect(providerCalls).toBe(2);
-        expect(await untouchedContent()).toEqual(untouchedBefore);
-        const another = await enqueue(modules);
-        expect(await modules.gameData.executeProviderSyncJob.execute(another.id)).toMatchObject({
-          status: "succeeded",
-          attempt: 1,
-        });
-        expect(await candidateRows(ORG, ENCOUNTER)).toEqual(beforeReplay);
-        expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
-        expect(await countRows("raw_provider_observations")).toBe(2);
-
-        const listed = await restarted.results.listEncounterCandidates.execute({
-          actorId: CAPTAIN,
-          organizationId: ORG,
-          encounterId: ENCOUNTER,
-        });
-        expect(
-          listed.isOk() && listed.value.status === "ready"
-            ? listed.value.candidates.map((candidate) => candidate.reference.externalId)
-            : null,
-        ).toEqual(["m-1"]);
-        const foreign = await restarted.results.listEncounterCandidates.execute({
-          actorId: CAPTAIN,
-          organizationId: ORG,
-          encounterId: FOREIGN_ENCOUNTER,
-        });
-        expect(foreign.isErr() && foreign.error.code).toBe("results.encounter_not_found");
-
-        const outsideWindow = await restarted.officialSelection.propose.execute({
-          actorId: CAPTAIN,
-          organizationId: ORG,
-          encounterId: ENCOUNTER,
-          actingTeamId: HOME,
-          selections: [slot("m-2")],
-          expectedVersion: 0,
-          commandKey: "outside-window",
-        });
-        expect(outsideWindow.isErr() && outsideWindow.error.code).toBe(
-          "results.candidate_not_associated",
-        );
-
-        const eligible = await restarted.officialSelection.propose.execute({
-          actorId: CAPTAIN,
-          organizationId: ORG,
-          encounterId: ENCOUNTER,
-          actingTeamId: HOME,
-          selections: [slot("m-1")],
-          expectedVersion: 0,
-          commandKey: "eligible-match",
-        });
-        expect(eligible.isOk() && eligible.value.selection.status).toBe(
-          "awaiting_opponent_confirmation",
-        );
-        await expect(countRows("official_results")).resolves.toBe(0);
-        await expect(countRows("team_match_contributions")).resolves.toBe(0);
-        await expect(countRows("player_match_contributions")).resolves.toBe(0);
-      } finally {
-        await restartPool.end();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "persists a Results failure code and retries only the pending association",
-    async () => {
-      const modules = createModules({
-        fetcher: async () => Response.json(providerPayload()),
-        eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
-        pool: isolated.pool,
-      });
-      await seedActors(isolated.pool, CAPTAIN, CREATOR);
-      await seedScenario(modules);
-      const queued = await enqueue(modules);
-      vi.spyOn(modules.results.associations, "replaceForEncounter").mockRejectedValueOnce(
-        new Error("candidate storage temporarily unavailable"),
-      );
-
-      expect(await modules.gameData.executeProviderSyncJob.execute(queued.id)).toMatchObject({
-        status: "retry_scheduled",
-        lastErrorCode: "results.candidate_data_unavailable",
-      });
-      const pending = await isolated.pool.query(
-        "SELECT status, last_error_code, ingested_matches_json FROM provider_sync_jobs WHERE id = $1",
-        [queued.id],
-      );
-      expect(pending.rows).toEqual([
-        {
-          status: "retry_scheduled",
-          last_error_code: "results.candidate_data_unavailable",
-          ingested_matches_json: [
-            target("m-1", "2026-10-10T21:00:00.000Z"),
-            target("m-2", "2026-10-11T03:00:00.000Z"),
-          ],
-        },
-      ]);
-      expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
-      expect(await candidateRows(ORG, ENCOUNTER)).toEqual([]);
-      await isolated.pool.query(
-        "UPDATE provider_sync_jobs SET available_at = NOW() WHERE id = $1",
-        [queued.id],
-      );
-      const restarted = createModules({
-        fetcher: async () => {
-          throw new Error("EA must not be needed for association recovery");
-        },
-        eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
-        pool: isolated.pool,
-      });
-      expect(await restarted.gameData.executeProviderSyncJob.execute(queued.id)).toMatchObject({
-        status: "succeeded",
-        attempt: 2,
-      });
+      expect(recovered).toMatchObject({ status: "succeeded", attempt: 2 });
       expect(await candidateRows(ORG, ENCOUNTER)).toEqual([
         {
           id: `${ORG}:${ENCOUNTER}:ea-clubs:m-1`,
@@ -320,49 +152,201 @@ suite("provider sync candidate association on Postgres", () => {
           eligible: true,
         },
       ]);
-      expect(await countRows("official_results")).toBe(0);
-      expect(await countRows("team_match_contributions")).toBe(0);
-      expect(await countRows("player_match_contributions")).toBe(0);
-    },
-    TEST_TIMEOUT_MS,
-  );
+      expect(await candidateRefs(ORG, UNAFFECTED)).toEqual(["prior-unaffected"]);
+      expect(await candidateRefs(FOREIGN_ORG, FOREIGN_ENCOUNTER)).toEqual(["prior-foreign"]);
 
-  it(
-    "rolls back matches and raw observations when the checkpoint cannot commit",
-    async () => {
-      const modules = createModules({
-        fetcher: async () => Response.json(providerPayload()),
-        eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
-        pool: isolated.pool,
-      });
-      await seedActors(isolated.pool, CAPTAIN, CREATOR);
-      await seedScenario(modules);
-      const queued = await enqueue(modules);
-      vi.spyOn(modules.gameData.jobs, "recordIngestion").mockResolvedValueOnce(false);
-      await expect(modules.gameData.executeProviderSyncJob.execute(queued.id)).rejects.toThrow(
-        "Provider sync ingestion lease lost",
-      );
-      expect(await persistedExternalMatchIds()).toEqual([]);
-      expect(await countRows("raw_provider_observations")).toBe(0);
-      expect(await candidateRows(ORG, ENCOUNTER)).toEqual([]);
-      const pending = await isolated.pool.query(
-        "SELECT status, ingested_matches_json FROM provider_sync_jobs WHERE id = $1",
-        [queued.id],
-      );
-      expect(pending.rows).toEqual([{ status: "running", ingested_matches_json: null }]);
-      await isolated.pool.query(
-        "UPDATE provider_sync_jobs SET lease_expires_at = NOW() WHERE id = $1",
-        [queued.id],
-      );
-      expect(await modules.gameData.executeProviderSyncJob.execute(queued.id)).toMatchObject({
-        status: "succeeded",
-        attempt: 2,
-      });
+      const beforeReplay = await candidateRows(ORG, ENCOUNTER);
+      const replay = await restarted.gameData.executeProviderSyncJob.execute(queued.id);
+      expect(replay).toMatchObject({ status: "succeeded", attempt: 2 });
+      expect(await candidateRows(ORG, ENCOUNTER)).toEqual(beforeReplay);
       expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
-      expect(await candidateRefs(ORG, ENCOUNTER)).toEqual(["m-1"]);
-    },
-    TEST_TIMEOUT_MS,
-  );
+      expect(await countRows("raw_provider_observations")).toBe(2);
+      expect(
+        (
+          await isolated.pool.query(
+            "SELECT id, external_match_id, home_goals, away_goals FROM provider_matches ORDER BY external_match_id",
+          )
+        ).rows,
+      ).toEqual(matchIdentities.rows);
+      expect(providerCalls).toBe(1);
+      expect(await untouchedContent()).toEqual(untouchedBefore);
+
+      // Compare with the normal path starting without any target associations.
+      await isolated.pool.query(
+        "DELETE FROM encounter_candidates WHERE organization_id = $1 AND encounter_id = $2",
+        [ORG, ENCOUNTER],
+      );
+      await isolated.pool.query(
+        "DELETE FROM encounter_candidate_sets WHERE organization_id = $1 AND encounter_id = $2",
+        [ORG, ENCOUNTER],
+      );
+      const fresh = queuedJob(
+        await modules.gameData.enqueueProviderSyncJob.execute({
+          organizationId: ORG,
+          providerKey: "ea-clubs",
+          requestId: "request-fresh-sync",
+          sync: queued.sync,
+        }),
+      );
+      expect(await modules.gameData.executeProviderSyncJob.execute(fresh.id)).toMatchObject({
+        status: "succeeded",
+        attempt: 1,
+      });
+      expect(await candidateRows(ORG, ENCOUNTER)).toEqual(beforeReplay);
+      expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
+      expect(await countRows("raw_provider_observations")).toBe(2);
+      expect(providerCalls).toBe(2);
+      expect(await untouchedContent()).toEqual(untouchedBefore);
+      const another = await enqueue(modules);
+      expect(await modules.gameData.executeProviderSyncJob.execute(another.id)).toMatchObject({
+        status: "succeeded",
+        attempt: 1,
+      });
+      expect(await candidateRows(ORG, ENCOUNTER)).toEqual(beforeReplay);
+      expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
+      expect(await countRows("raw_provider_observations")).toBe(2);
+
+      const listed = await restarted.results.listEncounterCandidates.execute({
+        actorId: CAPTAIN,
+        organizationId: ORG,
+        encounterId: ENCOUNTER,
+      });
+      expect(
+        listed.isOk() && listed.value.status === "ready"
+          ? listed.value.candidates.map((candidate) => candidate.reference.externalId)
+          : null,
+      ).toEqual(["m-1"]);
+      const foreign = await restarted.results.listEncounterCandidates.execute({
+        actorId: CAPTAIN,
+        organizationId: ORG,
+        encounterId: FOREIGN_ENCOUNTER,
+      });
+      expect(foreign.isErr() && foreign.error.code).toBe("results.encounter_not_found");
+
+      const outsideWindow = await restarted.officialSelection.propose.execute({
+        actorId: CAPTAIN,
+        organizationId: ORG,
+        encounterId: ENCOUNTER,
+        actingTeamId: HOME,
+        selections: [slot("m-2")],
+        expectedVersion: 0,
+        commandKey: "outside-window",
+      });
+      expect(outsideWindow.isErr() && outsideWindow.error.code).toBe(
+        "results.candidate_not_associated",
+      );
+
+      const eligible = await restarted.officialSelection.propose.execute({
+        actorId: CAPTAIN,
+        organizationId: ORG,
+        encounterId: ENCOUNTER,
+        actingTeamId: HOME,
+        selections: [slot("m-1")],
+        expectedVersion: 0,
+        commandKey: "eligible-match",
+      });
+      expect(eligible.isOk() && eligible.value.selection.status).toBe(
+        "awaiting_opponent_confirmation",
+      );
+      await expect(countRows("official_results")).resolves.toBe(0);
+      await expect(countRows("team_match_contributions")).resolves.toBe(0);
+      await expect(countRows("player_match_contributions")).resolves.toBe(0);
+    } finally {
+      await restartPool.end();
+    }
+  });
+
+  it("persists a Results failure code and retries only the pending association", async () => {
+    const modules = createModules({
+      fetcher: async () => Response.json(providerPayload()),
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: isolated.pool,
+    });
+    await seedActors(isolated.pool, CAPTAIN, CREATOR);
+    await seedScenario(modules);
+    const queued = await enqueue(modules);
+    vi.spyOn(modules.results.associations, "replaceForEncounter").mockRejectedValueOnce(
+      new Error("candidate storage temporarily unavailable"),
+    );
+
+    expect(await modules.gameData.executeProviderSyncJob.execute(queued.id)).toMatchObject({
+      status: "retry_scheduled",
+      lastErrorCode: "results.candidate_data_unavailable",
+    });
+    const pending = await isolated.pool.query(
+      "SELECT status, last_error_code, ingested_matches_json FROM provider_sync_jobs WHERE id = $1",
+      [queued.id],
+    );
+    expect(pending.rows).toEqual([
+      {
+        status: "retry_scheduled",
+        last_error_code: "results.candidate_data_unavailable",
+        ingested_matches_json: [
+          target("m-1", "2026-10-10T21:00:00.000Z"),
+          target("m-2", "2026-10-11T03:00:00.000Z"),
+        ],
+      },
+    ]);
+    expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
+    expect(await candidateRows(ORG, ENCOUNTER)).toEqual([]);
+    await isolated.pool.query("UPDATE provider_sync_jobs SET available_at = NOW() WHERE id = $1", [
+      queued.id,
+    ]);
+    const restarted = createModules({
+      fetcher: async () => {
+        throw new Error("EA must not be needed for association recovery");
+      },
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: isolated.pool,
+    });
+    expect(await restarted.gameData.executeProviderSyncJob.execute(queued.id)).toMatchObject({
+      status: "succeeded",
+      attempt: 2,
+    });
+    expect(await candidateRows(ORG, ENCOUNTER)).toEqual([
+      {
+        id: `${ORG}:${ENCOUNTER}:ea-clubs:m-1`,
+        external_match_id: "m-1",
+        eligible: true,
+      },
+    ]);
+    expect(await countRows("official_results")).toBe(0);
+    expect(await countRows("team_match_contributions")).toBe(0);
+    expect(await countRows("player_match_contributions")).toBe(0);
+  });
+
+  it("rolls back matches and raw observations when the checkpoint cannot commit", async () => {
+    const modules = createModules({
+      fetcher: async () => Response.json(providerPayload()),
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: isolated.pool,
+    });
+    await seedActors(isolated.pool, CAPTAIN, CREATOR);
+    await seedScenario(modules);
+    const queued = await enqueue(modules);
+    vi.spyOn(modules.gameData.jobs, "recordIngestion").mockResolvedValueOnce(false);
+    await expect(modules.gameData.executeProviderSyncJob.execute(queued.id)).rejects.toThrow(
+      "Provider sync ingestion lease lost",
+    );
+    expect(await persistedExternalMatchIds()).toEqual([]);
+    expect(await countRows("raw_provider_observations")).toBe(0);
+    expect(await candidateRows(ORG, ENCOUNTER)).toEqual([]);
+    const pending = await isolated.pool.query(
+      "SELECT status, ingested_matches_json FROM provider_sync_jobs WHERE id = $1",
+      [queued.id],
+    );
+    expect(pending.rows).toEqual([{ status: "running", ingested_matches_json: null }]);
+    await isolated.pool.query(
+      "UPDATE provider_sync_jobs SET lease_expires_at = NOW() WHERE id = $1",
+      [queued.id],
+    );
+    expect(await modules.gameData.executeProviderSyncJob.execute(queued.id)).toMatchObject({
+      status: "succeeded",
+      attempt: 2,
+    });
+    expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
+    expect(await candidateRefs(ORG, ENCOUNTER)).toEqual(["m-1"]);
+  });
 
   async function enqueue(modules: AppModules) {
     return queuedJob(

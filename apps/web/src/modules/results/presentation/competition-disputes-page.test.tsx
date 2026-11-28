@@ -181,5 +181,5 @@ describe("Competition disputes list", () => {
         name: "Revisar la disputa de Pijadores FC vs Equipo sin nombre disponible",
       }),
     ).toBeTruthy();
-  }, 10_000);
+  });
 });

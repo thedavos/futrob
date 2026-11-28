@@ -23,7 +23,7 @@ function decodeCursor(cursor: string) {
 }
 
 export function registerAuditRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
   secured.openapi(listOrganizationAuditRoute, async (c) => {
     const { organizationId } = c.req.valid("param");
     const query = c.req.valid("query");

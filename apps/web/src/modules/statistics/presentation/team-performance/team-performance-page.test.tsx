@@ -302,7 +302,7 @@ describe("team performance page", () => {
 
     expect(await rankingTable()).toBeTruthy();
     expect(rankingCalls(fetch)).toHaveLength(4);
-  }, 15_000);
+  });
 
   it("keeps the ranking when team names cannot be loaded", async () => {
     serve({
@@ -338,7 +338,7 @@ describe("team performance page", () => {
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText("Cuervos FC")).toBeNull();
     expect(screen.getByRole("heading", { name: "No tienes acceso a este ranking" })).toBeTruthy();
-  }, 15_000);
+  });
 
   it("keeps the last ranking with an explicit retry when only a refresh fails", async () => {
     const queryClient = renderWith({
@@ -357,7 +357,7 @@ describe("team performance page", () => {
     ).toBeTruthy();
     expect(screen.getByRole("table")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
-  }, 15_000);
+  });
 
   it("flags a failed refresh of a ranking that is not built yet", async () => {
     const queryClient = renderWith({
@@ -373,7 +373,7 @@ describe("team performance page", () => {
         "No pudimos actualizar el ranking. Se muestran los últimos datos cargados.",
       ),
     ).toBeTruthy();
-  }, 15_000);
+  });
 
   it("drops cached team names once the teams read fails", async () => {
     const teams = [

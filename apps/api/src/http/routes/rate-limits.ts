@@ -4,7 +4,7 @@ import { checkRateLimitResponseSchema, type CheckRateLimitResponse } from "@futr
 import type { AppDeps } from "@/app.ts";
 import { logCorrelatedError, logCorrelatedInfo } from "@/context/request-correlation.ts";
 import { apiErrorResponse } from "@/http/errors.ts";
-import { createInternalOpenApiRouter } from "@/http/openapi/router.ts";
+import { createBffOpenApiRouter } from "@/http/openapi/router.ts";
 import { checkRateLimitRoute } from "@/http/openapi/routes/rate-limits.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
@@ -19,7 +19,7 @@ const rateLimitUnavailable = () =>
 
 /** Web BFF rate limits (ADR-0034): the API owns the counters; the BFF only asks. */
 export function registerRateLimitRoutes(app: Hono, deps: AppDeps): void {
-  const internal = createInternalOpenApiRouter(deps.internalJobSecret);
+  const internal = createBffOpenApiRouter(deps);
   internal.openapi(checkRateLimitRoute, async (c) => {
     const rateLimits = deps.modules.rateLimits;
     if (!rateLimits) return rateLimitUnavailable();

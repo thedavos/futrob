@@ -9,8 +9,8 @@ import { CLIENT_IP_HEADER } from "../../client-ip.ts";
 import { authSchema } from "./drizzle-schema.ts";
 import type { AuthDb } from "./database.ts";
 import {
+  betterAuthSubject,
   createPostgresActorProvisioner,
-  credentialSubject,
   findActorIdForSubject,
 } from "./actor-provisioner.ts";
 import { syncCredentialUserContact } from "./actor-contact-profile.ts";
@@ -41,6 +41,10 @@ export type { AuthEnv };
 export const PASSWORD_RESET_WEB_CALLBACK = "/reset-password";
 export const PASSWORD_RESET_APP_CALLBACK = "futrob://reset-password";
 
+/** Sliding session lifetime (30 days) and refresh interval (24 hours) for web & mobile. */
+export const SESSION_EXPIRES_IN_SECONDS = 30 * 24 * 60 * 60;
+export const SESSION_UPDATE_AGE_SECONDS = 24 * 60 * 60;
+
 function createMail(env: AuthEnv): AuthMailPort | undefined {
   switch (env.AUTH_EMAIL?.delivery) {
     case "log":
@@ -60,20 +64,34 @@ export interface ActorContactSync {
 export function createActorProvisioningHooks(
   actorProvisioner: ActorProvisionerPort,
   contacts?: ActorContactSync,
+  reportDefect?: (cause: Error) => void,
 ) {
+  async function syncContactBestEffort(userId: string): Promise<void> {
+    if (!contacts) return;
+    try {
+      await contacts.syncCredentialUser(userId);
+    } catch (cause) {
+      reportDefect?.(cause instanceof Error ? cause : new Error("auth.contact_sync.failed"));
+    }
+  }
+
   return {
     session: {
       create: {
+        // Provision the domain actor before issuing a session; this is required.
         before: async (session: { readonly userId: string }) => {
-          await actorProvisioner.ensureActorForSubject(credentialSubject(session.userId));
-          await contacts?.syncCredentialUser(session.userId);
+          await actorProvisioner.ensureActorForSubject(betterAuthSubject(session.userId));
+        },
+        // Contact projection is secondary: a transient write failure must not block sign-in.
+        after: async (session: { readonly userId: string }) => {
+          await syncContactBestEffort(session.userId);
         },
       },
     },
     user: {
       update: {
         after: async (user: { readonly id: string }) => {
-          await contacts?.syncCredentialUser(user.id);
+          await syncContactBestEffort(user.id);
         },
       },
     },
@@ -142,6 +160,10 @@ export function createAuth(input: {
       provider: "pg",
       schema: authSchema,
     }),
+    session: {
+      expiresIn: SESSION_EXPIRES_IN_SECONDS,
+      updateAge: SESSION_UPDATE_AGE_SECONDS,
+    },
     emailAndPassword: {
       enabled: true,
       // The answer to a reset request is the same whether or not the account exists; the
@@ -228,9 +250,11 @@ export function createAuth(input: {
     },
     // Provision before a session is issued. If the database fails, sign-in can be
     // retried and repairs an existing Better Auth user instead of stranding it.
-    databaseHooks: createActorProvisioningHooks(actorProvisioner, {
-      syncCredentialUser: (userId) => syncCredentialUserContact(input.db, userId),
-    }),
+    databaseHooks: createActorProvisioningHooks(
+      actorProvisioner,
+      { syncCredentialUser: (userId) => syncCredentialUserContact(input.db, userId) },
+      input.reportDefect,
+    ),
     plugins: [
       // `bearer()` lets native clients (apps/mobile) present the session token
       // via `Authorization: Bearer <token>`; browsers keep using cookies.
@@ -238,7 +262,7 @@ export function createAuth(input: {
       customSession(async ({ user, session }) => ({
         user,
         session,
-        actorId: await findActorIdForSubject(input.db, credentialSubject(user.id)),
+        actorId: await findActorIdForSubject(input.db, betterAuthSubject(user.id)),
       })),
     ],
   });

@@ -34,7 +34,7 @@ import {
 import { jsonResponse } from "@/utils/http-response.ts";
 
 export function registerAuthorizationRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getEffectiveAccessRoute, async (c) => {
     const parsed = c.req.valid("query");

@@ -1,12 +1,9 @@
 import {
-  CREDENTIAL_IDENTITY_PROVIDER,
   type AccountDeletionRepository,
   type AccountDeletionState,
-  type ActorSessionsPort,
   type CredentialVerifierPort,
 } from "@futrob/identity";
 import { asActorId, type ActorId } from "@futrob/shared-kernel";
-import { verifyPassword } from "better-auth/crypto";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
@@ -16,10 +13,6 @@ const deletionRowSchema = z.object({
   deletion_scheduled_for: z.date().nullable(),
   deleted_at: z.date().nullable(),
 });
-
-/** Better Auth users signed in as this actor, through the credential identity subject. */
-const CREDENTIAL_USERS_SQL = `SELECT subject FROM identity_subjects
-  WHERE actor_id = $1 AND provider = '${CREDENTIAL_IDENTITY_PROVIDER}'`;
 
 /** Account lifecycle columns on `actors` (migration 0067, ADR-0030). */
 export class PostgresAccountDeletionRepository implements AccountDeletionRepository {
@@ -86,47 +79,17 @@ export class PostgresAccountDeletionRepository implements AccountDeletionReposit
   }): Promise<boolean> {
     const db = getPgExecutor(this.pool);
     // Marking first takes the row lock, so a cancel that won the race leaves nothing to do.
+    // Auth-owned tables (`auth_users`, `auth_sessions`, `auth_accounts`, `identity_subjects`)
+    // are erased by `apps/auth` through `ActorIdentityEraserPort` (ADR-0021).
     const marked = await db.query(
       `UPDATE actors SET deleted_at = $2
        WHERE id = $1 AND deleted_at IS NULL AND deletion_scheduled_for <= $2`,
       [input.actorId, input.deletedAt],
     );
     if (marked.rowCount === 0) return false;
-    // Cascades auth_sessions and auth_accounts: no cookie or bearer token survives.
-    await db.query(`DELETE FROM auth_users WHERE id IN (${CREDENTIAL_USERS_SQL})`, [input.actorId]);
-    await db.query(`DELETE FROM identity_subjects WHERE actor_id = $1`, [input.actorId]);
     await db.query(`DELETE FROM actor_contact_profiles WHERE actor_id = $1`, [input.actorId]);
     await db.query(`DELETE FROM actor_preferences WHERE actor_id = $1`, [input.actorId]);
     return true;
-  }
-}
-
-export class PostgresActorSessions implements ActorSessionsPort {
-  constructor(private readonly pool: Pool) {}
-
-  async revokeAll(actorId: ActorId): Promise<void> {
-    await getPgExecutor(this.pool).query(
-      `DELETE FROM auth_sessions WHERE user_id IN (${CREDENTIAL_USERS_SQL})`,
-      [actorId],
-    );
-  }
-}
-
-/** Checks the password against the Better Auth credential hash with Better Auth's verifier. */
-export class PostgresCredentialVerifier implements CredentialVerifierPort {
-  constructor(private readonly pool: Pool) {}
-
-  async verifyPassword(input: { readonly actorId: ActorId; readonly password: string }) {
-    const result = await getPgExecutor(this.pool).query<{ password: string }>(
-      `SELECT account.password FROM auth_accounts account
-       WHERE account.provider_id = 'credential' AND account.password IS NOT NULL
-         AND account.user_id IN (${CREDENTIAL_USERS_SQL})`,
-      [input.actorId],
-    );
-    for (const row of result.rows) {
-      if (await verifyPassword({ hash: row.password, password: input.password })) return true;
-    }
-    return false;
   }
 }
 

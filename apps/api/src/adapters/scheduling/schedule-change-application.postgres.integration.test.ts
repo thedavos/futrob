@@ -85,7 +85,7 @@ const lima = (day: number, hour = 15) => ({
 const schemas: IsolatedSchema[] = [];
 
 // Each test migrates a fresh schema; under a full monorepo run that exceeds the 5s default.
-suite("applying an accepted schedule change on Postgres", { timeout: 60_000 }, () => {
+suite("applying an accepted schedule change on Postgres", () => {
   afterEach(async () => {
     for (const schema of schemas.splice(0)) await schema.drop();
   });

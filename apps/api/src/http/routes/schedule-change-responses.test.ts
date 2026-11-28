@@ -82,7 +82,7 @@ const failureOf = async (response: Response) => ({
 describe.each([
   { backend: "in memory", postgres: false },
   { backend: "Postgres", postgres: true },
-])("schedule-change responses over HTTP ($backend)", { timeout: TIMEOUT_MS }, ({ postgres }) => {
+])("schedule-change responses over HTTP ($backend)", ({ postgres }) => {
   const skip = postgres && !databaseUrl;
   let isolated: IsolatedSchema | undefined;
 
@@ -90,11 +90,11 @@ describe.each([
     if (!postgres || !databaseUrl) return;
     isolated = await createIsolatedSchema(databaseUrl, "reschedule_http");
     await migrateIsolatedSchema(isolated.pool);
-  }, TIMEOUT_MS);
+  });
 
   afterAll(async () => {
     await isolated?.drop();
-  }, TIMEOUT_MS);
+  });
 
   /** One organization, one Team vs Team Encounter at D0, and a session per actor. */
   async function seed(

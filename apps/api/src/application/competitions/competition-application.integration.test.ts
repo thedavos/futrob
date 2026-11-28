@@ -41,7 +41,7 @@ describe.skipIf(!databaseUrl)("competition application Postgres atomicity", () =
       await pool.query(await readFile(new URL(filename, migrations), "utf8"));
     }
     await seedActors(pool, "application-rollback-organizer", "rollback-applicant");
-  }, MIGRATION_HOOK_TIMEOUT_MS);
+  });
 
   afterAll(async () => {
     await pool?.end();

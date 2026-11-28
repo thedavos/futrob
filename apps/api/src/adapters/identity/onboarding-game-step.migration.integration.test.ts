@@ -13,7 +13,7 @@ const RETIRE_GAME_STEP = "0061_retire_legacy_onboarding_game_step.sql";
 /** Each case migrates a fresh schema, which alone takes several seconds. */
 const TEST_TIMEOUT_MS = 60_000;
 
-suite("0061 retire legacy onboarding game step", { timeout: TEST_TIMEOUT_MS }, () => {
+suite("0061 retire legacy onboarding game step", () => {
   afterEach(async () => {
     const pool = new Pool({ connectionString: databaseUrl });
     try {

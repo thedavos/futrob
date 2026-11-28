@@ -8,11 +8,6 @@ import {
   productApiBffErrorResponse,
   productApiBffErrorResponseForError,
 } from "@/context/create-authenticated-product-api-client.ts";
-import {
-  authServiceFromBindings,
-  fetchAuthSessionUserName,
-} from "@/modules/identity/server/auth-proxy.ts";
-import { getWorkerBindings } from "@/modules/identity/server/worker-bindings.ts";
 import { apiErrorResponse, jsonResponse } from "@/shared/infrastructure/http/api-response.ts";
 
 export const Route = createFileRoute(
@@ -32,21 +27,16 @@ export const Route = createFileRoute(
               details: { issues: parsed.error.issues },
             });
           }
-          const { client } = await createAuthenticatedProductApiClient(request);
           // The inviter's display name is snapshotted server-side from the
-          // Better Auth session; the browser cannot set or forge it.
-          const bindings = await getWorkerBindings();
-          const invitedByDisplayName = await fetchAuthSessionUserName(
-            request,
-            authServiceFromBindings(bindings),
-          );
+          // same Better Auth get-session lookup that authenticates the request.
+          const { client, userName } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
             createRosterInvitationResponseSchema.parse(
               await client.teams.createRosterInvitation(
                 params.organizationId,
                 params.competitionId,
                 params.teamId,
-                { ...parsed.data, invitedByDisplayName },
+                { ...parsed.data, invitedByDisplayName: userName },
               ),
             ),
             201,

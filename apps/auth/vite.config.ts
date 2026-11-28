@@ -24,5 +24,7 @@ export default defineConfig({
     name: "auth",
     environment: "node",
     include: ["src/**/*.{test,spec}.ts"],
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 });

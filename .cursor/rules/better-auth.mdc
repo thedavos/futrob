@@ -36,4 +36,4 @@ Validate secrets via `env` at composition time (`apps/auth` fails at boot on inv
 
 When changing Better Auth schema, generate provider SQL with the installed CLI (`--help`), review it, add a SQL migration under `apps/api/migrations` (the single history; `auth_*` tables), mirror it in `apps/auth/src/adapters/auth/drizzle-schema.ts`, and verify with the `auth-postgres.integration.test.ts` suite (`TEST_DATABASE_URL`) from a clean schema.
 
-Local web/API `INTERNAL_JOB_SECRET` values must match, as must web/auth `BETTER_AUTH_SECRET`. Follow AGENTS.md for local env setup; preserve secrets without printing them.
+Local web/API `INTERNAL_JOB_SECRET` values must match, as must web/auth `AUTH_PROXY_SECRET`; `BETTER_AUTH_SECRET` lives only in `apps/auth`. Follow AGENTS.md for local env setup; preserve secrets without printing them.

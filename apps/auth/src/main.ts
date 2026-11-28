@@ -3,8 +3,9 @@ import { serve } from "@hono/node-server";
 import { createConsoleLogger } from "@futrob/logger";
 import { createAuth } from "./adapters/auth/better-auth.ts";
 import { createAuthDb, createAuthPool } from "./adapters/auth/database.ts";
+import { createInternalActorOperations } from "./adapters/auth/internal-actor-operations.ts";
 import { createAuthApp } from "./app.ts";
-import { buildAuthServerConfig } from "./auth-env.ts";
+import { buildAuthServerConfig, collectProductionAuthWarnings } from "./auth-env.ts";
 import { isAuthSchemaReady } from "./auth-readiness.ts";
 import { createBackgroundTasks } from "./background-tasks.ts";
 import { SystemClock } from "./clock.ts";
@@ -30,6 +31,9 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 
 const config = buildAuthServerConfig(process.env);
 const logger = createConsoleLogger({ format: "json", scope: "auth" });
+for (const warning of collectProductionAuthWarnings(config, process.env.NODE_ENV)) {
+  logger.warn(warning.code, { detail: warning.detail });
+}
 initSentry(process.env);
 registerGlobalSentryHandlers();
 
@@ -37,17 +41,22 @@ const reportDefect = (cause: unknown): void => {
   captureAuthError(cause);
 };
 
-const pool = createAuthPool(config.databaseUrl, (cause) => {
-  console.error(JSON.stringify({ event: "auth.database.idle_client_failed" }));
-  reportDefect(cause);
-});
+const pool = createAuthPool(
+  config.databaseUrl,
+  (cause) => {
+    console.error(JSON.stringify({ event: "auth.database.idle_client_failed" }));
+    reportDefect(cause);
+  },
+  { max: config.poolMax },
+);
+const db = createAuthDb(pool);
 const background = createBackgroundTasks((cause) => {
   console.error(JSON.stringify({ event: "auth.background.failed" }));
   reportDefect(cause);
 });
 
 const auth = createAuth({
-  db: createAuthDb(pool),
+  db,
   env: config.auth,
   clock: new SystemClock(),
   ids: new CryptoIdGenerator(),
@@ -63,6 +72,10 @@ const app = createAuthApp({
   checkHealth: () => isAuthSchemaReady(pool),
   clientIp: config.clientIp,
   reportDefect,
+  internal: {
+    secret: config.internalSecret,
+    actors: createInternalActorOperations(db),
+  },
 });
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

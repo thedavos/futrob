@@ -5,7 +5,7 @@ import {
   createServiceProductApiClient,
 } from "@/context/product-api-client.ts";
 import { authServiceFromBindings } from "@/modules/identity/server/auth-proxy.ts";
-import { resolveAuthenticatedRequestActor } from "@/modules/identity/server/authenticated-request-actor.ts";
+import { resolveAuthenticatedRequestSession } from "@/modules/identity/server/authenticated-request-actor.ts";
 import { getWorkerBindings } from "@/modules/identity/server/worker-bindings.ts";
 import { createBffRequestCorrelation } from "@/shared/infrastructure/http/request-correlation.ts";
 
@@ -28,44 +28,42 @@ async function resolveServiceConfig() {
   const bindings = await getWorkerBindings();
   const appEnv = parseAppEnv({
     APP_BASE_URL: bindings.APP_BASE_URL ?? process.env.APP_BASE_URL,
-    BETTER_AUTH_SECRET: bindings.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET,
-    BETTER_AUTH_URL: bindings.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL,
-    BETTER_AUTH_TRUSTED_ORIGINS:
-      bindings.BETTER_AUTH_TRUSTED_ORIGINS ?? process.env.BETTER_AUTH_TRUSTED_ORIGINS,
-    EA_CLUBS_BASE_URL: process.env.EA_CLUBS_BASE_URL,
+    BFF_SERVICE_SECRET: bindings.BFF_SERVICE_SECRET ?? process.env.BFF_SERVICE_SECRET,
     INTERNAL_JOB_SECRET: bindings.INTERNAL_JOB_SECRET ?? process.env.INTERNAL_JOB_SECRET,
   });
 
-  if (!appEnv.INTERNAL_JOB_SECRET) {
-    throw new ProductApiBffMisconfiguredError("INTERNAL_JOB_SECRET is required");
+  if (!appEnv.BFF_SERVICE_SECRET) {
+    throw new ProductApiBffMisconfiguredError(
+      "BFF_SERVICE_SECRET (or INTERNAL_JOB_SECRET) is required",
+    );
   }
-  return { bindings, internalJobSecret: appEnv.INTERNAL_JOB_SECRET };
+  return { bindings, bffServiceSecret: appEnv.BFF_SERVICE_SECRET };
 }
 
 export async function createAuthenticatedProductApiClient(request: Request, requestId?: RequestId) {
   const resolvedRequestId = requestId ?? createBffRequestCorrelation(request).requestId;
-  const { bindings, internalJobSecret } = await resolveServiceConfig();
+  const { bindings, bffServiceSecret } = await resolveServiceConfig();
 
-  const actorId = await resolveAuthenticatedRequestActor({
+  const { actorId, userName } = await resolveAuthenticatedRequestSession({
     authService: authServiceFromBindings(bindings),
     request,
   });
   const client = createProductApiClient({
     actorId,
-    internalJobSecret,
+    internalJobSecret: bffServiceSecret,
     requestId: resolvedRequestId,
     baseUrl: bindings.FUTROB_API_BASE_URL,
   });
 
-  return { client, actorId, requestId: resolvedRequestId };
+  return { client, actorId, userName, requestId: resolvedRequestId };
 }
 
-/** Product API client for a signed-out request: the service secret, without an actor. */
+/** Product API client for a signed-out request: the BFF service secret, without an actor. */
 export async function createAnonymousProductApiClient(request: Request) {
   const requestId = createBffRequestCorrelation(request).requestId;
-  const { bindings, internalJobSecret } = await resolveServiceConfig();
+  const { bindings, bffServiceSecret } = await resolveServiceConfig();
   const client = createServiceProductApiClient({
-    internalJobSecret,
+    internalJobSecret: bffServiceSecret,
     requestId,
     baseUrl: bindings.FUTROB_API_BASE_URL,
   });

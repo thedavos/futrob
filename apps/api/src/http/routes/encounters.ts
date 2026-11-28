@@ -57,7 +57,7 @@ async function scheduleSnapshotResponse(
 }
 
 export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(listEncounterCandidatesRoute, async (c) => {
     const encounterId = asEncounterId(c.req.valid("param").encounterId);

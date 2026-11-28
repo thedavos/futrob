@@ -32,7 +32,7 @@ export function accountDeletionStatusDto(status: AccountDeletionStatus): Account
 
 export function registerAccountDeletionRoutes(app: Hono, deps: AppDeps): void {
   const { accountDeletion } = deps.modules;
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getAccountDeletionRoute, async (c) => {
     const result = await accountDeletion.get.execute({ actorId: c.get("actorId") });

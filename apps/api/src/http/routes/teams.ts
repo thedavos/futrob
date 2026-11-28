@@ -57,7 +57,7 @@ import {
 } from "@/http/mappers/team-management.ts";
 
 export function registerTeamRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(createOrganizationTeamRoute, async (c) => {
     const organizationId = asOrganizationId(c.req.valid("param").organizationId);

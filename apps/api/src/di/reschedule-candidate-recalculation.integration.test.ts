@@ -27,7 +27,6 @@ import { createModules, type AppModules } from "./create-modules.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
-const TEST_TIMEOUT_MS = 180_000;
 
 const SEEDED_AT = new Date("2026-10-01T12:00:00.000Z");
 // America/Lima is UTC-5, so 15:00 local is 20:00Z.
@@ -56,14 +55,14 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
     await migrateIsolatedSchema(isolated.pool);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(REQUESTED_AT);
-  }, TEST_TIMEOUT_MS);
+  });
 
   afterEach(async () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     for (const pool of pools.splice(0)) await pool.end();
     await isolated?.drop();
-  }, TEST_TIMEOUT_MS);
+  });
 
   function restartedModules(): AppModules {
     const pool = new Pool({
@@ -74,192 +73,174 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
     return modulesOn(pool);
   }
 
-  it(
-    "moves T to T+24h: keeps m-1 as ineligible evidence, enables m-3, recovers a failed run and never officializes",
-    async () => {
-      const modules = await seed(isolated.pool, {
-        officialMatchCount: 1,
-        matches: [
-          match("m-1", "2026-10-20T20:10:00.000Z"),
-          match("m-3", "2026-10-21T20:10:00.000Z"),
-        ],
+  it("moves T to T+24h: keeps m-1 as ineligible evidence, enables m-3, recovers a failed run and never officializes", async () => {
+    const modules = await seed(isolated.pool, {
+      officialMatchCount: 1,
+      matches: [match("m-1", "2026-10-20T20:10:00.000Z"), match("m-3", "2026-10-21T20:10:00.000Z")],
+    });
+    const m1Before = await candidate("m-1");
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+    const untouchedBefore = await untouchedState();
+
+    await reschedule(modules, { type: "entire_encounter" }, { day: 21, hour: 15 });
+    expect(await encounterStart()).toBe(T_PLUS_24H);
+    // Applying the schedule alone leaves candidates for the consumer.
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+
+    vi.spyOn(modules.results.recalculateEncounterCandidates, "execute").mockRejectedValueOnce(
+      new Error("simulated crash during recalculation"),
+    );
+    await expect(modules.recalculateRescheduledCandidates.execute()).rejects.toThrow(
+      "simulated crash during recalculation",
+    );
+    expect(await acknowledgements()).toEqual([]);
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+
+    const restarted = restartedModules();
+    const app = createApp({
+      modules: restarted,
+      checkDbHealth: () => Promise.resolve("skipped"),
+      internalJobSecret: "job-secret",
+      correlationLogger: { info: () => undefined, error: () => undefined },
+    });
+    const run = (authorization: string) =>
+      app.request("/api/v1/internal/results/candidate-recalculation/run", {
+        method: "POST",
+        headers: { Authorization: authorization },
       });
-      const m1Before = await candidate("m-1");
-      expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
-      const untouchedBefore = await untouchedState();
+    expect((await run("Bearer wrong-secret")).status).toBe(401);
+    expect(await acknowledgements()).toEqual([]);
 
-      await reschedule(modules, { type: "entire_encounter" }, { day: 21, hour: 15 });
-      expect(await encounterStart()).toBe(T_PLUS_24H);
-      // Applying the schedule alone leaves candidates for the consumer.
-      expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+    const recovered = await run("Bearer job-secret");
 
-      vi.spyOn(modules.results.recalculateEncounterCandidates, "execute").mockRejectedValueOnce(
-        new Error("simulated crash during recalculation"),
-      );
-      await expect(modules.recalculateRescheduledCandidates.execute()).rejects.toThrow(
-        "simulated crash during recalculation",
-      );
-      expect(await acknowledgements()).toEqual([]);
-      expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+    expect({ status: recovered.status, body: await recovered.json() }).toEqual({
+      status: 200,
+      body: { recalculated: 1 },
+    });
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([
+      ["m-1", false],
+      ["m-3", true],
+    ]);
+    const m1After = await candidate("m-1");
+    expect(m1After).toMatchObject({ id: m1Before.id, associated_at: m1Before.associated_at });
+    expect(await acknowledgements()).toEqual([
+      { consumer: "results.candidate-recalculation", encounter_id: ENCOUNTER },
+    ]);
 
-      const restarted = restartedModules();
-      const app = createApp({
-        modules: restarted,
-        checkDbHealth: () => Promise.resolve("skipped"),
-        internalJobSecret: "job-secret",
-        correlationLogger: { info: () => undefined, error: () => undefined },
-      });
-      const run = (authorization: string) =>
-        app.request("/api/v1/internal/results/candidate-recalculation/run", {
-          method: "POST",
-          headers: { Authorization: authorization },
-        });
-      expect((await run("Bearer wrong-secret")).status).toBe(401);
-      expect(await acknowledgements()).toEqual([]);
+    const converged = await candidateTable(ORG, ENCOUNTER);
+    const replay = await restarted.recalculateRescheduledCandidates.execute();
+    expect(replay.isOk() && replay.value).toEqual({ recalculated: 0 });
+    expect(await candidateTable(ORG, ENCOUNTER)).toEqual(converged);
 
-      const recovered = await run("Bearer job-secret");
+    // A crash after recalculating but before the acknowledgement repeats the same work.
+    await isolated.pool.query("DELETE FROM schedule_change_application_acknowledgements");
+    const repeated = await restarted.recalculateRescheduledCandidates.execute();
+    expect(repeated.isOk() && repeated.value).toEqual({ recalculated: 1 });
+    expect(
+      (await candidateTable(ORG, ENCOUNTER)).map(({ last_evaluated_at: _, ...row }) => row),
+    ).toEqual(converged.map(({ last_evaluated_at: _, ...row }) => row));
 
-      expect({ status: recovered.status, body: await recovered.json() }).toEqual({
-        status: 200,
-        body: { recalculated: 1 },
-      });
-      expect(await eligibility(ORG, ENCOUNTER)).toEqual([
-        ["m-1", false],
-        ["m-3", true],
-      ]);
-      const m1After = await candidate("m-1");
-      expect(m1After).toMatchObject({ id: m1Before.id, associated_at: m1Before.associated_at });
-      expect(await acknowledgements()).toEqual([
-        { consumer: "results.candidate-recalculation", encounter_id: ENCOUNTER },
-      ]);
+    expect(await untouchedState()).toEqual(untouchedBefore);
+  });
 
-      const converged = await candidateTable(ORG, ENCOUNTER);
-      const replay = await restarted.recalculateRescheduledCandidates.execute();
-      expect(replay.isOk() && replay.value).toEqual({ recalculated: 0 });
-      expect(await candidateTable(ORG, ENCOUNTER)).toEqual(converged);
+  it("recalculates an application that commits an hour after a later one was consumed", async () => {
+    const modules = await seed(isolated.pool, {
+      officialMatchCount: 1,
+      matches: [match("m-1", "2026-10-20T20:10:00.000Z"), match("m-3", "2026-10-21T20:10:00.000Z")],
+    });
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reachedPublish = () => {};
+    const holding = new Promise<void>((resolve) => {
+      reachedPublish = resolve;
+    });
+    // Publishing runs inside the accept transaction, after the application row is written.
+    vi.spyOn(NoopEventPublisher.prototype, "publish").mockImplementation(async (event) => {
+      const payload = event.payload as { readonly encounterId?: string };
+      if (
+        event.eventName !== "scheduling.encounter-rescheduled" ||
+        payload.encounterId !== ENCOUNTER
+      ) {
+        return;
+      }
+      reachedPublish();
+      await released;
+    });
 
-      // A crash after recalculating but before the acknowledgement repeats the same work.
-      await isolated.pool.query("DELETE FROM schedule_change_application_acknowledgements");
-      const repeated = await restarted.recalculateRescheduledCandidates.execute();
-      expect(repeated.isOk() && repeated.value).toEqual({ recalculated: 1 });
-      expect(
-        (await candidateTable(ORG, ENCOUNTER)).map(({ last_evaluated_at: _, ...row }) => row),
-      ).toEqual(converged.map(({ last_evaluated_at: _, ...row }) => row));
+    // The slow accept reads its clock first and stays uncommitted inside its transaction.
+    vi.setSystemTime(REQUESTED_AT);
+    const slow = reschedule(modules, { type: "entire_encounter" }, { day: 21, hour: 15 });
+    await holding;
+    vi.setSystemTime(new Date("2026-10-06T13:00:00.000Z"));
+    await reschedule(modules, { type: "entire_encounter" }, { day: 21, hour: 15 }, NEIGHBOR);
 
-      expect(await untouchedState()).toEqual(untouchedBefore);
-    },
-    TEST_TIMEOUT_MS,
-  );
+    const first = await restartedModules().recalculateRescheduledCandidates.execute();
+    expect(first.isOk() && first.value).toEqual({ recalculated: 1 });
+    expect(await acknowledgements()).toEqual([
+      { consumer: "results.candidate-recalculation", encounter_id: NEIGHBOR },
+    ]);
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
 
-  it(
-    "recalculates an application that commits an hour after a later one was consumed",
-    async () => {
-      const modules = await seed(isolated.pool, {
-        officialMatchCount: 1,
-        matches: [
-          match("m-1", "2026-10-20T20:10:00.000Z"),
-          match("m-3", "2026-10-21T20:10:00.000Z"),
-        ],
-      });
-      let release = () => {};
-      const released = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      let reachedPublish = () => {};
-      const holding = new Promise<void>((resolve) => {
-        reachedPublish = resolve;
-      });
-      // Publishing runs inside the accept transaction, after the application row is written.
-      vi.spyOn(NoopEventPublisher.prototype, "publish").mockImplementation(async (event) => {
-        const payload = event.payload as { readonly encounterId?: string };
-        if (
-          event.eventName !== "scheduling.encounter-rescheduled" ||
-          payload.encounterId !== ENCOUNTER
-        ) {
-          return;
-        }
-        reachedPublish();
-        await released;
-      });
+    release();
+    await slow;
+    const late = await restartedModules().recalculateRescheduledCandidates.execute();
 
-      // The slow accept reads its clock first and stays uncommitted inside its transaction.
-      vi.setSystemTime(REQUESTED_AT);
-      const slow = reschedule(modules, { type: "entire_encounter" }, { day: 21, hour: 15 });
-      await holding;
-      vi.setSystemTime(new Date("2026-10-06T13:00:00.000Z"));
-      await reschedule(modules, { type: "entire_encounter" }, { day: 21, hour: 15 }, NEIGHBOR);
+    expect(late.isOk() && late.value).toEqual({ recalculated: 1 });
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([
+      ["m-1", false],
+      ["m-3", true],
+    ]);
+    expect(await appliedAt()).toEqual([
+      { encounter_id: ENCOUNTER, applied_at: "2026-10-06T12:00:00.000Z" },
+      { encounter_id: NEIGHBOR, applied_at: "2026-10-06T13:00:00.000Z" },
+    ]);
+  });
 
-      const first = await restartedModules().recalculateRescheduledCandidates.execute();
-      expect(first.isOk() && first.value).toEqual({ recalculated: 1 });
-      expect(await acknowledgements()).toEqual([
-        { consumer: "results.candidate-recalculation", encounter_id: NEIGHBOR },
-      ]);
-      expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+  it("moves only slot 2: slot 1 keeps its start and candidates, old slot 2 references stay as evidence", async () => {
+    const modules = await seed(isolated.pool, {
+      officialMatchCount: 2,
+      slot2StartAt: "2026-10-20T21:00:00.000Z",
+      matches: [
+        match("slot-1-played", "2026-10-20T20:10:00.000Z"),
+        match("slot-2-old", "2026-10-21T02:30:00.000Z"),
+        match("slot-2-new", "2026-10-21T21:10:00.000Z"),
+      ],
+    });
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([
+      ["slot-1-played", true],
+      ["slot-2-old", true],
+    ]);
+    const slot1Before = await candidate("slot-1-played");
+    const untouchedBefore = await untouchedState();
 
-      release();
-      await slow;
-      const late = await restartedModules().recalculateRescheduledCandidates.execute();
+    await reschedule(modules, { type: "official_match", officialSlot: 2 }, { day: 21, hour: 16 });
+    const recalculated = await modules.recalculateRescheduledCandidates.execute();
 
-      expect(late.isOk() && late.value).toEqual({ recalculated: 1 });
-      expect(await eligibility(ORG, ENCOUNTER)).toEqual([
-        ["m-1", false],
-        ["m-3", true],
-      ]);
-      expect(await appliedAt()).toEqual([
-        { encounter_id: ENCOUNTER, applied_at: "2026-10-06T12:00:00.000Z" },
-        { encounter_id: NEIGHBOR, applied_at: "2026-10-06T13:00:00.000Z" },
-      ]);
-    },
-    TEST_TIMEOUT_MS,
-  );
+    expect(recalculated.isOk() && recalculated.value).toEqual({ recalculated: 1 });
+    expect(await slotStarts()).toEqual([
+      { slot: 1, at: T },
+      { slot: 2, at: "2026-10-21T21:00:00.000Z" },
+    ]);
+    expect(await encounterStart()).toBe(T);
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([
+      ["slot-1-played", true],
+      ["slot-2-new", true],
+      ["slot-2-old", false],
+    ]);
+    expect(await candidate("slot-1-played")).toMatchObject({
+      id: slot1Before.id,
+      associated_at: slot1Before.associated_at,
+      eligible: true,
+    });
 
-  it(
-    "moves only slot 2: slot 1 keeps its start and candidates, old slot 2 references stay as evidence",
-    async () => {
-      const modules = await seed(isolated.pool, {
-        officialMatchCount: 2,
-        slot2StartAt: "2026-10-20T21:00:00.000Z",
-        matches: [
-          match("slot-1-played", "2026-10-20T20:10:00.000Z"),
-          match("slot-2-old", "2026-10-21T02:30:00.000Z"),
-          match("slot-2-new", "2026-10-21T21:10:00.000Z"),
-        ],
-      });
-      expect(await eligibility(ORG, ENCOUNTER)).toEqual([
-        ["slot-1-played", true],
-        ["slot-2-old", true],
-      ]);
-      const slot1Before = await candidate("slot-1-played");
-      const untouchedBefore = await untouchedState();
-
-      await reschedule(modules, { type: "official_match", officialSlot: 2 }, { day: 21, hour: 16 });
-      const recalculated = await modules.recalculateRescheduledCandidates.execute();
-
-      expect(recalculated.isOk() && recalculated.value).toEqual({ recalculated: 1 });
-      expect(await slotStarts()).toEqual([
-        { slot: 1, at: T },
-        { slot: 2, at: "2026-10-21T21:00:00.000Z" },
-      ]);
-      expect(await encounterStart()).toBe(T);
-      expect(await eligibility(ORG, ENCOUNTER)).toEqual([
-        ["slot-1-played", true],
-        ["slot-2-new", true],
-        ["slot-2-old", false],
-      ]);
-      expect(await candidate("slot-1-played")).toMatchObject({
-        id: slot1Before.id,
-        associated_at: slot1Before.associated_at,
-        eligible: true,
-      });
-
-      const converged = await candidateTable(ORG, ENCOUNTER);
-      const replay = await restartedModules().recalculateRescheduledCandidates.execute();
-      expect(replay.isOk() && replay.value).toEqual({ recalculated: 0 });
-      expect(await candidateTable(ORG, ENCOUNTER)).toEqual(converged);
-      expect(await untouchedState()).toEqual(untouchedBefore);
-    },
-    TEST_TIMEOUT_MS,
-  );
+    const converged = await candidateTable(ORG, ENCOUNTER);
+    const replay = await restartedModules().recalculateRescheduledCandidates.execute();
+    expect(replay.isOk() && replay.value).toEqual({ recalculated: 0 });
+    expect(await candidateTable(ORG, ENCOUNTER)).toEqual(converged);
+    expect(await untouchedState()).toEqual(untouchedBefore);
+  });
 
   async function reschedule(
     modules: AppModules,

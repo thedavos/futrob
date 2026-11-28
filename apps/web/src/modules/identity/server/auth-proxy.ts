@@ -173,56 +173,58 @@ export async function forwardAuthRequest(
   }
 }
 
-const authSessionActorSchema = z.object({
+export interface AuthSessionSnapshot {
+  readonly actorId: string;
+  readonly userName: string | null;
+}
+
+const authSessionSnapshotSchema = z.object({
   actorId: z.string().min(1).nullish(),
+  user: z.object({ name: z.string().nullish() }).nullish(),
 });
 
-const authSessionUserNameSchema = z.object({
-  user: z.object({ name: z.string().nullish() }),
-});
-
-/**
- * Best-effort display name from the Better Auth session (for server-side
- * snapshots). Returns null instead of throwing: the caller's flow must not
- * fail because a cosmetic name lookup did.
- */
-export async function fetchAuthSessionUserName(
-  request: Request,
-  authService: AuthServiceBinding | undefined,
-  timeoutMs: number = AUTH_PROXY_TIMEOUT_MS,
-): Promise<string | null> {
-  if (!authService) return null;
-  const incoming = new URL(request.url);
-  try {
-    const upstream = await authService.fetch(
-      new Request(`${AUTH_SERVICE_ORIGIN}${AUTH_SESSION_PATH}`, {
-        method: "GET",
-        headers: buildAuthSessionHeaders(request, incoming),
-        redirect: "manual",
-        signal: AbortSignal.timeout(timeoutMs),
-      }),
-    );
-    if (!upstream.ok) return null;
-    const raw: unknown = await upstream.json().catch(() => null);
-    const parsed = authSessionUserNameSchema.safeParse(raw);
-    if (!parsed.success) return null;
-    const name = parsed.data.user.name?.trim();
-    return name ? name : null;
-  } catch {
-    return null;
-  }
+interface CachedSessionEntry {
+  readonly authService: AuthServiceBinding;
+  readonly promise: Promise<AuthSessionSnapshot | null>;
 }
 
 /**
- * Resolve the authenticated ActorId through apps/auth. `get-session` carries the
- * actor provisioned by apps/auth (ADR-0021); web reads no session, user or
- * identity tables. `null` means no session or no provisioned actor.
+ * Per-request memoization so multiple SSR/BFF helpers evaluating the same
+ * `Request` share a single `get-session` round trip to `apps/auth`.
+ * Failed lookups are evicted so retries are never poisoned.
  */
-export async function fetchAuthSessionActorId(
+const requestSessionCache = new WeakMap<Request, CachedSessionEntry>();
+
+/**
+ * Resolve the authenticated ActorId and display name in a single `get-session`
+ * call through apps/auth (ADR-0021); web reads no session, user or identity
+ * tables. `null` means no session or no provisioned actor.
+ */
+export async function fetchAuthSession(
   request: Request,
   authService: AuthServiceBinding,
   timeoutMs: number = AUTH_PROXY_TIMEOUT_MS,
-): Promise<string | null> {
+): Promise<AuthSessionSnapshot | null> {
+  const cached = requestSessionCache.get(request);
+  if (cached && cached.authService === authService) {
+    return cached.promise;
+  }
+
+  const pending = performAuthSessionLookup(request, authService, timeoutMs).catch((error) => {
+    if (requestSessionCache.get(request)?.promise === pending) {
+      requestSessionCache.delete(request);
+    }
+    throw error;
+  });
+  requestSessionCache.set(request, { authService, promise: pending });
+  return pending;
+}
+
+async function performAuthSessionLookup(
+  request: Request,
+  authService: AuthServiceBinding,
+  timeoutMs: number,
+): Promise<AuthSessionSnapshot | null> {
   const incoming = new URL(request.url);
   try {
     const upstream = await authService.fetch(
@@ -248,8 +250,15 @@ export async function fetchAuthSessionActorId(
     if (raw == null) {
       return null;
     }
-    const parsed = authSessionActorSchema.safeParse(raw);
-    return parsed.success ? (parsed.data.actorId ?? null) : null;
+    const parsed = authSessionSnapshotSchema.safeParse(raw);
+    if (!parsed.success || !parsed.data.actorId) {
+      return null;
+    }
+    const trimmedName = parsed.data.user?.name?.trim();
+    return {
+      actorId: parsed.data.actorId,
+      userName: trimmedName ? trimmedName : null,
+    };
   } catch (error) {
     if (error instanceof AuthServiceUnavailableError) {
       throw error;
@@ -261,4 +270,18 @@ export async function fetchAuthSessionActorId(
       message,
     });
   }
+}
+
+/**
+ * Resolve the authenticated ActorId through apps/auth. `get-session` carries the
+ * actor provisioned by apps/auth (ADR-0021); web reads no session, user or
+ * identity tables. `null` means no session or no provisioned actor.
+ */
+export async function fetchAuthSessionActorId(
+  request: Request,
+  authService: AuthServiceBinding,
+  timeoutMs: number = AUTH_PROXY_TIMEOUT_MS,
+): Promise<string | null> {
+  const session = await fetchAuthSession(request, authService, timeoutMs);
+  return session?.actorId ?? null;
 }

@@ -9,17 +9,33 @@ export function createAuthDb(client: Pool | Client | PoolClient) {
   return drizzle(client, { schema: authSchema });
 }
 
-const POOL_MAX = 5;
+export const DEFAULT_AUTH_DB_POOL_MAX = 10;
+export const AUTH_DB_CONNECTION_TIMEOUT_MS = 2_000;
+export const AUTH_DB_IDLE_TIMEOUT_MS = 60_000;
+export const AUTH_DB_STATEMENT_TIMEOUT_MS = 5_000;
+
+export interface AuthPoolOptions {
+  readonly max?: number;
+}
 
 /**
- * One pool for the process. Drizzle checks a client out per query and per
- * transaction, so the advisory lock in actor provisioning stays on one connection.
+ * One pool for the process with defensive timeouts so a slow Postgres query or
+ * burst of `get-session` checks cannot hang the auth server indefinitely.
+ * Drizzle checks a client out per query and per transaction, so the advisory
+ * lock in actor provisioning stays on one connection.
  */
 export function createAuthPool(
   connectionString: string,
   onIdleError: (cause: Error) => void,
+  options: AuthPoolOptions = {},
 ): Pool {
-  const pool = new pg.Pool({ connectionString, max: POOL_MAX });
+  const pool = new pg.Pool({
+    connectionString,
+    max: options.max ?? DEFAULT_AUTH_DB_POOL_MAX,
+    connectionTimeoutMillis: AUTH_DB_CONNECTION_TIMEOUT_MS,
+    idleTimeoutMillis: AUTH_DB_IDLE_TIMEOUT_MS,
+    statement_timeout: AUTH_DB_STATEMENT_TIMEOUT_MS,
+  });
   // An idle client that loses its connection emits here; without a listener Node exits.
   pool.on("error", onIdleError);
   return pool;

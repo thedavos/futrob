@@ -90,6 +90,9 @@ function world() {
         signedIn.delete(actorId);
       },
     },
+    identityEraser: {
+      eraseIdentity: async () => undefined,
+    },
     events: {
       publish: async (event: DomainEvent) => {
         if (failNextPublish) {
@@ -270,5 +273,35 @@ describe("account deletion", () => {
       requestedAt: REQUESTED,
       scheduledFor: new Date("2026-11-17T09:00:00.000Z"),
     });
+  });
+
+  it("erases auth-owned identity via ActorIdentityEraserPort and rolls back if erasure fails", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(DEADLINE);
+
+    let failOnce = true;
+    const erased: ActorId[] = [];
+    const runWithEraser = () =>
+      new ExecuteAccountDeletionUseCase({
+        ...w.deps,
+        identityEraser: {
+          eraseIdentity: async (actorId) => {
+            if (failOnce) {
+              failOnce = false;
+              throw new Error("auth service unavailable");
+            }
+            erased.push(actorId);
+          },
+        },
+      }).execute();
+
+    await expect(runWithEraser()).rejects.toThrow("auth service unavailable");
+    expect(w.states.get(alex)?.kind).toBe("scheduled");
+    expect(w.deletedData.has(alex)).toBe(false);
+
+    await expect(runWithEraser()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    expect(erased).toEqual([alex]);
+    expect(w.states.get(alex)?.kind).toBe("deleted");
   });
 });

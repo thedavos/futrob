@@ -227,11 +227,11 @@ describe.skipIf(!databaseUrl)("postgres encounter candidate associations", () =>
     await insertTenant(pool, `org-b-${suffix}`, `comp-b-${suffix}`);
     orgA = asOrganizationId(`org-a-${suffix}`);
     orgB = asOrganizationId(`org-b-${suffix}`);
-  }, SETUP_TIMEOUT_MS);
+  });
 
   afterAll(async () => {
     await isolated?.drop();
-  }, SETUP_TIMEOUT_MS);
+  });
 
   defineCandidateContract("postgres", async () => ({
     repository: new PostgresEncounterCandidateAssociationRepository(pool),

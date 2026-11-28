@@ -159,7 +159,6 @@ describe("reschedule command recovery", () => {
       await waitFor(() => expect(api.sent.length).toBe(2));
       expect(api.sent[1]!.body).toEqual(api.sent[0]!.body);
     },
-    15_000,
   );
 
   it.each([

@@ -51,7 +51,7 @@ export function registerEmailDispatchRoutes(app: Hono, deps: AppDeps): void {
 
 export function registerEmailPreferenceRoutes(app: Hono, deps: AppDeps): void {
   const { email } = deps.modules.notifications;
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getEmailPreferencesRoute, async (c) => {
     const preferences = await email.getPreferences.execute({ actorId: c.get("actorId") });

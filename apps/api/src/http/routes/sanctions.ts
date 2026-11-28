@@ -33,7 +33,7 @@ type SecuredContext = Context<{ Variables: ServiceAuthVariables }>;
  * no edit or delete route: a sanction is revoked, never removed.
  */
 export function registerSanctionRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
   const { sanctions, teams } = deps.modules;
 
   function scope(c: SecuredContext, params: Record<string, string>) {

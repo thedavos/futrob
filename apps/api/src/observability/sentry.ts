@@ -76,3 +76,9 @@ export function registerGlobalSentryHandlers(): void {
     captureUnexpectedError(cause);
   });
 }
+
+/** Flushes buffered Sentry events during graceful shutdown. */
+export async function flushSentry(timeoutMs: number): Promise<boolean> {
+  if (!Sentry.getClient()) return true;
+  return Sentry.flush(timeoutMs);
+}

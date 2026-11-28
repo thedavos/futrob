@@ -13,7 +13,7 @@ import { jsonResponse } from "@/utils/http-response.ts";
 
 export function registerActorPreferencesRoutes(app: Hono, deps: AppDeps): void {
   const { identity } = deps.modules;
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getActorPreferencesRoute, async (c) => {
     const preferences = await identity.getActorPreferences.execute({ actorId: c.get("actorId") });

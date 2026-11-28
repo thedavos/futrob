@@ -86,13 +86,31 @@ if [[ -z "$web_job" || "$web_job" == "$placeholder_web" || -z "$api_job" || "$ap
   rm -f apps/web/.dev.vars.bak apps/api/.env.bak
 fi
 
-if grep -q '^BETTER_AUTH_SECRET=replace-with-a-local-secret$' apps/web/.dev.vars; then
-  sed -i.bak "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$(openssl rand -hex 32)|" apps/web/.dev.vars
-  rm -f apps/web/.dev.vars.bak
+web_bff="$(sed -n 's/^BFF_SERVICE_SECRET=//p' apps/web/.dev.vars | head -n 1)"
+api_bff="$(sed -n 's/^BFF_SERVICE_SECRET=//p' apps/api/.env | head -n 1)"
+placeholder_web_bff='replace-with-the-same-bff-secret-as-apps-api'
+placeholder_api_bff='local-bff-service-secret-at-least-thirty-two-chars'
+if [[ -z "$web_bff" || "$web_bff" == "$placeholder_web_bff" || -z "$api_bff" || "$api_bff" == "$placeholder_api_bff" || "$web_bff" != "$api_bff" ]]; then
+  bff_secret="$(openssl rand -hex 32)"
+  set_env_var apps/web/.dev.vars BFF_SERVICE_SECRET "$bff_secret"
+  set_env_var apps/api/.env BFF_SERVICE_SECRET "$bff_secret"
 fi
-auth_secret="$(sed -n 's/^BETTER_AUTH_SECRET=//p' apps/web/.dev.vars | head -n 1)"
-if [[ -n "$auth_secret" ]]; then
-  set_env_var apps/auth/.env BETTER_AUTH_SECRET "$auth_secret"
+
+api_auth_internal="$(sed -n 's/^AUTH_INTERNAL_SECRET=//p' apps/api/.env | head -n 1)"
+auth_internal="$(sed -n 's/^AUTH_INTERNAL_SECRET=//p' apps/auth/.env | head -n 1)"
+placeholder_auth_internal='replace-with-a-shared-auth-internal-secret-32-chars'
+if [[ -z "$api_auth_internal" || "$api_auth_internal" == "$placeholder_auth_internal" || "$api_auth_internal" != "$auth_internal" ]]; then
+  internal_secret="$(openssl rand -hex 32)"
+  set_env_var apps/api/.env AUTH_INTERNAL_SECRET "$internal_secret"
+  set_env_var apps/auth/.env AUTH_INTERNAL_SECRET "$internal_secret"
+fi
+if ! grep -q '^FUTROB_AUTH_BASE_URL=' apps/api/.env; then
+  printf '\nFUTROB_AUTH_BASE_URL=http://localhost:8788\n' >> apps/api/.env
+fi
+
+auth_secret="$(sed -n 's/^BETTER_AUTH_SECRET=//p' apps/auth/.env | head -n 1)"
+if [[ -z "$auth_secret" || "$auth_secret" == "replace-with-a-local-secret-of-32-characters" ]]; then
+  set_env_var apps/auth/.env BETTER_AUTH_SECRET "$(openssl rand -hex 32)"
 fi
 # Web forwards the client IP to apps/auth with this shared secret.
 web_proxy="$(sed -n 's/^AUTH_PROXY_SECRET=//p' apps/web/.dev.vars | head -n 1)"

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { AuthServiceMisconfiguredError, AuthUnauthenticatedError } from "./auth-errors.ts";
-import { resolveAuthenticatedRequestActor } from "./authenticated-request-actor.ts";
+import {
+  resolveAuthenticatedRequestActor,
+  resolveAuthenticatedRequestSession,
+} from "./authenticated-request-actor.ts";
 
 const request = new Request("http://localhost:3000/api/v1/players/me", {
   headers: { cookie: "better-auth.session_token=abc" },
@@ -38,5 +41,13 @@ describe("resolveAuthenticatedRequestActor", () => {
     await expect(
       resolveAuthenticatedRequestActor({ request, authService: undefined }),
     ).rejects.toBeInstanceOf(AuthServiceMisconfiguredError);
+  });
+
+  it("returns both actorId and display name from resolveAuthenticatedRequestSession", async () => {
+    const session = await resolveAuthenticatedRequestSession({
+      request,
+      authService: sessionService({ user: { id: "user-1", name: "Sofia" }, actorId: "actor-1" }),
+    });
+    expect(session).toEqual({ actorId: "actor-1", userName: "Sofia" });
   });
 });

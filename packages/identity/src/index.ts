@@ -67,6 +67,7 @@ export {
 export type {
   AccountDeletionBlockersPort,
   AccountDeletionRepository,
+  ActorIdentityEraserPort,
   ActorSessionsPort,
   CredentialVerifierPort,
 } from "./domain/ports/account-deletion.port.ts";

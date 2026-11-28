@@ -111,11 +111,11 @@ postgresSuite("postgres official selection repositories", () => {
         competitionId: asCompetitionId(second.competitionId),
       },
     ];
-  }, SETUP_TIMEOUT_MS);
+  });
 
   afterAll(async () => {
     await isolated?.drop();
-  }, SETUP_TIMEOUT_MS);
+  });
 
   function harness(): SelectionContractHarness {
     return {

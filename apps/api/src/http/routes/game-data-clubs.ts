@@ -8,7 +8,7 @@ import {
 import type { AppDeps } from "@/app.ts";
 import { failureToHttp } from "@/http/errors.ts";
 import { toExternalClubDto, toProviderMatchDto } from "@/http/mappers/game-data.ts";
-import { createInternalOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
+import { createBffOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
   getExternalClubRoute,
   getRecentProviderMatchesRoute,
@@ -37,7 +37,7 @@ async function searchClubs(deps: AppDeps, request: SearchClubsQuery): Promise<Re
  * Mount before any `createServiceOpenApiRouter`, whose `*` middleware would demand an actor.
  */
 export function registerPublicGameDataClubRoutes(app: Hono, deps: AppDeps): void {
-  const internal = createInternalOpenApiRouter(deps.internalJobSecret);
+  const internal = createBffOpenApiRouter(deps);
   internal.openapi(searchExternalClubsAnonymouslyRoute, async (c) =>
     searchClubs(deps, c.req.valid("query")),
   );
@@ -46,7 +46,7 @@ export function registerPublicGameDataClubRoutes(app: Hono, deps: AppDeps): void
 
 export function registerGameDataClubRoutes(app: Hono, deps: AppDeps): void {
   const { gameData } = deps.modules;
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(searchExternalClubsRoute, async (c) => searchClubs(deps, c.req.valid("query")));
 

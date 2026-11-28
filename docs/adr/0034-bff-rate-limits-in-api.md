@@ -55,8 +55,11 @@ tenía que quedar accesible desde Hyperdrive solo por esa tabla. `apps/api` ya e
   Cloudflare. Solo `apps/api` y `apps/auth` hablan con Postgres.
 - Cada ruta limitada suma una llamada HTTP del edge al API antes de su llamada de producto.
   Antes era una conexión del Worker a Hyperdrive. No se midió la diferencia.
-- El API no limita sus propias rutas: solo el BFF las alcanza, con el secreto interno. Un
-  cliente nuevo que llame al API directo tendría que pasar por esta misma comprobación.
+- Las rutas que pasan por el web BFF usan `POST /internal/rate-limits/check` (con `BFF_SERVICE_SECRET`).
+  Para clientes nativos que llamen directo a `apps/api` con token Bearer de usuario (sin BFF),
+  `apps/api` aplica las mismas políticas vía `DIRECT_BEARER_ROUTE_RATE_LIMITS` usando `API_TRUSTED_IP_HEADER`
+  o la IP TCP del par, y omite la comprobación cuando el request llega firmado por el BFF para no
+  contar doble. Fuera de `NODE_ENV=development` explícito, falla cerrado con 503.
 - Al desplegar, `RATE_LIMIT_FINGERPRINT_SECRET` se configura en el API (Railway) y se
   retira del Worker. Si se reutiliza el valor anterior, las ventanas abiertas siguen
   contando; si no, se reinician una vez.
