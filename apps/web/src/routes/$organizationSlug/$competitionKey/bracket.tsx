@@ -8,6 +8,7 @@ import { PortalBracketView } from "@/modules/public-portal/presentation/public-p
 import { getPublicPortalBracket } from "@/modules/public-portal/server/public-portal.functions.ts";
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/bracket")({
+  staleTime: 30_000,
   loader: async ({ params }) => sectionRead(await getPublicPortalBracket({ data: params })),
   pendingComponent: PortalBracketLoading,
   component: PortalBracketRoute,

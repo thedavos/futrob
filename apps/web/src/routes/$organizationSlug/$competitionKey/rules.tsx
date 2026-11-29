@@ -8,6 +8,7 @@ import { PortalRulesView } from "@/modules/public-portal/presentation/public-por
 import { getPublicPortalRules } from "@/modules/public-portal/server/public-portal.functions.ts";
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/rules")({
+  staleTime: 30_000,
   loader: async ({ params }) => sectionRead(await getPublicPortalRules({ data: params })),
   pendingComponent: PortalRulesLoading,
   component: PortalRulesRoute,

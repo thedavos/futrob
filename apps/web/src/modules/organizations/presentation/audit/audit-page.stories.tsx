@@ -10,7 +10,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { AuditPageView, type AuditPageState } from "./audit-page.tsx";
 import type { AuditFilters } from "./audit-filters.tsx";
 
@@ -146,21 +146,18 @@ function AuditStory({
   const [queryClient] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
     const scope = { organizationId: "org-1", competitionId: "competition-1" };
-    client.setQueryData(
-      queryKeys.authorization.effectiveAccess(scope, [ORGANIZATION_PERMISSION.auditTrailRead]),
-      {
-        actorId: "actor-organizer",
-        scope,
-        roles: [],
-        permissions: [
-          {
-            permission: ORGANIZATION_PERMISSION.auditTrailRead,
-            allowed: true,
-            decidedAt: "organization",
-          },
-        ],
-      },
-    );
+    client.setQueryData(effectiveAccessQueryKey(scope, [ORGANIZATION_PERMISSION.auditTrailRead]), {
+      actorId: "actor-organizer",
+      scope,
+      roles: [],
+      permissions: [
+        {
+          permission: ORGANIZATION_PERMISSION.auditTrailRead,
+          allowed: true,
+          decidedAt: "organization",
+        },
+      ],
+    });
     return client;
   });
   const data = {

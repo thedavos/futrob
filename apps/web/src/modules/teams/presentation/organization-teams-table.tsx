@@ -262,17 +262,14 @@ function CompetitionChip({
     { organizationId, competitionId: entry.competitionId },
     DESTINATION_PARTICIPANTS,
   );
+  const canReadParticipants =
+    !participants.loading && !participants.unavailable && participants.readParticipants;
   const roster = useCapabilities(
     { organizationId, competitionId: entry.competitionId, teamId },
     DESTINATION_ROSTER,
+    { enabled: canReadParticipants },
   );
-  const linked =
-    !participants.loading &&
-    !participants.unavailable &&
-    !roster.loading &&
-    !roster.unavailable &&
-    participants.readParticipants &&
-    roster.readRoster;
+  const linked = canReadParticipants && !roster.loading && !roster.unavailable && roster.readRoster;
   const statusLabel = t(`org.teams.entry.${entry.status}`);
   const statusIcon =
     entry.status === "approved" ? (

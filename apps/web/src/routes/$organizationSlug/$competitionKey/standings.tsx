@@ -8,6 +8,7 @@ import { PortalStandingsView } from "@/modules/public-portal/presentation/public
 import { getPublicPortalStandings } from "@/modules/public-portal/server/public-portal.functions.ts";
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/standings")({
+  staleTime: 30_000,
   loader: async ({ params }) => sectionRead(await getPublicPortalStandings({ data: params })),
   pendingComponent: PortalStandingsLoading,
   component: PortalStandingsRoute,

@@ -22,6 +22,7 @@ interface CoverLoaderData {
 const portalRoute = getRouteApi("/$organizationSlug/$competitionKey");
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/")({
+  staleTime: 30_000,
   loader: async ({ params }): Promise<CoverLoaderData> => {
     // The calendar comes from the portal layout loader, which already read it for the hero.
     const [standingsRead, scorerRead, assisterRead, ratingRead] = await Promise.all([

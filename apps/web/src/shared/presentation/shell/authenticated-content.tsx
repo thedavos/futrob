@@ -14,12 +14,19 @@ const styles = stylex.create({
   },
 });
 
-export function AuthenticatedContent({ children }: { readonly children: ReactNode }) {
-  // The URL changes before destination loaders finish; the outlet still renders the
-  // committed matches. Keep its frame until those matches commit together.
-  const bare = useRouterState({
+/**
+ * Whether the committed matches render without the shell. The URL changes before destination
+ * loaders finish; the outlet still renders the committed matches, so read those, not the URL.
+ */
+export function useIsBareAuthenticatedRoute(): boolean {
+  return useRouterState({
     select: (state) => state.matches.some((match) => isBareAuthenticatedRoute(match.pathname)),
   });
+}
+
+export function AuthenticatedContent({ children }: { readonly children: ReactNode }) {
+  // Keep the frame until the destination matches commit together.
+  const bare = useIsBareAuthenticatedRoute();
   return bare ? (
     <div {...applyStyles(styles.bare)}>{children}</div>
   ) : (

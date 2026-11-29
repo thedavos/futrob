@@ -19,7 +19,7 @@ import {
   resetCompetitionsStoryRequests,
 } from "@/modules/competitions/presentation/competitions-story-client.ts";
 import { configureOrganizationsStory } from "@/modules/organizations/presentation/organizations-story-client.ts";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { CreateCompetitionForm } from "./create-competition-form.tsx";
 
 const styles = stylex.create({
@@ -50,9 +50,7 @@ function CreateStoryShell({
       },
     });
     queryClient.setQueryData(
-      queryKeys.authorization.effectiveAccess({ organizationId: ORG }, [
-        COMPETITION_PERMISSION.update,
-      ]),
+      effectiveAccessQueryKey({ organizationId: ORG }, [COMPETITION_PERMISSION.update]),
       {
         actorId: "actor-story",
         scope: { organizationId: ORG },

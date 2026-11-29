@@ -43,8 +43,6 @@ import {
   listOrganizationTeams,
 } from "@/modules/competitions/presentation/competitions-browser-client.ts";
 import { workspaceAccessQueryOptions } from "@/shared/presentation/shell/workspace-access.ts";
-import { getEffectiveAccess } from "@/context/permissions.ts";
-import { COMPETITION_PERMISSION } from "@futrob/competitions";
 
 interface OnboardingFlowValue {
   readonly saving: boolean;
@@ -337,7 +335,6 @@ export function OnboardingFlowProvider({
 
 async function prepareOrganizationDashboard(queryClient: QueryClient, organizationId: string) {
   const scope = { organizationId };
-  const permissions = [COMPETITION_PERMISSION.update];
   const ready = Promise.all([
     queryClient.prefetchQuery({
       queryKey: queryKeys.competitions.byOrganization(organizationId),
@@ -348,10 +345,6 @@ async function prepareOrganizationDashboard(queryClient: QueryClient, organizati
       queryFn: () => listOrganizationTeams(organizationId),
     }),
     queryClient.prefetchQuery(workspaceAccessQueryOptions(scope)),
-    queryClient.prefetchQuery({
-      queryKey: queryKeys.authorization.effectiveAccess(scope, permissions),
-      queryFn: () => getEffectiveAccess(scope, permissions),
-    }),
   ]);
   // Keep the review stable through ordinary reads, but let the dashboard handle
   // slow/offline queries after three seconds. Prefetch failures never reject completion.

@@ -1,5 +1,4 @@
 import { Outlet, createFileRoute, notFound, useLocation, useRouter } from "@tanstack/react-router";
-import { z } from "zod";
 import {
   layoutPublicBracketStage,
   publicBracketChampionName,
@@ -29,11 +28,8 @@ import {
 } from "@/modules/public-portal/server/public-portal.functions.ts";
 import { getSiteOrigin } from "@/shared/infrastructure/seo/site-origin.ts";
 import { NOINDEX_META } from "@/shared/infrastructure/seo/crawl-policy.ts";
-import { SUPPORTED_LOCALES } from "@/shared/presentation/i18n/catalogs.ts";
-import { DEFAULT_LOCALE } from "@/shared/presentation/i18n/locale.ts";
+import { rootLocaleFromMatches } from "@/shared/presentation/i18n/localized-head.ts";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
-
-const rootLocaleSchema = z.enum(SUPPORTED_LOCALES).catch(DEFAULT_LOCALE);
 
 /**
  * Public portal of a published competition (ADR-0024): `/{organizationSlug}/{competitionKey}`.
@@ -41,6 +37,7 @@ const rootLocaleSchema = z.enum(SUPPORTED_LOCALES).catch(DEFAULT_LOCALE);
  * competition is the same not-found page.
  */
 export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
+  staleTime: 30_000,
   loader: async ({ params }) => {
     const ref = parsePortalRef(params);
     if (!ref) throw notFound();
@@ -80,7 +77,7 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
     return { ref, competition, calendar, progress, championName, origin: getSiteOrigin() };
   },
   head: ({ loaderData, matches }) => {
-    const t = createTranslator(rootLocaleSchema.parse(matches[0]?.loaderData));
+    const t = createTranslator(rootLocaleFromMatches(matches));
     if (!loaderData) {
       return { meta: [{ title: `${t("portal.notFound.title")} | Futrob` }, NOINDEX_META] };
     }

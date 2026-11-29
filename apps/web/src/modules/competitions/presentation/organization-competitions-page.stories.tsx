@@ -19,6 +19,7 @@ import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { OrganizationCompetitionsPage } from "./organization-competitions-page.tsx";
 import { ORGANIZATION_COMPETITIONS_SKELETON_ROWS } from "./organization-competitions-skeleton.tsx";
 
@@ -146,9 +147,7 @@ function OrganizationCompetitionsStoryShell({
         : null;
     const canCreate = scenario !== "forbiddenEmpty";
     queryClient.setQueryData(
-      queryKeys.authorization.effectiveAccess({ organizationId: ORG_ID }, [
-        COMPETITION_PERMISSION.update,
-      ]),
+      effectiveAccessQueryKey({ organizationId: ORG_ID }, [COMPETITION_PERMISSION.update]),
       {
         actorId: "actor-story",
         scope: { organizationId: ORG_ID },

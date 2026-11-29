@@ -1,4 +1,5 @@
 import {
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -17,7 +18,8 @@ import type {
 } from "@futrob/api-contracts";
 import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import { teamsBrowserClient } from "./teams-browser-client.ts";
+import { readKeepingRefusal, type StoredRead } from "@/shared/presentation/query/stored-refusal.ts";
+import { TeamsClientError, teamsBrowserClient } from "./teams-browser-client.ts";
 
 export function useCompetitionTeamManagementQuery(organizationId: string, competitionId: string) {
   type Page = Awaited<ReturnType<typeof teamsBrowserClient.listCompetitionManagement>>;
@@ -61,19 +63,41 @@ export async function listEveryCompetitionManagementPage(
   return items;
 }
 
+export type CompetitionManagementAllRead = StoredRead<ManagementPage["items"]>;
+
+/**
+ * Canonical full-list read for competition team management, storing authoritative refusals
+ * so every consumer (setup club names, standings names, team stats names, sanctions) shares
+ * one cache entry and drops stale labels immediately on revocation.
+ */
+export function competitionManagementAllQueryOptions(
+  organizationId: string,
+  competitionId: string,
+) {
+  return queryOptions({
+    queryKey: queryKeys.teams.competitionManagementAll(organizationId, competitionId),
+    queryFn: (): Promise<CompetitionManagementAllRead> =>
+      readKeepingRefusal(
+        () => listEveryCompetitionManagementPage(organizationId, competitionId, 50),
+        (error) => (error instanceof TeamsClientError ? error.status : undefined),
+      ),
+  });
+}
+
 /** Loads every management page so setup can map team ids to club names without fetch-in-effect. */
 export function useCompetitionTeamClubNamesQuery(organizationId: string, competitionId: string) {
   return useQuery({
-    queryKey: queryKeys.teams.competitionManagementClubNames(organizationId, competitionId),
-    queryFn: async () => {
+    ...competitionManagementAllQueryOptions(organizationId, competitionId),
+    enabled: organizationId.length > 0 && competitionId.length > 0,
+    select: (read) => {
       const names: Record<string, string> = {};
-      const items = await listEveryCompetitionManagementPage(organizationId, competitionId, 25);
-      for (const item of items) {
-        if (item.externalClub) names[item.team.id] = item.externalClub.externalClubName;
+      if (read.outcome === "value") {
+        for (const item of read.value) {
+          if (item.externalClub) names[item.team.id] = item.externalClub.externalClubName;
+        }
       }
       return names;
     },
-    enabled: organizationId.length > 0 && competitionId.length > 0,
   });
 }
 
@@ -102,16 +126,12 @@ type TeamMutationScope = {
 
 async function invalidateTeamManagement(
   queryClient: QueryClient,
-  { organizationId, competitionId, teamId }: TeamMutationScope,
+  { organizationId, competitionId }: Pick<TeamMutationScope, "organizationId" | "competitionId">,
 ): Promise<void> {
-  await Promise.all([
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
-    }),
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.teams.competitionManagementDetail(organizationId, competitionId, teamId),
-    }),
-  ]);
+  // Prefix invalidation covers the infinite list, the shared `all` entry, and every team detail.
+  await queryClient.invalidateQueries({
+    queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
+  });
 }
 
 export function useChangeRosterRoleMutation(scope: TeamMutationScope) {
@@ -276,7 +296,7 @@ export function useCreateRosterInvitationMutation(scope: TeamMutationScope) {
 export function useDecideTeamEntryMutation(
   organizationId: string,
   competitionId: string,
-  teamId: string,
+  _teamId: string,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -284,7 +304,7 @@ export function useDecideTeamEntryMutation(
       teamsBrowserClient.decideEntry(organizationId, competitionId, input.entryId, input.decision),
     onSuccess: async () => {
       await Promise.all([
-        invalidateTeamManagement(queryClient, { organizationId, competitionId, teamId }),
+        invalidateTeamManagement(queryClient, { organizationId, competitionId }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.competitions.participants(organizationId, competitionId),
         }),

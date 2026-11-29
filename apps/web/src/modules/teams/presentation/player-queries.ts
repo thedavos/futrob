@@ -36,8 +36,10 @@ export function useAddMyGameAccountMutation() {
     mutationFn: (input: AddMyPlayerGameAccountRequest) =>
       teamsBrowserClient.addMyGameAccount(input),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.players.me() });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.gameData.meRecentMatches() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.players.me() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.gameData.meRecentMatches() }),
+      ]);
     },
   });
 }
@@ -53,8 +55,10 @@ export function useUpdateMyGameAccountMutation() {
         gameEdition: input.gameEdition,
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.players.me() });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.gameData.meRecentMatches() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.players.me() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.gameData.meRecentMatches() }),
+      ]);
     },
   });
 }
@@ -80,8 +84,10 @@ export function useSetActiveTeamMutation() {
   return useMutation({
     mutationFn: (input: SetActiveTeamRequest) => teamsBrowserClient.setActiveTeam(input),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.players.meTeams() });
-      await invalidateEffectiveAccessQueries(queryClient);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.players.meTeams() }),
+        invalidateEffectiveAccessQueries(queryClient),
+      ]);
     },
   });
 }
@@ -93,9 +99,11 @@ export function useAcceptRosterInvitationMutation() {
     mutationFn: (input: AcceptRosterInvitationRequest) =>
       teamsBrowserClient.acceptRosterInvitation(input),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.players.meTeams() });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.players.me() });
-      await invalidateEffectiveAccessQueries(queryClient);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.players.meTeams() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.players.me() }),
+        invalidateEffectiveAccessQueries(queryClient),
+      ]);
     },
   });
 }
@@ -157,11 +165,15 @@ export function useRespondToRosterInvitationMutation() {
       void refreshInbox();
     },
     onSuccess: async (data) => {
-      await refreshInbox();
       if (data.status === "accepted") {
-        await queryClient.invalidateQueries({ queryKey: queryKeys.players.meTeams() });
-        await queryClient.invalidateQueries({ queryKey: queryKeys.players.me() });
-        await invalidateEffectiveAccessQueries(queryClient);
+        await Promise.all([
+          refreshInbox(),
+          queryClient.invalidateQueries({ queryKey: queryKeys.players.meTeams() }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.players.me() }),
+          invalidateEffectiveAccessQueries(queryClient),
+        ]);
+      } else {
+        await refreshInbox();
       }
     },
   });

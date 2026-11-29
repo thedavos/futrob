@@ -16,7 +16,7 @@ import {
 } from "@futrob/ui";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { useCan } from "@/shared/presentation/permissions/index.ts";
+import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import { OrganizationSettingsForm } from "./organization-settings-form.tsx";
 import { useOrganizationProfileQuery } from "./organization-queries.ts";
 import { OrganizationSettingsFormSkeleton } from "./organization-settings-skeleton.tsx";
@@ -40,12 +40,16 @@ const styles = stylex.create({
   },
 });
 
+const SETTINGS_CAPABILITIES = {
+  audit: ORGANIZATION_PERMISSION.auditTrailRead,
+  update: ORGANIZATION_PERMISSION.update,
+} as const;
+
 export function OrganizationSettingsPage({ organizationId }: { readonly organizationId: string }) {
   const { t } = useI18n();
   const profileQuery = useOrganizationProfileQuery(organizationId);
-  const audit = useCan({ organizationId }, ORGANIZATION_PERMISSION.auditTrailRead);
-  const update = useCan({ organizationId }, ORGANIZATION_PERMISSION.update);
-  const readOnly = !update.loading && !update.allowed;
+  const caps = useCapabilities({ organizationId }, SETTINGS_CAPABILITIES);
+  const readOnly = !caps.loading && !caps.update;
   const loading = profileQuery.isPending;
   const loadingLabel = t("organizations.settings.loading");
   const statusRef = useRef<HTMLSpanElement>(null);
@@ -76,7 +80,7 @@ export function OrganizationSettingsPage({ organizationId }: { readonly organiza
       </PageHeader>
 
       <div {...applyStyles(styles.body)}>
-        {audit.allowed ? (
+        {caps.audit ? (
           <TextLink href={`/orgs/${encodeURIComponent(organizationId)}/settings/audit`}>
             {t("audit.title")}
           </TextLink>
@@ -105,7 +109,7 @@ export function OrganizationSettingsPage({ organizationId }: { readonly organiza
 
           {profileQuery.data ? (
             <OrganizationSettingsForm
-              canEdit={update.allowed}
+              canEdit={caps.update}
               key={profileQuery.data.organizationId}
               profile={profileQuery.data}
             />

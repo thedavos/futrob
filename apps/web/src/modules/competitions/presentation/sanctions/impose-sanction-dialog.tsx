@@ -25,11 +25,10 @@ import {
 import { PlusIcon } from "@phosphor-icons/react";
 import { useCompetitionEncountersQuery } from "@/modules/results/presentation/encounter-queries.ts";
 import {
-  listEveryCompetitionManagementPage,
+  competitionManagementAllQueryOptions,
   useCompetitionTeamManagementDetailQuery,
 } from "@/modules/teams/presentation/competition-team-queries.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { sanctionFailureText } from "./sanction-queries.ts";
 import { PLAYER_SANCTION_TYPES, SANCTION_TYPES, sanctionTypeLabel } from "./sanction-view.ts";
@@ -38,19 +37,28 @@ import { styles } from "./sanctions.styles.ts";
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
 
-/** Teams with an approved entry: the only ones a sanction can fall on. */
+/**
+ * Teams with an approved entry: the only ones a sanction can fall on. A refused team list is
+ * a failed read, never "no teams", so the dialog offers a retry instead of an empty picker.
+ */
 function useSanctionableTeams({ organizationId, competitionId }: Scope, enabled: boolean) {
-  return useQuery({
-    queryKey: [
-      ...queryKeys.teams.competitionManagement(organizationId, competitionId),
-      "sanctionable",
-    ],
-    queryFn: async () =>
-      (await listEveryCompetitionManagementPage(organizationId, competitionId, 50))
-        .filter((item) => item.entry.status === "approved")
-        .map((item) => ({ teamId: item.team.id, name: item.team.name })),
-    enabled,
+  const query = useQuery({
+    ...competitionManagementAllQueryOptions(organizationId, competitionId),
+    enabled: enabled && organizationId.length > 0 && competitionId.length > 0,
+    select: (read) =>
+      read.outcome === "value"
+        ? read.value
+            .filter((item) => item.entry.status === "approved")
+            .map((item) => ({ teamId: item.team.id, name: item.team.name }))
+        : null,
   });
+  const refused = query.data === null;
+  return {
+    data: query.data ?? undefined,
+    isError: query.isError || refused,
+    isPending: query.isPending,
+    refetch: query.refetch,
+  };
 }
 
 /** Opens the form to record a new sanction. The server re-checks permission and target. */

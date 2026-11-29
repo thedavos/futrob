@@ -11,6 +11,7 @@ import {
 } from "@/modules/public-portal/server/public-portal.functions.ts";
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/teams")({
+  staleTime: 30_000,
   loader: async ({ params }) => {
     const [teamsRead, standingsRead] = await Promise.all([
       getPublicPortalTeams({ data: params }),

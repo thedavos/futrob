@@ -1,7 +1,10 @@
 import { useMemo } from "react";
 import type { AuthorizationScopeDto } from "@futrob/api-contracts";
 import type { Permission } from "@futrob/shared-kernel";
-import { useEffectivePermissions } from "@/shared/presentation/query/use-effective-permissions.ts";
+import {
+  useEffectivePermissions,
+  type UseEffectivePermissionsOptions,
+} from "@/shared/presentation/query/use-effective-permissions.ts";
 import { can } from "./can.ts";
 
 export type CanQuery = {
@@ -10,8 +13,12 @@ export type CanQuery = {
   readonly unavailable: boolean;
 };
 
-export function useCan(scope: AuthorizationScopeDto, permission: Permission): CanQuery {
-  const { allowed, capability } = useEffectivePermissions(scope, [permission]);
+export function useCan(
+  scope: AuthorizationScopeDto,
+  permission: Permission,
+  options?: UseEffectivePermissionsOptions,
+): CanQuery {
+  const { allowed, capability } = useEffectivePermissions(scope, [permission], options);
   return {
     allowed: can(allowed, permission),
     loading: capability.status === "loading",
@@ -39,9 +46,10 @@ function buildCapabilityFlags<T extends CapabilityMap>(
 export function useCapabilities<T extends CapabilityMap>(
   scope: AuthorizationScopeDto,
   map: T,
+  options?: UseEffectivePermissionsOptions,
 ): CapabilitiesQuery<T> {
   const permissions = useMemo(() => Object.values(map), [map]);
-  const { allowed, capability } = useEffectivePermissions(scope, permissions);
+  const { allowed, capability } = useEffectivePermissions(scope, permissions, options);
   const flags = useMemo(() => buildCapabilityFlags(allowed, map), [allowed, map]);
 
   return {

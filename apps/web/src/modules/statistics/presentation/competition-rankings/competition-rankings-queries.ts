@@ -91,8 +91,9 @@ export function useRankingNames(
   teamIds: readonly string[],
   enabled: boolean,
 ): RankingNamesState {
+  const uniqueTeamIds = [...new Set(teamIds)];
   const results = useQueries({
-    queries: teamIds.map((teamId) => ({
+    queries: uniqueTeamIds.map((teamId) => ({
       queryKey: rankingRosterQueryKey(organizationId, competitionId, teamId),
       queryFn: () => readRoster(organizationId, competitionId, teamId),
       enabled,

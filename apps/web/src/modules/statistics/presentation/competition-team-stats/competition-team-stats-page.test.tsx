@@ -208,7 +208,7 @@ describe("CompetitionTeamStatsRoute", () => {
     const retryButton = () => screen.getByRole("button", { name: "Reintentar" });
     const FORBIDDEN = "No tienes acceso a estas estadísticas";
     const statsKey = queryKeys.statistics.competitionTeams("org-1", "competition-1");
-    const namesKey = queryKeys.teams.competitionManagementTeamNames("org-1", "competition-1");
+    const namesKey = queryKeys.teams.competitionManagementAll("org-1", "competition-1");
 
     /** Serves a mutable response per path so a test can change the server's answer. */
     function switchable(initial: Record<string, () => Response>) {
@@ -299,7 +299,7 @@ describe("CompetitionTeamStatsRoute", () => {
         await waitFor(() => expect(screen.queryByText("Cuervos FC")).toBeNull());
         expect(screen.getByRole("table")).toBeTruthy();
         expect(screen.getAllByRole("rowheader")).toHaveLength(completeTeamStatsFixture.length);
-        expect(client.getQueryData(namesKey)).toEqual({ kind: "denied" });
+        expect(client.getQueryData(namesKey)).toEqual({ outcome: "refused", status });
       },
     );
 

@@ -13,6 +13,7 @@ import { getPublicPortalRanking } from "@/modules/public-portal/server/public-po
  * section URL renders top scorers with a 200 instead of redirecting to add a default.
  */
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/rankings")({
+  staleTime: 30_000,
   validateSearch: portalRankingSearchSchema,
   loaderDeps: ({ search }) => ({ kind: search.kind ?? "scorer" }),
   loader: async ({ deps, params }) =>

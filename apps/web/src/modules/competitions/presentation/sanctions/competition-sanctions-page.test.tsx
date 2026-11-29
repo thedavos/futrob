@@ -44,9 +44,11 @@ type Sent = { readonly method: string; readonly path: string; readonly body: unk
 function serve({
   canManage,
   list,
+  teams,
 }: {
   readonly canManage: boolean;
   readonly list: () => Response;
+  readonly teams?: () => Response;
 }) {
   const sent: Sent[] = [];
   let sanctions = [active];
@@ -80,6 +82,7 @@ function serve({
         return response.ok ? Response.json({ sanctions }) : response;
       }
       if (url.pathname === `${COMPETITION}/team-management`) {
+        if (teams) return teams();
         const team = teamSummaryFixture();
         return Response.json({
           items: [{ ...team, entry: { ...team.entry, status: "approved" } }],
@@ -300,5 +303,20 @@ describe("Competition sanctions page", () => {
 
     expect(await screen.findByText("Escribe un número entero entre 1 y 100.")).toBeTruthy();
     expect(sent.filter((request) => request.method === "POST")).toEqual([]);
+  });
+
+  it("offers a retry, not an empty team picker, when the team list is refused", async () => {
+    const user = userEvent.setup();
+    serve({
+      canManage: true,
+      list: () => Response.json({ sanctions: [] }),
+      teams: () => failure(403, "teams.read_forbidden"),
+    });
+    renderRoute();
+
+    await user.click(await screen.findByRole("button", { name: "Sancionar" }));
+
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+    expect(screen.getAllByText("No se pudieron cargar los equipos.").length).toBeGreaterThan(0);
   });
 });

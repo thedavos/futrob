@@ -7,7 +7,7 @@ import { ActionBar, ActionBarEnd, ActionBarStart, applyProps } from "@futrob/ui"
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import {
   ShellActionBarProvider,
   useShellActionBar,
@@ -44,7 +44,7 @@ type ScenarioId = (typeof SCENARIO_IDS)[number];
 
 function seedAccess(queryClient: QueryClient) {
   queryClient.setQueryData(
-    queryKeys.authorization.effectiveAccess({ organizationId: ORG, competitionId: COMPETITION }, [
+    effectiveAccessQueryKey({ organizationId: ORG, competitionId: COMPETITION }, [
       ...SETUP_PERMISSIONS,
     ]),
     {
