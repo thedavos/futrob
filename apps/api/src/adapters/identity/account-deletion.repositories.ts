@@ -14,7 +14,14 @@ const deletionRowSchema = z.object({
   deleted_at: z.date().nullable(),
 });
 
-/** Account lifecycle columns on `actors` (migration 0067, ADR-0030). */
+const erasureRowSchema = z.object({
+  deletion_scheduled_for: z.date().nullable(),
+  deletion_sessions_revoked_at: z.date().nullable(),
+  deletion_erasure_started_at: z.date().nullable(),
+  deleted_at: z.date().nullable(),
+});
+
+/** Account lifecycle columns on `actors` (migrations 0067 and 0071, ADR-0030). */
 export class PostgresAccountDeletionRepository implements AccountDeletionRepository {
   constructor(private readonly pool: Pool) {}
 
@@ -45,18 +52,80 @@ export class PostgresAccountDeletionRepository implements AccountDeletionReposit
   }): Promise<void> {
     // A concurrent request that scheduled first keeps its dates.
     await getPgExecutor(this.pool).query(
-      `UPDATE actors SET deletion_requested_at = $2, deletion_scheduled_for = $3
+      `UPDATE actors SET deletion_requested_at = $2, deletion_scheduled_for = $3,
+         deletion_sessions_revoked_at = NULL
        WHERE id = $1 AND deletion_requested_at IS NULL AND deleted_at IS NULL`,
       [input.actorId, input.requestedAt, input.scheduledFor],
     );
   }
 
   async cancel(actorId: ActorId): Promise<void> {
+    // Waits on the job's row lock; once erasure started, the cancel matches nothing.
     await getPgExecutor(this.pool).query(
-      `UPDATE actors SET deletion_requested_at = NULL, deletion_scheduled_for = NULL
-       WHERE id = $1 AND deleted_at IS NULL`,
+      `UPDATE actors SET deletion_requested_at = NULL, deletion_scheduled_for = NULL,
+         deletion_sessions_revoked_at = NULL
+       WHERE id = $1 AND deleted_at IS NULL AND deletion_erasure_started_at IS NULL`,
       [actorId],
     );
+  }
+
+  async lockForErasure(input: {
+    readonly actorId: ActorId;
+    readonly now: Date;
+  }): Promise<"not-due" | "pending" | "erasing"> {
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT deletion_scheduled_for, deletion_sessions_revoked_at,
+              deletion_erasure_started_at, deleted_at
+       FROM actors WHERE id = $1 FOR UPDATE`,
+      [input.actorId],
+    );
+    const row = result.rows[0];
+    if (!row) return "not-due";
+    const parsed = erasureRowSchema.parse(row);
+    if (parsed.deleted_at) return "not-due";
+    if (parsed.deletion_erasure_started_at) return "erasing";
+    if (!parsed.deletion_scheduled_for || parsed.deletion_scheduled_for > input.now) {
+      return "not-due";
+    }
+    return parsed.deletion_sessions_revoked_at ? "pending" : "not-due";
+  }
+
+  async markErasureStarted(input: {
+    readonly actorId: ActorId;
+    readonly startedAt: Date;
+  }): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `UPDATE actors SET deletion_erasure_started_at = $2
+       WHERE id = $1 AND deletion_scheduled_for IS NOT NULL AND deleted_at IS NULL
+         AND deletion_erasure_started_at IS NULL`,
+      [input.actorId, input.startedAt],
+    );
+  }
+
+  async markSessionsRevoked(input: {
+    readonly actorId: ActorId;
+    readonly revokedAt: Date;
+  }): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `UPDATE actors SET deletion_sessions_revoked_at = $2
+       WHERE id = $1 AND deletion_requested_at IS NOT NULL AND deleted_at IS NULL
+         AND deletion_sessions_revoked_at IS NULL`,
+      [input.actorId, input.revokedAt],
+    );
+  }
+
+  async listPendingSessionRevocations(input: {
+    readonly limit: number;
+  }): Promise<readonly ActorId[]> {
+    const result = await getPgExecutor(this.pool).query<{ id: string }>(
+      `SELECT id FROM actors
+       WHERE deletion_requested_at IS NOT NULL AND deletion_sessions_revoked_at IS NULL
+         AND deleted_at IS NULL
+       ORDER BY deletion_requested_at, id
+       LIMIT $1`,
+      [input.limit],
+    );
+    return result.rows.map((row) => asActorId(row.id));
   }
 
   async listDue(input: {
@@ -96,6 +165,8 @@ export class PostgresAccountDeletionRepository implements AccountDeletionReposit
 /** Process-local lifecycle for the API without `DATABASE_URL`, where auth is unavailable. */
 export class InMemoryAccountDeletionRepository implements AccountDeletionRepository {
   readonly states = new Map<ActorId, AccountDeletionState>();
+  readonly sessionsRevoked = new Set<ActorId>();
+  readonly erasing = new Set<ActorId>();
 
   async findState(actorId: ActorId): Promise<AccountDeletionState> {
     return this.states.get(actorId) ?? { kind: "active" };
@@ -115,7 +186,42 @@ export class InMemoryAccountDeletionRepository implements AccountDeletionReposit
   }
 
   async cancel(actorId: ActorId): Promise<void> {
-    if (this.states.get(actorId)?.kind === "scheduled") this.states.delete(actorId);
+    if (this.states.get(actorId)?.kind !== "scheduled" || this.erasing.has(actorId)) return;
+    this.states.delete(actorId);
+    this.sessionsRevoked.delete(actorId);
+  }
+
+  async lockForErasure(input: {
+    readonly actorId: ActorId;
+    readonly now: Date;
+  }): Promise<"not-due" | "pending" | "erasing"> {
+    const state = this.states.get(input.actorId);
+    if (state?.kind !== "scheduled") return "not-due";
+    if (this.erasing.has(input.actorId)) return "erasing";
+    if (state.scheduledFor > input.now || !this.sessionsRevoked.has(input.actorId)) {
+      return "not-due";
+    }
+    return "pending";
+  }
+
+  async markErasureStarted(input: { readonly actorId: ActorId }): Promise<void> {
+    if (this.states.get(input.actorId)?.kind === "scheduled") this.erasing.add(input.actorId);
+  }
+
+  async markSessionsRevoked(input: { readonly actorId: ActorId }): Promise<void> {
+    if (this.states.get(input.actorId)?.kind === "scheduled") {
+      this.sessionsRevoked.add(input.actorId);
+    }
+  }
+
+  async listPendingSessionRevocations(input: {
+    readonly limit: number;
+  }): Promise<readonly ActorId[]> {
+    return [...this.states]
+      .flatMap(([actorId, state]) =>
+        state.kind === "scheduled" && !this.sessionsRevoked.has(actorId) ? [actorId] : [],
+      )
+      .slice(0, input.limit);
   }
 
   async listDue(input: {

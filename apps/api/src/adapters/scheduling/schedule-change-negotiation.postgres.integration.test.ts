@@ -129,7 +129,7 @@ suite("schedule change negotiation on Postgres", () => {
     expect(await count(pool, "schedule_change_proposals")).toBe(2);
     expect(await count(pool, "schedule_change_command_receipts")).toBe(2);
 
-    const reused = await second.counter(captainB, teamB, { proposalId: d1, version: 1 });
+    const reused = await second.counter(captainB, teamB, { proposalId: d1, version: 1 }, 13);
     expect(errorCode(reused)).toBe("scheduling.schedule_change_idempotency_conflict");
 
     second.grants.revoke(captainB, ENCOUNTER_PERMISSION.rescheduleRequest, teamB);

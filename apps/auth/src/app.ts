@@ -16,11 +16,21 @@ export interface AuthAppDeps {
   readonly internal?: {
     readonly secret?: string;
     readonly actors: InternalActorOperations;
+    /**
+     * Resolves a user's Bearer session token to its ActorId for `apps/api`. Runs in process,
+     * outside Better Auth's per-IP HTTP rate limit: every direct mobile request reaches auth
+     * from the API's address, and the API applies its own per-client limit (ADR-0034).
+     */
+    readonly resolveSessionActor: (token: string) => Promise<string | null>;
   };
 }
 
 const verifyPasswordBodySchema = z.object({
   password: z.string(),
+});
+
+const resolveSessionBodySchema = z.object({
+  token: z.string().min(1).max(4096),
 });
 
 function digest(value: string): Buffer {
@@ -34,7 +44,8 @@ function isAuthorizedInternal(authorization: string | undefined, secret: string)
 
 /**
  * futrob-auth HTTP surface (ADR-0015): `/api/auth/*` (Better Auth),
- * `/internal/actors/*` (service-authenticated actor operations for `apps/api`),
+ * `/internal/actors/*` and `/internal/sessions/resolve` (service-authenticated operations
+ * for `apps/api`),
  * and `/meta/health`. Everything else is 404.
  */
 export function createAuthApp(deps: AuthAppDeps) {
@@ -60,6 +71,19 @@ export function createAuthApp(deps: AuthAppDeps) {
       );
     }
     await next();
+  });
+
+  app.post("/internal/sessions/resolve", async (c) => {
+    const raw: unknown = await c.req.json().catch(() => null);
+    const parsed = resolveSessionBodySchema.safeParse(raw);
+    if (!parsed.success) {
+      return c.json(
+        { code: "auth.invalid_request", messageKey: "errors.auth.invalid_request" },
+        400,
+      );
+    }
+    const actorId = await deps.internal!.resolveSessionActor(parsed.data.token);
+    return c.json({ actorId });
   });
 
   app.post("/internal/actors/:actorId/verify-password", async (c) => {

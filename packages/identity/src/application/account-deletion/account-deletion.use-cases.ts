@@ -105,7 +105,7 @@ export class RequestAccountDeletionUseCase {
 
     const current = await this.deps.accounts.findState(input.actorId);
     if (current.kind === "scheduled") {
-      await this.deps.sessions.revokeAll(input.actorId);
+      await revokeSessions(this.deps, input.actorId);
       return ok({ state: current, blockers: [] });
     }
 
@@ -123,9 +123,24 @@ export class RequestAccountDeletionUseCase {
     const requestedAt = this.deps.clock.now();
     const scheduledFor = addDays(requestedAt, this.deps.graceDays ?? ACCOUNT_DELETION_GRACE_DAYS);
     await this.deps.accounts.schedule({ actorId: input.actorId, requestedAt, scheduledFor });
-    await this.deps.sessions.revokeAll(input.actorId);
+    // If auth is unreachable here the schedule stays with its revocation pending: the job
+    // retries it and holds the deletion back until it is confirmed.
+    await revokeSessions(this.deps, input.actorId);
     return ok({ state: { kind: "scheduled", requestedAt, scheduledFor }, blockers: [] });
   }
+}
+
+/** Revokes every session through `apps/auth`, then records the confirmation. Idempotent. */
+async function revokeSessions(
+  deps: {
+    readonly accounts: AccountDeletionRepository;
+    readonly sessions: ActorSessionsPort;
+    readonly clock: ClockPort;
+  },
+  actorId: ActorId,
+): Promise<void> {
+  await deps.sessions.revokeAll(actorId);
+  await deps.accounts.markSessionsRevoked({ actorId, revokedAt: deps.clock.now() });
 }
 
 export class CancelAccountDeletionUseCase {
@@ -153,10 +168,16 @@ export interface ExecuteAccountDeletionResult {
 }
 
 /**
- * Run by the scheduled job. Each due account first erases its auth-owned identity
- * (`apps/auth`, idempotent, outside any DB lock), then atomically marks `deleted_at`
- * and cleans up every product context in one Postgres transaction. If either phase
- * fails, `deleted_at` stays null and the next run converges cleanly.
+ * Run by the scheduled job (ADR-0030). It first retries session revocations that a request
+ * could not confirm. Then, per due account:
+ *
+ * 1. Under the account row lock, check blockers and persist `markErasureStarted`: the point
+ *    of no return. A cancel committed before it wins; a cancel after it is a no-op.
+ * 2. Erase the auth-owned identity in `apps/auth` (idempotent, outside any DB lock).
+ * 3. In one product transaction, mark `deleted_at` and clean up every context.
+ *
+ * A failure after step 1 leaves the account `erasing`; the next run resumes at step 2 without
+ * re-checking blockers, because the account holder no longer has credentials to resolve them.
  */
 export class ExecuteAccountDeletionUseCase {
   constructor(
@@ -166,6 +187,7 @@ export class ExecuteAccountDeletionUseCase {
       readonly events: EventPublisherPort;
       readonly transaction: TransactionPort;
       readonly clock: ClockPort;
+      readonly sessions: ActorSessionsPort;
       /** Erases auth-owned users, sessions and identity mappings through `apps/auth`. */
       readonly identityEraser: ActorIdentityEraserPort;
       readonly batchSize?: number;
@@ -173,8 +195,13 @@ export class ExecuteAccountDeletionUseCase {
   ) {}
 
   async execute(): Promise<ExecuteAccountDeletionResult> {
+    const limit = this.deps.batchSize ?? 25;
+    for (const actorId of await this.deps.accounts.listPendingSessionRevocations({ limit })) {
+      await revokeSessions(this.deps, actorId);
+    }
+
     const now = this.deps.clock.now();
-    const due = await this.deps.accounts.listDue({ now, limit: this.deps.batchSize ?? 25 });
+    const due = await this.deps.accounts.listDue({ now, limit });
     let deleted = 0;
     let postponed = 0;
     for (const actorId of due) {
@@ -189,19 +216,24 @@ export class ExecuteAccountDeletionUseCase {
     actorId: ActorId,
     now: Date,
   ): Promise<"deleted" | "postponed" | "skipped"> {
-    // Check eligibility and erase auth identity BEFORE opening the DB transaction so
-    // product row locks are never held across network I/O to `apps/auth`.
-    const preState = await this.deps.accounts.findState(actorId);
-    if (preState.kind !== "scheduled" || preState.scheduledFor > now) return "skipped";
-    if ((await this.deps.blockers.listBlockers(actorId)).length > 0) return "postponed";
+    const claim = await this.deps.transaction.runInTransaction(async () => {
+      const progress = await this.deps.accounts.lockForErasure({ actorId, now });
+      if (progress === "not-due") return "skipped";
+      if (progress === "pending") {
+        if ((await this.deps.blockers.listBlockers(actorId)).length > 0) return "postponed";
+        await this.deps.accounts.markErasureStarted({ actorId, startedAt: now });
+      }
+      return "erase";
+    });
+    if (claim !== "erase") return claim;
 
+    // Network I/O to `apps/auth` never runs while product row locks are held.
     await this.deps.identityEraser.eraseIdentity(actorId);
 
     return this.deps.transaction.runInTransaction(async () => {
-      const state = await this.deps.accounts.findState(actorId);
-      if (state.kind !== "scheduled" || state.scheduledFor > now) return "skipped";
-      if ((await this.deps.blockers.listBlockers(actorId)).length > 0) return "postponed";
-
+      if ((await this.deps.accounts.lockForErasure({ actorId, now })) !== "erasing") {
+        return "skipped";
+      }
       if (!(await this.deps.accounts.anonymize({ actorId, deletedAt: now }))) return "skipped";
       const event: ActorDeletedEvent = {
         eventName: ACTOR_DELETED_EVENT,

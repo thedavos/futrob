@@ -60,6 +60,11 @@ tenía que quedar accesible desde Hyperdrive solo por esa tabla. `apps/api` ya e
   `apps/api` aplica las mismas políticas vía `DIRECT_BEARER_ROUTE_RATE_LIMITS` usando `API_TRUSTED_IP_HEADER`
   o la IP TCP del par, y omite la comprobación cuando el request llega firmado por el BFF para no
   contar doble. Fuera de `NODE_ENV=development` explícito, falla cerrado con 503.
+- La sesión de esos clientes Bearer se resuelve con `POST /internal/sessions/resolve` en
+  `apps/auth` (autenticado con `AUTH_INTERNAL_SECRET`), no con el `get-session` público:
+  todas las consultas llegan a auth desde la IP del API y compartirían el cupo por IP que
+  Better Auth aplica a `/api/auth/*`. El endpoint interno llama a `auth.api.getSession` en
+  proceso, fuera de ese limitador; el límite por cliente es el de `apps/api`.
 - Al desplegar, `RATE_LIMIT_FINGERPRINT_SECRET` se configura en el API (Railway) y se
   retira del Worker. Si se reutiliza el valor anterior, las ventanas abiertas siguen
   contando; si no, se reinician una vez.

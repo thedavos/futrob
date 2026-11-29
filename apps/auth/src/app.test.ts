@@ -76,8 +76,15 @@ describe("auth app", () => {
       revokeSessions: vi.fn(async () => undefined),
       eraseIdentity: vi.fn(async () => undefined),
     };
-    const { app: server } = app({
-      internal: { secret: "internal-auth-secret-of-at-least-32-chars", actors },
+    const resolveSessionActor = vi.fn(async (token: string) =>
+      token === "live-token" ? "actor-7" : null,
+    );
+    const { app: server, handleAuth } = app({
+      internal: {
+        secret: "internal-auth-secret-of-at-least-32-chars",
+        actors,
+        resolveSessionActor,
+      },
     });
 
     expect(
@@ -123,5 +130,34 @@ describe("auth app", () => {
     });
     expect(erased.status).toBe(200);
     expect(actors.eraseIdentity).toHaveBeenCalledWith("actor-1");
+
+    // Session resolution for apps/api runs in process, never through Better Auth's per-IP
+    // HTTP limiter that every direct mobile client would otherwise share.
+    for (const [token, actorId] of [
+      ["live-token", "actor-7"],
+      ["expired", null],
+    ] as const) {
+      const resolved = await server.request("/internal/sessions/resolve", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ token }),
+      });
+      expect(resolved.status).toBe(200);
+      await expect(resolved.json()).resolves.toEqual({ actorId });
+    }
+    expect(handleAuth).not.toHaveBeenCalled();
+    const missingToken = await server.request("/internal/sessions/resolve", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({}),
+    });
+    expect(missingToken.status).toBe(400);
+    const unauthorized = await server.request("/internal/sessions/resolve", {
+      method: "POST",
+      headers: { ...headers, authorization: "Bearer wrong" },
+      body: JSON.stringify({ token: "live-token" }),
+    });
+    expect(unauthorized.status).toBe(401);
+    expect(resolveSessionActor).toHaveBeenCalledTimes(2);
   });
 });

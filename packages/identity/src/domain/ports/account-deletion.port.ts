@@ -12,9 +12,30 @@ export interface AccountDeletionRepository {
     readonly requestedAt: Date;
     readonly scheduledFor: Date;
   }): Promise<void>;
-  /** Clears a schedule that has not run yet; a no-op for any other state. */
+  /**
+   * Clears a schedule whose erasure has not started; a no-op for any other state. Once the job
+   * persisted `markErasureStarted`, cancelling loses the race and the job finishes the deletion.
+   */
   cancel(actorId: ActorId): Promise<void>;
   listDue(input: { readonly now: Date; readonly limit: number }): Promise<readonly ActorId[]>;
+  /**
+   * Locks the account row for the rest of the transaction and reports how far its deletion got:
+   * `not-due` (active, cancelled, not yet due, or sessions not yet revoked), `pending` (due and
+   * eligible, erasure not started) or `erasing` (the point of no return was persisted).
+   */
+  lockForErasure(input: {
+    readonly actorId: ActorId;
+    readonly now: Date;
+  }): Promise<"not-due" | "pending" | "erasing">;
+  /** Persists the point of no return before auth-owned credentials are erased. */
+  markErasureStarted(input: { readonly actorId: ActorId; readonly startedAt: Date }): Promise<void>;
+  /** Records that every session of a scheduled account was revoked through `apps/auth`. */
+  markSessionsRevoked(input: {
+    readonly actorId: ActorId;
+    readonly revokedAt: Date;
+  }): Promise<void>;
+  /** Scheduled accounts whose session revocation has not been confirmed yet. */
+  listPendingSessionRevocations(input: { readonly limit: number }): Promise<readonly ActorId[]>;
   /**
    * Removes the credentials, sessions and identity data the identity context owns, and marks
    * the actor deleted. Other contexts react to `identity.actor-deleted`.

@@ -22,8 +22,8 @@ const verifyPasswordResponseSchema = z.object({
   verified: z.boolean(),
 });
 
-const getSessionResponseSchema = z.object({
-  actorId: z.string().min(1).nullish(),
+const resolveSessionResponseSchema = z.object({
+  actorId: z.string().min(1).nullable(),
 });
 
 interface VerifyPasswordRequestBody {
@@ -109,14 +109,18 @@ export function createHttpAuthInternalAdapters(input: {
 
 /**
  * Direct Bearer session verifier for native clients talking to `apps/api` without
- * hopping through `apps/web` (Cloudflare Workers). Calls `apps/auth` over the private network.
+ * hopping through `apps/web` (Cloudflare Workers). Calls the service-authenticated
+ * `POST /internal/sessions/resolve` on `apps/auth` over the private network, so every
+ * mobile client does not share the single per-IP quota Better Auth keeps for the API's
+ * address; the API rate limits direct clients itself (ADR-0034).
  */
 export function createHttpBearerSessionVerifier(input: {
   readonly baseUrl: string;
+  readonly internalSecret: string;
   readonly fetcher?: typeof fetch;
   readonly timeoutMs?: number;
 }): BearerSessionVerifier {
-  const target = new URL("/api/auth/get-session", input.baseUrl);
+  const target = new URL("/internal/sessions/resolve", input.baseUrl);
   const fetcher = input.fetcher ?? fetch;
   const timeoutMs = input.timeoutMs ?? AUTH_INTERNAL_TIMEOUT_MS;
 
@@ -124,11 +128,13 @@ export function createHttpBearerSessionVerifier(input: {
     let response: Response;
     try {
       response = await fetcher(target, {
-        method: "GET",
+        method: "POST",
         headers: {
           Accept: "application/json",
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${input.internalSecret}`,
+          "Content-Type": "application/json",
         },
+        body: JSON.stringify({ token }),
         redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -139,9 +145,8 @@ export function createHttpBearerSessionVerifier(input: {
       });
     }
 
-    if (response.status === 401 || response.status === 403) {
-      return null;
-    }
+    // A 401 here means the service secret was refused, not the user's token: fail closed
+    // as unavailable instead of answering as if the user were signed out.
     if (!response.ok) {
       throw new AuthInternalServiceError({
         code: "auth.internal_unavailable",
@@ -150,9 +155,14 @@ export function createHttpBearerSessionVerifier(input: {
     }
 
     const payload: unknown = await response.json().catch(() => null);
-    if (payload == null) return null;
-    const parsed = getSessionResponseSchema.safeParse(payload);
-    return parsed.success && parsed.data.actorId ? asActorId(parsed.data.actorId) : null;
+    const parsed = resolveSessionResponseSchema.safeParse(payload);
+    if (!parsed.success) {
+      throw new AuthInternalServiceError({
+        code: "auth.internal_unavailable",
+        message: "Invalid session resolution response from auth service",
+      });
+    }
+    return parsed.data.actorId ? asActorId(parsed.data.actorId) : null;
   };
 }
 

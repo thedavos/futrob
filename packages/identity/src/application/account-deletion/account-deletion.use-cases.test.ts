@@ -37,8 +37,13 @@ function world() {
   const signedIn = new Set<ActorId>([alex]);
   const blockers = new Map<ActorId, AccountDeletionBlocker[]>();
   const published: DomainEvent[] = [];
+  const sessionsRevoked = new Set<ActorId>();
+  const erasing = new Set<ActorId>();
+  const erasedIdentities = new Set<ActorId>();
   let now = REQUESTED;
   let failNextPublish = false;
+  let authDown = false;
+  let beforeErase: () => Promise<void> = async () => undefined;
 
   const accounts: AccountDeletionRepository = {
     findState: async (actorId) => states.get(actorId) ?? { kind: "active" },
@@ -46,8 +51,27 @@ function world() {
       states.set(actorId, { kind: "scheduled", requestedAt, scheduledFor });
     },
     cancel: async (actorId) => {
-      if (states.get(actorId)?.kind === "scheduled") states.delete(actorId);
+      if (states.get(actorId)?.kind !== "scheduled" || erasing.has(actorId)) return;
+      states.delete(actorId);
+      sessionsRevoked.delete(actorId);
     },
+    lockForErasure: async ({ actorId, now: at }) => {
+      const state = states.get(actorId);
+      if (state?.kind !== "scheduled") return "not-due";
+      if (erasing.has(actorId)) return "erasing";
+      if (state.scheduledFor > at || !sessionsRevoked.has(actorId)) return "not-due";
+      return "pending";
+    },
+    markErasureStarted: async ({ actorId }) => {
+      if (states.get(actorId)?.kind === "scheduled") erasing.add(actorId);
+    },
+    markSessionsRevoked: async ({ actorId }) => {
+      if (states.get(actorId)?.kind === "scheduled") sessionsRevoked.add(actorId);
+    },
+    listPendingSessionRevocations: async () =>
+      [...states].flatMap(([actorId, state]) =>
+        state.kind === "scheduled" && !sessionsRevoked.has(actorId) ? [actorId] : [],
+      ),
     listDue: async ({ now: at }) =>
       [...states].flatMap(([actorId, state]) =>
         state.kind === "scheduled" && state.scheduledFor <= at ? [actorId] : [],
@@ -64,7 +88,11 @@ function world() {
   // Mirrors a database transaction: a failure restores the state from before the callback.
   const transaction = {
     runInTransaction: async <T>(operation: () => Promise<T>): Promise<T> => {
-      const snapshot = { states: new Map(states), deleted: new Set(deletedData) };
+      const snapshot = {
+        states: new Map(states),
+        deleted: new Set(deletedData),
+        erasing: new Set(erasing),
+      };
       const before = published.length;
       try {
         return await operation();
@@ -73,6 +101,8 @@ function world() {
         for (const [key, value] of snapshot.states) states.set(key, value);
         deletedData.clear();
         for (const key of snapshot.deleted) deletedData.add(key);
+        erasing.clear();
+        for (const key of snapshot.erasing) erasing.add(key);
         published.length = before;
         throw error;
       }
@@ -87,11 +117,16 @@ function world() {
     },
     sessions: {
       revokeAll: async (actorId: ActorId) => {
+        if (authDown) throw new Error("auth service unavailable");
         signedIn.delete(actorId);
       },
     },
     identityEraser: {
-      eraseIdentity: async () => undefined,
+      eraseIdentity: async (actorId: ActorId) => {
+        await beforeErase();
+        erasedIdentities.add(actorId);
+        signedIn.delete(actorId);
+      },
     },
     events: {
       publish: async (event: DomainEvent) => {
@@ -110,6 +145,13 @@ function world() {
   return {
     deps,
     states,
+    erasedIdentities,
+    setAuthDown: (down: boolean) => {
+      authDown = down;
+    },
+    beforeErase: (hook: () => Promise<void>) => {
+      beforeErase = hook;
+    },
     deletedData,
     signedIn,
     blockers,
@@ -303,5 +345,78 @@ describe("account deletion", () => {
     await expect(runWithEraser()).resolves.toEqual({ deleted: 1, postponed: 0 });
     expect(erased).toEqual([alex]);
     expect(w.states.get(alex)?.kind).toBe("deleted");
+  });
+
+  it("keeps credentials when a cancel commits before the job reaches the point of no return", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(DEADLINE);
+    const cancel = new CancelAccountDeletionUseCase(w.deps.accounts, w.deps.blockers);
+    const listDue = w.deps.accounts.listDue;
+    // The cancel lands between the job listing the account and claiming it.
+    const job = new ExecuteAccountDeletionUseCase({
+      ...w.deps,
+      accounts: {
+        ...w.deps.accounts,
+        listDue: async (input) => {
+          const due = await listDue(input);
+          await cancel.execute({ actorId: alex });
+          return due;
+        },
+      },
+    });
+
+    await expect(job.execute()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    expect(w.erasedIdentities.has(alex)).toBe(false);
+    expect((await w.status()).unwrap().state).toEqual({ kind: "active" });
+  });
+
+  it("finishes the deletion when a cancel arrives after credentials started being erased", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(DEADLINE);
+    w.beforeErase(async () => {
+      await w.cancel();
+      w.blockers.set(alex, [captaincy]);
+    });
+
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    expect(w.erasedIdentities.has(alex)).toBe(true);
+    expect(w.states.get(alex)?.kind).toBe("deleted");
+  });
+
+  it("resumes an erasure that failed after the point of no return, without re-checking blockers", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(DEADLINE);
+    w.failNextPublish();
+
+    await expect(w.runJob()).rejects.toThrow("teams cleanup failed");
+    expect(w.erasedIdentities.has(alex)).toBe(true);
+    await w.cancel();
+    w.blockers.set(alex, [captaincy]);
+
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    expect(w.states.get(alex)?.kind).toBe("deleted");
+  });
+
+  it("retries a session revocation that auth could not confirm and holds the deletion until then", async () => {
+    const w = world();
+    w.setAuthDown(true);
+    await expect(w.request()).rejects.toThrow("auth service unavailable");
+    expect(w.signedIn.has(alex)).toBe(true);
+    expect(w.states.get(alex)?.kind).toBe("scheduled");
+
+    w.setNow(DEADLINE);
+    await expect(w.runJob()).rejects.toThrow("auth service unavailable");
+    expect(w.erasedIdentities.has(alex)).toBe(false);
+
+    w.setAuthDown(false);
+    w.setNow(new Date("2026-11-11T09:00:00.000Z"));
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    expect(w.signedIn.has(alex)).toBe(false);
+
+    w.setNow(DEADLINE);
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
   });
 });

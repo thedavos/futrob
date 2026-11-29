@@ -75,6 +75,13 @@ const app = createAuthApp({
   internal: {
     secret: config.internalSecret,
     actors: createInternalActorOperations(db),
+    resolveSessionActor: async (token) => {
+      // `auth.api` runs in process, so Better Auth's per-IP HTTP rate limit does not apply.
+      const session = await auth.api.getSession({
+        headers: new Headers({ authorization: `Bearer ${token}` }),
+      });
+      return session?.actorId ?? null;
+    },
   },
 });
 

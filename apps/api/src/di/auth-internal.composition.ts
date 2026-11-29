@@ -24,8 +24,13 @@ export function createAuthIntegrationFromEnv(
           fetcher,
         })
       : undefined;
-  const verifyBearerSession = env.futrobAuthBaseUrl
-    ? createHttpBearerSessionVerifier({ baseUrl: env.futrobAuthBaseUrl, fetcher })
-    : undefined;
+  const verifyBearerSession =
+    env.futrobAuthBaseUrl && env.authInternalSecret
+      ? createHttpBearerSessionVerifier({
+          baseUrl: env.futrobAuthBaseUrl,
+          internalSecret: env.authInternalSecret,
+          fetcher,
+        })
+      : undefined;
   return { authInternal, verifyBearerSession };
 }

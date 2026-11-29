@@ -128,6 +128,7 @@ export function createAccountDeletion(input: {
       accounts,
       blockers,
       events,
+      sessions,
       identityEraser,
       transaction: input.transaction,
       clock: input.clock,

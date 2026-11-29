@@ -94,40 +94,35 @@ describe("createHttpAuthInternalAdapters", () => {
 });
 
 describe("createHttpBearerSessionVerifier", () => {
-  it("resolves ActorId from apps/auth get-session using the user bearer token", async () => {
-    const fetcher = vi.fn<typeof fetch>(async () =>
-      Response.json({ user: { id: "u-1" }, session: { id: "s-1" }, actorId: "actor-9" }),
-    );
-    const verify = createHttpBearerSessionVerifier({
-      baseUrl: "http://auth.internal:8788",
-      fetcher,
-    });
+  const baseUrl = "http://auth.internal:8788";
+  const internalSecret = "internal-auth-secret-of-at-least-32-chars";
+
+  it("resolves the ActorId through the service-authenticated internal endpoint", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ actorId: "actor-9" }));
+    const verify = createHttpBearerSessionVerifier({ baseUrl, internalSecret, fetcher });
 
     await expect(verify("session-token-123")).resolves.toBe("actor-9");
     const [url, init] = fetcher.mock.calls[0] ?? [];
+    // Not the public `get-session`: Better Auth's per-IP quota would be shared by every client.
     expect(url instanceof URL ? url.href : String(url)).toBe(
-      "http://auth.internal:8788/api/auth/get-session",
+      "http://auth.internal:8788/internal/sessions/resolve",
     );
-    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer session-token-123");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${internalSecret}`);
+    expect(JSON.parse(String(init?.body))).toEqual({ token: "session-token-123" });
   });
 
-  it("returns null on 401 or null session, and throws on 5xx", async () => {
-    const anon = createHttpBearerSessionVerifier({
-      baseUrl: "http://auth.internal:8788",
-      fetcher: async () => new Response("null", { status: 200 }),
-    });
-    await expect(anon("bad")).resolves.toBeNull();
+  it("returns null for an unknown session and fails closed on refusals or bad payloads", async () => {
+    const respond = (response: Response) =>
+      createHttpBearerSessionVerifier({ baseUrl, internalSecret, fetcher: async () => response });
 
-    const rejected = createHttpBearerSessionVerifier({
-      baseUrl: "http://auth.internal:8788",
-      fetcher: async () => new Response(null, { status: 401 }),
-    });
-    await expect(rejected("expired")).resolves.toBeNull();
-
-    const broken = createHttpBearerSessionVerifier({
-      baseUrl: "http://auth.internal:8788",
-      fetcher: async () => new Response("down", { status: 502 }),
-    });
-    await expect(broken("tok")).rejects.toBeInstanceOf(AuthInternalServiceError);
+    await expect(respond(Response.json({ actorId: null }))("expired")).resolves.toBeNull();
+    for (const response of [
+      new Response(null, { status: 401 }),
+      new Response("down", { status: 502 }),
+      Response.json({ unexpected: true }),
+    ]) {
+      await expect(respond(response)("tok")).rejects.toBeInstanceOf(AuthInternalServiceError);
+    }
   });
 });
