@@ -72,7 +72,7 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
     await waitForLockWaiter();
     release.resolve();
     await claim;
-    await cancelled;
+    await expect(cancelled).resolves.toBe("erasing");
 
     expect((await accounts.findState(actorId)).kind).toBe("scheduled");
     expect(await accounts.lockForErasure({ actorId, now: DUE })).toBe("erasing");
@@ -99,7 +99,9 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
 
   it("finishes a deletion whose cancel arrived while auth erased the credentials", async () => {
     const actorId = await scheduled("actor-late-cancel");
-    const { run, erased } = job((id) => accounts.cancel(id));
+    const { run, erased } = job(async (id) => {
+      expect(await accounts.cancel(id)).toBe("erasing");
+    });
 
     await run.execute();
 
@@ -109,7 +111,8 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
 
   it("keeps a cancelled account active and never erases it", async () => {
     const actorId = await scheduled("actor-cancelled");
-    await accounts.cancel(actorId);
+    expect(await accounts.cancel(actorId)).toBe("cancelled");
+    expect(await accounts.cancel(actorId)).toBe("not-scheduled");
     const { run, erased } = job();
 
     await expect(run.execute()).resolves.toEqual({

@@ -29,4 +29,14 @@ describe("Cron account deletion wake-up", () => {
       }),
     ).rejects.toThrow("Account deletion run returned 503");
   });
+
+  it("reports unconfirmed session revocations even though the rest of the run succeeded", async () => {
+    await expect(
+      runDueAccountDeletions({
+        apiBaseUrl: "https://api.futrob.test/api/v1",
+        internalJobSecret: "job-secret",
+        fetcher: async () => Response.json({ deleted: 1, postponed: 0, revocationsFailed: 1 }),
+      }),
+    ).rejects.toThrow("Account deletion run left 1 session revocations unconfirmed");
+  });
 });

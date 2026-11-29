@@ -153,13 +153,9 @@ export class CancelAccountDeletionUseCase {
   async execute(input: {
     readonly actorId: ActorId;
   }): Promise<Result<AccountDeletionStatus, AccountDeleted | AccountDeletionInProgress>> {
-    await this.accounts.cancel(input.actorId);
-    const [state, blockers] = await Promise.all([
-      this.accounts.findState(input.actorId),
-      this.blockers.listBlockers(input.actorId),
-    ]);
-    // `cancel` only leaves a schedule in place once the job passed the point of no return.
-    if (state.kind === "scheduled") {
+    // Classified from what the cancel itself saw: a request scheduling again right after it
+    // is a new schedule, not a deletion in progress.
+    if ((await this.accounts.cancel(input.actorId)) === "erasing") {
       return err(
         new AccountDeletionInProgress({
           code: "identity.account_deletion_in_progress",
@@ -167,6 +163,10 @@ export class CancelAccountDeletionUseCase {
         }),
       );
     }
+    const [state, blockers] = await Promise.all([
+      this.accounts.findState(input.actorId),
+      this.blockers.listBlockers(input.actorId),
+    ]);
     return visibleStatus(state, blockers);
   }
 }

@@ -59,14 +59,25 @@ export class PostgresAccountDeletionRepository implements AccountDeletionReposit
     );
   }
 
-  async cancel(actorId: ActorId): Promise<void> {
+  async cancel(actorId: ActorId): Promise<"cancelled" | "erasing" | "not-scheduled"> {
+    const db = getPgExecutor(this.pool);
     // Waits on the job's row lock; once erasure started, the cancel matches nothing.
-    await getPgExecutor(this.pool).query(
+    const cancelled = await db.query(
       `UPDATE actors SET deletion_requested_at = NULL, deletion_scheduled_for = NULL,
          deletion_sessions_revoked_at = NULL
-       WHERE id = $1 AND deleted_at IS NULL AND deletion_erasure_started_at IS NULL`,
+       WHERE id = $1 AND deletion_requested_at IS NOT NULL AND deleted_at IS NULL
+         AND deletion_erasure_started_at IS NULL`,
       [actorId],
     );
+    if (cancelled.rowCount) return "cancelled";
+    // The erasure marker only moves forward (until `deleted_at`), so reading it after the
+    // UPDATE tells why nothing matched.
+    const erasing = await db.query(
+      `SELECT 1 FROM actors
+       WHERE id = $1 AND deleted_at IS NULL AND deletion_erasure_started_at IS NOT NULL`,
+      [actorId],
+    );
+    return erasing.rowCount ? "erasing" : "not-scheduled";
   }
 
   async lockForErasure(input: {
@@ -185,10 +196,12 @@ export class InMemoryAccountDeletionRepository implements AccountDeletionReposit
     });
   }
 
-  async cancel(actorId: ActorId): Promise<void> {
-    if (this.states.get(actorId)?.kind !== "scheduled" || this.erasing.has(actorId)) return;
+  async cancel(actorId: ActorId): Promise<"cancelled" | "erasing" | "not-scheduled"> {
+    if (this.states.get(actorId)?.kind !== "scheduled") return "not-scheduled";
+    if (this.erasing.has(actorId)) return "erasing";
     this.states.delete(actorId);
     this.sessionsRevoked.delete(actorId);
+    return "cancelled";
   }
 
   async lockForErasure(input: {

@@ -13,10 +13,11 @@ export interface AccountDeletionRepository {
     readonly scheduledFor: Date;
   }): Promise<void>;
   /**
-   * Clears a schedule whose erasure has not started; a no-op for any other state. Once the job
-   * persisted `markErasureStarted`, cancelling loses the race and the job finishes the deletion.
+   * Clears a schedule whose erasure has not started, reporting what this call observed:
+   * `cancelled`, `erasing` (the job already persisted `markErasureStarted`, so the deletion
+   * will finish) or `not-scheduled` (active or deleted; nothing changed).
    */
-  cancel(actorId: ActorId): Promise<void>;
+  cancel(actorId: ActorId): Promise<"cancelled" | "erasing" | "not-scheduled">;
   listDue(input: { readonly now: Date; readonly limit: number }): Promise<readonly ActorId[]>;
   /**
    * Locks the account row for the rest of the transaction and reports how far its deletion got:

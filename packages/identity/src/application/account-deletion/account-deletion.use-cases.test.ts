@@ -45,6 +45,7 @@ function world() {
   let authDown = false;
   const revokeFails = new Set<ActorId>();
   let beforeErase: () => Promise<void> = async () => undefined;
+  let afterCancel: () => Promise<void> = async () => undefined;
 
   const accounts: AccountDeletionRepository = {
     findState: async (actorId) => states.get(actorId) ?? { kind: "active" },
@@ -52,9 +53,12 @@ function world() {
       states.set(actorId, { kind: "scheduled", requestedAt, scheduledFor });
     },
     cancel: async (actorId) => {
-      if (states.get(actorId)?.kind !== "scheduled" || erasing.has(actorId)) return;
+      if (states.get(actorId)?.kind !== "scheduled") return "not-scheduled";
+      if (erasing.has(actorId)) return "erasing";
       states.delete(actorId);
       sessionsRevoked.delete(actorId);
+      await afterCancel();
+      return "cancelled";
     },
     lockForErasure: async ({ actorId, now: at }) => {
       const state = states.get(actorId);
@@ -153,6 +157,9 @@ function world() {
     },
     beforeErase: (hook: () => Promise<void>) => {
       beforeErase = hook;
+    },
+    afterCancel: (hook: () => Promise<void>) => {
+      afterCancel = hook;
     },
     deletedData,
     signedIn,
@@ -454,5 +461,23 @@ describe("account deletion", () => {
     expect(w.erasedIdentities.has(alex)).toBe(false);
     expect(w.states.get(bea)?.kind).toBe("deleted");
     expect(w.states.get(cruz)?.kind).toBe("deleted");
+  });
+
+  it("reports a cancel as done even when a new request schedules right after it", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(new Date("2026-11-12T09:00:00.000Z"));
+    w.afterCancel(async () => {
+      w.afterCancel(async () => undefined);
+      await w.request();
+    });
+
+    const cancelled = await w.cancel();
+
+    expect(cancelled.isOk() && cancelled.value.state).toEqual({
+      kind: "scheduled",
+      requestedAt: new Date("2026-11-12T09:00:00.000Z"),
+      scheduledFor: new Date("2026-12-12T09:00:00.000Z"),
+    });
   });
 });
