@@ -45,4 +45,17 @@ describe("loadBrowserSentry", () => {
     await expect(loadBrowserSentry(enabled, importModule)).resolves.toBe(module);
     expect(importModule).toHaveBeenCalledTimes(2);
   });
+
+  it("resolves null when initialization throws and initializes again on the next call", async () => {
+    const module = fakeModule();
+    vi.mocked(module.initBrowserSentry)
+      .mockImplementationOnce(() => {
+        throw new Error("init failed");
+      })
+      .mockImplementationOnce(() => undefined);
+    const importModule = vi.fn(() => Promise.resolve(module));
+    await expect(loadBrowserSentry(enabled, importModule)).resolves.toBeNull();
+    await expect(loadBrowserSentry(enabled, importModule)).resolves.toBe(module);
+    expect(module.initBrowserSentry).toHaveBeenCalledTimes(2);
+  });
 });

@@ -34,6 +34,7 @@ import { commandBarIdentity } from "./command-bar-identity.ts";
 import { WorkspaceSelectionContext } from "./workspace-selection-context.ts";
 import {
   prefetchableWorkspaceSelections,
+  revalidateWorkspaceAccess,
   workspaceAccessQueryOptions,
   workspaceAuthorizationScope,
 } from "./workspace-access.ts";
@@ -287,10 +288,14 @@ function useWorkspaceSelectionState() {
     }
   }, [queryClient, selectorModel, teamsQuery.data]);
 
-  const select = useCallback((next: WorkspaceSelection) => {
-    writeStoredWorkspaceSelection(next);
-    setOverride(next);
-  }, []);
+  const select = useCallback(
+    (next: WorkspaceSelection) => {
+      writeStoredWorkspaceSelection(next);
+      void revalidateWorkspaceAccess(queryClient, next, teamsQuery.data);
+      setOverride(next);
+    },
+    [queryClient, teamsQuery.data],
+  );
 
   const isSame = useCallback(
     (other: WorkspaceSelection) => isSameWorkspaceSelection(selection, other),
@@ -311,7 +316,6 @@ function useWorkspaceSelectionState() {
       playerIdentityReady,
       allowedPermissions,
       capability,
-      effectiveAccessQuery,
       navPending,
       prefetchSelectableAccess,
       select,
@@ -323,7 +327,6 @@ function useWorkspaceSelectionState() {
       associatedClubs,
       capability,
       competitions,
-      effectiveAccessQuery,
       isSame,
       memberships,
       navPending,

@@ -18,8 +18,8 @@ function loaderEnvFromImportMeta(): BrowserSentryLoaderEnv {
  * is configured. Keeping this indirection free of `@sentry/browser` keeps the
  * SDK out of the critical hydration entry chunk.
  *
- * Never rejects: a failed chunk load (offline, stale deploy) resolves `null` and
- * clears the cache so the next caller can try again. Observability must not
+ * Never rejects: a failed chunk load (offline, stale deploy) or a throwing
+ * `initBrowserSentry()` resolves `null` and clears the cache so the next caller can try again. Observability must not
  * add unhandled rejections of its own.
  */
 export function loadBrowserSentry(
@@ -27,16 +27,15 @@ export function loadBrowserSentry(
   importModule: () => Promise<BrowserSentry> = () => import("./sentry-browser.ts"),
 ): Promise<BrowserSentry | null> {
   if (!env.production || !env.dsn) return Promise.resolve(null);
-  browserSentryPromise ??= importModule().then(
-    (module) => {
+  browserSentryPromise ??= importModule()
+    .then((module) => {
       module.initBrowserSentry();
       return module;
-    },
-    () => {
+    })
+    .catch(() => {
       browserSentryPromise = null;
       return null;
-    },
-  );
+    });
   return browserSentryPromise;
 }
 
