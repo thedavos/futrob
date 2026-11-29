@@ -2,20 +2,27 @@ import type { Catalog, Locale } from "@/shared/presentation/i18n/catalogs.ts";
 
 interface CatalogRetryCopy {
   readonly message: string;
+  readonly retryFailedMessage: string;
   readonly retry: string;
   readonly retrying: string;
+  readonly reload: string;
 }
 
 const CATALOG_RETRY_COPY = {
   es: {
     message: "No pudimos activar las funciones interactivas de esta página.",
+    retryFailedMessage:
+      "El archivo de idioma ya no está disponible. Recarga la página para actualizarla.",
     retry: "Reintentar",
     retrying: "Reintentando…",
+    reload: "Recargar página",
   },
   en: {
     message: "We could not activate interactive features on this page.",
+    retryFailedMessage: "The language file is no longer available. Reload the page to refresh it.",
     retry: "Try again",
     retrying: "Retrying…",
+    reload: "Reload page",
   },
 } as const satisfies Readonly<Record<Locale, CatalogRetryCopy>>;
 
@@ -26,26 +33,29 @@ export interface BootstrapClientOptions {
   readonly locale: Locale;
   readonly loadCatalog: (locale: Locale) => Promise<Catalog>;
   readonly hydrate: () => void;
+  readonly reload?: () => void;
 }
 
 /**
  * Hydrates only after the active locale catalog is loaded so a failed chunk download
  * preserves the localized SSR HTML instead of overwriting it with raw message keys.
  * On failure, shows a removable recovery banner in the active locale that retries
- * loading and removes itself right before hydrating so React sees the untouched SSR DOM.
+ * loading once (for transient errors) and falls back to an explicit page reload if the
+ * retry also fails (for version skew / 404 after a deployment).
  */
 export async function bootstrapClient({
   doc,
   locale,
   loadCatalog,
   hydrate,
+  reload = () => doc.defaultView?.location.reload(),
 }: BootstrapClientOptions): Promise<boolean> {
   try {
     await loadCatalog(locale);
     hydrate();
     return true;
   } catch {
-    mountCatalogRetryBanner({ doc, locale, loadCatalog, hydrate });
+    mountCatalogRetryBanner({ doc, locale, loadCatalog, hydrate, reload });
     return false;
   }
 }
@@ -55,7 +65,8 @@ function mountCatalogRetryBanner({
   locale,
   loadCatalog,
   hydrate,
-}: BootstrapClientOptions): void {
+  reload,
+}: Required<BootstrapClientOptions>): void {
   const existing = doc.querySelector(`[${RETRY_BANNER_ATTR}]`);
   existing?.remove();
 
@@ -100,8 +111,14 @@ function mountCatalogRetryBanner({
     "cursor:pointer",
   ].join(";");
 
+  let needsReload = false;
+
   button.addEventListener("click", () => {
     if (button.disabled) return;
+    if (needsReload) {
+      reload();
+      return;
+    }
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     button.textContent = copy.retrying;
@@ -111,9 +128,11 @@ function mountCatalogRetryBanner({
         hydrate();
       })
       .catch(() => {
+        needsReload = true;
         button.disabled = false;
         button.removeAttribute("aria-busy");
-        button.textContent = copy.retry;
+        text.textContent = copy.retryFailedMessage;
+        button.textContent = copy.reload;
       });
   });
 
