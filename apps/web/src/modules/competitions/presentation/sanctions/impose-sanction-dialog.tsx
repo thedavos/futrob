@@ -40,11 +40,15 @@ type Scope = { readonly organizationId: string; readonly competitionId: string }
 /**
  * Teams with an approved entry: the only ones a sanction can fall on. A refused team list is
  * a failed read, never "no teams", so the dialog offers a retry instead of an empty picker.
+ * The refusal is shared with other readers of the list and stays fresh for the client's
+ * `staleTime`, so opening the dialog reads it again: access restored since then shows the teams
+ * without pressing retry, while a cached list is still reused.
  */
 function useSanctionableTeams({ organizationId, competitionId }: Scope, enabled: boolean) {
   const query = useQuery({
     ...competitionManagementAllQueryOptions(organizationId, competitionId),
     enabled: enabled && organizationId.length > 0 && competitionId.length > 0,
+    refetchOnMount: (cached) => (cached.state.data?.outcome === "refused" ? "always" : true),
     select: (read) =>
       read.outcome === "value"
         ? read.value
@@ -52,11 +56,13 @@ function useSanctionableTeams({ organizationId, competitionId }: Scope, enabled:
             .map((item) => ({ teamId: item.team.id, name: item.team.name }))
         : null,
   });
-  const refused = query.data === null;
+  // While a stored refusal is read again, wait for the answer instead of flashing the retry.
+  const rechecking = query.data === null && query.isFetching;
+  const refused = query.data === null && !rechecking;
   return {
     data: query.data ?? undefined,
     isError: query.isError || refused,
-    isPending: query.isPending,
+    isPending: query.isPending || rechecking,
     refetch: query.refetch,
   };
 }

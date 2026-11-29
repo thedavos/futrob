@@ -319,4 +319,38 @@ describe("Competition sanctions page", () => {
     expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
     expect(screen.getAllByText("No se pudieron cargar los equipos.").length).toBeGreaterThan(0);
   });
+
+  it("reads a refused team list again when the dialog reopens within the cache window", async () => {
+    const user = userEvent.setup();
+    let teamsStatus = 403;
+    const sent = serve({
+      canManage: true,
+      list: () => Response.json({ sanctions: [] }),
+      teams: () => {
+        if (teamsStatus === 403) return failure(403, "teams.read_forbidden");
+        const team = teamSummaryFixture();
+        return Response.json({
+          items: [{ ...team, entry: { ...team.entry, status: "approved" } }],
+          nextCursor: null,
+        });
+      },
+    });
+    const queryClient = renderRoute();
+    // The app client keeps reads fresh for 30 seconds; the refusal must not ride on that.
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } });
+
+    await user.click(await screen.findByRole("button", { name: "Sancionar" }));
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+
+    teamsStatus = 200;
+    await user.click(await screen.findByRole("button", { name: "Sancionar" }));
+
+    expect(await screen.findByText("Elige un equipo")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    expect(
+      sent.filter((request) => request.path === `${COMPETITION}/team-management`),
+    ).toHaveLength(2);
+  });
 });

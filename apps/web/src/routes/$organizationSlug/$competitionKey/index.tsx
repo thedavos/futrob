@@ -5,7 +5,10 @@ import {
   PortalCoverView,
   type CoverLeaderItem,
 } from "@/modules/public-portal/presentation/public-portal-cover.tsx";
-import { sectionRead } from "@/modules/public-portal/presentation/public-portal-route.tsx";
+import {
+  rejectDegradedPreload,
+  sectionRead,
+} from "@/modules/public-portal/presentation/public-portal-route.tsx";
 import { PortalCoverLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import { PortalError } from "@/modules/public-portal/presentation/public-portal-states.tsx";
 import {
@@ -22,8 +25,7 @@ interface CoverLoaderData {
 const portalRoute = getRouteApi("/$organizationSlug/$competitionKey");
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/")({
-  staleTime: 30_000,
-  loader: async ({ params }): Promise<CoverLoaderData> => {
+  loader: async ({ params, preload }): Promise<CoverLoaderData> => {
     // The calendar comes from the portal layout loader, which already read it for the hero.
     const [standingsRead, scorerRead, assisterRead, ratingRead] = await Promise.all([
       getPublicPortalStandings({ data: params }),
@@ -34,6 +36,9 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey/")({
 
     // A 404 on any core slice means the competition is no longer public.
     const standings = sectionRead(standingsRead);
+    // The Cover degrades failed slices instead of throwing, so it keeps no `staleTime` and a
+    // preload with a failure is dropped: no visit replays a failure after the API recovers.
+    rejectDegradedPreload(preload, [standingsRead, scorerRead, assisterRead, ratingRead]);
 
     const leaders = coverLeadersFromRankings([
       scorerRead.status === "ready" ? scorerRead.data.ranking : null,

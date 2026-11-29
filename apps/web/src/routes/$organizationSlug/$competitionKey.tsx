@@ -14,7 +14,11 @@ import {
   portalSectionAt,
 } from "@/modules/public-portal/presentation/public-portal-meta.ts";
 import { PublicPortalLayout } from "@/modules/public-portal/presentation/public-portal-layout.tsx";
-import { sectionRead } from "@/modules/public-portal/presentation/public-portal-route.tsx";
+import {
+  PORTAL_UNAVAILABLE,
+  rejectDegradedPreload,
+  sectionRead,
+} from "@/modules/public-portal/presentation/public-portal-route.tsx";
 import { PortalFrameLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import {
   PortalError,
@@ -37,8 +41,7 @@ import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
  * competition is the same not-found page.
  */
 export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
-  staleTime: 30_000,
-  loader: async ({ params }) => {
+  loader: async ({ params, preload }) => {
     const ref = parsePortalRef(params);
     if (!ref) throw notFound();
     const [competitionRead, calendarRead] = await Promise.all([
@@ -46,7 +49,10 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
       getPublicPortalCalendar({ data: ref }),
     ]);
     if (competitionRead.status === "not_found") throw notFound();
-    if (competitionRead.status === "error") throw new Error("public_portal.unavailable");
+    if (competitionRead.status === "error") throw new Error(PORTAL_UNAVAILABLE);
+    // The calendar degrades instead of failing the portal, so this loader keeps no `staleTime`
+    // and drops a preload that read a failure: the click reads it again.
+    rejectDegradedPreload(preload, [calendarRead]);
 
     const { competition } = competitionRead.data;
     // Read once here for the hero progress and shared with the Cover and Calendar sections.
