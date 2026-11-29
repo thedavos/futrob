@@ -30,20 +30,6 @@ export function sectionData<T>(read: PortalRead<T>): T {
   return section.data;
 }
 
-/**
- * Loaders that degrade a failed read into partial data (the layout's calendar, the Cover's
- * standings) cannot throw on a real visit. A preload can: a failed preload is dropped, so the click
- * reads again instead of opening on a failure cached while the visitor hovered.
- */
-export function rejectDegradedPreload(
-  preload: boolean,
-  reads: readonly { readonly status: string }[],
-): void {
-  if (preload && reads.some((read) => read.status === "error")) {
-    throw new Error(PORTAL_UNAVAILABLE);
-  }
-}
-
 /** Renders a section's data, or a retryable error that reruns the route loaders. */
 export function PortalSectionRead<T>({
   children,
