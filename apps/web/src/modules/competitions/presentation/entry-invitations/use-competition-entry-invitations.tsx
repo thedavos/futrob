@@ -81,6 +81,7 @@ export function useCompetitionEntryInvitations(input: {
     },
     dialog: (
       <InviteTeamDialog
+        competitionId={competitionId}
         competitionName={competition.name}
         gameEdition={competition.gameEdition}
         link={linkState}
@@ -94,6 +95,7 @@ export function useCompetitionEntryInvitations(input: {
         onRetryLink={() => void link.refetch()}
         onTabChange={setTab}
         open={open}
+        organizationId={organizationId}
         platform={competition.platform}
         platformLabel={competitionPlatformLabel}
         searchPlayers={searchPlayers}

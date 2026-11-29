@@ -5,6 +5,7 @@ import { CompetitionsClientError } from "@/modules/competitions/presentation/com
 import { TeamsClientError } from "@/modules/teams/presentation/teams-browser-client.ts";
 import { listEveryCompetitionManagementPage } from "@/modules/teams/presentation/competition-team-queries.ts";
 import { useEffectivePermissions } from "@/shared/presentation/query/use-effective-permissions.ts";
+import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   readKeepingRefusal,
@@ -90,7 +91,7 @@ export function useCompetitionStandings(organizationId: string, competitionId: s
     queryKey: standingsKey(organizationId, competitionId),
     queryFn: () => refusedAsValue(() => getCompetitionStandings(organizationId, competitionId)),
     enabled: allowed,
-    retry: (failureCount) => failureCount < 2,
+    retry: shouldRetryQuery,
   });
   return { access, allowed, canViewEncounters, standings };
 }

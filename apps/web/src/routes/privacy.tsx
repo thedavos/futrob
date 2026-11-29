@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getUiLocale } from "@/shared/presentation/i18n/locale.functions.ts";
+import { rootLocaleFromMatches } from "@/shared/presentation/i18n/localized-head.ts";
 import { legalDocumentHead } from "@/shared/presentation/legal/legal-document-head.ts";
 import { LEGAL_DOCUMENT_ID } from "@/shared/presentation/legal/legal-hrefs.ts";
 import { LegalPublicShell } from "@/shared/presentation/legal/legal-public-shell.tsx";
 
 export const Route = createFileRoute("/privacy")({
-  loader: () => getUiLocale(),
-  head: ({ loaderData }) => legalDocumentHead(LEGAL_DOCUMENT_ID.privacy, loaderData),
+  head: ({ matches }) =>
+    legalDocumentHead(LEGAL_DOCUMENT_ID.privacy, rootLocaleFromMatches(matches)),
   component: PrivacyRoute,
 });
 

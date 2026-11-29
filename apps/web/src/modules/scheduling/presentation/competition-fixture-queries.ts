@@ -4,6 +4,7 @@ import type {
   GenerateCompetitionFixtureRequest,
   WithdrawSwissTeamRequest,
 } from "@futrob/api-contracts";
+import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   competitionFixtureBrowserClient,
@@ -12,16 +13,11 @@ import {
 import { scheduleChangeBrowserClient } from "./schedule-change-browser-client.ts";
 import type { SwissFixtureCommands } from "./swiss-fixture-commands.ts";
 
-/** A hidden competition answers 404 on purpose. Asking again cannot change that. */
-const retryUnlessRefused = (failureCount: number, error: Error) =>
-  !(error instanceof CompetitionFixtureClientError && [401, 403, 404].includes(error.status)) &&
-  failureCount < 2;
-
 export function useCurrentCompetitionFixture(organizationId: string, competitionId: string) {
   return useQuery({
     queryKey: queryKeys.scheduling.currentFixture(organizationId, competitionId),
     queryFn: () => competitionFixtureBrowserClient.getCurrent(organizationId, competitionId),
-    retry: retryUnlessRefused,
+    retry: shouldRetryQuery,
   });
 }
 

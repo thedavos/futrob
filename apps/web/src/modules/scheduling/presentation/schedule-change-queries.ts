@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FutrobApiError } from "@futrob/sdk";
+import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { scheduleChangeBrowserClient } from "./schedule-change-browser-client.ts";
 import type { ScheduleChangeCommands, ScheduleChangesState } from "./schedule-changes-section.tsx";
@@ -14,8 +15,7 @@ export function useScheduleChanges(encounterId: string, enabled: boolean): Sched
     queryFn: ({ signal }) =>
       scheduleChangeBrowserClient().listScheduleChangeRequests(encounterId, { signal }),
     enabled,
-    retry: (attempt, error) =>
-      !(error instanceof FutrobApiError && [401, 403, 404].includes(error.status)) && attempt < 2,
+    retry: shouldRetryQuery,
   });
   const refresh = () => {
     void query.refetch();

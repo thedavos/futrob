@@ -33,6 +33,7 @@ import {
   InviteeSearchResults,
   type InviteeSearchState,
 } from "./invite-team-candidate.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
 
@@ -96,10 +97,14 @@ const styles = stylex.create({
  * player becomes the team's captain when they accept.
  */
 export function InviteTeamFutrobTab({
+  organizationId,
+  competitionId,
   platformLabel,
   searchPlayers,
   onInvite,
 }: {
+  readonly organizationId: string;
+  readonly competitionId: string;
   readonly platformLabel: (platform: GamePlatformDto) => string;
   readonly searchPlayers: (query: string) => Promise<readonly EntryInviteeCandidateDto[]>;
   readonly onInvite: (input: InviteTeamCaptainInput) => Promise<void>;
@@ -122,7 +127,11 @@ export function InviteTeamFutrobTab({
   const [sentTo, setSentTo] = useState<string | null>(null);
   const canSearch = debouncedQuery.length >= ENTRY_INVITEE_SEARCH_MIN_LENGTH;
   const playersQuery = useQuery({
-    queryKey: ["competitions", "entry-invitee-search", debouncedQuery],
+    queryKey: queryKeys.competitions.entryInviteeSearch(
+      organizationId,
+      competitionId,
+      debouncedQuery,
+    ),
     queryFn: () => searchPlayers(debouncedQuery),
     enabled: canSearch,
   });

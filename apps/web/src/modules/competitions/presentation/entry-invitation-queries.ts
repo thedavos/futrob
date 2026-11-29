@@ -137,6 +137,8 @@ export function useRespondToEntryInvitation(reference: EntryInvitationReference)
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.competitions.myEntryInvitations() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.competitions.mine() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.players.meTeams() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),
     ]);
   return {
     accept: useMutation({

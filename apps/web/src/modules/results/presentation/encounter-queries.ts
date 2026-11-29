@@ -1,17 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { encounterBrowserClient, EncounterClientError } from "./encounter-browser-client.ts";
-
-/** A hidden or missing Encounter answers 404 on purpose; asking again cannot change that. */
-const retryUnlessRefused = (failureCount: number, error: Error) =>
-  !(error instanceof EncounterClientError && [401, 403, 404].includes(error.status)) &&
-  failureCount < 2;
 
 export function useEncounterViewQuery(organizationId: string, encounterId: string) {
   return useQuery({
     queryKey: queryKeys.encounters.view(organizationId, encounterId),
     queryFn: () => encounterBrowserClient.getEncounterView(organizationId, encounterId),
-    retry: retryUnlessRefused,
+    retry: shouldRetryQuery,
   });
 }
 
@@ -19,7 +15,7 @@ export function useCompetitionEncountersQuery(organizationId: string, competitio
   return useQuery({
     queryKey: queryKeys.encounters.competition(organizationId, competitionId),
     queryFn: () => encounterBrowserClient.listCompetitionEncounters(organizationId, competitionId),
-    retry: retryUnlessRefused,
+    retry: shouldRetryQuery,
   });
 }
 
@@ -27,7 +23,7 @@ export function useCompetitionDisputesQuery(organizationId: string, competitionI
   return useQuery({
     queryKey: queryKeys.encounters.disputes(organizationId, competitionId),
     queryFn: () => encounterBrowserClient.listCompetitionDisputes(organizationId, competitionId),
-    retry: retryUnlessRefused,
+    retry: shouldRetryQuery,
   });
 }
 
@@ -36,7 +32,7 @@ export function useEncounterCandidatesQuery(encounterId: string, enabled: boolea
     queryKey: queryKeys.encounters.candidates(encounterId),
     queryFn: () => encounterBrowserClient.listEncounterCandidates(encounterId),
     enabled,
-    retry: retryUnlessRefused,
+    retry: shouldRetryQuery,
   });
 }
 

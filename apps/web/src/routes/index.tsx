@@ -4,8 +4,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { createFileRoute } from "@tanstack/react-router";
 import headlineFontUrl from "@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2?url";
 
-import { DEFAULT_LOCALE } from "@/shared/presentation/i18n/locale.ts";
-import { getUiLocale } from "@/shared/presentation/i18n/locale.functions.ts";
+import { rootLocaleFromMatches } from "@/shared/presentation/i18n/localized-head.ts";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { getPublicPlans } from "@/modules/billing/server/get-public-plans.functions.ts";
 import { DemoSearchSection } from "@/shared/presentation/landing/demo-search-section.tsx";
@@ -34,12 +33,9 @@ const styles = stylex.create({
 });
 
 export const Route = createFileRoute("/")({
-  loader: async () => {
-    const [locale, plans] = await Promise.all([getUiLocale(), getPublicPlans()]);
-    return { locale, plans };
-  },
-  head: ({ loaderData }) => {
-    const t = createTranslator(loaderData?.locale ?? DEFAULT_LOCALE);
+  loader: async () => ({ plans: await getPublicPlans() }),
+  head: ({ matches }) => {
+    const t = createTranslator(rootLocaleFromMatches(matches));
     return {
       meta: [
         { title: t("landing.meta.title") },

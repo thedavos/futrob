@@ -1,9 +1,9 @@
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { StartClient } from "@tanstack/react-start/client";
-import { initBrowserSentry } from "@/observability/sentry-browser.ts";
+import { loadBrowserSentry } from "@/observability/sentry-browser-loader.ts";
 
-initBrowserSentry();
+void loadBrowserSentry();
 
 startTransition(() => {
   hydrateRoot(

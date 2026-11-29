@@ -1,6 +1,8 @@
+import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vite-plus/test";
 import {
   prefetchableWorkspaceSelections,
+  revalidateWorkspaceAccess,
   workspaceAccessQueryOptions,
   workspaceAuthorizationScope,
 } from "./workspace-access.ts";
@@ -62,5 +64,26 @@ describe("prefetchableWorkspaceSelections", () => {
 
     expect(prefetched).toHaveLength(2);
     expect(prefetched).toContainEqual(selected);
+  });
+});
+
+describe("revalidateWorkspaceAccess", () => {
+  it("marks only the selected workspace's prefetched access stale", async () => {
+    const queryClient = new QueryClient();
+    const selected = {
+      kind: WORKSPACE_SELECTION_KIND.organization,
+      organizationId: "o1",
+      label: "Liga",
+    } as const;
+    const other = { kind: WORKSPACE_SELECTION_KIND.organization, organizationId: "o2" } as const;
+    const keyOf = (selection: typeof selected | typeof other) =>
+      workspaceAccessQueryOptions(workspaceAuthorizationScope(selection, undefined)).queryKey;
+    queryClient.setQueryData(keyOf(selected), { allowed: [] } as never);
+    queryClient.setQueryData(keyOf(other), { allowed: [] } as never);
+
+    await revalidateWorkspaceAccess(queryClient, selected, undefined);
+
+    expect(queryClient.getQueryState(keyOf(selected))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(keyOf(other))?.isInvalidated).toBe(false);
   });
 });

@@ -3,8 +3,6 @@ import startServer from "@tanstack/react-start/server-entry";
 import { registerWorkers, type QueueBatch } from "@/bootstrap/register-workers.ts";
 import { captureWorkerError, withWorkerSentry } from "@/observability/sentry.ts";
 import { createConsoleLogger } from "@futrob/logger";
-
-const logger = createConsoleLogger({ format: "plain", scope: "worker" });
 import { recoverCandidateRecalculation } from "@/workers/results-candidate-recalculation.worker.ts";
 import { recoverConfirmationExpiry } from "@/workers/results-confirmation-expiry.worker.ts";
 import { dispatchDueEmails } from "@/workers/notifications-email-dispatch.worker.ts";
@@ -14,6 +12,8 @@ import {
   recoverNextProviderSyncJob,
   type GameDataSyncQueueMessage,
 } from "@/workers/game-data-sync.worker.ts";
+
+const logger = createConsoleLogger({ format: "plain", scope: "worker" });
 
 interface WorkerEnv {
   readonly FUTROB_API_BASE_URL: string;

@@ -126,6 +126,12 @@ export const queryKeys = {
       [...queryKeys.competitions.all, "entry-invitations", organizationId, competitionId] as const,
     entryInvitationLink: (organizationId: string, competitionId: string) =>
       [...queryKeys.competitions.entryInvitations(organizationId, competitionId), "link"] as const,
+    entryInviteeSearch: (organizationId: string, competitionId: string, query: string) =>
+      [
+        ...queryKeys.competitions.entryInvitations(organizationId, competitionId),
+        "invitee-search",
+        query,
+      ] as const,
     entryInvitation: (reference: string) =>
       [...queryKeys.competitions.all, "entry-invitation", reference] as const,
     publicEntryInvitationLink: (code: string) =>

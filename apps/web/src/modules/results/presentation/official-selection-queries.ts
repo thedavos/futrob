@@ -4,6 +4,7 @@ import type {
   OfficialSelectionViewDto,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
+import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { Attempt, CommandOutcome, Failure, SelectionRead } from "./selection-draft.ts";
 
@@ -53,7 +54,7 @@ export function useSelectionRead<Intent>({
     queryKey,
     queryFn: ({ signal }) => read(signal),
     enabled,
-    retry: (failureCount, error) => !isRefusal(error) && failureCount < 2,
+    retry: shouldRetryQuery,
   });
   const refresh = () => void query.refetch();
 

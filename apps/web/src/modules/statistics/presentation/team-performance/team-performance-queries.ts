@@ -4,6 +4,7 @@ import {
   type GetTeamPerformanceRankingResponse,
 } from "@futrob/api-contracts";
 import { requestBrowserJson } from "@/shared/infrastructure/http/browser-json-request.ts";
+import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal } from "@/shared/presentation/query/stored-refusal.ts";
 import { StatisticsClientError } from "../statistics-browser-client.ts";
@@ -64,6 +65,6 @@ export function useTeamPerformanceRankingQuery(scope: Scope, enabled: boolean) {
     queryKey: teamPerformanceRankingQueryKey(scope),
     queryFn: () => loadTeamPerformanceRanking(scope),
     enabled,
-    retry: (failureCount) => failureCount < 2,
+    retry: shouldRetryQuery,
   });
 }

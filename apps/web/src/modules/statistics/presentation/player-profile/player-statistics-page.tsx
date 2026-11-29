@@ -38,9 +38,10 @@ import {
   type PlayerStatisticsCalendarRange,
 } from "./player-statistics-period.ts";
 
-const playerProfileChartsModule = import("./player-profile-charts.tsx");
 const PlayerProfileCharts = lazy(() =>
-  playerProfileChartsModule.then((module) => ({ default: module.PlayerProfileCharts })),
+  import("./player-profile-charts.tsx").then((module) => ({
+    default: module.PlayerProfileCharts,
+  })),
 );
 
 const styles = stylex.create({

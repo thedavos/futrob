@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { GetMyTeamsResponse } from "@futrob/api-contracts";
 import { SHELL_PERMISSIONS, getEffectiveAccess } from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -36,6 +36,22 @@ export function workspaceAccessQueryOptions(scope: WorkspaceAuthorizationScope) 
     queryKey: queryKeys.authorization.effectiveAccess(scope, SHELL_PERMISSIONS),
     queryFn: () => getEffectiveAccess(scope),
     staleTime: 30_000,
+  });
+}
+
+/**
+ * Marks the chosen workspace's access entry stale so entering it refetches even when the
+ * selector prefetch is still fresh; the prefetched value renders until the new read lands.
+ */
+export function revalidateWorkspaceAccess(
+  queryClient: QueryClient,
+  selection: WorkspaceSelection,
+  teams: GetMyTeamsResponse | undefined,
+): Promise<void> {
+  if (selection.kind === WORKSPACE_SELECTION_KIND.personal) return Promise.resolve();
+  return queryClient.invalidateQueries({
+    queryKey: workspaceAccessQueryOptions(workspaceAuthorizationScope(selection, teams)).queryKey,
+    exact: true,
   });
 }
 

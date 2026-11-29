@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ListOrganizationAuditQuery } from "@futrob/api-contracts";
 import { createFutrobClient, FutrobApiError, type FutrobClient } from "@futrob/sdk";
+import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 
 let client: FutrobClient | undefined;
@@ -32,6 +33,6 @@ export function useOrganizationAuditQuery(
     queryKey: queryKeys.organizations.audit(organizationId, query),
     queryFn: ({ signal }) => auditClient().list(organizationId, query, { signal }),
     enabled,
-    retry: (count, error) => !isAuditRefusal(error) && count < 2,
+    retry: shouldRetryQuery,
   });
 }
