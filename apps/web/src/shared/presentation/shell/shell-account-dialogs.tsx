@@ -1,7 +1,16 @@
 "use client";
 
 import { useRouterState } from "@tanstack/react-router";
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { FeedbackDialog } from "@/modules/identity/presentation/account/feedback-dialog.tsx";
 import { SettingsDialog } from "@/modules/identity/presentation/account/settings-dialog.tsx";
 
@@ -34,7 +43,6 @@ export function ShellAccountDialogsProvider({ children }: { readonly children: R
   const [dialog, setDialog] = useState<ShellAccountDialog | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const returnSurface = useRef<ShellAccountMenuSurface | null>(null);
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const value = useMemo<ShellAccountDialogsValue>(
     () => ({
       open: (next, trigger, surface) => {
@@ -51,17 +59,16 @@ export function ShellAccountDialogsProvider({ children }: { readonly children: R
     [],
   );
 
-  function onOpenChange(open: boolean) {
+  const onOpenChange = useCallback((open: boolean) => {
     if (!open) setDialog(null);
-  }
+  }, []);
 
   return (
     <ShellAccountDialogsContext value={value}>
       {children}
-      <FeedbackDialog
+      <ShellFeedbackDialog
         onOpenChange={onOpenChange}
         open={dialog === "feedback"}
-        pathname={pathname}
         returnFocus={returnFocus}
       />
       <SettingsDialog
@@ -70,6 +77,26 @@ export function ShellAccountDialogsProvider({ children }: { readonly children: R
         returnFocus={returnFocus}
       />
     </ShellAccountDialogsContext>
+  );
+}
+
+function ShellFeedbackDialog({
+  open,
+  onOpenChange,
+  returnFocus,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly returnFocus: RefObject<HTMLElement | null>;
+}) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  return (
+    <FeedbackDialog
+      onOpenChange={onOpenChange}
+      open={open}
+      pathname={pathname}
+      returnFocus={returnFocus}
+    />
   );
 }
 

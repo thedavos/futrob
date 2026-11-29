@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from "@tanstack/react-router";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -12,6 +12,8 @@ import appStyles from "@/styles.css?url";
 
 export const Route = createRootRoute({
   loader: () => getUiLocale(),
+  staleTime: Number.POSITIVE_INFINITY,
+  shouldReload: false,
   shellComponent: RootShell,
   notFoundComponent: RootNotFoundPage,
   errorComponent: RootErrorPage,
@@ -69,14 +71,15 @@ export const Route = createRootRoute({
 function RootShell({ children }: Readonly<{ children: ReactNode }>) {
   const initialLocale = Route.useLoaderData() ?? DEFAULT_LOCALE;
   const router = useRouter();
+  const handlePersistLocale = useCallback(
+    async (locale: Locale) => {
+      await persistUiLocale(locale);
+      await router.invalidate();
+    },
+    [router],
+  );
   return (
-    <I18nProvider
-      initialLocale={initialLocale}
-      persistLocale={async (locale) => {
-        await persistUiLocale(locale);
-        await router.invalidate();
-      }}
-    >
+    <I18nProvider initialLocale={initialLocale} persistLocale={handlePersistLocale}>
       <RootDocument>
         <AppProviders>{children}</AppProviders>
       </RootDocument>

@@ -44,7 +44,6 @@ export default defineConfig({
     semi: true,
     ignorePatterns: [
       "**/routeTree.gen.ts",
-      "**/paraglide/**",
       "**/openapi/*.yaml",
       "**/openapi/*.json",
       ".agent/**",
@@ -87,7 +86,6 @@ export default defineConfig({
     },
     ignorePatterns: [
       "**/routeTree.gen.ts",
-      "**/paraglide/**",
       // Size budget applies to production code only; test/story suites grow freely.
       // Test discipline (skip/timeout/retry/only) is linted by `npm run lint:tests`.
       "**/*.test.ts",

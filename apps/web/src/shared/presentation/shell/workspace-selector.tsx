@@ -29,7 +29,6 @@ import {
   pathForWorkspaceSelection,
   personalWorkspaceSelection,
 } from "./workspace-selection.ts";
-import { writeStoredWorkspaceSelection } from "./workspace-selection-storage.ts";
 import type {
   WorkspaceSelectorModel,
   WorkspaceSelectorOrgOption,
@@ -151,14 +150,12 @@ export function WorkspaceSelector({
   const personalLabel = selectedClub?.name ?? t("shell.workspace.addClub");
 
   function choose(next: WorkspaceSelection) {
-    writeStoredWorkspaceSelection(next);
     onSelect(next);
     void navigate({ to: pathForWorkspaceSelection(next) });
   }
 
   function chooseClub(externalClubId: string) {
     const next = personalWorkspaceSelection(externalClubId);
-    writeStoredWorkspaceSelection(next);
     onSelect(next);
     if (!pathname.startsWith("/player")) {
       void navigate({ to: pathForWorkspaceSelection(next) });

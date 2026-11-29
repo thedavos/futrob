@@ -2,9 +2,9 @@ import * as Sentry from "@sentry/browser";
 import {
   applySentryEventPolicy,
   applySentryTransactionPolicy,
+  isExpectedFailure,
   sentryV10DataCollection,
 } from "@futrob/logger";
-import { isExpectedFailure } from "./expected-failure.ts";
 
 /**
  * Browser counterpart of `withWorkerSentry`: production-only. Initializes only

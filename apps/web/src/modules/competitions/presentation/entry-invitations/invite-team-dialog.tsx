@@ -70,6 +70,8 @@ const styles = stylex.create({
 });
 
 export interface InviteTeamDialogProps {
+  readonly organizationId: string;
+  readonly competitionId: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly tab: InviteTeamTab;
@@ -90,6 +92,8 @@ export interface InviteTeamDialogProps {
  * competition's shareable link. Pure view; the caller owns the server state.
  */
 export function InviteTeamDialog({
+  organizationId,
+  competitionId,
   open,
   onOpenChange,
   tab,
@@ -142,7 +146,9 @@ export function InviteTeamDialog({
           </TabsList>
           <TabsContent className={styles.panel} value={INVITE_TEAM_TAB.futrob}>
             <InviteTeamFutrobTab
+              competitionId={competitionId}
               onInvite={onInvite}
+              organizationId={organizationId}
               platformLabel={platformLabel}
               searchPlayers={searchPlayers}
             />

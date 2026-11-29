@@ -88,6 +88,7 @@ function InviteTeamStory({
         Invitar equipo
       </Button>
       <InviteTeamDialog
+        competitionId="cmp-story-1"
         competitionName={COMPETITION}
         gameEdition="FC 26"
         link={link}
@@ -100,6 +101,7 @@ function InviteTeamStory({
         onRetryLink={onRetryLink}
         onTabChange={setTab}
         open={open}
+        organizationId="org-story-1"
         platform="nintendo-switch-2"
         platformLabel={competitionPlatformLabel}
         searchPlayers={searchPlayers}

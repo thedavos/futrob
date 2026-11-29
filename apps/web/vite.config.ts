@@ -8,7 +8,7 @@ import { futrobStylex } from "../../tools/stylex/vite-plugin.ts";
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const isVitest = process.env.VITEST != null;
 
-async function createAppPlugins() {
+async function createAppPlugins(isServe: boolean) {
   if (isVitest) {
     return [viteReact()];
   }
@@ -19,14 +19,13 @@ async function createAppPlugins() {
   ]);
 
   return [
-    devtools(),
-    !isVitest &&
-      cloudflare({
-        viteEnvironment: { name: "ssr" },
-        // Keep this off Node's 9229–9232 range so other local inspectors
-        // do not race the same port.
-        inspectorPort: 13000,
-      }),
+    ...(isServe ? [devtools()] : []),
+    cloudflare({
+      viteEnvironment: { name: "ssr" },
+      // Keep this off Node's 9229–9232 range so other local inspectors
+      // do not race the same port.
+      inspectorPort: 13000,
+    }),
     tanstackStart(),
     // React plugin must come after tanstackStart.
     viteReact(),
@@ -39,13 +38,13 @@ async function createAppPlugins() {
  * Quality (fmt/lint/check, including anti-slop) is owned by the repo-root
  * vite.config.ts. `vp lint` from this package still uses that root config.
  */
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: rootDir,
   staged: {
     "*": "vp check --fix",
   },
   fmt: {
-    ignorePatterns: ["src/routeTree.gen.ts", "src/paraglide/**"],
+    ignorePatterns: ["src/routeTree.gen.ts"],
   },
   resolve: {
     alias: {
@@ -81,7 +80,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [futrobStylex(), createAppPlugins()],
+  plugins: [futrobStylex(), createAppPlugins(command === "serve")],
   test: {
     // Vitest v4 compatibility: preserve mock call history.
     // Remove after tests no longer rely on calls from setup or earlier tests.
@@ -99,15 +98,7 @@ export default defineConfig({
       reporter: ["text", "html", "lcov"],
       // Pyramid focus: domain + application (+ in-memory fakes used by use cases).
       // Routes, DI, workers, React UI, and generated files stay out of the gate.
-      include: [
-        "src/shared/domain/**/*.ts",
-        "src/shared/application/**/*.ts",
-        "src/modules/**/domain/**/*.ts",
-        "src/modules/**/application/**/*.ts",
-        "src/modules/**/adapters/registry/**/*.ts",
-        "../../packages/*/src/domain/**/*.ts",
-        "../../packages/*/src/application/**/*.ts",
-      ],
+      include: ["../../packages/*/src/domain/**/*.ts", "../../packages/*/src/application/**/*.ts"],
       exclude: ["**/*.{test,spec}.{ts,tsx}", "**/domain/ports/**", "**/index.ts"],
       thresholds: {
         lines: 80,
@@ -117,4 +108,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

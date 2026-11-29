@@ -29,7 +29,11 @@ export function useCreateOrganizationMutation() {
   return useMutation({
     mutationFn: (input: CreateOrganizationRequest) => organizationsBrowserClient.create(input),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),
+      ]);
     },
   });
 }
@@ -87,7 +91,11 @@ export function useAcceptInvitationMutation() {
     mutationFn: (input: AcceptInvitationRequest) =>
       organizationsBrowserClient.acceptInvitation(input),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),
+      ]);
     },
   });
 }

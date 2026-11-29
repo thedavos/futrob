@@ -83,4 +83,11 @@ describe("browser Sentry", () => {
     await Sentry.flush();
     expect(events).toHaveLength(0);
   });
+
+  it("reports objects with an empty wire code as unexpected failures", async () => {
+    const events = recordEvents();
+    captureBrowserError({ code: "", message: "empty code" });
+    await Sentry.flush();
+    expect(events).toHaveLength(1);
+  });
 });

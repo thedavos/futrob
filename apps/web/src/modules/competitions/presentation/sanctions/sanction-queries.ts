@@ -1,14 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ImposeSanctionRequest } from "@futrob/api-contracts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { sanctionsBrowserClient } from "./sanctions-browser-client.ts";
-
-/** A refusal is final: retrying a 403/404 only delays the permission state. */
-function retryUnlessRefused(failureCount: number, error: Error): boolean {
-  return !sanctionRefusal(error) && failureCount < 2;
-}
 
 export function sanctionRefusal(error: Error | null): "forbidden" | "not_found" | null {
   if (!(error instanceof CompetitionsClientError)) return null;
@@ -26,7 +22,7 @@ export function useCompetitionSanctionsQuery(organizationId: string, competition
   return useQuery({
     queryKey: queryKeys.competitions.sanctions(organizationId, competitionId),
     queryFn: () => sanctionsBrowserClient.list(organizationId, competitionId),
-    retry: retryUnlessRefused,
+    retry: shouldRetryQuery,
   });
 }
 
@@ -38,7 +34,7 @@ export function useTeamSanctionsQuery(
   return useQuery({
     queryKey: queryKeys.competitions.teamSanctions(organizationId, competitionId, teamId),
     queryFn: () => sanctionsBrowserClient.listForTeam(organizationId, competitionId, teamId),
-    retry: retryUnlessRefused,
+    retry: shouldRetryQuery,
   });
 }
 

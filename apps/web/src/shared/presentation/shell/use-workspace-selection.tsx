@@ -13,7 +13,6 @@ import {
   useMyTeamsQuery,
 } from "@/modules/teams/presentation/player-queries.ts";
 import { allowedFromCapabilityState, capabilityStateFromQuery } from "@/context/permissions.ts";
-import { invalidateEffectiveAccessQueries } from "@/shared/presentation/query/invalidate-effective-access.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   WORKSPACE_SELECTION_KIND,
@@ -114,11 +113,12 @@ function useWorkspaceSelectionState() {
     [membershipsQuery.data?.memberships],
   );
 
-  const competitionQueries = useQueries({
+  const organizationCompetitions = useQueries({
     queries: organizationPortfolioIds.map((organizationId) => ({
       queryKey: queryKeys.competitions.byOrganization(organizationId),
       queryFn: () => listOrganizationCompetitions(organizationId),
     })),
+    combine: (results) => results.flatMap((query) => query.data?.competitions ?? []),
   });
   const accessibleCompetitionsQuery = useQuery({
     queryKey: queryKeys.competitions.mine(),
@@ -142,14 +142,12 @@ function useWorkspaceSelectionState() {
         name: item.competition.name,
       });
     }
-    for (const query of competitionQueries) {
-      for (const competition of query.data?.competitions ?? []) {
-        byId.set(competition.id, {
-          competitionId: competition.id,
-          organizationId: competition.organizationId,
-          name: competition.name,
-        });
-      }
+    for (const competition of organizationCompetitions) {
+      byId.set(competition.id, {
+        competitionId: competition.id,
+        organizationId: competition.organizationId,
+        name: competition.name,
+      });
     }
 
     const fromPath = workspaceSelectionFromPathname(pathname);
@@ -166,7 +164,7 @@ function useWorkspaceSelectionState() {
     }
 
     return [...byId.values()];
-  }, [accessibleCompetitionsQuery.data?.competitions, competitionQueries, pathname]);
+  }, [accessibleCompetitionsQuery.data?.competitions, organizationCompetitions, pathname]);
 
   const selectorModel = useMemo(
     () =>
@@ -289,29 +287,54 @@ function useWorkspaceSelectionState() {
     }
   }, [queryClient, selectorModel, teamsQuery.data]);
 
-  function select(next: WorkspaceSelection) {
+  const select = useCallback((next: WorkspaceSelection) => {
     writeStoredWorkspaceSelection(next);
     setOverride(next);
-    void invalidateEffectiveAccessQueries(queryClient);
-  }
+  }, []);
 
-  return {
-    selection,
-    memberships,
-    competitions,
-    selectorModel,
-    associatedClubs,
-    associatedClubName,
-    playerIdentity,
-    playerIdentityReady: !profileQuery.isPending,
-    allowedPermissions,
-    capability,
-    effectiveAccessQuery,
-    navPending,
-    prefetchSelectableAccess,
-    select,
-    isSame: (other: WorkspaceSelection) => isSameWorkspaceSelection(selection, other),
-  };
+  const isSame = useCallback(
+    (other: WorkspaceSelection) => isSameWorkspaceSelection(selection, other),
+    [selection],
+  );
+
+  const playerIdentityReady = !profileQuery.isPending;
+
+  return useMemo(
+    () => ({
+      selection,
+      memberships,
+      competitions,
+      selectorModel,
+      associatedClubs,
+      associatedClubName,
+      playerIdentity,
+      playerIdentityReady,
+      allowedPermissions,
+      capability,
+      effectiveAccessQuery,
+      navPending,
+      prefetchSelectableAccess,
+      select,
+      isSame,
+    }),
+    [
+      allowedPermissions,
+      associatedClubName,
+      associatedClubs,
+      capability,
+      competitions,
+      effectiveAccessQuery,
+      isSame,
+      memberships,
+      navPending,
+      playerIdentity,
+      playerIdentityReady,
+      prefetchSelectableAccess,
+      select,
+      selection,
+      selectorModel,
+    ],
+  );
 }
 
 function withLabels(
