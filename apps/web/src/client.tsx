@@ -4,14 +4,17 @@ import { StartClient } from "@tanstack/react-start/client";
 import { loadBrowserSentry } from "@/observability/sentry-browser-loader.ts";
 import { loadCatalog } from "@/shared/presentation/i18n/catalogs.ts";
 import { resolveLocale } from "@/shared/presentation/i18n/locale.ts";
+import { bootstrapClient } from "./client-bootstrap.ts";
 
 void loadBrowserSentry();
 
 const initialLocale = resolveLocale(document.documentElement.lang);
 
-void loadCatalog(initialLocale)
-  .catch(() => undefined)
-  .then(() => {
+void bootstrapClient({
+  doc: document,
+  locale: initialLocale,
+  loadCatalog,
+  hydrate: () => {
     startTransition(() => {
       hydrateRoot(
         document,
@@ -20,4 +23,5 @@ void loadCatalog(initialLocale)
         </StrictMode>,
       );
     });
-  });
+  },
+});

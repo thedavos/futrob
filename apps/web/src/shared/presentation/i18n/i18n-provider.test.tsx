@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Locale } from "./catalogs.ts";
 import { I18nProvider, useI18n } from "./i18n-provider.tsx";
+import { LocaleSelect } from "./locale-select.tsx";
 
 const catalogLoads = vi.hoisted(() => ({ fail: false, calls: [] as string[] }));
 
@@ -68,5 +70,41 @@ describe("I18nProvider.setLocale", () => {
 
     expect(persistLocale).not.toHaveBeenCalled();
     expect(screen.getByText(/./)).toHaveAttribute("data-locale", "es");
+  });
+});
+
+describe("LocaleSelect", () => {
+  it("shows an accessible error when switching locale fails and recovers on retry", async () => {
+    const user = userEvent.setup();
+    const persistLocale = vi.fn(async (locale: Locale) => {
+      catalogLoads.calls.push(`persist:${locale}`);
+    });
+    render(
+      <I18nProvider initialLocale="es" persistLocale={persistLocale}>
+        <LocaleSelect />
+      </I18nProvider>,
+    );
+
+    catalogLoads.fail = true;
+    const trigger = screen.getByRole("combobox", { name: "Idioma" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Inglés" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(
+      "No pudimos cambiar el idioma. Sigue el anterior; vuelve a elegirlo.",
+    );
+    expect(persistLocale).not.toHaveBeenCalled();
+    expect(trigger.textContent).toBe("Español");
+
+    catalogLoads.fail = false;
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Inglés" }));
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+    expect(persistLocale).toHaveBeenCalledWith("en");
+    expect(screen.getByRole("combobox", { name: "Language" }).textContent).toBe("English");
   });
 });
