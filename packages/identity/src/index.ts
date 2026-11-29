@@ -62,11 +62,13 @@ export {
 export {
   AccountDeletionBlocked,
   AccountDeleted,
+  AccountDeletionInProgress,
   AccountReauthenticationFailed,
 } from "./domain/errors/account-deletion.errors.ts";
 export type {
   AccountDeletionBlockersPort,
   AccountDeletionRepository,
+  ActorIdentityEraserPort,
   ActorSessionsPort,
   CredentialVerifierPort,
 } from "./domain/ports/account-deletion.port.ts";

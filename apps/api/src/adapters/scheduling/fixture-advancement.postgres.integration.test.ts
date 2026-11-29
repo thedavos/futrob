@@ -33,7 +33,7 @@ const organizationId = asOrganizationId("org-bracket");
 const competitionId = asCompetitionId("comp-bracket");
 const teams = ["team-a", "team-b", "team-c", "team-d"].map(asTeamId);
 
-suite("fixture advancement on Postgres", { timeout: 60_000 }, () => {
+suite("fixture advancement on Postgres", () => {
   afterEach(async () => {
     for (const schema of schemas.splice(0)) await schema.drop();
   });

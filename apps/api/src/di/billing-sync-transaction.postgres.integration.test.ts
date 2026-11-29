@@ -15,7 +15,7 @@ describe.skipIf(!databaseUrl)("billing sync transaction in Postgres", () => {
   beforeAll(async () => {
     isolated = await createIsolatedSchema(databaseUrl!, "billing_sync");
     await migrateIsolatedSchema(isolated.pool);
-  }, 60_000);
+  });
   afterAll(async () => {
     await isolated?.drop();
   });

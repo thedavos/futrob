@@ -32,7 +32,7 @@ import { jsonResponse } from "@/utils/http-response.ts";
 import { requireApiPermission } from "@/http/require-api-permission.ts";
 
 export function registerCompetitionParticipantRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(listCompetitionParticipantsRoute, async (c) => {
     const params = c.req.valid("param");

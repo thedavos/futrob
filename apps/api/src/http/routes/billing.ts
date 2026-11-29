@@ -40,7 +40,7 @@ export function registerPublicBillingRoutes(app: Hono, deps: AppDeps): void {
 
 export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
   const { billing } = deps.modules;
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getOrganizationPlanRoute, async (c) => {
     const result = await billing.planUsage.execute({

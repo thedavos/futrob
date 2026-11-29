@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildAuthEnv, buildAuthServerConfig, parseTrustedOrigins } from "./auth-env.ts";
+import {
+  buildAuthEnv,
+  buildAuthServerConfig,
+  collectProductionAuthWarnings,
+  parseTrustedOrigins,
+} from "./auth-env.ts";
 
 describe("buildAuthEnv", () => {
   const validEnv = {
@@ -90,18 +95,30 @@ describe("buildAuthEnv", () => {
   describe("buildAuthServerConfig", () => {
     const serverEnv = { ...validEnv, DATABASE_URL: "postgres://user:pass@localhost/futrob" };
 
-    it("requires DATABASE_URL and defaults the port", () => {
+    it("requires DATABASE_URL and defaults port and pool size", () => {
       expect(() => buildAuthServerConfig(validEnv)).toThrow("DATABASE_URL");
       const config = buildAuthServerConfig(serverEnv);
       expect(config.port).toBe(8788);
+      expect(config.poolMax).toBe(10);
       expect(config.clientIp).toEqual({ proxySecret: undefined, trustedHeader: undefined });
+      expect(config.internalSecret).toBeUndefined();
     });
 
-    it("validates the port, proxy secret and trusted IP header", () => {
+    it("validates port, pool size, proxy/internal secrets and trusted IP header", () => {
       expect(buildAuthServerConfig({ ...serverEnv, PORT: "3001" }).port).toBe(3001);
       expect(() => buildAuthServerConfig({ ...serverEnv, PORT: "http" })).toThrow("PORT");
+      expect(buildAuthServerConfig({ ...serverEnv, AUTH_DB_POOL_MAX: "20" }).poolMax).toBe(20);
+      expect(() => buildAuthServerConfig({ ...serverEnv, AUTH_DB_POOL_MAX: "0" })).toThrow(
+        "AUTH_DB_POOL_MAX",
+      );
+      expect(() => buildAuthServerConfig({ ...serverEnv, AUTH_DB_POOL_MAX: "51" })).toThrow(
+        "AUTH_DB_POOL_MAX",
+      );
       expect(() => buildAuthServerConfig({ ...serverEnv, AUTH_PROXY_SECRET: "short" })).toThrow(
         "AUTH_PROXY_SECRET",
+      );
+      expect(() => buildAuthServerConfig({ ...serverEnv, AUTH_INTERNAL_SECRET: "short" })).toThrow(
+        "AUTH_INTERNAL_SECRET",
       );
       expect(
         buildAuthServerConfig({ ...serverEnv, AUTH_TRUSTED_IP_HEADER: " X-Real-IP " }).clientIp
@@ -110,6 +127,27 @@ describe("buildAuthEnv", () => {
       expect(() =>
         buildAuthServerConfig({ ...serverEnv, AUTH_TRUSTED_IP_HEADER: "x-futrob-client-ip" }),
       ).toThrow("AUTH_TRUSTED_IP_HEADER");
+    });
+
+    it("surfaces production readiness warnings only when NODE_ENV=production", () => {
+      const bare = buildAuthServerConfig(serverEnv);
+      expect(collectProductionAuthWarnings(bare, "development")).toEqual([]);
+      expect(collectProductionAuthWarnings(bare, undefined)).toEqual([]);
+      expect(collectProductionAuthWarnings(bare, "production").map((w) => w.code)).toEqual([
+        "auth.config.trusted_ip_header_unset",
+        "auth.config.email_delivery_not_resend",
+        "auth.config.internal_secret_unset",
+      ]);
+
+      const ready = buildAuthServerConfig({
+        ...serverEnv,
+        AUTH_TRUSTED_IP_HEADER: "x-real-ip",
+        AUTH_INTERNAL_SECRET: "an-internal-secret-with-at-least-32-chars",
+        AUTH_EMAIL_DELIVERY: "resend",
+        RESEND_API_KEY: "re_synthetic",
+        EMAIL_FROM: "Futrob <cuenta@futrob.app>",
+      });
+      expect(collectProductionAuthWarnings(ready, "production")).toEqual([]);
     });
   });
 });

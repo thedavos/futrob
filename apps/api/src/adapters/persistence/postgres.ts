@@ -14,18 +14,45 @@ export interface PostgresHealth {
  */
 export type IdleConnectionErrorHandler = (error: Error) => void;
 
+export type ProductPoolLimits = Readonly<{
+  /** Maximum pooled connections for product queries and transactions. */
+  max: number;
+  /** Longest a query waits for a pooled or newly opened connection before failing. */
+  connectionTimeoutMillis: number;
+  /** Server-side timeout for a single SQL statement. */
+  statementTimeoutMillis: number;
+  /** How long an idle connection stays open before closing. */
+  idleTimeoutMillis: number;
+}>;
+
+export const DEFAULT_PRODUCT_POOL_LIMITS = {
+  max: 15,
+  connectionTimeoutMillis: 3_000,
+  statementTimeoutMillis: 15_000,
+  idleTimeoutMillis: 60_000,
+} as const satisfies ProductPoolLimits;
+
 /**
- * Shared Postgres pool factory. Without `DATABASE_URL` returns undefined so
- * modules can fall back to in-memory adapters for local/dev.
+ * Shared Postgres pool factory with defensive timeouts. Without `DATABASE_URL`
+ * returns undefined so modules can fall back to in-memory adapters for local/dev.
  */
 export function createPostgresPool(
   databaseUrl: string | undefined,
   onIdleError: IdleConnectionErrorHandler,
+  limits: Partial<ProductPoolLimits> = {},
 ): Pool | undefined {
   if (!databaseUrl) {
     return undefined;
   }
-  const pool = new pg.Pool({ connectionString: databaseUrl, max: 5 });
+  const resolved = { ...DEFAULT_PRODUCT_POOL_LIMITS, ...limits };
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    max: resolved.max,
+    connectionTimeoutMillis: resolved.connectionTimeoutMillis,
+    statement_timeout: resolved.statementTimeoutMillis,
+    idleTimeoutMillis: resolved.idleTimeoutMillis,
+    keepAlive: true,
+  });
   pool.on("error", onIdleError);
   return pool;
 }

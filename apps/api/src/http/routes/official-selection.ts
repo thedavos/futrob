@@ -80,7 +80,7 @@ function operatorCommandResponse(
 
 /** Authorized reads and mutations over the composed official-selection commands. */
 export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
   const commands = deps.modules.officialSelection;
 
   secured.openapi(getOperatorOfficialSelectionRoute, async (c) => {

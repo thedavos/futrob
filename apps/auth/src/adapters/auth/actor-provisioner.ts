@@ -86,7 +86,12 @@ export async function ensureActorForSubject(
   });
 }
 
-export function credentialSubject(userId: string) {
+/**
+ * Maps a Better Auth `auth_users.id` to its `identity_subjects` reference.
+ * Better Auth unifies credential and future OAuth accounts under one `auth_users.id`;
+ * we keep the persisted provider key (`credential`) stable so existing mappings stay valid.
+ */
+export function betterAuthSubject(userId: string) {
   return { provider: CREDENTIAL_IDENTITY_PROVIDER, subject: userId } satisfies {
     provider: typeof CREDENTIAL_IDENTITY_PROVIDER;
     subject: string;

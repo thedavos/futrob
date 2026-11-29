@@ -6,10 +6,13 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { REQUEST_ID_HEADER } from "@futrob/api-contracts";
 import type { DbHealthStatus } from "@/adapters/persistence/postgres.ts";
+import { AuthInternalServiceError } from "@/context/auth-internal-error.ts";
 import { logCorrelatedError, type CorrelationLogger } from "@/context/request-correlation.ts";
 import type { AppModules } from "@/di/create-modules.ts";
 import { apiErrorResponse, openApiHttpExceptionResponse } from "@/http/errors.ts";
 import { createRequestCorrelationMiddleware } from "@/http/middleware/request-correlation.ts";
+import type { DirectRateLimitOptions } from "@/http/middleware/direct-rate-limit.ts";
+import type { BearerSessionVerifier } from "@/http/middleware/service-auth.ts";
 import { captureUnexpectedError } from "@/observability/sentry.ts";
 import {
   registerGameDataClubRoutes,
@@ -58,7 +61,14 @@ import {
 export interface AppDeps {
   readonly modules: AppModules;
   readonly checkDbHealth: () => Promise<DbHealthStatus>;
+  /** Secret for cron/admin internal jobs (`/internal/.../run`, dispatch, sync). */
   readonly internalJobSecret: string;
+  /** Secret for web BFF traffic (actor calls, anonymous BFF reads, rate limits). Defaults to `internalJobSecret`. */
+  readonly bffServiceSecret?: string;
+  /** Optional direct Bearer session verifier against `apps/auth` for native clients. */
+  readonly verifyBearerSession?: BearerSessionVerifier;
+  /** Optional direct-Bearer rate limiting (skips BFF-authenticated traffic to prevent double counting). */
+  readonly directRateLimit?: DirectRateLimitOptions;
   readonly correlationLogger: CorrelationLogger;
 }
 
@@ -97,6 +107,13 @@ export function createApp(deps: AppDeps): Hono {
     if (error instanceof HTTPException) {
       const mapped = openApiHttpExceptionResponse(error);
       if (mapped) return mapped;
+    }
+    if (error instanceof AuthInternalServiceError) {
+      logCorrelatedError("http.request.auth_internal_failed", { code: error.code });
+      return apiErrorResponse(503, {
+        code: error.code,
+        messageKey: `errors.${error.code}`,
+      });
     }
     logCorrelatedError("http.request.failed", { errorName: error.name });
     captureUnexpectedError(error);

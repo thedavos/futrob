@@ -274,7 +274,6 @@ describe("Competition standings page", () => {
       await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
       expect(screen.getByText("Aún no hay clasificación oficial")).toBeTruthy();
     },
-    15_000,
   );
 
   it("shows a newly approved table when retrying a failed refresh of an empty result", async () => {
@@ -290,7 +289,7 @@ describe("Competition standings page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Maderas FC")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
-  }, 15_000);
+  });
 
   it("lets a refusal win over a cached empty result after a failed refresh", async () => {
     serve({
@@ -307,7 +306,7 @@ describe("Competition standings page", () => {
     await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
     expect(screen.getByText("No tienes acceso a la clasificación")).toBeTruthy();
     expect(screen.queryByText("Aún no hay clasificación oficial")).toBeNull();
-  }, 15_000);
+  });
 
   it("adds Buchholz, byes, the withdrawn mark and the round to a Swiss table", async () => {
     serve({
@@ -373,7 +372,7 @@ describe("Competition standings page", () => {
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
     expect(screen.queryByText("Aún no hay clasificación oficial")).toBeNull();
-  }, 10_000);
+  });
 
   it("shows permission denial without requesting standings", async () => {
     const fetch = serve({ access: allow(false) });
@@ -452,7 +451,7 @@ describe("Competition standings page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(screen.getByText("Maderas FC")).toBeTruthy();
-  }, 15_000);
+  });
 
   it.each([
     [403, "No tienes acceso a la clasificación"],
@@ -488,7 +487,6 @@ describe("Competition standings page", () => {
       await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
       expect(await screen.findByText("Maderas FC")).toBeTruthy();
     },
-    20_000,
   );
 
   it("does not show cached team names after the name lookup is refused, and recovers", async () => {
@@ -593,7 +591,6 @@ describe("Competition standings page", () => {
       expect(screen.queryByRole("table")).toBeNull();
       expect(screen.queryByText("Maderas FC")).toBeNull();
     },
-    20_000,
   );
 
   it("does not bring cached names back when the name lookup returns 404 and then 500", async () => {

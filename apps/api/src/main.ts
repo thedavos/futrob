@@ -6,6 +6,7 @@ import {
   createRateLimitPostgresPool,
 } from "@/adapters/persistence/postgres.ts";
 import { createApp } from "@/app.ts";
+import { createAuthIntegrationFromEnv } from "@/di/auth-internal.composition.ts";
 import { emailSettingsFrom } from "@/di/email-settings.composition.ts";
 import { loadEnv } from "@/config/env.ts";
 import { consoleCorrelationLogger } from "@/context/request-correlation.ts";
@@ -16,7 +17,7 @@ import {
 } from "@/context/styled-console-logger.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { rateLimitSettingsFromEnv } from "@/di/rate-limits.composition.ts";
-import { initSentry, registerGlobalSentryHandlers } from "@/observability/sentry.ts";
+import { flushSentry, initSentry, registerGlobalSentryHandlers } from "@/observability/sentry.ts";
 import { loadDotEnvFile } from "@/utils/load-dotenv.ts";
 import { asActorId } from "@futrob/shared-kernel";
 import { z } from "zod";
@@ -29,8 +30,11 @@ loadDotEnvFile();
 const env = loadEnv();
 initSentry(env);
 registerGlobalSentryHandlers();
-const pool = createPostgresPool(env.databaseUrl, (error) =>
-  apiConsoleLogger.error("postgres.pool.idle_error", { pool: "product", errorName: error.name }),
+const pool = createPostgresPool(
+  env.databaseUrl,
+  (error) =>
+    apiConsoleLogger.error("postgres.pool.idle_error", { pool: "product", errorName: error.name }),
+  { max: env.dbPoolMax },
 );
 const rateLimitPool = createRateLimitPostgresPool({
   databaseUrl: env.databaseUrl,
@@ -48,6 +52,14 @@ if (email.sender === null || email.sender === "memory") {
     mode: email.sender === "memory" ? "memory" : "pending",
   });
 }
+if (env.nodeEnv === "production" && !env.hasDedicatedBffSecret) {
+  apiConsoleLogger.warn("api.security.shared_service_secret", {
+    detail:
+      "BFF_SERVICE_SECRET is unset or equals INTERNAL_JOB_SECRET; configure distinct secrets for BFF traffic and internal jobs.",
+  });
+}
+const { authInternal, verifyBearerSession } = createAuthIntegrationFromEnv(env, fetch);
+
 const modules = createModules({
   fetcher: fetch,
   eaClubsBaseUrl: env.eaClubsBaseUrl,
@@ -59,6 +71,7 @@ const modules = createModules({
   rateLimit: rateLimitSettingsFromEnv(env.rateLimitFingerprintSecret, process.env, (error) =>
     apiConsoleLogger.error(error.code, { variable: error.variable, reason: error.message }),
   ),
+  authInternal,
 });
 if (env.initialSuperuserActorId) {
   try {
@@ -78,6 +91,13 @@ const app = createApp({
   modules,
   checkDbHealth: () => dbHealth.check(),
   internalJobSecret: env.internalJobSecret,
+  bffServiceSecret: env.bffServiceSecret,
+  verifyBearerSession,
+  directRateLimit: {
+    rateLimits: modules.rateLimits,
+    trustedIpHeader: env.trustedIpHeader,
+    bypassInDevelopment: env.explicitDevelopmentMode,
+  },
   correlationLogger: shouldUseJsonLogs()
     ? consoleCorrelationLogger
     : styledConsoleCorrelationLogger,
@@ -89,11 +109,23 @@ const server = serve({ fetch: app.fetch, port: env.port }, (info) => {
   });
 });
 
-const shutdown = (): void => {
-  server.close();
-  void dbHealth.close();
-  void rateLimitPool?.end();
-};
+const SHUTDOWN_CLOSE_TIMEOUT_MS = 10_000;
+const SHUTDOWN_FLUSH_MS = 2_000;
+let shuttingDown = false;
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  apiConsoleLogger.info("server.stopping", { signal });
+  await Promise.race([
+    new Promise<void>((resolve) => server.close(() => resolve())),
+    new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_CLOSE_TIMEOUT_MS).unref()),
+  ]);
+  await dbHealth.close().catch(() => undefined);
+  await rateLimitPool?.end().catch(() => undefined);
+  await flushSentry(SHUTDOWN_FLUSH_MS);
+  process.exit(0);
+}
+
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));

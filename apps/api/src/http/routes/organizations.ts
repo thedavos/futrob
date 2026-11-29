@@ -33,7 +33,7 @@ import { membershipDto, organizationProfileDto } from "./organization-dto.ts";
 
 export function registerOrganizationRoutes(app: Hono, deps: AppDeps): void {
   const { identity, organizations } = deps.modules;
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(checkOrganizationNameAvailabilityRoute, async (c) => {
     return jsonResponse(

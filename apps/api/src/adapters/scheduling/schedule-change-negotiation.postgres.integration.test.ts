@@ -57,7 +57,7 @@ const limaThreePm = (day: number) => ({
 
 const schemas: IsolatedSchema[] = [];
 
-suite("schedule change negotiation on Postgres", { timeout: 60_000 }, () => {
+suite("schedule change negotiation on Postgres", () => {
   afterEach(async () => {
     for (const schema of schemas.splice(0)) await schema.drop();
   });

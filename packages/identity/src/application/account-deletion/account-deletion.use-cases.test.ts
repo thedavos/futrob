@@ -37,8 +37,15 @@ function world() {
   const signedIn = new Set<ActorId>([alex]);
   const blockers = new Map<ActorId, AccountDeletionBlocker[]>();
   const published: DomainEvent[] = [];
+  const sessionsRevoked = new Set<ActorId>();
+  const erasing = new Set<ActorId>();
+  const erasedIdentities = new Set<ActorId>();
   let now = REQUESTED;
   let failNextPublish = false;
+  let authDown = false;
+  const revokeFails = new Set<ActorId>();
+  let beforeErase: () => Promise<void> = async () => undefined;
+  let afterCancel: () => Promise<void> = async () => undefined;
 
   const accounts: AccountDeletionRepository = {
     findState: async (actorId) => states.get(actorId) ?? { kind: "active" },
@@ -46,8 +53,30 @@ function world() {
       states.set(actorId, { kind: "scheduled", requestedAt, scheduledFor });
     },
     cancel: async (actorId) => {
-      if (states.get(actorId)?.kind === "scheduled") states.delete(actorId);
+      if (states.get(actorId)?.kind !== "scheduled") return "not-scheduled";
+      if (erasing.has(actorId)) return "erasing";
+      states.delete(actorId);
+      sessionsRevoked.delete(actorId);
+      await afterCancel();
+      return "cancelled";
     },
+    lockForErasure: async ({ actorId, now: at }) => {
+      const state = states.get(actorId);
+      if (state?.kind !== "scheduled") return "not-due";
+      if (erasing.has(actorId)) return "erasing";
+      if (state.scheduledFor > at || !sessionsRevoked.has(actorId)) return "not-due";
+      return "pending";
+    },
+    markErasureStarted: async ({ actorId }) => {
+      if (states.get(actorId)?.kind === "scheduled") erasing.add(actorId);
+    },
+    markSessionsRevoked: async ({ actorId }) => {
+      if (states.get(actorId)?.kind === "scheduled") sessionsRevoked.add(actorId);
+    },
+    listPendingSessionRevocations: async () =>
+      [...states].flatMap(([actorId, state]) =>
+        state.kind === "scheduled" && !sessionsRevoked.has(actorId) ? [actorId] : [],
+      ),
     listDue: async ({ now: at }) =>
       [...states].flatMap(([actorId, state]) =>
         state.kind === "scheduled" && state.scheduledFor <= at ? [actorId] : [],
@@ -64,7 +93,11 @@ function world() {
   // Mirrors a database transaction: a failure restores the state from before the callback.
   const transaction = {
     runInTransaction: async <T>(operation: () => Promise<T>): Promise<T> => {
-      const snapshot = { states: new Map(states), deleted: new Set(deletedData) };
+      const snapshot = {
+        states: new Map(states),
+        deleted: new Set(deletedData),
+        erasing: new Set(erasing),
+      };
       const before = published.length;
       try {
         return await operation();
@@ -73,6 +106,8 @@ function world() {
         for (const [key, value] of snapshot.states) states.set(key, value);
         deletedData.clear();
         for (const key of snapshot.deleted) deletedData.add(key);
+        erasing.clear();
+        for (const key of snapshot.erasing) erasing.add(key);
         published.length = before;
         throw error;
       }
@@ -87,6 +122,14 @@ function world() {
     },
     sessions: {
       revokeAll: async (actorId: ActorId) => {
+        if (authDown || revokeFails.has(actorId)) throw new Error("auth service unavailable");
+        signedIn.delete(actorId);
+      },
+    },
+    identityEraser: {
+      eraseIdentity: async (actorId: ActorId) => {
+        await beforeErase();
+        erasedIdentities.add(actorId);
         signedIn.delete(actorId);
       },
     },
@@ -107,6 +150,17 @@ function world() {
   return {
     deps,
     states,
+    erasedIdentities,
+    revokeFails,
+    setAuthDown: (down: boolean) => {
+      authDown = down;
+    },
+    beforeErase: (hook: () => Promise<void>) => {
+      beforeErase = hook;
+    },
+    afterCancel: (hook: () => Promise<void>) => {
+      afterCancel = hook;
+    },
     deletedData,
     signedIn,
     blockers,
@@ -192,7 +246,7 @@ describe("account deletion", () => {
     expect((await w.cancel()).unwrap()).toEqual({ state: { kind: "active" }, blockers: [] });
 
     w.setNow(new Date("2027-01-01T00:00:00.000Z"));
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
     expect(w.deletedData.has(alex)).toBe(false);
   });
 
@@ -201,11 +255,11 @@ describe("account deletion", () => {
     await w.request();
 
     w.setNow(new Date("2026-12-10T08:59:59.999Z"));
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
     expect(w.deletedData.has(alex)).toBe(false);
 
     w.setNow(DEADLINE);
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
     expect(w.deletedData.has(alex)).toBe(true);
     expect(w.published).toEqual([
       {
@@ -215,7 +269,7 @@ describe("account deletion", () => {
       },
     ]);
 
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
     expect(w.published).toHaveLength(1);
   });
 
@@ -236,11 +290,11 @@ describe("account deletion", () => {
     w.blockers.set(alex, [captaincy]);
     w.setNow(DEADLINE);
 
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 1 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 1, revocationsFailed: 0 });
     expect(w.deletedData.has(alex)).toBe(false);
 
     w.blockers.delete(alex);
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
   });
 
   it("leaves the account scheduled when a reaction fails, so the next run completes it", async () => {
@@ -253,7 +307,7 @@ describe("account deletion", () => {
     expect(w.deletedData.has(alex)).toBe(false);
     expect(w.states.get(alex)?.kind).toBe("scheduled");
 
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
     expect(w.published).toHaveLength(1);
   });
 
@@ -269,6 +323,161 @@ describe("account deletion", () => {
       kind: "scheduled",
       requestedAt: REQUESTED,
       scheduledFor: new Date("2026-11-17T09:00:00.000Z"),
+    });
+  });
+
+  it("erases auth-owned identity via ActorIdentityEraserPort and rolls back if erasure fails", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(DEADLINE);
+
+    let failOnce = true;
+    const erased: ActorId[] = [];
+    const runWithEraser = () =>
+      new ExecuteAccountDeletionUseCase({
+        ...w.deps,
+        identityEraser: {
+          eraseIdentity: async (actorId) => {
+            if (failOnce) {
+              failOnce = false;
+              throw new Error("auth service unavailable");
+            }
+            erased.push(actorId);
+          },
+        },
+      }).execute();
+
+    await expect(runWithEraser()).rejects.toThrow("auth service unavailable");
+    expect(w.states.get(alex)?.kind).toBe("scheduled");
+    expect(w.deletedData.has(alex)).toBe(false);
+
+    await expect(runWithEraser()).resolves.toEqual({
+      deleted: 1,
+      postponed: 0,
+      revocationsFailed: 0,
+    });
+    expect(erased).toEqual([alex]);
+    expect(w.states.get(alex)?.kind).toBe("deleted");
+  });
+
+  it("keeps credentials when a cancel commits before the job reaches the point of no return", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(DEADLINE);
+    const cancel = new CancelAccountDeletionUseCase(w.deps.accounts, w.deps.blockers);
+    const listDue = w.deps.accounts.listDue;
+    // The cancel lands between the job listing the account and claiming it.
+    const job = new ExecuteAccountDeletionUseCase({
+      ...w.deps,
+      accounts: {
+        ...w.deps.accounts,
+        listDue: async (input) => {
+          const due = await listDue(input);
+          await cancel.execute({ actorId: alex });
+          return due;
+        },
+      },
+    });
+
+    await expect(job.execute()).resolves.toEqual({
+      deleted: 0,
+      postponed: 0,
+      revocationsFailed: 0,
+    });
+    expect(w.erasedIdentities.has(alex)).toBe(false);
+    expect((await w.status()).unwrap().state).toEqual({ kind: "active" });
+  });
+
+  it("finishes the deletion when a cancel arrives after credentials started being erased", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(DEADLINE);
+    let lateCancel: Awaited<ReturnType<typeof w.cancel>> | undefined;
+    w.beforeErase(async () => {
+      lateCancel = await w.cancel();
+      w.blockers.set(alex, [captaincy]);
+    });
+
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
+    expect(lateCancel?.isErr() && lateCancel.error.code).toBe(
+      "identity.account_deletion_in_progress",
+    );
+    expect(w.erasedIdentities.has(alex)).toBe(true);
+    expect(w.states.get(alex)?.kind).toBe("deleted");
+  });
+
+  it("resumes an erasure that failed after the point of no return, without re-checking blockers", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(DEADLINE);
+    w.failNextPublish();
+
+    await expect(w.runJob()).rejects.toThrow("teams cleanup failed");
+    expect(w.erasedIdentities.has(alex)).toBe(true);
+    await w.cancel();
+    w.blockers.set(alex, [captaincy]);
+
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
+    expect(w.states.get(alex)?.kind).toBe("deleted");
+  });
+
+  it("retries a session revocation that auth could not confirm and holds the deletion until then", async () => {
+    const w = world();
+    w.setAuthDown(true);
+    await expect(w.request()).rejects.toThrow("auth service unavailable");
+    expect(w.signedIn.has(alex)).toBe(true);
+    expect(w.states.get(alex)?.kind).toBe("scheduled");
+
+    w.setNow(DEADLINE);
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 1 });
+    expect(w.erasedIdentities.has(alex)).toBe(false);
+
+    w.setAuthDown(false);
+    w.setNow(new Date("2026-11-11T09:00:00.000Z"));
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
+    expect(w.signedIn.has(alex)).toBe(false);
+
+    w.setNow(DEADLINE);
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
+  });
+
+  it("keeps one failing revocation from stopping the rest of the run", async () => {
+    const w = world();
+    const [bea, cruz] = [asActorId("actor-bea"), asActorId("actor-cruz")];
+    const schedule = (actorId: ActorId) =>
+      new RequestAccountDeletionUseCase(w.deps).execute({ actorId, password: PASSWORD });
+    await schedule(cruz);
+    w.setNow(new Date("2026-12-01T09:00:00.000Z"));
+    w.setAuthDown(true);
+    await expect(w.request()).rejects.toThrow("auth service unavailable");
+    await expect(schedule(bea)).rejects.toThrow("auth service unavailable");
+    w.setAuthDown(false);
+    w.revokeFails.add(alex);
+
+    w.setNow(new Date("2027-01-01T00:00:00.000Z"));
+    await expect(w.runJob()).resolves.toEqual({ deleted: 2, postponed: 0, revocationsFailed: 1 });
+
+    expect(w.states.get(alex)?.kind).toBe("scheduled");
+    expect(w.erasedIdentities.has(alex)).toBe(false);
+    expect(w.states.get(bea)?.kind).toBe("deleted");
+    expect(w.states.get(cruz)?.kind).toBe("deleted");
+  });
+
+  it("reports a cancel as done even when a new request schedules right after it", async () => {
+    const w = world();
+    await w.request();
+    w.setNow(new Date("2026-11-12T09:00:00.000Z"));
+    w.afterCancel(async () => {
+      w.afterCancel(async () => undefined);
+      await w.request();
+    });
+
+    const cancelled = await w.cancel();
+
+    expect(cancelled.isOk() && cancelled.value.state).toEqual({
+      kind: "scheduled",
+      requestedAt: new Date("2026-11-12T09:00:00.000Z"),
+      scheduledFor: new Date("2026-12-12T09:00:00.000Z"),
     });
   });
 });

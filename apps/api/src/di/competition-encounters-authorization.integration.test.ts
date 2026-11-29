@@ -29,7 +29,6 @@ import { createModules, type AppModules } from "./create-modules.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
-const TEST_TIMEOUT_MS = 180_000;
 
 const SEEDED_AT = new Date("2026-10-01T12:00:00.000Z");
 const KICKOFF = new Date("2026-11-02T01:00:00.000Z");
@@ -59,12 +58,12 @@ suite("competition Encounter list authorization on Postgres", () => {
       pool: isolated.pool,
     });
     await seed(modules, isolated);
-  }, TEST_TIMEOUT_MS);
+  });
 
   afterEach(async () => {
     vi.restoreAllMocks();
     await isolated?.drop();
-  }, TEST_TIMEOUT_MS);
+  });
 
   const ownOf = (competitionId: CompetitionId) => asEncounterId(`${competitionId}:own`);
   const othersOf = (competitionId: CompetitionId, count: number) =>
@@ -104,41 +103,33 @@ suite("competition Encounter list authorization on Postgres", () => {
     return count;
   }
 
-  it(
-    "honours Encounter denials and grants per actor and keeps tenants apart",
-    async () => {
-      const others = othersOf(LARGE, 50);
-      await grant(STAFF, ownOf(LARGE), "deny");
-      await grant(CAPTAIN, others[0]!, "allow");
-      await grant(OUTSIDER, others[1]!, "allow");
+  it("honours Encounter denials and grants per actor and keeps tenants apart", async () => {
+    const others = othersOf(LARGE, 50);
+    await grant(STAFF, ownOf(LARGE), "deny");
+    await grant(CAPTAIN, others[0]!, "allow");
+    await grant(OUTSIDER, others[1]!, "allow");
 
-      expect(await list(ORGANIZER, LARGE)).toEqual([ownOf(LARGE), ...others].sort());
-      expect(await list(STAFF, LARGE)).toEqual([...others].sort());
-      expect(await list(CAPTAIN, LARGE)).toEqual([ownOf(LARGE), others[0]].sort());
-      expect(await list(OUTSIDER, LARGE)).toEqual([others[1]]);
-      expect(await list(OUTSIDER, SMALL)).toBeNull();
-      expect(await list(FOREIGN_ORGANIZER, LARGE)).toBeNull();
-      expect(await list(FOREIGN_ORGANIZER, LARGE, FOREIGN_ORG)).toBeNull();
+    expect(await list(ORGANIZER, LARGE)).toEqual([ownOf(LARGE), ...others].sort());
+    expect(await list(STAFF, LARGE)).toEqual([...others].sort());
+    expect(await list(CAPTAIN, LARGE)).toEqual([ownOf(LARGE), others[0]].sort());
+    expect(await list(OUTSIDER, LARGE)).toEqual([others[1]]);
+    expect(await list(OUTSIDER, SMALL)).toBeNull();
+    expect(await list(FOREIGN_ORGANIZER, LARGE)).toBeNull();
+    expect(await list(FOREIGN_ORGANIZER, LARGE, FOREIGN_ORG)).toBeNull();
 
-      await grant(CAPTAIN, ownOf(LARGE), "deny");
-      expect(await list(CAPTAIN, LARGE)).toEqual([others[0]]);
-    },
-    TEST_TIMEOUT_MS,
-  );
+    await grant(CAPTAIN, ownOf(LARGE), "deny");
+    expect(await list(CAPTAIN, LARGE)).toEqual([others[0]]);
+  });
 
-  it(
-    "sends as many statements for 51 Encounters as for 2",
-    async () => {
-      await grant(STAFF, ownOf(LARGE), "deny");
-      await grant(STAFF, ownOf(SMALL), "deny");
-      for (const actorId of [STAFF, CAPTAIN, OUTSIDER]) {
-        const small = await statements(actorId, SMALL);
-        const large = await statements(actorId, LARGE);
-        expect({ actorId, large }).toEqual({ actorId, large: small });
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
+  it("sends as many statements for 51 Encounters as for 2", async () => {
+    await grant(STAFF, ownOf(LARGE), "deny");
+    await grant(STAFF, ownOf(SMALL), "deny");
+    for (const actorId of [STAFF, CAPTAIN, OUTSIDER]) {
+      const small = await statements(actorId, SMALL);
+      const large = await statements(actorId, LARGE);
+      expect({ actorId, large }).toEqual({ actorId, large: small });
+    }
+  });
 
   async function seed(app: AppModules, schema: IsolatedSchema) {
     await seedActors(schema.pool, ORGANIZER, STAFF, CAPTAIN, OUTSIDER, FOREIGN_ORGANIZER);

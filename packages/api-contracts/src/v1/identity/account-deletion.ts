@@ -52,5 +52,7 @@ export type CancelAccountDeletionResponse = z.infer<typeof cancelAccountDeletion
 export const runAccountDeletionResponseSchema = z.object({
   deleted: z.number().int().nonnegative(),
   postponed: z.number().int().nonnegative(),
+  /** Session revocations auth did not confirm; those accounts stay out of deletion until it does. */
+  revocationsFailed: z.number().int().nonnegative(),
 });
 export type RunAccountDeletionResponse = z.infer<typeof runAccountDeletionResponseSchema>;

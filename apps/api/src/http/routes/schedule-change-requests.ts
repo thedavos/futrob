@@ -48,7 +48,7 @@ function commandResponse(
 }
 
 export function registerScheduleChangeRequestRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
   const scheduling = deps.modules.scheduling;
   const { activityCommands } = deps.modules;
 

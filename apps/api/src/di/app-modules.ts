@@ -1,6 +1,7 @@
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import type { ClockPort, TransactionPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
+import type { AuthInternalAdapters } from "@/adapters/identity/http-auth-internal.client.ts";
 import type { RateLimitCheck, RateLimitSettings } from "./rate-limits.composition.ts";
 import type { EncounterOpenSelectionPort } from "@futrob/scheduling";
 import type { RunConfirmationExpiry } from "@/application/results/run-confirmation-expiry.ts";
@@ -114,4 +115,6 @@ export interface CreateModulesInput {
    * product `pool`. Without it the checks share `pool`.
    */
   readonly rateLimitPool?: Pool;
+  /** Internal HTTP adapters to `apps/auth` for auth-owned account deletion operations. */
+  readonly authInternal?: AuthInternalAdapters;
 }

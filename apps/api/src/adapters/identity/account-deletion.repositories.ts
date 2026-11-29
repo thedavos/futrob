@@ -1,12 +1,9 @@
 import {
-  CREDENTIAL_IDENTITY_PROVIDER,
   type AccountDeletionRepository,
   type AccountDeletionState,
-  type ActorSessionsPort,
   type CredentialVerifierPort,
 } from "@futrob/identity";
 import { asActorId, type ActorId } from "@futrob/shared-kernel";
-import { verifyPassword } from "better-auth/crypto";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
@@ -17,11 +14,14 @@ const deletionRowSchema = z.object({
   deleted_at: z.date().nullable(),
 });
 
-/** Better Auth users signed in as this actor, through the credential identity subject. */
-const CREDENTIAL_USERS_SQL = `SELECT subject FROM identity_subjects
-  WHERE actor_id = $1 AND provider = '${CREDENTIAL_IDENTITY_PROVIDER}'`;
+const erasureRowSchema = z.object({
+  deletion_scheduled_for: z.date().nullable(),
+  deletion_sessions_revoked_at: z.date().nullable(),
+  deletion_erasure_started_at: z.date().nullable(),
+  deleted_at: z.date().nullable(),
+});
 
-/** Account lifecycle columns on `actors` (migration 0067, ADR-0030). */
+/** Account lifecycle columns on `actors` (migrations 0067 and 0071, ADR-0030). */
 export class PostgresAccountDeletionRepository implements AccountDeletionRepository {
   constructor(private readonly pool: Pool) {}
 
@@ -52,18 +52,91 @@ export class PostgresAccountDeletionRepository implements AccountDeletionReposit
   }): Promise<void> {
     // A concurrent request that scheduled first keeps its dates.
     await getPgExecutor(this.pool).query(
-      `UPDATE actors SET deletion_requested_at = $2, deletion_scheduled_for = $3
+      `UPDATE actors SET deletion_requested_at = $2, deletion_scheduled_for = $3,
+         deletion_sessions_revoked_at = NULL
        WHERE id = $1 AND deletion_requested_at IS NULL AND deleted_at IS NULL`,
       [input.actorId, input.requestedAt, input.scheduledFor],
     );
   }
 
-  async cancel(actorId: ActorId): Promise<void> {
-    await getPgExecutor(this.pool).query(
-      `UPDATE actors SET deletion_requested_at = NULL, deletion_scheduled_for = NULL
-       WHERE id = $1 AND deleted_at IS NULL`,
+  async cancel(actorId: ActorId): Promise<"cancelled" | "erasing" | "not-scheduled"> {
+    const db = getPgExecutor(this.pool);
+    // Waits on the job's row lock; once erasure started, the cancel matches nothing.
+    const cancelled = await db.query(
+      `UPDATE actors SET deletion_requested_at = NULL, deletion_scheduled_for = NULL,
+         deletion_sessions_revoked_at = NULL
+       WHERE id = $1 AND deletion_requested_at IS NOT NULL AND deleted_at IS NULL
+         AND deletion_erasure_started_at IS NULL`,
       [actorId],
     );
+    if (cancelled.rowCount) return "cancelled";
+    // The erasure marker only moves forward (until `deleted_at`), so reading it after the
+    // UPDATE tells why nothing matched.
+    const erasing = await db.query(
+      `SELECT 1 FROM actors
+       WHERE id = $1 AND deleted_at IS NULL AND deletion_erasure_started_at IS NOT NULL`,
+      [actorId],
+    );
+    return erasing.rowCount ? "erasing" : "not-scheduled";
+  }
+
+  async lockForErasure(input: {
+    readonly actorId: ActorId;
+    readonly now: Date;
+  }): Promise<"not-due" | "pending" | "erasing"> {
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT deletion_scheduled_for, deletion_sessions_revoked_at,
+              deletion_erasure_started_at, deleted_at
+       FROM actors WHERE id = $1 FOR UPDATE`,
+      [input.actorId],
+    );
+    const row = result.rows[0];
+    if (!row) return "not-due";
+    const parsed = erasureRowSchema.parse(row);
+    if (parsed.deleted_at) return "not-due";
+    if (parsed.deletion_erasure_started_at) return "erasing";
+    if (!parsed.deletion_scheduled_for || parsed.deletion_scheduled_for > input.now) {
+      return "not-due";
+    }
+    return parsed.deletion_sessions_revoked_at ? "pending" : "not-due";
+  }
+
+  async markErasureStarted(input: {
+    readonly actorId: ActorId;
+    readonly startedAt: Date;
+  }): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `UPDATE actors SET deletion_erasure_started_at = $2
+       WHERE id = $1 AND deletion_scheduled_for IS NOT NULL AND deleted_at IS NULL
+         AND deletion_erasure_started_at IS NULL`,
+      [input.actorId, input.startedAt],
+    );
+  }
+
+  async markSessionsRevoked(input: {
+    readonly actorId: ActorId;
+    readonly revokedAt: Date;
+  }): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `UPDATE actors SET deletion_sessions_revoked_at = $2
+       WHERE id = $1 AND deletion_requested_at IS NOT NULL AND deleted_at IS NULL
+         AND deletion_sessions_revoked_at IS NULL`,
+      [input.actorId, input.revokedAt],
+    );
+  }
+
+  async listPendingSessionRevocations(input: {
+    readonly limit: number;
+  }): Promise<readonly ActorId[]> {
+    const result = await getPgExecutor(this.pool).query<{ id: string }>(
+      `SELECT id FROM actors
+       WHERE deletion_requested_at IS NOT NULL AND deletion_sessions_revoked_at IS NULL
+         AND deleted_at IS NULL
+       ORDER BY deletion_requested_at, id
+       LIMIT $1`,
+      [input.limit],
+    );
+    return result.rows.map((row) => asActorId(row.id));
   }
 
   async listDue(input: {
@@ -86,53 +159,25 @@ export class PostgresAccountDeletionRepository implements AccountDeletionReposit
   }): Promise<boolean> {
     const db = getPgExecutor(this.pool);
     // Marking first takes the row lock, so a cancel that won the race leaves nothing to do.
+    // Auth-owned tables (`auth_users`, `auth_sessions`, `auth_accounts`, `identity_subjects`)
+    // are erased by `apps/auth` through `ActorIdentityEraserPort` (ADR-0021).
     const marked = await db.query(
       `UPDATE actors SET deleted_at = $2
        WHERE id = $1 AND deleted_at IS NULL AND deletion_scheduled_for <= $2`,
       [input.actorId, input.deletedAt],
     );
     if (marked.rowCount === 0) return false;
-    // Cascades auth_sessions and auth_accounts: no cookie or bearer token survives.
-    await db.query(`DELETE FROM auth_users WHERE id IN (${CREDENTIAL_USERS_SQL})`, [input.actorId]);
-    await db.query(`DELETE FROM identity_subjects WHERE actor_id = $1`, [input.actorId]);
     await db.query(`DELETE FROM actor_contact_profiles WHERE actor_id = $1`, [input.actorId]);
     await db.query(`DELETE FROM actor_preferences WHERE actor_id = $1`, [input.actorId]);
     return true;
   }
 }
 
-export class PostgresActorSessions implements ActorSessionsPort {
-  constructor(private readonly pool: Pool) {}
-
-  async revokeAll(actorId: ActorId): Promise<void> {
-    await getPgExecutor(this.pool).query(
-      `DELETE FROM auth_sessions WHERE user_id IN (${CREDENTIAL_USERS_SQL})`,
-      [actorId],
-    );
-  }
-}
-
-/** Checks the password against the Better Auth credential hash with Better Auth's verifier. */
-export class PostgresCredentialVerifier implements CredentialVerifierPort {
-  constructor(private readonly pool: Pool) {}
-
-  async verifyPassword(input: { readonly actorId: ActorId; readonly password: string }) {
-    const result = await getPgExecutor(this.pool).query<{ password: string }>(
-      `SELECT account.password FROM auth_accounts account
-       WHERE account.provider_id = 'credential' AND account.password IS NOT NULL
-         AND account.user_id IN (${CREDENTIAL_USERS_SQL})`,
-      [input.actorId],
-    );
-    for (const row of result.rows) {
-      if (await verifyPassword({ hash: row.password, password: input.password })) return true;
-    }
-    return false;
-  }
-}
-
 /** Process-local lifecycle for the API without `DATABASE_URL`, where auth is unavailable. */
 export class InMemoryAccountDeletionRepository implements AccountDeletionRepository {
   readonly states = new Map<ActorId, AccountDeletionState>();
+  readonly sessionsRevoked = new Set<ActorId>();
+  readonly erasing = new Set<ActorId>();
 
   async findState(actorId: ActorId): Promise<AccountDeletionState> {
     return this.states.get(actorId) ?? { kind: "active" };
@@ -151,8 +196,45 @@ export class InMemoryAccountDeletionRepository implements AccountDeletionReposit
     });
   }
 
-  async cancel(actorId: ActorId): Promise<void> {
-    if (this.states.get(actorId)?.kind === "scheduled") this.states.delete(actorId);
+  async cancel(actorId: ActorId): Promise<"cancelled" | "erasing" | "not-scheduled"> {
+    if (this.states.get(actorId)?.kind !== "scheduled") return "not-scheduled";
+    if (this.erasing.has(actorId)) return "erasing";
+    this.states.delete(actorId);
+    this.sessionsRevoked.delete(actorId);
+    return "cancelled";
+  }
+
+  async lockForErasure(input: {
+    readonly actorId: ActorId;
+    readonly now: Date;
+  }): Promise<"not-due" | "pending" | "erasing"> {
+    const state = this.states.get(input.actorId);
+    if (state?.kind !== "scheduled") return "not-due";
+    if (this.erasing.has(input.actorId)) return "erasing";
+    if (state.scheduledFor > input.now || !this.sessionsRevoked.has(input.actorId)) {
+      return "not-due";
+    }
+    return "pending";
+  }
+
+  async markErasureStarted(input: { readonly actorId: ActorId }): Promise<void> {
+    if (this.states.get(input.actorId)?.kind === "scheduled") this.erasing.add(input.actorId);
+  }
+
+  async markSessionsRevoked(input: { readonly actorId: ActorId }): Promise<void> {
+    if (this.states.get(input.actorId)?.kind === "scheduled") {
+      this.sessionsRevoked.add(input.actorId);
+    }
+  }
+
+  async listPendingSessionRevocations(input: {
+    readonly limit: number;
+  }): Promise<readonly ActorId[]> {
+    return [...this.states]
+      .flatMap(([actorId, state]) =>
+        state.kind === "scheduled" && !this.sessionsRevoked.has(actorId) ? [actorId] : [],
+      )
+      .slice(0, input.limit);
   }
 
   async listDue(input: {

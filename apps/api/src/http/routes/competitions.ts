@@ -23,7 +23,7 @@ import { TEAM_PERMISSION } from "@futrob/teams";
 import { TaggedError, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { apiErrorResponse, failureToHttp, isHttpMappableFailure } from "@/http/errors.ts";
-import { createInternalOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
+import { createBffOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
   applyToCompetitionRoute,
   createCompetitionDraftRoute,
@@ -61,7 +61,7 @@ import { requireApiPermission } from "@/http/require-api-permission.ts";
  * demand an actor.
  */
 export function registerPublicCompetitionRoutes(app: Hono, deps: AppDeps): void {
-  const internal = createInternalOpenApiRouter(deps.internalJobSecret);
+  const internal = createBffOpenApiRouter(deps);
   internal.openapi(listOpenCompetitionsAnonymouslyRoute, async (c) => {
     const { q, platform, limit } = c.req.valid("query");
     const page = await deps.modules.competitions.explore.list({
@@ -79,7 +79,7 @@ export function registerPublicCompetitionRoutes(app: Hono, deps: AppDeps): void 
 }
 
 export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(exploreCompetitionsRoute, async (c) => {
     const page = await deps.modules.competitions.explore.list(c.req.valid("query"));

@@ -164,10 +164,13 @@ export const cancelAccountDeletionRoute = defineRoute({
   tags: ["identity"],
   summary: "Cancel a scheduled deletion of the authenticated account",
   description:
-    "Leaves the account as it was. Cancelling an account that is not scheduled changes nothing.",
+    "Leaves the account as it was. Cancelling an account that is not scheduled changes nothing. Once the deletion job has started erasing credentials, the deletion can no longer be cancelled.",
   success: { status: 200, description: "Account is active", schema: AccountDeletionStatus },
-  errors: [401, 404],
-  errorDescriptions: { 404: "The account was deleted (`identity.account_deleted`)" },
+  errors: [401, 404, 409],
+  errorDescriptions: {
+    404: "The account was deleted (`identity.account_deleted`)",
+    409: "The deletion already started and will finish (`identity.account_deletion_in_progress`)",
+  },
 });
 
 export const runAccountDeletionRoute = defineRoute({
@@ -180,7 +183,8 @@ export const runAccountDeletionRoute = defineRoute({
     "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock. Each account is anonymized with every context's cleanup in one transaction; accounts with a blocker stay scheduled. Re-running finds no work twice.",
   success: {
     status: 200,
-    description: "Deleted and postponed accounts in this batch",
+    description:
+      "Deleted and postponed accounts in this batch, and session revocations still unconfirmed",
     schema: RunAccountDeletionResponse,
   },
   errors: [401],

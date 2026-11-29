@@ -43,7 +43,7 @@ import { jsonResponse } from "@/utils/http-response.ts";
 
 export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
   const { gameData, teams, statistics } = deps.modules;
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getMyPlayerProfileRoute, async (c) => {
     const details = await teams.getPlayerProfile.execute({ actorId: c.get("actorId") });

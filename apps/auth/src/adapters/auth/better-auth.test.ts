@@ -6,7 +6,13 @@ import type { ActorProvisionerPort } from "@futrob/identity";
 import { CREDENTIAL_IDENTITY_PROVIDER } from "@futrob/identity";
 import { applySentryEventPolicy, sentryV10DataCollection } from "@futrob/logger";
 import { asActorId } from "@futrob/shared-kernel";
-import { createActorProvisioningHooks, createAuth, createAuthErrorHandler } from "./better-auth.ts";
+import {
+  createActorProvisioningHooks,
+  createAuth,
+  createAuthErrorHandler,
+  SESSION_EXPIRES_IN_SECONDS,
+  SESSION_UPDATE_AGE_SECONDS,
+} from "./better-auth.ts";
 import { createAuthDb } from "./database.ts";
 
 describe("createActorProvisioningHooks", () => {
@@ -38,7 +44,7 @@ describe("createActorProvisioningHooks", () => {
   });
 });
 
-it("synchronizes contacts after provisioning and after name or email updates", async () => {
+it("synchronizes contacts after session creation and after name or email updates", async () => {
   const events: string[] = [];
   const hooks = createActorProvisioningHooks(
     {
@@ -54,23 +60,30 @@ it("synchronizes contacts after provisioning and after name or email updates", a
     },
   );
   await hooks.session.create.before({ userId: "user-1" });
+  expect(events).toEqual(["provision"]);
+  await hooks.session.create.after({ userId: "user-1" });
   expect(events).toEqual(["provision", "contact:user-1"]);
   await hooks.user.update.after({ id: "user-1" });
   expect(events).toEqual(["provision", "contact:user-1", "contact:user-1"]);
 });
 
-it("does not issue a session when the contact projection fails", async () => {
+it("does not block sign-in when the contact projection fails and reports the defect", async () => {
+  const reportDefect = vi.fn();
+  const failure = new Error("projection unavailable");
   const hooks = createActorProvisioningHooks(
     { ensureActorForSubject: async () => asActorId("actor-1") },
     {
       syncCredentialUser: async () => {
-        throw new Error("projection unavailable");
+        throw failure;
       },
     },
+    reportDefect,
   );
-  await expect(hooks.session.create.before({ userId: "user-1" })).rejects.toThrow(
-    "projection unavailable",
-  );
+  await expect(hooks.session.create.before({ userId: "user-1" })).resolves.toBeUndefined();
+  await expect(hooks.session.create.after({ userId: "user-1" })).resolves.toBeUndefined();
+  await expect(hooks.user.update.after({ id: "user-1" })).resolves.toBeUndefined();
+  expect(reportDefect).toHaveBeenCalledTimes(2);
+  expect(reportDefect).toHaveBeenCalledWith(failure);
 });
 
 describe("createAuthErrorHandler", () => {
@@ -172,5 +185,25 @@ describe("sign-in query defects", () => {
     expect(serialized).toContain("auth_users");
     expect(serialized).toContain("params: [Filtered]");
     expect(serialized).toMatch(/"frames":\[\{[^\]]*better-auth\/dist\/api\/routes\/sign-in/);
+  });
+
+  it("configures an explicit 30-day sliding session lifetime", () => {
+    const auth = createAuth({
+      db: createAuthDb(failingUserLookupClient()),
+      env: {
+        BETTER_AUTH_SECRET: "synthetic-secret-with-at-least-32-characters",
+        BETTER_AUTH_URL: "http://localhost:8788",
+        BETTER_AUTH_TRUSTED_ORIGINS: ["http://localhost:3000"],
+      },
+      clock: { now: () => new Date("2026-01-01T00:00:00Z") },
+      ids: { generate: () => "id-1" },
+      actorProvisioner: { ensureActorForSubject: async () => asActorId("actor-1") },
+      reportDefect: () => {},
+    });
+
+    expect(auth.options.session?.expiresIn).toBe(SESSION_EXPIRES_IN_SECONDS);
+    expect(auth.options.session?.updateAge).toBe(SESSION_UPDATE_AGE_SECONDS);
+    expect(SESSION_EXPIRES_IN_SECONDS).toBe(30 * 24 * 60 * 60);
+    expect(SESSION_UPDATE_AGE_SECONDS).toBe(24 * 60 * 60);
   });
 });

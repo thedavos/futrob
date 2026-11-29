@@ -99,17 +99,19 @@ cp apps/auth/.env.example apps/auth/.env
 
 Configura los archivos locales con estas relaciones:
 
-| Variable                        | Configuración                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                  | En `apps/api/.env` y `apps/auth/.env`, apunta a tu Postgres de desarrollo.           |
-| `BETTER_AUTH_SECRET`            | Mismo valor en `apps/web/.dev.vars` y `apps/auth/.env`.                              |
-| `AUTH_PROXY_SECRET`             | Mismo valor en `apps/web/.dev.vars` y `apps/auth/.env`.                              |
-| `FUTROB_AUTH_BASE_URL`          | En web, `http://localhost:8788`.                                                     |
-| `INTERNAL_JOB_SECRET`           | Mismo valor en web y API.                                                            |
-| `RATE_LIMIT_FINGERPRINT_SECRET` | En `apps/api/.env`, un secreto aleatorio independiente (ADR-0034).                   |
-| `FUTROB_API_BASE_URL`           | En web, `http://localhost:8787/api/v1`.                                              |
-| `SENTRY_DSN`                    | Vacío en local. En producción, secreto de Wrangler (web) o del entorno (API y auth). |
-| `EXPO_PUBLIC_SENTRY_DSN`        | Vacío en local. Expo Go no envía eventos.                                            |
+| Variable                        | Configuración                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | En `apps/api/.env` y `apps/auth/.env`, apunta a tu Postgres de desarrollo.            |
+| `BETTER_AUTH_SECRET`            | Secreto exclusivo de `apps/auth/.env` (mínimo 32 caracteres).                         |
+| `AUTH_PROXY_SECRET`             | Mismo valor en `apps/web/.dev.vars` y `apps/auth/.env`.                               |
+| `AUTH_INTERNAL_SECRET`          | Mismo valor en `apps/api/.env` y `apps/auth/.env` (operaciones `/internal/actors/*`). |
+| `FUTROB_AUTH_BASE_URL`          | En web y API, `http://localhost:8788`.                                                |
+| `BFF_SERVICE_SECRET`            | Mismo valor en web y API para tráfico BFF (si falta, cae a `INTERNAL_JOB_SECRET`).    |
+| `INTERNAL_JOB_SECRET`           | Mismo valor en web y API para crons y jobs internos.                                  |
+| `RATE_LIMIT_FINGERPRINT_SECRET` | En `apps/api/.env`, un secreto aleatorio independiente (ADR-0034).                    |
+| `FUTROB_API_BASE_URL`           | En web, `http://localhost:8787/api/v1`.                                               |
+| `SENTRY_DSN`                    | Vacío en local. En producción, secreto de Wrangler (web) o del entorno (API y auth).  |
+| `EXPO_PUBLIC_SENTRY_DSN`        | Vacío en local. Expo Go no envía eventos.                                             |
 
 Mantén `ENVIRONMENT=development` en web para el desarrollo local. Los archivos de entorno están excluidos de Git; no publiques sus valores.
 
@@ -134,7 +136,7 @@ Para ejecutar el cliente nativo, sigue la [configuración móvil](apps/mobile/RE
 
 ### Problemas frecuentes
 
-- **Login correcto, pero la web sigue sin sesión:** comprueba que `BETTER_AUTH_SECRET` coincide entre web y auth.
+- **Login correcto, pero la web sigue sin sesión:** comprueba que `FUTROB_AUTH_BASE_URL` y `AUTH_PROXY_SECRET` están configurados en web y que `BETTER_AUTH_URL` / `BETTER_AUTH_TRUSTED_ORIGINS` en `apps/auth/.env` coinciden con el origen de web.
 - **Llamadas BFF de organizaciones con 401:** comprueba que `INTERNAL_JOB_SECRET` coincide entre web y API.
 - **No puedes iniciar sesión:** comprueba Postgres, `DATABASE_URL` en API y auth, y las migraciones aplicadas.
 - **Rutas protegidas del BFF con 503 fuera de desarrollo:** comprueba `RATE_LIMIT_FINGERPRINT_SECRET` en el API y que web alcance `FUTROB_API_BASE_URL` con el mismo `INTERNAL_JOB_SECRET`. El API cuenta los intentos ([ADR-0034](docs/adr/0034-bff-rate-limits-in-api.md)); configura el secreto en su entorno de Railway antes de desplegar.

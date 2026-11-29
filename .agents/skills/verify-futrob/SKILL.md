@@ -13,7 +13,7 @@ Spanish (`es`) is the default product locale. Use the Spanish accessible names i
 
 ## Launch
 
-From the repo root. Env files must already exist (they are gitignored): `apps/web/.dev.vars`, `apps/api/.env`, and `apps/auth/.env` (auth's `DATABASE_URL` and secrets), see the `.env.example` files. `INTERNAL_JOB_SECRET` must match web ↔ API. `BETTER_AUTH_SECRET` and `AUTH_PROXY_SECRET` must match web ↔ auth. In web, `FUTROB_API_BASE_URL` must be `http://localhost:8787/api/v1` and `FUTROB_AUTH_BASE_URL` must be `http://localhost:8788`.
+From the repo root. Env files must already exist (they are gitignored): `apps/web/.dev.vars`, `apps/api/.env`, and `apps/auth/.env` (auth's `DATABASE_URL` and secrets), see the `.env.example` files. `INTERNAL_JOB_SECRET` must match web ↔ API, `AUTH_PROXY_SECRET` must match web ↔ auth, and `BETTER_AUTH_SECRET` lives only in `apps/auth/.env`. In web, `FUTROB_API_BASE_URL` must be `http://localhost:8787/api/v1` and `FUTROB_AUTH_BASE_URL` must be `http://localhost:8788`.
 
 ```bash
 .agents/skills/verify-futrob/helpers/verify-futrob launch
@@ -46,7 +46,7 @@ Run first whenever anything looks off, before the first drive, after any failed 
 .agents/skills/verify-futrob/helpers/verify-futrob doctor
 ```
 
-Exit 0 only when: the four probes above succeed, and either (a) the lock file's pid/pgid still owns the listeners, or (b) attach mode is in effect and the operator owned the stack. Doctor also prints `GET /api/v1/meta/health` `db` (`ok` or `skipped`) and warns when skipped: sign-in and mutating org proofs need migrated Postgres. A 503 `auth.misconfigured` on the web get-session probe means `FUTROB_AUTH_BASE_URL` or `AUTH_PROXY_SECRET` is missing in `apps/web/.dev.vars`; a 502 `auth.unavailable` means web cannot reach `:8788`. A 200 login with a later unauthenticated BFF usually means `BETTER_AUTH_SECRET` mismatch — doctor does not catch that; the auth feature map does.
+Exit 0 only when: the four probes above succeed, and either (a) the lock file's pid/pgid still owns the listeners, or (b) attach mode is in effect and the operator owned the stack. Doctor also prints `GET /api/v1/meta/health` `db` (`ok` or `skipped`) and warns when skipped: sign-in and mutating org proofs need migrated Postgres. A 503 `auth.misconfigured` on the web get-session probe means `FUTROB_AUTH_BASE_URL` or `AUTH_PROXY_SECRET` is missing in `apps/web/.dev.vars`; a 502 `auth.unavailable` means web cannot reach `:8788`. A 200 login with a later unauthenticated BFF usually means `BETTER_AUTH_URL` / cookie origin mismatch in `apps/auth/.env` — doctor does not catch that; the auth feature map does.
 
 ## Drive
 

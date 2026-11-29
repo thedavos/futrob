@@ -138,7 +138,7 @@ beforeAll(async () => {
     import("@/shared/presentation/i18n/i18n-provider.tsx"),
     import("@/shared/presentation/query/identity-change.ts"),
   ]);
-}, 60_000);
+});
 
 beforeEach(() => {
   sessionUser = ANA;

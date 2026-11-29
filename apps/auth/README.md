@@ -24,11 +24,15 @@ npm run migrate -w @futrob/api      # aplica las migraciones pendientes a DATABA
 
 `src/adapters/auth/drizzle-schema.ts` es el espejo Drizzle de esa migración; la prueba
 `auth-postgres.integration.test.ts` (con `TEST_DATABASE_URL`) verifica que coinciden.
-El proceso usa un solo pool `pg` (`database.ts`, máximo 5 conexiones) sobre `DATABASE_URL`.
+El proceso usa un solo pool `pg` (`database.ts`, configurable vía `AUTH_DB_POOL_MAX`, por
+defecto 10 conexiones, con timeouts defensivos de conexión, inactividad y sentencia) sobre
+`DATABASE_URL`.
 
 Los actores se crean antes de emitir la sesión (`databaseHooks.session.create.before`),
-en una transacción serializada por sujeto con un advisory lock. Las tablas de producto
-referencian `actors(id)` con FK `ON DELETE RESTRICT` (`0044_actor_foreign_keys.sql`).
+en una transacción serializada por sujeto con un advisory lock; la proyección secundaria
+`actor_contact_profiles` corre en `session.create.after` en modo best-effort para que un
+fallo suyo nunca bloquee el inicio de sesión. Las tablas de producto referencian `actors(id)`
+con FK `ON DELETE RESTRICT` (`0044_actor_foreign_keys.sql`).
 
 ## Desarrollo local
 
@@ -42,8 +46,8 @@ Necesita `apps/auth/.env` (desde `.env.example`, ignorado por git). El servidor 
 arrancar; las variables ya definidas en el entorno tienen prioridad.
 
 - `DATABASE_URL`: la misma base que `apps/api`.
-- `BETTER_AUTH_SECRET`: el mismo valor que en `apps/web/.dev.vars`, de al menos 32
-  caracteres. `BETTER_AUTH_URL` es el origen público de web (`http://localhost:3000`).
+- `BETTER_AUTH_SECRET`: secreto exclusivo de `apps/auth`, de al menos 32 caracteres (`apps/web` no lo necesita).
+  `BETTER_AUTH_URL` es el origen público de web (`http://localhost:3000`).
   `APP_BASE_URL` y `BETTER_AUTH_TRUSTED_ORIGINS` deben ser orígenes HTTP(S) válidos.
 - `AUTH_PROXY_SECRET`: el mismo valor que en `apps/web/.dev.vars`.
 - Deja `NODE_ENV=development` y `SENTRY_DSN` vacío: Sentry no envía nada desde esta máquina.
@@ -94,8 +98,9 @@ Si la app móvil llama directo, incluye el origen público de auth en
 `BETTER_AUTH_TRUSTED_ORIGINS`. Aplica las migraciones fuera del arranque
 (`npm run migrate -w @futrob/api` con la `DATABASE_URL` de producción). Despliega web
 después de que health responda 200, con `FUTROB_AUTH_BASE_URL` y el secreto
-`AUTH_PROXY_SECRET`. `BETTER_AUTH_SECRET` y `AUTH_PROXY_SECRET` se rotan en auth y web en la
-misma ventana.
+`AUTH_PROXY_SECRET`. `AUTH_PROXY_SECRET` se rota en auth y web en la misma ventana;
+`BETTER_AUTH_SECRET` vive solo en auth. Con `NODE_ENV=production`, el arranque emite una
+advertencia si `AUTH_TRUSTED_IP_HEADER` falta o `AUTH_EMAIL_DELIVERY` no es `resend`.
 
 ## Endpoints
 
@@ -121,7 +126,8 @@ misma ventana.
 ## Nota de diseño
 
 Sin `tanstackStartCookies()`. Hono entrega a Better Auth Request/Response estándar, y
-Better Auth lee y escribe las cookies en ellos. El plugin `bearer()` atiende clientes
-nativos y `customSession()` añade el `actorId`. Better Auth persiste el rate limit en
+Better Auth lee y escribe las cookies en ellos. Las sesiones duran 30 días con renovación
+deslizante cada 24 horas (`SESSION_EXPIRES_IN_SECONDS` / `SESSION_UPDATE_AGE_SECONDS`). El
+plugin `bearer()` atiende clientes nativos y `customSession()` añade el `actorId`. Better Auth persiste el rate limit en
 Postgres (`auth_rate_limits`) y lee la IP solo de `x-futrob-client-ip`, que el servidor
 escribe en cada request (ver «IP del cliente»).

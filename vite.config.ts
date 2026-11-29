@@ -95,6 +95,8 @@ export default defineConfig({
       "**/*.stories.tsx",
       // Generated / pure-data files — exempt from size limits permanently.
       "apps/web/src/shared/presentation/i18n/catalogs.ts",
+      "apps/web/src/shared/presentation/i18n/catalog.es.ts",
+      "apps/web/src/shared/presentation/i18n/catalog.en.ts",
       ".agent/**",
       ".agents/**",
       ".claude/**",

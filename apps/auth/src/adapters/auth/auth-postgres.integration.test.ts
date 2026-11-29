@@ -9,7 +9,7 @@ import { CryptoIdGenerator } from "../../id-generator.ts";
 import { buildAuthEnv } from "../../auth-env.ts";
 import { isAuthSchemaReady } from "../../auth-readiness.ts";
 import { CLIENT_IP_HEADER } from "../../client-ip.ts";
-import { ensureActorForSubject, credentialSubject } from "./actor-provisioner.ts";
+import { betterAuthSubject, ensureActorForSubject } from "./actor-provisioner.ts";
 import { upsertActorContactProfile } from "./actor-contact-profile.ts";
 import { createEmailVerificationToken } from "better-auth/api";
 import { createAuth, PASSWORD_RESET_APP_CALLBACK } from "./better-auth.ts";
@@ -59,13 +59,13 @@ suite("auth on product Postgres (migration 0043)", () => {
       await expect(isAuthSchemaReady(client)).resolves.toBe(true);
       await client.end();
     });
-  }, 30_000);
+  });
 
   it("provisions exactly one actor per subject under concurrent sign-ins", async () => {
     await withSchema(async ({ connect }) => {
       const clock = new SystemClock();
       const ids = new CryptoIdGenerator();
-      const subject = credentialSubject("user-race");
+      const subject = betterAuthSubject("user-race");
 
       const clients = await Promise.all(Array.from({ length: 8 }, () => connect()));
       const results = await Promise.all(
@@ -78,7 +78,7 @@ suite("auth on product Postgres (migration 0043)", () => {
       expect(await db.select().from(identitySubjects)).toHaveLength(1);
       await Promise.all(clients.map((client) => client.end()));
     });
-  }, 30_000);
+  });
 
   it("signs up, then get-session returns the provisioned actorId", async () => {
     await withSchema(async ({ connect }) => {
@@ -157,7 +157,7 @@ suite("auth on product Postgres (migration 0043)", () => {
       expect(await anonymous.json()).toBeNull();
       await client.end();
     });
-  }, 30_000);
+  });
 
   it("changes the email only once the new address confirms, and revoking a session ends it", async () => {
     await withSchema(async ({ connect }) => {

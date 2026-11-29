@@ -1,6 +1,3 @@
-BETTER_AUTH_SECRET=replace-with-a-local-secret
-BETTER_AUTH_URL=http://localhost:3000
-BETTER_AUTH_TRUSTED_ORIGINS=http://localhost:3000
 APP_BASE_URL=http://localhost:3000
 # Local Wrangler / Vite plugin. Skips BFF rate limits (club search, invitations), so the
 # BFF does not ask apps/api to count them (ADR-0034).
@@ -15,4 +12,7 @@ FUTROB_API_BASE_URL=http://localhost:8787/api/v1
 # apps/auth (Node) on :8788. AUTH_PROXY_SECRET must match apps/auth/.env.
 FUTROB_AUTH_BASE_URL=http://localhost:8788
 AUTH_PROXY_SECRET=replace-with-a-shared-proxy-secret-of-32-characters
+# Shared with apps/api for web BFF traffic (distinct from INTERNAL_JOB_SECRET).
+BFF_SERVICE_SECRET=replace-with-the-same-bff-secret-as-apps-api
+# Shared with apps/api for scheduled cron & queue jobs only.
 INTERNAL_JOB_SECRET=replace-with-the-same-value-as-apps-api

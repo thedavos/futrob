@@ -30,7 +30,7 @@ describe.skipIf(!databaseUrl)("Postgres billing adapters", () => {
   beforeAll(async () => {
     isolated = await createIsolatedSchema(databaseUrl!, "billing");
     await migrateIsolatedSchema(isolated.pool);
-  }, 60_000);
+  });
   afterAll(async () => {
     await isolated?.drop();
   });

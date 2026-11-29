@@ -17,7 +17,6 @@ import { PostgresOfficialMatchSelectionRepository } from "./official-result.repo
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
 // Every case applies migrations to a possibly remote database, one round trip each.
-const TEST_TIMEOUT_MS = 300_000;
 
 const isolatedSchemas: IsolatedSchema[] = [];
 const tempDirectories: string[] = [];
@@ -37,87 +36,77 @@ suite("0045/0046 official selection and candidate migrations", () => {
     for (const directory of tempDirectories.splice(0)) {
       await rm(directory, { recursive: true, force: true });
     }
-  }, TEST_TIMEOUT_MS);
+  });
 
-  it(
-    "applies on a clean database and is a no-op the second time",
-    async () => {
-      const { pool } = await newSchema();
-      const client = await pool.connect();
-      try {
-        const first = await runMigrations(client, { directory: MIGRATIONS_DIRECTORY });
-        expect(first.applied).toHaveLength(first.total);
-        expect(first.applied).toEqual(
-          expect.arrayContaining([
-            "0045_official_selection_disputes.sql",
-            "0046_encounter_candidates.sql",
-          ]),
-        );
-        for (const table of NEW_TABLES) expect(await tableExists(pool, table)).toBe(true);
-
-        const second = await runMigrations(client, { directory: MIGRATIONS_DIRECTORY });
-        expect(second.applied).toEqual([]);
-      } finally {
-        client.release();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  it(
-    "upgrades from 0044 and backfills legacy selections",
-    async () => {
-      const { pool } = await newSchema();
-      const client = await pool.connect();
-      try {
-        const before = await copyMigrationsUpTo(44);
-        const first = await runMigrations(client, { directory: before });
-        expect(first.applied.at(-1)).toBe("0044_actor_foreign_keys.sql");
-
-        await seedLegacyData(pool);
-
-        const upgraded = await runMigrations(client, { directory: MIGRATIONS_DIRECTORY });
-        expect(upgraded.applied).toEqual(
-          expect.arrayContaining([
-            "0045_official_selection_disputes.sql",
-            "0045_organization_profile.sql",
-            "0046_encounter_candidates.sql",
-          ]),
-        );
-      } finally {
-        client.release();
-      }
-
-      await expectBackfilledLegacyData(pool);
-
-      // The upgrade file is also safe to replay by hand.
-      const replay = await readFile(
-        resolve(MIGRATIONS_DIRECTORY, "0045_official_selection_disputes.sql"),
-        "utf8",
+  it("applies on a clean database and is a no-op the second time", async () => {
+    const { pool } = await newSchema();
+    const client = await pool.connect();
+    try {
+      const first = await runMigrations(client, { directory: MIGRATIONS_DIRECTORY });
+      expect(first.applied).toHaveLength(first.total);
+      expect(first.applied).toEqual(
+        expect.arrayContaining([
+          "0045_official_selection_disputes.sql",
+          "0046_encounter_candidates.sql",
+        ]),
       );
-      const before = await snapshotCounts(pool);
-      await pool.query(replay);
-      expect(await snapshotCounts(pool)).toEqual(before);
+      for (const table of NEW_TABLES) expect(await tableExists(pool, table)).toBe(true);
 
-      const repository = new PostgresOfficialMatchSelectionRepository(pool);
-      const review = await repository.findLatestByEncounter(asEncounterId("enc-awaiting"));
-      expect(review).toMatchObject({
-        id: "sel-awaiting",
-        status: "organizer_review",
-        version: 1,
-        round: 1,
-        currentProposalId: "legacy:sel-awaiting",
-      });
-      await expect(repository.listProposals("sel-awaiting")).resolves.toHaveLength(1);
-      await expect(repository.listActions(asEncounterId("enc-awaiting"))).resolves.toMatchObject([
-        { type: "legacy_review_required", capacity: "system" },
-      ]);
-      await expect(
-        repository.findLatestByEncounter(asEncounterId("enc-orphan")),
-      ).resolves.toBeNull();
-    },
-    TEST_TIMEOUT_MS,
-  );
+      const second = await runMigrations(client, { directory: MIGRATIONS_DIRECTORY });
+      expect(second.applied).toEqual([]);
+    } finally {
+      client.release();
+    }
+  });
+
+  it("upgrades from 0044 and backfills legacy selections", async () => {
+    const { pool } = await newSchema();
+    const client = await pool.connect();
+    try {
+      const before = await copyMigrationsUpTo(44);
+      const first = await runMigrations(client, { directory: before });
+      expect(first.applied.at(-1)).toBe("0044_actor_foreign_keys.sql");
+
+      await seedLegacyData(pool);
+
+      const upgraded = await runMigrations(client, { directory: MIGRATIONS_DIRECTORY });
+      expect(upgraded.applied).toEqual(
+        expect.arrayContaining([
+          "0045_official_selection_disputes.sql",
+          "0045_organization_profile.sql",
+          "0046_encounter_candidates.sql",
+        ]),
+      );
+    } finally {
+      client.release();
+    }
+
+    await expectBackfilledLegacyData(pool);
+
+    // The upgrade file is also safe to replay by hand.
+    const replay = await readFile(
+      resolve(MIGRATIONS_DIRECTORY, "0045_official_selection_disputes.sql"),
+      "utf8",
+    );
+    const before = await snapshotCounts(pool);
+    await pool.query(replay);
+    expect(await snapshotCounts(pool)).toEqual(before);
+
+    const repository = new PostgresOfficialMatchSelectionRepository(pool);
+    const review = await repository.findLatestByEncounter(asEncounterId("enc-awaiting"));
+    expect(review).toMatchObject({
+      id: "sel-awaiting",
+      status: "organizer_review",
+      version: 1,
+      round: 1,
+      currentProposalId: "legacy:sel-awaiting",
+    });
+    await expect(repository.listProposals("sel-awaiting")).resolves.toHaveLength(1);
+    await expect(repository.listActions(asEncounterId("enc-awaiting"))).resolves.toMatchObject([
+      { type: "legacy_review_required", capacity: "system" },
+    ]);
+    await expect(repository.findLatestByEncounter(asEncounterId("enc-orphan"))).resolves.toBeNull();
+  });
 });
 
 async function newSchema(): Promise<IsolatedSchema> {

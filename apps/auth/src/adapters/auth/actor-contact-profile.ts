@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { ActorId } from "@futrob/shared-kernel";
 import type { AuthDb } from "./database.ts";
 import { actorContactProfiles, authUsers } from "./drizzle-schema.ts";
-import { credentialSubject, findActorIdForSubject } from "./actor-provisioner.ts";
+import { betterAuthSubject, findActorIdForSubject } from "./actor-provisioner.ts";
 
 export async function upsertActorContactProfile(
   db: Pick<AuthDb, "insert">,
@@ -40,7 +40,7 @@ export async function syncCredentialUserContact(
   db: Pick<AuthDb, "insert" | "select">,
   userId: string,
 ): Promise<void> {
-  const actorId = await findActorIdForSubject(db, credentialSubject(userId));
+  const actorId = await findActorIdForSubject(db, betterAuthSubject(userId));
   if (!actorId) return;
   const users = await db
     .select({

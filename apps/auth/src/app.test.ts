@@ -60,4 +60,104 @@ describe("auth app", () => {
     });
     expect(deps.reportDefect).toHaveBeenCalledWith(defect);
   });
+
+  it("protects /internal/actors/* with AUTH_INTERNAL_SECRET and delegates actor ops", async () => {
+    const unconfigured = app();
+    expect(
+      (
+        await unconfigured.app.request("/internal/actors/actor-1/sessions/revoke", {
+          method: "POST",
+        })
+      ).status,
+    ).toBe(503);
+
+    const actors = {
+      verifyPassword: vi.fn(async (_actorId: string, password: string) => password === "valid"),
+      revokeSessions: vi.fn(async () => undefined),
+      eraseIdentity: vi.fn(async () => undefined),
+    };
+    const resolveSessionActor = vi.fn(async (token: string) =>
+      token === "live-token" ? "actor-7" : null,
+    );
+    const { app: server, handleAuth } = app({
+      internal: {
+        secret: "internal-auth-secret-of-at-least-32-chars",
+        actors,
+        resolveSessionActor,
+      },
+    });
+
+    expect(
+      (
+        await server.request("/internal/actors/actor-1/sessions/revoke", {
+          method: "POST",
+          headers: { authorization: "Bearer wrong" },
+        })
+      ).status,
+    ).toBe(401);
+
+    const headers = {
+      authorization: "Bearer internal-auth-secret-of-at-least-32-chars",
+      "content-type": "application/json",
+    };
+
+    const badBody = await server.request("/internal/actors/actor-1/verify-password", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({}),
+    });
+    expect(badBody.status).toBe(400);
+
+    const verified = await server.request("/internal/actors/actor-1/verify-password", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ password: "valid" }),
+    });
+    expect(verified.status).toBe(200);
+    await expect(verified.json()).resolves.toEqual({ verified: true });
+    expect(actors.verifyPassword).toHaveBeenCalledWith("actor-1", "valid");
+
+    const revoked = await server.request("/internal/actors/actor-1/sessions/revoke", {
+      method: "POST",
+      headers,
+    });
+    expect(revoked.status).toBe(200);
+    expect(actors.revokeSessions).toHaveBeenCalledWith("actor-1");
+
+    const erased = await server.request("/internal/actors/actor-1/erase-identity", {
+      method: "POST",
+      headers,
+    });
+    expect(erased.status).toBe(200);
+    expect(actors.eraseIdentity).toHaveBeenCalledWith("actor-1");
+
+    // Session resolution for apps/api runs in process, never through Better Auth's per-IP
+    // HTTP limiter that every direct mobile client would otherwise share.
+    for (const [token, actorId] of [
+      ["live-token", "actor-7"],
+      ["expired", null],
+    ] as const) {
+      const resolved = await server.request("/internal/sessions/resolve", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ token }),
+      });
+      expect(resolved.status).toBe(200);
+      await expect(resolved.json()).resolves.toEqual({ actorId });
+    }
+    expect(handleAuth).not.toHaveBeenCalled();
+    const missingToken = await server.request("/internal/sessions/resolve", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({}),
+    });
+    expect(missingToken.status).toBe(400);
+    const unauthorized = await server.request("/internal/sessions/resolve", {
+      method: "POST",
+      headers: { ...headers, authorization: "Bearer wrong" },
+      body: JSON.stringify({ token: "live-token" }),
+    });
+    expect(unauthorized.status).toBe(401);
+    expect(resolveSessionActor).toHaveBeenCalledTimes(2);
+  });
 });

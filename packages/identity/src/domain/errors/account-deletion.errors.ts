@@ -13,6 +13,15 @@ export class AccountDeletionBlocked extends TaggedError("AccountDeletionBlocked"
   details: { blockers: readonly AccountDeletionBlocker[] };
 }> {}
 
+/**
+ * The job already passed the point of no return: credentials are being erased and the
+ * deletion will finish, so it can no longer be cancelled (ADR-0030).
+ */
+export class AccountDeletionInProgress extends TaggedError("AccountDeletionInProgress")<{
+  code: "identity.account_deletion_in_progress";
+  message: string;
+}> {}
+
 /** The account was deleted: nothing about it can be read or changed any more (ADR-0030). */
 export class AccountDeleted extends TaggedError("AccountDeleted")<{
   code: "identity.account_deleted";

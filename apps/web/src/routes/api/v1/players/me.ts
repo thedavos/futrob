@@ -1,28 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getMyPlayerProfileResponseSchema } from "@futrob/api-contracts";
-import {
-  createAuthenticatedProductApiClient,
-  productApiBffErrorResponse,
-  productApiBffErrorResponseForError,
-} from "@/context/create-authenticated-product-api-client.ts";
-import { jsonResponse } from "@/shared/infrastructure/http/api-response.ts";
+import { handleAuthenticatedBff } from "@/context/bff-route-handler.ts";
 
 export const Route = createFileRoute("/api/v1/players/me")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
-        try {
-          const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            getMyPlayerProfileResponseSchema.parse(await client.teams.getMyProfile()),
-          );
-        } catch (error) {
-          if (!(error instanceof Error)) {
-            return productApiBffErrorResponse({ kind: "unexpected" });
-          }
-          return productApiBffErrorResponseForError(error);
-        }
-      },
+      GET: ({ request }) =>
+        handleAuthenticatedBff(request, {
+          responseSchema: getMyPlayerProfileResponseSchema,
+          execute: ({ client }) => client.teams.getMyProfile(),
+        }),
     },
   },
 });

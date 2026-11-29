@@ -18,7 +18,7 @@ describe.skipIf(!databaseUrl)("member directory Postgres projection and membersh
   beforeAll(async () => {
     isolated = await createIsolatedSchema(databaseUrl!, "members_projection");
     await migrateIsolatedSchema(isolated.pool);
-  }, 60_000);
+  });
   afterAll(async () => {
     await isolated?.drop();
   });
@@ -115,5 +115,5 @@ describe.skipIf(!databaseUrl)("member directory Postgres projection and membersh
       organizationId: asOrganizationId("org-a"),
     });
     expect(privateCaller.isOk()).toBe(false);
-  }, 30_000);
+  });
 });

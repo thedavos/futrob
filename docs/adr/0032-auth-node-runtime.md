@@ -27,15 +27,17 @@ Drizzle y el dominio vive en `@futrob/identity`.
 1. `apps/auth` es un servidor **Hono sobre Node** (`@hono/node-server`), con el mismo
    patrón que `apps/api`: `tsx src/main.ts`, `PORT` (8788 por defecto) y configuración por
    variables de entorno validadas al arrancar. No depende de un proveedor de hosting.
-2. Un **pool `pg`** por proceso sobre `DATABASE_URL` y una instancia de Better Auth por
-   proceso. Drizzle toma un cliente por consulta y por transacción, así que el advisory
+2. Un **pool `pg`** por proceso sobre `DATABASE_URL` (`AUTH_DB_POOL_MAX`, 10 por defecto,
+   con timeouts defensivos de conexión, inactividad y sentencia) y una instancia de Better Auth
+   por proceso. Drizzle toma un cliente por consulta y por transacción, así que el advisory
    lock del provisionamiento de actores sigue en una sola conexión.
 3. El correo de cuenta se ejecuta después de la respuesta como tarea en segundo plano.
    `SIGTERM`/`SIGINT` cierran el servidor, esperan esas tareas, cierran el pool y vacían
    Sentry (`@sentry/node`).
-4. Web (que sigue en Workers) alcanza auth por **HTTP** en `FUTROB_AUTH_BASE_URL`. Cada
-   llamada lleva `x-futrob-proxy-secret` (`AUTH_PROXY_SECRET`, compartido entre web y auth)
-   y la IP del cliente en `x-futrob-client-ip`, tomada de `CF-Connecting-IP`.
+4. Web (que sigue en Workers) alcanza auth por **HTTP** en `FUTROB_AUTH_BASE_URL` (memoizando
+   `get-session` por `Request` para evitar round trips duplicados). Cada llamada lleva
+   `x-futrob-proxy-secret` (`AUTH_PROXY_SECRET`, compartido entre web y auth) y la IP del
+   cliente en `x-futrob-client-ip`, tomada de `CF-Connecting-IP`.
 5. Better Auth lee la IP solo de `x-futrob-client-ip`, que auth escribe en cada request
    tras borrar el valor recibido. Orden de confianza:
    1. la IP que reenvía web, si el secreto coincide (comparación de tiempo constante);
@@ -44,7 +46,11 @@ Drizzle y el dominio vive en `@futrob/identity`.
    3. si no, la dirección TCP del par.
 6. Se conservan: `/api/auth/*`, `/meta/health` (conexión y tablas requeridas), `bearer()`
    para Expo, `get-session` con `actorId`, el ownership de Actor/IdentitySubject y
-   `apps/api/migrations` como única historia de esquema.
+   `apps/api/migrations` como única historia de esquema. Además expone `/internal/actors/*`
+   (autenticado con `AUTH_INTERNAL_SECRET`) para que `apps/api` delegue verificación de
+   contraseña, revocación de sesiones y borrado de identidad sin tocar tablas `auth_*`, y
+   `apps/api` puede validar tokens Bearer de clientes nativos directamente contra
+   `FUTROB_AUTH_BASE_URL` por red privada sin cruzar `apps/web`.
 
 ## Consecuencias
 
@@ -58,7 +64,8 @@ Drizzle y el dominio vive en `@futrob/identity`.
 - Auth queda expuesta en internet para clientes nativos. Sin `AUTH_TRUSTED_IP_HEADER`
   detrás de un balanceador, todos los clientes directos comparten la IP del balanceador
   en el rate limit. El valor depende del proveedor y debe confirmarse al desplegar.
-- `AUTH_PROXY_SECRET` y `BETTER_AUTH_SECRET` se rotan en web y auth en la misma ventana.
+- `AUTH_PROXY_SECRET` se rota en web y auth en la misma ventana; `BETTER_AUTH_SECRET` vive
+  solo en `apps/auth` (web nunca firma ni verifica cookies).
 - En desarrollo, auth lee `apps/auth/.env` (ya no `.dev.vars`) y web no depende del
   registro de Workers locales de Wrangler.
 

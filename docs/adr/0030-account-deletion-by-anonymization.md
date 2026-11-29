@@ -24,21 +24,40 @@ todo lo que identifica a la persona.
 `0067`, tras la `0066` de MAIL-01). El estado es `active`, `scheduled` o `deleted` (`AccountDeletionState` en
 `@futrob/identity`).
 
-| Caso de uso              | Efecto                                                                                                                                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RequestAccountDeletion` | Verifica la contraseña, comprueba bloqueos, programa la eliminación a 30 días (`ACCOUNT_DELETION_GRACE_DAYS`, configurable al componer) y cierra todas las sesiones. Repetirlo conserva la fecha original. |
-| `CancelAccountDeletion`  | Durante el plazo, limpia las fechas. La cuenta queda como estaba.                                                                                                                                          |
-| `ExecuteAccountDeletion` | Job: por cada cuenta vencida, en una transacción, borra `auth_users` (cascadea sesiones y cuentas), `identity_subjects` y `actor_contact_profiles`, marca `deleted_at` y publica `identity.actor-deleted`. |
+| Caso de uso              | Efecto                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RequestAccountDeletion` | Verifica la contraseña, comprueba bloqueos, programa la eliminación a 30 días (`ACCOUNT_DELETION_GRACE_DAYS`, configurable al componer), cierra todas las sesiones y registra `deletion_sessions_revoked_at`. Repetirlo conserva la fecha original.                                                                                                                                                                                                                  |
+| `CancelAccountDeletion`  | Durante el plazo y mientras no empiece el borrado de credenciales, limpia las fechas. La cuenta queda como estaba.                                                                                                                                                                                                                                                                                                                                                   |
+| `ExecuteAccountDeletion` | Job: reintenta las revocaciones de sesión sin confirmar; luego, por cada cuenta vencida, (1) bloquea su fila, comprueba bloqueos y persiste `deletion_erasure_started_at`, (2) borra la identidad en `apps/auth` (idempotente, fuera de locks de BD) y (3) en una transacción de producto marca `deleted_at`, limpia `actor_contact_profiles`/`actor_preferences` y publica `identity.actor-deleted`. Si (2) o (3) fallan, la siguiente ejecución reanuda desde (2). |
+
+`deletion_erasure_started_at` (migración `0071`) es el punto de no retorno: una cancelación
+confirmada antes gana y el job no toca las credenciales; una posterior no cambia nada y el
+job termina el borrado, sin volver a mirar bloqueos, porque la persona ya no tiene
+credenciales para resolverlos. Esa cancelación tardía responde 409
+(`identity.account_deletion_in_progress`, `AccountDeletionInProgress`). Si `apps/auth` no
+confirma la revocación de sesiones al solicitar, `deletion_sessions_revoked_at` queda nulo:
+el job la reintenta en cada ejecución y no inicia el borrado de esa cuenta hasta
+confirmarla. Un fallo de revocación solo detiene esa cuenta; el job sigue con las demás y lo
+cuenta en `revocationsFailed`; el Cron del Worker reporta ese fallo parcial a su límite de
+errores (Sentry) aunque el resto del lote haya terminado.
 
 El vencimiento se calcula con `ClockPort`. El job lo dispara el Cron del Worker web contra
 `POST /internal/identity/account-deletion/run` en `apps/api`.
 
-### Reautenticación
+### Reautenticación y límite con `apps/auth`
 
-La contraseña viaja en `POST /identity/account/deletion` y la verifica el API de producto
-contra el hash de `auth_accounts` (`CredentialVerifierPort`), con el verificador de Better
-Auth. Así la comprobación vive en un único punto para web, móvil y CLI, y una sesión robada
-no basta para eliminar la cuenta.
+La contraseña viaja en `POST /identity/account/deletion`, y el API de producto delega en
+`apps/auth` (vía endpoints internos `/internal/actors/:actorId/*` autenticados con
+`AUTH_INTERNAL_SECRET`):
+
+- verificación de credenciales (`CredentialVerifierPort` → `POST /internal/actors/:actorId/verify-password`),
+- revocación de todas las sesiones (`ActorSessionsPort` → `POST /internal/actors/:actorId/sessions/revoke`),
+- borrado de `auth_users` (cascada de sesiones y cuentas) e `identity_subjects`
+  (`ActorIdentityEraserPort` → `POST /internal/actors/:actorId/erase-identity`).
+
+Así `apps/api` mantiene intacto el ownership de [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)
+(no lee ni escribe tablas `auth_*` ni importa `better-auth/crypto` en runtime) y una sesión
+robada no basta para eliminar la cuenta.
 
 ### Limpieza por contexto
 

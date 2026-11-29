@@ -2,14 +2,6 @@ import { createOrganizationAudit } from "./organization-audit.composition.ts";
 import { createRateLimitCheck } from "./rate-limits.composition.ts";
 import type { AppModules, CreateModulesInput } from "./app-modules.ts";
 export type { AppModules, CreateModulesInput } from "./app-modules.ts";
-import { RunScheduleChangeExpiry } from "@/application/scheduling/run-schedule-change-expiry.ts";
-import { CachedGameDataProviderAdapter } from "@/adapters/game-data/resilience/cached-game-data-provider.adapter.ts";
-import { EaClubsGameDataAdapter, ManualGameDataAdapter } from "@/adapters/game-data/internal.ts";
-import {
-  RepositoryProviderMatchReader,
-  SchedulingEncounterReader,
-  RosterTeamRepresentationReader,
-} from "@/adapters/results/bridges.ts";
 import { createTransactionPort } from "@/adapters/persistence/pg-transaction.ts";
 import {
   CompetitionRosterEntryGate,
@@ -19,122 +11,54 @@ import { NoopEventPublisher } from "@/adapters/events/noop-event-publisher.ts";
 import { InMemoryCompetitionRepository } from "@/adapters/competitions/in-memory.repository.ts";
 import { PostgresCompetitionRepository } from "@/adapters/competitions/postgres.repository.ts";
 import { CryptoIdGenerator, SystemClock } from "@/adapters/organizations/crypto-ports.ts";
-import {
-  InMemoryOfficialMatchSelectionRepository,
-  InMemoryOfficialResultRepository,
-  PostgresOfficialMatchSelectionRepository,
-  PostgresOfficialResultRepository,
-} from "@/adapters/results/official-result.repository.ts";
 import { createBillingModule, withPlanUsage } from "./billing.module.ts";
-import { createGameDataModule } from "./game-data.module.ts";
-import { createGameDataPersistence } from "./game-data-persistence.composition.ts";
 import { createIdentityModule } from "./identity.module.ts";
 import { createAccountDeletion } from "./account-deletion.composition.ts";
 import { createOrganizationMemberDirectory } from "./organization-members.composition.ts";
 import { createOrganizationsModule } from "./organizations.module.ts";
 import { createEntryInvitations } from "./entry-invitations.composition.ts";
-import { createSanctions, SanctionPointDeductionReader } from "./sanctions.composition.ts";
 import { createCompetitionsModule } from "./competitions.module.ts";
 import { createTeamsModule } from "./teams.module.ts";
 import { CompetitionApplicationFlow } from "@/application/competitions/competition-application.flow.ts";
-import { createAuthorizationModule } from "./authorization.module.ts";
+import { createAuthorizationModule, type AuthorizationModule } from "./authorization.module.ts";
 import { DeferredAuthorizationPort } from "./deferred-authorization.port.ts";
-import { DeferredEncounterParticipantsChangePort } from "./deferred-encounter-participants.port.ts";
-import { createSwissRoundCommands } from "./swiss-round.commands.ts";
 import { createTeamManagement } from "./team-management.composition.ts";
-import { DeferredEncounterOpenSelectionPort } from "./deferred-encounter-open-selection.port.ts";
-import { ResultsCandidateEligibilityAdapter } from "@/adapters/scheduling/results-candidate-eligibility.adapter.ts";
-import { ResultsOpenSelectionAdapter } from "@/adapters/scheduling/results-open-selection.adapter.ts";
-import { CompetitionFixtureSourceAdapter } from "@/adapters/scheduling/competition-fixture-source.ts";
-import {
-  InMemoryEncounterMutationLock,
-  PostgresEncounterMutationLock,
-} from "@/adapters/scheduling/encounter-mutation-lock.ts";
-import { createSchedulingModule } from "./scheduling.module.ts";
-import {
-  createOfficialSelectionCommands,
-  createVoidOfficialResultAndUnproject,
-} from "./official-selection.commands.ts";
-import { createResultsModule } from "./results.module.ts";
-import { activityEmailSources, createActivityFeed } from "./notifications.module.ts";
-import { createStatisticsModule } from "./statistics.module.ts";
-import { createPublicPortalModule } from "./public-portal.module.ts";
-import { createEncounterReads } from "./encounter-reads.composition.ts";
+import { createMatchOperations } from "./match-operations.composition.ts";
 import { OnboardingCompletionFlow } from "@/application/identity/onboarding-completion.flow.ts";
-import { RunConfirmationExpiry } from "@/application/results/run-confirmation-expiry.ts";
-import { RecalculateRescheduledCandidates } from "@/application/results/recalculate-rescheduled-candidates.ts";
-import { ListCompetitionDisputesQuery } from "@/application/results/list-competition-disputes.query.ts";
-import { findProvisionedSystemActor } from "@/adapters/identity/configured-system-actor.ts";
 
 /**
- * Composition root for apps/api — the only place that wires adapters to use
- * cases. Organizations use Postgres when a pool is provided; otherwise memory.
+ * Composition root for apps/api — wires core domain modules, delegates match
+ * operations (`scheduling`/`game-data`/`results`/`statistics`/`portal`) to
+ * `createMatchOperations`, then binds cross-cutting flows (audit, onboarding).
  */
-
 export function createModules(input: CreateModulesInput): AppModules {
+  const { pool, authInternal } = input;
   const ids = new CryptoIdGenerator();
   const clock = input.clock ?? new SystemClock();
-  const transaction = createTransactionPort(input.pool);
-  const {
-    providerMatches,
-    rawObservations,
-    providerSyncJobs,
-    providerCircuit,
-    providerCache,
-    providerHealth,
-  } = createGameDataPersistence(input.pool, clock, input.providerMatches);
-  const eaAdapter = new EaClubsGameDataAdapter({
-    fetcher: input.fetcher,
-    baseUrl: input.eaClubsBaseUrl,
-    timeoutMs: 10_000,
-    circuit: providerCircuit,
-    clock,
-    health: providerHealth,
-  });
-  const eaProvider = new CachedGameDataProviderAdapter(eaAdapter, {
-    cache: providerCache,
-    clock,
-    ids,
-    sleep: (delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs)),
-    searchTtlMs: 30_000,
-    clubTtlMs: 300_000,
-    staleMs: 300_000,
-  });
-
+  const transaction = createTransactionPort(pool);
   const deferredAuthorization = new DeferredAuthorizationPort();
   const entryGate = new DeferredRosterEntryGate();
   const eventPublisher = new NoopEventPublisher();
-  const encounterMutationLock = input.pool
-    ? new PostgresEncounterMutationLock(input.pool)
-    : new InMemoryEncounterMutationLock();
-  const billingPorts = { transaction, clock, ids };
-  const billing = createBillingModule(input.pool, deferredAuthorization, billingPorts);
+
+  const billing = createBillingModule(pool, deferredAuthorization, { transaction, clock, ids });
   const organizations = createOrganizationsModule({
-    pool: input.pool,
+    pool,
     authorization: deferredAuthorization,
     staffSeats: billing.planLimits.staffSeats,
   });
-  const identity = createIdentityModule({ pool: input.pool });
-
-  const competitionRepository = input.pool
-    ? new PostgresCompetitionRepository(input.pool)
+  const identity = createIdentityModule({ pool });
+  const competitionRepository = pool
+    ? new PostgresCompetitionRepository(pool)
     : new InMemoryCompetitionRepository();
-  const officialResults = input.pool
-    ? new PostgresOfficialResultRepository(input.pool)
-    : new InMemoryOfficialResultRepository();
-  const officialSelections = input.pool
-    ? new PostgresOfficialMatchSelectionRepository(input.pool)
-    : new InMemoryOfficialMatchSelectionRepository();
-
   const teams = createTeamsModule({
-    pool: input.pool,
+    pool,
     competitions: competitionRepository,
     authorization: deferredAuthorization,
     transaction,
     entryGate,
   });
   const competitions = createCompetitionsModule({
-    pool: input.pool,
+    pool,
     competitions: competitionRepository,
     authorization: deferredAuthorization,
     organizationMemberships: organizations.repositories.memberships,
@@ -144,189 +68,50 @@ export function createModules(input: CreateModulesInput): AppModules {
     organizations: organizations.repositories.organizations,
     planLimits: billing.planLimits.competitions,
   });
-  const encounterParticipants = new DeferredEncounterParticipantsChangePort();
-  const encounterOpenSelection = new DeferredEncounterOpenSelectionPort();
-  const fixtureSource = new CompetitionFixtureSourceAdapter({
-    competitions: competitionRepository,
-    entries: competitions.entryRepository,
-    sanctions: competitions.sanctionRepository,
-  });
-  const scheduling = createSchedulingModule({
+  entryGate.bind(new CompetitionRosterEntryGate(competitions.entryRepository));
+
+  let authorizationModule: AuthorizationModule | undefined;
+  const matchOps = createMatchOperations({
+    pool,
+    fetcher: input.fetcher,
+    eaClubsBaseUrl: input.eaClubsBaseUrl,
+    providerMatches: input.providerMatches,
     clock,
-    pool: input.pool,
-    authorization: deferredAuthorization,
-    eventPublisher,
+    ids,
     transaction,
-    officialResults,
-    officialSelections,
-    encounterMutationLock,
-    encounterParticipants,
-    encounterOpenSelection,
-    competitions: competitionRepository,
-    fixtureSource,
-    participants: {
-      async isApprovedParticipant({ organizationId, competitionId, teamId }) {
-        const [team, entry] = await Promise.all([
-          teams.repositories.teams.findById(organizationId, teamId),
-          competitions.entryRepository.findByCompetitionAndTeam(
-            organizationId,
-            competitionId,
-            teamId,
-          ),
-        ]);
-        return Boolean(team && entry?.status === "approved");
-      },
+    eventPublisher,
+    authorization: deferredAuthorization,
+    bindAuthorization: (scheduling) => {
+      authorizationModule = createAuthorizationModule({
+        organizations,
+        competitions,
+        teams,
+        transaction,
+        scheduling,
+        staffSeats: billing.planLimits.staffSeats,
+      });
+      deferredAuthorization.bind(authorizationModule.port);
+      return authorizationModule.port;
     },
-  });
-  const authorization = createAuthorizationModule({
+    billing,
     organizations,
+    identity,
     competitions,
     teams,
-    transaction,
-    scheduling,
-    staffSeats: billing.planLimits.staffSeats,
+    email: input.email,
+    resultsSystemActorId: input.resultsSystemActorId,
+    schedulingSystemActorId: input.schedulingSystemActorId,
   });
-  deferredAuthorization.bind(authorization.port);
-  entryGate.bind(new CompetitionRosterEntryGate(competitions.entryRepository));
+  if (!authorizationModule) {
+    throw new Error("createModules: authorization module was not bound");
+  }
+  const authorization = authorizationModule;
 
   const teamManagement = createTeamManagement({
     authorization: deferredAuthorization,
     competitions,
     teams,
   });
-
-  const encounterReader = new SchedulingEncounterReader(
-    scheduling.encounters,
-    scheduling.officialMatches,
-    teams.externalClubConnections,
-  );
-  const results = createResultsModule({
-    pool: input.pool,
-    authorization: deferredAuthorization,
-    eventPublisher,
-    encounterReader,
-    providerMatches: new RepositoryProviderMatchReader(
-      providerMatches,
-      teams.externalClubConnections,
-    ),
-    teamRepresentation: new RosterTeamRepresentationReader({
-      profiles: teams.repositories.profiles,
-      rosters: teams.repositories.rosters,
-      entries: competitions.entryRepository,
-    }),
-    results: officialResults,
-    selections: officialSelections,
-    clock,
-    ids,
-  });
-  encounterParticipants.bind(new ResultsCandidateEligibilityAdapter(results));
-  const gameData = createGameDataModule({
-    providers: [eaProvider, new ManualGameDataAdapter()],
-    ingestion: eaProvider,
-    providerMatches,
-    rawObservations,
-    jobs: providerSyncJobs,
-    pool: input.pool,
-    scheduling,
-    teams,
-    results,
-    syncQuota: billing.planLimits.providerSyncQuota,
-    ids,
-    clock,
-    maxJobAttempts: 4,
-    transaction,
-    health: providerHealth,
-  });
-  const statistics = createStatisticsModule({
-    pool: input.pool ?? null,
-    resultReader: results.officialResultReader,
-    accounts: teams.repositories.accounts,
-    rosters: teams.repositories.rosters,
-    profiles: teams.repositories.profiles,
-    competitions: competitions.repository,
-    entries: competitions.entryRepository,
-    fixturePlans: scheduling.fixturePlans,
-    fixtureSource,
-    authorization: authorization.port,
-    performanceRankingAccess: billing.planLimits.performanceRanking,
-    encounterReader,
-    pointDeductions: new SanctionPointDeductionReader(competitions.sanctionRepository),
-    transaction,
-    eventPublisher,
-  });
-
-  const publicPortal = createPublicPortalModule({
-    clock,
-    organizations: organizations.repositories.organizations,
-    discovery: competitions.discovery,
-    competitions: competitions.repository,
-    entries: competitions.entryRepository,
-    standings: statistics.ports.standings,
-    swissStandings: statistics.ports.swissStandings,
-    rankings: statistics.ports.rankings,
-    fixturePlans: scheduling.fixturePlans,
-    officialResults: results.officialResultReader,
-    teams: teams.repositories.teams,
-    rosters: teams.repositories.rosters,
-    accounts: teams.repositories.accounts,
-  });
-
-  const activityFeed = createActivityFeed({
-    pool: input.pool,
-    clock,
-    ids,
-    email: input.email,
-    sources: activityEmailSources({ organizations, identity, billing, authorization }),
-    transaction,
-    authorization: authorization.port,
-    encounterReader,
-    competitions,
-    teams,
-    scheduling,
-  });
-  encounterOpenSelection.bind(new ResultsOpenSelectionAdapter(results, activityFeed.selection));
-  const officialSelection = createOfficialSelectionCommands({
-    results,
-    scheduling,
-    statistics,
-    transaction,
-    encounterLock: encounterMutationLock,
-    encounterReader,
-    clock,
-    activity: activityFeed.selection,
-  });
-
-  const encounterReads = createEncounterReads({
-    authorization: deferredAuthorization,
-    clock,
-    competitions,
-    teams,
-    gameData,
-    scheduling,
-    results,
-  });
-
-  const listCompetitionDisputes = new ListCompetitionDisputesQuery({
-    disputes: results.listCompetitionDisputes,
-    competitions: competitions.repository,
-    teams: teams.repositories.teams,
-  });
-
-  const voidOfficialResultAndUnproject = createVoidOfficialResultAndUnproject({
-    results,
-    scheduling,
-    statistics,
-    transaction,
-    encounterLock: encounterMutationLock,
-  });
-
-  const swissRoundCommands = createSwissRoundCommands({
-    scheduling,
-    statistics,
-    transaction,
-    encounterLock: encounterMutationLock,
-  });
-
   const competitionApplications = new CompetitionApplicationFlow({
     transaction,
     getDiscoverable: competitions.getDiscoverable,
@@ -337,23 +122,16 @@ export function createModules(input: CreateModulesInput): AppModules {
     teams: teams.repositories.teams,
     profiles: teams.repositories.profiles,
     rosters: teams.repositories.rosters,
-    activity: activityFeed.entries,
+    activity: matchOps.activityFeed.entries,
   });
-
   const entryInvitations = createEntryInvitations({
     transaction,
-    writer: activityFeed.notifications.writer,
-    entryActivity: activityFeed.entries,
+    writer: matchOps.activityFeed.notifications.writer,
+    entryActivity: matchOps.activityFeed.entries,
     competitions,
     teams,
     organizations: organizations.repositories.organizations,
   });
-
-  const sanctions = createSanctions(
-    { authorization: deferredAuthorization, transaction, clock, ids },
-    { writer: activityFeed.notifications.writer, competitions, teams, scheduling, statistics },
-  );
-
   const listOrganizationMembers = createOrganizationMemberDirectory({
     authorization: deferredAuthorization,
     organizations,
@@ -364,56 +142,41 @@ export function createModules(input: CreateModulesInput): AppModules {
 
   const modules = {
     rateLimits: createRateLimitCheck({
-      pool: input.rateLimitPool ?? input.pool,
+      pool: input.rateLimitPool ?? pool,
       clock,
       settings: input.rateLimit,
     }),
-    accountDeletion: createAccountDeletion({ pool: input.pool, clock, transaction }),
-    activityCommands: activityFeed.commands,
+    accountDeletion: createAccountDeletion({ pool, clock, transaction, authInternal }),
+    activityCommands: matchOps.activityFeed.commands,
     authorization,
     billing: withPlanUsage(billing, competitionRepository, organizations.repositories),
     competitionApplications,
     competitions,
     entryInvitations,
-    sanctions,
-    officialSelection,
-    swissRoundCommands,
-    runScheduleChangeExpiry: new RunScheduleChangeExpiry({
-      feed: scheduling.scheduleChangeExpiryFeed,
-      expire: activityFeed.commands.expireScheduleChangeProposal,
-      clock,
-      resolveSystemActor: () =>
-        findProvisionedSystemActor(input.pool, input.schedulingSystemActorId),
-    }),
-    runConfirmationExpiry: new RunConfirmationExpiry({
-      selections: results.selections,
-      expire: officialSelection.expire,
-      clock,
-      resolveSystemActor: () => findProvisionedSystemActor(input.pool, input.resultsSystemActorId),
-    }),
-    recalculateRescheduledCandidates: new RecalculateRescheduledCandidates({
-      feed: scheduling.scheduleChangeApplications,
-      recalculate: results.recalculateEncounterCandidates,
-      clock,
-    }),
-    gameData,
-    ...encounterReads,
-    listCompetitionDisputes,
+    sanctions: matchOps.sanctions,
+    officialSelection: matchOps.officialSelection,
+    swissRoundCommands: matchOps.swissRoundCommands,
+    runScheduleChangeExpiry: matchOps.runScheduleChangeExpiry,
+    runConfirmationExpiry: matchOps.runConfirmationExpiry,
+    recalculateRescheduledCandidates: matchOps.recalculateRescheduledCandidates,
+    gameData: matchOps.gameData,
+    ...matchOps.encounterReads,
+    listCompetitionDisputes: matchOps.listCompetitionDisputes,
     identity,
-    notifications: activityFeed.notifications,
+    notifications: matchOps.activityFeed.notifications,
     organizations: { ...organizations, listOrganizationMembers },
-    publicPortal,
-    results,
-    encounterOpenSelection,
-    scheduling,
-    statistics,
+    publicPortal: matchOps.publicPortal,
+    results: matchOps.results,
+    encounterOpenSelection: matchOps.encounterOpenSelection,
+    scheduling: matchOps.scheduling,
+    statistics: matchOps.statistics,
     teams,
     teamManagement,
     transaction,
-    voidOfficialResultAndUnproject,
+    voidOfficialResultAndUnproject: matchOps.voidOfficialResultAndUnproject,
   };
   const audit = createOrganizationAudit(
-    { pool: input.pool, authorization: deferredAuthorization, clock, ids, transaction },
+    { pool, authorization: deferredAuthorization, clock, ids, transaction },
     modules,
   );
   return { ...modules, audit, onboardingCompletion: new OnboardingCompletionFlow(modules) };

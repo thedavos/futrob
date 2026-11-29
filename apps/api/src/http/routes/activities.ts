@@ -39,7 +39,7 @@ function activityDto(entry: ActivityEntry): ActivityEntryDto {
  * represents as captain or vice-captain.
  */
 export function registerActivityRoutes(app: Hono, deps: AppDeps): void {
-  const secured = createServiceOpenApiRouter(deps.internalJobSecret);
+  const secured = createServiceOpenApiRouter(deps);
 
   /**
    * Teams the actor speaks for, each only in the competition where the roster gives that

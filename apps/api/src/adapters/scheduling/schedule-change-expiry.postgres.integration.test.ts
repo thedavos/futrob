@@ -50,7 +50,7 @@ const matrix = [
   ["V32-07", "20:00:00.001", false, false],
 ] as const;
 
-suite("DEC-032/033 durable outcomes on isolated Postgres", { timeout: 60_000 }, () => {
+suite("DEC-032/033 durable outcomes on isolated Postgres", () => {
   afterEach(async () => {
     for (const schema of schemas.splice(0)) await schema.drop();
   });
