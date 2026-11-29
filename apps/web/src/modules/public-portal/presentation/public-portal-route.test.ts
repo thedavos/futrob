@@ -1,19 +1,45 @@
 // @vitest-environment jsdom
 
+import type { GetPublicStandingsResponse, GetPublicTeamsResponse } from "@futrob/api-contracts";
 import {
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { portalRefFixture, publicStandingsFixture } from "./public-portal.fixtures.ts";
 import type { PortalRead } from "./public-portal-model.ts";
 import { sectionData } from "./public-portal-route.tsx";
+
+const portalServer = vi.hoisted(() => ({
+  getPublicPortalBracket: vi.fn(),
+  getPublicPortalCalendar: vi.fn(),
+  getPublicPortalCompetition: vi.fn(),
+  getPublicPortalRanking: vi.fn(),
+  getPublicPortalRules: vi.fn(),
+  getPublicPortalStandings: vi.fn<() => Promise<PortalRead<GetPublicStandingsResponse>>>(),
+  getPublicPortalTeams: vi.fn<() => Promise<PortalRead<GetPublicTeamsResponse>>>(),
+}));
+
+vi.mock("@/modules/public-portal/server/public-portal.functions.ts", () => portalServer);
+
+const { Route: PortalLayoutRoute } = await import("@/routes/$organizationSlug/$competitionKey.tsx");
+const { Route: PortalCoverRoute } =
+  await import("@/routes/$organizationSlug/$competitionKey/index.tsx");
+const { Route: PortalTeamsRoute } =
+  await import("@/routes/$organizationSlug/$competitionKey/teams.tsx");
 
 type Read = PortalRead<{ readonly value: string }>;
 
 const ready = (value: string): Read => ({ status: "ready", data: { value } });
 const failed: Read = { status: "error" } as Read;
+
+const TEAMS: GetPublicTeamsResponse["teams"] = [{ name: "Atlético Norte" }, { name: "Real Sur" }];
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
 
 /**
  * A portal-like tree: `/` stands in for another tab and `SECTION` for a cached portal section.
@@ -21,17 +47,13 @@ const failed: Read = { status: "error" } as Read;
  */
 const SECTION = "/pricing";
 
-function portalRouter(
-  loader: (preload: boolean) => unknown,
-  options?: { readonly preload?: boolean; readonly staleTime?: number },
-) {
+function portalRouter(loader: (preload: boolean) => unknown) {
   const rootRoute = createRootRoute();
   const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/" });
   const sectionRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: SECTION,
-    preload: options?.preload,
-    staleTime: options?.staleTime ?? 30_000,
+    staleTime: 30_000,
     loader: ({ preload }) => loader(preload),
   });
   const router = createRouter({
@@ -41,6 +63,32 @@ function portalRouter(
   });
   const section = () => router.state.matches.find((match) => match.routeId === SECTION);
   return { router, section };
+}
+
+/** Mounts the real Teams route options (`preload`, `staleTime`, `loader`) under its path. */
+function realTeamsRouter() {
+  const rootRoute = createRootRoute();
+  const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/" });
+  const competitionRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/$organizationSlug/$competitionKey",
+  });
+  // Typed against the app's generated route tree, so loosen for this isolated test tree.
+  const realTeams = PortalTeamsRoute.options as unknown as Parameters<typeof createRoute>[0];
+  const teamsRoute = createRoute({
+    getParentRoute: () => competitionRoute,
+    path: "/teams",
+    preload: realTeams.preload,
+    staleTime: realTeams.staleTime,
+    loader: realTeams.loader,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([homeRoute, competitionRoute.addChildren([teamsRoute])]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+    defaultPreload: "intent",
+  });
+  const teamsMatch = () => router.state.matches.find((match) => match.routeId === teamsRoute.id);
+  return { router, teamsMatch };
 }
 
 describe("portal section loaders", () => {
@@ -86,31 +134,69 @@ describe("portal section loaders", () => {
     expect(loader).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps partial teams data when hover preload overlaps navigation and standings fails", async () => {
-    let resolveStandings: (read: Read) => void = () => {};
-    const standingsPending = new Promise<Read>((resolve) => {
-      resolveStandings = resolve;
+  it("skips hover preload on the real Teams route and keeps teams when standings fails on navigation", async () => {
+    portalServer.getPublicPortalTeams.mockResolvedValue({
+      status: "ready",
+      data: { teams: TEAMS },
     });
-    const loader = vi.fn(async () => {
-      const teamsRead = ready("teams-list");
-      const standingsRead = await standingsPending;
-      const { value: teams } = sectionData(teamsRead);
-      return {
-        teams,
-        standings: standingsRead.status === "ready" ? standingsRead.data.value : null,
-      };
-    });
-    const { router, section } = portalRouter(loader, { preload: false, staleTime: 0 });
+    portalServer.getPublicPortalStandings.mockResolvedValue({ status: "error" });
+
+    const { router, teamsMatch } = realTeamsRouter();
     await router.load();
 
-    // Hover preload is skipped for partial-degradation routes; clicking starts the real load.
-    const preloadPromise = router.preloadRoute({ to: SECTION });
-    const navigatePromise = router.navigate({ to: SECTION });
-    resolveStandings(failed);
-    await Promise.all([preloadPromise, navigatePromise]);
+    await router.preloadRoute({
+      to: "/$organizationSlug/$competitionKey/teams",
+      params: portalRefFixture,
+    });
+    expect(portalServer.getPublicPortalTeams).not.toHaveBeenCalled();
+    expect(portalServer.getPublicPortalStandings).not.toHaveBeenCalled();
 
-    expect(loader).toHaveBeenCalledTimes(1);
-    expect(section()?.status).toBe("success");
-    expect(section()?.loaderData).toEqual({ teams: "teams-list", standings: null });
+    await router.navigate({
+      to: "/$organizationSlug/$competitionKey/teams",
+      params: portalRefFixture,
+    });
+    expect(portalServer.getPublicPortalTeams).toHaveBeenCalledTimes(1);
+    expect(portalServer.getPublicPortalStandings).toHaveBeenCalledTimes(1);
+    expect(teamsMatch()?.status).toBe("success");
+    expect(teamsMatch()?.loaderData).toEqual({ teams: TEAMS, standings: null });
+  });
+
+  it("fetches fresh standings on navigation after a hover preload without caching a degraded response", async () => {
+    portalServer.getPublicPortalTeams.mockResolvedValue({
+      status: "ready",
+      data: { teams: TEAMS },
+    });
+    portalServer.getPublicPortalStandings.mockResolvedValueOnce({ status: "error" });
+
+    const { router, teamsMatch } = realTeamsRouter();
+    await router.load();
+
+    await router.preloadRoute({
+      to: "/$organizationSlug/$competitionKey/teams",
+      params: portalRefFixture,
+    });
+    expect(portalServer.getPublicPortalTeams).not.toHaveBeenCalled();
+    expect(portalServer.getPublicPortalStandings).not.toHaveBeenCalled();
+
+    portalServer.getPublicPortalStandings.mockReset();
+    portalServer.getPublicPortalStandings.mockResolvedValue({
+      status: "ready",
+      data: { standings: publicStandingsFixture },
+    });
+
+    await router.navigate({
+      to: "/$organizationSlug/$competitionKey/teams",
+      params: portalRefFixture,
+    });
+    expect(portalServer.getPublicPortalTeams).toHaveBeenCalledTimes(1);
+    expect(portalServer.getPublicPortalStandings).toHaveBeenCalledTimes(1);
+    expect(teamsMatch()?.status).toBe("success");
+    expect(teamsMatch()?.loaderData).toEqual({ teams: TEAMS, standings: publicStandingsFixture });
+  });
+
+  it("disables preload on all partial-degradation portal routes", () => {
+    expect(PortalLayoutRoute.options.preload).toBe(false);
+    expect(PortalCoverRoute.options.preload).toBe(false);
+    expect(PortalTeamsRoute.options.preload).toBe(false);
   });
 });
