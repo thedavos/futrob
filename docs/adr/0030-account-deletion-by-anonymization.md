@@ -33,9 +33,12 @@ todo lo que identifica a la persona.
 `deletion_erasure_started_at` (migración `0071`) es el punto de no retorno: una cancelación
 confirmada antes gana y el job no toca las credenciales; una posterior no cambia nada y el
 job termina el borrado, sin volver a mirar bloqueos, porque la persona ya no tiene
-credenciales para resolverlos. Si `apps/auth` no confirma la revocación de sesiones al
-solicitar, `deletion_sessions_revoked_at` queda nulo: el job la reintenta en cada ejecución
-y no inicia el borrado de esa cuenta hasta confirmarla.
+credenciales para resolverlos. Esa cancelación tardía responde 409
+(`identity.account_deletion_in_progress`, `AccountDeletionInProgress`). Si `apps/auth` no
+confirma la revocación de sesiones al solicitar, `deletion_sessions_revoked_at` queda nulo:
+el job la reintenta en cada ejecución y no inicia el borrado de esa cuenta hasta
+confirmarla. Un fallo de revocación solo detiene esa cuenta; el job sigue con las demás y lo
+cuenta en `revocationsFailed`.
 
 El vencimiento se calcula con `ClockPort`. El job lo dispara el Cron del Worker web contra
 `POST /internal/identity/account-deletion/run` en `apps/api`.

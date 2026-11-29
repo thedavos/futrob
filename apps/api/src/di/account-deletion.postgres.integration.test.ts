@@ -232,12 +232,14 @@ suite("account deletion on Postgres", () => {
     await expect(modules.accountDeletion.run.execute()).resolves.toEqual({
       deleted: 0,
       postponed: 0,
+      revocationsFailed: 0,
     });
 
     now = DEADLINE;
     await expect(modules.accountDeletion.run.execute()).resolves.toEqual({
       deleted: 1,
       postponed: 0,
+      revocationsFailed: 0,
     });
 
     // Identity: no way to sign in, no name or email.
@@ -301,6 +303,7 @@ suite("account deletion on Postgres", () => {
     await expect(modules.accountDeletion.run.execute()).resolves.toEqual({
       deleted: 0,
       postponed: 0,
+      revocationsFailed: 0,
     });
   });
 });

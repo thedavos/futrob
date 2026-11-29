@@ -112,7 +112,11 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
     await accounts.cancel(actorId);
     const { run, erased } = job();
 
-    await expect(run.execute()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(run.execute()).resolves.toEqual({
+      deleted: 0,
+      postponed: 0,
+      revocationsFailed: 0,
+    });
     expect(erased).not.toContain(actorId);
     expect((await accounts.findState(actorId)).kind).toBe("active");
   });

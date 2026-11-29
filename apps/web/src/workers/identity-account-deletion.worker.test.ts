@@ -9,7 +9,7 @@ describe("Cron account deletion wake-up", () => {
       internalJobSecret: "job-secret",
       fetcher: async (url, init) => {
         sent.push({ url: String(url), init });
-        return Response.json({ deleted: 0, postponed: 0 });
+        return Response.json({ deleted: 0, postponed: 0, revocationsFailed: 0 });
       },
     });
     expect(sent).toEqual([

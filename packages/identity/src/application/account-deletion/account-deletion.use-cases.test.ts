@@ -43,6 +43,7 @@ function world() {
   let now = REQUESTED;
   let failNextPublish = false;
   let authDown = false;
+  const revokeFails = new Set<ActorId>();
   let beforeErase: () => Promise<void> = async () => undefined;
 
   const accounts: AccountDeletionRepository = {
@@ -117,7 +118,7 @@ function world() {
     },
     sessions: {
       revokeAll: async (actorId: ActorId) => {
-        if (authDown) throw new Error("auth service unavailable");
+        if (authDown || revokeFails.has(actorId)) throw new Error("auth service unavailable");
         signedIn.delete(actorId);
       },
     },
@@ -146,6 +147,7 @@ function world() {
     deps,
     states,
     erasedIdentities,
+    revokeFails,
     setAuthDown: (down: boolean) => {
       authDown = down;
     },
@@ -237,7 +239,7 @@ describe("account deletion", () => {
     expect((await w.cancel()).unwrap()).toEqual({ state: { kind: "active" }, blockers: [] });
 
     w.setNow(new Date("2027-01-01T00:00:00.000Z"));
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
     expect(w.deletedData.has(alex)).toBe(false);
   });
 
@@ -246,11 +248,11 @@ describe("account deletion", () => {
     await w.request();
 
     w.setNow(new Date("2026-12-10T08:59:59.999Z"));
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
     expect(w.deletedData.has(alex)).toBe(false);
 
     w.setNow(DEADLINE);
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
     expect(w.deletedData.has(alex)).toBe(true);
     expect(w.published).toEqual([
       {
@@ -260,7 +262,7 @@ describe("account deletion", () => {
       },
     ]);
 
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
     expect(w.published).toHaveLength(1);
   });
 
@@ -281,11 +283,11 @@ describe("account deletion", () => {
     w.blockers.set(alex, [captaincy]);
     w.setNow(DEADLINE);
 
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 1 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 1, revocationsFailed: 0 });
     expect(w.deletedData.has(alex)).toBe(false);
 
     w.blockers.delete(alex);
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
   });
 
   it("leaves the account scheduled when a reaction fails, so the next run completes it", async () => {
@@ -298,7 +300,7 @@ describe("account deletion", () => {
     expect(w.deletedData.has(alex)).toBe(false);
     expect(w.states.get(alex)?.kind).toBe("scheduled");
 
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
     expect(w.published).toHaveLength(1);
   });
 
@@ -342,7 +344,11 @@ describe("account deletion", () => {
     expect(w.states.get(alex)?.kind).toBe("scheduled");
     expect(w.deletedData.has(alex)).toBe(false);
 
-    await expect(runWithEraser()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(runWithEraser()).resolves.toEqual({
+      deleted: 1,
+      postponed: 0,
+      revocationsFailed: 0,
+    });
     expect(erased).toEqual([alex]);
     expect(w.states.get(alex)?.kind).toBe("deleted");
   });
@@ -366,7 +372,11 @@ describe("account deletion", () => {
       },
     });
 
-    await expect(job.execute()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(job.execute()).resolves.toEqual({
+      deleted: 0,
+      postponed: 0,
+      revocationsFailed: 0,
+    });
     expect(w.erasedIdentities.has(alex)).toBe(false);
     expect((await w.status()).unwrap().state).toEqual({ kind: "active" });
   });
@@ -375,12 +385,16 @@ describe("account deletion", () => {
     const w = world();
     await w.request();
     w.setNow(DEADLINE);
+    let lateCancel: Awaited<ReturnType<typeof w.cancel>> | undefined;
     w.beforeErase(async () => {
-      await w.cancel();
+      lateCancel = await w.cancel();
       w.blockers.set(alex, [captaincy]);
     });
 
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
+    expect(lateCancel?.isErr() && lateCancel.error.code).toBe(
+      "identity.account_deletion_in_progress",
+    );
     expect(w.erasedIdentities.has(alex)).toBe(true);
     expect(w.states.get(alex)?.kind).toBe("deleted");
   });
@@ -396,7 +410,7 @@ describe("account deletion", () => {
     await w.cancel();
     w.blockers.set(alex, [captaincy]);
 
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
     expect(w.states.get(alex)?.kind).toBe("deleted");
   });
 
@@ -408,15 +422,37 @@ describe("account deletion", () => {
     expect(w.states.get(alex)?.kind).toBe("scheduled");
 
     w.setNow(DEADLINE);
-    await expect(w.runJob()).rejects.toThrow("auth service unavailable");
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 1 });
     expect(w.erasedIdentities.has(alex)).toBe(false);
 
     w.setAuthDown(false);
     w.setNow(new Date("2026-11-11T09:00:00.000Z"));
-    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
     expect(w.signedIn.has(alex)).toBe(false);
 
     w.setNow(DEADLINE);
-    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0 });
+    await expect(w.runJob()).resolves.toEqual({ deleted: 1, postponed: 0, revocationsFailed: 0 });
+  });
+
+  it("keeps one failing revocation from stopping the rest of the run", async () => {
+    const w = world();
+    const [bea, cruz] = [asActorId("actor-bea"), asActorId("actor-cruz")];
+    const schedule = (actorId: ActorId) =>
+      new RequestAccountDeletionUseCase(w.deps).execute({ actorId, password: PASSWORD });
+    await schedule(cruz);
+    w.setNow(new Date("2026-12-01T09:00:00.000Z"));
+    w.setAuthDown(true);
+    await expect(w.request()).rejects.toThrow("auth service unavailable");
+    await expect(schedule(bea)).rejects.toThrow("auth service unavailable");
+    w.setAuthDown(false);
+    w.revokeFails.add(alex);
+
+    w.setNow(new Date("2027-01-01T00:00:00.000Z"));
+    await expect(w.runJob()).resolves.toEqual({ deleted: 2, postponed: 0, revocationsFailed: 1 });
+
+    expect(w.states.get(alex)?.kind).toBe("scheduled");
+    expect(w.erasedIdentities.has(alex)).toBe(false);
+    expect(w.states.get(bea)?.kind).toBe("deleted");
+    expect(w.states.get(cruz)?.kind).toBe("deleted");
   });
 });

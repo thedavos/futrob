@@ -56,7 +56,10 @@ export function registerAccountDeletionRoutes(app: Hono, deps: AppDeps): void {
   secured.openapi(cancelAccountDeletionRoute, async (c) => {
     const result = await accountDeletion.cancel.execute({ actorId: c.get("actorId") });
     if (result.isOk()) return jsonResponse(accountDeletionStatusDto(result.value));
-    return failureToHttp(result.error, 404);
+    return failureToHttp(
+      result.error,
+      result.error.code === "identity.account_deletion_in_progress" ? 409 : 404,
+    );
   });
 
   app.route("/", secured);

@@ -62,6 +62,7 @@ export {
 export {
   AccountDeletionBlocked,
   AccountDeleted,
+  AccountDeletionInProgress,
   AccountReauthenticationFailed,
 } from "./domain/errors/account-deletion.errors.ts";
 export type {

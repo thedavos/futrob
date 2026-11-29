@@ -2431,6 +2431,21 @@
                 "$ref": "#/components/headers/RequestId"
               }
             }
+          },
+          "409": {
+            "description": "The deletion already started and will finish (`identity.account_deletion_in_progress`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
           }
         },
         "operationId": "cancelAccountDeletion",
@@ -2438,7 +2453,7 @@
           "identity"
         ],
         "summary": "Cancel a scheduled deletion of the authenticated account",
-        "description": "Leaves the account as it was. Cancelling an account that is not scheduled changes nothing.",
+        "description": "Leaves the account as it was. Cancelling an account that is not scheduled changes nothing. Once the deletion job has started erasing credentials, the deletion can no longer be cancelled.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -3688,7 +3703,7 @@
       "post": {
         "responses": {
           "200": {
-            "description": "Deleted and postponed accounts in this batch",
+            "description": "Deleted and postponed accounts in this batch, and session revocations still unconfirmed",
             "content": {
               "application/json": {
                 "schema": {
@@ -37108,11 +37123,16 @@
           "postponed": {
             "type": "integer",
             "minimum": 0
+          },
+          "revocationsFailed": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
           "deleted",
-          "postponed"
+          "postponed",
+          "revocationsFailed"
         ]
       },
       "RunCandidateRecalculationResponse": {

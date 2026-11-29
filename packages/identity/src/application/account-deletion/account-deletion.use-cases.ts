@@ -11,6 +11,7 @@ import {
 import {
   AccountDeleted,
   AccountDeletionBlocked,
+  AccountDeletionInProgress,
   AccountReauthenticationFailed,
 } from "../../domain/errors/account-deletion.errors.ts";
 import type {
@@ -151,18 +152,29 @@ export class CancelAccountDeletionUseCase {
 
   async execute(input: {
     readonly actorId: ActorId;
-  }): Promise<Result<AccountDeletionStatus, AccountDeleted>> {
+  }): Promise<Result<AccountDeletionStatus, AccountDeleted | AccountDeletionInProgress>> {
     await this.accounts.cancel(input.actorId);
     const [state, blockers] = await Promise.all([
       this.accounts.findState(input.actorId),
       this.blockers.listBlockers(input.actorId),
     ]);
+    // `cancel` only leaves a schedule in place once the job passed the point of no return.
+    if (state.kind === "scheduled") {
+      return err(
+        new AccountDeletionInProgress({
+          code: "identity.account_deletion_in_progress",
+          message: "The deletion already started and can no longer be cancelled",
+        }),
+      );
+    }
     return visibleStatus(state, blockers);
   }
 }
 
 export interface ExecuteAccountDeletionResult {
   readonly deleted: number;
+  /** Session revocations auth did not confirm this run; retried next run (ADR-0030). */
+  readonly revocationsFailed: number;
   /** Due accounts kept scheduled because a blocker appeared during the grace period. */
   readonly postponed: number;
 }
@@ -196,8 +208,15 @@ export class ExecuteAccountDeletionUseCase {
 
   async execute(): Promise<ExecuteAccountDeletionResult> {
     const limit = this.deps.batchSize ?? 25;
+    // One account auth cannot revoke stays pending (and out of deletion) without stopping
+    // the others: its schedule is only held back by `lockForErasure`.
+    let revocationsFailed = 0;
     for (const actorId of await this.deps.accounts.listPendingSessionRevocations({ limit })) {
-      await revokeSessions(this.deps, actorId);
+      try {
+        await revokeSessions(this.deps, actorId);
+      } catch {
+        revocationsFailed += 1;
+      }
     }
 
     const now = this.deps.clock.now();
@@ -209,7 +228,7 @@ export class ExecuteAccountDeletionUseCase {
       if (outcome === "deleted") deleted += 1;
       if (outcome === "postponed") postponed += 1;
     }
-    return { deleted, postponed };
+    return { deleted, postponed, revocationsFailed };
   }
 
   private async deleteOne(
