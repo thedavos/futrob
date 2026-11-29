@@ -11,9 +11,9 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.png";
-import closedUrl from "@/assets/illustration-registration.png";
-import answeredUrl from "@/assets/illustration-invitations.png";
+import accessUrl from "@/assets/illustration-permissions.webp";
+import closedUrl from "@/assets/illustration-registration.webp";
+import answeredUrl from "@/assets/illustration-invitations.webp";
 
 /** Why an invitation can no longer be used; each has its own illustration and next step. */
 export type EntryInvitationUnavailableReason =

@@ -14,7 +14,7 @@ import {
   EmptyStateTitle,
 } from "@futrob/ui";
 import * as stylex from "@stylexjs/stylex";
-import createCompetitionUrl from "@/assets/illustration-create-competition.png";
+import createCompetitionUrl from "@/assets/illustration-create-competition.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { CreateCompetitionButton } from "./create-competition-button.tsx";
 
@@ -40,7 +40,13 @@ export function OrganizationHomeEmpty({
   return (
     <EmptyState aria-labelledby={titleId}>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={createCompetitionUrl} />
+        <img
+          alt=""
+          data-outline="none"
+          decoding="async"
+          loading="lazy"
+          src={createCompetitionUrl}
+        />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle id={titleId}>{t("org.home.empty.title")}</EmptyStateTitle>

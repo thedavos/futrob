@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, type StyleXStyles } from "@futrob/ui";
-import backgroundMatchUrl from "@/assets/background-match.png";
+import backgroundMatchUrl from "@/assets/background-match.webp";
 import { CrestWatermark } from "@/shared/presentation/crest-watermark.tsx";
 
 const styles = stylex.create({

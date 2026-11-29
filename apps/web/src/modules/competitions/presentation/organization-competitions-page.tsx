@@ -19,7 +19,7 @@ import {
   typography,
 } from "@futrob/ui";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
-import noCompetitionsUrl from "@/assets/illustration-no-matches.png";
+import noCompetitionsUrl from "@/assets/illustration-no-matches.webp";
 import { useCan } from "@/shared/presentation/permissions/index.ts";
 import { useOrganizationCompetitionsQuery } from "./competition-queries.ts";
 import { styles } from "./organization-competitions-page.styles.ts";
@@ -66,7 +66,13 @@ export function OrganizationCompetitionsPage({
           ) : competitions.length === 0 ? (
             <EmptyState>
               <EmptyStateIcon>
-                <img alt="" data-outline="none" src={noCompetitionsUrl} />
+                <img
+                  alt=""
+                  data-outline="none"
+                  decoding="async"
+                  loading="lazy"
+                  src={noCompetitionsUrl}
+                />
               </EmptyStateIcon>
               <EmptyStateTitle>Sin competiciones todavía</EmptyStateTitle>
               <EmptyStateDescription>

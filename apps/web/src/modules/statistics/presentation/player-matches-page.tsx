@@ -274,7 +274,9 @@ function MatchesBody({
           actions={<Button onClick={onAddClub}>{t("shell.workspace.addClub")}</Button>}
           description={t("player.matches.recent.needsClub.description")}
           fill
-          illustration={<img alt="" data-outline="none" src={clubFinderUrl} />}
+          illustration={
+            <img alt="" data-outline="none" decoding="async" loading="lazy" src={clubFinderUrl} />
+          }
           title={t("player.matches.recent.needsClub.title")}
         />
       );
@@ -288,7 +290,9 @@ function MatchesBody({
           }
           description={t("player.matches.recent.needsGameAccount.description")}
           fill
-          illustration={<img alt="" data-outline="none" src={gamepadUrl} />}
+          illustration={
+            <img alt="" data-outline="none" decoding="async" loading="lazy" src={gamepadUrl} />
+          }
           title={t("player.matches.recent.needsGameAccount.title")}
         />
       );

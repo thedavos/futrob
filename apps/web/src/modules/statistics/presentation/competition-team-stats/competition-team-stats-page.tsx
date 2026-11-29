@@ -16,8 +16,8 @@ import {
   Skeleton,
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
-import emptyStatsUrl from "@/assets/illustration-my-stats.png";
-import accessUrl from "@/assets/illustration-permissions.png";
+import emptyStatsUrl from "@/assets/illustration-my-stats.webp";
+import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -183,7 +183,13 @@ export function CompetitionTeamStatsPageView({
                 ) : null}
                 <EmptyState>
                   <EmptyStateIcon>
-                    <img alt="" data-outline="none" src={emptyStatsUrl} />
+                    <img
+                      alt=""
+                      data-outline="none"
+                      decoding="async"
+                      loading="lazy"
+                      src={emptyStatsUrl}
+                    />
                   </EmptyStateIcon>
                   <EmptyStateCopy>
                     <EmptyStateTitle>{t("competition.teamStats.empty.title")}</EmptyStateTitle>
@@ -239,7 +245,7 @@ function RefusedEmptyState({
   return (
     <EmptyState>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={accessUrl} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{t(`competition.teamStats.${refusal}.title`)}</EmptyStateTitle>

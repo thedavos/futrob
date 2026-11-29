@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useExternalSync } from "@futrob/ui";
-import type { Locale } from "./catalogs.ts";
+import { loadCatalog, type Locale } from "./catalogs.ts";
 import { localeOpenGraphCode } from "./locale.ts";
 import { createTranslator, type Translator } from "./translate.ts";
 
@@ -28,6 +28,7 @@ export function I18nProvider({
   const setLocale = useCallback(
     async (next: Locale) => {
       if (next === locale) return;
+      await loadCatalog(next);
       await persistLocale(next);
       setLocaleState(next);
     },

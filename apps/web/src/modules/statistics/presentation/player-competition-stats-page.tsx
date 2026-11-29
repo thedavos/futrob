@@ -17,7 +17,7 @@ import {
   StatHint,
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
-import emptyStatsUrl from "@/assets/illustration-my-stats.png";
+import emptyStatsUrl from "@/assets/illustration-my-stats.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -246,7 +246,7 @@ function OfficialStatsEmpty({ t }: { readonly t: Translator }) {
   return (
     <EmptyState>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={emptyStatsUrl} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={emptyStatsUrl} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{t("player.competitionStats.emptyTitle")}</EmptyStateTitle>

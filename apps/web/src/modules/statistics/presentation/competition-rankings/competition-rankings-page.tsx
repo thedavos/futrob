@@ -26,8 +26,8 @@ import {
   useExternalSync,
   vis,
 } from "@futrob/ui";
-import emptyRankingsUrl from "@/assets/illustration-empty-standings.png";
-import accessUrl from "@/assets/illustration-permissions.png";
+import emptyRankingsUrl from "@/assets/illustration-empty-standings.webp";
+import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -148,7 +148,13 @@ export function CompetitionRankingsPageView({
               return (
                 <EmptyState>
                   <EmptyStateIcon>
-                    <img alt="" data-outline="none" src={accessUrl} />
+                    <img
+                      alt=""
+                      data-outline="none"
+                      decoding="async"
+                      loading="lazy"
+                      src={accessUrl}
+                    />
                   </EmptyStateIcon>
                   <EmptyStateCopy>
                     <EmptyStateTitle>{t("competition.rankings.forbidden.title")}</EmptyStateTitle>
@@ -176,7 +182,13 @@ export function CompetitionRankingsPageView({
               return (
                 <EmptyState>
                   <EmptyStateIcon>
-                    <img alt="" data-outline="none" src={accessUrl} />
+                    <img
+                      alt=""
+                      data-outline="none"
+                      decoding="async"
+                      loading="lazy"
+                      src={accessUrl}
+                    />
                   </EmptyStateIcon>
                   <EmptyStateCopy>
                     <EmptyStateTitle>{t("competition.rankings.notFound.title")}</EmptyStateTitle>
@@ -339,7 +351,13 @@ function KindPanel({
       return (
         <EmptyState>
           <EmptyStateIcon>
-            <img alt="" data-outline="none" src={emptyRankingsUrl} />
+            <img
+              alt=""
+              data-outline="none"
+              decoding="async"
+              loading="lazy"
+              src={emptyRankingsUrl}
+            />
           </EmptyStateIcon>
           <EmptyStateCopy>
             <EmptyStateTitle>{t("competition.rankings.empty.title")}</EmptyStateTitle>
@@ -386,7 +404,7 @@ function NotComputed({ t }: { readonly t: Translator }) {
   return (
     <EmptyState>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={emptyRankingsUrl} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={emptyRankingsUrl} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{t("competition.rankings.notComputed.title")}</EmptyStateTitle>

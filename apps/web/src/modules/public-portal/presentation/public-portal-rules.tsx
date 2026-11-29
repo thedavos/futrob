@@ -13,7 +13,7 @@ import {
   Separator,
   typography,
 } from "@futrob/ui";
-import rulesUrl from "@/assets/illustration-rules.png";
+import rulesUrl from "@/assets/illustration-rules.webp";
 import { competitionFormatLabel } from "@/modules/competitions/presentation/competition-labels.ts";
 import { PlatformRules } from "@/modules/competitions/presentation/competition-rules-parts.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";

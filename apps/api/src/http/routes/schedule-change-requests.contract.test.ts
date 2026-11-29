@@ -1,4 +1,4 @@
-import { futrobOpenApiV1 } from "@futrob/api-contracts";
+import { futrobOpenApiV1 } from "@futrob/api-contracts/openapi";
 import { describe, expect, it } from "vite-plus/test";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
 import {

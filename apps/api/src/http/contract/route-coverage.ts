@@ -1,4 +1,4 @@
-import { futrobOpenApiV1 } from "@futrob/api-contracts";
+import { futrobOpenApiV1 } from "@futrob/api-contracts/openapi";
 import type { Hono } from "hono";
 import { z } from "zod";
 

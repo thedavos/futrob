@@ -1,13 +1,13 @@
 import type { CompetitionCoverDto, CompetitionCoverPresetDto } from "@futrob/api-contracts";
-import trophyAmistososUrl from "@/assets/trophy-amistosos.png";
-import trophyCupUrl from "@/assets/trophy-cup.png";
-import trophyGroupsUrl from "@/assets/trophy-groups.png";
-import trophyLeagueUrl from "@/assets/trophy-league.png";
-import trophyLightningUrl from "@/assets/trophy-lightning.png";
-import trophyPlayoffsUrl from "@/assets/trophy-playoffs.png";
-import trophyPreSeasonUrl from "@/assets/trophy-pre-season.png";
-import trophySupercupUrl from "@/assets/trophy-supercup.png";
-import trophyUrl from "@/assets/trophy.png";
+import trophyAmistososUrl from "@/assets/trophy-amistosos.webp";
+import trophyCupUrl from "@/assets/trophy-cup.webp";
+import trophyGroupsUrl from "@/assets/trophy-groups.webp";
+import trophyLeagueUrl from "@/assets/trophy-league.webp";
+import trophyLightningUrl from "@/assets/trophy-lightning.webp";
+import trophyPlayoffsUrl from "@/assets/trophy-playoffs.webp";
+import trophyPreSeasonUrl from "@/assets/trophy-pre-season.webp";
+import trophySupercupUrl from "@/assets/trophy-supercup.webp";
+import trophyUrl from "@/assets/trophy.webp";
 
 /** Preset id → bundled `trophy-*` illustration, in picker order. */
 export const COMPETITION_COVER_ASSETS = {

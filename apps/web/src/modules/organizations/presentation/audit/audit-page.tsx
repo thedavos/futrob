@@ -19,8 +19,8 @@ import {
   EmptyStateTitle,
   vis,
 } from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.png";
-import rulesUrl from "@/assets/illustration-rules.png";
+import accessUrl from "@/assets/illustration-permissions.webp";
+import rulesUrl from "@/assets/illustration-rules.webp";
 import { useOrganizationCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -194,7 +194,7 @@ export function AuditPageView({
         {state.kind === "denied" ? (
           <EmptyState>
             <EmptyStateIcon>
-              <img alt="" data-outline="none" src={accessUrl} />
+              <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
             </EmptyStateIcon>
             <EmptyStateCopy>
               <EmptyStateTitle>{t("audit.denied.title")}</EmptyStateTitle>
@@ -219,7 +219,7 @@ export function AuditPageView({
         {state.kind === "competitionDenied" ? (
           <EmptyState>
             <EmptyStateIcon>
-              <img alt="" data-outline="none" src={accessUrl} />
+              <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
             </EmptyStateIcon>
             <EmptyStateCopy>
               <EmptyStateTitle>{t("audit.competitionDenied.title")}</EmptyStateTitle>
@@ -257,7 +257,7 @@ export function AuditPageView({
             ) : (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={rulesUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={rulesUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>

@@ -30,7 +30,7 @@ import {
   useCopyToClipboard,
 } from "@futrob/ui";
 import { ShareNetworkIcon } from "@phosphor-icons/react";
-import trophyUrl from "@/assets/trophy.png";
+import trophyUrl from "@/assets/trophy.webp";
 import { CompetitionsClientError } from "@/modules/competitions/presentation/competitions-browser-client.ts";
 import { useExploreCompetitionQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import {
@@ -244,7 +244,7 @@ function DetailNotFound() {
   return (
     <EmptyState fill>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={trophyUrl} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={trophyUrl} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{t("player.competitions.detail.notFound.title")}</EmptyStateTitle>

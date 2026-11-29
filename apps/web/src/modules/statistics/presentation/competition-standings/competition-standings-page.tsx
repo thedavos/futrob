@@ -13,9 +13,9 @@ import {
   EmptyStateTitle,
   Skeleton,
 } from "@futrob/ui";
-import emptyStandingsUrl from "@/assets/illustration-empty-standings.png";
-import accessUrl from "@/assets/illustration-permissions.png";
-import notFoundUrl from "@/assets/illustration-sports-venue.png";
+import emptyStandingsUrl from "@/assets/illustration-empty-standings.webp";
+import accessUrl from "@/assets/illustration-permissions.webp";
+import notFoundUrl from "@/assets/illustration-sports-venue.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { teamNamesFrom, type TeamNames } from "./competition-standings-model.ts";
@@ -185,7 +185,7 @@ export function CompetitionStandingsPageView({
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={accessUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("standings.forbidden.title")}</EmptyStateTitle>
@@ -208,7 +208,13 @@ export function CompetitionStandingsPageView({
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={notFoundUrl} />
+                  <img
+                    alt=""
+                    data-outline="none"
+                    decoding="async"
+                    loading="lazy"
+                    src={notFoundUrl}
+                  />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("standings.notFound.title")}</EmptyStateTitle>
@@ -237,7 +243,13 @@ export function CompetitionStandingsPageView({
                 ) : null}
                 <EmptyState>
                   <EmptyStateIcon>
-                    <img alt="" data-outline="none" src={emptyStandingsUrl} />
+                    <img
+                      alt=""
+                      data-outline="none"
+                      decoding="async"
+                      loading="lazy"
+                      src={emptyStandingsUrl}
+                    />
                   </EmptyStateIcon>
                   <EmptyStateCopy>
                     <EmptyStateTitle>{t("standings.empty.title")}</EmptyStateTitle>

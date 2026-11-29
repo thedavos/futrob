@@ -14,7 +14,7 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { ImageIcon, UploadSimpleIcon } from "@phosphor-icons/react";
-import backgroundStripesUrl from "@/assets/background-stripes.png";
+import backgroundStripesUrl from "@/assets/background-stripes.webp";
 import {
   COMPETITION_COVER_ASSETS,
   COMPETITION_COVER_PICKER_ORDER,

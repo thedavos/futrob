@@ -24,7 +24,7 @@ import {
   Text,
   TextLink,
 } from "@futrob/ui";
-import squadUrl from "@/assets/illustration-squad.png";
+import squadUrl from "@/assets/illustration-squad.webp";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { PortalRef } from "./public-portal-model.ts";
