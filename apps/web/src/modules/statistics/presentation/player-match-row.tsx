@@ -30,6 +30,7 @@ import {
 } from "./player-match-view.ts";
 import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx";
 import { MatchAppearanceStrip } from "./player-match-appearance.tsx";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export function ProviderMatchRow({
   dateTimeFormat,
@@ -86,7 +87,7 @@ export function ProviderMatchRow({
     .join(" ");
 
   const { locale } = useI18n();
-  const timeLabel = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const timeLabel = getDateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,

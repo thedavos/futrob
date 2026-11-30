@@ -4,6 +4,7 @@ import { StatHint } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
 import { teamPerformanceHighlights, type TeamPerformanceNames } from "./team-performance-model.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
  * Team performance summary strip using the canonical profile stat composition
@@ -21,8 +22,8 @@ export function TeamPerformanceSummary({
   readonly t: Translator;
 }) {
   const highlights = teamPerformanceHighlights(ranking);
-  const integer = new Intl.NumberFormat(t.locale);
-  const decimal = new Intl.NumberFormat(t.locale, { maximumFractionDigits: 1 });
+  const integer = getNumberFormat(t.locale);
+  const decimal = getNumberFormat(t.locale, { maximumFractionDigits: 1 });
   const unavailable = t("teamPerformance.summary.unavailable");
 
   const leaderHint = (() => {

@@ -6,6 +6,7 @@ import type {
   RankingSnapshotDto,
 } from "@futrob/api-contracts";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /** Tab order of the player ranking kinds served by `statistics.getCompetitionRankings`. */
 export const RANKING_KINDS = [
@@ -155,11 +156,11 @@ export type RankingFormatters = {
 
 export function rankingFormatters(locale: string): RankingFormatters {
   return {
-    integer: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
-    rating: new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
-    rate: new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
-    percent: new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }),
-    updatedAt: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
+    integer: getNumberFormat(locale, { maximumFractionDigits: 0 }),
+    rating: getNumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
+    rate: getNumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
+    percent: getNumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }),
+    updatedAt: getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
   };
 }
 

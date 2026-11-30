@@ -25,6 +25,7 @@ import {
   OverviewEncounterRowsSkeleton,
   OverviewViewAllSkeleton,
 } from "./competition-overview-skeleton.tsx";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   list: {
@@ -209,7 +210,7 @@ function UpcomingRow({
   readonly timeZone: string;
 }) {
   const { t } = useI18n();
-  const kickoff = new Intl.DateTimeFormat(locale, {
+  const kickoff = getDateTimeFormat(locale, {
     timeZone,
     weekday: "short",
     day: "numeric",
@@ -259,7 +260,7 @@ function OfficialEncounterRow({
   readonly timeZone: string;
 }) {
   const { t } = useI18n();
-  const dateLabel = new Intl.DateTimeFormat(locale, {
+  const dateLabel = getDateTimeFormat(locale, {
     timeZone,
     day: "numeric",
     month: "short",

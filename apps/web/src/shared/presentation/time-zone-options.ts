@@ -1,3 +1,4 @@
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 export interface TimeZoneOption {
   readonly value: string;
   readonly label: string;
@@ -37,7 +38,7 @@ function timeZoneCity(timeZone: string): string {
 function utcOffsetLabel(timeZone: string, now: Date): string | null {
   try {
     const raw =
-      new Intl.DateTimeFormat("en-US", {
+      getDateTimeFormat("en-US", {
         timeZone,
         timeZoneName: "shortOffset",
         hour: "numeric",

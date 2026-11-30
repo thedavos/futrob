@@ -4,6 +4,7 @@ import type {
   CompetitionEntryStatusDto,
   TeamDto,
 } from "@futrob/api-contracts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type TeamParticipation = {
   readonly competitionId: string;
@@ -241,7 +242,7 @@ export function teamInitials(name: string): string {
 }
 
 export function formatTeamCreatedAt(value: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+  return getDateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(value),
   );
 }

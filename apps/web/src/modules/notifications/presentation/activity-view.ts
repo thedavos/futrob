@@ -11,6 +11,7 @@ import {
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { getRelativeTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /** Same tones as `QueueTaskItem`; the feed rows reuse them for icon colour. */
 export type ActivityTone = "default" | "urgent" | "waiting" | "resolved";
@@ -234,7 +235,7 @@ export function activityRowView(entry: ActivityEntryDto, now: Date): ActivityRow
 /** Compact relative time for rows: «hace 3 h», «ayer». */
 export function formatActivityTime(at: Date, locale: string, now: Date): string {
   const seconds = Math.round((at.getTime() - now.getTime()) / 1000);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
+  const format = getRelativeTimeFormat(locale, { numeric: "auto", style: "short" });
   if (Math.abs(seconds) < 60) return format.format(0, "minute");
   const minutes = Math.round(seconds / 60);
   if (Math.abs(minutes) < 60) return format.format(minutes, "minute");

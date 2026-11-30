@@ -24,6 +24,7 @@ import { PortalFormStrip } from "./public-portal-shared.tsx";
 import { PortalStandingsSummaryStrip } from "./public-portal-standings-summary.tsx";
 import { standingsStyles } from "./public-portal-standings.styles.ts";
 import { PortalEmpty } from "./public-portal-states.tsx";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Standings = GetPublicStandingsResponse["standings"];
 
@@ -55,10 +56,10 @@ export function PortalStandingsView({ standings }: { readonly standings: Standin
     );
   }
 
-  const integer = new Intl.NumberFormat(locale);
-  const signed = new Intl.NumberFormat(locale, { signDisplay: "exceptZero" });
+  const integer = getNumberFormat(locale);
+  const signed = getNumberFormat(locale, { signDisplay: "exceptZero" });
   const updated = standings.updatedAt
-    ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
+    ? getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
         new Date(standings.updatedAt),
       )
     : null;

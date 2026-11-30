@@ -42,6 +42,7 @@ import {
   type RankingNamesState,
 } from "./competition-rankings-view.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const ALL_TEAMS = "all";
 
@@ -254,7 +255,7 @@ function RankingFilters({
     { value: ALL_TEAMS, label: t("competition.rankings.allTeams") },
     ...teams.map((team) => ({ value: team.id, label: team.name })),
   ];
-  const integer = new Intl.NumberFormat(t.locale);
+  const integer = getNumberFormat(t.locale);
   return (
     <div
       aria-label={t("competition.rankings.filters.label")}

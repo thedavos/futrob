@@ -8,6 +8,7 @@ import {
   type FixtureCalendarScope,
 } from "./fixture-calendar-parts.tsx";
 import { roundStyles } from "./fixture-calendar-rounds.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
  * Rounds side by side in bounded flat columns, one board per stage. Wide screens scroll
@@ -126,7 +127,7 @@ function dateRange(first: string, last: string | null, locale: string): string {
   if (!last || last === first) {
     return formatDateKey(first, locale, { day: "numeric", month: "short" });
   }
-  const format = new Intl.DateTimeFormat(locale, {
+  const format = getDateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     timeZone: "UTC",

@@ -1,5 +1,6 @@
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export const LEGAL_DOCUMENT_ID = {
   terms: "terms",
@@ -36,7 +37,7 @@ export function legalNavItems(t: Translator): readonly LegalNavItem[] {
 
 export function formatLegalUpdatedOn(locale: Locale, isoDate: string = LEGAL_UPDATED_ON): string {
   const tag = locale === "en" ? "en-US" : "es-ES";
-  return new Intl.DateTimeFormat(tag, {
+  return getDateTimeFormat(tag, {
     dateStyle: "long",
     timeZone: "UTC",
   }).format(new Date(`${isoDate}T12:00:00.000Z`));

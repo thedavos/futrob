@@ -30,6 +30,7 @@ import type { CompetitionTeamStatsState, TeamNamesState } from "./competition-te
 import { StatsReady, type TableControls } from "./competition-team-stats-ready.tsx";
 import type { TeamStatsFormats } from "./competition-team-stats-table.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   ready: {
@@ -131,10 +132,10 @@ export function CompetitionTeamStatsPageView({
   const { locale, t } = useI18n();
   const intlLocale = locale === "en" ? "en-GB" : "es-ES";
   const formats: TeamStatsFormats = {
-    count: new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 0 }),
-    rate: new Intl.NumberFormat(intlLocale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
+    count: getNumberFormat(intlLocale, { maximumFractionDigits: 0 }),
+    rate: getNumberFormat(intlLocale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
   };
-  const dateFormat = new Intl.DateTimeFormat(intlLocale, {
+  const dateFormat = getDateTimeFormat(intlLocale, {
     day: "numeric",
     month: "short",
     year: "numeric",

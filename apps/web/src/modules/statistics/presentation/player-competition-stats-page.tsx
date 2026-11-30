@@ -24,6 +24,7 @@ import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
 import { useMyStatisticsQuery } from "./statistics-queries.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   stack: {
@@ -107,8 +108,8 @@ export function PlayerCompetitionStatsPageView({
 }) {
   const { locale, t } = useI18n();
   const intlLocale = locale === "en" ? "en-GB" : "es-ES";
-  const count = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 0 });
-  const rate = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 2 });
+  const count = getNumberFormat(intlLocale, { maximumFractionDigits: 0 });
+  const rate = getNumberFormat(intlLocale, { maximumFractionDigits: 2 });
 
   return (
     <PageScaffold page="competitionPlayer.stats">

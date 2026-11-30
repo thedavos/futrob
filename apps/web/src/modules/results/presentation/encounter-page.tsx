@@ -41,6 +41,7 @@ import { styles } from "./encounter-page.styles.ts";
 import { type Formats } from "./encounter-parts.tsx";
 import { EMPTY_TEAM_DRAFT, teamDraftReducer } from "./team-selection-draft.ts";
 import type { TeamSelectionState } from "./team-selection-section.tsx";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type EncounterState =
   | { readonly kind: "loading" }
@@ -174,7 +175,7 @@ function EncounterReady({
   const [selectedTab, setSelectedTab] = useState<EncounterTab | null>(null);
   const { assignments } = draft.input;
   const formats: Formats = {
-    kickoff: new Intl.DateTimeFormat(locale, {
+    kickoff: getDateTimeFormat(locale, {
       timeZone: view.competition.timeZone,
       weekday: "short",
       day: "numeric",
@@ -182,7 +183,7 @@ function EncounterReady({
       hour: "2-digit",
       minute: "2-digit",
     }),
-    clock: new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }),
+    clock: getDateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }),
   };
 
   const candidateList =

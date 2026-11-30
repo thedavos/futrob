@@ -38,6 +38,7 @@ import {
 import { hasBracket } from "./public-portal-model.ts";
 import { PortalEmpty } from "./public-portal-states.tsx";
 import { bracketStyles } from "./public-portal-bracket.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Bracket = NonNullable<GetPublicBracketResponse["bracket"]>;
 type ViewMode = "canvas" | "list";
@@ -87,7 +88,7 @@ export function PortalBracketView({
   const highlighted = allNodes.filter((node) =>
     publicBracketMatchesTeam(node.encounter, activeTeam),
   ).length;
-  const dayFormat = new Intl.DateTimeFormat(locale, {
+  const dayFormat = getDateTimeFormat(locale, {
     timeZone: bracket.timeZone,
     day: "numeric",
     month: "short",

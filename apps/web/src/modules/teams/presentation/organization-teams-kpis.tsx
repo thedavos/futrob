@@ -7,6 +7,7 @@ import {
   HomeKpiSkeletonGroup,
   HomeKpiStat,
 } from "@/shared/presentation/stats/home-kpi.tsx";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type OrganizationTeamsMetric = number | "loading" | "unavailable";
 
@@ -30,7 +31,7 @@ export function OrganizationTeamsKpis({
   readonly pending: OrganizationTeamsMetric;
 }) {
   const { locale, t } = useI18n();
-  const numberFormat = new Intl.NumberFormat(locale);
+  const numberFormat = getNumberFormat(locale);
   const allLoading = total === "loading" && active === "loading" && pending === "loading";
 
   if (allLoading) {

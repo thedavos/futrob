@@ -7,6 +7,7 @@ import type { ProviderMatchDetailModel } from "./provider-match-detail-model.ts"
 import { TeamComparisonSection } from "./provider-match-detail-summary-comparison.tsx";
 import { MatchHighlightsSection } from "./provider-match-detail-summary-highlights.tsx";
 import { YourPerformanceSection } from "./provider-match-detail-summary-performance.tsx";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   stack: {
@@ -36,7 +37,7 @@ export function MatchDetailSummary({
   readonly numberFormat: Intl.NumberFormat;
   readonly t: Translator;
 }) {
-  const percentFormat = new Intl.NumberFormat(numberFormat.resolvedOptions().locale, {
+  const percentFormat = getNumberFormat(numberFormat.resolvedOptions().locale, {
     style: "percent",
     maximumFractionDigits: 0,
   });

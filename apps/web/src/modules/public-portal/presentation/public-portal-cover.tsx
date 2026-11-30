@@ -39,6 +39,7 @@ import { CoverFeaturedMatchCard, CoverPodiumBlock } from "./public-portal-cover-
 import { PortalEncounterList } from "./public-portal-shared.tsx";
 import { PortalEmpty, PortalError } from "./public-portal-states.tsx";
 import { coverStyles } from "./public-portal-cover.styles.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const COVER_LIMIT = 3;
 const MINI_STANDINGS_LIMIT = 5;
@@ -83,7 +84,7 @@ function CoverStandingsCard({
 }) {
   const { locale, t } = useI18n();
   const headingId = useId();
-  const signed = new Intl.NumberFormat(locale, { signDisplay: "exceptZero" });
+  const signed = getNumberFormat(locale, { signDisplay: "exceptZero" });
   const crest = applyStyles(coverStyles.crestMd);
   const cut = publicStandingsCut(standings);
   const visible = standings.rows.slice(0, MINI_STANDINGS_LIMIT);
@@ -171,7 +172,7 @@ function CoverLeadersCard({
 }) {
   const { locale, t } = useI18n();
   const headingId = useId();
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const number = getNumberFormat(locale, { maximumFractionDigits: 2 });
 
   return (
     <Card className={coverStyles.sectionCard}>

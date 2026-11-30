@@ -30,6 +30,7 @@ import {
   sectionStatus,
 } from "./player-matches-list.tsx";
 import type { SectionStatus } from "./player-matches-list.tsx";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   main: {
@@ -149,16 +150,16 @@ function PlayerMatchesPageLoaded({
   const [uncontrolledSort, setUncontrolledSort] = useState<MatchSortOrder>(sortOrderProp);
   const activeView = onViewChange === undefined ? uncontrolledView : view;
   const sortOrder = onSortChange === undefined ? uncontrolledSort : sortOrderProp;
-  const numberFormat = new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     maximumFractionDigits: 2,
   });
-  const dateTimeFormat = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const dateTimeFormat = getDateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
     dateStyle: "medium",
     timeStyle: "short",
     hour12: false,
     hourCycle: "h23",
   });
-  const dayDateFormat = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const dayDateFormat = getDateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
     day: "numeric",
     month: "long",
     year: "numeric",

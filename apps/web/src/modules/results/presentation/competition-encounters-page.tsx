@@ -38,6 +38,7 @@ import { styles } from "./competition-encounters-page.styles.ts";
 import { RoundGroupSection } from "./competition-encounters-rows.tsx";
 import type { EncounterDetailSearch, EncounterListOrigin } from "./encounter-list-return.ts";
 import { isRefusal, useCompetitionEncountersQuery } from "./encounter-queries.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type CompetitionEncountersState =
   | { readonly kind: "loading" }
@@ -312,18 +313,18 @@ function EncounterList({
   const withStage = roundsSpanStages(rounds);
   const returnSearch: EncounterDetailSearch = { ...searchFromFilters(filters), from: origin };
 
-  const timeFormat = new Intl.DateTimeFormat(locale, {
+  const timeFormat = getDateTimeFormat(locale, {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
   });
-  const shortDateFormat = new Intl.DateTimeFormat(locale, {
+  const shortDateFormat = getDateTimeFormat(locale, {
     timeZone,
     weekday: "short",
     day: "numeric",
     month: "short",
   });
-  const shortDateTimeFormat = new Intl.DateTimeFormat(locale, {
+  const shortDateTimeFormat = getDateTimeFormat(locale, {
     timeZone,
     weekday: "short",
     day: "numeric",
@@ -331,7 +332,7 @@ function EncounterList({
     hour: "2-digit",
     minute: "2-digit",
   });
-  const rangeDateFormat = new Intl.DateTimeFormat(locale, {
+  const rangeDateFormat = getDateTimeFormat(locale, {
     timeZone,
     day: "numeric",
     month: "short",

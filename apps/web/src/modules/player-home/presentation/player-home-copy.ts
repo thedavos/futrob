@@ -9,6 +9,7 @@ import {
   type CompetitionBadgeTone,
   type CompetitionMark,
 } from "@/modules/competitions/presentation/competition-labels.ts";
+import { getDateTimeFormat, getRelativeTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export {
   competitionFormatLabel,
@@ -44,7 +45,7 @@ export function competitionListBadgeVariant(
 }
 
 export function formatEncounterWhen(iso: string, timeZone: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return getDateTimeFormat(locale, {
     timeZone,
     weekday: "short",
     day: "numeric",
@@ -62,7 +63,7 @@ export function lastMatchWhen(
 ): string {
   const date = new Date(occurredAt);
   const kind = calendarDayKind(date, now);
-  const time = new Intl.DateTimeFormat(locale, {
+  const time = getDateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
@@ -72,7 +73,7 @@ export function lastMatchWhen(
     case "yesterday":
       return `${t("player.matches.day.yesterday")}, ${time}`;
     case "other":
-      return `${new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date)}, ${time}`;
+      return `${getDateTimeFormat(locale, { day: "numeric", month: "short" }).format(date)}, ${time}`;
     default: {
       const _exhaustive: never = kind;
       return _exhaustive;
@@ -82,7 +83,7 @@ export function lastMatchWhen(
 
 export function formatUpdatedAgo(updatedAt: Date, locale: string, now = new Date()): string {
   const seconds = Math.round((updatedAt.getTime() - now.getTime()) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const rtf = getRelativeTimeFormat(locale, { numeric: "auto" });
   const abs = Math.abs(seconds);
   if (abs < 60) return rtf.format(seconds, "second");
   const minutes = Math.round(seconds / 60);

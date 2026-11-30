@@ -1,5 +1,6 @@
 import { organizationPlanKeySchema, type OrganizationPlanKey } from "@futrob/api-contracts";
 import type { ParameterlessMessageKey as MessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export const PLAN_FORMAT_LABEL: ReadonlyMap<string, MessageKey> = new Map(
   Object.entries({
@@ -41,7 +42,7 @@ export function planUpsellKey(code: string): MessageKey {
 }
 
 export function formatPlanDate(value: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+  return getDateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(value),
   );
 }

@@ -17,6 +17,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { creationBlocks, ScheduleChangeCreateForm } from "./schedule-change-create-form.tsx";
 import { ScheduleChangeRequestItem } from "./schedule-change-request-item.tsx";
 import { styles } from "./schedule-changes.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type ResolveScheduleChange = (
   requestId: string,
@@ -74,7 +75,7 @@ export function ScheduleChangesSection({
   const createTrigger = useRef<HTMLButtonElement>(null);
   const createHeading = useRef<HTMLHeadingElement>(null);
   const sectionTitle = useRef<HTMLHeadingElement>(null);
-  const format = new Intl.DateTimeFormat(locale, {
+  const format = getDateTimeFormat(locale, {
     timeZone: view.competition.timeZone,
     dateStyle: "medium",
     timeStyle: "short",

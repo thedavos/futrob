@@ -36,6 +36,7 @@ import {
   auditObjectMeta,
 } from "./audit-labels.ts";
 import { styles } from "./audit.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 function CopyableCode({ label, value }: { readonly label: string; readonly value: string }) {
   const { t } = useI18n();
@@ -78,11 +79,11 @@ export function AuditDetailSheet({
   readonly onFilterByActor?: (actorId: string) => void;
 }) {
   const { t, locale } = useI18n();
-  const localFormatter = new Intl.DateTimeFormat(locale, {
+  const localFormatter = getDateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "medium",
   });
-  const utcFormatter = new Intl.DateTimeFormat(locale, {
+  const utcFormatter = getDateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "medium",
     timeZone: "UTC",

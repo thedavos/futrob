@@ -48,6 +48,7 @@ import {
   type BracketResults,
 } from "./bracket-results.ts";
 import { styles } from "./bracket-page.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const ALL_TEAMS = "all";
 
@@ -84,7 +85,7 @@ export function BracketContent({
   // A Team from an old link that the draw no longer places highlights nothing; ignore it.
   const activeTeam = options.find((option) => option.teamId === teamId) ?? null;
   const formatters: Formatters = {
-    kickoff: new Intl.DateTimeFormat(locale, {
+    kickoff: getDateTimeFormat(locale, {
       timeZone: bracket.timeZone,
       weekday: "short",
       day: "numeric",
@@ -92,7 +93,7 @@ export function BracketContent({
       hour: "2-digit",
       minute: "2-digit",
     }),
-    day: new Intl.DateTimeFormat(locale, {
+    day: getDateTimeFormat(locale, {
       timeZone: bracket.timeZone,
       day: "numeric",
       month: "short",

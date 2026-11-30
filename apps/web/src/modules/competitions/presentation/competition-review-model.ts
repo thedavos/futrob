@@ -4,6 +4,7 @@ import type {
   CompetitionMatchRulesDto,
 } from "@futrob/api-contracts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export function teamCountLabel(t: Translator, count: number): string {
   return t("competitions.setup.review.teamCount", { count });
@@ -150,7 +151,7 @@ function matchRulesArePublishable(rules: CompetitionMatchRulesDto): boolean {
 function formatDay(locale: string, iso: string): string {
   const date = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale, {
+  return getDateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",

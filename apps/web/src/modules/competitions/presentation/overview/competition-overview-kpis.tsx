@@ -3,6 +3,7 @@
 import { CalendarBlankIcon, ClockIcon, SealCheckIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { HomeKpiGroup, HomeKpiStat } from "@/shared/presentation/stats/home-kpi.tsx";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /** A KPI value: a real count (zero included), still loading, or unavailable after a failed read. */
 export type OverviewMetric = number | "loading" | "unavailable";
@@ -37,7 +38,7 @@ export function CompetitionOverviewKpis({
   readonly upcoming: OverviewMetric;
 }) {
   const { locale, t } = useI18n();
-  const numberFormat = new Intl.NumberFormat(locale);
+  const numberFormat = getNumberFormat(locale);
   const metrics = [
     {
       id: "teams",

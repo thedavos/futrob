@@ -3,6 +3,7 @@ import type {
   OrganizationMemberDto,
   OrgMembershipRoleDto,
 } from "@futrob/api-contracts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 export type MemberCompetitionAccess = MemberCompetitionAccessDto;
 
 export type OrganizationMemberView = {
@@ -65,7 +66,7 @@ export function filterOrganizationMembers(
 }
 
 export function formatMemberDate(value: string, locale: string, withTime = false): string {
-  return new Intl.DateTimeFormat(locale, {
+  return getDateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: withTime ? "short" : undefined,
     timeZone: "UTC",

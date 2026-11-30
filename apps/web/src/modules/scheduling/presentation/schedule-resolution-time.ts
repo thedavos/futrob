@@ -1,5 +1,6 @@
 import type { CreateScheduleChangeRequestBody } from "@futrob/api-contracts";
 import { interpretCompetitionWallTime } from "@futrob/scheduling";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type CompetitionWallTime = CreateScheduleChangeRequestBody["proposedWallTime"];
 
@@ -26,7 +27,7 @@ export function resolutionInstant(value: string, timeZone: string): string | nul
 }
 
 export function resolutionLocalTime(instant: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+  const parts = getDateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",

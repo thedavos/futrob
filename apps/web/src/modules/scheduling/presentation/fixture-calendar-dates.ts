@@ -1,3 +1,4 @@
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 /**
  * Calendar dates for the fixture, always read in the competition's time zone.
  *
@@ -12,7 +13,7 @@ const partsFormatters = new Map<string, Intl.DateTimeFormat>();
 function partsFormatter(timeZone: string): Intl.DateTimeFormat {
   const cached = partsFormatters.get(timeZone);
   if (cached) return cached;
-  const formatter = new Intl.DateTimeFormat("en-US", {
+  const formatter = getDateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -76,7 +77,7 @@ export function monthWeeks(month: MonthKey): readonly (readonly (DateKey | null)
 
 /** Monday-first weekday names, for the month grid header. */
 export function weekdayNames(locale: string, width: "short" | "narrow"): readonly string[] {
-  const format = new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" });
+  const format = getDateTimeFormat(locale, { weekday: width, timeZone: "UTC" });
   // 2024-01-01 was a Monday.
   return Array.from({ length: 7 }, (_, offset) =>
     format.format(dateKeyInstant(`2024-01-${String(offset + 1).padStart(2, "0")}`)),
@@ -88,13 +89,11 @@ export function formatDateKey(
   locale: string,
   options: Omit<Intl.DateTimeFormatOptions, "timeZone">,
 ): string {
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(
-    dateKeyInstant(date),
-  );
+  return getDateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(dateKeyInstant(date));
 }
 
 export function formatMonthKey(month: MonthKey, locale: string): string {
-  const label = new Intl.DateTimeFormat(locale, {
+  const label = getDateTimeFormat(locale, {
     month: "long",
     year: "numeric",
     timeZone: "UTC",

@@ -39,6 +39,7 @@ import { MatchFacts } from "./provider-match-detail-facts.tsx";
 import { listedMatchFromDetail, providerMatchDetailModel } from "./provider-match-detail-model.ts";
 import { MatchRosters } from "./provider-match-detail-rosters.tsx";
 import { MatchDetailSummary } from "./provider-match-detail-summary.tsx";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type ProviderMatchDetailViewState =
   | {
@@ -61,13 +62,13 @@ export function ProviderMatchDetailView({
   readonly view: PlayerMatchesView;
 }) {
   const { locale, t } = useI18n();
-  const dateTimeFormat = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const dateTimeFormat = getDateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
     dateStyle: "medium",
     timeStyle: "short",
     hour12: false,
     hourCycle: "h23",
   });
-  const numberFormat = new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     maximumFractionDigits: 2,
   });
   const listed = listedItemFromState(state);

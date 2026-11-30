@@ -11,6 +11,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx";
 import { kickoffLabel, scoreLabel, scoreSummary } from "./public-portal-model.ts";
 import { coverStyles } from "./public-portal-cover.styles.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export function CoverPodiumBlock({ rows }: { readonly rows: readonly PublicStandingRowDto[] }) {
   const { locale, t } = useI18n();
@@ -18,8 +19,8 @@ export function CoverPodiumBlock({ rows }: { readonly rows: readonly PublicStand
   if (!leader) return null;
   const chasers = rows.slice(1, 3);
   const crest = applyStyles(coverStyles.crestMd);
-  const signed = new Intl.NumberFormat(locale, { signDisplay: "exceptZero" });
-  const integer = new Intl.NumberFormat(locale);
+  const signed = getNumberFormat(locale, { signDisplay: "exceptZero" });
+  const integer = getNumberFormat(locale);
   const pointsLabel = t("portal.cover.podium.points");
 
   return (
