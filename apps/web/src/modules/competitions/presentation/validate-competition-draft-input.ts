@@ -3,6 +3,7 @@ import type {
   CompetitionRegionDto,
   GamePlatformDto,
 } from "@futrob/api-contracts";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 
 export type CompetitionDraftField =
   | "name"
@@ -14,7 +15,8 @@ export type CompetitionDraftField =
 
 export type CompetitionDraftFieldError = {
   readonly field: CompetitionDraftField;
-  readonly message: string;
+  /** Rendered with the active locale where the error shows. */
+  readonly messageKey: ParameterlessMessageKey;
 };
 
 export type CompetitionDraftFieldsValue = {
@@ -47,30 +49,30 @@ export function validateCompetitionDraftFields(
   if (!name || name.length > 120) {
     return {
       field: "name",
-      message: name
-        ? "El nombre debe tener como máximo 120 caracteres."
-        : "Escribe el nombre de la competición.",
+      messageKey: name
+        ? "competitions.form.error.nameTooLong"
+        : "competitions.form.error.nameRequired",
     };
   }
   if (!gameEdition || gameEdition.length > 40) {
     return {
       field: "edition",
-      message: gameEdition
-        ? "La edición debe tener como máximo 40 caracteres."
-        : "Selecciona o escribe la edición del juego.",
+      messageKey: gameEdition
+        ? "competitions.form.error.editionTooLong"
+        : "competitions.form.error.editionRequired",
     };
   }
   if (!value.platform) {
-    return { field: "platform", message: "Selecciona la plataforma de la competición." };
+    return { field: "platform", messageKey: "competitions.form.error.platformRequired" };
   }
   if (!value.region) {
-    return { field: "region", message: "Selecciona la región de la competición." };
+    return { field: "region", messageKey: "competitions.form.error.regionRequired" };
   }
   if (!isIanaTimeZone(timeZone)) {
-    return { field: "time-zone", message: "Selecciona una zona horaria válida." };
+    return { field: "time-zone", messageKey: "competitions.form.error.timeZoneRequired" };
   }
   if (!value.format) {
-    return { field: "format", message: "Selecciona el formato inicial de la competición." };
+    return { field: "format", messageKey: "competitions.form.error.formatRequired" };
   }
   return null;
 }

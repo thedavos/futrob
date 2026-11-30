@@ -1,61 +1,75 @@
 import type { CompetitionFormatDto } from "@futrob/api-contracts";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 
 export type Legs = "single" | "double";
 
-export const estimateParticipantsNotice =
-  "Esta estimación cambia cuando confirmes los participantes.";
-
-export function matchesPerEncounterLabel(matches: 1 | 2): string {
-  return matches === 1 ? "1 partido" : "2 partidos";
+export function matchesPerEncounterLabel(t: Translator, matches: 1 | 2): string {
+  return t("competitions.setup.format.matches", { count: matches });
 }
 
 export function matchesPerEncounterSummary(
+  t: Translator,
   format: CompetitionFormatDto,
   regular: 1 | 2 | null,
   knockout: 1 | 2 | null,
 ): string {
   if (format === "league" || format === "swiss") {
-    return regular === null ? "—" : matchesPerEncounterLabel(regular);
+    return regular === null ? "—" : matchesPerEncounterLabel(t, regular);
   }
-  if (format === "knockout") return knockout === null ? "—" : matchesPerEncounterLabel(knockout);
+  if (format === "knockout") {
+    return knockout === null ? "—" : matchesPerEncounterLabel(t, knockout);
+  }
   if (regular === null || knockout === null) return "—";
-  if (regular === knockout) return matchesPerEncounterLabel(regular);
-  const opening = format === "groups-knockout" ? "Grupos" : "Liga";
-  const closing = format === "league-playoffs" ? "Playoffs" : "Eliminación";
-  return `${opening} ${matchesPerEncounterLabel(regular)} · ${closing} ${matchesPerEncounterLabel(
-    knockout,
-  )}`;
+  if (regular === knockout) return matchesPerEncounterLabel(t, regular);
+  return t("competitions.setup.format.matchesSplit", {
+    opening: t(
+      format === "groups-knockout"
+        ? "competitionRules.stage.groups"
+        : "competitionRules.stage.league",
+    ),
+    regular: matchesPerEncounterLabel(t, regular),
+    closing: t(
+      format === "league-playoffs"
+        ? "competitionRules.stage.playoffs"
+        : "competitionRules.stage.knockout",
+    ),
+    knockout: matchesPerEncounterLabel(t, knockout),
+  });
 }
 
-export function encounterResolutionCaption(matches: 1 | 2): string {
-  return matches === 1
-    ? "Cada enfrentamiento se resuelve en un partido."
-    : "Cada enfrentamiento se resuelve en 2 partidos.";
-}
-
-export function roundRobinNotice(legs: Legs, matches: 1 | 2): string {
-  if (legs === "single" && matches === 1) {
-    return "Cada equipo se enfrenta una vez a cada rival, en un partido.";
-  }
-  if (legs === "single") {
-    return "Cada equipo se enfrenta una vez a cada rival. Ese enfrentamiento se juega en 2 partidos.";
-  }
-  if (matches === 1) {
-    return "Cada equipo se enfrenta dos veces a cada rival, de local y de visitante. Cada enfrentamiento es un partido.";
-  }
-  return "Cada equipo se enfrenta dos veces a cada rival, de local y de visitante. Cada enfrentamiento se juega en 2 partidos.";
-}
-
-export function swissNotice(matches: 1 | 2): string {
-  const encounter =
+export function encounterResolutionCaption(t: Translator, matches: 1 | 2): string {
+  return t(
     matches === 1
-      ? "Cada enfrentamiento es un partido."
-      : "Cada enfrentamiento se juega en 2 partidos.";
-  return `Las rondas se emparejan por resultados: nadie repite rival y, con número impar, un equipo descansa. ${encounter}`;
+      ? "competitions.setup.format.resolution.one"
+      : "competitions.setup.format.resolution.two",
+  );
 }
 
-export function seriesNotice(matches: 1 | 2): string {
-  return matches === 1
-    ? "Cada serie se decide en un partido."
-    : "Cada serie se decide en 2 partidos.";
+export function roundRobinNotice(t: Translator, legs: Legs, matches: 1 | 2): string {
+  if (legs === "single") {
+    return t(
+      matches === 1
+        ? "competitions.setup.format.roundRobin.singleOne"
+        : "competitions.setup.format.roundRobin.singleTwo",
+    );
+  }
+  return t(
+    matches === 1
+      ? "competitions.setup.format.roundRobin.doubleOne"
+      : "competitions.setup.format.roundRobin.doubleTwo",
+  );
+}
+
+export function swissNotice(t: Translator, matches: 1 | 2): string {
+  return t(
+    matches === 1
+      ? "competitions.setup.format.swissNotice.one"
+      : "competitions.setup.format.swissNotice.two",
+  );
+}
+
+export function seriesNotice(t: Translator, matches: 1 | 2): string {
+  return t(
+    matches === 1 ? "competitions.setup.format.series.one" : "competitions.setup.format.series.two",
+  );
 }

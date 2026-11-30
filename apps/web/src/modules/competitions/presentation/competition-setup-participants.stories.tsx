@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from "storybook/test";
 import type { CompetitionEntryDto, SentEntryInvitationDto, TeamDto } from "@futrob/api-contracts";
 import { ParticipantsStep } from "./competition-setup-participants.tsx";
 import { SentEntryInvitations } from "./entry-invitations/sent-entry-invitations.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const NOW = new Date("2026-10-13T12:00:00.000Z");
 
@@ -101,6 +102,13 @@ function ParticipantsStory({ scenario, invite, onOpenInvite, onRevoke }: StoryAr
 }
 
 const meta = {
+  decorators: [
+    (Story) => (
+      <I18nProvider initialLocale="es">
+        <Story />
+      </I18nProvider>
+    ),
+  ],
   title: "Product/Organizer/Competition setup/Participants",
   component: ParticipantsStory,
   parameters: { layout: "padded" },

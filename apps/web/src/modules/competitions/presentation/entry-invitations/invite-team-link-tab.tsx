@@ -33,7 +33,12 @@ import {
   WhatsappLogoIcon,
 } from "@phosphor-icons/react";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
-import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import {
+  entryInvitationErrorMessage,
+  entryInvitationErrorText,
+  type EntryInvitationErrorCopy,
+} from "./entry-invitation-copy.ts";
 
 /** The competition link as the dialog shows it; `url` is the full browser URL. */
 export type InvitationLinkState =
@@ -135,11 +140,12 @@ export function InviteTeamLinkTab({
   readonly onRetry: () => void;
   readonly onRegenerate: () => Promise<void>;
 }) {
+  const { t } = useI18n();
   const ids = { url: useId(), urlHint: useId() };
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const [confirming, setConfirming] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
-  const [regenerateError, setRegenerateError] = useState<string | null>(null);
+  const [regenerateError, setRegenerateError] = useState<EntryInvitationErrorCopy | null>(null);
   const [regenerated, setRegenerated] = useState(false);
   const url = link.kind === "ready" ? link.url : "";
 
@@ -151,12 +157,11 @@ export function InviteTeamLinkTab({
       setConfirming(false);
       setRegenerated(true);
     } catch (caught) {
-      setRegenerateError(
-        entryInvitationErrorMessage(
-          caught instanceof CompetitionsClientError ? caught : null,
-          "No se pudo regenerar el enlace.",
-        ),
-      );
+      setRegenerateError({
+        kind: "request",
+        error: caught instanceof CompetitionsClientError ? caught : null,
+        fallback: "competitions.entryInvitation.link.regenerateFailed",
+      });
     } finally {
       setRegenerating(false);
     }
@@ -165,44 +170,56 @@ export function InviteTeamLinkTab({
   return (
     <div {...applyStyles(styles.body)}>
       {link.kind === "loading" ? (
-        <EmptyState aria-busy="true" aria-label="Cargando enlace" role="status">
+        <EmptyState
+          aria-busy="true"
+          aria-label={t("competitions.entryInvitation.link.loading")}
+          role="status"
+        >
           <EmptyStateIcon>
             <CircleNotchIcon aria-hidden="true" {...applyStyles(styles.spinner)} />
           </EmptyStateIcon>
           <EmptyStateCopy>
-            <EmptyStateTitle>Preparando el enlace</EmptyStateTitle>
+            <EmptyStateTitle>{t("competitions.entryInvitation.link.preparing")}</EmptyStateTitle>
             <EmptyStateDescription>
-              Estamos cargando el enlace de invitación de esta competición.
+              {t("competitions.entryInvitation.link.preparingDescription")}
             </EmptyStateDescription>
           </EmptyStateCopy>
         </EmptyState>
       ) : (
         <>
           <div {...applyStyles(styles.intro)}>
-            <h3 {...applyStyles(typography.host, typography.title)}>Comparte la invitación</h3>
+            <h3 {...applyStyles(typography.host, typography.title)}>
+              {t("competitions.entryInvitation.link.title")}
+            </h3>
             <p {...applyStyles(typography.caption, styles.muted)}>
-              Envía este enlace por WhatsApp, Discord o donde prefieras.
+              {t("competitions.entryInvitation.link.description")}
             </p>
           </div>
           {link.kind === "error" ? (
             <Alert variant="destructive">
               <WarningCircleIcon aria-hidden="true" />
               <AlertDescription>
-                {entryInvitationErrorMessage(link.error, "No pudimos cargar el enlace.")}{" "}
+                {entryInvitationErrorMessage(
+                  t,
+                  link.error,
+                  t("competitions.entryInvitation.link.loadFailed"),
+                )}{" "}
                 <Button onClick={onRetry} type="button" variant="link">
-                  Reintentar
+                  {t("common.retry")}
                 </Button>
               </AlertDescription>
             </Alert>
           ) : (
             <>
               <Field>
-                <FieldLabel htmlFor={ids.url}>Enlace de invitación</FieldLabel>
+                <FieldLabel htmlFor={ids.url}>
+                  {t("competitions.entryInvitation.link.label")}
+                </FieldLabel>
                 <InputWithIcon
                   aria-describedby={ids.urlHint}
                   endAction={
                     <Button
-                      aria-label="Copiar enlace al portapapeles"
+                      aria-label={t("competitions.entryInvitation.link.copyLabel")}
                       onClick={() => void copyToClipboard(url)}
                       size="icon"
                       type="button"
@@ -221,14 +238,18 @@ export function InviteTeamLinkTab({
                   value={url}
                 />
                 <FieldDescription id={ids.urlHint}>
-                  Cada equipo deberá iniciar sesión y aceptar en Futrob.
+                  {t("competitions.entryInvitation.link.hint")}
                 </FieldDescription>
               </Field>
               <div {...applyStyles(styles.share)}>
                 <div {...applyStyles(styles.shareActions)}>
                   <Button onClick={() => void copyToClipboard(url)} type="button">
                     {isCopied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-                    {isCopied ? "Copiado" : "Copiar enlace"}
+                    {t(
+                      isCopied
+                        ? "competitions.entryInvitation.link.copied"
+                        : "competitions.entryInvitation.link.copy",
+                    )}
                   </Button>
                   <Button
                     nativeButton={false}
@@ -238,24 +259,21 @@ export function InviteTeamLinkTab({
                     variant="outline"
                   >
                     <WhatsappLogoIcon aria-hidden="true" />
-                    Compartir por WhatsApp
+                    {t("competitions.entryInvitation.link.whatsApp")}
                   </Button>
                 </div>
                 <span aria-live="polite" {...applyStyles(vis.srOnly)}>
-                  {isCopied ? "Enlace copiado al portapapeles" : ""}
+                  {isCopied ? t("competitions.entryInvitation.link.copiedStatus") : ""}
                 </span>
                 <p {...applyStyles(typography.caption, styles.muted)}>
-                  Para Discord, copia el enlace y pégalo en tu servidor.
+                  {t("competitions.entryInvitation.link.discord")}
                 </p>
               </div>
             </>
           )}
           <Alert>
             <InfoIcon aria-hidden="true" />
-            <AlertDescription>
-              Quien acepte el enlace inscribe su equipo y será su capitán. Compartirlo no inscribe a
-              nadie hasta que acepten.
-            </AlertDescription>
+            <AlertDescription>{t("competitions.entryInvitation.link.notice")}</AlertDescription>
           </Alert>
         </>
       )}
@@ -263,7 +281,7 @@ export function InviteTeamLinkTab({
         {confirming ? (
           <div {...applyStyles(styles.confirm)}>
             <p {...applyStyles(typography.caption, styles.muted)}>
-              ¿Regenerar? El enlace anterior dejará de funcionar.
+              {t("competitions.entryInvitation.link.confirmRegenerate")}
             </p>
             <Button
               disabled={regenerating}
@@ -271,7 +289,7 @@ export function InviteTeamLinkTab({
               type="button"
               variant="ghost"
             >
-              Cancelar
+              {t("competitions.entryInvitation.link.cancel")}
             </Button>
             <Button
               aria-busy={regenerating || undefined}
@@ -280,7 +298,7 @@ export function InviteTeamLinkTab({
               type="button"
               variant="outline"
             >
-              Regenerar
+              {t("competitions.entryInvitation.link.regenerate")}
             </Button>
           </div>
         ) : (
@@ -288,12 +306,12 @@ export function InviteTeamLinkTab({
             {link.kind === "ready" ? (
               <p {...applyStyles(typography.caption, styles.status)}>
                 <span aria-hidden="true" {...applyStyles(styles.dot)} />
-                Enlace activo
+                {t("competitions.entryInvitation.link.active")}
               </p>
             ) : null}
             {link.kind === "ready" ? (
               <Button
-                aria-label="Regenerar enlace"
+                aria-label={t("competitions.entryInvitation.link.regenerateLabel")}
                 onClick={() => {
                   setConfirming(true);
                   setRegenerated(false);
@@ -302,22 +320,24 @@ export function InviteTeamLinkTab({
                 variant="ghost"
               >
                 <ArrowsClockwiseIcon aria-hidden="true" />
-                Regenerar
+                {t("competitions.entryInvitation.link.regenerate")}
               </Button>
             ) : null}
           </div>
         )}
         {/* The pending regenerate decision owns the footer until it is confirmed or cancelled. */}
         {confirming ? null : (
-          <DialogClose render={<Button type="button" variant="outline" />}>Listo</DialogClose>
+          <DialogClose render={<Button type="button" variant="outline" />}>
+            {t("competitions.entryInvitation.link.done")}
+          </DialogClose>
         )}
         {regenerateError ? (
           <p role="alert" {...applyStyles(typography.caption, styles.muted, styles.footerError)}>
-            {regenerateError}
+            {entryInvitationErrorText(t, regenerateError)}
           </p>
         ) : null}
         <span aria-live="polite" {...applyStyles(vis.srOnly)}>
-          {regenerated ? "Enlace regenerado" : ""}
+          {regenerated ? t("competitions.entryInvitation.link.regenerated") : ""}
         </span>
       </div>
     </div>

@@ -33,9 +33,13 @@ import {
   InviteeSearchResults,
   type InviteeSearchState,
 } from "./invite-team-candidate.tsx";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
-import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
+import {
+  entryInvitationErrorText,
+  type EntryInvitationErrorCopy,
+} from "./entry-invitation-copy.ts";
 
 export const ENTRY_INVITEE_SEARCH_MIN_LENGTH = 3;
 export const ENTRY_INVITATION_MESSAGE_MAX_LENGTH = 280;
@@ -109,6 +113,7 @@ export function InviteTeamFutrobTab({
   readonly searchPlayers: (query: string) => Promise<readonly EntryInviteeCandidateDto[]>;
   readonly onInvite: (input: InviteTeamCaptainInput) => Promise<void>;
 }) {
+  const { t } = useI18n();
   const ids = {
     search: useId(),
     searchHint: useId(),
@@ -123,7 +128,7 @@ export function InviteTeamFutrobTab({
   const [selected, setSelected] = useState<EntryInviteeCandidateDto | null>(null);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<EntryInvitationErrorCopy | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const canSearch = debouncedQuery.length >= ENTRY_INVITEE_SEARCH_MIN_LENGTH;
   const playersQuery = useQuery({
@@ -174,12 +179,11 @@ export function InviteTeamFutrobTab({
       setDebouncedQuery("");
       if (searchTimer.current !== null) clearTimeout(searchTimer.current);
     } catch (caught) {
-      setError(
-        entryInvitationErrorMessage(
-          caught instanceof CompetitionsClientError ? caught : null,
-          "No se pudo enviar la invitación.",
-        ),
-      );
+      setError({
+        kind: "request",
+        error: caught instanceof CompetitionsClientError ? caught : null,
+        fallback: "competitions.entryInvitation.futrob.failed",
+      });
     } finally {
       setSending(false);
     }
@@ -191,7 +195,7 @@ export function InviteTeamFutrobTab({
         <Alert variant="success">
           <CheckCircleIcon aria-hidden="true" />
           <AlertDescription>
-            Invitación enviada a {sentTo}. Puedes invitar a otro jugador.
+            {t("competitions.entryInvitation.futrob.sent", { name: sentTo })}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -199,7 +203,7 @@ export function InviteTeamFutrobTab({
         <InviteeCandidateCard
           action={
             <Button
-              aria-label="Cambiar jugador"
+              aria-label={t("competitions.entryInvitation.futrob.changePlayer")}
               onClick={() => {
                 setSelected(null);
                 setError(null);
@@ -207,7 +211,7 @@ export function InviteTeamFutrobTab({
               type="button"
               variant="ghost"
             >
-              Cambiar
+              {t("competitions.entryInvitation.futrob.change")}
             </Button>
           }
           candidate={selected}
@@ -216,7 +220,9 @@ export function InviteTeamFutrobTab({
         />
       ) : (
         <Field>
-          <FieldLabel htmlFor={ids.search}>Buscar capitán</FieldLabel>
+          <FieldLabel htmlFor={ids.search}>
+            {t("competitions.entryInvitation.futrob.search")}
+          </FieldLabel>
           <InputWithIcon
             aria-controls={ids.results}
             aria-describedby={ids.searchHint}
@@ -224,7 +230,7 @@ export function InviteTeamFutrobTab({
             endAction={
               query ? (
                 <Button
-                  aria-label="Borrar búsqueda"
+                  aria-label={t("competitions.entryInvitation.futrob.clearSearch")}
                   onClick={() => changeQuery("")}
                   size="icon"
                   type="button"
@@ -236,7 +242,7 @@ export function InviteTeamFutrobTab({
             }
             id={ids.search}
             onChange={(event) => changeQuery(event.target.value)}
-            placeholder="Gamertag del jugador"
+            placeholder={t("competitions.entryInvitation.futrob.searchPlaceholder")}
             startIcon={MagnifyingGlassIcon}
             type="search"
             value={query}
@@ -265,8 +271,12 @@ export function InviteTeamFutrobTab({
       {selected ? (
         <Field>
           <div {...applyStyles(styles.labelRow)}>
-            <FieldLabel htmlFor={ids.message}>Mensaje</FieldLabel>
-            <span {...applyStyles(typography.caption, styles.muted)}>Opcional</span>
+            <FieldLabel htmlFor={ids.message}>
+              {t("competitions.entryInvitation.futrob.message")}
+            </FieldLabel>
+            <span {...applyStyles(typography.caption, styles.muted)}>
+              {t("competitions.entryInvitation.futrob.optional")}
+            </span>
           </div>
           <Textarea
             aria-describedby={ids.messageHint}
@@ -274,41 +284,51 @@ export function InviteTeamFutrobTab({
             maxLength={ENTRY_INVITATION_MESSAGE_MAX_LENGTH}
             onChange={(event) => setMessage(event.target.value)}
             ref={messageField}
-            placeholder={`¡Hola! Nos gustaría contar con tu equipo.`}
+            placeholder={t("competitions.entryInvitation.futrob.messagePlaceholder")}
             rows={3}
             value={message}
           />
           <FieldDescription id={ids.messageHint}>
-            {message.length}/{ENTRY_INVITATION_MESSAGE_MAX_LENGTH} caracteres
+            {t("competitions.entryInvitation.futrob.characters", {
+              count: message.length,
+              max: ENTRY_INVITATION_MESSAGE_MAX_LENGTH,
+            })}
           </FieldDescription>
         </Field>
       ) : null}
       <Alert>
         <EnvelopeSimpleIcon aria-hidden="true" />
-        <AlertDescription>
-          El jugador recibirá la invitación en Futrob. Al aceptarla, nombrará su equipo y será su
-          capitán.
-        </AlertDescription>
+        <AlertDescription>{t("competitions.entryInvitation.futrob.notice")}</AlertDescription>
       </Alert>
       {error ? (
         <Alert variant="destructive">
           <WarningCircleIcon aria-hidden="true" />
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{entryInvitationErrorText(t, error)}</AlertDescription>
         </Alert>
       ) : null}
       <div {...applyStyles(styles.footer)}>
         <p aria-live="polite" {...applyStyles(typography.caption, styles.footerStatus)}>
-          {selected ? "1 jugador seleccionado" : "Ningún jugador seleccionado"}
+          {t(
+            selected
+              ? "competitions.entryInvitation.futrob.selectedOne"
+              : "competitions.entryInvitation.futrob.selectedNone",
+          )}
         </p>
         <div {...applyStyles(styles.footerActions)}>
-          <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
+          <DialogClose render={<Button type="button" variant="outline" />}>
+            {t("competitions.entryInvitation.link.cancel")}
+          </DialogClose>
           <Button
             aria-busy={sending || undefined}
             disabled={!selected || sending}
             onClick={() => void send()}
             type="button"
           >
-            {sending ? "Enviando…" : "Enviar invitación"}
+            {t(
+              sending
+                ? "competitions.entryInvitation.futrob.sending"
+                : "competitions.entryInvitation.futrob.send",
+            )}
             <ArrowRightIcon aria-hidden="true" />
           </Button>
         </div>

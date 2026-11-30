@@ -11,6 +11,38 @@ export type MessageKey = keyof typeof es;
 export type Catalog = Readonly<{ [K in MessageKey]: Message }>;
 
 export interface MessageParamsByKey {
+  readonly "competitions.entryInvitation.shareText": { readonly name: string };
+  readonly "competitions.entryInvitation.accept.alreadyEntered": { readonly name: string };
+  readonly "competitions.entryInvitation.dialog.description": { readonly name: string };
+  readonly "competitions.entryInvitation.candidate.captain": { readonly gamertag: string };
+  readonly "competitions.entryInvitation.futrob.sent": { readonly name: string };
+  readonly "competitions.entryInvitation.futrob.characters": {
+    readonly count: number;
+    readonly max: number;
+  };
+  readonly "competitions.entryInvitation.sent.pending": { readonly count: number };
+  readonly "competitions.entryInvitation.sent.revokeLabel": { readonly name: string };
+  readonly "competitions.setup.participants.missing": { readonly count: number };
+  readonly "competitions.setup.review.teamCount": { readonly count: number };
+  readonly "competitions.setup.review.matchesPerEncounter": { readonly count: number };
+  readonly "competitions.setup.review.points": {
+    readonly win: number;
+    readonly draw: number;
+    readonly loss: number;
+  };
+  readonly "competitions.setup.review.stageValue": {
+    readonly stage: string;
+    readonly value: string;
+  };
+  readonly "competitions.setup.review.editSection": { readonly section: string };
+  readonly "competitions.setup.format.matches": { readonly count: number };
+  readonly "competitions.setup.format.matchesSplit": {
+    readonly opening: string;
+    readonly regular: string;
+    readonly closing: string;
+    readonly knockout: string;
+  };
+  readonly "competitions.setup.estimate.withTeams": { readonly count: number };
   readonly "landing.openCompetitions.subtitlePlatform": { readonly platform: string };
   readonly "landing.openCompetitions.joinLabel": { readonly competition: string };
   readonly "landing.openCompetitions.placesLeft": { readonly count: number };

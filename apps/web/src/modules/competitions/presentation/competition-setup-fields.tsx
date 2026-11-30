@@ -21,6 +21,7 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { WarningCircleIcon } from "@phosphor-icons/react";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const styles = stylex.create({
   toggle: {
@@ -68,6 +69,7 @@ export function SelectField({
   onChange: (value: string) => void;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -79,7 +81,7 @@ export function SelectField({
         value={value}
       >
         <SelectTrigger disabled={disabled} id={id}>
-          <SelectValue placeholder="Selecciona" />
+          <SelectValue placeholder={t("competitions.form.select")} />
         </SelectTrigger>
         <SelectContent>
           {items.map((item) => (

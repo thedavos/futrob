@@ -6,6 +6,7 @@ import type { GamePlatformDto, PublicEntryInvitationLinkDto } from "@futrob/api-
 import { applyStyles, Button, Card, CardContent, Skeleton, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { InvitedCompetitionHeader } from "./invited-competition-header.tsx";
 import { EntryInvitationLoadError } from "./entry-invitation-load-error.tsx";
@@ -63,10 +64,11 @@ export function EntryInvitationPublicView({
   readonly platformLabel: (platform: GamePlatformDto) => string;
   readonly onRetry: () => void;
 }) {
+  const { t } = useI18n();
   switch (state.kind) {
     case "loading":
       return (
-        <Card aria-busy="true" aria-label="Cargando invitación">
+        <Card aria-busy="true" aria-label={t("competitions.entryInvitation.loading")}>
           <CardContent className={styles.body}>
             <Skeleton {...applyStyles(styles.skeletonLine)} />
             <Skeleton {...applyStyles(styles.skeletonLine)} />
@@ -83,7 +85,7 @@ export function EntryInvitationPublicView({
           <EntryInvitationUnavailable
             action={
               <Button render={<Link to="/" />} role="link" variant="outline">
-                Conocer Futrob
+                {t("competitions.entryInvitation.discoverFutrob")}
               </Button>
             }
             reason={link.reason}
@@ -98,23 +100,22 @@ export function EntryInvitationPublicView({
               platformLabel={platformLabel}
             />
             <p {...applyStyles(typography.body, styles.muted)}>
-              Al aceptar crearás tu equipo y serás su capitán. La inscripción queda confirmada al
-              momento.
+              {t("competitions.entryInvitation.public.description")}
             </p>
             <div {...applyStyles(styles.actions)}>
               <Button render={<Link search={{ redirectTo }} to="/signup" />} role="link">
-                Crear cuenta y aceptar
+                {t("competitions.entryInvitation.public.signUp")}
               </Button>
               <Button
                 render={<Link search={{ redirectTo }} to="/login" />}
                 role="link"
                 variant="outline"
               >
-                Ya tengo cuenta
+                {t("competitions.entryInvitation.public.signIn")}
               </Button>
             </div>
             <p {...applyStyles(typography.caption, styles.muted)}>
-              Necesitas una cuenta de Futrob para inscribir tu equipo. Volverás aquí después.
+              {t("competitions.entryInvitation.public.accountNeeded")}
             </p>
           </CardContent>
         </Card>

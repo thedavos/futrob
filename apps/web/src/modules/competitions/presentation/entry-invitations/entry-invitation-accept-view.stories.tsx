@@ -8,6 +8,7 @@ import {
   type EntryInvitationPreviewState,
 } from "./entry-invitation-accept-view.tsx";
 import { withEntryInvitationRouter } from "./entry-invitation-story-router.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 function preview(overrides: Partial<EntryInvitationPreviewDto> = {}): EntryInvitationPreviewDto {
   return {
@@ -40,7 +41,14 @@ function coded(code: string): CompetitionsClientError {
 const meta = {
   title: "Product/Competition/Entry invitation/Signed in",
   component: EntryInvitationAcceptView,
-  decorators: [withEntryInvitationRouter],
+  decorators: [
+    withEntryInvitationRouter,
+    (Story) => (
+      <I18nProvider initialLocale="es">
+        <Story />
+      </I18nProvider>
+    ),
+  ],
   parameters: { layout: "padded" },
   args: {
     state: { kind: "ready", preview: preview() } satisfies EntryInvitationPreviewState,

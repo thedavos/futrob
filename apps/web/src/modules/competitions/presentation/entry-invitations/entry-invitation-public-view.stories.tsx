@@ -8,6 +8,7 @@ import {
   type PublicEntryInvitationState,
 } from "./entry-invitation-public-view.tsx";
 import { withEntryInvitationRouter } from "./entry-invitation-story-router.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const REDIRECT_TO = "/entry-invitations/link/liga-8K2Mabcd";
 
@@ -24,7 +25,14 @@ const open: PublicEntryInvitationLinkDto = {
 const meta = {
   title: "Product/Competition/Entry invitation/Without account",
   component: EntryInvitationPublicView,
-  decorators: [withEntryInvitationRouter],
+  decorators: [
+    withEntryInvitationRouter,
+    (Story) => (
+      <I18nProvider initialLocale="es">
+        <Story />
+      </I18nProvider>
+    ),
+  ],
   parameters: { layout: "padded" },
   args: {
     state: { kind: "ready", link: open } satisfies PublicEntryInvitationState,

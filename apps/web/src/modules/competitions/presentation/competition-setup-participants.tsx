@@ -1,19 +1,12 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
   Badge,
-  Button,
   Card,
   CardContent,
-  EmptyState,
-  EmptyStateActions,
-  EmptyStateCopy,
-  EmptyStateDescription,
-  EmptyStateIcon,
-  EmptyStateTitle,
   Field,
   FieldLabel,
   Input,
@@ -22,28 +15,18 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
-import type {
-  CompetitionEntryDto,
-  CompetitionEntryStatusDto,
-  TeamDto,
-} from "@futrob/api-contracts";
-import { PlusIcon } from "@phosphor-icons/react";
-import squadUrl from "@/assets/illustration-squad.webp";
+import type { CompetitionEntryDto, TeamDto } from "@futrob/api-contracts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { SelectField, StepHeading } from "./competition-setup-fields.tsx";
+import {
+  InviteTeamButton,
+  ParticipantRow,
+  ParticipantsEmpty,
+} from "./competition-setup-participant-parts.tsx";
 import type { InviteTeamAction } from "./entry-invitations/use-competition-entry-invitations.tsx";
 
-const STATUS_FILTERS = [
-  { value: "all", label: "Todos los estados" },
-  { value: "approved", label: "Aprobados" },
-  { value: "pending", label: "Pendientes" },
-  { value: "rejected", label: "Rechazados" },
-] as const;
-
-const ENTRY_STATUS_BADGES = {
-  approved: { label: "Aprobado", variant: "neutral" },
-  pending: { label: "Pendiente", variant: "warning" },
-  rejected: { label: "Rechazada", variant: "destructive" },
-} as const;
+const STATUS_FILTERS = ["all", "approved", "pending", "rejected"] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 const styles = stylex.create({
   headingRow: {
@@ -52,14 +35,6 @@ const styles = stylex.create({
     alignItems: "flex-start",
     justifyContent: "space-between",
     gap: "1rem",
-  },
-  inviteAction: {
-    display: "grid",
-    justifyItems: {
-      default: "start",
-      [media.sm]: "end",
-    },
-    gap: "0.25rem",
   },
   columns: {
     display: "grid",
@@ -86,11 +61,6 @@ const styles = stylex.create({
       [media.sm]: "minmax(0, 1.4fr) minmax(12rem, 0.8fr)",
     },
   },
-  illustration: {
-    width: "8rem",
-    height: "8rem",
-    objectFit: "contain",
-  },
   list: {
     display: "grid",
   },
@@ -104,32 +74,6 @@ const styles = stylex.create({
     color: colors.mutedForeground,
     gridTemplateColumns: {
       [media.md]: "minmax(0, 1.4fr) minmax(0, 1fr) auto auto",
-    },
-  },
-  entry: {
-    display: "grid",
-    alignItems: "center",
-    gap: "0.75rem",
-    minHeight: "3.5rem",
-    paddingBlock: "0.75rem",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.borderSubtle,
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr) auto",
-      [media.md]: "minmax(0, 1.4fr) minmax(0, 1fr) auto auto",
-    },
-  },
-  name: {
-    minWidth: 0,
-    fontWeight: 600,
-  },
-  club: {
-    minWidth: 0,
-    color: colors.mutedForeground,
-    display: {
-      default: "none",
-      [media.md]: "block",
     },
   },
   empty: {
@@ -162,8 +106,8 @@ const styles = stylex.create({
   },
 });
 
-function isStatusFilter(value: string): value is (typeof STATUS_FILTERS)[number]["value"] {
-  return STATUS_FILTERS.some((item) => item.value === value);
+function isStatusFilter(value: string): value is StatusFilter {
+  return STATUS_FILTERS.some((item) => item === value);
 }
 
 export function ParticipantsStep({
@@ -192,8 +136,9 @@ export function ParticipantsStep({
   invite?: InviteTeamAction | null;
   sentInvitations?: ReactNode;
 }) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]["value"]>("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
   const names = useMemo(() => new Map(teams.map((team) => [team.id, team.name])), [teams]);
   const approved = participants.filter((entry) => entry.status === "approved").length;
   const pending = participants.filter((entry) => entry.status === "pending").length;
@@ -214,27 +159,32 @@ export function ParticipantsStep({
           <div {...applyStyles(styles.headingRow)}>
             <StepHeading
               badge={<Badge variant="neutral">{participants.length}</Badge>}
-              copy="Revisa los equipos inscritos en la competición."
-              title="Equipos participantes"
+              copy={t("competitions.setup.participants.copy")}
+              title={t("competitions.setup.participants.title")}
             />
             {invite && participants.length > 0 ? <InviteTeamButton invite={invite} /> : null}
           </div>
           {participants.length === 0 ? null : (
             <div {...applyStyles(styles.filters)}>
               <Field>
-                <FieldLabel htmlFor="participant-search">Buscar equipo</FieldLabel>
+                <FieldLabel htmlFor="participant-search">
+                  {t("competitions.setup.participants.search")}
+                </FieldLabel>
                 <Input
                   id="participant-search"
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Buscar equipo"
+                  placeholder={t("competitions.setup.participants.search")}
                   value={query}
                 />
               </Field>
               <SelectField
                 disabled={false}
                 id="participant-status"
-                items={[...STATUS_FILTERS]}
-                label="Estado"
+                items={STATUS_FILTERS.map((value) => ({
+                  value,
+                  label: t(`competitions.setup.participants.filter.${value}`),
+                }))}
+                label={t("competitions.setup.participants.statusLabel")}
                 onChange={(value) => {
                   if (isStatusFilter(value)) setStatus(value);
                 }}
@@ -248,14 +198,14 @@ export function ParticipantsStep({
             <>
               <div {...applyStyles(styles.list)}>
                 <div {...applyStyles(typography.caption, styles.header)}>
-                  <span>Equipo</span>
-                  <span>Club EA</span>
-                  <span>Estado</span>
+                  <span>{t("competitions.setup.participants.column.team")}</span>
+                  <span>{t("competitions.setup.participants.column.club")}</span>
+                  <span>{t("competitions.setup.participants.statusLabel")}</span>
                   <span />
                 </div>
                 {visible.length === 0 ? (
                   <p {...applyStyles(typography.caption, styles.empty)}>
-                    Ningún equipo coincide con la búsqueda.
+                    {t("competitions.setup.participants.noMatch")}
                   </p>
                 ) : (
                   visible.map((entry) => (
@@ -272,7 +222,7 @@ export function ParticipantsStep({
                 )}
               </div>
               <p {...applyStyles(typography.caption, styles.factLabel)}>
-                {participants.length === 1 ? "1 equipo" : `${participants.length} equipos`}
+                {t("competitions.setup.review.teamCount", { count: participants.length })}
               </p>
             </>
           )}
@@ -283,28 +233,49 @@ export function ParticipantsStep({
         <CardContent className={styles.cardBody}>
           <div {...applyStyles(styles.aside)}>
             <div {...applyStyles(styles.aside)}>
-              <StepHeading title="Participación" />
+              <StepHeading title={t("competitions.setup.participants.summary")} />
               <dl {...applyStyles(styles.facts)}>
-                <Fact label="Confirmados" value={String(approved)} />
-                <Fact label="Pendientes" value={String(pending)} />
-                <Fact label="Rechazados" value={String(rejected)} />
-                <Fact label="Mínimo requerido" value={String(capacity.min)} />
                 <Fact
-                  label="Máximo"
-                  value={capacity.max === null ? "Sin límite" : String(capacity.max)}
+                  label={t("competitions.setup.participants.confirmed")}
+                  value={String(approved)}
+                />
+                <Fact
+                  label={t("competitions.setup.participants.filter.pending")}
+                  value={String(pending)}
+                />
+                <Fact
+                  label={t("competitions.setup.participants.filter.rejected")}
+                  value={String(rejected)}
+                />
+                <Fact
+                  label={t("competitions.setup.participants.minimum")}
+                  value={String(capacity.min)}
+                />
+                <Fact
+                  label={t("competitions.setup.participants.maximum")}
+                  value={
+                    capacity.max === null
+                      ? t("competitions.form.maxTeams.placeholder")
+                      : String(capacity.max)
+                  }
                 />
               </dl>
               <p {...applyStyles(typography.caption, styles.factLabel)}>
                 {minimumMet
-                  ? "Mínimo de equipos cumplido."
-                  : `Faltan ${capacity.min - approved} equipos para el mínimo.`}
+                  ? t("competitions.setup.participants.minimumMet")
+                  : t("competitions.setup.participants.missing", {
+                      count: capacity.min - approved,
+                    })}
               </p>
             </div>
             <Separator />
             <div {...applyStyles(styles.aside)}>
-              <StepHeading copy={`${platformLabel} · ${gameEdition}`} title="Asociación con EA" />
+              <StepHeading
+                copy={`${platformLabel} · ${gameEdition}`}
+                title={t("competitions.setup.participants.eaTitle")}
+              />
               <p {...applyStyles(typography.caption, styles.factLabel)}>
-                Conectar un club es declarativo y no comprueba que el club sea de ese equipo.
+                {t("competitions.setup.participants.eaNote")}
               </p>
             </div>
           </div>
@@ -314,98 +285,11 @@ export function ParticipantsStep({
   );
 }
 
-function InviteTeamButton({ invite }: { readonly invite: InviteTeamAction }) {
-  const reasonId = useId();
-  return (
-    <div {...applyStyles(styles.inviteAction)}>
-      <Button
-        aria-describedby={invite.disabledReason ? reasonId : undefined}
-        disabled={invite.disabledReason !== null}
-        onClick={invite.onOpen}
-        type="button"
-      >
-        <PlusIcon aria-hidden="true" />
-        Invitar equipo
-      </Button>
-      {invite.disabledReason ? (
-        <p id={reasonId} {...applyStyles(typography.caption, styles.factLabel)}>
-          {invite.disabledReason}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function ParticipantsEmpty({ invite }: { readonly invite: InviteTeamAction | null }) {
-  const titleId = useId();
-  return (
-    <EmptyState aria-labelledby={titleId}>
-      <EmptyStateIcon>
-        <img alt="" data-outline="none" src={squadUrl} {...applyStyles(styles.illustration)} />
-      </EmptyStateIcon>
-      <EmptyStateCopy>
-        <EmptyStateTitle id={titleId}>Aún no hay equipos</EmptyStateTitle>
-        <EmptyStateDescription>
-          {invite
-            ? "Invita equipos de Futrob o comparte un enlace. También aparecerán aquí quienes se postulen con las inscripciones abiertas."
-            : "Aparecerán aquí cuando alguien se postule con las inscripciones abiertas."}
-        </EmptyStateDescription>
-      </EmptyStateCopy>
-      {invite ? (
-        <EmptyStateActions>
-          <InviteTeamButton invite={invite} />
-        </EmptyStateActions>
-      ) : null}
-    </EmptyState>
-  );
-}
-
 function Fact({ label, value }: { readonly label: string; readonly value: string }) {
   return (
     <div {...applyStyles(styles.fact)}>
       <dt {...applyStyles(typography.caption, styles.factLabel)}>{label}</dt>
       <dd {...applyStyles(styles.factValue)}>{value}</dd>
     </div>
-  );
-}
-
-function ParticipantRow({
-  name,
-  club,
-  clubsPending,
-  entry,
-  disabled,
-  onRemove,
-}: {
-  readonly name: string;
-  readonly club: string | undefined;
-  readonly clubsPending: boolean;
-  readonly entry: CompetitionEntryDto;
-  readonly disabled: boolean;
-  readonly onRemove: (id: string) => Promise<void>;
-}) {
-  const clubLabel = club ?? (clubsPending ? "…" : "—");
-  return (
-    <div {...applyStyles(styles.entry)}>
-      <span {...applyStyles(styles.name)}>{name}</span>
-      <span {...applyStyles(typography.caption, styles.club)}>{clubLabel}</span>
-      <EntryStatusBadge status={entry.status} />
-      {entry.status === "approved" ? (
-        <Button disabled={disabled} onClick={() => void onRemove(entry.id)} variant="ghost">
-          Quitar
-        </Button>
-      ) : (
-        <span />
-      )}
-    </div>
-  );
-}
-
-function EntryStatusBadge({ status }: { readonly status: CompetitionEntryStatusDto }) {
-  const badge = ENTRY_STATUS_BADGES[status];
-  return (
-    <Badge data-entry-status={status} variant={badge.variant}>
-      {badge.label}
-    </Badge>
   );
 }

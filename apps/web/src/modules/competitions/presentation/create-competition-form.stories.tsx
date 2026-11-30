@@ -21,6 +21,7 @@ import {
 import { configureOrganizationsStory } from "@/modules/organizations/presentation/organizations-story-client.ts";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { CreateCompetitionForm } from "./create-competition-form.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const styles = stylex.create({
   frame: {
@@ -89,6 +90,13 @@ function CreateStoryShell({
 }
 
 const meta = {
+  decorators: [
+    (Story) => (
+      <I18nProvider initialLocale="es">
+        <Story />
+      </I18nProvider>
+    ),
+  ],
   title: "Product/Organizer/Competition setup/Create",
   parameters: { layout: "fullscreen" },
   render: () => <CreateStoryShell />,
