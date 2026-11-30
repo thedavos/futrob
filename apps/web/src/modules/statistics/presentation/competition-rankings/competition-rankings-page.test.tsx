@@ -120,7 +120,7 @@ describe("Competition player rankings", () => {
       expect(fetch.mock.calls.some(([input]) => String(input).includes("/rankings"))).toBe(true),
     );
     const status = screen.getByRole("status");
-    expect(status.textContent).toBe("Cargando rankings…");
+    await waitFor(() => expect(status.textContent).toBe("Cargando rankings…"));
     expect(status.closest("[aria-busy='true']")).toBeNull();
     expect(
       screen.getByText("Más goles en partidos oficiales aprobados.").closest("[aria-busy='true']"),

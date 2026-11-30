@@ -107,7 +107,15 @@ export class HttpClient {
             body: input.body === undefined ? undefined : JSON.stringify(input.body),
             signal: attemptSignals.signal,
           });
-          raw = response.status === 204 ? null : parseResponseBody(await response.text());
+          try {
+            raw = response.status === 204 ? null : parseResponseBody(await response.text());
+          } catch (bodyError) {
+            // A refusal must stay a refusal when its body is cut off: callers drop cached data
+            // on 401/403/404 and would keep showing it for a status-less network error.
+            // Cancellation and timeouts still surface through the outer handler.
+            if (response.ok || attemptSignals.signal?.aborted) throw bodyError;
+            raw = null;
+          }
         } finally {
           attemptSignals.dispose();
         }

@@ -1,16 +1,7 @@
 "use client";
 
-import { useRef } from "react";
-import {
-  applyStyles,
-  Card,
-  CardContent,
-  PageHeader,
-  Separator,
-  Skeleton,
-  useExternalSync,
-  vis,
-} from "@futrob/ui";
+import { applyStyles, Card, CardContent, PageHeader, Separator, Skeleton } from "@futrob/ui";
+import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles as pageStyles } from "./competition-setup-page.styles.ts";
 import { styles as stepStyles } from "./competition-setup-steps.styles.ts";
@@ -25,25 +16,7 @@ const PRESETS = [0, 1, 2, 3] as const;
  */
 export function CompetitionSetupLoadingStatus({ active }: { readonly active: boolean }) {
   const { t } = useI18n();
-  const label = t("competitions.setup.loading");
-  const node = useRef<HTMLSpanElement>(null);
-  useExternalSync(() => {
-    const el = node.current;
-    if (!el) return undefined;
-    el.textContent = active ? label : "";
-    return () => {
-      el.textContent = "";
-    };
-  }, [active, label]);
-  return (
-    <span
-      ref={node}
-      aria-label={active ? label : undefined}
-      aria-live="polite"
-      role="status"
-      {...applyStyles(vis.srOnly)}
-    />
-  );
+  return <LoadingStatus message={active ? t("competitions.setup.loading") : ""} />;
 }
 
 /**

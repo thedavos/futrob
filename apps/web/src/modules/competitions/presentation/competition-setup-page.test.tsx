@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { CompetitionDraftDto, UpdateCompetitionDraftRequest } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
+  ShellActionBarHost,
   ShellActionBarProvider,
-  useShellActionBar,
 } from "@/shared/presentation/shell/shell-action-bar.tsx";
 import { leagueDraft } from "./competition-rules-fixtures.ts";
 import { CompetitionSetupPage, type CompetitionSetupStep } from "./competition-setup-page.tsx";
@@ -54,7 +54,6 @@ vi.mock("./entry-invitations/use-competition-entry-invitations.tsx", () => ({
 
 function Setup({ initialStep }: Readonly<{ initialStep: CompetitionSetupStep }>) {
   const [step, setStep] = useState(initialStep);
-  const { actions } = useShellActionBar();
   return (
     <>
       <CompetitionSetupPage
@@ -63,9 +62,7 @@ function Setup({ initialStep }: Readonly<{ initialStep: CompetitionSetupStep }>)
         onStepChange={setStep}
         organizationId="org-1"
       />
-      {actions.map((action) => (
-        <span key={action.id}>{action.node}</span>
-      ))}
+      <ShellActionBarHost />
     </>
   );
 }
@@ -117,7 +114,8 @@ describe("loading the competition setup", () => {
     getCompetitionDraft.mockReturnValue(new Promise(() => undefined));
     renderSetup("information");
 
-    const status = await screen.findByRole("status", { name: "Cargando competición…" });
+    const status = screen.getByRole("status");
+    await waitFor(() => expect(status.textContent).toBe("Cargando competición…"));
     const main = screen.getByRole("main");
     expect(main.getAttribute("aria-busy")).toBe("true");
     expect(main.contains(status)).toBe(false);
@@ -139,14 +137,13 @@ describe("loading the competition setup", () => {
     );
     renderSetup("information");
 
-    const status = await screen.findByRole("status", { name: "Cargando competición…" });
+    const status = screen.getByRole("status");
+    await waitFor(() => expect(status.textContent).toBe("Cargando competición…"));
     expect(screen.getByRole("main").contains(status)).toBe(false);
 
     resolveDraft(leagueDraft);
 
-    await waitFor(() =>
-      expect(screen.queryByRole("status", { name: "Cargando competición…" })).toBeNull(),
-    );
+    await waitFor(() => expect(status.textContent).toBe(""));
     expect(await screen.findByRole("heading", { name: "Configurar competición" })).toBeTruthy();
   });
 

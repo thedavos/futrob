@@ -59,8 +59,8 @@ describe("OrganizationCompetitionsPage", () => {
     const { container } = renderPage();
 
     await expect(screen.findByRole("heading", { name: "Competiciones" })).resolves.toBeTruthy();
-    const status = await screen.findByRole("status", { name: "Cargando competiciones…" });
-    expect(status.textContent).toBe("Cargando competiciones…");
+    const status = screen.getByRole("status");
+    await waitFor(() => expect(status.textContent).toBe("Cargando competiciones…"));
     expect(status.closest("[aria-busy='true']")).toBeNull();
     const busyRegion = container.querySelector("[aria-busy='true']");
     expect(busyRegion).not.toBeNull();
@@ -84,8 +84,8 @@ describe("OrganizationCompetitionsPage", () => {
     const { container } = renderPage();
     const activeBefore = document.activeElement;
 
-    const status = await screen.findByRole("status", { name: "Cargando competiciones…" });
-    expect(status.textContent).toBe("Cargando competiciones…");
+    const status = screen.getByRole("status");
+    await waitFor(() => expect(status.textContent).toBe("Cargando competiciones…"));
     expect(status.closest("[aria-busy='true']")).toBeNull();
     const busyRegion = container.querySelector("[aria-busy='true']");
     expect(busyRegion).not.toBeNull();

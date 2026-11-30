@@ -1,6 +1,20 @@
-/* Recharts focuses SVG nodes on click. StyleX cannot target those descendants. */
-[data-slot="player-chart"] :is(:focus, :focus-visible) {
+/*
+ * Charts are decorative next to their text values, so no SVG node is a control:
+ * Recharts focuses SVG nodes on click, and StyleX cannot target those
+ * descendants. Any HTML control inside a chart keeps a visible keyboard ring
+ * (WCAG 2.4.7).
+ */
+[data-slot="player-chart"] :is(svg, svg *):focus {
   outline: none;
+}
+
+[data-slot="player-chart"] :focus:not(:focus-visible) {
+  outline: none;
+}
+
+[data-slot="player-chart"] :focus-visible:not(svg, svg *) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 /* Tooltip lives inside the chart SVG wrapper; keep it above the donut center copy. */

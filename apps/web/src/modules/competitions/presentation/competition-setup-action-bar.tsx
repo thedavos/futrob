@@ -1,11 +1,10 @@
 "use client";
 
-import { useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Button, typography, useExternalSync } from "@futrob/ui";
+import { applyStyles, Button, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { useOptionalShellActionBar } from "@/shared/presentation/shell/shell-action-bar.tsx";
+import { ShellActionBarPortal } from "@/shared/presentation/shell/shell-action-bar.tsx";
 
 const styles = stylex.create({
   step: {
@@ -120,80 +119,31 @@ export function CompetitionSetupActionBarEnd({
   );
 }
 
-/** Registers the setup controls in the shell action bar and removes them on leave. */
+/** Renders the setup controls into the shell action bar while the setup page is mounted. */
 export function CompetitionSetupActionBarRegistration(props: CompetitionSetupActionBarProps) {
-  const bar = useOptionalShellActionBar();
-  const setActions = bar?.setActions;
-  const clearActions = bar?.clearActions;
-  const latest = useRef(props);
-  latest.current = props;
-  const signature = actionBarSignature(props);
-
-  useExternalSync(() => {
-    if (!setActions || !clearActions) return;
-    const current = latest.current;
-    setActions([
-      {
-        id: "competition-setup-start",
-        placement: "start",
-        node: (
-          <CompetitionSetupActionBarStart
-            busy={current.busy}
-            canGoBack={current.canGoBack}
-            onBack={() => latest.current.onBack()}
-            step={current.step}
-            total={current.total}
-          />
-        ),
-      },
-      {
-        id: "competition-setup-end",
-        placement: "end",
-        node: (
-          <CompetitionSetupActionBarEnd
-            busy={current.busy}
-            canContinue={current.canContinue}
-            canSave={current.canSave}
-            onContinue={() => latest.current.onContinue()}
-            onSave={() => latest.current.onSave()}
-            publish={
-              current.publish
-                ? {
-                    ...current.publish,
-                    onPublish: () => latest.current.publish?.onPublish(),
-                  }
-                : undefined
-            }
-            registration={
-              current.registration
-                ? {
-                    ...current.registration,
-                    onRegistration: () => latest.current.registration?.onRegistration(),
-                  }
-                : undefined
-            }
-            saving={current.saving}
-          />
-        ),
-      },
-    ]);
-    return () => clearActions();
-  }, [clearActions, setActions, signature]);
-
-  return null;
-}
-
-function actionBarSignature(props: CompetitionSetupActionBarProps): string {
-  return [
-    props.step,
-    props.total,
-    props.canGoBack,
-    props.canContinue,
-    props.canSave,
-    props.saving ?? "",
-    props.busy,
-    props.registration?.label ?? "",
-    props.publish?.label ?? "",
-    props.publish?.disabled ?? "",
-  ].join("|");
+  return (
+    <ShellActionBarPortal
+      end={
+        <CompetitionSetupActionBarEnd
+          busy={props.busy}
+          canContinue={props.canContinue}
+          canSave={props.canSave}
+          onContinue={props.onContinue}
+          onSave={props.onSave}
+          publish={props.publish}
+          registration={props.registration}
+          saving={props.saving}
+        />
+      }
+      start={
+        <CompetitionSetupActionBarStart
+          busy={props.busy}
+          canGoBack={props.canGoBack}
+          onBack={props.onBack}
+          step={props.step}
+          total={props.total}
+        />
+      }
+    />
+  );
 }

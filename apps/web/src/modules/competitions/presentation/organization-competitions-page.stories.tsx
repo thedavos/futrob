@@ -245,7 +245,7 @@ export const Ready = story("Con datos", { scenario: "ready" }, async ({ canvasEl
   await expect(canvas.getByText("Borrador")).toBeVisible();
   await expect(canvas.getByRole("link", { name: /Apertura Nocturna/ })).toBeVisible();
   await expect(canvas.getByText("Inscripciones abiertas")).toBeVisible();
-  await expect(canvas.queryByRole("status", { name: LOADING_LABEL })).toBeNull();
+  await expect(canvas.queryByText(LOADING_LABEL)).toBeNull();
   await userEvent.click(league);
   await expect(await canvas.findByText("Detalle de competición")).toBeVisible();
 });
@@ -254,8 +254,8 @@ export const Loading = story("Cargando", { scenario: "loading" }, async ({ canva
   const canvas = within(canvasElement);
   await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
   await expect(canvas.getByText("Competiciones que administra esta organización.")).toBeVisible();
-  const status = await canvas.findByRole("status", { name: LOADING_LABEL });
-  await expect(status).toHaveTextContent(LOADING_LABEL);
+  const status = await canvas.findByRole("status");
+  await waitFor(() => expect(status).toHaveTextContent(LOADING_LABEL));
   await expect(status.closest("[aria-busy='true']")).toBeNull();
   const busyRegion = canvasElement.querySelector("[aria-busy='true']");
   await expect(busyRegion).not.toBeNull();
@@ -279,8 +279,8 @@ export const LoadingNarrow = story(
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
-    const status = await canvas.findByRole("status", { name: LOADING_LABEL });
-    await expect(status).toHaveTextContent(LOADING_LABEL);
+    const status = await canvas.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent(LOADING_LABEL));
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     const busyRegion = canvasElement.querySelector<HTMLElement>("[aria-busy='true']");
     await expect(busyRegion).not.toBeNull();
@@ -297,8 +297,8 @@ export const ReadyNarrow = story("Con datos · 390", { scenario: "ready", narrow
 async function assertLoadingToReadyParity(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
-  const status = await canvas.findByRole("status", { name: LOADING_LABEL });
-  await expect(status).toHaveTextContent(LOADING_LABEL);
+  const status = await canvas.findByRole("status");
+  await waitFor(() => expect(status).toHaveTextContent(LOADING_LABEL));
   await expect(status.closest("[aria-busy='true']")).toBeNull();
   const busyRegion = canvasElement.querySelector<HTMLElement>("[aria-busy='true']");
   await expect(busyRegion).not.toBeNull();
@@ -316,7 +316,7 @@ async function assertLoadingToReadyParity(canvasElement: HTMLElement) {
   });
   await expect(status.isConnected).toBe(true);
   await expect(status).toHaveTextContent("");
-  await expect(canvas.queryByRole("status", { name: LOADING_LABEL })).toBeNull();
+  await expect(canvas.queryByText(LOADING_LABEL)).toBeNull();
   await expect(canvasElement.querySelector("[aria-busy='true']")).toBeNull();
   await expect(canvasElement.ownerDocument.activeElement).toBe(activeBefore);
 
@@ -352,7 +352,7 @@ export const Empty = story(
     ).resolves.toBeVisible();
     const create = canvas.getByRole("button", { name: "Nueva competición" });
     await expect(create).toHaveAttribute("href", "/orgs/org-story/competitions/new");
-    await expect(canvas.queryByRole("status", { name: LOADING_LABEL })).toBeNull();
+    await expect(canvas.queryByText(LOADING_LABEL)).toBeNull();
     await userEvent.click(create);
     await expect(await canvas.findByText("Nueva competición")).toBeVisible();
   },
@@ -365,7 +365,7 @@ export const ErrorState = story("Error", { scenario: "error" }, async ({ canvasE
       "No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.",
     ),
   ).resolves.toBeVisible();
-  await expect(canvas.queryByRole("status", { name: LOADING_LABEL })).toBeNull();
+  await expect(canvas.queryByText(LOADING_LABEL)).toBeNull();
 });
 
 export const ForbiddenEmpty = story(

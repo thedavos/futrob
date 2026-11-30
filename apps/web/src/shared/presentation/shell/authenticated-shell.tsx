@@ -1,20 +1,12 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import {
-  ActionBar,
-  ActionBarEnd,
-  ActionBarStart,
-  applyStyles,
-  SidebarInset,
-  SidebarProvider,
-  SidebarRail,
-} from "@futrob/ui";
+import { applyStyles, SidebarInset, SidebarProvider, SidebarRail } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
-import { Fragment, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
+  ShellActionBarHost,
   ShellActionBarProvider,
-  useShellActionBar,
 } from "@/shared/presentation/shell/shell-action-bar.tsx";
 import { ShellAccountDialogsProvider } from "@/shared/presentation/shell/shell-account-dialogs.tsx";
 import { useShellChromeCollapsed } from "@/shared/presentation/shell/shell-chrome-store.ts";
@@ -190,7 +182,7 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
             <div id="app-main" {...applyStyles(styles.main)}>
               {children}
             </div>
-            <ShellActionBarSlot />
+            <ShellActionBarHost />
           </SidebarInset>
           <AddClubDialog
             onAssociated={() => {
@@ -248,30 +240,5 @@ function CommandBar({
         </div>
       ) : null}
     </header>
-  );
-}
-
-function ShellActionBarSlot() {
-  const { actions } = useShellActionBar();
-  if (actions.length === 0) return null;
-  const start = actions.filter((action) => action.placement === "start");
-  const end = actions.filter((action) => action.placement === "end");
-  return (
-    <ActionBar>
-      {start.length > 0 ? (
-        <ActionBarStart>
-          {start.map((action) => (
-            <Fragment key={action.id}>{action.node}</Fragment>
-          ))}
-        </ActionBarStart>
-      ) : null}
-      {end.length > 0 ? (
-        <ActionBarEnd>
-          {end.map((action) => (
-            <Fragment key={action.id}>{action.node}</Fragment>
-          ))}
-        </ActionBarEnd>
-      ) : null}
-    </ActionBar>
   );
 }

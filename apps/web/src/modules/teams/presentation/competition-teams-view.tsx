@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type {
   CompetitionTeamManagementDetailResponse,
   CompetitionTeamManagementSummaryDto,
@@ -17,12 +17,11 @@ import {
   PageHeader,
   PageHeaderDescription,
   PageHeaderTitle,
-  useExternalSync,
-  vis,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { LockIcon } from "@phosphor-icons/react";
+import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   SupportErrorAlert,
@@ -180,26 +179,10 @@ export function CompetitionTeamsView(props: CompetitionTeamsViewProps) {
     : loadingDetail
       ? t("competition.teams.detail.loading")
       : "";
-  const statusRef = useRef<HTMLSpanElement>(null);
-
-  useExternalSync(() => {
-    const node = statusRef.current;
-    if (!node) return;
-    if (!loadingStatus) {
-      node.textContent = "";
-      return;
-    }
-    const frame = window.requestAnimationFrame(() => {
-      node.textContent = loadingStatus;
-    });
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, [loadingStatus]);
 
   return (
     <main {...applyStyles(styles.main)}>
-      <span aria-atomic="true" ref={statusRef} role="status" {...applyStyles(vis.srOnly)} />
+      <LoadingStatus message={loadingStatus} />
       <PageHeader className={styles.header}>
         <PageHeaderTitle>{t("competition.teams.title")}</PageHeaderTitle>
         <PageHeaderDescription>{t("competition.teams.description")}</PageHeaderDescription>

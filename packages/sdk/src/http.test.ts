@@ -130,4 +130,48 @@ describe("HttpClient request correlation", () => {
       }),
     ).rejects.toBeInstanceOf(FutrobApiError);
   });
+
+  it("keeps the HTTP status of a refusal whose body stream fails", async () => {
+    const brokenBody = (status: number) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError("network error"));
+          },
+        }),
+        { status },
+      );
+    const client = new HttpClient({
+      baseUrl: "https://api.futrob.test",
+      fetchImpl: async () => brokenBody(403),
+    });
+
+    const failure = client.request({
+      path: "/organizations/org-1/competitions/c-1/rankings",
+      method: "GET",
+      parse: (data: HttpResponseBody) => data,
+    });
+
+    await expect(failure).rejects.toBeInstanceOf(FutrobApiError);
+    await expect(failure).rejects.toMatchObject({ status: 403, code: "sdk.http_error" });
+  });
+
+  it("still fails a successful response whose body stream fails", async () => {
+    const client = new HttpClient({
+      baseUrl: "https://api.futrob.test",
+      fetchImpl: async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new TypeError("network error"));
+            },
+          }),
+          { status: 200 },
+        ),
+    });
+
+    await expect(
+      client.request({ path: "/players/me", method: "GET", parse: (data) => data }),
+    ).rejects.toBeInstanceOf(TypeError);
+  });
 });
