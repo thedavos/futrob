@@ -174,4 +174,18 @@ describe("HttpClient request correlation", () => {
       client.request({ path: "/players/me", method: "GET", parse: (data) => data }),
     ).rejects.toBeInstanceOf(TypeError);
   });
+
+  it("keeps Retry-After on a rate limit whose body is not an API error", async () => {
+    for (const body of ["", "Too Many Requests", '{"code":']) {
+      const client = new HttpClient({
+        baseUrl: "https://api.futrob.test",
+        fetchImpl: async () =>
+          new Response(body, { status: 429, headers: { "Retry-After": "37" } }),
+      });
+
+      await expect(
+        client.request({ path: "/identity/onboarding", method: "GET", parse: (data) => data }),
+      ).rejects.toMatchObject({ status: 429, retryAfterSeconds: 37 });
+    }
+  });
 });
