@@ -1,6 +1,15 @@
-/* Recharts focuses SVG nodes on click. StyleX cannot target those descendants. */
-[data-slot="player-chart"] :is(:focus, :focus-visible) {
+/*
+ * Recharts focuses SVG nodes on click. StyleX cannot target those descendants,
+ * so hide the pointer focus outline here but keep a visible ring for keyboard
+ * focus (WCAG 2.4.7).
+ */
+[data-slot="player-chart"] :focus:not(:focus-visible) {
   outline: none;
+}
+
+[data-slot="player-chart"] :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 /* Tooltip lives inside the chart SVG wrapper; keep it above the donut center copy. */
