@@ -238,6 +238,20 @@ export const Ready: Story = {
     await expect(canvas.getAllByText("Sin resultado")[0]).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Rating por partido" })).toBeVisible();
     await expect(canvas.queryByRole("tab")).toBeNull();
+    // Charts are decorative next to their text values: no SVG node is a tab stop.
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector("[data-slot='player-chart'] .recharts-pie"),
+      ).not.toBeNull(),
+    );
+    await expect(
+      canvasElement.querySelectorAll(
+        "[data-slot='player-chart'] svg[tabindex='0'], [data-slot='player-chart'] svg [tabindex='0']",
+      ),
+    ).toHaveLength(0);
+    canvas.getByRole("button", { name: "Rango de fechas" }).focus();
+    await userEvent.tab();
+    await expect(canvasElement.ownerDocument.activeElement?.closest("svg")).toBeNull();
     await expect(canvas.getByText("16 victorias")).toBeVisible();
     await expect(canvas.getByText("4 empates")).toBeVisible();
     await expect(canvas.getByText("8 derrotas")).toBeVisible();

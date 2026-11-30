@@ -239,6 +239,7 @@ export function PlayerProfileFormChart({
                         nameKey="label"
                         outerRadius={84}
                         paddingAngle={2}
+                        rootTabIndex={-1}
                         stroke="none"
                       >
                         {pieSlices.map((slice) => (
