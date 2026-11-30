@@ -35,6 +35,7 @@ import {
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useMyPlayerProfileQuery } from "./player-queries.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   main: {
@@ -276,7 +277,7 @@ function AssociatedClub({ club }: { readonly club: PlayerExternalClubAssociation
 function formatAssociatedDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("es", {
+  return getDateTimeFormat("es", {
     day: "numeric",
     month: "short",
     year: "numeric",

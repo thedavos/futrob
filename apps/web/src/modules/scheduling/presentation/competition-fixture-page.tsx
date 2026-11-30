@@ -45,6 +45,7 @@ import { FixtureCalendarSkeleton } from "./fixture-calendar-skeleton.tsx";
 import { SwissRoundActions } from "./swiss-fixture-actions.tsx";
 import type { SwissFixtureCommands } from "./swiss-fixture-commands.ts";
 import { SwissFixtureGenerateForm, type FixtureNotice } from "./swiss-fixture-generate-form.tsx";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
 
@@ -229,7 +230,7 @@ function FixtureList({
   readonly t: Translator;
   readonly view: CompetitionFixtureView;
 }) {
-  const kickoff = new Intl.DateTimeFormat(locale, {
+  const kickoff = getDateTimeFormat(locale, {
     timeZone: view.timeZone,
     weekday: "short",
     day: "numeric",

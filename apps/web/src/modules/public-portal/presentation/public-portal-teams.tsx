@@ -31,6 +31,7 @@ import type { PortalRef } from "./public-portal-model.ts";
 import { PortalFormStrip } from "./public-portal-shared.tsx";
 import { PortalEmpty } from "./public-portal-states.tsx";
 import { teamsStyles } from "./public-portal-teams.styles.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
  * Public teams directory (Alternative A): Card flat grid enriched with official standing
@@ -68,7 +69,7 @@ export function PortalTeamsView({
       ? teams
       : teams.filter((team) => team.name.toLocaleLowerCase(locale).includes(normalizedQuery));
   const crest = applyStyles(teamsStyles.crest);
-  const integer = new Intl.NumberFormat(locale);
+  const integer = getNumberFormat(locale);
 
   return (
     <section aria-labelledby={headingId} {...applyStyles(teamsStyles.section)}>

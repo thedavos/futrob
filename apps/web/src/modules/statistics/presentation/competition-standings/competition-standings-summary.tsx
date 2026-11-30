@@ -9,6 +9,7 @@ import {
   type StandingsGoalsLeader,
   type TeamNames,
 } from "./competition-standings-model.ts";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
  * Official standings summary strip using the canonical profile stat composition
@@ -24,12 +25,12 @@ export function CompetitionStandingsSummary({
   readonly t: Translator;
 }) {
   const summary = standingsSummary(snapshot);
-  const integer = new Intl.NumberFormat(t.locale);
-  const rate = new Intl.NumberFormat(t.locale, {
+  const integer = getNumberFormat(t.locale);
+  const rate = getNumberFormat(t.locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  const updated = new Intl.DateTimeFormat(t.locale, {
+  const updated = getDateTimeFormat(t.locale, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(snapshot.updatedAt));

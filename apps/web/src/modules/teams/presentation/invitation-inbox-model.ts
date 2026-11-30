@@ -4,6 +4,7 @@ import type {
   RosterMembershipRoleDto,
 } from "@futrob/api-contracts";
 import { calendarDaysBetween } from "@futrob/shared-kernel";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
  * Estado presentable de una invitación: una invitación `pending` cuya fecha de
@@ -119,13 +120,13 @@ export function filterInvitations(
   );
 }
 
-const shortDateFormatter = new Intl.DateTimeFormat("es", {
+const shortDateFormatter = getDateTimeFormat("es", {
   day: "2-digit",
   month: "2-digit",
   year: "2-digit",
 });
 
-const longDateFormatter = new Intl.DateTimeFormat("es", {
+const longDateFormatter = getDateTimeFormat("es", {
   day: "numeric",
   month: "short",
   year: "numeric",

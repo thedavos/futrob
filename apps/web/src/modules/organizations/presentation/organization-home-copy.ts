@@ -1,9 +1,10 @@
 import type { CompetitionStatusDto } from "@futrob/api-contracts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export function formatCompetitionStart(startsOn: string | null, locale: string): string | null {
   if (!startsOn) return null;
-  return new Intl.DateTimeFormat(locale, {
+  return getDateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",

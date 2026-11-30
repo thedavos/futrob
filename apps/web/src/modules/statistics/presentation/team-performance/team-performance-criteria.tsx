@@ -23,6 +23,7 @@ import {
   teamPerformanceWeight,
 } from "./team-performance-model.ts";
 import { styles } from "./team-performance-page.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
  * Compact, collapsible methodology strip: keeps window, eligibility and period visible at all
@@ -38,8 +39,8 @@ export function Criteria({
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const { locale } = useI18n();
-  const shortDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
-  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const shortDate = getDateTimeFormat(locale, { dateStyle: "medium" });
+  const dateTime = getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const { from, through } = ranking.window;
   const approved = teamPerformanceSummary(ranking).approvedSources;
   const voided = ranking.sources.filter((source) => source.status === "voided").length;

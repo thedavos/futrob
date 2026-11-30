@@ -48,6 +48,7 @@ import {
   ProviderHealthRefreshSkeleton,
   ProviderHealthSkeleton,
 } from "./provider-health-skeleton.tsx";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const PROVIDER_KEY: GameDataProviderKeyQuery = "ea-clubs";
 const KPI_ICON_SIZE = 32;
@@ -144,9 +145,9 @@ function DeniedState() {
 
 function ProviderHealthContent({ view }: { readonly view: ProviderHealthView }) {
   const { locale, t } = useI18n();
-  const numbers = new Intl.NumberFormat(locale);
-  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
-  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" });
+  const numbers = getNumberFormat(locale);
+  const percent = getNumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
+  const dateTime = getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" });
   const formatPercent = (value: number | null) => (value === null ? null : percent.format(value));
   const formatDate = (value: Date | null, fallback: string) =>
     value === null ? fallback : dateTime.format(value);

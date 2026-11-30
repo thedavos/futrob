@@ -28,6 +28,7 @@ import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { styles } from "./competition-disputes-page.styles.ts";
 import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
 import { isRefusal, useCompetitionDisputesQuery } from "./encounter-queries.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type CompetitionDisputesState =
   | { readonly kind: "loading" }
@@ -180,7 +181,7 @@ function DisputeList({
   readonly locale: string;
   readonly t: Translator;
 }) {
-  const when = new Intl.DateTimeFormat(locale, {
+  const when = getDateTimeFormat(locale, {
     timeZone: data.competition.timeZone,
     weekday: "short",
     day: "numeric",

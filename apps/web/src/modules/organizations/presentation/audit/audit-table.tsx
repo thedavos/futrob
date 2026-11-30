@@ -27,6 +27,7 @@ import {
   auditObjectMeta,
 } from "./audit-labels.ts";
 import { styles } from "./audit.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 function AuditActionBadge({ action }: { readonly action: string }) {
   const { t } = useI18n();
@@ -90,7 +91,7 @@ export function AuditTable({
   readonly onSelect: (entry: OrganizationAuditEntryDto) => void;
 }) {
   const { t, locale } = useI18n();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const date = getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 
   return (
     <>

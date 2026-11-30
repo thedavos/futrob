@@ -5,6 +5,7 @@ import type {
   CompetitionEncounterStatusDto,
   EncounterMatchScoreDto,
 } from "@futrob/api-contracts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type EncounterStatusFilter = "all" | CompetitionEncounterStatusDto;
 
@@ -219,7 +220,7 @@ export function groupEncountersByRound(
   timeZone: string,
 ): readonly EncounterRoundGroup[] {
   // One formatter for the whole list: building one per Encounter costs tens of ms per filter.
-  const localDay = new Intl.DateTimeFormat("en-CA", {
+  const localDay = getDateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",

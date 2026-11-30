@@ -45,6 +45,7 @@ import {
   organizationCompetitionStatusLabel,
 } from "./organization-home-copy.ts";
 import { organizationHomeLayout as layout } from "./organization-home.styles.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   trophy: {
@@ -101,7 +102,7 @@ export function OrganizationHomeCompetitionsTable({
 }) {
   const { locale, t } = useI18n();
   const titleId = useId();
-  const numberFormat = new Intl.NumberFormat(locale);
+  const numberFormat = getNumberFormat(locale);
   const bodyCell = applyStyles(layout.bodyCell);
   const actionsCell = applyStyles(layout.bodyCell, layout.alignCenter);
   const participantQueries = useQueries({

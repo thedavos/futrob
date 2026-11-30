@@ -10,6 +10,7 @@ import {
   type SlotSelection,
 } from "./encounter-preview.ts";
 import { styles } from "./selection.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type ProposalSlotsProps = {
   readonly approved?: boolean;
@@ -131,7 +132,7 @@ function slotLine(
 function playedMatch(candidate: EncounterCandidateDto, encounter: EncounterViewDto, t: Translator) {
   return t("encounter.selection.slot.played", {
     match: candidate.reference.externalId,
-    time: new Intl.DateTimeFormat(t.locale, {
+    time: getDateTimeFormat(t.locale, {
       timeZone: encounter.competition.timeZone,
       weekday: "short",
       day: "numeric",

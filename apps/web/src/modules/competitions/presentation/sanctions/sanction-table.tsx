@@ -23,6 +23,7 @@ import {
   sanctionTypeLabel,
 } from "./sanction-view.ts";
 import { styles } from "./sanctions.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
  * Sanctions with their audit trail. Revoked rows stay listed with who withdrew them and
@@ -38,7 +39,7 @@ export function SanctionTable({
   readonly sanctions: readonly CompetitionSanctionDto[];
 }) {
   const { locale, t } = useI18n();
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const date = getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   return (
     <Table aria-label={label} className={styles.table} dense>
       <TableHeader>

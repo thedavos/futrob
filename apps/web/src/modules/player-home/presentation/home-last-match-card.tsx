@@ -31,6 +31,7 @@ import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx
 import { HomeCard } from "./home-card.tsx";
 import { lastMatchWhen } from "./player-home-copy.ts";
 import type { PlayerHomeBottomLeftSlot } from "./player-home-model.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const ICON_SIZE = 32;
 
@@ -145,7 +146,7 @@ export function HomeLastMatchCard({
   readonly slot: PlayerHomeBottomLeftSlot;
 }) {
   const { locale, t } = useI18n();
-  const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const numberFormat = getNumberFormat(locale, { maximumFractionDigits: 1 });
 
   switch (slot.kind) {
     case "last-match": {

@@ -37,6 +37,7 @@ import {
   gameProfileQueryFromRange,
   type PlayerStatisticsCalendarRange,
 } from "./player-statistics-period.ts";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const PlayerProfileCharts = lazy(() =>
   import("./player-profile-charts.tsx").then((module) => ({
@@ -146,14 +147,14 @@ function PlayerStatisticsPageLoaded({
   const { t, locale } = useI18n();
   const query = gameProfileQueryFromRange({ externalClubId, range: period });
   const profileQuery = useMyGameProfileQuery(query, profileReady);
-  const numberFormat = new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     maximumFractionDigits: 2,
   });
-  const percentFormat = new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const percentFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     style: "percent",
     maximumFractionDigits: 0,
   });
-  const dateFormat = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+  const dateFormat = getDateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
     day: "numeric",
     month: "short",
   });

@@ -12,6 +12,7 @@ import { formatDateKey } from "./fixture-calendar-dates.ts";
 import type { FixtureCalendarEntry, FixtureDayUniformContext } from "./fixture-calendar-model.ts";
 import { roundStyles } from "./fixture-calendar-rounds.styles.ts";
 import { styles } from "./fixture-calendar.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type FixtureCalendarScope = {
   readonly organizationId: string;
@@ -36,7 +37,7 @@ export function fixtureCalendarFormat(
   t: Translator,
   stageCount: number,
 ): FixtureCalendarFormat {
-  const time = new Intl.DateTimeFormat(locale, {
+  const time = getDateTimeFormat(locale, {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",

@@ -13,6 +13,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { HomeKpiGroup, HomeKpiStat } from "@/shared/presentation/stats/home-kpi.tsx";
 import { HomeBanner, HomeCard } from "./home-card.tsx";
 import type { PlayerHomePerformanceSlot } from "./player-home-model.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const KPI_ICON_SIZE = 32;
 
@@ -42,7 +43,7 @@ const styles = stylex.create({
 
 export function HomePerformance({ slot }: { readonly slot: PlayerHomePerformanceSlot }) {
   const { locale, t } = useI18n();
-  const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const numberFormat = getNumberFormat(locale, { maximumFractionDigits: 1 });
 
   switch (slot.kind) {
     case "stats": {

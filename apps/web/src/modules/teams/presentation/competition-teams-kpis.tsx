@@ -10,6 +10,7 @@ import {
   HomeKpiStat,
 } from "@/shared/presentation/stats/home-kpi.tsx";
 import type { CompetitionTeamsSummary } from "./competition-teams-model.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   section: {
@@ -33,7 +34,7 @@ export function CompetitionTeamsKpis({
     return <HomeKpiSkeletonGroup columns={3} label={t("competition.teams.kpi.loading")} />;
   }
 
-  const numberFormat = new Intl.NumberFormat(locale);
+  const numberFormat = getNumberFormat(locale);
   const emptyLabel = t("player.noData");
 
   return (

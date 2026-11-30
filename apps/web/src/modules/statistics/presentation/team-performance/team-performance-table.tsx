@@ -36,6 +36,7 @@ import {
   type TeamPerformanceRowView,
 } from "./team-performance-model.ts";
 import { styles } from "./team-performance-page.styles.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const REASON = {
   complete: { variant: "neutral", icon: CheckCircleIcon },
@@ -69,9 +70,9 @@ export function RankingTable({
   const basePanelId = useId();
   const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
   const { locale } = useI18n();
-  const integer = new Intl.NumberFormat(locale);
-  const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const signedDecimal = new Intl.NumberFormat(locale, {
+  const integer = getNumberFormat(locale);
+  const decimal = getNumberFormat(locale, { maximumFractionDigits: 1 });
+  const signedDecimal = getNumberFormat(locale, {
     maximumFractionDigits: 2,
     signDisplay: "exceptZero",
   });

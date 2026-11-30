@@ -20,6 +20,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type { AuditFilters } from "./audit-filters.tsx";
 import { styles } from "./audit.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 function utcDayString(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -28,7 +29,7 @@ function utcDayString(date: Date): string {
 function formatDayShort(day: string, locale: string): string {
   const parsed = new Date(`${day}T00:00:00.000Z`);
   if (Number.isNaN(parsed.getTime())) return day;
-  return new Intl.DateTimeFormat(locale, {
+  return getDateTimeFormat(locale, {
     month: "short",
     day: "numeric",
     timeZone: "UTC",

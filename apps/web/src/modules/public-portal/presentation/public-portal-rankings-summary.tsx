@@ -5,6 +5,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
 import { publicRankingSummary, rankingUsesPerMatchRate } from "./public-portal-model.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Ranking = GetPublicRankingResponse["ranking"];
 
@@ -15,9 +16,9 @@ function playerWithTeam(player: string, team: string | null, t: Translator): str
 export function PortalRankingSummaryStrip({ ranking }: { readonly ranking: Ranking }) {
   const { locale, t } = useI18n();
   const summary = publicRankingSummary(ranking);
-  const integer = new Intl.NumberFormat(locale);
-  const valueFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  const rateFormat = new Intl.NumberFormat(locale, {
+  const integer = getNumberFormat(locale);
+  const valueFormat = getNumberFormat(locale, { maximumFractionDigits: 2 });
+  const rateFormat = getNumberFormat(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

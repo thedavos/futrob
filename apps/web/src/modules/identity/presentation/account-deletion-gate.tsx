@@ -14,6 +14,7 @@ import {
   useAccountDeletionQuery,
   useCancelAccountDeletionMutation,
 } from "./account/account-queries.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   frame: {
@@ -72,7 +73,7 @@ export function AccountDeletionGate({
   const gate = accountDeletionGate(status.data);
   if (gate.kind === "open") return children;
 
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(gate.scheduledFor);
+  const date = getDateTimeFormat(locale, { dateStyle: "long" }).format(gate.scheduledFor);
   return (
     <main {...applyStyles(styles.frame)}>
       <div {...applyStyles(styles.stack)}>

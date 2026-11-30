@@ -24,11 +24,15 @@ export function useScheduleChanges(encounterId: string, enabled: boolean): Sched
     query.error instanceof FutrobApiError && [401, 403, 404].includes(query.error.status);
   if (refused) return { kind: "forbidden" };
   if (query.data) {
-    // Success or failure, the hero, slots and list must show what the server now holds.
+    // Success or failure, the hero, slots and list must show what the server now holds. A
+    // reschedule moves the encounter's time (encounter reads, the fixture calendar, the
+    // player's next encounter) and opens or closes pending actions (activities); nothing in
+    // the competition draft, listing or roster depends on it.
     const reread = () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.encounters.all }),
-        client.invalidateQueries({ queryKey: queryKeys.competitions.all }),
+        client.invalidateQueries({ queryKey: queryKeys.scheduling.all }),
+        client.invalidateQueries({ queryKey: queryKeys.activities.all }),
         client.invalidateQueries({ queryKey: queryKeys.players.meNextEncounter() }),
       ]);
     const run = async <Result>(command: () => Promise<Result>): Promise<void> => {

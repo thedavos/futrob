@@ -35,6 +35,7 @@ import { announceIdentityChange } from "@/shared/presentation/query/identity-cha
 import type { AccountAuth } from "./account-auth.ts";
 import { useAccountDeletionQuery, useRequestAccountDeletionMutation } from "./account-queries.ts";
 import { styles } from "./account.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export function blockerCopy(blocker: AccountDeletionBlockerDto, t: Translator): string {
   return blocker.kind === "sole-organizer"
@@ -59,7 +60,7 @@ export function DeleteAccountSection({
 }) {
   const { t, locale } = useI18n();
   const status = useAccountDeletionQuery(active);
-  const format = new Intl.DateTimeFormat(locale, { dateStyle: "long" });
+  const format = getDateTimeFormat(locale, { dateStyle: "long" });
   return (
     <section aria-labelledby="settings-delete-title" {...applyStyles(styles.section)}>
       <SectionTitle id="settings-delete-title">{t("settings.section.delete")}</SectionTitle>

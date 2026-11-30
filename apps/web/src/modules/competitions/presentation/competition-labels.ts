@@ -8,6 +8,7 @@ import type {
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type CompetitionMark = "league" | "cup";
 export type CompetitionBadgeTone = "primary" | "info" | "neutral" | "warning" | "outline";
@@ -143,7 +144,7 @@ function competitionRegionKey(region: CompetitionRegionDto): ParameterlessMessag
 }
 
 const calendarFormat = (locale: "es" | "en") =>
-  new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+  getDateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
     day: "numeric",
     month: "short",
     year: "numeric",

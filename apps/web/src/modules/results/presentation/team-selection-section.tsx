@@ -40,6 +40,7 @@ import {
 import { styles } from "./selection.styles.ts";
 import { useCommandAttempt } from "./use-command-attempt.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type TeamSide = "home" | "away";
 
@@ -81,7 +82,7 @@ export function TeamSelectionSection({
   if (state.kind === "hidden") return null;
   const { acting } = state;
   const read = draft.submission.status === "refused" ? { kind: "forbidden" as const } : state.read;
-  const format = new Intl.DateTimeFormat(locale, {
+  const format = getDateTimeFormat(locale, {
     timeZone: encounter.competition.timeZone,
     dateStyle: "medium",
     timeStyle: "short",

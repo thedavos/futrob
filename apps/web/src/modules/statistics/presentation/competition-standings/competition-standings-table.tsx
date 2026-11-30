@@ -30,6 +30,7 @@ import {
   type StandingsFormats,
 } from "./competition-standings-row.tsx";
 import { styles } from "./competition-standings.styles.ts";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const LEAGUE_PRE_FORM: readonly PreFormFigureId[] = [
   "played",
@@ -66,10 +67,10 @@ export function CompetitionStandingsTable({
   // Below `md` the table prioritises identity and points; this keeps W/D/L/GF/GA one tap away.
   const [allColumns, setAllColumns] = useState(false);
   const formats: StandingsFormats = {
-    integer: new Intl.NumberFormat(t.locale),
-    signed: new Intl.NumberFormat(t.locale, { signDisplay: "exceptZero" }),
+    integer: getNumberFormat(t.locale),
+    signed: getNumberFormat(t.locale, { signDisplay: "exceptZero" }),
   };
-  const updated = new Intl.DateTimeFormat(t.locale, {
+  const updated = getDateTimeFormat(t.locale, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(snapshot.updatedAt));

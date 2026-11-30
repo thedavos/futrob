@@ -39,6 +39,7 @@ import {
 import { PortalRankingSummaryStrip } from "./public-portal-rankings-summary.tsx";
 import { rankingsStyles } from "./public-portal-rankings.styles.ts";
 import { PortalEmpty } from "./public-portal-states.tsx";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Ranking = GetPublicRankingResponse["ranking"];
 
@@ -101,14 +102,14 @@ export function PortalRankingView({
   const [query, setQuery] = useState("");
   const [teamFilter, setTeamFilter] = useState<string | null>(null);
 
-  const integer = new Intl.NumberFormat(locale);
-  const valueFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  const rateFormat = new Intl.NumberFormat(locale, {
+  const integer = getNumberFormat(locale);
+  const valueFormat = getNumberFormat(locale, { maximumFractionDigits: 2 });
+  const rateFormat = getNumberFormat(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
   const updated = ranking.updatedAt
-    ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
+    ? getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
         new Date(ranking.updatedAt),
       )
     : null;

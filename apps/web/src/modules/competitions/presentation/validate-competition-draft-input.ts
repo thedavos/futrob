@@ -4,6 +4,7 @@ import type {
   GamePlatformDto,
 } from "@futrob/api-contracts";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type CompetitionDraftField =
   | "name"
@@ -32,7 +33,7 @@ export type CompetitionDraftFieldsValue = {
 export function isIanaTimeZone(value: string): boolean {
   if (!value.trim()) return false;
   try {
-    new Intl.DateTimeFormat("es", { timeZone: value.trim() }).format();
+    getDateTimeFormat("es", { timeZone: value.trim() }).format();
     return true;
   } catch {
     return false;

@@ -41,6 +41,7 @@ import {
 import { styles } from "./selection.styles.ts";
 import { useCommandAttempt } from "./use-command-attempt.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /** `hidden` covers "not an operator" and "not known yet": nothing renders or loads. */
 export type DisputeReviewState =
@@ -76,7 +77,7 @@ export function DisputeReviewSection({
   }, [state.kind]);
   if (state.kind === "hidden") return null;
   const read = draft.submission.status === "refused" ? { kind: "forbidden" as const } : state.read;
-  const format = new Intl.DateTimeFormat(locale, {
+  const format = getDateTimeFormat(locale, {
     timeZone: encounter.competition.timeZone,
     dateStyle: "medium",
     timeStyle: "short",

@@ -15,6 +15,7 @@ import {
 import { compareByTime, TIME_SORT_DIRECTION } from "@futrob/shared-kernel";
 import { z } from "zod";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /** One anonymous read: a 404 is "not found" (never "exists but hidden"), anything else an error. */
 export type PortalRead<T> =
@@ -151,7 +152,7 @@ export function scoreSummary(score: readonly PublicMatchScoreDto[] | null): Scor
 
 /** Kick-off in the competition's time zone, so every visitor reads the same local time. */
 export function kickoffLabel(iso: string, timeZone: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return getDateTimeFormat(locale, {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -162,7 +163,7 @@ export function kickoffLabel(iso: string, timeZone: string, locale: string): str
 }
 
 export function kickoffTimeOnly(iso: string, timeZone: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return getDateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
     timeZone,
@@ -170,7 +171,7 @@ export function kickoffTimeOnly(iso: string, timeZone: string, locale: string): 
 }
 
 export function zonedDateKey(iso: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+  const parts = getDateTimeFormat("en-CA", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -183,7 +184,7 @@ export function zonedDateKey(iso: string, timeZone: string): string {
 }
 
 export function calendarDayLabel(iso: string, timeZone: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return getDateTimeFormat(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",

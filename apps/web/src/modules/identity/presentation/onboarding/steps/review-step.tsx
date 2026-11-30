@@ -101,6 +101,7 @@ import {
 import { useOnboardingFlow } from "../onboarding-flow.tsx";
 import { OnboardingShell } from "../onboarding-shell.tsx";
 import { eaPlatformLabel, platformLabel, stepsForPath } from "../onboarding-step-meta.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export function OnboardingReview() {
   const flow = useOnboardingFlow();
@@ -267,7 +268,7 @@ function invitationRoleLabel(role: "staff" | "captain" | "player", t: Translator
 }
 
 function formatInvitationExpiry(value: string, locale: "es" | "en"): string {
-  return new Intl.DateTimeFormat(locale === "es" ? "es-PE" : "en-US", {
+  return getDateTimeFormat(locale === "es" ? "es-PE" : "en-US", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));

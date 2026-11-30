@@ -36,6 +36,8 @@ function timeZoneCity(timeZone: string): string {
 /** `GMT-5` and `GMT-05:00` become `UTC-5`. A whole hour drops the minutes. */
 function utcOffsetLabel(timeZone: string, now: Date): string | null {
   try {
+    // Built once per zone while the module builds its option list, and the labels are kept;
+    // a shared cache would only retain hundreds of single-use formatters.
     const raw =
       new Intl.DateTimeFormat("en-US", {
         timeZone,

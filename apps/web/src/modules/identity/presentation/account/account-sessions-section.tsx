@@ -16,6 +16,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { AccountAuth } from "./account-auth.ts";
 import { useAccountSessionsQuery, useRevokeSessionMutation } from "./account-queries.ts";
 import { styles } from "./account.styles.ts";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const sectionStyles = stylex.create({
   sessions: { display: "flex", flexDirection: "column", gap: "0.75rem", padding: 0, margin: 0 },
@@ -52,7 +53,7 @@ export function SessionsSection({
   const { t, locale } = useI18n();
   const sessions = useAccountSessionsQuery(auth, active);
   const revoke = useRevokeSessionMutation(auth);
-  const format = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const format = getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const others = sessions.data?.sessions.filter((session) => !session.current) ?? [];
   return (
     <section aria-labelledby="settings-sessions-title" {...applyStyles(styles.section)}>
