@@ -3,5 +3,4 @@ export {
   configurePlayerMatchesStory,
   configurePlayerStatisticsStory,
   statisticsBrowserClient,
-  StatisticsClientError,
 } from "../../apps/web/src/modules/statistics/presentation/player-matches-story-client.ts";

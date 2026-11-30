@@ -4,8 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { InspectCompetitionInvitationResponse } from "@futrob/api-contracts";
 
+import { futrobApiError } from "@futrob/sdk/testing";
 import { OnboardingStoryRouter, createFakeOnboardingGateway } from "./onboarding-story-router.tsx";
-import { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
 
 beforeEach(() => {
   vi.stubGlobal("PointerEvent", MouseEvent);
@@ -95,7 +95,7 @@ describe("onboarding invitation preview", () => {
         gateway={createFakeOnboardingGateway({
           path: "invitation",
           currentStep: "invitation",
-          inspectError: new IdentityOnboardingClientError(400, code, requestId),
+          inspectError: futrobApiError(400, code, { requestId: requestId }),
         })}
         initialPath="/onboarding/invitation"
       />,
@@ -139,11 +139,9 @@ describe("onboarding invitation preview", () => {
     fireEvent.change(input, { target: { value: "new-token" } });
     await act(async () => {
       rejectInspection(
-        new IdentityOnboardingClientError(
-          400,
-          "organizations.invitation_expired",
-          "2170e2f6-a47e-4338-83c3-27c054630802",
-        ),
+        futrobApiError(400, "organizations.invitation_expired", {
+          requestId: "2170e2f6-a47e-4338-83c3-27c054630802",
+        }),
       );
     });
 
@@ -182,12 +180,10 @@ describe("onboarding invitation preview", () => {
         gateway={createFakeOnboardingGateway({
           path: "invitation",
           currentStep: "invitation",
-          inspectError: new IdentityOnboardingClientError(
-            429,
-            "api.rate_limited",
-            "2170e2f6-a47e-4338-83c3-27c054630803",
-            2,
-          ),
+          inspectError: futrobApiError(429, "api.rate_limited", {
+            requestId: "2170e2f6-a47e-4338-83c3-27c054630803",
+            retryAfterSeconds: 2,
+          }),
         })}
         initialPath="/onboarding/invitation"
       />,

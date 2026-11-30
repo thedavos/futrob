@@ -215,6 +215,8 @@ export class HttpClient {
         code: "sdk.http_error",
         messageKey: "errors.http",
         requestId: responseRequestId.success ? responseRequestId.data : undefined,
+        // An unreadable body must not drop the server's wait: rate-limit UIs count down from it.
+        retryAfterSeconds: parseRetryAfterSeconds(response.headers.get("Retry-After")),
       },
     });
   }

@@ -19,7 +19,7 @@ import {
   PageHeaderTitle,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { ActivityClientError } from "./activity-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
 import { ActivityFeedList, ActivityFeedSkeleton } from "./activity-feed-list.tsx";
 import { useActivityFeedQuery } from "./activity-queries.ts";
 import type { ActivityFeedSource } from "./activity-sources.ts";
@@ -176,7 +176,7 @@ function ActivityPage({ source }: { readonly source: ActivityFeedSource }) {
     state = { status: "pending" };
   } else if (query.isError) {
     state =
-      query.error instanceof ActivityClientError && query.error.status === 403
+      query.error instanceof FutrobApiError && query.error.status === 403
         ? { status: "forbidden" }
         : { status: "error", retry: () => void query.refetch() };
   } else {

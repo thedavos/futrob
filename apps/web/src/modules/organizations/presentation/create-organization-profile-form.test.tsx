@@ -11,9 +11,9 @@ import type {
   OrganizationSlugAvailabilityResponse,
   SetOrganizationLogoRequest,
 } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import { CreateOrganizationProfileForm } from "./create-organization-profile-form.tsx";
 
 type TestNavigateInput = {
@@ -115,7 +115,7 @@ function pickFile(container: HTMLElement, file: File) {
 }
 
 function clientError(code: string, status = 409) {
-  return new OrganizationsClientError({ status, code, message: code });
+  return futrobApiError(status, code);
 }
 
 describe("CreateOrganizationProfileForm", () => {

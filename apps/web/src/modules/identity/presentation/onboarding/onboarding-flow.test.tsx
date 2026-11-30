@@ -11,7 +11,7 @@ import {
   STORY_EXTERNAL_CLUBS,
   createFakeOnboardingGateway,
 } from "./onboarding-story-router.tsx";
-import { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { GameDataClientError } from "@/modules/game-data/presentation/game-data-browser-client.ts";
 import { memoryOnboardingDraftStore } from "./onboarding-draft-storage.ts";
 
@@ -285,7 +285,7 @@ describe("OnboardingFlowProvider initialization", () => {
     render(
       <OnboardingStoryRouter
         gateway={createFakeOnboardingGateway({
-          saveError: new IdentityOnboardingClientError(502, "identity.onboarding_request_failed"),
+          saveError: futrobApiError(502, "identity.onboarding_request_failed"),
         })}
         initialPath="/onboarding/intention"
       />,
@@ -307,11 +307,9 @@ describe("OnboardingFlowProvider initialization", () => {
         gateway={createFakeOnboardingGateway({
           path: "organization",
           currentStep: "organization",
-          checkNameError: new IdentityOnboardingClientError(
-            502,
-            "identity.onboarding_request_failed",
-            requestId,
-          ),
+          checkNameError: futrobApiError(502, "identity.onboarding_request_failed", {
+            requestId: requestId,
+          }),
         })}
         initialPath="/onboarding/organization"
       />,
@@ -336,10 +334,7 @@ describe("OnboardingFlowProvider initialization", () => {
         gateway={createFakeOnboardingGateway({
           path: "organization",
           currentStep: "organization",
-          checkNameError: new IdentityOnboardingClientError(
-            502,
-            "identity.onboarding_request_failed",
-          ),
+          checkNameError: futrobApiError(502, "identity.onboarding_request_failed"),
         })}
         initialPath="/onboarding/organization"
       />,
@@ -397,7 +392,7 @@ describe("OnboardingFlowProvider initialization", () => {
     render(
       <OnboardingStoryRouter
         gateway={createFakeOnboardingGateway({
-          completeError: new IdentityOnboardingClientError(400, code, requestId),
+          completeError: futrobApiError(400, code, { requestId: requestId }),
         })}
         initialPath="/onboarding/intention"
       />,
@@ -422,12 +417,10 @@ describe("OnboardingFlowProvider initialization", () => {
 
   it("keeps invitation input and unlocks finish after a rate-limit wait", async () => {
     const gateway = createFakeOnboardingGateway({
-      completeError: new IdentityOnboardingClientError(
-        429,
-        "api.rate_limited",
-        "2170e2f6-a47e-4338-83c3-27c054630800",
-        2,
-      ),
+      completeError: futrobApiError(429, "api.rate_limited", {
+        requestId: "2170e2f6-a47e-4338-83c3-27c054630800",
+        retryAfterSeconds: 2,
+      }),
     });
     render(<OnboardingStoryRouter gateway={gateway} initialPath="/onboarding/intention" />);
 

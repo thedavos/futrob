@@ -23,6 +23,7 @@ import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import type { GamePlatformDto, PlayerGameAccountDto } from "@futrob/api-contracts";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
+import { FutrobApiError } from "@futrob/sdk";
 import { formatProviderGameEdition } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { FieldsetError } from "@/shared/presentation/forms/fieldset-error.tsx";
 import { GameEditionField } from "@/shared/presentation/forms/game-edition-field.tsx";
@@ -30,7 +31,6 @@ import { knownGameEditions } from "@/shared/presentation/forms/known-game-editio
 import { PlatformChoice } from "@/shared/presentation/forms/platform-choice.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { TeamsClientError } from "./teams-browser-client.ts";
 import { useUpdateMyGameAccountMutation } from "./player-queries.ts";
 
 type InvalidField = "identifier" | "platform" | "edition";
@@ -170,7 +170,7 @@ export function EditGameAccountDialog({
       });
       onOpenChange(false);
     } catch (caught) {
-      if (caught instanceof TeamsClientError) {
+      if (caught instanceof FutrobApiError) {
         if (caught.code === "teams.invalid_game_account_identifier") {
           setInvalidField("identifier");
           setValidationErrorKey("onboarding.account.identifier.required");

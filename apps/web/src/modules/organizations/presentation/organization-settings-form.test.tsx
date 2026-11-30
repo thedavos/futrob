@@ -11,11 +11,11 @@ import type {
   UpdateOrganizationProfileRequest,
 } from "@futrob/api-contracts";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import { OrganizationSettingsForm } from "./organization-settings-form.tsx";
 import { OrganizationSettingsPage } from "./organization-settings-page.tsx";
 
@@ -103,7 +103,7 @@ function pickFile(container: HTMLElement, file: File) {
 }
 
 function clientError(code: string, status = 409) {
-  return new OrganizationsClientError({ status, code, message: code });
+  return futrobApiError(status, code);
 }
 
 describe("OrganizationSettingsForm", () => {

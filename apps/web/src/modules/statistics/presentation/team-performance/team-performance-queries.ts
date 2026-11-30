@@ -1,13 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  getTeamPerformanceRankingResponseSchema,
-  type GetTeamPerformanceRankingResponse,
-} from "@futrob/api-contracts";
-import { requestBrowserJson } from "@/shared/infrastructure/http/browser-json-request.ts";
+import type { GetTeamPerformanceRankingResponse } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal } from "@/shared/presentation/query/stored-refusal.ts";
-import { StatisticsClientError } from "../statistics-browser-client.ts";
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
 
@@ -25,18 +22,10 @@ export type TeamPerformanceRankingResult =
 export const teamPerformanceRankingQueryKey = ({ organizationId, competitionId }: Scope) =>
   [...queryKeys.statistics.all, "team-performance", organizationId, competitionId] as const;
 
-export function getTeamPerformanceRanking({
-  organizationId,
-  competitionId,
-}: Scope): Promise<GetTeamPerformanceRankingResponse> {
-  return requestBrowserJson({
-    path: `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}/team-performance-ranking`,
-    method: "GET",
-    schema: getTeamPerformanceRankingResponseSchema,
-    fallbackCode: "statistics.team_performance_load_failed",
-    createError: (status, error) =>
-      new StatisticsClientError(status, error.code, error.requestId, error.retryAfterSeconds),
-  });
+export function getTeamPerformanceRanking(
+  scope: Scope,
+): Promise<GetTeamPerformanceRankingResponse> {
+  return browserSdkClient().statistics.getTeamPerformanceRanking(scope);
 }
 
 export async function loadTeamPerformanceRanking(
@@ -45,8 +34,7 @@ export async function loadTeamPerformanceRanking(
   try {
     return await readRanking(scope);
   } catch (error) {
-    if (error instanceof StatisticsClientError && error.status === 402)
-      return { kind: "notInPlan" };
+    if (error instanceof FutrobApiError && error.status === 402) return { kind: "notInPlan" };
     throw error;
   }
 }
@@ -54,7 +42,7 @@ export async function loadTeamPerformanceRanking(
 async function readRanking(scope: Scope): Promise<TeamPerformanceRankingResult> {
   const readResult = await readKeepingRefusal(
     () => getTeamPerformanceRanking(scope),
-    (error) => (error instanceof StatisticsClientError ? error.status : undefined),
+    (error) => (error instanceof FutrobApiError ? error.status : undefined),
   );
   if (readResult.outcome === "refused") return { kind: "refused", status: readResult.status };
   return { kind: "ranking", response: readResult.value };

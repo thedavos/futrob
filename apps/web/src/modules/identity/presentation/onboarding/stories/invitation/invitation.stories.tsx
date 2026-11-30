@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
 
+import { futrobApiError } from "@futrob/sdk/testing";
 import {
   OnboardingStoryRouter,
   createFakeOnboardingGateway,
@@ -56,11 +56,9 @@ export const ExpiredError: Story = {
       gateway={createFakeOnboardingGateway({
         path: "invitation",
         currentStep: "invitation",
-        inspectError: new IdentityOnboardingClientError(
-          400,
-          "organizations.invitation_expired",
-          "2170e2f6-a47e-4338-83c3-27c054630810",
-        ),
+        inspectError: futrobApiError(400, "organizations.invitation_expired", {
+          requestId: "2170e2f6-a47e-4338-83c3-27c054630810",
+        }),
       })}
       initialPath="/onboarding/invitation"
     />
@@ -82,12 +80,10 @@ export const RateLimitedRetry: Story = {
       gateway={createFakeOnboardingGateway({
         path: "invitation",
         currentStep: "invitation",
-        inspectError: new IdentityOnboardingClientError(
-          429,
-          "api.rate_limited",
-          "2170e2f6-a47e-4338-83c3-27c054630811",
-          30,
-        ),
+        inspectError: futrobApiError(429, "api.rate_limited", {
+          requestId: "2170e2f6-a47e-4338-83c3-27c054630811",
+          retryAfterSeconds: 30,
+        }),
       })}
       initialPath="/onboarding/invitation"
     />

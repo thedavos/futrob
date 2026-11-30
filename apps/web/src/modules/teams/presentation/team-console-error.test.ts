@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { teamConsoleError } from "./team-console-error.ts";
-import { TeamsClientError } from "./teams-browser-client.ts";
 
 const es = createTranslator("es");
 const en = createTranslator("en");
@@ -15,13 +15,13 @@ describe("teamConsoleError", () => {
     ["teams.roster_invitation_expired", "ya expiró", "has expired"],
     ["teams.client_network_error", "Conservamos tu contexto", "context is kept"],
   ])("maps %s to actionable copy in both languages", (code, spanish, english) => {
-    const error = new TeamsClientError(400, code);
+    const error = futrobApiError(400, code);
     expect(teamConsoleError(error, es).message).toContain(spanish);
     expect(teamConsoleError(error, en).message).toContain(english);
   });
 
   it("falls back to the generic message for unknown codes and plain errors", () => {
-    expect(teamConsoleError(new TeamsClientError(500, "teams.unknown"), en).message).toBe(
+    expect(teamConsoleError(futrobApiError(500, "teams.unknown"), en).message).toBe(
       en("errors.fallback"),
     );
     expect(teamConsoleError(new Error("boom"), es).message).toBe(es("errors.fallback"));
@@ -30,7 +30,10 @@ describe("teamConsoleError", () => {
   it("keeps the request ID for support", () => {
     const requestId = "16feecf8-07f3-460e-8b09-e7c098445fde";
     expect(
-      teamConsoleError(new TeamsClientError(403, "authorization.forbidden", requestId), es),
+      teamConsoleError(
+        futrobApiError(403, "authorization.forbidden", { requestId: requestId }),
+        es,
+      ),
     ).toMatchObject({ requestId });
   });
 });

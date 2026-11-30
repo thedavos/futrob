@@ -1,21 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
-import { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { finalizationError } from "./onboarding-finalization-errors.ts";
 
 describe("finalizationError", () => {
   it("maps typed and unknown errors without exposing transport messages", () => {
     expect(
-      finalizationError(
-        "invitation",
-        new IdentityOnboardingClientError(404, "organizations.invitation_not_found"),
-      ),
+      finalizationError("invitation", futrobApiError(404, "organizations.invitation_not_found")),
     ).toEqual({ messageKey: "errors.organizations.invitation_not_found" });
-    expect(
-      finalizationError(
-        "player",
-        new IdentityOnboardingClientError(502, "provider.secret_message"),
-      ),
-    ).toEqual({ messageKey: "errors.onboarding.completePlayer" });
+    expect(finalizationError("player", futrobApiError(502, "provider.secret_message"))).toEqual({
+      messageKey: "errors.onboarding.completePlayer",
+    });
   });
 
   it.each([
@@ -24,44 +18,30 @@ describe("finalizationError", () => {
     "organizations.invitation_revoked",
     "organizations.invitation_invalid",
   ] as const)("maps invitation finish code %s", (code) => {
-    expect(finalizationError("invitation", new IdentityOnboardingClientError(400, code))).toEqual({
+    expect(finalizationError("invitation", futrobApiError(400, code))).toEqual({
       messageKey: `errors.${code}`,
     });
   });
 
   it("maps organization name conflict and falls back for other org codes", () => {
     expect(
-      finalizationError(
-        "organization",
-        new IdentityOnboardingClientError(409, "organizations.name_conflict"),
-      ),
+      finalizationError("organization", futrobApiError(409, "organizations.name_conflict")),
     ).toEqual({ messageKey: "errors.organizations.name_conflict" });
     expect(
-      finalizationError(
-        "organization",
-        new IdentityOnboardingClientError(400, "organizations.invalid_name"),
-      ),
+      finalizationError("organization", futrobApiError(400, "organizations.invalid_name")),
     ).toEqual({ messageKey: "errors.organizations.invalid_name" });
-    expect(
-      finalizationError(
-        "organization",
-        new IdentityOnboardingClientError(500, "organizations.boom"),
-      ),
-    ).toEqual({ messageKey: "errors.onboarding.createOrganization" });
+    expect(finalizationError("organization", futrobApiError(500, "organizations.boom"))).toEqual({
+      messageKey: "errors.onboarding.createOrganization",
+    });
   });
 
   it("maps player finish failures and unknown errors", () => {
-    expect(
-      finalizationError("player", new IdentityOnboardingClientError(502, "teams.invalid_platform")),
-    ).toEqual({
+    expect(finalizationError("player", futrobApiError(502, "teams.invalid_platform"))).toEqual({
       messageKey: "errors.onboarding.invalidGameAccount",
     });
-    expect(
-      finalizationError(
-        "player",
-        new IdentityOnboardingClientError(500, "identity.onboarding_failed"),
-      ),
-    ).toEqual({ messageKey: "errors.onboarding.completePlayer" });
+    expect(finalizationError("player", futrobApiError(500, "identity.onboarding_failed"))).toEqual({
+      messageKey: "errors.onboarding.completePlayer",
+    });
     expect(finalizationError("player", null)).toEqual({
       messageKey: "errors.onboarding.finish",
     });
@@ -73,7 +53,7 @@ describe("finalizationError", () => {
     expect(
       finalizationError(
         "player",
-        new IdentityOnboardingClientError(502, "identity.onboarding_failed", requestId),
+        futrobApiError(502, "identity.onboarding_failed", { requestId: requestId }),
       ),
     ).toEqual({
       messageKey: "errors.onboarding.completePlayer",
@@ -87,7 +67,7 @@ describe("finalizationError", () => {
     expect(
       finalizationError(
         "invitation",
-        new IdentityOnboardingClientError(429, "api.rate_limited", requestId, 45),
+        futrobApiError(429, "api.rate_limited", { requestId: requestId, retryAfterSeconds: 45 }),
       ),
     ).toEqual({
       messageKey: "errors.api.rate_limited",

@@ -7,15 +7,16 @@ import type {
 } from "@futrob/api-contracts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, type StoredRead } from "@/shared/presentation/query/stored-refusal.ts";
-import { BillingClientError, billingBrowserClient } from "./billing-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 
 /** A refusal is stored as data so a cached plan never reappears after a 403 and a 500. */
 export type OrganizationPlanRead = StoredRead<GetOrganizationPlanResponse>;
 
 export function loadOrganizationPlan(organizationId: string): Promise<OrganizationPlanRead> {
   return readKeepingRefusal(
-    () => billingBrowserClient.getPlan(organizationId),
-    (error) => (error instanceof BillingClientError ? error.status : undefined),
+    () => browserSdkClient().billing.getOrganizationPlan(organizationId),
+    (error) => (error instanceof FutrobApiError ? error.status : undefined),
   );
 }
 
@@ -44,7 +45,7 @@ export function useRequestPlanMutation(organizationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: RequestOrganizationPlanRequest) =>
-      billingBrowserClient.requestPlan(organizationId, input),
+      browserSdkClient().billing.requestOrganizationPlan(organizationId, input),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.billing.plan(organizationId) }),
   });
@@ -53,7 +54,7 @@ export function useRequestPlanMutation(organizationId: string) {
 export function useCancelPlanRequestMutation(organizationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => billingBrowserClient.cancelPlanRequest(organizationId),
+    mutationFn: () => browserSdkClient().billing.cancelOrganizationPlanRequest(organizationId),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.billing.plan(organizationId) }),
   });
@@ -65,8 +66,8 @@ export function usePlanRequestsQuery(enabled: boolean) {
     queryKey: queryKeys.billing.planRequests(),
     queryFn: ({ signal }) =>
       readKeepingRefusal(
-        () => billingBrowserClient.listPlanRequests(signal),
-        (error) => (error instanceof BillingClientError ? error.status : undefined),
+        () => browserSdkClient().billing.listPlanRequests({ signal }),
+        (error) => (error instanceof FutrobApiError ? error.status : undefined),
       ),
     enabled,
   });
@@ -77,7 +78,7 @@ export function useAssignPlanMutation() {
   return useMutation({
     mutationFn: (input: { readonly organizationId: string } & AssignOrganizationPlanRequest) => {
       const { organizationId, ...body } = input;
-      return billingBrowserClient.assignPlan(organizationId, body);
+      return browserSdkClient().billing.assignOrganizationPlan(organizationId, body);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.billing.all }),
   });

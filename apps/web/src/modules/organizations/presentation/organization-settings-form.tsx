@@ -7,6 +7,7 @@ import type {
   UpdateOrganizationProfileRequest,
 } from "@futrob/api-contracts";
 import { Alert, AlertDescription, applyStyles, Button } from "@futrob/ui";
+import { FutrobApiError } from "@futrob/sdk";
 import { useFocusWhenIdle } from "@/shared/presentation/forms/use-focus-when-idle.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -14,7 +15,6 @@ import {
   SupportErrorAlert,
   type SupportError,
 } from "@/shared/presentation/support-error-alert.tsx";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import {
   useChangeOrganizationLogoMutation,
   useCheckOrganizationSlugMutation,
@@ -123,7 +123,7 @@ export function OrganizationSettingsForm({
           return;
         }
       } catch (caught) {
-        const clientError = caught instanceof OrganizationsClientError ? caught : null;
+        const clientError = caught instanceof FutrobApiError ? caught : null;
         setAlert(supportError(clientError, t("organizations.profile.slug.checkFailed")));
         return;
       }
@@ -134,7 +134,7 @@ export function OrganizationSettingsForm({
       try {
         current = await updateProfile.mutateAsync(patch);
       } catch (caught) {
-        const clientError = caught instanceof OrganizationsClientError ? caught : null;
+        const clientError = caught instanceof FutrobApiError ? caught : null;
         const field = fieldError(clientError, t);
         if (field) {
           setErrors(field.errors);
@@ -150,7 +150,7 @@ export function OrganizationSettingsForm({
       try {
         current = await changeLogo.mutateAsync(value.logo.kind === "file" ? value.logo.file : null);
       } catch (caught) {
-        const clientError = caught instanceof OrganizationsClientError ? caught : null;
+        const clientError = caught instanceof FutrobApiError ? caught : null;
         setStored(current);
         setValue({ ...initialValue(current), logo: value.logo });
         setAlert(supportError(clientError, t("organizations.settings.logoFailed")));
@@ -226,7 +226,7 @@ function logoNeedsSaving(
 }
 
 function fieldError(
-  error: OrganizationsClientError | null,
+  error: FutrobApiError | null,
   t: Translator,
 ): { errors: OrganizationProfileErrors; focus: "name" | "slug" } | null {
   if (!error) return null;
@@ -244,7 +244,7 @@ function fieldError(
   }
 }
 
-function supportError(error: OrganizationsClientError | null, message: string): SupportError {
+function supportError(error: FutrobApiError | null, message: string): SupportError {
   return {
     message,
     requestId: error?.requestId,

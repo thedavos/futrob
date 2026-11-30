@@ -3,21 +3,15 @@ import type {
   GetMyMatchesResponse,
   GetMyRecentMatchesResponse,
   GetMyStatisticsResponse,
-  RequestId,
 } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
 
 /** Storybook-only client. Production code keeps `statistics-browser-client.ts`. */
-export class StatisticsClientError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly requestId?: RequestId,
-    readonly retryAfterSeconds?: number,
-  ) {
-    super(code);
-    this.name = "StatisticsClientError";
-  }
-}
+const unavailable = () =>
+  new FutrobApiError({
+    status: 503,
+    body: { code: "game_data.unavailable", messageKey: "errors.game_data.unavailable" },
+  });
 
 export type PlayerMatchesStoryState = {
   readonly recent: "pending" | "error" | GetMyRecentMatchesResponse;
@@ -57,7 +51,7 @@ export const statisticsBrowserClient = {
     const recent = state.recent;
     if (recent === "pending") return hang();
     if (recent === "error") {
-      return Promise.reject(new StatisticsClientError(503, "game_data.unavailable"));
+      return Promise.reject(unavailable());
     }
     return Promise.resolve(recent);
   },
@@ -70,7 +64,7 @@ export const statisticsBrowserClient = {
     const profile = state.profile;
     if (profile === "pending") return hang();
     if (profile === "error") {
-      return Promise.reject(new StatisticsClientError(503, "game_data.unavailable"));
+      return Promise.reject(unavailable());
     }
     return Promise.resolve(profile);
   },

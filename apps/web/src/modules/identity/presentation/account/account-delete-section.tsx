@@ -24,6 +24,7 @@ import {
 } from "@futrob/ui";
 import type { AccountDeletionBlockerDto, AccountDeletionStatusDto } from "@futrob/api-contracts";
 import {
+  FutrobApiError,
   accountDeletionAvailability,
   PASSWORD_MAX_LENGTH,
   projectedAccountDeletionDate,
@@ -31,7 +32,6 @@ import {
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { announceIdentityChange } from "@/shared/presentation/query/identity-change.ts";
-import { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
 import type { AccountAuth } from "./account-auth.ts";
 import { useAccountDeletionQuery, useRequestAccountDeletionMutation } from "./account-queries.ts";
 import { styles } from "./account.styles.ts";
@@ -136,7 +136,7 @@ const DELETE_FAILURE_COPY = {
 } as const satisfies Record<DeleteFailure, string>;
 
 function deleteFailure(error: Error): DeleteFailure {
-  if (!(error instanceof IdentityOnboardingClientError)) return "failed";
+  if (!(error instanceof FutrobApiError)) return "failed";
   if (error.code === "identity.reauthentication_failed") return "wrong-password";
   if (error.code === "identity.account_deletion_blocked") return "blocked";
   return "failed";

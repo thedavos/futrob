@@ -17,8 +17,8 @@ import type {
   AcceptCompetitionInvitationResponse,
   AcceptInvitationRequest,
 } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import { AcceptInvitationDeepLink } from "./accept-invitation-deep-link.tsx";
 import {
   forgetInvitationAccept,
@@ -125,10 +125,7 @@ describe("loadCompetitionInvitationAccept", () => {
   it("POSTs again only after an explicit retry forget", async () => {
     mocks.accept
       .mockRejectedValueOnce(
-        new OrganizationsClientError({
-          status: 429,
-          code: "api.rate_limited",
-          message: "api.rate_limited",
+        futrobApiError(429, "api.rate_limited", {
           requestId: "2170e2f6-a47e-4338-83c3-27c054630800",
           retryAfterSeconds: 2,
         }),
@@ -162,10 +159,7 @@ describe("AcceptInvitationDeepLink", () => {
   it("keeps the token available for manual retry after rate limiting", async () => {
     mocks.accept
       .mockRejectedValueOnce(
-        new OrganizationsClientError({
-          status: 429,
-          code: "api.rate_limited",
-          message: "api.rate_limited",
+        futrobApiError(429, "api.rate_limited", {
           requestId: "2170e2f6-a47e-4338-83c3-27c054630800",
           retryAfterSeconds: 2,
         }),

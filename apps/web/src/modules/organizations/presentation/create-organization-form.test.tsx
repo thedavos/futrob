@@ -8,9 +8,9 @@ import type {
   OrganizationNameAvailabilityRequest,
   OrganizationNameAvailabilityResponse,
 } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import { CreateOrganizationForm } from "./create-organization-form.tsx";
 
 type TestNavigateInput = {
@@ -73,7 +73,7 @@ function submit(name: string) {
 }
 
 function clientError(code: string, status = 409) {
-  return new OrganizationsClientError({ status, code, message: code });
+  return futrobApiError(status, code);
 }
 
 beforeEach(() => {
@@ -154,10 +154,7 @@ describe("CreateOrganizationForm", () => {
 
   it("does not create when the availability check fails", async () => {
     mocks.checkNameAvailability.mockRejectedValueOnce(
-      new OrganizationsClientError({
-        status: 500,
-        code: "organizations.client_error",
-        message: "organizations.client_error",
+      futrobApiError(500, "organizations.client_error", {
         requestId: "2170e2f6-a47e-4338-83c3-27c054630810",
       }),
     );

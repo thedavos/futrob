@@ -2,19 +2,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ChangeOrganizationRoleRequest,
   AcceptInvitationRequest,
-  CreateInvitationRequest,
+  CreateCompetitionInvitationRequest,
   CreateOrganizationInvitationRequest,
   CreateOrganizationRequest,
   OrganizationNameAvailabilityRequest,
   OrganizationSlugAvailabilityRequest,
   UpdateOrganizationProfileRequest,
 } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { changeOrganizationLogo } from "./change-organization-logo.ts";
-import {
-  OrganizationsClientError,
-  organizationsBrowserClient,
-} from "./organizations-browser-client.ts";
+import { organizationsBrowserClient } from "./organizations-browser-client.ts";
 
 export function useMyMembershipsQuery() {
   return useQuery({
@@ -112,7 +110,7 @@ export function useCreateCompetitionInvitationMutation(
   competitionId: string,
 ) {
   return useMutation({
-    mutationFn: (input: CreateInvitationRequest) =>
+    mutationFn: (input: CreateCompetitionInvitationRequest) =>
       organizationsBrowserClient.createCompetitionInvitation(organizationId, competitionId, input),
   });
 }
@@ -127,7 +125,7 @@ export function organizationMembersQueryOptions(organizationId: string) {
           ...(await organizationsBrowserClient.listMembers(organizationId, { signal })),
         };
       } catch (error) {
-        if (error instanceof OrganizationsClientError && [401, 403, 404].includes(error.status)) {
+        if (error instanceof FutrobApiError && [401, 403, 404].includes(error.status)) {
           return { kind: "denied" as const };
         }
         throw error;

@@ -16,10 +16,11 @@ import type {
   CreateRosterInvitationRequestInput,
   RosterMembershipRoleDto,
 } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
 import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, type StoredRead } from "@/shared/presentation/query/stored-refusal.ts";
-import { TeamsClientError, teamsBrowserClient } from "./teams-browser-client.ts";
+import { teamsBrowserClient } from "./teams-browser-client.ts";
 
 export function useCompetitionTeamManagementQuery(organizationId: string, competitionId: string) {
   type Page = Awaited<ReturnType<typeof teamsBrowserClient.listCompetitionManagement>>;
@@ -79,7 +80,7 @@ export function competitionManagementAllQueryOptions(
     queryFn: (): Promise<CompetitionManagementAllRead> =>
       readKeepingRefusal(
         () => listEveryCompetitionManagementPage(organizationId, competitionId, 50),
-        (error) => (error instanceof TeamsClientError ? error.status : undefined),
+        (error) => (error instanceof FutrobApiError ? error.status : undefined),
       ),
   });
 }

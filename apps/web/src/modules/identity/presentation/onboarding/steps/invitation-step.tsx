@@ -11,6 +11,7 @@ const styles = stylex.create({
     maxWidth: "36rem",
   },
 });
+import { FutrobApiError } from "@futrob/sdk";
 import {
   SupportErrorAlert,
   type SupportErrorAlertCopy,
@@ -23,7 +24,6 @@ import { useOnboardingFlow } from "../onboarding-flow.tsx";
 import { OnboardingShell } from "../onboarding-shell.tsx";
 import { stepsForPath } from "../onboarding-step-meta.ts";
 import { buildOnboardingFlowErrorDisplay } from "@/shared/presentation/support-fields.ts";
-import { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
 import {
   finalizationError,
   type OnboardingSupportError,
@@ -54,7 +54,7 @@ export function InvitationStep() {
         await flow.goTo("game-account", "invitation");
       }
     } catch (caught) {
-      const clientError = caught instanceof IdentityOnboardingClientError ? caught : null;
+      const clientError = caught instanceof FutrobApiError ? caught : null;
       const error = finalizationError("invitation", clientError);
       retry.start(error.retryAfterSeconds);
       setPreviewError(error);

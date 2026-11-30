@@ -8,9 +8,9 @@ import type {
   ListOrganizationMembersResponse,
   OrganizationRoleAssignmentDto,
 } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import { OrganizationMembersPage } from "./organization-members-page.tsx";
 import { OrganizationMembersSections } from "./organization-members-sections.tsx";
 import { MEMBERS_FIXTURE } from "./organization-members-page.fixtures.ts";
@@ -118,13 +118,7 @@ describe("member role management", () => {
 
   it("explains the last-organizer protection", async () => {
     const user = userEvent.setup();
-    mocks.changeMemberRole.mockRejectedValue(
-      new OrganizationsClientError({
-        status: 409,
-        code: "authorization.last_organizer",
-        message: "authorization.last_organizer",
-      }),
-    );
+    mocks.changeMemberRole.mockRejectedValue(futrobApiError(409, "authorization.last_organizer"));
     renderSections({ organizationId: "org-1", roles: true, grants: false });
     await user.click(screen.getByRole("row", { name: /Ana Torres/ }));
     const detail = within(screen.getByRole("region", { name: "Detalle del miembro" }));
@@ -140,13 +134,7 @@ describe("member role management", () => {
 
   it("explains when the role sits outside the actor's authority", async () => {
     const user = userEvent.setup();
-    mocks.changeMemberRole.mockRejectedValue(
-      new OrganizationsClientError({
-        status: 403,
-        code: "authorization.forbidden",
-        message: "authorization.forbidden",
-      }),
-    );
+    mocks.changeMemberRole.mockRejectedValue(futrobApiError(403, "authorization.forbidden"));
     renderSections({ organizationId: "org-1", roles: true, grants: false });
     const detail = await selectLucia(user);
 
@@ -202,9 +190,7 @@ describe("member role management", () => {
         },
       ],
     });
-    mocks.listMembers.mockRejectedValue(
-      new OrganizationsClientError({ status: 503, code: "api.unavailable", message: "down" }),
-    );
+    mocks.listMembers.mockRejectedValue(futrobApiError(503, "api.unavailable"));
     mocks.changeMemberRole.mockImplementation(async (organizationId, actorId, input) => ({
       organizationId,
       actorId,

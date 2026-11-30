@@ -18,7 +18,7 @@ import type {
   OnboardingStepDto,
 } from "@futrob/api-contracts";
 import { EA_SEARCH_PLATFORM } from "@futrob/api-contracts";
-import type { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
+import type { FutrobApiError } from "@futrob/sdk";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
@@ -105,12 +105,12 @@ export function createFakeOnboardingGateway(input?: {
   pendingSave?: boolean;
   failComplete?: boolean;
   /** Typed finish failure for invitation/org/player complete calls. */
-  completeError?: IdentityOnboardingClientError;
+  completeError?: FutrobApiError;
   /** Typed name-availability failure with optional support code. */
-  checkNameError?: IdentityOnboardingClientError;
+  checkNameError?: FutrobApiError;
   /** Typed save-progress failure with optional support code. */
-  saveError?: IdentityOnboardingClientError;
-  inspectError?: IdentityOnboardingClientError;
+  saveError?: FutrobApiError;
+  inspectError?: FutrobApiError;
   inspectInvitation?: OnboardingGateway["inspectCompetitionInvitation"];
   organizationNameAvailable?: boolean;
   clubs?: readonly StoryExternalClub[];

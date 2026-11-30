@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { OrganizationsClientError } from "@/modules/organizations/presentation/organizations-browser-client.ts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { invitationAcceptErrorMessage } from "./invitation-accept-errors.ts";
 
 describe("invitationAcceptErrorMessage", () => {
@@ -11,11 +11,7 @@ describe("invitationAcceptErrorMessage", () => {
     ["organizations.invitation_invalid", "La invitación ya no es válida."],
     ["organizations.client_error", "No se pudo aceptar la invitación. Inténtalo de nuevo."],
   ] as const)("maps %s", (code, message) => {
-    expect(
-      invitationAcceptErrorMessage(
-        new OrganizationsClientError({ status: 400, code, message: code }),
-      ),
-    ).toBe(message);
+    expect(invitationAcceptErrorMessage(futrobApiError(400, code))).toBe(message);
   });
 
   it("falls back for unknown errors", () => {
