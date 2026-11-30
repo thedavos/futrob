@@ -10,6 +10,7 @@ import type {
   TeamDto,
 } from "@futrob/api-contracts";
 import { ReviewStep } from "./competition-review-step.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const styles = stylex.create({
   frame: {
@@ -99,6 +100,11 @@ const meta = {
   component: ReviewStep,
   parameters: { layout: "padded" },
   decorators: [
+    (Story) => (
+      <I18nProvider initialLocale="es">
+        <Story />
+      </I18nProvider>
+    ),
     (Story) => (
       <div {...applyStyles(styles.frame)}>
         <Story />

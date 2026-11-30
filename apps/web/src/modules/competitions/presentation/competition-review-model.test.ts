@@ -8,6 +8,9 @@ import {
   rulesArePublishable,
   teamCountLabel,
 } from "./competition-review-model.ts";
+import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
+
+const es = createTranslator("es");
 
 const stage = (count: 1 | 2): CompetitionMatchRulesDto => ({
   officialMatchesPerEncounter: count,
@@ -41,21 +44,21 @@ function rules(
 
 describe("competition review copy", () => {
   it("labels optional dates and team counts", () => {
-    expect(datesLabel({ startsOn: null, endsOn: null })).toBe("Sin definir");
-    expect(datesLabel({ startsOn: "2026-10-12", endsOn: "2026-12-20" })).toBe(
+    expect(datesLabel(es, { startsOn: null, endsOn: null })).toBe("Sin definir");
+    expect(datesLabel(es, { startsOn: "2026-10-12", endsOn: "2026-12-20" })).toBe(
       "12 oct 2026 – 20 dic 2026",
     );
-    expect(teamCountLabel(0)).toBe("0 equipos");
-    expect(teamCountLabel(1)).toBe("1 equipo");
+    expect(teamCountLabel(es, 0)).toBe("0 equipos");
+    expect(teamCountLabel(es, 1)).toBe("1 equipo");
   });
 
   it("shows saved matches and points for each stage", () => {
     const league = rules(stage(1), null);
-    expect(matchesSummary("league", league)).toBe("1 partido por enfrentamiento");
-    expect(pointsSummary("league", league)).toBe("Victoria 3 · Empate 1 · Derrota 0");
+    expect(matchesSummary(es, "league", league)).toBe("1 partido por enfrentamiento");
+    expect(pointsSummary(es, "league", league)).toBe("Victoria 3 · Empate 1 · Derrota 0");
 
     const playoffs = rules(stage(1), stage(2));
-    expect(matchesSummary("league-playoffs", playoffs)).toBe(
+    expect(matchesSummary(es, "league-playoffs", playoffs)).toBe(
       "Etapa regular: 1 partido por enfrentamiento · Playoffs: 2 partidos por enfrentamiento",
     );
   });
@@ -82,10 +85,10 @@ describe("competition review copy", () => {
   it("treats Swiss like a league: regular stage only, with Buchholz in its tiebreaks", () => {
     expect(rulesArePublishable("swiss", rules(stage(1), null))).toBe(true);
     expect(rulesArePublishable("swiss", rules(stage(1), stage(2)))).toBe(false);
-    expect(reviewTiebreaks("swiss")).toBe(
+    expect(reviewTiebreaks(es, "swiss")).toBe(
       "Puntos → Buchholz → Diferencia de goles → Goles a favor",
     );
-    expect(reviewTiebreaks("league")).toBe("Puntos → Diferencia de goles → Goles a favor");
+    expect(reviewTiebreaks(es, "league")).toBe("Puntos → Diferencia de goles → Goles a favor");
   });
 
   it("accepts only the stage shape and points a publish would accept", () => {

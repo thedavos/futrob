@@ -3,55 +3,54 @@ import type {
   CompetitionFormatDto,
   CompetitionMatchRulesDto,
 } from "@futrob/api-contracts";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 
-const MONTHS = [
-  "ene",
-  "feb",
-  "mar",
-  "abr",
-  "may",
-  "jun",
-  "jul",
-  "ago",
-  "sep",
-  "oct",
-  "nov",
-  "dic",
-] as const;
-
-const TIEBREAKS = "Puntos → Diferencia de goles → Goles a favor";
-const SWISS_TIEBREAKS = "Puntos → Buchholz → Diferencia de goles → Goles a favor";
-
-export function teamCountLabel(count: number): string {
-  return count === 1 ? "1 equipo" : `${count} equipos`;
+export function teamCountLabel(t: Translator, count: number): string {
+  return t("competitions.setup.review.teamCount", { count });
 }
 
-export function reviewTiebreaks(format: CompetitionFormatDto): string {
-  return format === "swiss" ? SWISS_TIEBREAKS : TIEBREAKS;
+export function reviewTiebreaks(t: Translator, format: CompetitionFormatDto): string {
+  return t(
+    format === "swiss"
+      ? "competitions.setup.review.tiebreaksSwiss"
+      : "competitions.setup.review.tiebreaks",
+  );
 }
 
-export function datesLabel(schedule: CompetitionDraftDto["competition"]["schedule"]): string {
-  const start = schedule.startsOn ? formatDay(schedule.startsOn) : null;
-  const end = schedule.endsOn ? formatDay(schedule.endsOn) : null;
-  if (!start && !end) return "Sin definir";
+export function datesLabel(
+  t: Translator,
+  schedule: CompetitionDraftDto["competition"]["schedule"],
+): string {
+  const start = schedule.startsOn ? formatDay(t.locale, schedule.startsOn) : null;
+  const end = schedule.endsOn ? formatDay(t.locale, schedule.endsOn) : null;
   if (start && end) return `${start} – ${end}`;
-  return start ?? end ?? "Sin definir";
+  return start ?? end ?? t("competitions.setup.review.undefined");
 }
 
 export function matchesSummary(
+  t: Translator,
   format: CompetitionFormatDto,
   rules: CompetitionDraftDto["rules"],
 ): string {
-  return stageText(format, rules, (stage) =>
-    encounterLabel(stage.rules.officialMatchesPerEncounter),
+  return stageText(t, format, rules, (stage) =>
+    t("competitions.setup.review.matchesPerEncounter", {
+      count: stage.rules.officialMatchesPerEncounter,
+    }),
   );
 }
 
 export function pointsSummary(
+  t: Translator,
   format: CompetitionFormatDto,
   rules: CompetitionDraftDto["rules"],
 ): string {
-  return stageText(format, rules, (stage) => pointsLabel(stage.rules));
+  return stageText(t, format, rules, (stage) =>
+    t("competitions.setup.review.points", {
+      win: stage.rules.winPoints,
+      draw: stage.rules.drawPoints,
+      loss: stage.rules.lossPoints,
+    }),
+  );
 }
 
 /** Mirrors publish validation. Dates are optional and are not part of this check. */
@@ -75,34 +74,40 @@ export function rulesArePublishable(
 }
 
 function stageText(
+  t: Translator,
   format: CompetitionFormatDto,
   rules: CompetitionDraftDto["rules"],
   render: (stage: { readonly label: string; readonly rules: CompetitionMatchRulesDto }) => string,
 ): string {
-  const stages = stageRules(format, rules);
+  const stages = stageRules(t, format, rules);
   if (stages.length === 1) {
     const only = stages[0];
     return only ? render(only) : "—";
   }
-  return stages.map((stage) => `${stage.label}: ${render(stage)}`).join(" · ");
+  return stages
+    .map((stage) =>
+      t("competitions.setup.review.stageValue", { stage: stage.label, value: render(stage) }),
+    )
+    .join(" · ");
 }
 
-function stageRules(format: CompetitionFormatDto, rules: CompetitionDraftDto["rules"]) {
-  const knockoutLabel = format === "league-playoffs" ? "Playoffs" : "Eliminación";
+function stageRules(
+  t: Translator,
+  format: CompetitionFormatDto,
+  rules: CompetitionDraftDto["rules"],
+) {
+  const knockoutLabel = t(
+    format === "league-playoffs"
+      ? "competitionRules.stage.playoffs"
+      : "competitionRules.stage.knockout",
+  );
+  const regularLabel = t(
+    format === "swiss" ? "competitionRules.stage.swiss" : "competitions.setup.review.regularStage",
+  );
   return [
-    rules.regularStage
-      ? { label: format === "swiss" ? "Fase suiza" : "Etapa regular", rules: rules.regularStage }
-      : null,
+    rules.regularStage ? { label: regularLabel, rules: rules.regularStage } : null,
     rules.knockoutStage ? { label: knockoutLabel, rules: rules.knockoutStage } : null,
   ].filter((stage) => stage != null);
-}
-
-function encounterLabel(count: 1 | 2): string {
-  return count === 1 ? "1 partido por enfrentamiento" : "2 partidos por enfrentamiento";
-}
-
-function pointsLabel(rules: CompetitionMatchRulesDto): string {
-  return `Victoria ${rules.winPoints} · Empate ${rules.drawPoints} · Derrota ${rules.lossPoints}`;
 }
 
 function matchRulesArePublishable(rules: CompetitionMatchRulesDto): boolean {
@@ -141,9 +146,14 @@ function matchRulesArePublishable(rules: CompetitionMatchRulesDto): boolean {
   );
 }
 
-function formatDay(iso: string): string {
-  const [year, month, day] = iso.split("-");
-  const label = MONTHS[Number(month) - 1];
-  if (!year || !day || !label) return iso;
-  return `${Number(day)} ${label} ${year}`;
+/** A calendar day (`YYYY-MM-DD`), read in UTC so it never shifts to the previous day. */
+function formatDay(locale: string, iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
 }

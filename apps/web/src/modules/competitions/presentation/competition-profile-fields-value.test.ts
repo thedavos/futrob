@@ -25,7 +25,7 @@ describe("competition profile fields", () => {
       validateCompetitionProfileFields({ ...DEFAULT_PROFILE_FIELDS, minTeams: "8", maxTeams: "4" }),
     ).toEqual({
       field: "max-teams",
-      message: "El máximo debe ser igual o mayor que el mínimo.",
+      messageKey: "competitions.form.error.maxBelowMin",
     });
   });
 

@@ -1,3 +1,4 @@
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import type {
   CompetitionCoverDto,
   CompetitionDto,
@@ -29,7 +30,8 @@ export type CompetitionProfileField =
 
 export interface CompetitionProfileFieldError {
   readonly field: CompetitionProfileField;
-  readonly message: string;
+  /** Rendered with the active locale where the error shows. */
+  readonly messageKey: ParameterlessMessageKey;
 }
 
 export const DEFAULT_PROFILE_FIELDS: CompetitionProfileFieldsValue = {
@@ -63,24 +65,24 @@ export function validateCompetitionProfileFields(
 ): CompetitionProfileFieldError | null {
   const min = teamCount(value.minTeams);
   if (min === null) {
-    return { field: "min-teams", message: "Escribe un mínimo entre 2 y 256 equipos." };
+    return { field: "min-teams", messageKey: "competitions.form.error.minTeams" };
   }
   if (value.maxTeams.trim()) {
     const max = teamCount(value.maxTeams);
     if (max === null) {
       return {
         field: "max-teams",
-        message: "Escribe un máximo entre 2 y 256 equipos, o déjalo vacío.",
+        messageKey: "competitions.form.error.maxTeams",
       };
     }
     if (max < min) {
-      return { field: "max-teams", message: "El máximo debe ser igual o mayor que el mínimo." };
+      return { field: "max-teams", messageKey: "competitions.form.error.maxBelowMin" };
     }
   }
   if (value.startsOn && value.endsOn && value.endsOn < value.startsOn) {
     return {
       field: "end-date",
-      message: "Elige una fecha de fin igual o posterior a la de inicio.",
+      messageKey: "competitions.form.error.endBeforeStart",
     };
   }
   if (
@@ -88,7 +90,7 @@ export function validateCompetitionProfileFields(
     (!COVER_UPLOAD_TYPES.has(value.cover.file.type) ||
       value.cover.file.size > MAX_COVER_UPLOAD_BYTES)
   ) {
-    return { field: "cover", message: "Sube una imagen PNG, JPG o WebP de hasta 2 MB." };
+    return { field: "cover", messageKey: "competitions.form.error.coverFile" };
   }
   return null;
 }
