@@ -1,16 +1,16 @@
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
-import { ActionBar, ActionBarEnd, ActionBarStart, applyProps } from "@futrob/ui";
+import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import {
+  ShellActionBarHost,
   ShellActionBarProvider,
-  useShellActionBar,
 } from "@/shared/presentation/shell/shell-action-bar.tsx";
 import { configureCompetitionsStory } from "./competitions-story-client.ts";
 import { leagueDraft } from "./competition-rules-fixtures.ts";
@@ -90,7 +90,7 @@ function SetupStoryShell({
         <ShellActionBarProvider>
           <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
             <SetupBody />
-            <StoryActionBar />
+            <ShellActionBarHost />
           </div>
         </ShellActionBarProvider>
       </QueryClientProvider>
@@ -107,31 +107,6 @@ function SetupBody() {
       onStepChange={setStep}
       organizationId={ORG}
     />
-  );
-}
-
-function StoryActionBar() {
-  const { actions } = useShellActionBar();
-  if (actions.length === 0) return null;
-  const start = actions.filter((action) => action.placement === "start");
-  const end = actions.filter((action) => action.placement === "end");
-  return (
-    <ActionBar>
-      {start.length > 0 ? (
-        <ActionBarStart>
-          {start.map((action) => (
-            <Fragment key={action.id}>{action.node}</Fragment>
-          ))}
-        </ActionBarStart>
-      ) : null}
-      {end.length > 0 ? (
-        <ActionBarEnd>
-          {end.map((action) => (
-            <Fragment key={action.id}>{action.node}</Fragment>
-          ))}
-        </ActionBarEnd>
-      ) : null}
-    </ActionBar>
   );
 }
 
@@ -172,7 +147,7 @@ export const Ready: Story = {
     await expect(canvas.findByRole("heading", { name: "Identidad visual" })).resolves.toBeVisible();
     await expect(canvas.findByRole("button", { name: "Guardar borrador" })).resolves.toBeVisible();
     await expect(canvas.findByRole("button", { name: "Continuar" })).resolves.toBeVisible();
-    await expect(canvas.queryByRole("status", { name: "Cargando competición…" })).toBeNull();
+    await expect(canvas.queryByText("Cargando competición…")).toBeNull();
   },
 };
 
@@ -181,7 +156,8 @@ export const Loading: Story = {
   args: { scenario: "loading" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", { name: "Cargando competición…" });
+    const status = await canvas.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("Cargando competición…"));
     const main = canvas.getByRole("main");
     await expect(main.getAttribute("aria-busy")).toBe("true");
     await expect(main.contains(status)).toBe(false);
@@ -209,7 +185,8 @@ export const LoadingNarrow: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", { name: "Cargando competición…" });
+    const status = await canvas.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("Cargando competición…"));
     const main = canvas.getByRole("main");
     await expect(main.contains(status)).toBe(false);
     await expect(main.getAttribute("aria-busy")).toBe("true");
@@ -228,7 +205,7 @@ export const LoadError: Story = {
     await expect(
       canvas.findByText("No se pudo cargar el borrador de la competición."),
     ).resolves.toBeVisible();
-    await expect(canvas.queryByRole("status", { name: "Cargando competición…" })).toBeNull();
+    await expect(canvas.queryByText("Cargando competición…")).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Configurar competición" })).toBeNull();
   },
 };

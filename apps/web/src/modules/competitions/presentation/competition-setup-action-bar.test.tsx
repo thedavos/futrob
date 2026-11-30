@@ -2,11 +2,10 @@
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { cleanup, render, screen } from "@testing-library/react";
-import { ActionBar, ActionBarEnd, ActionBarStart } from "@futrob/ui";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
+  ShellActionBarHost,
   ShellActionBarProvider,
-  useShellActionBar,
 } from "@/shared/presentation/shell/shell-action-bar.tsx";
 import {
   CompetitionSetupActionBarRegistration,
@@ -38,24 +37,10 @@ function props(
 }
 
 function RegisteredBar({ value }: { readonly value: CompetitionSetupActionBarProps }) {
-  const { actions } = useShellActionBar();
-  const start = actions.filter((action) => action.placement === "start");
-  const end = actions.filter((action) => action.placement === "end");
   return (
     <>
       <CompetitionSetupActionBarRegistration {...value} />
-      <ActionBar>
-        <ActionBarStart>
-          {start.map((action) => (
-            <span key={action.id}>{action.node}</span>
-          ))}
-        </ActionBarStart>
-        <ActionBarEnd>
-          {end.map((action) => (
-            <span key={action.id}>{action.node}</span>
-          ))}
-        </ActionBarEnd>
-      </ActionBar>
+      <ShellActionBarHost />
     </>
   );
 }
