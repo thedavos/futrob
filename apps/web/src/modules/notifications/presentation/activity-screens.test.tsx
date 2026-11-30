@@ -10,7 +10,11 @@ import {
   createTestQueryClient,
   QueryTestProvider,
 } from "@/shared/presentation/query/query-test-utils.tsx";
-import { ActivityClientError, type ActivityListQuery } from "./activity-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
+import type { ActivityListQuery } from "./activity-browser-client.ts";
+
+const apiError = (status: number, code: string) =>
+  new FutrobApiError({ status, body: { code, messageKey: `errors.${code}` } });
 import { EmailUnsubscribePage } from "./email-unsubscribe-page.tsx";
 import { OrganizationActivityPage, PlayerActivityPage } from "./organization-activity-page.tsx";
 import {
@@ -366,8 +370,7 @@ describe("activity screens", () => {
   });
 
   it("tells a member without access that the feed is not theirs", async () => {
-    const { ActivityClientError } = await import("./activity-browser-client.ts");
-    listForOrganization.mockRejectedValue(new ActivityClientError(403, "authorization.forbidden"));
+    listForOrganization.mockRejectedValue(apiError(403, "authorization.forbidden"));
     renderWith(<OrganizationActivityPage organizationId={ORG} />);
     expect(await screen.findByText("No puedes ver esta actividad")).toBeTruthy();
   });
@@ -446,7 +449,7 @@ describe("email unsubscribe page", () => {
 
   it("explains an unknown or missing link, and keeps the button after a failure", async () => {
     const unknown = vi.fn(async () => {
-      throw new ActivityClientError(404, "notifications.unknown_unsubscribe_token");
+      throw apiError(404, "notifications.unknown_unsubscribe_token");
     });
     renderWith(<EmailUnsubscribePage token="forged" unsubscribe={unknown} />);
     await userEvent.click(screen.getByRole("button", { name: "Dejar de recibirlos" }));
@@ -458,7 +461,7 @@ describe("email unsubscribe page", () => {
     cleanup();
 
     const offline = vi.fn(async () => {
-      throw new ActivityClientError(503, "api.unavailable");
+      throw apiError(503, "api.unavailable");
     });
     renderWith(<EmailUnsubscribePage token="tok-1" unsubscribe={offline} />);
     await userEvent.click(screen.getByRole("button", { name: "Dejar de recibirlos" }));

@@ -17,7 +17,7 @@ import {
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { ActivityFeedList, ActivityFeedSkeleton } from "./activity-feed-list.tsx";
-import { ActivityClientError } from "./activity-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
 import { useRecentActivityQuery } from "./activity-queries.ts";
 import { RECENT_ACTIVITY_LIMIT, type ActivityFeedSource } from "./activity-sources.ts";
 
@@ -131,7 +131,7 @@ function RecentActivityView({
 
 function RecentActivity({ source }: { readonly source: ActivityFeedSource }) {
   const query = useRecentActivityQuery(source);
-  if (query.error instanceof ActivityClientError && query.error.status === 403) return null;
+  if (query.error instanceof FutrobApiError && query.error.status === 403) return null;
   const state: OrganizationRecentActivityState = query.isPending
     ? { status: "pending" }
     : query.isError
