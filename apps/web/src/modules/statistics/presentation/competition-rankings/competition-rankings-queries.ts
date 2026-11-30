@@ -3,16 +3,14 @@ import type {
   CompetitionTeamManagementDetailResponse,
   GetCompetitionRankingsResponse,
 } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
 import {
   TeamsClientError,
   teamsBrowserClient,
 } from "@/modules/teams/presentation/teams-browser-client.ts";
-import {
-  CompetitionRankingsClientError,
-  competitionRankingsBrowserClient,
-} from "./competition-rankings-browser-client.ts";
 import {
   rankingNamesFromTeams,
   rankingNamesRestriction,
@@ -39,8 +37,8 @@ export async function readCompetitionRankings(
   competitionId: string,
 ): Promise<RankingsRead> {
   const readResult = await readKeepingRefusal(
-    () => competitionRankingsBrowserClient.getCompetitionRankings(organizationId, competitionId),
-    (error) => (error instanceof CompetitionRankingsClientError ? error.status : undefined),
+    () => browserSdkClient().statistics.getCompetitionRankings({ organizationId, competitionId }),
+    (error) => (error instanceof FutrobApiError ? error.status : undefined),
   );
   if (readResult.outcome === "refused") {
     return { kind: "refused", reason: refusalLabel(readResult.status) };
