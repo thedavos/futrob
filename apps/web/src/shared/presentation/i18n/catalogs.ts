@@ -11,6 +11,7 @@ export type MessageKey = keyof typeof es;
 export type Catalog = Readonly<{ [K in MessageKey]: Message }>;
 
 export interface MessageParamsByKey {
+  readonly "competitions.setup.participants.missing": { readonly count: number };
   readonly "competitions.setup.review.teamCount": { readonly count: number };
   readonly "competitions.setup.review.matchesPerEncounter": { readonly count: number };
   readonly "competitions.setup.review.points": {

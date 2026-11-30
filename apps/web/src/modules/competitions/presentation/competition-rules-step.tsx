@@ -3,19 +3,16 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
 import * as stylex from "@stylexjs/stylex";
-import { InfoIcon } from "@phosphor-icons/react";
-import { applyStyles, Card, CardContent, Separator, typography } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { applyStyles, Card, CardContent, Separator } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type {
   CompetitionMatchRulesDto,
   UpdateCompetitionDraftRequest,
 } from "@futrob/api-contracts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { matchesPerEncounterLabel } from "./competition-format-copy.ts";
 import { NumberField, RuleToggle, SelectField, StepHeading } from "./competition-setup-fields.tsx";
-
-const TIEBREAKS = ["Puntos", "Diferencia de goles", "Goles a favor"] as const;
-const SWISS_TIEBREAKS = ["Puntos", "Buchholz", "Diferencia de goles", "Goles a favor"] as const;
+import { RulesSummary } from "./competition-rules-summary.tsx";
 
 type StageKey = "regularStage" | "knockoutStage";
 
@@ -73,52 +70,6 @@ const styles = stylex.create({
       [media.sm]: "repeat(3, minmax(0, 1fr))",
     },
   },
-  tiebreaks: {
-    display: "grid",
-    gap: "0.75rem",
-    margin: 0,
-    padding: 0,
-    listStyle: "none",
-  },
-  tiebreak: {
-    display: "grid",
-    gridTemplateColumns: "1.5rem minmax(0, 1fr)",
-    alignItems: "baseline",
-    gap: "0.75rem",
-  },
-  tiebreakIndex: {
-    color: colors.mutedForeground,
-    fontWeight: 600,
-  },
-  facts: {
-    display: "grid",
-    gap: "0.75rem",
-    margin: 0,
-  },
-  fact: {
-    display: "flex",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: "1rem",
-  },
-  factLabel: {
-    margin: 0,
-    color: colors.mutedForeground,
-  },
-  factValue: {
-    margin: 0,
-    fontWeight: 600,
-    textAlign: "end",
-  },
-  note: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "0.75rem",
-    margin: 0,
-    borderRadius: "var(--corner-lg)",
-    backgroundColor: colors.muted,
-    padding: "0.75rem 1rem",
-  },
 });
 
 export function RulesStep({
@@ -131,12 +82,20 @@ export function RulesStep({
   disabled: boolean;
 }) {
   const { t } = useI18n();
-  const knockoutLabel = form.format === "league-playoffs" ? "Playoffs" : "Eliminación";
+  const knockoutLabel = t(
+    form.format === "league-playoffs"
+      ? "competitionRules.stage.playoffs"
+      : "competitionRules.stage.knockout",
+  );
   const stages: Stage[] = [];
   if (form.rules.regularStage) {
     stages.push({
       key: "regularStage",
-      label: form.format === "swiss" ? "Fase suiza" : "Etapa regular",
+      label: t(
+        form.format === "swiss"
+          ? "competitionRules.stage.swiss"
+          : "competitions.setup.review.regularStage",
+      ),
       rules: form.rules.regularStage,
     });
   }
@@ -153,14 +112,17 @@ export function RulesStep({
       <Card>
         <CardContent className={styles.cardBody}>
           <div {...applyStyles(styles.subsection)}>
-            <StepHeading copy="Puntos de cada resultado." title="Puntuación" />
+            <StepHeading
+              copy={t("competitions.setup.rules.scoringCopy")}
+              title={t("competitionRules.scoring.title")}
+            />
             <StageBands stages={stages}>
               {(stage) => (
                 <div {...applyStyles(styles.triple)}>
                   <NumberField
                     disabled={disabled}
                     id={`${stage.key}-win`}
-                    label="Victoria"
+                    label={t("competitionRules.scoring.win")}
                     min={0}
                     value={stage.rules.winPoints}
                     onChange={(winPoints) =>
@@ -170,7 +132,7 @@ export function RulesStep({
                   <NumberField
                     disabled={disabled}
                     id={`${stage.key}-draw`}
-                    label="Empate"
+                    label={t("competitionRules.scoring.draw")}
                     min={0}
                     value={stage.rules.drawPoints}
                     onChange={(drawPoints) =>
@@ -180,7 +142,7 @@ export function RulesStep({
                   <NumberField
                     disabled={disabled}
                     id={`${stage.key}-loss`}
-                    label="Derrota"
+                    label={t("competitionRules.scoring.loss")}
                     min={0}
                     value={stage.rules.lossPoints}
                     onChange={(lossPoints) =>
@@ -193,7 +155,10 @@ export function RulesStep({
           </div>
           <Separator />
           <div {...applyStyles(styles.subsection)}>
-            <StepHeading copy="Partidos del cruce y cómo se resuelve." title="Enfrentamiento" />
+            <StepHeading
+              copy={t("competitions.setup.rules.encounterCopy")}
+              title={t("competitionRules.encounter.title")}
+            />
             <StageBands stages={stages}>
               {(stage) => (
                 <div {...applyStyles(styles.pair)}>
@@ -201,10 +166,10 @@ export function RulesStep({
                     disabled={disabled}
                     id={`${stage.key}-matches`}
                     items={[
-                      { value: "1", label: "1 partido" },
-                      { value: "2", label: "2 partidos" },
+                      { value: "1", label: matchesPerEncounterLabel(t, 1) },
+                      { value: "2", label: matchesPerEncounterLabel(t, 2) },
                     ]}
-                    label="Partidos por cruce"
+                    label={t("competitionRules.encounter.matches")}
                     onChange={(value) => {
                       const count = z.union([z.literal(1), z.literal(2)]).parse(Number(value));
                       updateStage(stage.key, {
@@ -220,10 +185,16 @@ export function RulesStep({
                     disabled={disabled || stage.rules.officialMatchesPerEncounter === 1}
                     id={`${stage.key}-resolution`}
                     items={[
-                      { value: "independent_matches", label: "Independiente" },
-                      { value: "aggregate_score", label: "Marcador agregado" },
+                      {
+                        value: "independent_matches",
+                        label: t("competitions.setup.rules.independent"),
+                      },
+                      {
+                        value: "aggregate_score",
+                        label: t("competitionRules.encounter.aggregate"),
+                      },
                     ]}
-                    label="Resolución"
+                    label={t("competitionRules.encounter.resolution")}
                     onChange={(value) =>
                       updateStage(stage.key, {
                         ...stage.rules,
@@ -240,7 +211,10 @@ export function RulesStep({
           </div>
           <Separator />
           <div {...applyStyles(styles.subsection)}>
-            <StepHeading copy="Cuándo se puede mover un partido." title="Reprogramación" />
+            <StepHeading
+              copy={t("competitions.setup.rules.rescheduleCopy")}
+              title={t("competitionRules.reschedule.title")}
+            />
             <StageBands stages={stages}>
               {(stage) => (
                 <>
@@ -248,7 +222,7 @@ export function RulesStep({
                     checked={stage.rules.allowRescheduling}
                     disabled={disabled}
                     id={`${stage.key}-allow-reschedule`}
-                    label="Permitir reprogramaciones"
+                    label={t("competitions.setup.rules.allowReschedule")}
                     onChange={(allowRescheduling) =>
                       updateStage(stage.key, { ...stage.rules, allowRescheduling })
                     }
@@ -257,7 +231,7 @@ export function RulesStep({
                     <NumberField
                       disabled={disabled || !stage.rules.allowRescheduling}
                       id={`${stage.key}-max-reschedules`}
-                      label="Máximo de reprogramaciones"
+                      label={t("competitions.setup.rules.maxReschedules")}
                       min={0}
                       value={stage.rules.maxReschedulesPerTeam}
                       onChange={(maxReschedulesPerTeam) =>
@@ -267,7 +241,7 @@ export function RulesStep({
                     <NumberField
                       disabled={disabled || !stage.rules.allowRescheduling}
                       id={`${stage.key}-notice`}
-                      label="Aviso mínimo (horas)"
+                      label={t("competitions.setup.rules.noticeHours")}
                       min={0}
                       value={stage.rules.minimumRescheduleNoticeHours}
                       onChange={(minimumRescheduleNoticeHours) =>
@@ -304,7 +278,7 @@ export function RulesStep({
                     checked={stage.rules.rescheduleRequiresOpponentApproval}
                     disabled={disabled || !stage.rules.allowRescheduling}
                     id={`${stage.key}-opponent`}
-                    label="Requiere aprobación del rival"
+                    label={t("competitions.setup.rules.opponentApproval")}
                     onChange={(rescheduleRequiresOpponentApproval) =>
                       updateStage(stage.key, { ...stage.rules, rescheduleRequiresOpponentApproval })
                     }
@@ -313,7 +287,7 @@ export function RulesStep({
                     checked={stage.rules.rescheduleRequiresOrganizerApproval}
                     disabled={disabled || !stage.rules.allowRescheduling}
                     id={`${stage.key}-organizer`}
-                    label="Requiere aprobación del organizador"
+                    label={t("competitions.setup.rules.organizerApproval")}
                     onChange={(rescheduleRequiresOrganizerApproval) =>
                       updateStage(stage.key, {
                         ...stage.rules,
@@ -327,11 +301,14 @@ export function RulesStep({
           </div>
           <Separator />
           <div {...applyStyles(styles.subsection)}>
-            <StepHeading copy="Si lo dejas vacío, el tope es 11." title="Plantilla" />
+            <StepHeading
+              copy={t("competitions.setup.rules.rosterCopy")}
+              title={t("competitionRules.roster.title")}
+            />
             <div {...applyStyles(styles.pair)}>
               <NumberField
                 disabled={disabled}
-                label="Máximo de jugadores"
+                label={t("competitionRules.roster.max")}
                 min={1}
                 value={form.rules.maxRosterSize}
                 onChange={(maxRosterSize) => onChange({ ...form.rules, maxRosterSize })}
@@ -342,45 +319,7 @@ export function RulesStep({
       </Card>
       <Card>
         <CardContent className={styles.cardBody}>
-          <div {...applyStyles(styles.subsection)}>
-            <StepHeading copy="Se aplicarán en este orden." title="Criterios de desempate" />
-            <ol {...applyStyles(styles.tiebreaks)}>
-              {(form.format === "swiss" ? SWISS_TIEBREAKS : TIEBREAKS).map((criterion, index) => (
-                <li key={criterion} {...applyStyles(styles.tiebreak)}>
-                  <span {...applyStyles(styles.tiebreakIndex)}>{index + 1}</span>
-                  <span>{criterion}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <Separator />
-          <div {...applyStyles(styles.subsection)}>
-            <StepHeading
-              copy="El rival confirma el resultado dentro de este plazo."
-              title="Validación de resultados"
-            />
-            <dl {...applyStyles(styles.facts)}>
-              <div {...applyStyles(styles.fact)}>
-                <dt {...applyStyles(typography.caption, styles.factLabel)}>Confirmación</dt>
-                <dd {...applyStyles(styles.factValue)}>El rival</dd>
-              </div>
-              <div {...applyStyles(styles.fact)}>
-                <dt {...applyStyles(typography.caption, styles.factLabel)}>Plazo para responder</dt>
-                <dd {...applyStyles(styles.factValue)}>24 horas</dd>
-              </div>
-            </dl>
-            <p {...applyStyles(typography.caption, styles.factLabel)}>
-              Si no responde a tiempo, el resultado pasa a revisión del organizador.
-            </p>
-            <p {...applyStyles(styles.note)}>
-              <InfoIcon
-                aria-hidden
-                size={20}
-                style={{ color: "var(--muted-foreground)", flexShrink: 0 }}
-              />
-              Solo un resultado oficial aprobado entra en la clasificación y los rankings.
-            </p>
-          </div>
+          <RulesSummary format={form.format} />
         </CardContent>
       </Card>
     </div>
