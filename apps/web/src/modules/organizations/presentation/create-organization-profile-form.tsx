@@ -7,6 +7,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { OrganizationSlugAvailabilityResponse } from "@futrob/api-contracts";
 import { slugifyOrganizationText } from "@futrob/organizations";
 import { Alert, AlertDescription, applyStyles, Button } from "@futrob/ui";
+import { FutrobApiError } from "@futrob/sdk";
 import { useFocusWhenIdle } from "@/shared/presentation/forms/use-focus-when-idle.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -17,7 +18,6 @@ import {
 } from "@/shared/presentation/support-error-alert.tsx";
 import { getBrowserTimeZone } from "@/shared/presentation/time-zone-options.ts";
 import { changeOrganizationLogo } from "./change-organization-logo.ts";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import {
   useCheckOrganizationNameMutation,
   useCheckOrganizationSlugMutation,
@@ -149,7 +149,7 @@ export function CreateOrganizationProfileForm() {
         return;
       }
     } catch (caught) {
-      const clientError = caught instanceof OrganizationsClientError ? caught : null;
+      const clientError = caught instanceof FutrobApiError ? caught : null;
       setAlert(supportError(clientError, t("organizations.create.checkFailed")));
       return;
     }
@@ -160,7 +160,7 @@ export function CreateOrganizationProfileForm() {
         return;
       }
     } catch (caught) {
-      const clientError = caught instanceof OrganizationsClientError ? caught : null;
+      const clientError = caught instanceof FutrobApiError ? caught : null;
       setAlert(supportError(clientError, t("organizations.profile.slug.checkFailed")));
       return;
     }
@@ -182,7 +182,7 @@ export function CreateOrganizationProfileForm() {
       }
       await openCompetitions(created.organizationId);
     } catch (caught) {
-      const clientError = caught instanceof OrganizationsClientError ? caught : null;
+      const clientError = caught instanceof FutrobApiError ? caught : null;
       const field = fieldError(clientError, t);
       if (field) {
         setErrors(field.errors);
@@ -267,7 +267,7 @@ function suggestedSlug(name: string): string {
 
 /** Server rejections that belong to one field instead of the form-level alert. */
 function fieldError(
-  error: OrganizationsClientError | null,
+  error: FutrobApiError | null,
   t: Translate,
 ): { errors: OrganizationProfileErrors; focus: "name" | "slug" } | null {
   if (!error) return null;
@@ -285,7 +285,7 @@ function fieldError(
   }
 }
 
-function supportError(error: OrganizationsClientError | null, message: string): SupportError {
+function supportError(error: FutrobApiError | null, message: string): SupportError {
   return {
     message,
     requestId: error?.requestId,

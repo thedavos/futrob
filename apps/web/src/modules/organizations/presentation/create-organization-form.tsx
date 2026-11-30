@@ -14,7 +14,7 @@ import {
   readFormString,
 } from "@futrob/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { OrganizationsClientError } from "@/modules/organizations/presentation/organizations-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
 import {
   useCheckOrganizationNameMutation,
   useCreateOrganizationMutation,
@@ -84,7 +84,7 @@ export function CreateOrganizationForm({
     } catch (caught) {
       setError(
         supportError(
-          caught instanceof OrganizationsClientError ? caught : null,
+          caught instanceof FutrobApiError ? caught : null,
           t("organizations.create.checkFailed"),
         ),
       );
@@ -105,7 +105,7 @@ export function CreateOrganizationForm({
         params: { orgId: created.organizationId },
       });
     } catch (caught) {
-      const clientError = caught instanceof OrganizationsClientError ? caught : null;
+      const clientError = caught instanceof FutrobApiError ? caught : null;
       const fieldError = nameFieldError(clientError);
       if (fieldError) {
         rejectName(t(fieldError));
@@ -159,7 +159,7 @@ export function CreateOrganizationForm({
 
 /** Server rejections that belong to the name field instead of the form-level alert. */
 function nameFieldError(
-  error: OrganizationsClientError | null,
+  error: FutrobApiError | null,
 ): "organizations.create.name.conflict" | "organizations.create.name.invalid" | null {
   if (error?.code === "organizations.name_conflict") return "organizations.create.name.conflict";
   if (error?.code === "organizations.invalid_name" || error?.code === "api.validation_error") {
@@ -168,7 +168,7 @@ function nameFieldError(
   return null;
 }
 
-function supportError(error: OrganizationsClientError | null, message: string): SupportError {
+function supportError(error: FutrobApiError | null, message: string): SupportError {
   return {
     message,
     requestId: error?.requestId,

@@ -1,6 +1,6 @@
-import type { OrganizationsClientError } from "@/modules/organizations/presentation/organizations-browser-client.ts";
+import type { FutrobApiError } from "@futrob/sdk";
 
-export function invitationAcceptErrorMessage(error: OrganizationsClientError | null): string {
+export function invitationAcceptErrorMessage(error: FutrobApiError | null): string {
   if (!error) {
     return "No se pudo aceptar la invitación. Inténtalo de nuevo.";
   }
