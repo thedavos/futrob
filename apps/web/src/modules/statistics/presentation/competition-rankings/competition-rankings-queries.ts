@@ -7,10 +7,7 @@ import { FutrobApiError } from "@futrob/sdk";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
-import {
-  TeamsClientError,
-  teamsBrowserClient,
-} from "@/modules/teams/presentation/teams-browser-client.ts";
+import { teamsBrowserClient } from "@/modules/teams/presentation/teams-browser-client.ts";
 import {
   rankingNamesFromTeams,
   rankingNamesRestriction,
@@ -71,7 +68,7 @@ async function readRoster(
   // A Team that left the competition or is out of the actor's scope keeps its rows unnamed.
   const readResult = await readKeepingRefusal(
     () => teamsBrowserClient.getCompetitionTeamManagement(organizationId, competitionId, teamId),
-    (error) => (error instanceof TeamsClientError ? error.status : undefined),
+    (error) => (error instanceof FutrobApiError ? error.status : undefined),
   );
   if (readResult.outcome === "refused") return { kind: "refused" };
   return { kind: "loaded", detail: readResult.value };

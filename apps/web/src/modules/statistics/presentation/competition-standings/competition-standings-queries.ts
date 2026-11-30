@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
+import { FutrobApiError } from "@futrob/sdk";
 import { CompetitionsClientError } from "@/modules/competitions/presentation/competitions-browser-client.ts";
-import { TeamsClientError } from "@/modules/teams/presentation/teams-browser-client.ts";
 import { competitionManagementAllQueryOptions } from "@/modules/teams/presentation/competition-team-queries.ts";
 import { useEffectivePermissions } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
@@ -19,7 +19,7 @@ import {
 function clientStatus(error: Error): number | undefined {
   return error instanceof CompetitionStandingsClientError ||
     error instanceof CompetitionsClientError ||
-    error instanceof TeamsClientError
+    error instanceof FutrobApiError
     ? error.status
     : undefined;
 }

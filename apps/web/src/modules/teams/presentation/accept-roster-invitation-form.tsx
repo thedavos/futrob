@@ -19,8 +19,8 @@ import {
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CheckCircleIcon } from "@phosphor-icons/react";
+import { FutrobApiError } from "@futrob/sdk";
 import { resolveSafeRedirect } from "@/modules/identity/presentation/safe-redirect.ts";
-import { TeamsClientError } from "@/modules/teams/presentation/teams-browser-client.ts";
 import { useAcceptRosterInvitationMutation } from "@/modules/teams/presentation/player-queries.ts";
 import { rosterInvitationAcceptFailure } from "@/modules/teams/presentation/accept-roster-invitation-once.ts";
 import { useFormValidation } from "@/shared/presentation/forms/use-form-validation.ts";
@@ -81,7 +81,7 @@ export function AcceptRosterInvitationForm() {
       await navigate({ to: "/player" });
     } catch (caught) {
       const failure = rosterInvitationAcceptFailure(caught instanceof Error ? caught : null);
-      if (caught instanceof TeamsClientError) {
+      if (caught instanceof FutrobApiError) {
         retry.start(caught.retryAfterSeconds);
       }
       setError(failure);
