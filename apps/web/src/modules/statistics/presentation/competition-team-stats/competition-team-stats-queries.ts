@@ -3,7 +3,8 @@ import type { GetCompetitionTeamStatisticsResponse } from "@futrob/api-contracts
 import { competitionManagementAllQueryOptions } from "@/modules/teams/presentation/competition-team-queries.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
-import { StatisticsClientError, statisticsBrowserClient } from "../statistics-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
+import { statisticsBrowserClient } from "../statistics-browser-client.ts";
 import type { TeamNames } from "./competition-team-stats-state.ts";
 
 export type TeamStatisticsRefusal = "forbidden" | "not_found";
@@ -31,7 +32,7 @@ export function useCompetitionTeamStatisticsQuery(
     queryFn: async (): Promise<TeamStatisticsResult> => {
       const readResult = await readKeepingRefusal(
         () => statisticsBrowserClient.getCompetitionTeamStatistics(organizationId, competitionId),
-        (error) => (error instanceof StatisticsClientError ? error.status : undefined),
+        (error) => (error instanceof FutrobApiError ? error.status : undefined),
       );
       if (readResult.outcome === "refused") {
         return { kind: "refused", refusal: refusalLabel(readResult.status) };
