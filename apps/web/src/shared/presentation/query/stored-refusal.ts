@@ -1,3 +1,4 @@
+import { DEFAULT_QUERY_STALE_TIME_MS } from "./create-query-client.ts";
 /**
  * Statuses the product API uses as a final answer: missing session, missing permission,
  * or a resource that is not there.
@@ -45,4 +46,15 @@ export function refusalLabel(status: AuthoritativeStatus): "forbidden" | "not_fo
       return unexpected;
     }
   }
+}
+
+/**
+ * `staleTime` for a query whose data is a `StoredRead`: a stored refusal is stale at once, so
+ * the next screen that mounts the shared entry asks again instead of reusing a 403 that a
+ * newly granted permission has already lifted. Successful reads keep the usual window.
+ */
+export function storedReadStaleTime(query: {
+  readonly state: { readonly data?: StoredRead<unknown> | undefined };
+}): number {
+  return query.state.data?.outcome === "refused" ? 0 : DEFAULT_QUERY_STALE_TIME_MS;
 }

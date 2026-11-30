@@ -19,7 +19,11 @@ import type {
 import { FutrobApiError } from "@futrob/sdk";
 import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import { readKeepingRefusal, type StoredRead } from "@/shared/presentation/query/stored-refusal.ts";
+import {
+  readKeepingRefusal,
+  storedReadStaleTime,
+  type StoredRead,
+} from "@/shared/presentation/query/stored-refusal.ts";
 import { teamsBrowserClient } from "./teams-browser-client.ts";
 
 export function useCompetitionTeamManagementQuery(organizationId: string, competitionId: string) {
@@ -82,6 +86,7 @@ export function competitionManagementAllQueryOptions(
         () => listEveryCompetitionManagementPage(organizationId, competitionId, 50),
         (error) => (error instanceof FutrobApiError ? error.status : undefined),
       ),
+    staleTime: storedReadStaleTime,
   });
 }
 

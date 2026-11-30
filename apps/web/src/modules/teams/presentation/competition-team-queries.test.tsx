@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, type InfiniteData } from "@tanstack/r
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CompetitionTeamManagementDetailResponse } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { useCompetitionTeamNamesQuery } from "@/modules/statistics/presentation/competition-team-stats/competition-team-stats-queries.ts";
 import {
@@ -117,6 +118,39 @@ describe("competition Team pagination", () => {
       names: { "team-1": "Cuervos FC" },
     });
     expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again for a refusal another screen stored once access is restored", async () => {
+    const list = vi
+      .spyOn(teamsBrowserClient, "listCompetitionManagement")
+      .mockRejectedValueOnce(futrobApiError(403, "authorization.forbidden"))
+      .mockResolvedValueOnce({ items: [teamSummaryFixture()], nextCursor: null });
+    // The app default: successful reads stay fresh for 30 s.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    });
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const clubNames = renderHook(() => useCompetitionTeamClubNamesQuery("org-1", "competition-1"), {
+      wrapper,
+    });
+    await waitFor(() => expect(clubNames.result.current.isSuccess).toBe(true));
+    expect(clubNames.result.current.data).toEqual({});
+
+    const teamNames = renderHook(
+      () => useCompetitionTeamNamesQuery("org-1", "competition-1", true),
+      { wrapper },
+    );
+
+    await waitFor(() =>
+      expect(teamNames.result.current.data).toEqual({
+        kind: "ok",
+        names: { "team-1": "Cuervos FC" },
+      }),
+    );
+    expect(list).toHaveBeenCalledTimes(2);
   });
 });
 
