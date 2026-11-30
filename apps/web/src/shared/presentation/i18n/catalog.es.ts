@@ -1112,6 +1112,148 @@ export const es = {
   "competitions.setup.saving": "Guardando…",
   "competitions.setup.continue": "Continuar",
   "competitions.setup.loading": "Cargando competición…",
+  "competitions.setup.registrationOpenNotice":
+    "Las inscripciones están abiertas. El formato y las reglas quedan bloqueados hasta que las cierres; puedes seguir gestionando participantes.",
+  "competitions.entryInvitation.link.hint":
+    "Cada equipo deberá iniciar sesión y aceptar en Futrob.",
+  "competitions.entryInvitation.candidate.searchFailed":
+    "No pudimos buscar jugadores. Inténtalo de nuevo.",
+  "competitions.entryInvitation.error.pendingConflict":
+    "Este jugador ya tiene una invitación pendiente a la competición.",
+  "competitions.entryInvitation.error.inviteeNotFound":
+    "Ese jugador ya no está disponible en Futrob.",
+  "competitions.entryInvitation.error.notEditable": "La competición ya no admite equipos nuevos.",
+  "competitions.entryInvitation.error.capacityReached":
+    "La competición ya alcanzó su cupo de equipos.",
+  "competitions.entryInvitation.error.notFound": "No encontramos esta invitación.",
+  "competitions.entryInvitation.error.revoked": "El organizador desactivó esta invitación.",
+  "competitions.entryInvitation.error.expired": "Esta invitación caducó. Pide una nueva.",
+  "competitions.entryInvitation.error.forbidden": "Esta invitación es para otro jugador.",
+  "competitions.entryInvitation.error.alreadyDecided": "Esta invitación ya fue respondida.",
+  "competitions.entryInvitation.error.rosterConflict":
+    "Ya formas parte de un equipo en esta competición.",
+  "competitions.entryInvitation.error.invalidTeamName": "Escribe un nombre de equipo válido.",
+  "competitions.entryInvitation.error.noPermission":
+    "No tienes permiso para gestionar invitaciones.",
+  "competitions.entryInvitation.error.rateLimited":
+    "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
+  "competitions.entryInvitation.shareText": "Te invito a inscribir tu equipo en {name} en Futrob:",
+  "competitions.entryInvitation.unavailable.invalid.title": "Esta invitación ya no funciona",
+  "competitions.entryInvitation.unavailable.invalid.description":
+    "El organizador la desactivó o cambió el enlace. Pide una invitación nueva a quien te la compartió.",
+  "competitions.entryInvitation.unavailable.expired.title": "Esta invitación caducó",
+  "competitions.entryInvitation.unavailable.expired.description":
+    "Las invitaciones directas duran 14 días. Pide una nueva al organizador.",
+  "competitions.entryInvitation.unavailable.forbidden.title":
+    "Esta invitación es para otro jugador",
+  "competitions.entryInvitation.unavailable.forbidden.description":
+    "Inicia sesión con la cuenta que recibió la invitación para responderla.",
+  "competitions.entryInvitation.unavailable.closed.title": "Las inscripciones están cerradas",
+  "competitions.entryInvitation.unavailable.closed.description":
+    "Esta competición ya no admite equipos nuevos. Si crees que es un error, habla con el organizador.",
+  "competitions.entryInvitation.unavailable.answered.title": "Ya respondiste esta invitación",
+  "competitions.entryInvitation.unavailable.answered.description":
+    "Tus invitaciones y equipos aparecen en tu espacio de jugador.",
+  "competitions.entryInvitation.loading": "Cargando invitación",
+  "competitions.entryInvitation.loadError.title": "No pudimos cargar la invitación",
+  "competitions.entryInvitation.loadError.description": "Revisa tu conexión y vuelve a intentarlo.",
+  "competitions.entryInvitation.goToPlayer": "Ir a mi espacio",
+  "competitions.entryInvitation.goToCompetition": "Ir a la competición",
+  "competitions.entryInvitation.discoverFutrob": "Conocer Futrob",
+  "competitions.entryInvitation.public.description":
+    "Al aceptar crearás tu equipo y serás su capitán. La inscripción queda confirmada al momento.",
+  "competitions.entryInvitation.public.signUp": "Crear cuenta y aceptar",
+  "competitions.entryInvitation.public.signIn": "Ya tengo cuenta",
+  "competitions.entryInvitation.public.accountNeeded":
+    "Necesitas una cuenta de Futrob para inscribir tu equipo. Volverás aquí después.",
+  "competitions.entryInvitation.accept.failed": "No se pudo completar la invitación.",
+  "competitions.entryInvitation.accept.chooseClub":
+    "Elige uno de tus clubes o escribe otro nombre.",
+  "competitions.entryInvitation.accept.nameRequired": "Escribe el nombre de tu equipo.",
+  "competitions.entryInvitation.accept.alreadyEntered":
+    "Ya inscribiste a {name} en esta competición.",
+  "competitions.entryInvitation.accept.declined":
+    "Rechazaste la invitación. El organizador lo verá en su lista.",
+  "competitions.entryInvitation.accept.teamName": "Nombre de tu equipo",
+  "competitions.entryInvitation.accept.otherName": "Otro nombre",
+  "competitions.entryInvitation.accept.clubHint":
+    "Usa uno de tus clubes de EA o escribe otro nombre. Serás su capitán y el equipo quedará inscrito en la competición.",
+  "competitions.entryInvitation.accept.captainHint":
+    "Serás su capitán y el equipo quedará inscrito en la competición.",
+  "competitions.entryInvitation.accept.submit": "Aceptar e inscribir equipo",
+  "competitions.entryInvitation.accept.submitting": "Inscribiendo…",
+  "competitions.entryInvitation.accept.decline": "Rechazar",
+  "competitions.entryInvitation.dialog.title": "Invitar equipo",
+  "competitions.entryInvitation.dialog.description": "Invita a un equipo a participar en {name}.",
+  "competitions.entryInvitation.dialog.tabs": "Forma de invitar",
+  "competitions.entryInvitation.dialog.tab.futrob": "Equipo en Futrob",
+  "competitions.entryInvitation.dialog.tab.link": "Por enlace",
+  "competitions.entryInvitation.candidate.searching": "Buscando jugadores",
+  "competitions.entryInvitation.candidate.noMatch": "Ningún jugador coincide con ese gamertag.",
+  "competitions.entryInvitation.candidate.results": "Jugadores encontrados",
+  "competitions.entryInvitation.candidate.inCompetition": "Ya participa",
+  "competitions.entryInvitation.candidate.pending": "Invitación pendiente",
+  "competitions.entryInvitation.candidate.captain": "Capitán: {gamertag}",
+  "competitions.entryInvitation.candidate.noClub": "Sin club declarado",
+  "competitions.entryInvitation.futrob.failed": "No se pudo enviar la invitación.",
+  "competitions.entryInvitation.futrob.sent":
+    "Invitación enviada a {name}. Puedes invitar a otro jugador.",
+  "competitions.entryInvitation.futrob.change": "Cambiar",
+  "competitions.entryInvitation.futrob.changePlayer": "Cambiar jugador",
+  "competitions.entryInvitation.futrob.search": "Buscar capitán",
+  "competitions.entryInvitation.futrob.clearSearch": "Borrar búsqueda",
+  "competitions.entryInvitation.futrob.searchPlaceholder": "Gamertag del jugador",
+  "competitions.entryInvitation.futrob.message": "Mensaje",
+  "competitions.entryInvitation.futrob.optional": "Opcional",
+  "competitions.entryInvitation.futrob.messagePlaceholder":
+    "¡Hola! Nos gustaría contar con tu equipo.",
+  "competitions.entryInvitation.futrob.characters": "{count}/{max} caracteres",
+  "competitions.entryInvitation.futrob.notice":
+    "El jugador recibirá la invitación en Futrob. Al aceptarla, nombrará su equipo y será su capitán.",
+  "competitions.entryInvitation.futrob.selectedOne": "1 jugador seleccionado",
+  "competitions.entryInvitation.futrob.selectedNone": "Ningún jugador seleccionado",
+  "competitions.entryInvitation.futrob.send": "Enviar invitación",
+  "competitions.entryInvitation.futrob.sending": "Enviando…",
+  "competitions.entryInvitation.link.regenerateFailed": "No se pudo regenerar el enlace.",
+  "competitions.entryInvitation.link.loading": "Cargando enlace",
+  "competitions.entryInvitation.link.preparing": "Preparando el enlace",
+  "competitions.entryInvitation.link.preparingDescription":
+    "Estamos cargando el enlace de invitación de esta competición.",
+  "competitions.entryInvitation.link.title": "Comparte la invitación",
+  "competitions.entryInvitation.link.description":
+    "Envía este enlace por WhatsApp, Discord o donde prefieras.",
+  "competitions.entryInvitation.link.loadFailed": "No pudimos cargar el enlace.",
+  "competitions.entryInvitation.link.label": "Enlace de invitación",
+  "competitions.entryInvitation.link.copyLabel": "Copiar enlace al portapapeles",
+  "competitions.entryInvitation.link.copy": "Copiar enlace",
+  "competitions.entryInvitation.link.copied": "Copiado",
+  "competitions.entryInvitation.link.copiedStatus": "Enlace copiado al portapapeles",
+  "competitions.entryInvitation.link.whatsApp": "Compartir por WhatsApp",
+  "competitions.entryInvitation.link.discord":
+    "Para Discord, copia el enlace y pégalo en tu servidor.",
+  "competitions.entryInvitation.link.notice":
+    "Quien acepte el enlace inscribe su equipo y será su capitán. Compartirlo no inscribe a nadie hasta que acepten.",
+  "competitions.entryInvitation.link.confirmRegenerate":
+    "¿Regenerar? El enlace anterior dejará de funcionar.",
+  "competitions.entryInvitation.link.cancel": "Cancelar",
+  "competitions.entryInvitation.link.regenerate": "Regenerar",
+  "competitions.entryInvitation.link.regenerateLabel": "Regenerar enlace",
+  "competitions.entryInvitation.link.active": "Enlace activo",
+  "competitions.entryInvitation.link.done": "Listo",
+  "competitions.entryInvitation.link.regenerated": "Enlace regenerado",
+  "competitions.entryInvitation.sent.title": "Invitaciones enviadas",
+  "competitions.entryInvitation.sent.pending": ({ count }) =>
+    count === 1 ? "1 pendiente de respuesta" : `${count} pendientes de respuesta`,
+  "competitions.entryInvitation.sent.revokeFailed":
+    "No se pudo revocar la invitación. Inténtalo de nuevo.",
+  "competitions.entryInvitation.sent.playerFallback": "Jugador",
+  "competitions.entryInvitation.sent.revoke": "Revocar",
+  "competitions.entryInvitation.sent.revokeLabel": "Revocar invitación de {name}",
+  "competitions.entryInvitation.sent.status.pending": "Pendiente",
+  "competitions.entryInvitation.sent.status.accepted": "Aceptada",
+  "competitions.entryInvitation.sent.status.declined": "Rechazada",
+  "competitions.entryInvitation.sent.status.revoked": "Revocada",
+  "competitions.entryInvitation.sent.status.expired": "Caducada",
   "competitions.setup.step.information": "Información",
   "competitions.setup.step.format": "Formato",
   "competitions.setup.step.rules": "Reglas",

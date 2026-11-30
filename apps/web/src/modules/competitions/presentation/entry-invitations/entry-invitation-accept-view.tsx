@@ -28,6 +28,7 @@ import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
 import { EntryInvitationLoadError } from "./entry-invitation-load-error.tsx";
 import { InvitedCompetitionHeader } from "./invited-competition-header.tsx";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   EntryInvitationUnavailable,
   entryInvitationUnavailableReason,
@@ -134,10 +135,11 @@ export function EntryInvitationAcceptView({
   /** Loads the invitation again after a failure that may pass. */
   readonly onRetry: () => void;
 }) {
+  const { t } = useI18n();
   switch (state.kind) {
     case "loading":
       return (
-        <Card aria-busy="true" aria-label="Cargando invitación">
+        <Card aria-busy="true" aria-label={t("competitions.entryInvitation.loading")}>
           <CardContent className={styles.body}>
             <Skeleton {...applyStyles(styles.skeletonLine)} />
             <Skeleton {...applyStyles(styles.skeletonBlock)} />
@@ -152,7 +154,7 @@ export function EntryInvitationAcceptView({
           <EntryInvitationUnavailable
             action={
               <Button render={<Link to="/player" />} role="link" variant="outline">
-                Ir a mi espacio
+                {t("competitions.entryInvitation.goToPlayer")}
               </Button>
             }
             reason={reason}
@@ -191,6 +193,7 @@ function ReadyInvitation({
   readonly onDecline?: () => Promise<void>;
   readonly onOpenCompetition: (competitionId: string) => void;
 }) {
+  const { t } = useI18n();
   const ids = { legend: useId(), name: useId(), hint: useId() };
   const { competition, invitation, existing } = preview;
   const clubs = preview.suggestedTeamNames;
@@ -213,8 +216,9 @@ function ReadyInvitation({
     } catch (caught) {
       setError(
         entryInvitationErrorMessage(
+          t,
           caught instanceof CompetitionsClientError ? caught : null,
-          "No se pudo completar la invitación.",
+          t("competitions.entryInvitation.accept.failed"),
         ),
       );
     } finally {
@@ -228,8 +232,8 @@ function ReadyInvitation({
     if (!name) {
       setError(
         choosing && choice === null
-          ? "Elige uno de tus clubes o escribe otro nombre."
-          : "Escribe el nombre de tu equipo.",
+          ? t("competitions.entryInvitation.accept.chooseClub")
+          : t("competitions.entryInvitation.accept.nameRequired"),
       );
       return;
     }
@@ -243,12 +247,12 @@ function ReadyInvitation({
         <Alert variant="success">
           <CheckCircleIcon aria-hidden="true" />
           <AlertDescription>
-            Ya inscribiste a {existing.teamName} en esta competición.
+            {t("competitions.entryInvitation.accept.alreadyEntered", { name: existing.teamName })}
           </AlertDescription>
         </Alert>
         <div {...applyStyles(styles.actions)}>
           <Button onClick={() => onOpenCompetition(competition.id)} type="button">
-            Ir a la competición
+            {t("competitions.entryInvitation.goToCompetition")}
           </Button>
         </div>
       </>
@@ -256,7 +260,7 @@ function ReadyInvitation({
   } else if (declined) {
     body = (
       <p role="status" {...applyStyles(typography.body, styles.muted)}>
-        Rechazaste la invitación. El organizador lo verá en su lista.
+        {t("competitions.entryInvitation.accept.declined")}
       </p>
     );
   } else {
@@ -265,7 +269,7 @@ function ReadyInvitation({
         {choosing ? (
           <fieldset aria-describedby={ids.hint} {...applyStyles(styles.fieldset)}>
             <legend id={ids.legend} {...applyStyles(typography.label, styles.legend)}>
-              Nombre de tu equipo
+              {t("competitions.entryInvitation.accept.teamName")}
             </legend>
             <ChoiceGroup
               aria-invalid={error !== null && choice === null ? true : undefined}
@@ -285,13 +289,17 @@ function ReadyInvitation({
                   value={value}
                 >
                   <ChoiceGroupIndicator {...applyStyles(styles.clubIndicator)} />
-                  {value === OTHER_NAME ? "Otro nombre" : value}
+                  {value === OTHER_NAME
+                    ? t("competitions.entryInvitation.accept.otherName")
+                    : value}
                 </ChoiceGroupItem>
               ))}
             </ChoiceGroup>
             {typing ? (
               <Field>
-                <FieldLabel htmlFor={ids.name}>Otro nombre</FieldLabel>
+                <FieldLabel htmlFor={ids.name}>
+                  {t("competitions.entryInvitation.accept.otherName")}
+                </FieldLabel>
                 <Input
                   aria-invalid={error !== null && !teamName.trim() ? true : undefined}
                   autoComplete="off"
@@ -304,13 +312,14 @@ function ReadyInvitation({
               </Field>
             ) : null}
             <p id={ids.hint} {...applyStyles(typography.caption, styles.muted)}>
-              Usa uno de tus clubes de EA o escribe otro nombre. Serás su capitán y el equipo
-              quedará inscrito en la competición.
+              {t("competitions.entryInvitation.accept.clubHint")}
             </p>
           </fieldset>
         ) : (
           <Field>
-            <FieldLabel htmlFor={ids.name}>Nombre de tu equipo</FieldLabel>
+            <FieldLabel htmlFor={ids.name}>
+              {t("competitions.entryInvitation.accept.teamName")}
+            </FieldLabel>
             <Input
               aria-describedby={ids.hint}
               aria-invalid={error !== null && !teamName.trim() ? true : undefined}
@@ -322,7 +331,7 @@ function ReadyInvitation({
               value={customName}
             />
             <FieldDescription id={ids.hint}>
-              Serás su capitán y el equipo quedará inscrito en la competición.
+              {t("competitions.entryInvitation.accept.captainHint")}
             </FieldDescription>
           </Field>
         )}
@@ -338,7 +347,11 @@ function ReadyInvitation({
             disabled={pending !== null}
             type="submit"
           >
-            {pending === "accept" ? "Inscribiendo…" : "Aceptar e inscribir equipo"}
+            {t(
+              pending === "accept"
+                ? "competitions.entryInvitation.accept.submitting"
+                : "competitions.entryInvitation.accept.submit",
+            )}
           </Button>
           {onDecline ? (
             <Button
@@ -348,7 +361,7 @@ function ReadyInvitation({
               type="button"
               variant="outline"
             >
-              Rechazar
+              {t("competitions.entryInvitation.accept.decline")}
             </Button>
           ) : null}
         </div>

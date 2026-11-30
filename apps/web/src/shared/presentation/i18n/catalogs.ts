@@ -11,6 +11,17 @@ export type MessageKey = keyof typeof es;
 export type Catalog = Readonly<{ [K in MessageKey]: Message }>;
 
 export interface MessageParamsByKey {
+  readonly "competitions.entryInvitation.shareText": { readonly name: string };
+  readonly "competitions.entryInvitation.accept.alreadyEntered": { readonly name: string };
+  readonly "competitions.entryInvitation.dialog.description": { readonly name: string };
+  readonly "competitions.entryInvitation.candidate.captain": { readonly gamertag: string };
+  readonly "competitions.entryInvitation.futrob.sent": { readonly name: string };
+  readonly "competitions.entryInvitation.futrob.characters": {
+    readonly count: number;
+    readonly max: number;
+  };
+  readonly "competitions.entryInvitation.sent.pending": { readonly count: number };
+  readonly "competitions.entryInvitation.sent.revokeLabel": { readonly name: string };
   readonly "competitions.setup.participants.missing": { readonly count: number };
   readonly "competitions.setup.review.teamCount": { readonly count: number };
   readonly "competitions.setup.review.matchesPerEncounter": { readonly count: number };

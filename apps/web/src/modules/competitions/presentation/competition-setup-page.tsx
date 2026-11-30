@@ -211,10 +211,7 @@ export function CompetitionSetupPage({
         <div {...applyStyles(styles.body)}>
           {registrationOpen ? (
             <Alert>
-              <AlertDescription>
-                Las inscripciones están abiertas. El formato y las reglas quedan bloqueados hasta
-                que las cierres; puedes seguir gestionando participantes.
-              </AlertDescription>
+              <AlertDescription>{t("competitions.setup.registrationOpenNotice")}</AlertDescription>
             </Alert>
           ) : null}
           {error instanceof CompetitionsClientError && error.status === 402 ? (

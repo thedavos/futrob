@@ -1108,6 +1108,144 @@ export const en: Catalog = {
   "competitions.setup.saving": "Saving…",
   "competitions.setup.continue": "Continue",
   "competitions.setup.loading": "Loading competition…",
+  "competitions.setup.registrationOpenNotice":
+    "Registration is open. Format and rules stay locked until you close it; you can keep managing participants.",
+  "competitions.entryInvitation.link.hint": "Each team must sign in and accept on Futrob.",
+  "competitions.entryInvitation.candidate.searchFailed": "We couldn't search players. Try again.",
+  "competitions.entryInvitation.error.pendingConflict":
+    "This player already has a pending invitation to the competition.",
+  "competitions.entryInvitation.error.inviteeNotFound":
+    "That player is no longer available on Futrob.",
+  "competitions.entryInvitation.error.notEditable": "The competition no longer accepts new teams.",
+  "competitions.entryInvitation.error.capacityReached":
+    "The competition has reached its team limit.",
+  "competitions.entryInvitation.error.notFound": "We couldn't find this invitation.",
+  "competitions.entryInvitation.error.revoked": "The organizer turned off this invitation.",
+  "competitions.entryInvitation.error.expired": "This invitation expired. Ask for a new one.",
+  "competitions.entryInvitation.error.forbidden": "This invitation is for another player.",
+  "competitions.entryInvitation.error.alreadyDecided": "This invitation was already answered.",
+  "competitions.entryInvitation.error.rosterConflict":
+    "You're already on a team in this competition.",
+  "competitions.entryInvitation.error.invalidTeamName": "Enter a valid team name.",
+  "competitions.entryInvitation.error.noPermission":
+    "You don't have permission to manage invitations.",
+  "competitions.entryInvitation.error.rateLimited":
+    "Too many attempts. Wait a moment and try again.",
+  "competitions.entryInvitation.shareText": "Join {name} on Futrob with your team:",
+  "competitions.entryInvitation.unavailable.invalid.title": "This invitation no longer works",
+  "competitions.entryInvitation.unavailable.invalid.description":
+    "The organizer turned it off or changed the link. Ask whoever shared it for a new invitation.",
+  "competitions.entryInvitation.unavailable.expired.title": "This invitation expired",
+  "competitions.entryInvitation.unavailable.expired.description":
+    "Direct invitations last 14 days. Ask the organizer for a new one.",
+  "competitions.entryInvitation.unavailable.forbidden.title":
+    "This invitation is for another player",
+  "competitions.entryInvitation.unavailable.forbidden.description":
+    "Sign in with the account that received the invitation to answer it.",
+  "competitions.entryInvitation.unavailable.closed.title": "Registration is closed",
+  "competitions.entryInvitation.unavailable.closed.description":
+    "This competition no longer accepts new teams. If you think this is a mistake, talk to the organizer.",
+  "competitions.entryInvitation.unavailable.answered.title": "You already answered this invitation",
+  "competitions.entryInvitation.unavailable.answered.description":
+    "Your invitations and teams appear in your player space.",
+  "competitions.entryInvitation.loading": "Loading invitation",
+  "competitions.entryInvitation.loadError.title": "We couldn't load the invitation",
+  "competitions.entryInvitation.loadError.description": "Check your connection and try again.",
+  "competitions.entryInvitation.goToPlayer": "Go to my space",
+  "competitions.entryInvitation.goToCompetition": "Go to the competition",
+  "competitions.entryInvitation.discoverFutrob": "Discover Futrob",
+  "competitions.entryInvitation.public.description":
+    "When you accept, you create your team and become its captain. Registration is confirmed right away.",
+  "competitions.entryInvitation.public.signUp": "Create account and accept",
+  "competitions.entryInvitation.public.signIn": "I already have an account",
+  "competitions.entryInvitation.public.accountNeeded":
+    "You need a Futrob account to register your team. You'll come back here afterwards.",
+  "competitions.entryInvitation.accept.failed": "The invitation couldn't be completed.",
+  "competitions.entryInvitation.accept.chooseClub": "Pick one of your clubs or enter another name.",
+  "competitions.entryInvitation.accept.nameRequired": "Enter your team name.",
+  "competitions.entryInvitation.accept.alreadyEntered":
+    "You already registered {name} in this competition.",
+  "competitions.entryInvitation.accept.declined":
+    "You declined the invitation. The organizer will see it in their list.",
+  "competitions.entryInvitation.accept.teamName": "Your team name",
+  "competitions.entryInvitation.accept.otherName": "Another name",
+  "competitions.entryInvitation.accept.clubHint":
+    "Use one of your EA clubs or enter another name. You'll be its captain and the team will be registered in the competition.",
+  "competitions.entryInvitation.accept.captainHint":
+    "You'll be its captain and the team will be registered in the competition.",
+  "competitions.entryInvitation.accept.submit": "Accept and register team",
+  "competitions.entryInvitation.accept.submitting": "Registering…",
+  "competitions.entryInvitation.accept.decline": "Decline",
+  "competitions.entryInvitation.dialog.title": "Invite team",
+  "competitions.entryInvitation.dialog.description": "Invite a team to take part in {name}.",
+  "competitions.entryInvitation.dialog.tabs": "How to invite",
+  "competitions.entryInvitation.dialog.tab.futrob": "Team on Futrob",
+  "competitions.entryInvitation.dialog.tab.link": "By link",
+  "competitions.entryInvitation.candidate.searching": "Searching players",
+  "competitions.entryInvitation.candidate.noMatch": "No player matches that gamertag.",
+  "competitions.entryInvitation.candidate.results": "Players found",
+  "competitions.entryInvitation.candidate.inCompetition": "Already taking part",
+  "competitions.entryInvitation.candidate.pending": "Invitation pending",
+  "competitions.entryInvitation.candidate.captain": "Captain: {gamertag}",
+  "competitions.entryInvitation.candidate.noClub": "No club declared",
+  "competitions.entryInvitation.futrob.failed": "The invitation couldn't be sent.",
+  "competitions.entryInvitation.futrob.sent":
+    "Invitation sent to {name}. You can invite another player.",
+  "competitions.entryInvitation.futrob.change": "Change",
+  "competitions.entryInvitation.futrob.changePlayer": "Change player",
+  "competitions.entryInvitation.futrob.search": "Search captain",
+  "competitions.entryInvitation.futrob.clearSearch": "Clear search",
+  "competitions.entryInvitation.futrob.searchPlaceholder": "Player gamertag",
+  "competitions.entryInvitation.futrob.message": "Message",
+  "competitions.entryInvitation.futrob.optional": "Optional",
+  "competitions.entryInvitation.futrob.messagePlaceholder": "Hi! We'd love to have your team.",
+  "competitions.entryInvitation.futrob.characters": "{count}/{max} characters",
+  "competitions.entryInvitation.futrob.notice":
+    "The player gets the invitation on Futrob. When they accept, they name their team and become its captain.",
+  "competitions.entryInvitation.futrob.selectedOne": "1 player selected",
+  "competitions.entryInvitation.futrob.selectedNone": "No player selected",
+  "competitions.entryInvitation.futrob.send": "Send invitation",
+  "competitions.entryInvitation.futrob.sending": "Sending…",
+  "competitions.entryInvitation.link.regenerateFailed": "The link couldn't be regenerated.",
+  "competitions.entryInvitation.link.loading": "Loading link",
+  "competitions.entryInvitation.link.preparing": "Preparing the link",
+  "competitions.entryInvitation.link.preparingDescription":
+    "We're loading this competition's invitation link.",
+  "competitions.entryInvitation.link.title": "Share the invitation",
+  "competitions.entryInvitation.link.description":
+    "Send this link over WhatsApp, Discord or wherever you like.",
+  "competitions.entryInvitation.link.loadFailed": "We couldn't load the link.",
+  "competitions.entryInvitation.link.label": "Invitation link",
+  "competitions.entryInvitation.link.copyLabel": "Copy link to clipboard",
+  "competitions.entryInvitation.link.copy": "Copy link",
+  "competitions.entryInvitation.link.copied": "Copied",
+  "competitions.entryInvitation.link.copiedStatus": "Link copied to clipboard",
+  "competitions.entryInvitation.link.whatsApp": "Share on WhatsApp",
+  "competitions.entryInvitation.link.discord":
+    "For Discord, copy the link and paste it in your server.",
+  "competitions.entryInvitation.link.notice":
+    "Whoever accepts the link registers their team and becomes its captain. Sharing it registers no one until they accept.",
+  "competitions.entryInvitation.link.confirmRegenerate":
+    "Regenerate? The previous link will stop working.",
+  "competitions.entryInvitation.link.cancel": "Cancel",
+  "competitions.entryInvitation.link.regenerate": "Regenerate",
+  "competitions.entryInvitation.link.regenerateLabel": "Regenerate link",
+  "competitions.entryInvitation.link.active": "Active link",
+  "competitions.entryInvitation.link.done": "Done",
+  "competitions.entryInvitation.link.regenerated": "Link regenerated",
+  "competitions.entryInvitation.sent.title": "Sent invitations",
+  "competitions.entryInvitation.sent.pending": ({ count }) =>
+    count === 1 ? "1 awaiting a reply" : `${count} awaiting a reply`,
+  "competitions.entryInvitation.sent.revokeFailed":
+    "The invitation couldn't be revoked. Try again.",
+  "competitions.entryInvitation.sent.playerFallback": "Player",
+  "competitions.entryInvitation.sent.revoke": "Revoke",
+  "competitions.entryInvitation.sent.revokeLabel": "Revoke invitation for {name}",
+  "competitions.entryInvitation.sent.status.pending": "Pending",
+  "competitions.entryInvitation.sent.status.accepted": "Accepted",
+  "competitions.entryInvitation.sent.status.declined": "Declined",
+  "competitions.entryInvitation.sent.status.revoked": "Revoked",
+  "competitions.entryInvitation.sent.status.expired": "Expired",
   "competitions.setup.step.information": "Information",
   "competitions.setup.step.format": "Format",
   "competitions.setup.step.rules": "Rules",

@@ -7,10 +7,10 @@ import { buildEntryInvitationShareUrl, buildWhatsAppShareUrl } from "@futrob/sdk
 import { Button } from "@futrob/ui";
 import { competitionPlatformLabel } from "../competition-draft-meta.ts";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
-import { entryInvitationShareText } from "./entry-invitation-copy.ts";
 import { INVITE_TEAM_TAB, InviteTeamDialog, type InviteTeamTab } from "./invite-team-dialog.tsx";
 import type { InviteTeamCaptainInput } from "./invite-team-futrob-tab.tsx";
 import type { InvitationLinkState } from "./invite-team-link-tab.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const COMPETITION = "Liga Interclubes";
 const ORIGIN = "https://futrob.app";
@@ -52,7 +52,10 @@ function linkFor(code: string): InvitationLinkState {
   return {
     kind: "ready",
     url,
-    whatsAppUrl: buildWhatsAppShareUrl(entryInvitationShareText(COMPETITION), url),
+    whatsAppUrl: buildWhatsAppShareUrl(
+      `Te invito a inscribir tu equipo en ${COMPETITION} en Futrob:`,
+      url,
+    ),
   };
 }
 
@@ -112,6 +115,13 @@ function InviteTeamStory({
 }
 
 const meta = {
+  decorators: [
+    (Story) => (
+      <I18nProvider initialLocale="es">
+        <Story />
+      </I18nProvider>
+    ),
+  ],
   title: "Product/Organizer/Competition setup/Invite team",
   component: InviteTeamStory,
   parameters: { layout: "padded" },

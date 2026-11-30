@@ -4,6 +4,8 @@ import { useCallback, useState, type ReactNode } from "react";
 import type { GamePlatformDto } from "@futrob/api-contracts";
 import { buildEntryInvitationShareUrl, buildWhatsAppShareUrl } from "@futrob/sdk";
 import { hasBrowserWindow } from "@futrob/ui";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { competitionPlatformLabel } from "../competition-draft-meta.ts";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import {
@@ -43,6 +45,7 @@ export function useCompetitionEntryInvitations(input: {
   readonly canInvite: boolean;
   readonly participantsLocked: boolean;
 }): CompetitionEntryInvitations {
+  const { t } = useI18n();
   const { organizationId, competitionId, competition } = input;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<InviteTeamTab>(INVITE_TEAM_TAB.futrob);
@@ -69,14 +72,14 @@ export function useCompetitionEntryInvitations(input: {
         error: link.error instanceof CompetitionsClientError ? link.error : null,
       }
     : link.data
-      ? linkReady(origin, link.data.link.code, competition.name)
+      ? linkReady(t, origin, link.data.link.code, competition.name)
       : { kind: "loading" };
 
   return {
     invite: {
       onOpen: () => setOpen(true),
       disabledReason: input.participantsLocked
-        ? "La competición ya no admite equipos nuevos."
+        ? t("competitions.entryInvitation.error.notEditable")
         : null,
     },
     dialog: (
@@ -114,11 +117,16 @@ export function useCompetitionEntryInvitations(input: {
   };
 }
 
-function linkReady(origin: string, code: string, competitionName: string): InvitationLinkState {
+function linkReady(
+  t: Translator,
+  origin: string,
+  code: string,
+  competitionName: string,
+): InvitationLinkState {
   const url = buildEntryInvitationShareUrl(origin, code);
   return {
     kind: "ready",
     url,
-    whatsAppUrl: buildWhatsAppShareUrl(entryInvitationShareText(competitionName), url),
+    whatsAppUrl: buildWhatsAppShareUrl(entryInvitationShareText(t, competitionName), url),
   };
 }

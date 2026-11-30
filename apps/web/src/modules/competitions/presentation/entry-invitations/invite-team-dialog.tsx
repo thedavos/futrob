@@ -18,6 +18,7 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { ShieldPlusIcon } from "@phosphor-icons/react";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { InviteTeamFutrobTab, type InviteTeamCaptainInput } from "./invite-team-futrob-tab.tsx";
 import { InviteTeamLinkTab, type InvitationLinkState } from "./invite-team-link-tab.tsx";
 
@@ -108,6 +109,7 @@ export function InviteTeamDialog({
   onRetryLink,
   onRegenerateLink,
 }: InviteTeamDialogProps) {
+  const { t } = useI18n();
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className={styles.content}>
@@ -115,9 +117,9 @@ export function InviteTeamDialog({
           <div {...applyStyles(styles.header)}>
             <ShieldPlusIcon aria-hidden="true" {...applyStyles(styles.icon)} />
             <div {...applyStyles(styles.headerText)}>
-              <DialogTitle>Invitar equipo</DialogTitle>
+              <DialogTitle>{t("competitions.entryInvitation.dialog.title")}</DialogTitle>
               <DialogDescription>
-                Invita a un equipo a participar en {competitionName}.
+                {t("competitions.entryInvitation.dialog.description", { name: competitionName })}
               </DialogDescription>
               <Badge variant="neutral">
                 {gameEdition} · {platformLabel(platform)}
@@ -135,12 +137,15 @@ export function InviteTeamDialog({
           value={tab}
           variant="pills"
         >
-          <TabsList aria-label="Forma de invitar" className={styles.list}>
+          <TabsList
+            aria-label={t("competitions.entryInvitation.dialog.tabs")}
+            className={styles.list}
+          >
             <TabsTrigger className={styles.trigger} value={INVITE_TEAM_TAB.futrob}>
-              Equipo en Futrob
+              {t("competitions.entryInvitation.dialog.tab.futrob")}
             </TabsTrigger>
             <TabsTrigger className={styles.trigger} value={INVITE_TEAM_TAB.link}>
-              Por enlace
+              {t("competitions.entryInvitation.dialog.tab.link")}
             </TabsTrigger>
             <TabsIndicator />
           </TabsList>
