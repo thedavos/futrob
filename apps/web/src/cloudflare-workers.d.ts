@@ -17,5 +17,10 @@ declare module "cloudflare:workers" {
     /** Shared with apps/api for scheduled cron & queue jobs. */
     INTERNAL_JOB_SECRET?: string;
     ENVIRONMENT?: string;
+    /** `production` in wrangler.jsonc; `.dev.vars` sets `development` so Sentry stays off. */
+    NODE_ENV?: string;
+    /** Sentry reports only when this is set and NODE_ENV is `production`. */
+    SENTRY_DSN?: string;
+    SENTRY_ENVIRONMENT?: string;
   };
 }
