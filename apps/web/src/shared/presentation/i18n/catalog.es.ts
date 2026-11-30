@@ -1112,6 +1112,14 @@ export const es = {
   "competitions.setup.saving": "Guardando…",
   "competitions.setup.continue": "Continuar",
   "competitions.setup.loading": "Cargando competición…",
+  "competitions.entryInvitation.route.link.title": "Inscribe tu equipo",
+  "competitions.entryInvitation.route.link.description":
+    "Te compartieron una invitación para participar en una competición.",
+  "competitions.entryInvitation.route.directed.title": "Invitación a una competición",
+  "competitions.entryInvitation.route.directed.description":
+    "Te invitaron a inscribir tu equipo. Al aceptar, serás su capitán.",
+  "competitions.create.description":
+    "Define la base de la competición. Después completarás el setup operativo.",
   "competitions.setup.registrationOpenNotice":
     "Las inscripciones están abiertas. El formato y las reglas quedan bloqueados hasta que las cierres; puedes seguir gestionando participantes.",
   "competitions.entryInvitation.link.hint":

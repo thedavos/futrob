@@ -1108,6 +1108,14 @@ export const en: Catalog = {
   "competitions.setup.saving": "Saving…",
   "competitions.setup.continue": "Continue",
   "competitions.setup.loading": "Loading competition…",
+  "competitions.entryInvitation.route.link.title": "Register your team",
+  "competitions.entryInvitation.route.link.description":
+    "Someone shared an invitation to take part in a competition.",
+  "competitions.entryInvitation.route.directed.title": "Competition invitation",
+  "competitions.entryInvitation.route.directed.description":
+    "You were invited to register your team. When you accept, you'll be its captain.",
+  "competitions.create.description":
+    "Set up the competition basics. You'll finish the operational setup afterwards.",
   "competitions.setup.registrationOpenNotice":
     "Registration is open. Format and rules stay locked until you close it; you can keep managing participants.",
   "competitions.entryInvitation.link.hint": "Each team must sign in and accept on Futrob.",

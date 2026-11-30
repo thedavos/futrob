@@ -36,7 +36,10 @@ import {
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
-import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
+import {
+  entryInvitationErrorText,
+  type EntryInvitationErrorCopy,
+} from "./entry-invitation-copy.ts";
 
 export const ENTRY_INVITEE_SEARCH_MIN_LENGTH = 3;
 export const ENTRY_INVITATION_MESSAGE_MAX_LENGTH = 280;
@@ -125,7 +128,7 @@ export function InviteTeamFutrobTab({
   const [selected, setSelected] = useState<EntryInviteeCandidateDto | null>(null);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<EntryInvitationErrorCopy | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const canSearch = debouncedQuery.length >= ENTRY_INVITEE_SEARCH_MIN_LENGTH;
   const playersQuery = useQuery({
@@ -176,13 +179,11 @@ export function InviteTeamFutrobTab({
       setDebouncedQuery("");
       if (searchTimer.current !== null) clearTimeout(searchTimer.current);
     } catch (caught) {
-      setError(
-        entryInvitationErrorMessage(
-          t,
-          caught instanceof CompetitionsClientError ? caught : null,
-          t("competitions.entryInvitation.futrob.failed"),
-        ),
-      );
+      setError({
+        kind: "request",
+        error: caught instanceof CompetitionsClientError ? caught : null,
+        fallback: "competitions.entryInvitation.futrob.failed",
+      });
     } finally {
       setSending(false);
     }
@@ -302,7 +303,7 @@ export function InviteTeamFutrobTab({
       {error ? (
         <Alert variant="destructive">
           <WarningCircleIcon aria-hidden="true" />
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{entryInvitationErrorText(t, error)}</AlertDescription>
         </Alert>
       ) : null}
       <div {...applyStyles(styles.footer)}>

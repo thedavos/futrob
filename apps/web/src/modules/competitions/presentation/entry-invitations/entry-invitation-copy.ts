@@ -38,3 +38,21 @@ export function entryInvitationErrorMessage(
 export function entryInvitationShareText(t: Translator, competitionName: string): string {
   return t("competitions.entryInvitation.shareText", { name: competitionName });
 }
+
+/**
+ * An invitation error kept in state as data, not text, so a visible message follows a
+ * locale change: either a local validation message or a failed request with its fallback.
+ */
+export type EntryInvitationErrorCopy =
+  | { readonly kind: "message"; readonly key: ParameterlessMessageKey }
+  | {
+      readonly kind: "request";
+      readonly error: CompetitionsClientError | null;
+      readonly fallback: ParameterlessMessageKey;
+    };
+
+export function entryInvitationErrorText(t: Translator, copy: EntryInvitationErrorCopy): string {
+  return copy.kind === "message"
+    ? t(copy.key)
+    : entryInvitationErrorMessage(t, copy.error, t(copy.fallback));
+}

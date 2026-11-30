@@ -116,8 +116,8 @@ function InviteTeamStory({
 
 const meta = {
   decorators: [
-    (Story) => (
-      <I18nProvider initialLocale="es">
+    (Story, context) => (
+      <I18nProvider initialLocale={context.parameters.locale === "en" ? "en" : "es"}>
         <Story />
       </I18nProvider>
     ),
@@ -357,5 +357,17 @@ export const TouchTargets: Story = {
       const button = await body.findByRole("button", { name });
       await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
+  },
+};
+
+export const English: Story = {
+  name: "English",
+  args: { initiallyOpen: true },
+  parameters: { locale: "en" },
+  play: async ({ canvasElement }) => {
+    const body = screen(canvasElement);
+    const dialog = await body.findByRole("dialog", { name: "Invite team" });
+    await expect(within(dialog).getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(within(dialog).getByRole("tab", { name: "Team on Futrob" })).toBeVisible();
   },
 };

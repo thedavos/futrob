@@ -34,7 +34,11 @@ import {
 } from "@phosphor-icons/react";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
+import {
+  entryInvitationErrorMessage,
+  entryInvitationErrorText,
+  type EntryInvitationErrorCopy,
+} from "./entry-invitation-copy.ts";
 
 /** The competition link as the dialog shows it; `url` is the full browser URL. */
 export type InvitationLinkState =
@@ -141,7 +145,7 @@ export function InviteTeamLinkTab({
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const [confirming, setConfirming] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
-  const [regenerateError, setRegenerateError] = useState<string | null>(null);
+  const [regenerateError, setRegenerateError] = useState<EntryInvitationErrorCopy | null>(null);
   const [regenerated, setRegenerated] = useState(false);
   const url = link.kind === "ready" ? link.url : "";
 
@@ -153,13 +157,11 @@ export function InviteTeamLinkTab({
       setConfirming(false);
       setRegenerated(true);
     } catch (caught) {
-      setRegenerateError(
-        entryInvitationErrorMessage(
-          t,
-          caught instanceof CompetitionsClientError ? caught : null,
-          t("competitions.entryInvitation.link.regenerateFailed"),
-        ),
-      );
+      setRegenerateError({
+        kind: "request",
+        error: caught instanceof CompetitionsClientError ? caught : null,
+        fallback: "competitions.entryInvitation.link.regenerateFailed",
+      });
     } finally {
       setRegenerating(false);
     }
@@ -331,7 +333,7 @@ export function InviteTeamLinkTab({
         )}
         {regenerateError ? (
           <p role="alert" {...applyStyles(typography.caption, styles.muted, styles.footerError)}>
-            {regenerateError}
+            {entryInvitationErrorText(t, regenerateError)}
           </p>
         ) : null}
         <span aria-live="polite" {...applyStyles(vis.srOnly)}>

@@ -25,7 +25,10 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
-import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
+import {
+  entryInvitationErrorText,
+  type EntryInvitationErrorCopy,
+} from "./entry-invitation-copy.ts";
 import { EntryInvitationLoadError } from "./entry-invitation-load-error.tsx";
 import { InvitedCompetitionHeader } from "./invited-competition-header.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -204,7 +207,7 @@ function ReadyInvitation({
   const typing = !choosing || choice === OTHER_NAME;
   const teamName = typing ? customName : (choice ?? "");
   const [pending, setPending] = useState<"accept" | "decline" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<EntryInvitationErrorCopy | null>(null);
   const [declined, setDeclined] = useState(false);
 
   async function run(kind: "accept" | "decline", action: () => Promise<void>) {
@@ -214,13 +217,11 @@ function ReadyInvitation({
       await action();
       if (kind === "decline") setDeclined(true);
     } catch (caught) {
-      setError(
-        entryInvitationErrorMessage(
-          t,
-          caught instanceof CompetitionsClientError ? caught : null,
-          t("competitions.entryInvitation.accept.failed"),
-        ),
-      );
+      setError({
+        kind: "request",
+        error: caught instanceof CompetitionsClientError ? caught : null,
+        fallback: "competitions.entryInvitation.accept.failed",
+      });
     } finally {
       setPending(null);
     }
@@ -230,11 +231,13 @@ function ReadyInvitation({
     event.preventDefault();
     const name = teamName.trim();
     if (!name) {
-      setError(
-        choosing && choice === null
-          ? t("competitions.entryInvitation.accept.chooseClub")
-          : t("competitions.entryInvitation.accept.nameRequired"),
-      );
+      setError({
+        kind: "message",
+        key:
+          choosing && choice === null
+            ? "competitions.entryInvitation.accept.chooseClub"
+            : "competitions.entryInvitation.accept.nameRequired",
+      });
       return;
     }
     void run("accept", () => onAccept(name));
@@ -338,7 +341,7 @@ function ReadyInvitation({
         {error ? (
           <Alert variant="destructive">
             <WarningCircleIcon aria-hidden="true" />
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{entryInvitationErrorText(t, error)}</AlertDescription>
           </Alert>
         ) : null}
         <div {...applyStyles(styles.actions)}>

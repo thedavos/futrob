@@ -112,7 +112,7 @@ export function InviteTeamDialog({
   const { t } = useI18n();
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className={styles.content}>
+      <DialogContent className={styles.content} closeLabel={t("common.close")}>
         <DialogHeader>
           <div {...applyStyles(styles.header)}>
             <ShieldPlusIcon aria-hidden="true" {...applyStyles(styles.icon)} />
