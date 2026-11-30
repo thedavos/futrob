@@ -17,4 +17,18 @@ describe("memoized Intl formatters", () => {
     );
     expect(getRelativeTimeFormat("en", { numeric: "auto" }).format(-1, "day")).toBe("yesterday");
   });
+
+  it("follows the current default time zone when none is given", () => {
+    const previous = process.env.TZ;
+    const instant = new Date("2026-09-05T18:00:00Z");
+    const options = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
+    try {
+      process.env.TZ = "America/Lima";
+      expect(getDateTimeFormat("es", options).format(instant)).toBe("13:00");
+      process.env.TZ = "Europe/Madrid";
+      expect(getDateTimeFormat("es", options).format(instant)).toBe("20:00");
+    } finally {
+      process.env.TZ = previous;
+    }
+  });
 });

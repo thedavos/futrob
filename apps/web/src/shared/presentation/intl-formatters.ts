@@ -30,9 +30,23 @@ function memoize<Options extends FormatterOptions, Formatter>(
   };
 }
 
-export const getDateTimeFormat = memoize<Intl.DateTimeFormatOptions, Intl.DateTimeFormat>(
+const cachedDateTimeFormat = memoize<Intl.DateTimeFormatOptions, Intl.DateTimeFormat>(
   (locales, options) => new Intl.DateTimeFormat(locales, options),
 );
+
+/**
+ * A formatter without an explicit `timeZone` captures the environment's zone when it is
+ * built, and that zone can change while the app stays open. Only zoned formatters are
+ * shared; the rest are built fresh so they always use the current zone.
+ */
+export function getDateTimeFormat(
+  locales?: Locales,
+  options?: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  return options?.timeZone === undefined
+    ? new Intl.DateTimeFormat(locales, options)
+    : cachedDateTimeFormat(locales, options);
+}
 
 export const getNumberFormat = memoize<Intl.NumberFormatOptions, Intl.NumberFormat>(
   (locales, options) => new Intl.NumberFormat(locales, options),
