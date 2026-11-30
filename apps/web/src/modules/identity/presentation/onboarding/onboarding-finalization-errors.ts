@@ -1,5 +1,5 @@
 import type { OnboardingPathDto } from "@futrob/api-contracts";
-import type { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
+import type { FutrobApiError } from "@futrob/sdk";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { buildSupportFields } from "@/shared/presentation/support-fields.ts";
 
@@ -11,7 +11,7 @@ export interface OnboardingSupportError {
 
 export function finalizationError(
   path: OnboardingPathDto,
-  error: IdentityOnboardingClientError | null,
+  error: FutrobApiError | null,
 ): OnboardingSupportError {
   const supportFields = buildSupportFields({
     requestId: error?.requestId,

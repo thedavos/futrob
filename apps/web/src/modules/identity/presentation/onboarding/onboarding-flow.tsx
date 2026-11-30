@@ -11,7 +11,7 @@ import type {
   OnboardingStepDto,
   SearchClubsQueryInput,
 } from "@futrob/api-contracts";
-import { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
 import {
   useSaveOnboardingProgressMutation,
   useSeededOnboardingStatus,
@@ -197,7 +197,7 @@ export function OnboardingFlowProvider({
           const result = await gateway.checkOrganizationName({ name });
           return result.available;
         } catch (caught) {
-          const clientError = caught instanceof IdentityOnboardingClientError ? caught : null;
+          const clientError = caught instanceof FutrobApiError ? caught : null;
           setError({
             messageKey: "errors.onboarding.organizationCheck",
             ...buildSupportFields({
@@ -237,7 +237,7 @@ export function OnboardingFlowProvider({
           result = await finishOnboardingPath[path](gateway, draft);
         } catch (caught) {
           finishingRef.current = false;
-          const clientError = caught instanceof IdentityOnboardingClientError ? caught : null;
+          const clientError = caught instanceof FutrobApiError ? caught : null;
           const nextError = finalizationError(path, clientError);
           retry.start(nextError.retryAfterSeconds);
           setError(nextError);

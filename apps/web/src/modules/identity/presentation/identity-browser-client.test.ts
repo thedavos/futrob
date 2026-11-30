@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { IdentityOnboardingClientError, identityBrowserClient } from "./identity-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
+import { identityBrowserClient } from "./identity-browser-client.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -57,7 +58,7 @@ describe("identityBrowserClient", () => {
       })
       .catch((error: Error) => error);
 
-    expect(caught).toBeInstanceOf(IdentityOnboardingClientError);
+    expect(caught).toBeInstanceOf(FutrobApiError);
     expect(caught).toMatchObject({
       code: "organizations.name_conflict",
       requestId,
@@ -84,7 +85,7 @@ describe("identityBrowserClient", () => {
       .completeInvitationOnboarding({ token: "private-token", gameAccount: null })
       .catch((error: Error) => error);
 
-    expect(caught).toBeInstanceOf(IdentityOnboardingClientError);
+    expect(caught).toBeInstanceOf(FutrobApiError);
     expect(caught).toMatchObject({
       code: "api.rate_limited",
       retryAfterSeconds: 120,
