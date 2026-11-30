@@ -14,8 +14,8 @@ import {
   Skeleton,
   vis,
 } from "@futrob/ui";
-import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.png";
-import accessUrl from "@/assets/illustration-permissions.png";
+import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
+import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold, type ScaffoldPageId } from "@/shared/presentation/page-scaffold.tsx";
@@ -131,7 +131,13 @@ export function CompetitionEncountersPageView({
       ) : state.data.encounters.length === 0 ? (
         <EmptyState>
           <EmptyStateIcon>
-            <img alt="" data-outline="none" src={emptyFixturesUrl} />
+            <img
+              alt=""
+              data-outline="none"
+              decoding="async"
+              loading="lazy"
+              src={emptyFixturesUrl}
+            />
           </EmptyStateIcon>
           <EmptyStateCopy>
             <EmptyStateTitle>{t("encounters.list.empty.title")}</EmptyStateTitle>
@@ -170,7 +176,7 @@ function EncountersStatusBody({
       return (
         <EmptyState>
           <EmptyStateIcon>
-            <img alt="" data-outline="none" src={accessUrl} />
+            <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
           </EmptyStateIcon>
           <EmptyStateCopy>
             <EmptyStateTitle>{t("encounters.list.notFound.title")}</EmptyStateTitle>

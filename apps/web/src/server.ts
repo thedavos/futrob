@@ -1,5 +1,6 @@
 import { recoverScheduleChangeExpiry } from "@/workers/scheduling-reschedule-expiry.worker.ts";
 import startServer from "@tanstack/react-start/server-entry";
+import { loadCatalog } from "@/shared/presentation/i18n/catalogs.ts";
 import { registerWorkers, type QueueBatch } from "@/bootstrap/register-workers.ts";
 import { captureWorkerError, withWorkerSentry } from "@/observability/sentry.ts";
 import { createConsoleLogger } from "@futrob/logger";
@@ -36,7 +37,12 @@ interface ScheduledController {
 }
 
 const worker = {
-  fetch: startServer.fetch,
+  // SSR renders error/not-found shells even when the root loader never ran (a child
+  // `beforeLoad` threw), so every catalog must be resident before the first render.
+  async fetch(...args: Parameters<typeof startServer.fetch>) {
+    await Promise.all([loadCatalog("es"), loadCatalog("en")]);
+    return startServer.fetch(...args);
+  },
   async queue(batch: QueueBatch, env: WorkerEnv): Promise<void> {
     logger.info("queue.batch.received", { messageCount: batch.messages.length });
     const startedAt = Date.now();

@@ -78,13 +78,20 @@ function PlayerSpace() {
 /** One browser tab: its own module graph (session store) and its own QueryClient. */
 async function openTab(locale: Locale = "es") {
   vi.resetModules();
-  const [{ PrivateContentGate }, { I18nProvider }, { authClient }, { cleanStores }] =
-    await Promise.all([
-      import("./private-content-gate.tsx"),
-      import("@/shared/presentation/i18n/i18n-provider.tsx"),
-      import("@/modules/identity/auth-client.ts"),
-      import("nanostores"),
-    ]);
+  const [
+    { PrivateContentGate },
+    { I18nProvider },
+    { loadCatalog },
+    { authClient },
+    { cleanStores },
+  ] = await Promise.all([
+    import("./private-content-gate.tsx"),
+    import("@/shared/presentation/i18n/i18n-provider.tsx"),
+    import("@/shared/presentation/i18n/catalogs.ts"),
+    import("@/modules/identity/auth-client.ts"),
+    import("nanostores"),
+  ]);
+  await loadCatalog(locale);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   closeTab = () => {
     cleanStores(...Object.values(authClient.$store.atoms));

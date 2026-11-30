@@ -11,7 +11,7 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.png";
+import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
@@ -125,7 +125,7 @@ export function OrganizationPlanPageView({ state }: { readonly state: Organizati
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={accessUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("billing.forbidden.title")}</EmptyStateTitle>

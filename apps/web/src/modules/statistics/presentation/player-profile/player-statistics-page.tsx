@@ -25,7 +25,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import clubFinderUrl from "@/assets/club-finder.svg";
 import gamepadUrl from "@/assets/gamepad.svg";
-import myStatsUrl from "@/assets/illustration-my-stats.png";
+import myStatsUrl from "@/assets/illustration-my-stats.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
@@ -312,7 +312,7 @@ function ProfileEmpty({
   return (
     <EmptyState>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={illustrationSrc} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={illustrationSrc} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{title}</EmptyStateTitle>

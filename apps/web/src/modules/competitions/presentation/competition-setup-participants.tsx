@@ -28,7 +28,7 @@ import type {
   TeamDto,
 } from "@futrob/api-contracts";
 import { PlusIcon } from "@phosphor-icons/react";
-import squadUrl from "@/assets/illustration-squad.png";
+import squadUrl from "@/assets/illustration-squad.webp";
 import { SelectField, StepHeading } from "./competition-setup-fields.tsx";
 import type { InviteTeamAction } from "./entry-invitations/use-competition-entry-invitations.tsx";
 

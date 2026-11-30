@@ -457,7 +457,7 @@ Tratamiento compartido de “escena”: no expresa W/D/L ni tiñe la fila. Misma
 el héroe de próximo enfrentamiento (card entera), el **contenido** de Último partido y
 cada fila de Mis partidos.
 
-- Foto: `apps/web/src/assets/background-match.png`, `object-fit: cover`, `pointer-events: none`,
+- Foto: `apps/web/src/assets/background-match.webp`, `object-fit: cover`, `pointer-events: none`,
   bajo el contenido (`z-index` 0). Es un fondo geométrico grafito con franjas y una
   línea lima; no inventar otro wash diagonal.
 - Marcas de agua: `ClubCrestAvatar` sin marco, 256 px (`16rem`), opacidad **0.11**,
@@ -933,7 +933,7 @@ El nombre de la organización es el título; la descripción es «Vista general 
 - KPIs: competiciones activas (`registration`, `published`, `paused`), equipos y borradores.
   No existe una cola de actividades pendientes; el borrador es el trabajo medible. Un cero
   real sigue en cero. Si equipos no carga, el valor es «Sin datos».
-- Sin competiciones: `EmptyState` con `illustration-create-competition.png`, «Tu organización
+- Sin competiciones: `EmptyState` con `illustration-create-competition.webp`, «Tu organización
   empieza aquí» y el CTA de crear. No es un error ni una carga.
 - Con competiciones: tabla «Competiciones» (nombre, estado, equipos aprobados, inicio y
   menú de acciones) y la sección «Actividad reciente» del feed (`OrganizationRecentActivity`).
@@ -1419,10 +1419,10 @@ const logo = stylex.create({ mark: { height: "2rem", width: "auto" } });
 
 Fondos de producto (no son marca; viven en `apps/web/src/assets/`):
 
-| Activo                   | Uso                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| `background-match.png`   | [Superficie de partido](#superficie-de-partido): héroe, contenido de Último partido, filas. |
-| `background-default.png` | Cards de onboarding / vacío con foto, sin escena de partido.                                |
+| Activo                    | Uso                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `background-match.webp`   | [Superficie de partido](#superficie-de-partido): héroe, contenido de Último partido, filas. |
+| `background-default.webp` | Cards de onboarding / vacío con foto, sin escena de partido.                                |
 
 Regenerar los SVG del logo, favicons e imágenes web con
 `npm run generate:assets -w @futrob/web`. El generador toma el trazado canónico de

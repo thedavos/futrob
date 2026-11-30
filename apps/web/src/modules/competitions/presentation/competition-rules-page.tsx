@@ -25,8 +25,8 @@ import {
 } from "@futrob/ui";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { DEFAULT_MAX_ROSTER_SIZE } from "@futrob/teams";
-import accessUrl from "@/assets/illustration-permissions.png";
-import rulesUrl from "@/assets/illustration-rules.png";
+import accessUrl from "@/assets/illustration-permissions.webp";
+import rulesUrl from "@/assets/illustration-rules.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -176,7 +176,7 @@ function Refusal({
   return (
     <EmptyState>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={image} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={image} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{title}</EmptyStateTitle>

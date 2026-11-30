@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { apiErrorSchema, futrobOpenApiV1 } from "@futrob/api-contracts";
+import { apiErrorSchema } from "@futrob/api-contracts";
+import { futrobOpenApiV1 } from "@futrob/api-contracts/openapi";
 import { buildApp, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 
 type JsonSchema = {

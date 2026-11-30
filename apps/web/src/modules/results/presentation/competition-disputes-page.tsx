@@ -18,8 +18,8 @@ import {
   vis,
   type Icon,
 } from "@futrob/ui";
-import disputeUrl from "@/assets/illustration-dispute.png";
-import accessUrl from "@/assets/illustration-permissions.png";
+import disputeUrl from "@/assets/illustration-dispute.webp";
+import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -78,7 +78,7 @@ export function CompetitionDisputesPageView({
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={accessUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("disputes.list.notFound.title")}</EmptyStateTitle>
@@ -92,7 +92,13 @@ export function CompetitionDisputesPageView({
             return state.data.disputes.length === 0 ? (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={disputeUrl} />
+                  <img
+                    alt=""
+                    data-outline="none"
+                    decoding="async"
+                    loading="lazy"
+                    src={disputeUrl}
+                  />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("disputes.list.empty.title")}</EmptyStateTitle>

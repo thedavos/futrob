@@ -12,7 +12,7 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import retryUrl from "@/assets/illustration-game-data-sync.png";
+import retryUrl from "@/assets/illustration-game-data-sync.webp";
 import type { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
 

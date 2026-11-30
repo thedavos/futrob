@@ -30,7 +30,7 @@ import {
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
-import invitationsUrl from "@/assets/illustration-invitations.png";
+import invitationsUrl from "@/assets/illustration-invitations.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { InvitationDetailCard } from "./invitation-detail-card.tsx";
 import {
@@ -266,7 +266,7 @@ function PendingPanel({
     return (
       <EmptyState aria-labelledby={titleId} fill>
         <EmptyStateIcon>
-          <img alt="" data-outline="none" src={invitationsUrl} />
+          <img alt="" data-outline="none" decoding="async" loading="lazy" src={invitationsUrl} />
         </EmptyStateIcon>
         <EmptyStateCopy>
           <EmptyStateTitle id={titleId}>{t("player.invitations.empty.title")}</EmptyStateTitle>

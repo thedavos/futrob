@@ -1,12 +1,42 @@
-import { describe, expect, it } from "vite-plus/test";
-import { catalogs, type Locale, type MessageParamsByKey } from "./catalogs.ts";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { en } from "./catalog.en.ts";
+import { es } from "./catalog.es.ts";
+import {
+  createCatalogStore,
+  loadCatalog,
+  type Locale,
+  type MessageParamsByKey,
+} from "./catalogs.ts";
 import { resolveLocale } from "./locale.ts";
 import { createTranslator } from "./translate.ts";
 import { localizedHead } from "./localized-head.ts";
 
 describe("onboarding i18n", () => {
   it("keeps the English catalog in exact key parity with Spanish", () => {
-    expect(Object.keys(catalogs.en).sort()).toEqual(Object.keys(catalogs.es).sort());
+    expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort());
+  });
+
+  it("lazily loads and caches each locale catalog", async () => {
+    expect(await loadCatalog("es")).toBe(es);
+    expect(await loadCatalog("en")).toBe(en);
+  });
+
+  it("dedupes concurrent catalog loads and forgets a failed load so a retry imports again", async () => {
+    const importEn = vi
+      .fn<() => Promise<typeof en>>()
+      .mockRejectedValueOnce(new Error("chunk failed"))
+      .mockResolvedValue(en);
+    const store = createCatalogStore({ es: () => Promise.resolve(es), en: importEn });
+
+    const first = store.load("en");
+    expect(store.load("en")).toBe(first);
+    await expect(first).rejects.toThrow("chunk failed");
+    expect(store.get("en")).toBeUndefined();
+
+    expect(await store.load("en")).toBe(en);
+    expect(store.get("en")).toBe(en);
+    expect(await store.load("en")).toBe(en);
+    expect(importEn).toHaveBeenCalledTimes(2);
   });
 
   it("falls back to Spanish for an unsupported or missing locale", () => {

@@ -24,7 +24,7 @@ import {
   Text,
   vis,
 } from "@futrob/ui";
-import pendingBracketUrl from "@/assets/illustration-pending-bracket.png";
+import pendingBracketUrl from "@/assets/illustration-pending-bracket.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PublicBracketCanvas } from "./public-portal-bracket-canvas.tsx";
 import { PublicBracketList } from "./public-portal-bracket-list.tsx";

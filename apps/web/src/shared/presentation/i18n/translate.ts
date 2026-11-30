@@ -1,5 +1,6 @@
 import {
-  catalogs,
+  getLoadedCatalog,
+  type Catalog,
   type Locale,
   type Message,
   type MessageKey,
@@ -24,21 +25,24 @@ function renderMessage(message: Message, params: TranslationParams): string {
 }
 
 export function createTranslator(locale: Locale): Translator {
-  const catalog = catalogs[locale];
+  // Resolve per call: translators created before `loadCatalog` settles (module scope,
+  // error shells) pick up the catalog once it lands instead of pinning `undefined`.
   const translateMessage = (key: MessageKey, params: TranslationParams = {}): string => {
-    const message = catalog[key] ?? catalogs.es[key];
+    const message = getLoadedCatalog(locale)?.[key] ?? getLoadedCatalog("es")?.[key];
+    if (message === undefined) return key;
     return renderMessage(message, params);
   };
   const error = (code: string): string => {
     const key = `errors.${code}`;
-    return hasMessageKey(catalog, key)
+    const catalog = getLoadedCatalog(locale) ?? getLoadedCatalog("es");
+    return catalog && hasMessageKey(catalog, key)
       ? translateMessage(key)
       : translateMessage("errors.fallback");
   };
   return Object.assign(translateMessage, { locale, error }) satisfies Translator;
 }
 
-function hasMessageKey(catalog: (typeof catalogs)[Locale], key: string): key is MessageKey {
+function hasMessageKey(catalog: Catalog, key: string): key is MessageKey {
   return Object.hasOwn(catalog, key);
 }
 

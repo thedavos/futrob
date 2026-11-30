@@ -19,8 +19,8 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.png";
-import emptyStandingsUrl from "@/assets/illustration-empty-standings.png";
+import accessUrl from "@/assets/illustration-permissions.webp";
+import emptyStandingsUrl from "@/assets/illustration-empty-standings.webp";
 import { useOrganizationTeamsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
@@ -151,7 +151,7 @@ export function TeamPerformancePageView({
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={accessUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("teamPerformance.forbidden.title")}</EmptyStateTitle>
@@ -181,7 +181,13 @@ export function TeamPerformancePageView({
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={emptyStandingsUrl} />
+                  <img
+                    alt=""
+                    data-outline="none"
+                    decoding="async"
+                    loading="lazy"
+                    src={emptyStandingsUrl}
+                  />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("billing.rankingUpsell.title")}</EmptyStateTitle>
@@ -229,7 +235,13 @@ export function TeamPerformancePageView({
                   ) : null}
                   <EmptyState>
                     <EmptyStateIcon>
-                      <img alt="" data-outline="none" src={emptyStandingsUrl} />
+                      <img
+                        alt=""
+                        data-outline="none"
+                        decoding="async"
+                        loading="lazy"
+                        src={emptyStandingsUrl}
+                      />
                     </EmptyStateIcon>
                     <EmptyStateCopy>
                       <EmptyStateTitle>{t("teamPerformance.notBuilt.title")}</EmptyStateTitle>
@@ -322,7 +334,13 @@ function RankingContent({
       {rows.length === 0 ? (
         <EmptyState>
           <EmptyStateIcon>
-            <img alt="" data-outline="none" src={emptyStandingsUrl} />
+            <img
+              alt=""
+              data-outline="none"
+              decoding="async"
+              loading="lazy"
+              src={emptyStandingsUrl}
+            />
           </EmptyStateIcon>
           <EmptyStateCopy>
             <EmptyStateTitle>{t("teamPerformance.empty.title")}</EmptyStateTitle>

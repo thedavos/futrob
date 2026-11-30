@@ -21,7 +21,7 @@ import {
   useCopyToClipboard,
   vis,
 } from "@futrob/ui";
-import backgroundMatchUrl from "@/assets/background-match.png";
+import backgroundMatchUrl from "@/assets/background-match.webp";
 import { COMPETITION_COVER_ASSETS } from "@/modules/competitions/presentation/competition-cover-assets.ts";
 import {
   competitionFormatLabel,

@@ -1,14 +1,19 @@
 import { stringify } from "yaml";
 import { futrobOpenApiV1 } from "./document.ts";
 
+let cachedJsonText: string | undefined;
+let cachedYamlText: string | undefined;
+
 export function getOpenApiJsonDocument() {
   return futrobOpenApiV1;
 }
 
 export function getOpenApiJsonText(): string {
-  return `${JSON.stringify(futrobOpenApiV1, null, 2)}\n`;
+  cachedJsonText ??= `${JSON.stringify(futrobOpenApiV1, null, 2)}\n`;
+  return cachedJsonText;
 }
 
 export function getOpenApiYamlText(): string {
-  return stringify(futrobOpenApiV1);
+  cachedYamlText ??= stringify(futrobOpenApiV1);
+  return cachedYamlText;
 }

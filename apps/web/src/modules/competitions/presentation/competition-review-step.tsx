@@ -8,7 +8,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type { CompetitionDraftDto, CompetitionEntryDto, TeamDto } from "@futrob/api-contracts";
 import { timeZoneLabel } from "@/shared/presentation/time-zone-options.ts";
-import backgroundStripesUrl from "@/assets/background-stripes.png";
+import backgroundStripesUrl from "@/assets/background-stripes.webp";
 import { competitionCoverSrc } from "./competition-cover-assets.ts";
 import {
   competitionFormatLabel,

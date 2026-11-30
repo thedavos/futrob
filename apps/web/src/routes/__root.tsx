@@ -6,7 +6,7 @@ import {
   createRootRouteWithContext,
   useRouter,
 } from "@tanstack/react-router";
-import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import { loadCatalog, type Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getUiLocale, setUiLocale } from "@/shared/presentation/i18n/locale.functions.ts";
 import { DEFAULT_LOCALE, localeOpenGraphCode } from "@/shared/presentation/i18n/locale.ts";
@@ -18,7 +18,11 @@ import { RootErrorPage } from "@/shared/presentation/shell/root-error-page.tsx";
 import appStyles from "@/styles.css?url";
 
 export const Route = createRootRouteWithContext<AppRouterContext>()({
-  loader: () => getUiLocale(),
+  loader: async () => {
+    const locale = await getUiLocale();
+    await loadCatalog(locale);
+    return locale;
+  },
   staleTime: Number.POSITIVE_INFINITY,
   shouldReload: false,
   shellComponent: RootShell,

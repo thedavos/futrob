@@ -12,8 +12,8 @@ import {
   TextLink,
   vis,
 } from "@futrob/ui";
-import pendingBracketUrl from "@/assets/illustration-pending-bracket.png";
-import accessUrl from "@/assets/illustration-permissions.png";
+import pendingBracketUrl from "@/assets/illustration-pending-bracket.webp";
+import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
@@ -104,7 +104,7 @@ export function CompetitionBracketPageView({
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={accessUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("fixture.notFound.title")}</EmptyStateTitle>
@@ -121,7 +121,13 @@ export function CompetitionBracketPageView({
                 ) : null}
                 <EmptyState>
                   <EmptyStateIcon>
-                    <img alt="" data-outline="none" src={pendingBracketUrl} />
+                    <img
+                      alt=""
+                      data-outline="none"
+                      decoding="async"
+                      loading="lazy"
+                      src={pendingBracketUrl}
+                    />
                   </EmptyStateIcon>
                   <EmptyStateCopy>
                     <EmptyStateTitle>

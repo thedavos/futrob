@@ -16,7 +16,7 @@ import {
   SectionTitle,
   typography,
 } from "@futrob/ui";
-import memberAccessUrl from "@/assets/illustration-permissions.png";
+import memberAccessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   OrganizationMemberGrants,

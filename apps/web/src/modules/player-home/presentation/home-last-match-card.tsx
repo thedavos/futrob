@@ -26,7 +26,7 @@ import {
   matchOutcome,
   providerMatchMode,
 } from "@/modules/statistics/presentation/player-match-view.ts";
-import backgroundDefaultUrl from "@/assets/background-default.png";
+import backgroundDefaultUrl from "@/assets/background-default.webp";
 import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx";
 import { HomeCard } from "./home-card.tsx";
 import { lastMatchWhen } from "./player-home-copy.ts";

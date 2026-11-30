@@ -9,8 +9,8 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.png";
-import notFoundUrl from "@/assets/illustration-sports-venue.png";
+import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
+import notFoundUrl from "@/assets/illustration-sports-venue.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./public-portal.styles.ts";
 
@@ -27,7 +27,7 @@ export function PortalEmpty({
   return (
     <EmptyState>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={illustration} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={illustration} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{title}</EmptyStateTitle>
@@ -65,7 +65,7 @@ export function PortalNotFound() {
     <main {...applyStyles(styles.page, styles.container, styles.main)}>
       <EmptyState fill>
         <EmptyStateIcon>
-          <img alt="" data-outline="none" src={notFoundUrl} />
+          <img alt="" data-outline="none" decoding="async" loading="lazy" src={notFoundUrl} />
         </EmptyStateIcon>
         <EmptyStateCopy>
           <EmptyStateTitle>{t("portal.notFound.title")}</EmptyStateTitle>

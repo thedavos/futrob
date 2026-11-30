@@ -13,7 +13,7 @@ import {
   EmptyStateTitle,
   TextLink,
 } from "@futrob/ui";
-import trophyUrl from "@/assets/trophy.png";
+import trophyUrl from "@/assets/trophy.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useMyPlayerProfileQuery } from "./player-queries.ts";
 
@@ -27,7 +27,7 @@ export function PlayerCompetitionsEmptySection() {
   return (
     <EmptyState aria-labelledby={titleId} fill>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={trophyUrl} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={trophyUrl} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle id={titleId}>{t("player.competitions.empty.title")}</EmptyStateTitle>

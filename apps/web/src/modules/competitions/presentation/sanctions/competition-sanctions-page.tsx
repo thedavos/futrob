@@ -16,8 +16,8 @@ import {
   Skeleton,
   vis,
 } from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.png";
-import rulesUrl from "@/assets/illustration-rules.png";
+import accessUrl from "@/assets/illustration-permissions.webp";
+import rulesUrl from "@/assets/illustration-rules.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { useCan } from "@/shared/presentation/permissions/use-can.ts";
@@ -126,7 +126,7 @@ export function CompetitionSanctionsPageView({
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={accessUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("sanctions.list.notFound.title")}</EmptyStateTitle>
@@ -140,7 +140,7 @@ export function CompetitionSanctionsPageView({
             return state.data.sanctions.length === 0 ? (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={rulesUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={rulesUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("sanctions.list.empty.title")}</EmptyStateTitle>
