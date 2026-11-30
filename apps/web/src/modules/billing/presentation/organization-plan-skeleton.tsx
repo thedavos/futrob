@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import {
   applyStyles,
   Body,
@@ -15,10 +15,9 @@ import {
   TableHeader,
   TableRow,
   typography,
-  useExternalSync,
-  vis,
 } from "@futrob/ui";
 import type { ParameterlessMessageKey as MessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./organization-plan.styles.ts";
 
@@ -63,25 +62,7 @@ function SkeletonCard({
  */
 export function OrganizationPlanLoadingStatus({ active }: { readonly active: boolean }) {
   const { t } = useI18n();
-  const label = t("billing.loading");
-  const node = useRef<HTMLSpanElement>(null);
-  useExternalSync(() => {
-    const el = node.current;
-    if (!el) return undefined;
-    el.textContent = active ? label : "";
-    return () => {
-      el.textContent = "";
-    };
-  }, [active, label]);
-  return (
-    <span
-      ref={node}
-      aria-label={active ? label : undefined}
-      aria-live="polite"
-      role="status"
-      {...applyStyles(vis.srOnly)}
-    />
-  );
+  return <LoadingStatus message={active ? t("billing.loading") : ""} />;
 }
 
 /**

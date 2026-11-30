@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type {
   GetCompetitionRankingsResponse,
@@ -23,11 +23,10 @@ import {
   TabsList,
   TabsTrigger,
   TextLink,
-  useExternalSync,
-  vis,
 } from "@futrob/ui";
 import emptyRankingsUrl from "@/assets/illustration-empty-standings.webp";
 import accessUrl from "@/assets/illustration-permissions.webp";
+import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -121,20 +120,11 @@ export function CompetitionRankingsPageView({
 }: Scope & KindSelection & { readonly state: CompetitionRankingsState }) {
   const { locale, t } = useI18n();
   const isLoading = state.kind === "loading";
-  const statusRef = useRef<HTMLSpanElement>(null);
   const loadingMessage = isLoading ? t("competition.rankings.loading") : "";
-
-  // ARIA22: keep the live region mounted outside aria-busy and populate post-mount so screen
-  // readers announce initial loading as well as clearing once data resolves.
-  useExternalSync(() => {
-    if (statusRef.current) {
-      statusRef.current.textContent = loadingMessage;
-    }
-  }, [loadingMessage]);
 
   return (
     <PageScaffold page="competition.rankings">
-      <span ref={statusRef} role="status" {...applyStyles(vis.srOnly)} />
+      <LoadingStatus message={loadingMessage} />
       <div aria-busy={isLoading || undefined} {...applyStyles(styles.content)}>
         {(() => {
           switch (state.kind) {

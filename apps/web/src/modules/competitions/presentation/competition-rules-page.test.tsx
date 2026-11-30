@@ -86,7 +86,8 @@ describe("Competition rules page", () => {
     renderRoute();
 
     const status = screen.getByRole("status");
-    expect(status.textContent).toBe("Cargando el reglamento…");
+    expect(status.textContent).toBe("");
+    await waitFor(() => expect(status.textContent).toBe("Cargando el reglamento…"));
     expect(status.closest("[aria-busy='true']")).toBeNull();
     expect(document.querySelector("[aria-busy='true']")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Formato" })).toBeTruthy();

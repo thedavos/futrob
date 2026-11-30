@@ -36,5 +36,13 @@ export function LoadingStatus({ message }: { readonly message: string }) {
     };
   }, [message]);
 
-  return <span aria-atomic="true" ref={ref} role="status" {...applyStyles(vis.srOnly)} />;
+  return (
+    <span
+      aria-atomic="true"
+      aria-live="polite"
+      ref={ref}
+      role="status"
+      {...applyStyles(vis.srOnly)}
+    />
+  );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Alert,
@@ -11,10 +10,9 @@ import {
   PageHeaderDescription,
   PageHeaderTitle,
   TextLink,
-  useExternalSync,
-  vis,
 } from "@futrob/ui";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import { OrganizationSettingsForm } from "./organization-settings-form.tsx";
@@ -52,28 +50,10 @@ export function OrganizationSettingsPage({ organizationId }: { readonly organiza
   const readOnly = !caps.loading && !caps.update;
   const loading = profileQuery.isPending;
   const loadingLabel = t("organizations.settings.loading");
-  const statusRef = useRef<HTMLSpanElement>(null);
-
-  useExternalSync(() => {
-    const status = statusRef.current;
-    if (!status) return;
-    if (!loading) {
-      status.textContent = "";
-      return;
-    }
-    // Publish after the empty live region is mounted so assistive technologies
-    // announce an uncached first load as a live-region update (ARIA22).
-    const frame = requestAnimationFrame(() => {
-      status.textContent = loadingLabel;
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [loading, loadingLabel]);
 
   return (
     <main {...applyStyles(styles.main)}>
-      <span ref={statusRef} role="status" {...applyStyles(vis.srOnly)} />
+      <LoadingStatus message={loading ? loadingLabel : ""} />
       <PageHeader>
         <PageHeaderTitle>{t("organizations.settings.title")}</PageHeaderTitle>
         <PageHeaderDescription>{t("organizations.settings.description")}</PageHeaderDescription>
