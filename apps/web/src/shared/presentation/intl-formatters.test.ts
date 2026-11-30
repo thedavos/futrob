@@ -28,7 +28,9 @@ describe("memoized Intl formatters", () => {
       process.env.TZ = "Europe/Madrid";
       expect(getDateTimeFormat("es", options).format(instant)).toBe("20:00");
     } finally {
-      process.env.TZ = previous;
+      // Assigning `undefined` would store the string "undefined" as the zone.
+      if (previous === undefined) delete process.env.TZ;
+      else process.env.TZ = previous;
     }
   });
 });
