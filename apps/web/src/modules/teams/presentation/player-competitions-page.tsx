@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -14,10 +13,9 @@ import {
   PageHeaderTitle,
   Skeleton,
   typography,
-  useExternalSync,
-  vis,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PlayerCompetitionsEmptySection } from "./player-competitions-empty-section.tsx";
 import { useMyTeamsQuery } from "./player-queries.ts";
@@ -122,7 +120,7 @@ export function PlayerCompetitionsPage() {
 
   return (
     <main {...applyStyles(styles.main)}>
-      <LoadingStatusRegion message={loading ? loadingLabel : ""} />
+      <LoadingStatus message={loading ? loadingLabel : ""} />
       <PageHeader>
         <PageHeaderTitle>{t("player.competitions.title")}</PageHeaderTitle>
         <PageHeaderDescription>{t("player.competitions.description")}</PageHeaderDescription>
@@ -173,43 +171,6 @@ export function PlayerCompetitionsPage() {
         )}
       </div>
     </main>
-  );
-}
-
-/** Keeps an empty polite live region mounted through a paint before writing the loading copy. */
-function LoadingStatusRegion({ message }: { readonly message: string }) {
-  const statusRef = useRef<HTMLSpanElement>(null);
-
-  useExternalSync(() => {
-    const node = statusRef.current;
-    if (node == null) return;
-    if (message === "") {
-      node.textContent = "";
-      return;
-    }
-    let innerFrameId: number | null = null;
-    const outerFrameId = requestAnimationFrame(() => {
-      innerFrameId = requestAnimationFrame(() => {
-        node.textContent = message;
-      });
-    });
-    return () => {
-      cancelAnimationFrame(outerFrameId);
-      if (innerFrameId !== null) {
-        cancelAnimationFrame(innerFrameId);
-      }
-      node.textContent = "";
-    };
-  }, [message]);
-
-  return (
-    <span
-      ref={statusRef}
-      aria-atomic="true"
-      aria-live="polite"
-      role="status"
-      {...applyStyles(vis.srOnly)}
-    />
   );
 }
 

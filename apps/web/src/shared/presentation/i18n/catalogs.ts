@@ -5,13 +5,44 @@ export {
   type TranslationParams,
 } from "./catalog-shared.ts";
 import type { Locale, Message } from "./catalog-shared.ts";
-import { es } from "./catalog.es.ts";
-import { en } from "./catalog.en.ts";
+import type { es } from "./catalog.es.ts";
 
 export type MessageKey = keyof typeof es;
 export type Catalog = Readonly<{ [K in MessageKey]: Message }>;
 
 export interface MessageParamsByKey {
+  readonly "competitions.entryInvitation.shareText": { readonly name: string };
+  readonly "competitions.entryInvitation.accept.alreadyEntered": { readonly name: string };
+  readonly "competitions.entryInvitation.dialog.description": { readonly name: string };
+  readonly "competitions.entryInvitation.candidate.captain": { readonly gamertag: string };
+  readonly "competitions.entryInvitation.futrob.sent": { readonly name: string };
+  readonly "competitions.entryInvitation.futrob.characters": {
+    readonly count: number;
+    readonly max: number;
+  };
+  readonly "competitions.entryInvitation.sent.pending": { readonly count: number };
+  readonly "competitions.entryInvitation.sent.revokeLabel": { readonly name: string };
+  readonly "competitions.setup.participants.missing": { readonly count: number };
+  readonly "competitions.setup.review.teamCount": { readonly count: number };
+  readonly "competitions.setup.review.matchesPerEncounter": { readonly count: number };
+  readonly "competitions.setup.review.points": {
+    readonly win: number;
+    readonly draw: number;
+    readonly loss: number;
+  };
+  readonly "competitions.setup.review.stageValue": {
+    readonly stage: string;
+    readonly value: string;
+  };
+  readonly "competitions.setup.review.editSection": { readonly section: string };
+  readonly "competitions.setup.format.matches": { readonly count: number };
+  readonly "competitions.setup.format.matchesSplit": {
+    readonly opening: string;
+    readonly regular: string;
+    readonly closing: string;
+    readonly knockout: string;
+  };
+  readonly "competitions.setup.estimate.withTeams": { readonly count: number };
   readonly "landing.openCompetitions.subtitlePlatform": { readonly platform: string };
   readonly "landing.openCompetitions.joinLabel": { readonly competition: string };
   readonly "landing.openCompetitions.placesLeft": { readonly count: number };
@@ -581,4 +612,53 @@ export interface MessageParamsByKey {
 export type ParameterizedMessageKey = keyof MessageParamsByKey;
 export type ParameterlessMessageKey = Exclude<MessageKey, ParameterizedMessageKey>;
 
-export const catalogs = { es, en } as const satisfies Record<Locale, Catalog>;
+type CatalogImporters = Readonly<Record<Locale, () => Promise<Catalog>>>;
+
+export interface CatalogStore {
+  get(locale: Locale): Catalog | undefined;
+  load(locale: Locale): Promise<Catalog>;
+}
+
+/**
+ * Caches loaded catalogs and dedupes concurrent loads. A failed load is forgotten so the next
+ * call (a retry or a later `setLocale`) imports again instead of replaying the rejection.
+ */
+export function createCatalogStore(importers: CatalogImporters): CatalogStore {
+  const loaded: Partial<Record<Locale, Catalog>> = {};
+  const inflight: Partial<Record<Locale, Promise<Catalog>>> = {};
+  return {
+    get: (locale) => loaded[locale],
+    load(locale) {
+      const cached = loaded[locale];
+      if (cached) return Promise.resolve(cached);
+      const pending = inflight[locale];
+      if (pending) return pending;
+      const next = importers[locale]().then(
+        (catalog) => {
+          loaded[locale] = catalog;
+          delete inflight[locale];
+          return catalog;
+        },
+        (error: unknown) => {
+          delete inflight[locale];
+          throw error;
+        },
+      );
+      inflight[locale] = next;
+      return next;
+    },
+  };
+}
+
+const catalogStore = createCatalogStore({
+  es: () => import("./catalog.es.ts").then((module) => module.es),
+  en: () => import("./catalog.en.ts").then((module) => module.en),
+});
+
+export function getLoadedCatalog(locale: Locale): Catalog | undefined {
+  return catalogStore.get(locale);
+}
+
+export function loadCatalog(locale: Locale): Promise<Catalog> {
+  return catalogStore.load(locale);
+}

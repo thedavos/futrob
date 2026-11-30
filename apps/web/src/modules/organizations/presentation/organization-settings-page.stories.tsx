@@ -9,7 +9,7 @@ import { media } from "@futrob/ui/styles/media.stylex";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { OrganizationSettingsPage } from "./organization-settings-page.tsx";
 import {
   configureOrganizationsStory,
@@ -73,9 +73,7 @@ function SettingsStoryShell(args: StoryArgs) {
       },
     });
     queryClient.setQueryData(
-      queryKeys.authorization.effectiveAccess({ organizationId: ORG }, [
-        ORGANIZATION_PERMISSION.update,
-      ]),
+      effectiveAccessQueryKey({ organizationId: ORG }, [ORGANIZATION_PERMISSION.update]),
       {
         actorId: "actor-story",
         scope: { organizationId: ORG },

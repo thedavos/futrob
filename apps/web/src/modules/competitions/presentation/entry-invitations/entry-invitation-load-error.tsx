@@ -12,7 +12,8 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import retryUrl from "@/assets/illustration-game-data-sync.png";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import retryUrl from "@/assets/illustration-game-data-sync.webp";
 import type { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { entryInvitationErrorMessage } from "./entry-invitation-copy.ts";
 
@@ -33,20 +34,27 @@ export function EntryInvitationLoadError({
   readonly onRetry: () => void;
 }) {
   const titleId = useId();
+  const { t } = useI18n();
   return (
     <EmptyState aria-labelledby={titleId}>
       <EmptyStateIcon>
         <img alt="" data-outline="none" src={retryUrl} {...applyStyles(styles.illustration)} />
       </EmptyStateIcon>
       <EmptyStateCopy>
-        <EmptyStateTitle id={titleId}>No pudimos cargar la invitación</EmptyStateTitle>
+        <EmptyStateTitle id={titleId}>
+          {t("competitions.entryInvitation.loadError.title")}
+        </EmptyStateTitle>
         <EmptyStateDescription>
-          {entryInvitationErrorMessage(error, "Revisa tu conexión y vuelve a intentarlo.")}
+          {entryInvitationErrorMessage(
+            t,
+            error,
+            t("competitions.entryInvitation.loadError.description"),
+          )}
         </EmptyStateDescription>
       </EmptyStateCopy>
       <EmptyStateActions>
         <Button onClick={onRetry} type="button" variant="outline">
-          Reintentar
+          {t("common.retry")}
         </Button>
       </EmptyStateActions>
     </EmptyState>

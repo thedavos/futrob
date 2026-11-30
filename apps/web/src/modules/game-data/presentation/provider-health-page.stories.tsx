@@ -7,7 +7,7 @@ import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { ProviderHealthPage } from "./provider-health-page.tsx";
 import { hangQuery, setProviderHealthStoryScenario } from "./provider-health-story-client.ts";
 
@@ -68,9 +68,7 @@ function ProviderHealthStory({ scenario }: StoryArgs) {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    const accessKey = queryKeys.authorization.effectiveAccess({}, [
-      ORGANIZATION_PERMISSION.superusersManage,
-    ]);
+    const accessKey = effectiveAccessQueryKey({}, [ORGANIZATION_PERMISSION.superusersManage]);
     if (scenario === "accessLoading") {
       void queryClient
         .fetchQuery({

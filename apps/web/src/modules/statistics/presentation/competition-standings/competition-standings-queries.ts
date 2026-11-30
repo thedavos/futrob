@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
+import { FutrobApiError } from "@futrob/sdk";
 import { CompetitionsClientError } from "@/modules/competitions/presentation/competitions-browser-client.ts";
-import { TeamsClientError } from "@/modules/teams/presentation/teams-browser-client.ts";
-import { listEveryCompetitionManagementPage } from "@/modules/teams/presentation/competition-team-queries.ts";
+import { competitionManagementAllQueryOptions } from "@/modules/teams/presentation/competition-team-queries.ts";
 import { useEffectivePermissions } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -19,7 +19,7 @@ import {
 function clientStatus(error: Error): number | undefined {
   return error instanceof CompetitionStandingsClientError ||
     error instanceof CompetitionsClientError ||
-    error instanceof TeamsClientError
+    error instanceof FutrobApiError
     ? error.status
     : undefined;
 }
@@ -107,16 +107,15 @@ export function useStandingsTeamNames(
   enabled: boolean,
 ) {
   return useQuery({
-    // Own key: the entry may hold a refusal, which other consumers of the team list cannot read.
-    queryKey: [
-      ...queryKeys.teams.competitionManagement(organizationId, competitionId),
-      "standings-names",
-    ] as const,
-    queryFn: () =>
-      refusedAsValue(async () => {
-        const items = await listEveryCompetitionManagementPage(organizationId, competitionId, 25);
-        return { teams: items.map((item) => ({ id: item.team.id, name: item.team.name })) };
-      }),
-    enabled,
+    ...competitionManagementAllQueryOptions(organizationId, competitionId),
+    enabled: enabled && organizationId.length > 0 && competitionId.length > 0,
+    select: (
+      read,
+    ): { readonly teams: readonly { readonly id: string; readonly name: string }[] } | Refusal => {
+      if (read.outcome === "refused") return { refused: standingsRefusal(read.status) };
+      return {
+        teams: read.value.map((item) => ({ id: item.team.id, name: item.team.name })),
+      };
+    },
   });
 }

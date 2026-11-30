@@ -1,8 +1,9 @@
 import type { AcceptRosterInvitationResponse } from "@futrob/api-contracts";
 import { isRedirect, redirect } from "@tanstack/react-router";
+import { FutrobApiError } from "@futrob/sdk";
 import { createRunOnceByKey } from "@/shared/presentation/run-once-by-key.ts";
 import type { SupportError } from "@/shared/presentation/support-error-alert.tsx";
-import { TeamsClientError, teamsBrowserClient } from "./teams-browser-client.ts";
+import { teamsBrowserClient } from "./teams-browser-client.ts";
 
 const once = createRunOnceByKey<AcceptRosterInvitationResponse>();
 
@@ -44,7 +45,7 @@ export function rosterInvitationErrorMessage(code: string): string {
 }
 
 export function rosterInvitationAcceptFailure(error: Error | null): SupportError {
-  if (error instanceof TeamsClientError) {
+  if (error instanceof FutrobApiError) {
     return {
       message: error.retryAfterSeconds
         ? "Alcanzaste el límite temporal de invitaciones."

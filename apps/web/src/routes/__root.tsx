@@ -1,17 +1,28 @@
 import { useCallback, type ReactNode } from "react";
-import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from "@tanstack/react-router";
-import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRouteWithContext,
+  useRouter,
+} from "@tanstack/react-router";
+import { loadCatalog, type Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getUiLocale, setUiLocale } from "@/shared/presentation/i18n/locale.functions.ts";
 import { DEFAULT_LOCALE, localeOpenGraphCode } from "@/shared/presentation/i18n/locale.ts";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { AppProviders } from "@/shared/presentation/query/app-providers.tsx";
+import type { AppRouterContext } from "@/shared/presentation/query/router-context.ts";
 import { RootNotFoundPage } from "@/shared/presentation/shell/not-found-page.tsx";
 import { RootErrorPage } from "@/shared/presentation/shell/root-error-page.tsx";
 import appStyles from "@/styles.css?url";
 
-export const Route = createRootRoute({
-  loader: () => getUiLocale(),
+export const Route = createRootRouteWithContext<AppRouterContext>()({
+  loader: async () => {
+    const locale = await getUiLocale();
+    await loadCatalog(locale);
+    return locale;
+  },
   staleTime: Number.POSITIVE_INFINITY,
   shouldReload: false,
   shellComponent: RootShell,
@@ -81,7 +92,7 @@ function RootShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <I18nProvider initialLocale={initialLocale} persistLocale={handlePersistLocale}>
       <RootDocument>
-        <AppProviders>{children}</AppProviders>
+        <AppProviders queryClient={router.options.context.queryClient}>{children}</AppProviders>
       </RootDocument>
     </I18nProvider>
   );

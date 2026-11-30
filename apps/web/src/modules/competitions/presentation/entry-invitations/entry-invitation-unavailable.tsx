@@ -11,9 +11,11 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.png";
-import closedUrl from "@/assets/illustration-registration.png";
-import answeredUrl from "@/assets/illustration-invitations.png";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import accessUrl from "@/assets/illustration-permissions.webp";
+import closedUrl from "@/assets/illustration-registration.webp";
+import answeredUrl from "@/assets/illustration-invitations.webp";
 
 /** Why an invitation can no longer be used; each has its own illustration and next step. */
 export type EntryInvitationUnavailableReason =
@@ -26,34 +28,36 @@ export type EntryInvitationUnavailableReason =
 const PRESENTATION = {
   invalid: {
     illustration: accessUrl,
-    title: "Esta invitación ya no funciona",
-    description:
-      "El organizador la desactivó o cambió el enlace. Pide una invitación nueva a quien te la compartió.",
+    title: "competitions.entryInvitation.unavailable.invalid.title",
+    description: "competitions.entryInvitation.unavailable.invalid.description",
   },
   expired: {
     illustration: accessUrl,
-    title: "Esta invitación caducó",
-    description: "Las invitaciones directas duran 14 días. Pide una nueva al organizador.",
+    title: "competitions.entryInvitation.unavailable.expired.title",
+    description: "competitions.entryInvitation.unavailable.expired.description",
   },
   forbidden: {
     illustration: accessUrl,
-    title: "Esta invitación es para otro jugador",
-    description: "Inicia sesión con la cuenta que recibió la invitación para responderla.",
+    title: "competitions.entryInvitation.unavailable.forbidden.title",
+    description: "competitions.entryInvitation.unavailable.forbidden.description",
   },
   closed: {
     illustration: closedUrl,
-    title: "Las inscripciones están cerradas",
-    description:
-      "Esta competición ya no admite equipos nuevos. Si crees que es un error, habla con el organizador.",
+    title: "competitions.entryInvitation.unavailable.closed.title",
+    description: "competitions.entryInvitation.unavailable.closed.description",
   },
   answered: {
     illustration: answeredUrl,
-    title: "Ya respondiste esta invitación",
-    description: "Tus invitaciones y equipos aparecen en tu espacio de jugador.",
+    title: "competitions.entryInvitation.unavailable.answered.title",
+    description: "competitions.entryInvitation.unavailable.answered.description",
   },
 } as const satisfies Record<
   EntryInvitationUnavailableReason,
-  { illustration: string; title: string; description: string }
+  {
+    illustration: string;
+    title: ParameterlessMessageKey;
+    description: ParameterlessMessageKey;
+  }
 >;
 
 const REASON_BY_CODE = new Map<string, EntryInvitationUnavailableReason>([
@@ -89,6 +93,7 @@ export function EntryInvitationUnavailable({
   readonly action: ReactNode;
 }) {
   const titleId = useId();
+  const { t } = useI18n();
   const copy = PRESENTATION[reason];
   return (
     <EmptyState aria-labelledby={titleId}>
@@ -101,8 +106,8 @@ export function EntryInvitationUnavailable({
         />
       </EmptyStateIcon>
       <EmptyStateCopy>
-        <EmptyStateTitle id={titleId}>{copy.title}</EmptyStateTitle>
-        <EmptyStateDescription>{copy.description}</EmptyStateDescription>
+        <EmptyStateTitle id={titleId}>{t(copy.title)}</EmptyStateTitle>
+        <EmptyStateDescription>{t(copy.description)}</EmptyStateDescription>
       </EmptyStateCopy>
       <EmptyStateActions>{action}</EmptyStateActions>
     </EmptyState>

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { teamsBrowserClient, TeamsClientError } from "./teams-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
+import { teamsBrowserClient } from "./teams-browser-client.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -44,7 +45,7 @@ describe("teamsBrowserClient management reads", () => {
       .getCompetitionTeamManagement("org-1", "competition-1", "team-1")
       .catch((error: Error) => error);
 
-    expect(caught).toBeInstanceOf(TeamsClientError);
+    expect(caught).toBeInstanceOf(FutrobApiError);
     expect(caught).toMatchObject({
       status: 403,
       code: "authorization.forbidden",

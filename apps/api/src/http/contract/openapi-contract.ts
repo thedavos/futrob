@@ -1,4 +1,4 @@
-import { futrobOpenApiV1 } from "@futrob/api-contracts";
+import { futrobOpenApiV1 } from "@futrob/api-contracts/openapi";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { z } from "zod";

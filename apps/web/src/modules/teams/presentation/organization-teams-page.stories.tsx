@@ -13,7 +13,9 @@ import { z } from "zod";
 import type {
   CompetitionDto,
   CompetitionEntryDto,
+  EffectiveAccessDto,
   ListCompetitionParticipantsResponse,
+  PermissionDto,
   TeamDto,
 } from "@futrob/api-contracts";
 import { expect, userEvent, within } from "storybook/test";
@@ -24,7 +26,7 @@ import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { OrganizationTeamsPage } from "./organization-teams-page.tsx";
 
 const ORG_ID = "org-story";
@@ -157,42 +159,42 @@ type AccessScope = {
 function seedAccess(
   queryClient: QueryClient,
   scope: AccessScope,
-  permission: string,
+  permission: PermissionDto,
   allowed: boolean,
 ) {
-  queryClient.setQueryData(queryKeys.authorization.effectiveAccess(scope, [permission]), {
-    actorId: "actor-story",
-    scope,
-    roles: [],
-    permissions: [
-      {
-        permission,
-        allowed,
-        decidedAt: scope.teamId ? "team" : scope.competitionId ? "competition" : "organization",
-      },
-    ],
-  });
+  seedAccessBatch(queryClient, scope, [[permission, allowed]]);
 }
 
+/**
+ * Merges decisions into the scope's cached probe: shell permissions in one scope share a single
+ * `effective-access` entry, so a later seed must not drop an earlier one.
+ */
 function seedAccessBatch(
   queryClient: QueryClient,
   scope: AccessScope,
-  entries: readonly (readonly [string, boolean])[],
+  entries: readonly (readonly [PermissionDto, boolean])[],
 ) {
-  queryClient.setQueryData(
-    queryKeys.authorization.effectiveAccess(
+  const decidedAt: EffectiveAccessDto["permissions"][number]["decidedAt"] = scope.teamId
+    ? "team"
+    : scope.competitionId
+      ? "competition"
+      : "organization";
+  queryClient.setQueryData<EffectiveAccessDto>(
+    effectiveAccessQueryKey(
       scope,
       entries.map(([permission]) => permission),
     ),
-    {
-      actorId: "actor-story",
-      scope,
-      roles: [],
-      permissions: entries.map(([permission, allowed]) => ({
-        permission,
-        allowed,
-        decidedAt: scope.teamId ? "team" : scope.competitionId ? "competition" : "organization",
-      })),
+    (previous) => {
+      const seeded = new Set(entries.map(([permission]) => permission));
+      return {
+        actorId: "actor-story",
+        scope,
+        roles: [],
+        permissions: [
+          ...(previous?.permissions.filter((decision) => !seeded.has(decision.permission)) ?? []),
+          ...entries.map(([permission, allowed]) => ({ permission, allowed, decidedAt })),
+        ],
+      };
     },
   );
 }

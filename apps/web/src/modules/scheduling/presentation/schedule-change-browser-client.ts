@@ -1,11 +1,6 @@
-import { createFutrobClient, type FutrobClient } from "@futrob/sdk";
-
-let client: FutrobClient | undefined;
+import type { FutrobClient } from "@futrob/sdk";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 
 export function scheduleChangeBrowserClient(): FutrobClient["encounters"] {
-  client ??= createFutrobClient({
-    baseUrl: "/api/v1",
-    fetchImpl: (input, init) => fetch(input, { ...init, credentials: "include" }),
-  });
-  return client.encounters;
+  return browserSdkClient().encounters;
 }

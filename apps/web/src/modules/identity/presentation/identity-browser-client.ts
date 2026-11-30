@@ -1,201 +1,38 @@
-import {
-  cancelAccountDeletionResponseSchema,
-  getAccountDeletionResponseSchema,
-  requestAccountDeletionRequestSchema,
-  requestAccountDeletionResponseSchema,
-  type AccountDeletionStatusDto,
-  type RequestAccountDeletionRequest,
-  completeInvitationOnboardingRequestSchema,
-  completeInvitationOnboardingResponseSchema,
-  inspectCompetitionInvitationRequestSchema,
-  inspectCompetitionInvitationResponseSchema,
-  completeOrganizationOnboardingRequestSchema,
-  completeOrganizationOnboardingResponseSchema,
-  completePlayerOnboardingRequestSchema,
-  completePlayerOnboardingResponseSchema,
-  getActorPreferencesResponseSchema,
-  getOnboardingStatusResponseSchema,
-  organizationNameAvailabilityRequestSchema,
-  organizationNameAvailabilityResponseSchema,
-  saveActorPreferencesRequestSchema,
-  saveActorPreferencesResponseSchema,
-  saveOnboardingProgressRequestSchema,
-  saveOnboardingProgressResponseSchema,
-  type CompleteInvitationOnboardingRequest,
-  type CompleteInvitationOnboardingResponse,
-  type InspectCompetitionInvitationRequest,
-  type InspectCompetitionInvitationResponse,
-  type CompleteOrganizationOnboardingRequest,
-  type CompleteOrganizationOnboardingResponse,
-  type CompletePlayerOnboardingRequest,
-  type CompletePlayerOnboardingResponse,
-  type GetActorPreferencesResponse,
-  type GetOnboardingStatusResponse,
-  type OrganizationNameAvailabilityRequest,
-  type OrganizationNameAvailabilityResponse,
-  type SaveActorPreferencesRequest,
-  type SaveActorPreferencesResponse,
-  type SaveOnboardingProgressRequest,
-  type SaveOnboardingProgressResponse,
-  type RequestId,
+import type {
+  CompleteInvitationOnboardingRequest,
+  CompleteOrganizationOnboardingRequest,
+  CompletePlayerOnboardingRequest,
+  InspectCompetitionInvitationRequest,
+  OrganizationNameAvailabilityRequest,
+  RequestAccountDeletionRequest,
+  SaveActorPreferencesRequest,
+  SaveOnboardingProgressRequest,
 } from "@futrob/api-contracts";
-import type { z } from "zod";
-import { requestBrowserJson } from "@/shared/infrastructure/http/browser-json-request.ts";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 
-export class IdentityOnboardingClientError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly requestId?: RequestId,
-    readonly retryAfterSeconds?: number,
-  ) {
-    super(code);
-    this.name = "IdentityOnboardingClientError";
-  }
-}
-
-async function requestIdentityJson<T>(input: {
-  readonly path?: string;
-  readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
-  readonly body?: unknown;
-  readonly schema: z.ZodType<T>;
-}): Promise<T> {
-  return requestBrowserJson({
-    path: input.path ?? "/api/v1/identity/onboarding",
-    method: input.method,
-    body: input.body,
-    schema: input.schema,
-    fallbackCode: "identity.onboarding_request_failed",
-    createError: (status, error) =>
-      new IdentityOnboardingClientError(
-        status,
-        error.code,
-        error.requestId,
-        error.retryAfterSeconds,
-      ),
-  });
-}
-
+/**
+ * Identity, onboarding and account reads and writes through the shared browser SDK (web BFF).
+ * Errors arrive as `FutrobApiError`. Kept as a seam so screens and tests swap it in one place.
+ */
 export const identityBrowserClient = {
-  getAccountDeletion(): Promise<AccountDeletionStatusDto> {
-    return requestIdentityJson({
-      path: "/api/v1/identity/account/deletion",
-      method: "GET",
-      schema: getAccountDeletionResponseSchema,
-    });
-  },
-
-  /** Schedules deletion and ends every session, this one included. */
-  requestAccountDeletion(input: RequestAccountDeletionRequest): Promise<AccountDeletionStatusDto> {
-    return requestIdentityJson({
-      path: "/api/v1/identity/account/deletion",
-      method: "POST",
-      body: requestAccountDeletionRequestSchema.parse(input),
-      schema: requestAccountDeletionResponseSchema,
-    });
-  },
-
-  cancelAccountDeletion(): Promise<AccountDeletionStatusDto> {
-    return requestIdentityJson({
-      path: "/api/v1/identity/account/deletion",
-      method: "DELETE",
-      schema: cancelAccountDeletionResponseSchema,
-    });
-  },
-
-  checkOrganizationName(
-    input: OrganizationNameAvailabilityRequest,
-  ): Promise<OrganizationNameAvailabilityResponse> {
-    const body = organizationNameAvailabilityRequestSchema.parse(input);
-    return requestIdentityJson({
-      path: "/api/v1/organizations/name-availability",
-      method: "POST",
-      body,
-      schema: organizationNameAvailabilityResponseSchema,
-    });
-  },
-
-  getActorPreferences(): Promise<GetActorPreferencesResponse> {
-    return requestIdentityJson({
-      path: "/api/v1/identity/preferences",
-      method: "GET",
-      schema: getActorPreferencesResponseSchema,
-    });
-  },
-
-  saveActorPreferences(input: SaveActorPreferencesRequest): Promise<SaveActorPreferencesResponse> {
-    const body = saveActorPreferencesRequestSchema.parse(input);
-    return requestIdentityJson({
-      path: "/api/v1/identity/preferences",
-      method: "PUT",
-      body,
-      schema: saveActorPreferencesResponseSchema,
-    });
-  },
-
-  getOnboardingStatus(): Promise<GetOnboardingStatusResponse> {
-    return requestIdentityJson({
-      method: "GET",
-      schema: getOnboardingStatusResponseSchema,
-    });
-  },
-
-  saveOnboardingProgress(
-    input: SaveOnboardingProgressRequest,
-  ): Promise<SaveOnboardingProgressResponse> {
-    const body = saveOnboardingProgressRequestSchema.parse(input);
-    return requestIdentityJson({
-      method: "PATCH",
-      body,
-      schema: saveOnboardingProgressResponseSchema,
-    });
-  },
-
-  completeOrganizationOnboarding(
-    input: CompleteOrganizationOnboardingRequest,
-  ): Promise<CompleteOrganizationOnboardingResponse> {
-    const body = completeOrganizationOnboardingRequestSchema.parse(input);
-    return requestIdentityJson({
-      path: "/api/v1/identity/onboarding/organization",
-      method: "POST",
-      body,
-      schema: completeOrganizationOnboardingResponseSchema,
-    });
-  },
-
-  completeInvitationOnboarding(
-    input: CompleteInvitationOnboardingRequest,
-  ): Promise<CompleteInvitationOnboardingResponse> {
-    const body = completeInvitationOnboardingRequestSchema.parse(input);
-    return requestIdentityJson({
-      path: "/api/v1/identity/onboarding/invitation",
-      method: "POST",
-      body,
-      schema: completeInvitationOnboardingResponseSchema,
-    });
-  },
-
-  inspectCompetitionInvitation(
-    input: InspectCompetitionInvitationRequest,
-  ): Promise<InspectCompetitionInvitationResponse> {
-    const body = inspectCompetitionInvitationRequestSchema.parse(input);
-    return requestIdentityJson({
-      path: "/api/v1/identity/onboarding/invitation/preview",
-      method: "POST",
-      body,
-      schema: inspectCompetitionInvitationResponseSchema,
-    });
-  },
-
-  completePlayerOnboarding(
-    input: CompletePlayerOnboardingRequest,
-  ): Promise<CompletePlayerOnboardingResponse> {
-    const body = completePlayerOnboardingRequestSchema.parse(input);
-    return requestIdentityJson({
-      path: "/api/v1/identity/onboarding/player",
-      method: "POST",
-      body,
-      schema: completePlayerOnboardingResponseSchema,
-    });
-  },
+  getAccountDeletion: () => browserSdkClient().identity.getAccountDeletion(),
+  requestAccountDeletion: (input: RequestAccountDeletionRequest) =>
+    browserSdkClient().identity.requestAccountDeletion(input),
+  cancelAccountDeletion: () => browserSdkClient().identity.cancelAccountDeletion(),
+  checkOrganizationName: (input: OrganizationNameAvailabilityRequest) =>
+    browserSdkClient().organizations.checkNameAvailability(input),
+  getActorPreferences: () => browserSdkClient().identity.getActorPreferences(),
+  saveActorPreferences: (input: SaveActorPreferencesRequest) =>
+    browserSdkClient().identity.saveActorPreferences(input),
+  getOnboardingStatus: () => browserSdkClient().identity.getOnboardingStatus(),
+  saveOnboardingProgress: (input: SaveOnboardingProgressRequest) =>
+    browserSdkClient().identity.saveOnboardingProgress(input),
+  completeOrganizationOnboarding: (input: CompleteOrganizationOnboardingRequest) =>
+    browserSdkClient().identity.completeOrganizationOnboarding(input),
+  completeInvitationOnboarding: (input: CompleteInvitationOnboardingRequest) =>
+    browserSdkClient().identity.completeInvitationOnboarding(input),
+  inspectCompetitionInvitation: (input: InspectCompetitionInvitationRequest) =>
+    browserSdkClient().identity.inspectCompetitionInvitation(input),
+  completePlayerOnboarding: (input: CompletePlayerOnboardingRequest) =>
+    browserSdkClient().identity.completePlayerOnboarding(input),
 };

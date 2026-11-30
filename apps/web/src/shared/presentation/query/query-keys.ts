@@ -147,16 +147,9 @@ export const queryKeys = {
     all: ["teams"] as const,
     competitionManagement: (organizationId: string, competitionId: string) =>
       [...queryKeys.teams.all, "competition-management", organizationId, competitionId] as const,
-    competitionManagementClubNames: (organizationId: string, competitionId: string) =>
-      [
-        ...queryKeys.teams.competitionManagement(organizationId, competitionId),
-        "club-names",
-      ] as const,
-    competitionManagementTeamNames: (organizationId: string, competitionId: string) =>
-      [
-        ...queryKeys.teams.competitionManagement(organizationId, competitionId),
-        "team-names",
-      ] as const,
+    /** All cursor pages of the competition team list, shared across club/team name and sanction reads. */
+    competitionManagementAll: (organizationId: string, competitionId: string) =>
+      [...queryKeys.teams.competitionManagement(organizationId, competitionId), "all"] as const,
     competitionManagementDetail: (organizationId: string, competitionId: string, teamId: string) =>
       [
         ...queryKeys.teams.competitionManagement(organizationId, competitionId),

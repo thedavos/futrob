@@ -19,8 +19,9 @@ import {
   resetCompetitionsStoryRequests,
 } from "@/modules/competitions/presentation/competitions-story-client.ts";
 import { configureOrganizationsStory } from "@/modules/organizations/presentation/organizations-story-client.ts";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { CreateCompetitionForm } from "./create-competition-form.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const styles = stylex.create({
   frame: {
@@ -50,9 +51,7 @@ function CreateStoryShell({
       },
     });
     queryClient.setQueryData(
-      queryKeys.authorization.effectiveAccess({ organizationId: ORG }, [
-        COMPETITION_PERMISSION.update,
-      ]),
+      effectiveAccessQueryKey({ organizationId: ORG }, [COMPETITION_PERMISSION.update]),
       {
         actorId: "actor-story",
         scope: { organizationId: ORG },
@@ -91,6 +90,13 @@ function CreateStoryShell({
 }
 
 const meta = {
+  decorators: [
+    (Story) => (
+      <I18nProvider initialLocale="es">
+        <Story />
+      </I18nProvider>
+    ),
+  ],
   title: "Product/Organizer/Competition setup/Create",
   parameters: { layout: "fullscreen" },
   render: () => <CreateStoryShell />,

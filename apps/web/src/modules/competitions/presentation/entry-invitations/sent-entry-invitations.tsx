@@ -3,6 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { SentEntryInvitationDto } from "@futrob/api-contracts";
 import { Alert, AlertDescription, applyStyles, Badge, Button, typography } from "@futrob/ui";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 
 const styles = stylex.create({
@@ -52,12 +53,12 @@ const styles = stylex.create({
 type SentStatus = "pending" | "accepted" | "declined" | "revoked" | "expired";
 
 const STATUS_BADGES = {
-  pending: { label: "Pendiente", variant: "warning" },
-  accepted: { label: "Aceptada", variant: "neutral" },
-  declined: { label: "Rechazada", variant: "destructive" },
-  revoked: { label: "Revocada", variant: "outline" },
-  expired: { label: "Caducada", variant: "outline" },
-} as const satisfies Readonly<Record<SentStatus, { label: string; variant: string }>>;
+  pending: "warning",
+  accepted: "neutral",
+  declined: "destructive",
+  revoked: "outline",
+  expired: "outline",
+} as const satisfies Readonly<Record<SentStatus, string>>;
 
 function sentStatus(invitation: SentEntryInvitationDto, now: Date): SentStatus {
   if (
@@ -84,6 +85,7 @@ export function SentEntryInvitations({
   readonly revokeFailed: boolean;
   readonly onRevoke: (invitationId: string) => void;
 }) {
+  const { t } = useI18n();
   if (invitations.length === 0) return null;
   const pending = invitations.filter(
     (invitation) => sentStatus(invitation, now) === "pending",
@@ -92,22 +94,22 @@ export function SentEntryInvitations({
     <section aria-labelledby="sent-entry-invitations" {...applyStyles(styles.section)}>
       <div>
         <h3 id="sent-entry-invitations" {...applyStyles(styles.title)}>
-          Invitaciones enviadas
+          {t("competitions.entryInvitation.sent.title")}
         </h3>
         <p {...applyStyles(typography.caption, styles.muted)}>
-          {pending === 1 ? "1 pendiente de respuesta" : `${pending} pendientes de respuesta`}
+          {t("competitions.entryInvitation.sent.pending", { count: pending })}
         </p>
       </div>
       {revokeFailed ? (
         <Alert variant="destructive">
-          <AlertDescription>No se pudo revocar la invitación. Inténtalo de nuevo.</AlertDescription>
+          <AlertDescription>{t("competitions.entryInvitation.sent.revokeFailed")}</AlertDescription>
         </Alert>
       ) : null}
       <ul {...applyStyles(styles.list)}>
         {invitations.map((invitation) => {
           const status = sentStatus(invitation, now);
-          const badge = STATUS_BADGES[status];
-          const label = invitation.inviteeLabel ?? "Jugador";
+          const label =
+            invitation.inviteeLabel ?? t("competitions.entryInvitation.sent.playerFallback");
           return (
             <li key={invitation.id} {...applyStyles(styles.row)}>
               <span {...applyStyles(styles.who)}>
@@ -118,18 +120,18 @@ export function SentEntryInvitations({
                   </span>
                 ) : null}
               </span>
-              <Badge data-invitation-status={status} variant={badge.variant}>
-                {badge.label}
+              <Badge data-invitation-status={status} variant={STATUS_BADGES[status]}>
+                {t(`competitions.entryInvitation.sent.status.${status}`)}
               </Badge>
               {status === "pending" ? (
                 <Button
-                  aria-label={`Revocar invitación de ${label}`}
+                  aria-label={t("competitions.entryInvitation.sent.revokeLabel", { name: label })}
                   disabled={disabled}
                   onClick={() => onRevoke(invitation.id)}
                   type="button"
                   variant="ghost"
                 >
-                  Revocar
+                  {t("competitions.entryInvitation.sent.revoke")}
                 </Button>
               ) : (
                 <span />

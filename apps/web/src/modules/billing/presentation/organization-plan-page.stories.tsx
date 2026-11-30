@@ -8,7 +8,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -218,8 +218,8 @@ export const Loading: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", { name: "Cargando el plan…" });
-    await expect(status).toHaveTextContent("Cargando el plan…");
+    const status = await canvas.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("Cargando el plan…"));
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     const busyGrid = canvasElement.querySelector("[aria-busy='true']");
     await expect(busyGrid).not.toBeNull();
@@ -247,8 +247,8 @@ export const LoadingNarrow: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", { name: "Cargando el plan…" });
-    await expect(status).toHaveTextContent("Cargando el plan…");
+    const status = await canvas.findByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("Cargando el plan…"));
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     await expect(canvas.getByRole("heading", { name: "Uso" })).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Cambios de plan" })).toBeVisible();

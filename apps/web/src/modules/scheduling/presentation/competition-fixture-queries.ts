@@ -4,19 +4,18 @@ import type {
   GenerateCompetitionFixtureRequest,
   WithdrawSwissTeamRequest,
 } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import {
-  competitionFixtureBrowserClient,
-  CompetitionFixtureClientError,
-} from "./competition-fixture-browser-client.ts";
 import { scheduleChangeBrowserClient } from "./schedule-change-browser-client.ts";
 import type { SwissFixtureCommands } from "./swiss-fixture-commands.ts";
 
 export function useCurrentCompetitionFixture(organizationId: string, competitionId: string) {
   return useQuery({
     queryKey: queryKeys.scheduling.currentFixture(organizationId, competitionId),
-    queryFn: () => competitionFixtureBrowserClient.getCurrent(organizationId, competitionId),
+    queryFn: ({ signal }) =>
+      browserSdkClient().encounters.getCurrentFixture(organizationId, competitionId, { signal }),
     retry: shouldRetryQuery,
   });
 }
@@ -100,7 +99,5 @@ export function useSwissFixtureCommands(
 }
 
 export function isFixtureRefusal(error: Error | null): boolean {
-  return (
-    error instanceof CompetitionFixtureClientError && (error.status === 403 || error.status === 404)
-  );
+  return error instanceof FutrobApiError && (error.status === 403 || error.status === 404);
 }

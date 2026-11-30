@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
 import type { CompetitionDraftDto } from "@futrob/api-contracts";
@@ -20,13 +19,12 @@ import {
   Heading,
   MetaList,
   Separator,
-  useExternalSync,
-  vis,
 } from "@futrob/ui";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { DEFAULT_MAX_ROSTER_SIZE } from "@futrob/teams";
-import accessUrl from "@/assets/illustration-permissions.png";
-import rulesUrl from "@/assets/illustration-rules.png";
+import accessUrl from "@/assets/illustration-permissions.webp";
+import rulesUrl from "@/assets/illustration-rules.webp";
+import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -104,27 +102,10 @@ export function CompetitionRulesPageView({
     ) : undefined;
   return (
     <PageScaffold actions={edit} page="competition.rules">
-      <LoadingStatus active={state.kind === "loading"} message={t("competitionRules.loading")} />
+      <LoadingStatus message={state.kind === "loading" ? t("competitionRules.loading") : ""} />
       <RulesBody state={state} t={t} />
     </PageScaffold>
   );
-}
-
-function LoadingStatus({
-  active,
-  message,
-}: {
-  readonly active: boolean;
-  readonly message: string;
-}) {
-  const statusRef = useRef<HTMLSpanElement>(null);
-  // Mount the live region outside aria-busy and update its DOM text post-commit so initial loads announce too.
-  useExternalSync(() => {
-    const node = statusRef.current;
-    if (!node) return;
-    node.textContent = active ? message : "";
-  }, [active, message]);
-  return <span ref={statusRef} role="status" {...applyStyles(vis.srOnly)} />;
 }
 
 function RulesBody({
@@ -176,7 +157,7 @@ function Refusal({
   return (
     <EmptyState>
       <EmptyStateIcon>
-        <img alt="" data-outline="none" src={image} />
+        <img alt="" data-outline="none" decoding="async" loading="lazy" src={image} />
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{title}</EmptyStateTitle>

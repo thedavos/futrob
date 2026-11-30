@@ -16,7 +16,7 @@ import type {
   AcceptRosterInvitationRequest,
   AcceptRosterInvitationResponse,
 } from "@futrob/api-contracts";
-import { TeamsClientError } from "./teams-browser-client.ts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { AcceptRosterInvitationDeepLink } from "./accept-roster-invitation-deep-link.tsx";
 import {
   forgetRosterInvitationAccept,
@@ -95,7 +95,10 @@ describe("AcceptRosterInvitationDeepLink", () => {
   it("offers a usable retry after auto-accept is rate limited", async () => {
     mocks.accept
       .mockRejectedValueOnce(
-        new TeamsClientError(429, "api.rate_limited", "2170e2f6-a47e-4338-83c3-27c054630800", 2),
+        futrobApiError(429, "api.rate_limited", {
+          requestId: "2170e2f6-a47e-4338-83c3-27c054630800",
+          retryAfterSeconds: 2,
+        }),
       )
       .mockResolvedValueOnce(accepted);
     vi.useFakeTimers({ shouldAdvanceTime: true });

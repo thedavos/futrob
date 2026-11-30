@@ -36,7 +36,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { useIsSuperuser } from "@/shared/presentation/permissions/index.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
-import { BillingClientError } from "./billing-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
 import { useAssignPlanMutation, usePlanRequestsQuery } from "./billing-queries.ts";
 import { PlanAdminSkeleton } from "./plan-admin-skeleton.tsx";
 import { styles } from "./plan-admin.styles.ts";
@@ -214,7 +214,7 @@ function AssignPlanCard({
 
   const failure = (() => {
     if (!assign.isError) return null;
-    const status = assign.error instanceof BillingClientError ? assign.error.status : 0;
+    const status = assign.error instanceof FutrobApiError ? assign.error.status : 0;
     if (status === 403) return t("billing.admin.form.forbidden");
     if (status === 404) return t("billing.admin.form.notFound");
     return t("billing.admin.form.error");

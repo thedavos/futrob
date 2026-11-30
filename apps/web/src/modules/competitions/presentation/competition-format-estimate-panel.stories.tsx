@@ -1,8 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import { FormatPlayEstimate } from "./competition-format-estimate-panel.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const meta = {
+  decorators: [
+    (Story) => (
+      <I18nProvider initialLocale="es">
+        <Story />
+      </I18nProvider>
+    ),
+  ],
   title: "Product/Organizer/Competition setup/Format estimate",
   component: FormatPlayEstimate,
   parameters: { layout: "padded" },

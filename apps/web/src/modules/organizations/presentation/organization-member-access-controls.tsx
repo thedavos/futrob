@@ -22,9 +22,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@futrob/ui";
+import { FutrobApiError } from "@futrob/sdk";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { MessageKey, ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import { useChangeMemberRoleMutation, useMemberGrantsQuery } from "./organization-queries.ts";
 import { styles as memberStyles } from "./organization-members-sections.styles.ts";
 
@@ -124,8 +124,7 @@ export function OrganizationMemberRoleEditor({
 }
 
 function roleChangeFailure(error: Error): ParameterlessMessageKey {
-  if (!(error instanceof OrganizationsClientError))
-    return "organizations.members.roleEditor.failed";
+  if (!(error instanceof FutrobApiError)) return "organizations.members.roleEditor.failed";
   if (error.code === "authorization.last_organizer")
     return "organizations.members.roleEditor.lastOrganizer";
   if (error.status === 402) return "billing.upsell.organizations.staff_limit_reached";

@@ -1,5 +1,4 @@
 import { Outlet, createFileRoute, notFound, useLocation, useRouter } from "@tanstack/react-router";
-import { z } from "zod";
 import {
   layoutPublicBracketStage,
   publicBracketChampionName,
@@ -15,7 +14,10 @@ import {
   portalSectionAt,
 } from "@/modules/public-portal/presentation/public-portal-meta.ts";
 import { PublicPortalLayout } from "@/modules/public-portal/presentation/public-portal-layout.tsx";
-import { sectionRead } from "@/modules/public-portal/presentation/public-portal-route.tsx";
+import {
+  PORTAL_UNAVAILABLE,
+  sectionRead,
+} from "@/modules/public-portal/presentation/public-portal-route.tsx";
 import { PortalFrameLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import {
   PortalError,
@@ -29,11 +31,8 @@ import {
 } from "@/modules/public-portal/server/public-portal.functions.ts";
 import { getSiteOrigin } from "@/shared/infrastructure/seo/site-origin.ts";
 import { NOINDEX_META } from "@/shared/infrastructure/seo/crawl-policy.ts";
-import { SUPPORTED_LOCALES } from "@/shared/presentation/i18n/catalogs.ts";
-import { DEFAULT_LOCALE } from "@/shared/presentation/i18n/locale.ts";
+import { rootLocaleFromMatches } from "@/shared/presentation/i18n/localized-head.ts";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
-
-const rootLocaleSchema = z.enum(SUPPORTED_LOCALES).catch(DEFAULT_LOCALE);
 
 /**
  * Public portal of a published competition (ADR-0024): `/{organizationSlug}/{competitionKey}`.
@@ -41,6 +40,8 @@ const rootLocaleSchema = z.enum(SUPPORTED_LOCALES).catch(DEFAULT_LOCALE);
  * competition is the same not-found page.
  */
 export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
+  // The calendar degrades into partial data on error, so skip hover preloads and caching.
+  preload: false,
   loader: async ({ params }) => {
     const ref = parsePortalRef(params);
     if (!ref) throw notFound();
@@ -49,7 +50,7 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
       getPublicPortalCalendar({ data: ref }),
     ]);
     if (competitionRead.status === "not_found") throw notFound();
-    if (competitionRead.status === "error") throw new Error("public_portal.unavailable");
+    if (competitionRead.status === "error") throw new Error(PORTAL_UNAVAILABLE);
 
     const { competition } = competitionRead.data;
     // Read once here for the hero progress and shared with the Cover and Calendar sections.
@@ -80,7 +81,7 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
     return { ref, competition, calendar, progress, championName, origin: getSiteOrigin() };
   },
   head: ({ loaderData, matches }) => {
-    const t = createTranslator(rootLocaleSchema.parse(matches[0]?.loaderData));
+    const t = createTranslator(rootLocaleFromMatches(matches));
     if (!loaderData) {
       return { meta: [{ title: `${t("portal.notFound.title")} | Futrob` }, NOINDEX_META] };
     }

@@ -13,8 +13,8 @@ import {
   readFormString,
 } from "@futrob/ui";
 import { useNavigate } from "@tanstack/react-router";
+import { FutrobApiError } from "@futrob/sdk";
 import { invitationAcceptErrorMessage } from "@/modules/organizations/presentation/invitation-accept-errors.ts";
-import { OrganizationsClientError } from "@/modules/organizations/presentation/organizations-browser-client.ts";
 import { useAcceptInvitationMutation } from "@/modules/organizations/presentation/organization-queries.ts";
 import { useFormValidation } from "@/shared/presentation/forms/use-form-validation.ts";
 import {
@@ -71,7 +71,7 @@ export function AcceptInvitationForm({ initialToken = "" }: Readonly<{ initialTo
         params: { orgId: accepted.organizationId },
       });
     } catch (caught) {
-      const clientError = caught instanceof OrganizationsClientError ? caught : null;
+      const clientError = caught instanceof FutrobApiError ? caught : null;
       retry.start(clientError?.retryAfterSeconds);
       setError({
         message: clientError?.retryAfterSeconds

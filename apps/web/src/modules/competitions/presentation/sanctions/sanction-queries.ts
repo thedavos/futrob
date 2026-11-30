@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ImposeSanctionRequest } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import { CompetitionsClientError } from "../competitions-browser-client.ts";
-import { sanctionsBrowserClient } from "./sanctions-browser-client.ts";
 
 export function sanctionRefusal(error: Error | null): "forbidden" | "not_found" | null {
-  if (!(error instanceof CompetitionsClientError)) return null;
+  if (!(error instanceof FutrobApiError)) return null;
   if (error.status === 403) return "forbidden";
   if (error.status === 404) return "not_found";
   return null;
@@ -15,13 +15,14 @@ export function sanctionRefusal(error: Error | null): "forbidden" | "not_found" 
 
 /** Copy for a failed impose or revoke: the domain code when the API sent one. */
 export function sanctionFailureText(error: Error | null, t: Translator): string {
-  return error instanceof CompetitionsClientError ? t.error(error.code) : t("errors.fallback");
+  return error instanceof FutrobApiError ? t.error(error.code) : t("errors.fallback");
 }
 
 export function useCompetitionSanctionsQuery(organizationId: string, competitionId: string) {
   return useQuery({
     queryKey: queryKeys.competitions.sanctions(organizationId, competitionId),
-    queryFn: () => sanctionsBrowserClient.list(organizationId, competitionId),
+    queryFn: ({ signal }) =>
+      browserSdkClient().sanctions.list(organizationId, competitionId, { signal }),
     retry: shouldRetryQuery,
   });
 }
@@ -33,7 +34,8 @@ export function useTeamSanctionsQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.competitions.teamSanctions(organizationId, competitionId, teamId),
-    queryFn: () => sanctionsBrowserClient.listForTeam(organizationId, competitionId, teamId),
+    queryFn: ({ signal }) =>
+      browserSdkClient().sanctions.listForTeam(organizationId, competitionId, teamId, { signal }),
     retry: shouldRetryQuery,
   });
 }
@@ -55,12 +57,12 @@ export function useSanctionCommands(organizationId: string, competitionId: strin
   }
   const impose = useMutation({
     mutationFn: (input: ImposeSanctionRequest) =>
-      sanctionsBrowserClient.impose(organizationId, competitionId, input),
+      browserSdkClient().sanctions.impose(organizationId, competitionId, input),
     onSuccess: refresh,
   });
   const revoke = useMutation({
     mutationFn: (input: { readonly sanctionId: string; readonly reason: string }) =>
-      sanctionsBrowserClient.revoke(organizationId, competitionId, input.sanctionId, {
+      browserSdkClient().sanctions.revoke(organizationId, competitionId, input.sanctionId, {
         reason: input.reason,
       }),
     onSuccess: refresh,

@@ -1,14 +1,12 @@
 import type { AcceptCompetitionInvitationResponse } from "@futrob/api-contracts";
 import { isRedirect, redirect } from "@tanstack/react-router";
+import { FutrobApiError } from "@futrob/sdk";
 import { createRunOnceByKey } from "@/shared/presentation/run-once-by-key.ts";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type { SupportError } from "@/shared/presentation/support-error-alert.tsx";
 import { invitationAcceptErrorMessage } from "./invitation-accept-errors.ts";
-import {
-  OrganizationsClientError,
-  organizationsBrowserClient,
-} from "./organizations-browser-client.ts";
+import { organizationsBrowserClient } from "./organizations-browser-client.ts";
 
 const once = createRunOnceByKey<AcceptCompetitionInvitationResponse>();
 
@@ -50,7 +48,7 @@ export type InvitationAcceptFailure = Omit<SupportError, "message"> &
   );
 
 export function invitationAcceptFailure(error: Error | null): InvitationAcceptFailure {
-  if (error instanceof OrganizationsClientError) {
+  if (error instanceof FutrobApiError) {
     const support = { requestId: error.requestId, retryAfterSeconds: error.retryAfterSeconds };
     return error.retryAfterSeconds
       ? { kind: "catalog", messageKey: "invitations.accept.rateLimited", ...support }

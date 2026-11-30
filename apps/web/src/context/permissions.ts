@@ -37,6 +37,35 @@ export const SHELL_PERMISSIONS = [
   STATISTICS_PERMISSION.read,
 ] as const satisfies readonly PermissionDto[];
 
+const SHELL_PERMISSION_SET: ReadonlySet<PermissionDto> = new Set(SHELL_PERMISSIONS);
+
+/** Strips undefined fields so equivalent scopes always share one cache key. */
+export function normalizeAuthorizationScope(scope: AuthorizationScopeDto): AuthorizationScopeDto {
+  const normalized: AuthorizationScopeDto = {};
+  if (scope.organizationId) normalized.organizationId = scope.organizationId;
+  if (scope.competitionId) normalized.competitionId = scope.competitionId;
+  if (scope.teamId) normalized.teamId = scope.teamId;
+  if (scope.encounterId) normalized.encounterId = scope.encounterId;
+  return normalized;
+}
+
+/**
+ * Maps any subset of `SHELL_PERMISSIONS` to the shared shell probe list so page-level
+ * `useCan` / `useCapabilities` calls reuse the shell's cached `effective-access` response
+ * instead of firing redundant per-subset requests.
+ */
+export function resolvePermissionProbeSet(
+  permissions: readonly PermissionDto[],
+): readonly PermissionDto[] {
+  if (
+    permissions.length > 0 &&
+    permissions.every((permission) => SHELL_PERMISSION_SET.has(permission))
+  ) {
+    return SHELL_PERMISSIONS;
+  }
+  return [...new Set(permissions)].sort();
+}
+
 export class EffectiveAccessHttpError extends Error {
   readonly status: number;
 

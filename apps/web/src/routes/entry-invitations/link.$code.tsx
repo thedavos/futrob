@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Logo, PageHeader, PageHeaderDescription, PageHeaderTitle } from "@futrob/ui";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { NOINDEX_META } from "@/shared/infrastructure/seo/crawl-policy.ts";
 import { EntryInvitationLinkPage } from "@/modules/competitions/presentation/entry-invitations/entry-invitation-link-page.tsx";
@@ -36,12 +38,18 @@ const styles = stylex.create({
 
 export const Route = createFileRoute("/entry-invitations/link/$code")({
   // The code in the URL is a bearer invitation: keep it out of search results.
-  head: () => ({ meta: [{ title: "Inscribe tu equipo | Futrob" }, NOINDEX_META] }),
+  head: (context) => ({
+    meta: [
+      ...localizedHead("competitions.entryInvitation.route.link.title")(context).meta,
+      NOINDEX_META,
+    ],
+  }),
   component: EntryInvitationLinkRoute,
 });
 
 function EntryInvitationLinkRoute() {
   const { code } = Route.useParams();
+  const { t } = useI18n();
   const logo = applyStyles(styles.logo);
   return (
     <main {...applyStyles(styles.main)}>
@@ -50,9 +58,9 @@ function EntryInvitationLinkRoute() {
         <span {...applyStyles(styles.wordmark)}>Futrob</span>
       </header>
       <PageHeader>
-        <PageHeaderTitle>Inscribe tu equipo</PageHeaderTitle>
+        <PageHeaderTitle>{t("competitions.entryInvitation.route.link.title")}</PageHeaderTitle>
         <PageHeaderDescription>
-          Te compartieron una invitación para participar en una competición.
+          {t("competitions.entryInvitation.route.link.description")}
         </PageHeaderDescription>
       </PageHeader>
       <EntryInvitationLinkPage code={code} />

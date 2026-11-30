@@ -1,9 +1,16 @@
 import type { Preview } from "@storybook/react-vite";
 
 import "../packages/ui/src/storybook.css";
+import { loadCatalog } from "../apps/web/src/shared/presentation/i18n/catalogs.ts";
 import { futrobTheme, palette } from "./futrob-theme.ts";
 
 const preview: Preview = {
+  loaders: [
+    async () => {
+      await Promise.all([loadCatalog("es"), loadCatalog("en")]);
+      return {};
+    },
+  ],
   parameters: {
     backgrounds: {
       default: "Grafito + Lima",

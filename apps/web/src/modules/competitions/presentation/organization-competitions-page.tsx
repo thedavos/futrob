@@ -1,7 +1,7 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
-import type { CompetitionDto, CompetitionStatusDto } from "@futrob/api-contracts";
+import type { CompetitionDto } from "@futrob/api-contracts";
 import {
   Alert,
   AlertDescription,
@@ -19,7 +19,8 @@ import {
   typography,
 } from "@futrob/ui";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
-import noCompetitionsUrl from "@/assets/illustration-no-matches.png";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import noCompetitionsUrl from "@/assets/illustration-no-matches.webp";
 import { useCan } from "@/shared/presentation/permissions/index.ts";
 import { useOrganizationCompetitionsQuery } from "./competition-queries.ts";
 import { styles } from "./organization-competitions-page.styles.ts";
@@ -35,6 +36,7 @@ export function OrganizationCompetitionsPage({
 }: {
   readonly organizationId: string;
 }) {
+  const { t } = useI18n();
   const competitionsQuery = useOrganizationCompetitionsQuery(organizationId);
   const competitions = competitionsQuery.data?.competitions ?? [];
   const create = useCan({ organizationId }, COMPETITION_PERMISSION.update);
@@ -45,18 +47,14 @@ export function OrganizationCompetitionsPage({
       <OrganizationCompetitionsLoadingStatus active={competitionsQuery.isPending} />
 
       <PageHeader>
-        <PageHeaderTitle>Competiciones</PageHeaderTitle>
-        <PageHeaderDescription>
-          Competiciones que administra esta organización.
-        </PageHeaderDescription>
+        <PageHeaderTitle>{t("org.competitions.title")}</PageHeaderTitle>
+        <PageHeaderDescription>{t("org.competitions.description")}</PageHeaderDescription>
       </PageHeader>
 
       <div {...applyStyles(styles.body)}>
         {competitionsQuery.isError ? (
           <Alert variant="destructive">
-            <AlertDescription>
-              No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.
-            </AlertDescription>
+            <AlertDescription>{t("org.competitions.loadFailed")}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -66,12 +64,17 @@ export function OrganizationCompetitionsPage({
           ) : competitions.length === 0 ? (
             <EmptyState>
               <EmptyStateIcon>
-                <img alt="" data-outline="none" src={noCompetitionsUrl} />
+                <img
+                  alt=""
+                  data-outline="none"
+                  decoding="async"
+                  loading="lazy"
+                  src={noCompetitionsUrl}
+                />
               </EmptyStateIcon>
-              <EmptyStateTitle>Sin competiciones todavía</EmptyStateTitle>
+              <EmptyStateTitle>{t("org.competitions.empty.title")}</EmptyStateTitle>
               <EmptyStateDescription>
-                Crea un borrador para definir edición, plataforma, región y formato. Después podrás
-                completar el setup operativo.
+                {t("org.competitions.empty.description")}
               </EmptyStateDescription>
               {canCreate ? (
                 <EmptyStateActions>
@@ -80,7 +83,7 @@ export function OrganizationCompetitionsPage({
                       <Link params={{ orgId: organizationId }} to="/orgs/$orgId/competitions/new" />
                     }
                   >
-                    Nueva competición
+                    {t("org.competitions.new")}
                   </Button>
                 </EmptyStateActions>
               ) : null}
@@ -110,6 +113,7 @@ function CompetitionRow({ competition }: { readonly competition: CompetitionDto 
           params: { orgId: competition.organizationId, competitionId: competition.id },
         } as const);
 
+  const { t } = useI18n();
   return (
     <li {...applyStyles(styles.item)}>
       <Link className={row.className} params={href.params} style={row.style} to={href.to}>
@@ -117,29 +121,8 @@ function CompetitionRow({ competition }: { readonly competition: CompetitionDto 
           <span {...applyStyles(typography.body, styles.name)}>{competition.name}</span>
           <span {...applyStyles(typography.caption, styles.meta)}>{competition.gameEdition}</span>
         </span>
-        <Badge variant="neutral">{statusLabel(competition.status)}</Badge>
+        <Badge variant="neutral">{t(`competitionRules.status.${competition.status}`)}</Badge>
       </Link>
     </li>
   );
-}
-
-function statusLabel(status: CompetitionStatusDto): string {
-  switch (status) {
-    case "draft":
-      return "Borrador";
-    case "registration":
-      return "Inscripciones abiertas";
-    case "published":
-      return "Publicada";
-    case "paused":
-      return "Pausada";
-    case "finished":
-      return "Finalizada";
-    case "archived":
-      return "Archivada";
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
 }

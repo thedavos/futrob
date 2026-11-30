@@ -15,9 +15,11 @@ import {
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { InfoIcon } from "@phosphor-icons/react";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { SelectField } from "./competition-setup-fields.tsx";
 import {
   encounterResolutionCaption,
+  matchesPerEncounterLabel,
   roundRobinNotice,
   seriesNotice,
   swissNotice,
@@ -106,13 +108,14 @@ export function FormatStructure({
   readonly onRegularMatches: (count: 1 | 2) => void;
   readonly onKnockoutMatches: (count: 1 | 2) => void;
 }) {
+  const { t } = useI18n();
   if (format === "knockout" && knockout) {
     return (
       <StructureBand
         disabled={disabled}
         expectedTeams={expectedTeams}
         matches={knockout.officialMatchesPerEncounter}
-        notice={seriesNotice(knockout.officialMatchesPerEncounter)}
+        notice={seriesNotice(t, knockout.officialMatchesPerEncounter)}
         onExpectedTeams={onExpectedTeams}
         onMatches={onKnockoutMatches}
         showLegs={false}
@@ -126,7 +129,7 @@ export function FormatStructure({
         disabled={disabled}
         expectedTeams={expectedTeams}
         matches={regular.officialMatchesPerEncounter}
-        notice={swissNotice(regular.officialMatchesPerEncounter)}
+        notice={swissNotice(t, regular.officialMatchesPerEncounter)}
         onExpectedTeams={onExpectedTeams}
         onMatches={onRegularMatches}
         showLegs={false}
@@ -140,7 +143,11 @@ export function FormatStructure({
         <div {...applyStyles(styles.phase)}>
           {format !== "league" ? (
             <p {...applyStyles(styles.phaseTitle)}>
-              {format === "groups-knockout" ? "Fase de grupos" : "Fase de liga"}
+              {t(
+                format === "groups-knockout"
+                  ? "competitions.setup.format.phase.groups"
+                  : "competitions.setup.format.phase.league",
+              )}
             </p>
           ) : null}
           <StructureBand
@@ -148,7 +155,7 @@ export function FormatStructure({
             expectedTeams={expectedTeams}
             legs={legs}
             matches={regular.officialMatchesPerEncounter}
-            notice={roundRobinNotice(legs, regular.officialMatchesPerEncounter)}
+            notice={roundRobinNotice(t, legs, regular.officialMatchesPerEncounter)}
             onExpectedTeams={onExpectedTeams}
             onLegs={onLegs}
             onMatches={onRegularMatches}
@@ -159,12 +166,16 @@ export function FormatStructure({
       {knockout && format !== "knockout" ? (
         <div {...applyStyles(styles.phase)}>
           <p {...applyStyles(styles.phaseTitle)}>
-            {format === "league-playoffs" ? "Playoffs" : "Eliminación"}
+            {t(
+              format === "league-playoffs"
+                ? "competitionRules.stage.playoffs"
+                : "competitionRules.stage.knockout",
+            )}
           </p>
           <StructureBand
             disabled={disabled}
             matches={knockout.officialMatchesPerEncounter}
-            notice={seriesNotice(knockout.officialMatchesPerEncounter)}
+            notice={seriesNotice(t, knockout.officialMatchesPerEncounter)}
             onMatches={onKnockoutMatches}
             showExpectedTeams={false}
             showLegs={false}
@@ -198,13 +209,16 @@ function StructureBand({
   readonly onExpectedTeams?: (value: string) => void;
   readonly onMatches: (count: 1 | 2) => void;
 }) {
+  const { t } = useI18n();
   const note = applyStyles(styles.note);
   return (
     <>
       <div {...applyStyles(showLegs ? styles.controls : styles.controlsWithoutLegs)}>
         {showExpectedTeams ? (
           <Field>
-            <FieldLabel htmlFor="expected-teams">Equipos previstos</FieldLabel>
+            <FieldLabel htmlFor="expected-teams">
+              {t("competitions.setup.format.expectedTeams")}
+            </FieldLabel>
             <Input
               disabled={disabled}
               id="expected-teams"
@@ -214,14 +228,14 @@ function StructureBand({
               type="number"
               value={expectedTeams}
             />
-            <FieldDescription>Usado para estimar el calendario.</FieldDescription>
+            <FieldDescription>{t("competitions.setup.format.expectedTeams.help")}</FieldDescription>
           </Field>
         ) : null}
         {showLegs ? (
           <Field>
-            <FieldLabel>Vueltas</FieldLabel>
+            <FieldLabel>{t("competitions.setup.format.legs")}</FieldLabel>
             <ChoiceGroup
-              aria-label="Vueltas"
+              aria-label={t("competitions.setup.format.legs")}
               className={styles.legs}
               disabled={disabled}
               onValueChange={(value) => {
@@ -230,10 +244,10 @@ function StructureBand({
               value={legs}
             >
               <ChoiceGroupItem appearance="pill" className={styles.segment} value="single">
-                Una vuelta
+                {t("competitions.setup.format.legs.single")}
               </ChoiceGroupItem>
               <ChoiceGroupItem appearance="pill" className={styles.segment} value="double">
-                Ida y vuelta
+                {t("competitions.setup.format.legs.double")}
               </ChoiceGroupItem>
             </ChoiceGroup>
           </Field>
@@ -243,15 +257,15 @@ function StructureBand({
             disabled={disabled}
             id={`matches-${showLegs ? "regular" : "knockout"}-${showExpectedTeams}`}
             items={[
-              { value: "1", label: "1 partido" },
-              { value: "2", label: "2 partidos" },
+              { value: "1", label: matchesPerEncounterLabel(t, 1) },
+              { value: "2", label: matchesPerEncounterLabel(t, 2) },
             ]}
-            label="Partidos por enfrentamiento"
+            label={t("competitions.setup.format.matchesPerEncounter")}
             onChange={(value) => onMatches(value === "2" ? 2 : 1)}
             value={String(matches)}
           />
           <p {...applyStyles(typography.caption, styles.caption)}>
-            {encounterResolutionCaption(matches)}
+            {encounterResolutionCaption(t, matches)}
           </p>
         </div>
       </div>

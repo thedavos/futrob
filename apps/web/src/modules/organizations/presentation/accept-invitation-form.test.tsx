@@ -6,8 +6,8 @@ import type {
   AcceptCompetitionInvitationResponse,
   AcceptInvitationRequest,
 } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
-import { OrganizationsClientError } from "./organizations-browser-client.ts";
 import { AcceptInvitationForm } from "./accept-invitation-form.tsx";
 
 type TestNavigateInput = {
@@ -43,12 +43,7 @@ afterEach(() => {
 describe("AcceptInvitationForm", () => {
   it("keeps the entered token while retry is blocked", async () => {
     mocks.accept.mockRejectedValueOnce(
-      new OrganizationsClientError({
-        status: 429,
-        code: "api.rate_limited",
-        message: "api.rate_limited",
-        retryAfterSeconds: 2,
-      }),
+      futrobApiError(429, "api.rate_limited", { retryAfterSeconds: 2 }),
     );
     render(
       <QueryTestProvider>

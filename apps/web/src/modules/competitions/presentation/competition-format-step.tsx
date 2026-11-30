@@ -26,33 +26,26 @@ import {
   TrophyIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { StepHeading } from "./competition-setup-fields.tsx";
 import { FormatPlayEstimate } from "./competition-format-estimate-panel.tsx";
 import { FormatStructure } from "./competition-format-structure.tsx";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { matchesPerEncounterSummary, type Legs } from "./competition-format-copy.ts";
 
 const FORMATS = [
-  { id: "league" as const, title: "Liga", detail: "Todos contra todos", icon: ListBulletsIcon },
-  { id: "knockout" as const, title: "Eliminatoria", detail: "Avanza el ganador", icon: TrophyIcon },
-  {
-    id: "groups-knockout" as const,
-    title: "Grupos + eliminatoria",
-    detail: "Dos fases",
-    icon: TreeStructureIcon,
-  },
-  {
-    id: "league-playoffs" as const,
-    title: "Liga + playoffs",
-    detail: "Liga y luego playoffs",
-    icon: FlagBannerIcon,
-  },
-  {
-    id: "swiss" as const,
-    title: "Sistema suizo",
-    detail: "Rondas emparejadas por resultados",
-    icon: ShuffleIcon,
-  },
-];
+  { id: "league" as const, copy: "league", icon: ListBulletsIcon },
+  { id: "knockout" as const, copy: "knockout", icon: TrophyIcon },
+  { id: "groups-knockout" as const, copy: "groupsKnockout", icon: TreeStructureIcon },
+  { id: "league-playoffs" as const, copy: "leaguePlayoffs", icon: FlagBannerIcon },
+  { id: "swiss" as const, copy: "swiss", icon: ShuffleIcon },
+] as const;
+
+type FormatCopy = (typeof FORMATS)[number]["copy"];
+
+function formatTitle(t: Translator, copy: FormatCopy): string {
+  return t(`competitions.setup.format.${copy}.title`);
+}
 
 const styles = stylex.create({
   columns: {
@@ -118,6 +111,7 @@ export function FormatStep({
   readonly onRulesChange: (rules: UpdateCompetitionDraftRequest["rules"]) => void;
   readonly disabled: boolean;
 }) {
+  const { t } = useI18n();
   const [expectedTeams, setExpectedTeams] = useState("8");
   const [legs, setLegs] = useState<Legs>("double");
 
@@ -135,8 +129,13 @@ export function FormatStep({
     });
   }
 
-  const formatLabel = FORMATS.find((item) => item.id === form.format)?.title ?? form.format;
-  const legsLabel = legs === "single" ? "Una vuelta" : "Ida y vuelta";
+  const formatCopy = FORMATS.find((item) => item.id === form.format)?.copy;
+  const formatLabel = formatCopy ? formatTitle(t, formatCopy) : form.format;
+  const legsLabel = t(
+    legs === "single"
+      ? "competitions.setup.format.legs.single"
+      : "competitions.setup.format.legs.double",
+  );
 
   return (
     <div {...applyStyles(styles.columns)}>
@@ -145,11 +144,11 @@ export function FormatStep({
           <section {...applyStyles(styles.section)}>
             <div {...applyStyles(styles.subsection)}>
               <StepHeading
-                copy="Elige cómo competirán los equipos."
-                title="Formato de competición"
+                copy={t("competitions.setup.format.copy")}
+                title={t("competitions.setup.format.title")}
               />
               <ChoiceGroup
-                aria-label="Formato de competición"
+                aria-label={t("competitions.setup.format.title")}
                 className={styles.formats}
                 disabled={disabled}
                 onValueChange={(value) => {
@@ -164,7 +163,7 @@ export function FormatStep({
             </div>
             <Separator />
             <div {...applyStyles(styles.subsection)}>
-              <StepHeading title="Estructura de la competición" />
+              <StepHeading title={t("competitions.setup.format.structure")} />
               <FormatStructure
                 disabled={disabled}
                 expectedTeams={expectedTeams}
@@ -190,6 +189,7 @@ export function FormatStep({
             legs={legs}
             legsLabel={legsLabel}
             matchesLabel={matchesPerEncounterSummary(
+              t,
               form.format,
               form.rules.regularStage?.officialMatchesPerEncounter ?? null,
               form.rules.knockoutStage?.officialMatchesPerEncounter ?? null,
@@ -208,6 +208,7 @@ function FormatCard({
   readonly format: (typeof FORMATS)[number];
   readonly disabled: boolean;
 }) {
+  const { t } = useI18n();
   const copy = applyStyles(styles.formatCopy);
   const detail = applyStyles(typography.caption, styles.formatDetail);
   const Icon = format.icon;
@@ -215,8 +216,8 @@ function FormatCard({
     <ChoiceGroupItem disabled={disabled} style={FORMAT_TILE} value={format.id}>
       <Icon aria-hidden size={28} />
       <span {...copy}>
-        <span {...applyStyles(typography.label)}>{format.title}</span>
-        <span {...detail}>{format.detail}</span>
+        <span {...applyStyles(typography.label)}>{formatTitle(t, format.copy)}</span>
+        <span {...detail}>{t(`competitions.setup.format.${format.copy}.detail`)}</span>
       </span>
       <ChoiceGroupIndicator />
     </ChoiceGroupItem>

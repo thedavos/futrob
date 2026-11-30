@@ -9,7 +9,6 @@ import type {
   GetMyPlayerProfileResponse,
   GetMyTeamsResponse,
   ListMyRosterInvitationsResponse,
-  RequestId,
   RespondToRosterInvitationRequest,
   RespondToRosterInvitationResponse,
   SetActiveTeamRequest,
@@ -17,6 +16,7 @@ import type {
   UpdateMyPlayerGameAccountRequest,
   UpdateMyPlayerGameAccountResponse,
 } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
 import {
   playerGameAccountFixture,
   playerProfileFixture,
@@ -24,18 +24,6 @@ import {
 } from "./player-story-fixtures.ts";
 
 /** Storybook-only client. Production code keeps `teams-browser-client.ts`. */
-export class TeamsClientError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly requestId?: RequestId,
-    readonly retryAfterSeconds?: number,
-  ) {
-    super(code);
-    this.name = "TeamsClientError";
-  }
-}
-
 export type PlayerStoryQueryState<T> = "pending" | "error" | T;
 
 export type PlayerStoryMutationState = "success" | "pending" | "error";
@@ -74,7 +62,9 @@ export function configurePlayerStory(next: Partial<PlayerStoryState>): void {
 }
 
 function rejectTeams<T>(code = "teams.unavailable", status = 503): Promise<T> {
-  return Promise.reject(new TeamsClientError(status, code, "2170e2f6-a47e-4338-83c3-27c054630810"));
+  return Promise.reject(
+    futrobApiError(status, code, { requestId: "2170e2f6-a47e-4338-83c3-27c054630810" }),
+  );
 }
 
 function resolveQuery<T>(value: PlayerStoryQueryState<T>): Promise<T> {
@@ -134,7 +124,7 @@ export const teamsBrowserClient = {
       state = { ...state, profile: nextProfile };
       const savedProfile = nextProfile.profile;
       if (!savedProfile) {
-        throw new TeamsClientError(500, "teams.client_error");
+        throw futrobApiError(500, "teams.client_error");
       }
       return {
         profile: savedProfile,
@@ -155,7 +145,7 @@ export const teamsBrowserClient = {
         const current = profile ?? playerProfileFixture();
         const existing = current.gameAccounts.find((item) => item.id === accountId);
         if (!existing) {
-          throw new TeamsClientError(404, "teams.game_account_not_found");
+          throw futrobApiError(404, "teams.game_account_not_found");
         }
         const gameAccount = playerGameAccountFixture({
           ...existing,
@@ -176,7 +166,7 @@ export const teamsBrowserClient = {
         state = { ...state, profile: nextProfile };
         const savedProfile = nextProfile.profile;
         if (!savedProfile) {
-          throw new TeamsClientError(500, "teams.client_error");
+          throw futrobApiError(500, "teams.client_error");
         }
         return {
           profile: savedProfile,
@@ -296,7 +286,7 @@ export const teamsBrowserClient = {
         };
       }
       if (!invitation) {
-        throw new TeamsClientError(404, "teams.roster_invitation_not_found");
+        throw futrobApiError(404, "teams.roster_invitation_not_found");
       }
       return {
         status: nextStatus,

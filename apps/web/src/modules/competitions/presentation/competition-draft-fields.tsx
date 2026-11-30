@@ -23,10 +23,12 @@ import type { CompetitionFormatDto, GamePlatformDto } from "@futrob/api-contract
 import { competitionFormatSchema, competitionRegionSchema } from "@futrob/api-contracts";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
 import {
-  competitionFormats,
-  competitionRegions,
+  competitionFormatOptions,
+  competitionRegionOptions,
   competitionTimeZones,
 } from "@/modules/competitions/presentation/competition-draft-meta.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type {
   CompetitionDraftFieldError,
   CompetitionDraftFieldsValue,
@@ -98,7 +100,6 @@ export type CompetitionDraftFieldsProps = {
   readonly showFormatDescription?: boolean;
   readonly nameInputRef?: Ref<HTMLInputElement>;
   readonly timeZoneTriggerRef?: Ref<HTMLButtonElement>;
-  readonly copy?: CompetitionDraftFieldsCopy;
   /** Formats the organization's plan leaves out: listed with a badge and not selectable. */
   readonly formatAvailability?: CompetitionFormatAvailability;
 };
@@ -111,45 +112,29 @@ export interface CompetitionFormatAvailability {
   readonly hint?: ReactNode;
 }
 
-export interface CompetitionDraftFieldsCopy {
-  readonly nameLabel: string;
-  readonly namePlaceholder: string;
-  readonly gameEdition: GameEditionFieldCopy;
-  readonly platformLabel: string;
-  readonly regionLabel: string;
-  readonly regionPlaceholder: string;
-  readonly regions: typeof competitionRegions;
-  readonly timeZoneLabel: string;
-  readonly timeZonePlaceholder: string;
-  readonly formatLabel: string;
-  readonly initialFormatLabel: string;
-  readonly formatPlaceholder: string;
-  readonly formatDescription: string;
-  readonly formats: typeof competitionFormats;
+function draftFieldsCopy(t: Translator) {
+  return {
+    nameLabel: t("competitions.form.name"),
+    namePlaceholder: t("competitions.form.namePlaceholder"),
+    gameEdition: {
+      legend: t("competitions.form.edition.legend"),
+      other: t("competitions.form.edition.other"),
+      customName: t("competitions.form.edition.customName"),
+      customPlaceholder: t("competitions.form.edition.customPlaceholder"),
+    } satisfies GameEditionFieldCopy,
+    platformLabel: t("competitions.form.platform"),
+    regionLabel: t("competitions.form.region"),
+    regionPlaceholder: t("competitions.form.regionPlaceholder"),
+    regions: competitionRegionOptions(t),
+    timeZoneLabel: t("competitions.form.timeZone"),
+    timeZonePlaceholder: t("competitions.form.timeZonePlaceholder"),
+    formatLabel: t("competitions.form.format"),
+    initialFormatLabel: t("competitions.form.initialFormat"),
+    formatPlaceholder: t("competitions.form.formatPlaceholder"),
+    formatDescription: t("competitions.form.formatDescription"),
+    formats: competitionFormatOptions(t),
+  };
 }
-
-const defaultCopy: CompetitionDraftFieldsCopy = {
-  nameLabel: "Nombre de la competición",
-  namePlaceholder: "ej. Liga Futrob Apertura",
-  gameEdition: {
-    legend: "Edición del juego",
-    other: "Otra edición",
-    customName: "Nombre de la edición",
-    customPlaceholder: "ej. FC 24",
-  },
-  platformLabel: "Plataforma de la competición",
-  regionLabel: "Región deportiva",
-  regionPlaceholder: "Selecciona una región",
-  regions: competitionRegions,
-  timeZoneLabel: "Zona horaria",
-  timeZonePlaceholder: "Selecciona una zona horaria",
-  formatLabel: "Formato",
-  initialFormatLabel: "Formato inicial",
-  formatPlaceholder: "Selecciona un formato",
-  formatDescription:
-    "Las reglas iniciales se asignarán según el formato y podrás ajustarlas antes de publicar.",
-  formats: competitionFormats,
-};
 
 export function CompetitionDraftFields({
   value,
@@ -161,9 +146,10 @@ export function CompetitionDraftFields({
   showFormatDescription = false,
   nameInputRef,
   timeZoneTriggerRef,
-  copy = defaultCopy,
   formatAvailability,
 }: CompetitionDraftFieldsProps) {
+  const { t } = useI18n();
+  const copy = draftFieldsCopy(t);
   const editionLabelId = useId();
   const platformLabelId = useId();
   const errorId = useId();
@@ -199,7 +185,7 @@ export function CompetitionDraftFields({
         />
         {fieldError?.field === "name" ? (
           <FieldError id={errorId} match>
-            {fieldError.message}
+            {t(fieldError.messageKey)}
           </FieldError>
         ) : null}
       </Field>
@@ -211,7 +197,7 @@ export function CompetitionDraftFields({
         customInputRef={customEditionRef}
         disabled={disabled}
         errorId={errorId}
-        errorMessage={fieldError?.field === "edition" ? fieldError.message : null}
+        errorMessage={fieldError?.field === "edition" ? t(fieldError.messageKey) : null}
         invalid={fieldError?.field === "edition"}
         legendId={editionLabelId}
         onValueChange={({ value: nextValue, custom }) => {
@@ -244,7 +230,7 @@ export function CompetitionDraftFields({
           <PlatformChoice label="Nintendo Switch 2" value={GAME_PLATFORM.NINTENDO_SWITCH_2} />
         </ChoiceGroup>
         {fieldError?.field === "platform" ? (
-          <FieldsetError id={errorId}>{fieldError.message}</FieldsetError>
+          <FieldsetError id={errorId}>{t(fieldError.messageKey)}</FieldsetError>
         ) : null}
       </fieldset>
 
@@ -284,7 +270,7 @@ export function CompetitionDraftFields({
           </Select>
           {fieldError?.field === "region" ? (
             <FieldError id={errorId} match>
-              {fieldError.message}
+              {t(fieldError.messageKey)}
             </FieldError>
           ) : null}
         </Field>
@@ -322,7 +308,7 @@ export function CompetitionDraftFields({
           </Select>
           {fieldError?.field === "time-zone" ? (
             <FieldError id={errorId} match>
-              {fieldError.message}
+              {t(fieldError.messageKey)}
             </FieldError>
           ) : null}
         </Field>
@@ -381,7 +367,7 @@ export function CompetitionDraftFields({
         ) : null}
         {fieldError?.field === "format" ? (
           <FieldError id={errorId} match>
-            {fieldError.message}
+            {t(fieldError.messageKey)}
           </FieldError>
         ) : null}
       </Field>

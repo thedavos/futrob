@@ -4,6 +4,8 @@ import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Alert, AlertDescription, applyStyles, Button, Form, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { PlanUpsellAlert } from "@/modules/billing/presentation/plan-upsell-alert.tsx";
 import { useNavigate } from "@tanstack/react-router";
 import { resolveCompetitionTimeZone } from "@/modules/competitions/presentation/competition-time-zone.ts";
@@ -57,7 +59,7 @@ const styles = stylex.create({
 
 const COVER_FILE_ERROR: CompetitionProfileFieldError = {
   field: "cover",
-  message: "Sube una imagen PNG, JPG o WebP de hasta 2 MB.",
+  messageKey: "competitions.form.error.coverFile",
 };
 
 function profileErrorFor(code: string): CompetitionProfileFieldError | null {
@@ -65,18 +67,17 @@ function profileErrorFor(code: string): CompetitionProfileFieldError | null {
     case "competitions.invalid_team_range":
       return {
         field: "max-teams",
-        message:
-          "Revisa el rango: entre 2 y 256 equipos, con el máximo igual o mayor que el mínimo.",
+        messageKey: "competitions.form.error.teamRange",
       };
     case "competitions.invalid_schedule":
       return {
         field: "end-date",
-        message: "Elige una fecha de fin igual o posterior a la de inicio.",
+        messageKey: "competitions.form.error.endBeforeStart",
       };
     case "competitions.invalid_cover":
       return {
         field: "cover",
-        message: "No se pudo usar esa imagen. Elige una ilustración o sube otra.",
+        messageKey: "competitions.form.error.coverRejected",
       };
     case "media.unsupported_type":
     case "media.too_large":
@@ -101,10 +102,11 @@ function emptyDraftFields(): CompetitionDraftFieldsValue {
 }
 
 export function CreateCompetitionForm({ organizationId }: { readonly organizationId: string }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const createDraft = useCreateCompetitionDraftMutation(organizationId);
   const create = useCan({ organizationId }, COMPETITION_PERMISSION.update);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ParameterlessMessageKey | null>(null);
   const [planGate, setPlanGate] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<CompetitionDraftFieldError | null>(null);
   const [fields, setFields] = useState<CompetitionDraftFieldsValue>(emptyDraftFields);
@@ -170,15 +172,18 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
           return;
         }
         if (caught.code.includes("invalid_name")) {
-          setFieldError({ field: "name", message: "El nombre no es válido." });
+          setFieldError({ field: "name", messageKey: "competitions.form.error.nameInvalid" });
           return;
         }
         if (caught.code.includes("invalid_game_edition")) {
-          setFieldError({ field: "edition", message: "La edición no es válida." });
+          setFieldError({ field: "edition", messageKey: "competitions.form.error.editionInvalid" });
           return;
         }
         if (caught.code.includes("invalid_time_zone")) {
-          setFieldError({ field: "time-zone", message: "La zona horaria no es válida." });
+          setFieldError({
+            field: "time-zone",
+            messageKey: "competitions.form.error.timeZoneInvalid",
+          });
           return;
         }
         const profileFailure = profileErrorFor(caught.code);
@@ -187,11 +192,11 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
           return;
         }
         if (caught.code === "competitions.forbidden") {
-          setError("No tienes permiso para crear competiciones en esta organización.");
+          setError("competitions.create.forbidden");
           return;
         }
       }
-      setError("No se pudo crear la competición. Inténtalo de nuevo.");
+      setError("competitions.create.failed");
     }
   }
 
@@ -204,22 +209,19 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
     >
       {error ? (
         <div role="alert" {...applyStyles(styles.error)}>
-          {error}
+          {t(error)}
         </div>
       ) : null}
       {planGate ? <PlanUpsellAlert code={planGate} organizationId={organizationId} /> : null}
       {organizationZone.blocked === "error" ? (
         <Alert variant="destructive">
-          <AlertDescription>
-            No pudimos cargar la zona horaria de la organización, así que no se puede crear la
-            competición todavía.
-          </AlertDescription>
+          <AlertDescription>{t("competitions.create.timeZoneUnavailable")}</AlertDescription>
           <Button
             onClick={() => void organizationProfile.refetch()}
             type="button"
             variant="outline"
           >
-            Reintentar
+            {t("common.retry")}
           </Button>
         </Alert>
       ) : null}
@@ -237,7 +239,7 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
 
       <section aria-labelledby="competition-profile-heading" {...applyStyles(styles.section)}>
         <h2 id="competition-profile-heading" {...applyStyles(typography.subtitle)}>
-          Equipos, fechas y portada
+          {t("competitions.create.profileHeading")}
         </h2>
         <CompetitionProfileFields
           disabled={submitting || !canCreate}
@@ -250,11 +252,11 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
 
       {canCreate ? (
         <Button disabled={submitting || organizationZone.blocked !== null} type="submit">
-          {submitting ? "Creando…" : "Crear competición"}
+          {submitting ? t("competitions.create.submitting") : t("competitions.create.submit")}
         </Button>
       ) : create.loading ? null : (
         <p {...applyStyles(typography.caption, styles.forbidden)}>
-          No tienes permiso para crear competiciones en esta organización.
+          {t("competitions.create.forbidden")}
         </p>
       )}
     </Form>

@@ -14,16 +14,15 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { ImageIcon, UploadSimpleIcon } from "@phosphor-icons/react";
-import backgroundStripesUrl from "@/assets/background-stripes.png";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import backgroundStripesUrl from "@/assets/background-stripes.webp";
 import {
   COMPETITION_COVER_ASSETS,
   COMPETITION_COVER_PICKER_ORDER,
   competitionCoverSrc,
 } from "@/modules/competitions/presentation/competition-cover-assets.ts";
-import {
-  competitionPlatformLabel,
-  competitionRegionLabel,
-} from "@/modules/competitions/presentation/competition-draft-meta.ts";
+import { competitionPlatformLabel } from "@/modules/competitions/presentation/competition-draft-meta.ts";
+import { competitionRegionLabel } from "@/modules/competitions/presentation/competition-labels.ts";
 import type { CoverSelection } from "@/modules/competitions/presentation/competition-profile-fields-value.ts";
 import { StepHeading } from "./competition-setup-fields.tsx";
 
@@ -119,6 +118,7 @@ export function CompetitionVisualIdentity({
   readonly disabled?: boolean;
   readonly error?: React.ReactNode;
 }) {
+  const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [showAll, setShowAll] = useState(false);
   const previewSrc = useCoverPreview(cover);
@@ -131,11 +131,14 @@ export function CompetitionVisualIdentity({
   const preview = applyStyles(styles.preview);
   const presets = applyStyles(styles.presets);
   const indicator = applyStyles(styles.presetIndicator);
-  const displayName = name.trim() || "Competición";
+  const displayName = name.trim() || t("competitions.setup.identity.fallbackName");
 
   return (
     <div {...applyStyles(styles.stack)}>
-      <StepHeading copy="Así se verá tu competición." title="Identidad visual" />
+      <StepHeading
+        copy={t("competitions.setup.identity.copy")}
+        title={t("competitions.setup.identity.title")}
+      />
       <div
         className={preview.className}
         style={{ ...preview.style, backgroundImage: `url("${backgroundStripesUrl}")` }}
@@ -146,13 +149,13 @@ export function CompetitionVisualIdentity({
           <span>
             {gameEdition} · {competitionPlatformLabel(platform)}
           </span>
-          <span>{competitionRegionLabel(region)}</span>
+          <span>{competitionRegionLabel(region, t)}</span>
         </div>
       </div>
       <div {...applyStyles(styles.stack)}>
-        <p {...applyStyles(typography.label)}>Portada</p>
+        <p {...applyStyles(typography.label)}>{t("competitions.form.cover")}</p>
         <ChoiceGroup<CompetitionCoverPresetDto | null>
-          aria-label="Portada"
+          aria-label={t("competitions.form.cover")}
           className={presets.className}
           disabled={disabled}
           onValueChange={(preset) => {
@@ -164,7 +167,7 @@ export function CompetitionVisualIdentity({
           {visiblePresets.map((preset) => (
             <ChoiceGroupItem key={preset} style={PRESET_TILE} value={preset}>
               <img
-                alt={COMPETITION_COVER_ASSETS[preset].label}
+                alt={t(COMPETITION_COVER_ASSETS[preset].labelKey)}
                 data-outline="none"
                 src={COMPETITION_COVER_ASSETS[preset].src}
                 {...applyStyles(styles.presetImage)}
@@ -182,7 +185,7 @@ export function CompetitionVisualIdentity({
             variant="outline"
           >
             <ImageIcon aria-hidden />
-            {showAll ? "Ver menos" : "Ver todas las ilustraciones"}
+            {t(showAll ? "competitions.form.cover.showLess" : "competitions.form.cover.showAll")}
           </Button>
           <Button
             disabled={disabled}
@@ -192,15 +195,15 @@ export function CompetitionVisualIdentity({
             variant="outline"
           >
             <UploadSimpleIcon aria-hidden />
-            Subir imagen
+            {t("competitions.form.cover.upload")}
           </Button>
           <p {...applyStyles(typography.caption, styles.caption)}>
-            Si no eliges una imagen, se usará la copa.
+            {t("competitions.form.cover.defaultNote")}
           </p>
         </div>
         <input
           accept="image/png,image/jpeg,image/webp"
-          aria-label="Subir imagen de portada"
+          aria-label={t("competitions.form.cover.uploadLabel")}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) onChange({ kind: "file", file });

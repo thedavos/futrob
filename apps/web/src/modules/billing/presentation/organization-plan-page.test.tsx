@@ -76,15 +76,15 @@ afterEach(() => {
 });
 
 describe("organization plan page", () => {
-  it("reserves the plan layout while loading, keeps status outside aria-busy, and hides the provisional table", () => {
+  it("reserves the plan layout while loading, keeps status outside aria-busy, and hides the provisional table", async () => {
     render(
       <I18nProvider initialLocale="es">
         <OrganizationPlanPageView state={{ kind: "loading" }} />
       </I18nProvider>,
     );
 
-    const status = screen.getByRole("status", { name: "Cargando el plan…" });
-    expect(status.textContent).toBe("Cargando el plan…");
+    const status = screen.getByRole("status");
+    await waitFor(() => expect(status.textContent).toBe("Cargando el plan…"));
     expect(status.closest("[aria-busy='true']")).toBeNull();
     const busyGrid = document.querySelector("[aria-busy='true']");
     expect(busyGrid).not.toBeNull();
@@ -103,14 +103,15 @@ describe("organization plan page", () => {
     expect(tableContainer?.closest("[aria-hidden='true']")).not.toBeNull();
   });
 
-  it("keeps the loading status mounted across ready transition and exposes the history table once loaded", () => {
+  it("keeps the loading status mounted across ready transition and exposes the history table once loaded", async () => {
     const { rerender } = render(
       <I18nProvider initialLocale="es">
         <OrganizationPlanPageView state={{ kind: "loading" }} />
       </I18nProvider>,
     );
 
-    const status = screen.getByRole("status", { name: "Cargando el plan…" });
+    const status = screen.getByRole("status");
+    await waitFor(() => expect(status.textContent).toBe("Cargando el plan…"));
     expect(screen.queryByRole("table")).toBeNull();
 
     rerender(

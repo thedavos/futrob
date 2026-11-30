@@ -1,6 +1,10 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { GetMyTeamsResponse } from "@futrob/api-contracts";
-import { SHELL_PERMISSIONS, getEffectiveAccess } from "@/context/permissions.ts";
+import {
+  SHELL_PERMISSIONS,
+  getEffectiveAccess,
+  normalizeAuthorizationScope,
+} from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { teamIdForCompetition } from "./team-scope.ts";
 import { WORKSPACE_SELECTION_KIND, type WorkspaceSelection } from "./workspace-selection.ts";
@@ -32,9 +36,10 @@ export function workspaceAuthorizationScope(
 
 /** Shared by the shell query and the selector prefetch so both hit the same cache entry. */
 export function workspaceAccessQueryOptions(scope: WorkspaceAuthorizationScope) {
+  const normalizedScope = normalizeAuthorizationScope(scope);
   return queryOptions({
-    queryKey: queryKeys.authorization.effectiveAccess(scope, SHELL_PERMISSIONS),
-    queryFn: () => getEffectiveAccess(scope),
+    queryKey: queryKeys.authorization.effectiveAccess(normalizedScope, SHELL_PERMISSIONS),
+    queryFn: () => getEffectiveAccess(normalizedScope),
     staleTime: 30_000,
   });
 }

@@ -15,8 +15,8 @@ import {
   Heading,
   Text,
 } from "@futrob/ui";
-import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.png";
-import accessUrl from "@/assets/illustration-permissions.png";
+import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
+import accessUrl from "@/assets/illustration-permissions.webp";
 import {
   useCompetitionDraftQuery,
   useCompetitionParticipantsQuery,
@@ -130,7 +130,7 @@ export function CompetitionFixturePageView({
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={accessUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("fixture.notFound.title")}</EmptyStateTitle>
@@ -154,7 +154,13 @@ export function CompetitionFixturePageView({
                 ) : (
                   <EmptyState>
                     <EmptyStateIcon>
-                      <img alt="" data-outline="none" src={emptyFixturesUrl} />
+                      <img
+                        alt=""
+                        data-outline="none"
+                        decoding="async"
+                        loading="lazy"
+                        src={emptyFixturesUrl}
+                      />
                     </EmptyStateIcon>
                     <EmptyStateCopy>
                       <EmptyStateTitle>{t("fixture.empty.title")}</EmptyStateTitle>

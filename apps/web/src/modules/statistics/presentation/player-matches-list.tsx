@@ -24,7 +24,7 @@ import {
   applyStyles,
 } from "@futrob/ui";
 import { listTypography, styles } from "./player-matches-list.styles.ts";
-import emptyMatchesUrl from "@/assets/illustration-empty-matches.png";
+import emptyMatchesUrl from "@/assets/illustration-empty-matches.webp";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   dayHeading,
@@ -277,7 +277,9 @@ export function MatchesEmpty({
   return (
     <EmptyState fill={fill}>
       <EmptyStateIcon>
-        {illustration ?? <img alt="" data-outline="none" src={emptyMatchesUrl} />}
+        {illustration ?? (
+          <img alt="" data-outline="none" decoding="async" loading="lazy" src={emptyMatchesUrl} />
+        )}
       </EmptyStateIcon>
       <EmptyStateCopy>
         <EmptyStateTitle>{title}</EmptyStateTitle>

@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EmailPreferencesDto, UnsubscribeEmailResponse } from "@futrob/api-contracts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import { emailBrowserClient } from "./email-browser-client.ts";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 
 export function useEmailPreferencesQuery() {
   return useQuery({
     queryKey: queryKeys.notifications.emailPreferences(),
-    queryFn: () => emailBrowserClient.getPreferences(),
+    queryFn: ({ signal }) => browserSdkClient().email.getPreferences({ signal }),
   });
 }
 
@@ -20,7 +20,7 @@ export function useSaveEmailPreferencesMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: EMAIL_PREFERENCES_WRITE_KEY,
-    mutationFn: (input: EmailPreferencesDto) => emailBrowserClient.savePreferences(input),
+    mutationFn: (input: EmailPreferencesDto) => browserSdkClient().email.savePreferences(input),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.notifications.emailPreferences(), data);
     },
@@ -29,7 +29,7 @@ export function useSaveEmailPreferencesMutation() {
 
 export function useUnsubscribeEmailMutation(
   unsubscribe: (token: string) => Promise<UnsubscribeEmailResponse> = (token) =>
-    emailBrowserClient.unsubscribe(token),
+    browserSdkClient().email.unsubscribe(token),
 ) {
   const queryClient = useQueryClient();
   return useMutation({

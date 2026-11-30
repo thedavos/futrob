@@ -29,7 +29,7 @@ import {
   typography,
   vis,
 } from "@futrob/ui";
-import emptyStatsUrl from "@/assets/illustration-my-stats.png";
+import emptyStatsUrl from "@/assets/illustration-my-stats.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   PORTAL_RANKING_KINDS,

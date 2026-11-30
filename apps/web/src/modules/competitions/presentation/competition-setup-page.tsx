@@ -18,6 +18,8 @@ import type {
   UpdateCompetitionDraftRequest,
 } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import { useCompetitionTeamClubNamesQuery } from "@/modules/teams/presentation/competition-team-queries.ts";
 import {
@@ -60,13 +62,7 @@ const stepper = applyStyles(styles.stepper);
 const setupTitle = applyStyles(styles.title);
 
 export type CompetitionSetupStep = "information" | "format" | "rules" | "participants" | "review";
-const steps = [
-  { id: "information", label: "Información" },
-  { id: "format", label: "Formato" },
-  { id: "rules", label: "Reglas" },
-  { id: "participants", label: "Participantes" },
-  { id: "review", label: "Revisión" },
-] as const;
+const steps = ["information", "format", "rules", "participants", "review"] as const;
 /**
  * How "Continuar" leaves each step. Every save sends the whole form, so a failed background save
  * is repaired by the next one; rules wait for the server because it rejects rules the form allows.
@@ -96,6 +92,7 @@ export function CompetitionSetupPage({
   currentStep: CompetitionSetupStep;
   onStepChange: (step: CompetitionSetupStep) => void;
 }>) {
+  const { t } = useI18n();
   const draftQuery = useCompetitionDraftQuery(organizationId, competitionId);
   const participantsQuery = useCompetitionParticipantsQuery(organizationId, competitionId);
   const teamsQuery = useOrganizationTeamsQuery(organizationId);
@@ -167,16 +164,16 @@ export function CompetitionSetupPage({
     move(1);
   }
   function move(delta: -1 | 1) {
-    const index = steps.findIndex((step) => step.id === currentStep);
+    const index = steps.indexOf(currentStep);
     const next = steps[index + delta];
-    if (next) onStepChange(next.id);
+    if (next) onStepChange(next);
   }
 
   if (draftQuery.isError) {
     return (
       <>
         <CompetitionSetupLoadingStatus active={false} />
-        <PageAlert> No se pudo cargar el borrador de la competición. </PageAlert>
+        <PageAlert>{t("competitions.setup.loadFailed")}</PageAlert>
       </>
     );
   }
@@ -196,38 +193,31 @@ export function CompetitionSetupPage({
         <PageHeader>
           <div {...applyStyles(styles.titleRow)}>
             <PageHeaderTitle className={setupTitle.className} style={setupTitle.style} truncate>
-              Configurar competición
+              {t("competitions.setup.title")}
             </PageHeaderTitle>
             <Badge variant={registrationOpen ? "info" : "neutral"}>
-              {setupStatusLabel(status)}
+              {t(setupStatusKey(status))}
             </Badge>
           </div>
-          <PageHeaderDescription>
-            Define los datos de tu competición. Puedes guardar y continuar después.
-          </PageHeaderDescription>
+          <PageHeaderDescription>{t("competitions.setup.description")}</PageHeaderDescription>
         </PageHeader>
         <Stepper
-          aria-label="Configuración de competición"
+          aria-label={t("competitions.setup.stepperLabel")}
           className={stepper.className}
           currentStepId={currentStep}
-          steps={steps}
+          steps={steps.map((id) => ({ id, label: t(`competitions.setup.step.${id}`) }))}
           style={stepper.style}
         />
         <div {...applyStyles(styles.body)}>
           {registrationOpen ? (
             <Alert>
-              <AlertDescription>
-                Las inscripciones están abiertas. El formato y las reglas quedan bloqueados hasta
-                que las cierres; puedes seguir gestionando participantes.
-              </AlertDescription>
+              <AlertDescription>{t("competitions.setup.registrationOpenNotice")}</AlertDescription>
             </Alert>
           ) : null}
           {error instanceof CompetitionsClientError && error.status === 402 ? (
             <PlanUpsellAlert code={error.code} organizationId={organizationId} />
           ) : error ? (
-            <PageAlert>
-              No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.
-            </PageAlert>
+            <PageAlert>{t("competitions.setup.saveFailed")}</PageAlert>
           ) : null}
           {currentStep === "information" ? (
             <InformationStep
@@ -262,12 +252,7 @@ export function CompetitionSetupPage({
               form={form}
               onFormatChange={(next) => {
                 if (next === form.format) return;
-                if (
-                  !globalThis.confirm(
-                    "Cambiar el formato reemplazará las reglas incompatibles. ¿Continuar?",
-                  )
-                )
-                  return;
+                if (!globalThis.confirm(t("competitions.setup.confirmFormatChange"))) return;
                 setForm({ ...form, format: next, rules: rulesForFormat(next) });
               }}
               onRulesChange={(rules) => setForm({ ...form, rules })}
@@ -317,7 +302,11 @@ export function CompetitionSetupPage({
             currentStep === "review" && !participantsLocked && canPublish
               ? {
                   disabled: approvedParticipantCount < draft.competition.teams.min,
-                  label: publish.isPending ? "Publicando…" : "Publicar competición",
+                  label: t(
+                    publish.isPending
+                      ? "competitions.setup.publishing"
+                      : "competitions.setup.publish",
+                  ),
                   onPublish: () => void publish.mutateAsync(),
                 }
               : undefined
@@ -327,14 +316,14 @@ export function CompetitionSetupPage({
             !participantsLocked &&
             canPublish
               ? {
-                  label: registrationLabel(registrationOpen, registration.isPending),
+                  label: t(registrationKey(registrationOpen, registration.isPending)),
                   onRegistration: () =>
                     void registration.mutateAsync(registrationOpen ? "close" : "open"),
                 }
               : undefined
           }
           saving={update.isPending ? (confirmingContinue ? "continue" : "draft") : null}
-          step={steps.findIndex((step) => step.id === currentStep) + 1}
+          step={steps.indexOf(currentStep) + 1}
           total={steps.length}
         />
       </main>
@@ -342,15 +331,22 @@ export function CompetitionSetupPage({
   );
 }
 
-function setupStatusLabel(status: CompetitionDraftDto["competition"]["status"] | undefined) {
-  if (status === "draft" || status === undefined) return "Borrador";
-  if (status === "registration") return "Inscripciones abiertas";
-  return "Publicada";
+function setupStatusKey(
+  status: CompetitionDraftDto["competition"]["status"] | undefined,
+): ParameterlessMessageKey {
+  if (status === "draft" || status === undefined) return "competitionRules.status.draft";
+  if (status === "registration") return "competitionRules.status.registration";
+  return "competitionRules.status.published";
 }
 
-function registrationLabel(open: boolean, pending: boolean): string {
-  if (open) return pending ? "Cerrando…" : "Cerrar inscripciones";
-  return pending ? "Abriendo…" : "Abrir inscripciones";
+function registrationKey(open: boolean, pending: boolean): ParameterlessMessageKey {
+  if (open)
+    return pending
+      ? "competitions.setup.registration.closing"
+      : "competitions.setup.registration.close";
+  return pending
+    ? "competitions.setup.registration.opening"
+    : "competitions.setup.registration.open";
 }
 
 function toUpdateInput(draft: CompetitionDraftDto): UpdateCompetitionDraftRequest {

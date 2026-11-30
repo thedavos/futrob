@@ -11,10 +11,10 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.png";
+import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
-import { useCan } from "@/shared/presentation/permissions/index.ts";
+import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import { invalidateEffectiveAccessQueries } from "@/shared/presentation/query/invalidate-effective-access.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import {
@@ -47,15 +47,19 @@ export type OrganizationPlanState =
       readonly refreshRetry?: () => void;
     };
 
+const PLAN_CAPABILITIES = {
+  read: BILLING_PERMISSION.read,
+  request: BILLING_PERMISSION.plansRequest,
+} as const;
+
 export function OrganizationPlanRoute({ organizationId }: { readonly organizationId: string }) {
   const queryClient = useQueryClient();
-  const access = useCan({ organizationId }, BILLING_PERMISSION.read);
-  const query = useOrganizationPlanQuery(organizationId, access.allowed);
-  const canRequest = useCan({ organizationId }, BILLING_PERMISSION.plansRequest);
+  const caps = useCapabilities({ organizationId }, PLAN_CAPABILITIES);
+  const query = useOrganizationPlanQuery(organizationId, caps.read);
   const requestPlan = useRequestPlanMutation(organizationId);
   const cancelRequest = useCancelPlanRequestMutation(organizationId);
   const request: PlanRequestControls = {
-    canRequest: canRequest.allowed,
+    canRequest: caps.request,
     busy: requestPlan.isPending || cancelRequest.isPending,
     failure: requestPlan.isError ? "request" : cancelRequest.isError ? "cancel" : null,
     onRequest: (planKey) => {
@@ -70,15 +74,15 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
 
   const state: OrganizationPlanState = (() => {
     // Access is decided first, so a revoked role never sees a cached plan.
-    if (access.loading) return { kind: "loading" };
-    if (access.unavailable) {
+    if (caps.loading) return { kind: "loading" };
+    if (caps.unavailable) {
       return {
         kind: "error",
         cause: "access",
         retry: () => void invalidateEffectiveAccessQueries(queryClient),
       };
     }
-    if (!access.allowed) return { kind: "forbidden" };
+    if (!caps.read) return { kind: "forbidden" };
     const read = query.data;
     if (read?.outcome === "refused") {
       return read.status === 401
@@ -121,7 +125,7 @@ export function OrganizationPlanPageView({ state }: { readonly state: Organizati
             return (
               <EmptyState>
                 <EmptyStateIcon>
-                  <img alt="" data-outline="none" src={accessUrl} />
+                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
                 </EmptyStateIcon>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("billing.forbidden.title")}</EmptyStateTitle>

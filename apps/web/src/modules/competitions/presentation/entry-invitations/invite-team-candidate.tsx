@@ -6,6 +6,8 @@ import type { EntryInviteeCandidateDto, GamePlatformDto } from "@futrob/api-cont
 import { applyStyles, Badge, Skeleton, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { CheckCircleIcon } from "@phosphor-icons/react";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 
 export type InviteeSearchState =
@@ -116,31 +118,41 @@ export function InviteeSearchResults({
   readonly platformLabel: (platform: GamePlatformDto) => string;
   readonly onSelect: (candidate: EntryInviteeCandidateDto) => void;
 }) {
+  const { t } = useI18n();
   switch (state.kind) {
     case "idle":
       return <div id={id} {...applyStyles(styles.idle)} />;
     case "loading":
       return (
-        <div aria-busy="true" aria-label="Buscando jugadores" id={id} role="status">
+        <div
+          aria-busy="true"
+          aria-label={t("competitions.entryInvitation.candidate.searching")}
+          id={id}
+          role="status"
+        >
           <Skeleton {...applyStyles(styles.candidate)} />
         </div>
       );
     case "error":
       return (
         <p id={id} role="alert" {...applyStyles(typography.caption, styles.muted)}>
-          No pudimos buscar jugadores. Inténtalo de nuevo.
+          {t("competitions.entryInvitation.candidate.searchFailed")}
         </p>
       );
     case "ready":
       if (state.players.length === 0) {
         return (
           <p id={id} role="status" {...applyStyles(typography.caption, styles.muted)}>
-            Ningún jugador coincide con ese gamertag.
+            {t("competitions.entryInvitation.candidate.noMatch")}
           </p>
         );
       }
       return (
-        <ul aria-label="Jugadores encontrados" id={id} {...applyStyles(styles.results)}>
+        <ul
+          aria-label={t("competitions.entryInvitation.candidate.results")}
+          id={id}
+          {...applyStyles(styles.results)}
+        >
           {state.players.map((candidate) => (
             <li key={candidate.actorId}>
               <InviteeCandidateCard
@@ -159,9 +171,9 @@ export function InviteeSearchResults({
   }
 }
 
-function unavailableReason(candidate: EntryInviteeCandidateDto): string | null {
-  if (candidate.inCompetition) return "Ya participa";
-  if (candidate.invitationPending) return "Invitación pendiente";
+function unavailableReason(t: Translator, candidate: EntryInviteeCandidateDto): string | null {
+  if (candidate.inCompetition) return t("competitions.entryInvitation.candidate.inCompetition");
+  if (candidate.invitationPending) return t("competitions.entryInvitation.candidate.pending");
   return null;
 }
 
@@ -179,8 +191,9 @@ export function InviteeCandidateCard({
   /** Control shown at the end of a selected (non-interactive) card, e.g. to change the pick. */
   readonly action?: ReactNode;
 }) {
+  const { t } = useI18n();
   const title = candidate.club?.name ?? candidate.gamertag;
-  const unavailable = unavailableReason(candidate);
+  const unavailable = unavailableReason(t, candidate);
   const content = (
     <>
       <ClubCrestAvatar
@@ -194,7 +207,9 @@ export function InviteeCandidateCard({
       <span {...applyStyles(styles.identity)}>
         <span {...applyStyles(styles.name)}>{title}</span>
         <span {...applyStyles(typography.caption, styles.meta)}>
-          {candidate.club ? `Capitán: ${candidate.gamertag}` : "Sin club declarado"}
+          {candidate.club
+            ? t("competitions.entryInvitation.candidate.captain", { gamertag: candidate.gamertag })
+            : t("competitions.entryInvitation.candidate.noClub")}
         </span>
         <span {...applyStyles(typography.caption, styles.meta)}>
           {platformLabel(candidate.platform)} · {candidate.gameEdition}

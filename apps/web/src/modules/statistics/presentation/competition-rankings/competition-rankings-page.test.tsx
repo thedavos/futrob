@@ -120,7 +120,7 @@ describe("Competition player rankings", () => {
       expect(fetch.mock.calls.some(([input]) => String(input).includes("/rankings"))).toBe(true),
     );
     const status = screen.getByRole("status");
-    expect(status.textContent).toBe("Cargando rankings…");
+    await waitFor(() => expect(status.textContent).toBe("Cargando rankings…"));
     expect(status.closest("[aria-busy='true']")).toBeNull();
     expect(
       screen.getByText("Más goles en partidos oficiales aprobados.").closest("[aria-busy='true']"),
@@ -401,7 +401,8 @@ describe("Competition player rankings", () => {
     const accessCalls = fetch.mock.calls.filter(([input]) =>
       String(input).includes("effective-access"),
     );
-    expect(accessCalls.some(([input]) => String(input).includes("teams.roster.read"))).toBe(false);
+    expect(accessCalls).toHaveLength(1);
+    expect(accessCalls.some(([input]) => String(input).includes("teamId="))).toBe(false);
   });
 
   it("hides only the names of a Team whose roster is refused", async () => {

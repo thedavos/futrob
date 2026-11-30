@@ -6,9 +6,10 @@ import { InfoIcon } from "@phosphor-icons/react";
 import { applyStyles, Separator, Stat, StatLabel, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { MetricStatValue } from "@/shared/presentation/stats/metric-stat-value.tsx";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { StepHeading } from "./competition-setup-fields.tsx";
 import { estimateFixtureCounts, parseExpectedTeams } from "./competition-format-estimate.ts";
-import { estimateParticipantsNotice, type Legs } from "./competition-format-copy.ts";
+import type { Legs } from "./competition-format-copy.ts";
 
 const styles = stylex.create({
   stack: {
@@ -69,6 +70,7 @@ export function FormatPlayEstimate({
   readonly expectedTeams: string;
   readonly matchesLabel: string;
 }) {
+  const { t } = useI18n();
   const teams = parseExpectedTeams(expectedTeams);
   const estimate = teams === null ? null : estimateFixtureCounts(format, teams, legs);
 
@@ -77,31 +79,38 @@ export function FormatPlayEstimate({
       <StepHeading
         copy={
           teams === null
-            ? "Indica los equipos previstos para estimar."
-            : `Estimación con ${teams} equipos.`
+            ? t("competitions.setup.estimate.needTeams")
+            : t("competitions.setup.estimate.withTeams", { count: teams })
         }
-        title="Así se jugará"
+        title={t("competitions.setup.estimate.title")}
       />
       <dl {...applyStyles(styles.facts)}>
-        <Fact label="Formato" value={formatLabel} />
+        <Fact label={t("competitions.setup.estimate.format")} value={formatLabel} />
         <Fact
-          label="Vueltas"
+          label={t("competitions.setup.format.legs")}
           value={format === "knockout" || format === "swiss" ? "—" : legsLabel}
         />
-        <Fact label="Equipos" value={teams === null ? "—" : String(teams)} />
-        <Fact label="Partidos por enfrentamiento" value={matchesLabel} />
+        <Fact
+          label={t("competitions.setup.estimate.teams")}
+          value={teams === null ? "—" : String(teams)}
+        />
+        <Fact label={t("competitions.setup.format.matchesPerEncounter")} value={matchesLabel} />
       </dl>
       <Separator />
       <div {...applyStyles(styles.counts)}>
         <CountStat
-          label={format === "swiss" ? "Rondas" : "Jornada"}
+          label={t(
+            format === "swiss"
+              ? "competitions.setup.estimate.rounds"
+              : "competitions.setup.estimate.matchdays",
+          )}
           value={estimate === null ? null : String(estimate.rounds)}
         />
         <div {...applyStyles(styles.divider)}>
           <Separator orientation="vertical" />
         </div>
         <CountStat
-          label="Enfrentamientos"
+          label={t("competitions.setup.estimate.encounters")}
           value={estimate === null ? null : String(estimate.encounters)}
         />
       </div>
@@ -111,7 +120,7 @@ export function FormatPlayEstimate({
           size={20}
           style={{ color: "var(--muted-foreground)", flexShrink: 0 }}
         />
-        {estimateParticipantsNotice}
+        {t("competitions.setup.estimate.notice")}
       </p>
     </div>
   );

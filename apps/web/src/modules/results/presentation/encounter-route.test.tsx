@@ -115,14 +115,18 @@ describe("Encounter page", () => {
     const aggregate = screen.getByRole("group", { name: "Global" });
     expect(within(aggregate).getByText("1–2")).toBeTruthy();
     expect(within(aggregate).getByText("Gana Maderas FC")).toBeTruthy();
-    expect(sent).toEqual([
-      { method: "GET", path: VIEW_PATH },
-      { method: "GET", path: CANDIDATES_PATH },
-      { method: "GET", path: accessPath("team-home") },
-      { method: "GET", path: accessPath("team-away") },
-      { method: "GET", path: APPROVER_ACCESS_PATH },
-      { method: "GET", path: SCHEDULE_CHANGES_PATH },
-    ]);
+    // Reads only, one of each; their order depends on query scheduling, not on the page.
+    expect(sent).toHaveLength(6);
+    expect(sent).toEqual(
+      expect.arrayContaining([
+        { method: "GET", path: VIEW_PATH },
+        { method: "GET", path: CANDIDATES_PATH },
+        { method: "GET", path: accessPath("team-home") },
+        { method: "GET", path: accessPath("team-away") },
+        { method: "GET", path: APPROVER_ACCESS_PATH },
+        { method: "GET", path: SCHEDULE_CHANGES_PATH },
+      ]),
+    );
   });
 
   it("names the Team without an EA club; a connected neighbor lists m-1 with time, score and duration", async () => {

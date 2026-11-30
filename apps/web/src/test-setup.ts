@@ -1,4 +1,7 @@
 import "@testing-library/jest-dom/vitest";
+import { loadCatalog } from "./shared/presentation/i18n/catalogs.ts";
+
+await Promise.all([loadCatalog("es"), loadCatalog("en")]);
 
 const testTimeZones = [
   "UTC",

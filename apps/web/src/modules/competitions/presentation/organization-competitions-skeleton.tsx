@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef } from "react";
-import { applyStyles, Skeleton, useExternalSync, vis } from "@futrob/ui";
+import { applyStyles, Skeleton } from "@futrob/ui";
+import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./organization-competitions-page.styles.ts";
 
@@ -15,27 +15,7 @@ const ROWS = Array.from({ length: ORGANIZATION_COMPETITIONS_SKELETON_ROWS }, (_,
  */
 export function OrganizationCompetitionsLoadingStatus({ active }: { readonly active: boolean }) {
   const { t } = useI18n();
-  const label = t("org.competitions.loading");
-  const node = useRef<HTMLSpanElement>(null);
-
-  useExternalSync(() => {
-    const el = node.current;
-    if (!el) return undefined;
-    el.textContent = active ? label : "";
-    return () => {
-      el.textContent = "";
-    };
-  }, [active, label]);
-
-  return (
-    <span
-      ref={node}
-      aria-label={active ? label : undefined}
-      aria-live="polite"
-      role="status"
-      {...applyStyles(vis.srOnly)}
-    />
-  );
+  return <LoadingStatus message={active ? t("org.competitions.loading") : ""} />;
 }
 
 /**

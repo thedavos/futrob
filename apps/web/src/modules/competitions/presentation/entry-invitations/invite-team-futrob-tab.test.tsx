@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { EntryInviteeCandidateDto } from "@futrob/api-contracts";
 import { Dialog, DialogContent } from "@futrob/ui";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { InviteTeamFutrobTab } from "./invite-team-futrob-tab.tsx";
 
 const candidateA: EntryInviteeCandidateDto = {
@@ -42,19 +43,21 @@ describe("InviteTeamFutrobTab", () => {
     const searchB = vi.fn(async () => [candidateB]);
 
     const view = render(
-      <QueryClientProvider client={queryClient}>
-        <Dialog open>
-          <DialogContent>
-            <InviteTeamFutrobTab
-              competitionId="cmp-1"
-              onInvite={vi.fn(async () => {})}
-              organizationId="org-1"
-              platformLabel={() => "PlayStation"}
-              searchPlayers={searchA}
-            />
-          </DialogContent>
-        </Dialog>
-      </QueryClientProvider>,
+      <I18nProvider initialLocale="es">
+        <QueryClientProvider client={queryClient}>
+          <Dialog open>
+            <DialogContent>
+              <InviteTeamFutrobTab
+                competitionId="cmp-1"
+                onInvite={vi.fn(async () => {})}
+                organizationId="org-1"
+                platformLabel={() => "PlayStation"}
+                searchPlayers={searchA}
+              />
+            </DialogContent>
+          </Dialog>
+        </QueryClientProvider>
+      </I18nProvider>,
     );
 
     await user.type(screen.getByRole("searchbox", { name: "Buscar capitán" }), "con");
@@ -62,19 +65,21 @@ describe("InviteTeamFutrobTab", () => {
     expect(searchA).toHaveBeenCalledTimes(1);
 
     view.rerender(
-      <QueryClientProvider client={queryClient}>
-        <Dialog open>
-          <DialogContent>
-            <InviteTeamFutrobTab
-              competitionId="cmp-2"
-              onInvite={vi.fn(async () => {})}
-              organizationId="org-1"
-              platformLabel={() => "PlayStation"}
-              searchPlayers={searchB}
-            />
-          </DialogContent>
-        </Dialog>
-      </QueryClientProvider>,
+      <I18nProvider initialLocale="es">
+        <QueryClientProvider client={queryClient}>
+          <Dialog open>
+            <DialogContent>
+              <InviteTeamFutrobTab
+                competitionId="cmp-2"
+                onInvite={vi.fn(async () => {})}
+                organizationId="org-1"
+                platformLabel={() => "PlayStation"}
+                searchPlayers={searchB}
+              />
+            </DialogContent>
+          </Dialog>
+        </QueryClientProvider>
+      </I18nProvider>,
     );
 
     expect(await screen.findByText("Halcones FC")).toBeTruthy();

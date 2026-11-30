@@ -1,23 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  PortalSectionRead,
-  sectionRead,
+  PortalSectionError,
+  sectionData,
 } from "@/modules/public-portal/presentation/public-portal-route.tsx";
 import { PortalStandingsLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import { PortalStandingsView } from "@/modules/public-portal/presentation/public-portal-standings.tsx";
 import { getPublicPortalStandings } from "@/modules/public-portal/server/public-portal.functions.ts";
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/standings")({
-  loader: async ({ params }) => sectionRead(await getPublicPortalStandings({ data: params })),
+  staleTime: 30_000,
+  loader: async ({ params }) => sectionData(await getPublicPortalStandings({ data: params })),
   pendingComponent: PortalStandingsLoading,
+  errorComponent: PortalSectionError,
   component: PortalStandingsRoute,
 });
 
 function PortalStandingsRoute() {
-  const read = Route.useLoaderData();
-  return (
-    <PortalSectionRead read={read}>
-      {({ standings }) => <PortalStandingsView standings={standings} />}
-    </PortalSectionRead>
-  );
+  const { standings } = Route.useLoaderData();
+  return <PortalStandingsView standings={standings} />;
 }

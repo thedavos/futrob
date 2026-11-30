@@ -11,7 +11,7 @@ import type {
   OnboardingStepDto,
   SearchClubsQueryInput,
 } from "@futrob/api-contracts";
-import { IdentityOnboardingClientError } from "@/modules/identity/presentation/identity-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
 import {
   useSaveOnboardingProgressMutation,
   useSeededOnboardingStatus,
@@ -43,8 +43,6 @@ import {
   listOrganizationTeams,
 } from "@/modules/competitions/presentation/competitions-browser-client.ts";
 import { workspaceAccessQueryOptions } from "@/shared/presentation/shell/workspace-access.ts";
-import { getEffectiveAccess } from "@/context/permissions.ts";
-import { COMPETITION_PERMISSION } from "@futrob/competitions";
 
 interface OnboardingFlowValue {
   readonly saving: boolean;
@@ -199,7 +197,7 @@ export function OnboardingFlowProvider({
           const result = await gateway.checkOrganizationName({ name });
           return result.available;
         } catch (caught) {
-          const clientError = caught instanceof IdentityOnboardingClientError ? caught : null;
+          const clientError = caught instanceof FutrobApiError ? caught : null;
           setError({
             messageKey: "errors.onboarding.organizationCheck",
             ...buildSupportFields({
@@ -239,7 +237,7 @@ export function OnboardingFlowProvider({
           result = await finishOnboardingPath[path](gateway, draft);
         } catch (caught) {
           finishingRef.current = false;
-          const clientError = caught instanceof IdentityOnboardingClientError ? caught : null;
+          const clientError = caught instanceof FutrobApiError ? caught : null;
           const nextError = finalizationError(path, clientError);
           retry.start(nextError.retryAfterSeconds);
           setError(nextError);
@@ -337,7 +335,6 @@ export function OnboardingFlowProvider({
 
 async function prepareOrganizationDashboard(queryClient: QueryClient, organizationId: string) {
   const scope = { organizationId };
-  const permissions = [COMPETITION_PERMISSION.update];
   const ready = Promise.all([
     queryClient.prefetchQuery({
       queryKey: queryKeys.competitions.byOrganization(organizationId),
@@ -348,10 +345,6 @@ async function prepareOrganizationDashboard(queryClient: QueryClient, organizati
       queryFn: () => listOrganizationTeams(organizationId),
     }),
     queryClient.prefetchQuery(workspaceAccessQueryOptions(scope)),
-    queryClient.prefetchQuery({
-      queryKey: queryKeys.authorization.effectiveAccess(scope, permissions),
-      queryFn: () => getEffectiveAccess(scope, permissions),
-    }),
   ]);
   // Keep the review stable through ordinary reads, but let the dashboard handle
   // slow/offline queries after three seconds. Prefetch failures never reject completion.

@@ -3,8 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./openapi": "./src/v1/openapi/index.ts",
     "./openapi.json": "./openapi/openapi.json",
     "./openapi.yaml": "./openapi/openapi.yaml"
   },

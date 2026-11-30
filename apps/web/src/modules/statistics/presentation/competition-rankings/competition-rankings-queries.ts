@@ -3,16 +3,11 @@ import type {
   CompetitionTeamManagementDetailResponse,
   GetCompetitionRankingsResponse,
 } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
-import {
-  TeamsClientError,
-  teamsBrowserClient,
-} from "@/modules/teams/presentation/teams-browser-client.ts";
-import {
-  CompetitionRankingsClientError,
-  competitionRankingsBrowserClient,
-} from "./competition-rankings-browser-client.ts";
+import { teamsBrowserClient } from "@/modules/teams/presentation/teams-browser-client.ts";
 import {
   rankingNamesFromTeams,
   rankingNamesRestriction,
@@ -39,8 +34,8 @@ export async function readCompetitionRankings(
   competitionId: string,
 ): Promise<RankingsRead> {
   const readResult = await readKeepingRefusal(
-    () => competitionRankingsBrowserClient.getCompetitionRankings(organizationId, competitionId),
-    (error) => (error instanceof CompetitionRankingsClientError ? error.status : undefined),
+    () => browserSdkClient().statistics.getCompetitionRankings({ organizationId, competitionId }),
+    (error) => (error instanceof FutrobApiError ? error.status : undefined),
   );
   if (readResult.outcome === "refused") {
     return { kind: "refused", reason: refusalLabel(readResult.status) };
@@ -73,7 +68,7 @@ async function readRoster(
   // A Team that left the competition or is out of the actor's scope keeps its rows unnamed.
   const readResult = await readKeepingRefusal(
     () => teamsBrowserClient.getCompetitionTeamManagement(organizationId, competitionId, teamId),
-    (error) => (error instanceof TeamsClientError ? error.status : undefined),
+    (error) => (error instanceof FutrobApiError ? error.status : undefined),
   );
   if (readResult.outcome === "refused") return { kind: "refused" };
   return { kind: "loaded", detail: readResult.value };
@@ -91,8 +86,9 @@ export function useRankingNames(
   teamIds: readonly string[],
   enabled: boolean,
 ): RankingNamesState {
+  const uniqueTeamIds = [...new Set(teamIds)];
   const results = useQueries({
-    queries: teamIds.map((teamId) => ({
+    queries: uniqueTeamIds.map((teamId) => ({
       queryKey: rankingRosterQueryKey(organizationId, competitionId, teamId),
       queryFn: () => readRoster(organizationId, competitionId, teamId),
       enabled,

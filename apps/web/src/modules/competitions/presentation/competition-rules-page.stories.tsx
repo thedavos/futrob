@@ -9,7 +9,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -234,7 +234,7 @@ export const Loading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const status = canvas.getByRole("status");
-    await expect(status).toHaveTextContent("Cargando el reglamento…");
+    await waitFor(() => expect(status).toHaveTextContent("Cargando el reglamento…"));
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     await expect(canvasElement.querySelector("[aria-busy='true']")).toBeTruthy();
     await expect(canvas.getByRole("heading", { name: "Formato" })).toBeVisible();
@@ -260,7 +260,7 @@ export const LoadingNarrow: Story = {
     const canvas = within(canvasElement);
     await expect(window.innerWidth).toBe(360);
     const status = canvas.getByRole("status");
-    await expect(status).toHaveTextContent("Cargando el reglamento…");
+    await waitFor(() => expect(status).toHaveTextContent("Cargando el reglamento…"));
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     const formatHeading = canvas.getByRole("heading", { name: "Formato" });
     const platformHeading = canvas.getByRole("heading", { name: "Reglas de la plataforma" });
@@ -286,7 +286,7 @@ export const LoadingTransitionNarrow: Story = {
     const canvas = within(canvasElement);
     await expect(window.innerWidth).toBe(360);
     const status = canvas.getByRole("status");
-    await expect(status).toHaveTextContent("Cargando el reglamento…");
+    await waitFor(() => expect(status).toHaveTextContent("Cargando el reglamento…"));
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     await expect(canvasElement.querySelector("[aria-busy='true']")).toBeTruthy();
 

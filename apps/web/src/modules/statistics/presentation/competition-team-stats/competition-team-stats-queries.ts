@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import type { GetCompetitionTeamStatisticsResponse } from "@futrob/api-contracts";
-import { listEveryCompetitionManagementPage } from "@/modules/teams/presentation/competition-team-queries.ts";
-import { TeamsClientError } from "@/modules/teams/presentation/teams-browser-client.ts";
+import { competitionManagementAllQueryOptions } from "@/modules/teams/presentation/competition-team-queries.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
-import { StatisticsClientError, statisticsBrowserClient } from "../statistics-browser-client.ts";
+import { FutrobApiError } from "@futrob/sdk";
+import { statisticsBrowserClient } from "../statistics-browser-client.ts";
 import type { TeamNames } from "./competition-team-stats-state.ts";
 
 export type TeamStatisticsRefusal = "forbidden" | "not_found";
@@ -32,7 +32,7 @@ export function useCompetitionTeamStatisticsQuery(
     queryFn: async (): Promise<TeamStatisticsResult> => {
       const readResult = await readKeepingRefusal(
         () => statisticsBrowserClient.getCompetitionTeamStatistics(organizationId, competitionId),
-        (error) => (error instanceof StatisticsClientError ? error.status : undefined),
+        (error) => (error instanceof FutrobApiError ? error.status : undefined),
       );
       if (readResult.outcome === "refused") {
         return { kind: "refused", refusal: refusalLabel(readResult.status) };
@@ -55,21 +55,14 @@ export function useCompetitionTeamNamesQuery(
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: queryKeys.teams.competitionManagementTeamNames(organizationId, competitionId),
-    queryFn: async (): Promise<TeamNamesResult> => {
-      const readResult = await readKeepingRefusal(
-        async () => {
-          const names: Record<string, string> = {};
-          const items = await listEveryCompetitionManagementPage(organizationId, competitionId, 50);
-          for (const item of items) names[item.team.id] = item.team.name;
-          return names;
-        },
-        (error) => (error instanceof TeamsClientError ? error.status : undefined),
-      );
-      if (readResult.outcome === "refused") return { kind: "denied" };
-      return { kind: "ok", names: readResult.value };
-    },
-    enabled,
+    ...competitionManagementAllQueryOptions(organizationId, competitionId),
+    enabled: enabled && organizationId.length > 0 && competitionId.length > 0,
     retry: false,
+    select: (read): TeamNamesResult => {
+      if (read.outcome === "refused") return { kind: "denied" };
+      const names: Record<string, string> = {};
+      for (const item of read.value) names[item.team.id] = item.team.name;
+      return { kind: "ok", names };
+    },
   });
 }

@@ -20,6 +20,7 @@ import {
 import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { UploadSimpleIcon } from "@phosphor-icons/react";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   COMPETITION_COVER_ASSETS,
   COMPETITION_COVER_PICKER_ORDER,
@@ -133,6 +134,7 @@ export function CompetitionProfileFields({
   readonly coverDisabled?: boolean;
   readonly idPrefix?: string;
 }) {
+  const { t } = useI18n();
   const errorId = useId();
   function change(patch: Partial<CompetitionProfileFieldsValue>) {
     onChange(patch);
@@ -141,7 +143,7 @@ export function CompetitionProfileFields({
   const errorFor = (field: CompetitionProfileFieldError["field"]) =>
     fieldError?.field === field ? (
       <FieldError id={errorId} match>
-        {fieldError.message}
+        {t(fieldError.messageKey)}
       </FieldError>
     ) : null;
   const invalidProps = (field: CompetitionProfileFieldError["field"]) => ({
@@ -202,10 +204,11 @@ export function CompetitionTeamCapacityFields({
   invalidProps,
   errorFor,
 }: ProfileFieldHelpers) {
+  const { t } = useI18n();
   return (
     <div {...applyStyles(styles.pair)}>
       <Field invalid={fieldError?.field === "min-teams"}>
-        <FieldLabel htmlFor={`${idPrefix}-min-teams`}>Mínimo de equipos</FieldLabel>
+        <FieldLabel htmlFor={`${idPrefix}-min-teams`}>{t("competitions.form.minTeams")}</FieldLabel>
         <Input
           {...invalidProps("min-teams")}
           disabled={disabled}
@@ -217,11 +220,11 @@ export function CompetitionTeamCapacityFields({
           type="number"
           value={value.minTeams}
         />
-        <FieldDescription>Hacen falta para publicar.</FieldDescription>
+        <FieldDescription>{t("competitions.form.minTeams.help")}</FieldDescription>
         {errorFor("min-teams")}
       </Field>
       <Field invalid={fieldError?.field === "max-teams"}>
-        <FieldLabel htmlFor={`${idPrefix}-max-teams`}>Máximo de equipos</FieldLabel>
+        <FieldLabel htmlFor={`${idPrefix}-max-teams`}>{t("competitions.form.maxTeams")}</FieldLabel>
         <Input
           {...invalidProps("max-teams")}
           disabled={disabled}
@@ -230,11 +233,11 @@ export function CompetitionTeamCapacityFields({
           max={256}
           min={2}
           onChange={(event) => onChange({ maxTeams: event.target.value })}
-          placeholder="Sin límite"
+          placeholder={t("competitions.form.maxTeams.placeholder")}
           type="number"
           value={value.maxTeams}
         />
-        <FieldDescription>Opcional. Al completarse, no se aprueban más equipos.</FieldDescription>
+        <FieldDescription>{t("competitions.form.maxTeams.help")}</FieldDescription>
         {errorFor("max-teams")}
       </Field>
     </div>
@@ -250,10 +253,11 @@ export function CompetitionScheduleFields({
   invalidProps,
   errorFor,
 }: ProfileFieldHelpers) {
+  const { t } = useI18n();
   return (
     <div {...applyStyles(styles.pair)}>
       <Field invalid={fieldError?.field === "start-date"}>
-        <FieldLabel htmlFor={`${idPrefix}-starts-on`}>Fecha de inicio</FieldLabel>
+        <FieldLabel htmlFor={`${idPrefix}-starts-on`}>{t("competitions.form.startsOn")}</FieldLabel>
         <Input
           {...invalidProps("start-date")}
           disabled={disabled}
@@ -262,11 +266,11 @@ export function CompetitionScheduleFields({
           type="date"
           value={value.startsOn}
         />
-        <FieldDescription>Opcional.</FieldDescription>
+        <FieldDescription>{t("competitions.form.optional")}</FieldDescription>
         {errorFor("start-date")}
       </Field>
       <Field invalid={fieldError?.field === "end-date"}>
-        <FieldLabel htmlFor={`${idPrefix}-ends-on`}>Fecha de fin</FieldLabel>
+        <FieldLabel htmlFor={`${idPrefix}-ends-on`}>{t("competitions.form.endsOn")}</FieldLabel>
         <Input
           {...invalidProps("end-date")}
           disabled={disabled}
@@ -276,7 +280,7 @@ export function CompetitionScheduleFields({
           type="date"
           value={value.endsOn}
         />
-        <FieldDescription>Opcional.</FieldDescription>
+        <FieldDescription>{t("competitions.form.optional")}</FieldDescription>
         {errorFor("end-date")}
       </Field>
     </div>
@@ -296,6 +300,7 @@ export function CompetitionCoverPicker({
   readonly error?: React.ReactNode;
   readonly idPrefix?: string;
 }) {
+  const { t } = useI18n();
   const legendId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const previewSrc = useCoverPreview(value);
@@ -305,11 +310,9 @@ export function CompetitionCoverPicker({
   return (
     <fieldset {...applyStyles(styles.fieldset)}>
       <legend id={legendId} {...applyStyles(typography.label)}>
-        Portada
+        {t("competitions.form.cover")}
       </legend>
-      <p {...applyStyles(typography.caption)}>
-        Elige una ilustración o sube tu imagen. Si no eliges nada, se usa la copa.
-      </p>
+      <p {...applyStyles(typography.caption)}>{t("competitions.form.cover.help")}</p>
       <ChoiceGroup<CompetitionCoverPresetDto | null>
         aria-labelledby={legendId}
         className={presets.className}
@@ -323,7 +326,7 @@ export function CompetitionCoverPicker({
         {COMPETITION_COVER_PICKER_ORDER.map((preset) => (
           <ChoiceGroupItem key={preset} style={PRESET_TILE} value={preset}>
             <img
-              alt={COMPETITION_COVER_ASSETS[preset].label}
+              alt={t(COMPETITION_COVER_ASSETS[preset].labelKey)}
               data-outline="none"
               {...applyStyles(styles.presetImage)}
               src={COMPETITION_COVER_ASSETS[preset].src}
@@ -336,33 +339,35 @@ export function CompetitionCoverPicker({
         {previewSrc ? (
           <>
             <img
-              alt="Vista previa de la portada"
+              alt={t("competitions.form.cover.previewAlt")}
               src={previewSrc}
               {...applyStyles(styles.preview)}
             />
             <div {...applyStyles(styles.previewCopy)}>
               <span {...applyStyles(typography.body, styles.previewName)}>
-                {value.kind === "file" ? value.file.name : "Imagen subida"}
+                {value.kind === "file" ? value.file.name : t("competitions.form.cover.uploaded")}
               </span>
-              <span {...applyStyles(typography.caption)}>PNG, JPG o WebP de hasta 2 MB.</span>
+              <span {...applyStyles(typography.caption)}>
+                {t("competitions.form.cover.fileHint")}
+              </span>
             </div>
             <Button
               disabled={disabled}
               onClick={() => onChange({ kind: "preset", preset: "cup" })}
               variant="outline"
             >
-              Quitar imagen
+              {t("competitions.form.cover.remove")}
             </Button>
           </>
         ) : (
           <Button disabled={disabled} onClick={() => fileRef.current?.click()} variant="outline">
             <UploadSimpleIcon aria-hidden />
-            Subir imagen
+            {t("competitions.form.cover.upload")}
           </Button>
         )}
         <input
           accept="image/png,image/jpeg,image/webp"
-          aria-label="Subir imagen de portada"
+          aria-label={t("competitions.form.cover.uploadLabel")}
           id={`${idPrefix}-cover-file`}
           onChange={(event) => {
             const file = event.target.files?.[0];

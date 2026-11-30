@@ -1,3 +1,5 @@
+import type { FutrobApiError } from "@futrob/sdk";
+import { futrobApiError } from "@futrob/sdk/testing";
 import type {
   ChangeOrganizationRoleRequest,
   ListAccessGrantsResponse,
@@ -17,35 +19,12 @@ import type {
   OrganizationSlugAvailabilityRequest,
   OrganizationSlugAvailabilityResponse,
   PostAuthDestinationDto,
-  RequestId,
   ResolvePostAuthDestinationResponse,
   SetOrganizationLogoRequest,
   UpdateOrganizationProfileRequest,
 } from "@futrob/api-contracts";
 
 /** Storybook-only client. Production code keeps `organizations-browser-client.ts`. */
-export class OrganizationsClientError extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly requestId?: RequestId;
-  readonly retryAfterSeconds?: number;
-
-  constructor(input: {
-    status: number;
-    code: string;
-    message: string;
-    requestId?: RequestId;
-    retryAfterSeconds?: number;
-  }) {
-    super(input.message);
-    this.name = "OrganizationsClientError";
-    this.status = input.status;
-    this.code = input.code;
-    this.requestId = input.requestId;
-    this.retryAfterSeconds = input.retryAfterSeconds;
-  }
-}
-
 export type OrganizationsInvitationStoryState =
   | "success"
   | "pending"
@@ -141,17 +120,10 @@ export function configureOrganizationsStory(next: Partial<OrganizationsStoryStat
   };
 }
 
-function invitationError(
-  code: string,
-  status = 400,
-  retryAfterSeconds?: number,
-): OrganizationsClientError {
-  return new OrganizationsClientError({
-    status,
-    code,
-    message: code,
+function invitationError(code: string, status = 400, retryAfterSeconds?: number): FutrobApiError {
+  return futrobApiError(status, code, {
     requestId: "2170e2f6-a47e-4338-83c3-27c054630810",
-    retryAfterSeconds,
+    retryAfterSeconds: retryAfterSeconds,
   });
 }
 

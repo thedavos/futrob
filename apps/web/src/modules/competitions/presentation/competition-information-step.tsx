@@ -17,9 +17,10 @@ import {
   competitionRegionSchema,
   type UpdateCompetitionDraftRequest,
 } from "@futrob/api-contracts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   competitionPlatformLabel,
-  competitionRegions,
+  competitionRegionOptions,
   competitionTimeZones,
 } from "./competition-draft-meta.ts";
 import {
@@ -52,6 +53,7 @@ export function InformationStep({
     readonly coverDisabled: boolean;
   } | null;
 }) {
+  const { t } = useI18n();
   const errorId = useId();
   function changeProfile(patch: Partial<CompetitionProfileFieldsValue>) {
     profile?.onChange(patch);
@@ -61,7 +63,7 @@ export function InformationStep({
   const errorFor = (field: CompetitionProfileFieldError["field"]) =>
     fieldError?.field === field ? (
       <FieldError id={errorId} match>
-        {fieldError.message}
+        {t(fieldError.messageKey)}
       </FieldError>
     ) : null;
   const invalidProps = (field: CompetitionProfileFieldError["field"]) => ({
@@ -86,9 +88,12 @@ export function InformationStep({
         <CardContent className={styles.content}>
           <section {...applyStyles(styles.section)}>
             <div {...applyStyles(styles.subsection)}>
-              <StepHeading copy="Identidad y contexto de juego." title="Información general" />
+              <StepHeading
+                copy={t("competitions.setup.info.copy")}
+                title={t("competitions.setup.info.title")}
+              />
               <Field>
-                <FieldLabel htmlFor="competition-name">Nombre de la competición</FieldLabel>
+                <FieldLabel htmlFor="competition-name">{t("competitions.form.name")}</FieldLabel>
                 <Input
                   disabled={disabled}
                   id="competition-name"
@@ -99,7 +104,9 @@ export function InformationStep({
               </Field>
               <div {...applyStyles(styles.pair)}>
                 <Field>
-                  <FieldLabel htmlFor="competition-edition">Edición</FieldLabel>
+                  <FieldLabel htmlFor="competition-edition">
+                    {t("competitions.setup.info.edition")}
+                  </FieldLabel>
                   <Input
                     disabled={disabled}
                     id="competition-edition"
@@ -115,7 +122,7 @@ export function InformationStep({
                     value,
                     label: competitionPlatformLabel(value),
                   }))}
-                  label="Plataforma"
+                  label={t("competitions.setup.info.platform")}
                   onChange={(value) =>
                     onChange({ platform: competitionPlatformSchema.parse(value) })
                   }
@@ -126,8 +133,8 @@ export function InformationStep({
                 <SelectField
                   disabled={disabled}
                   id="competition-region"
-                  items={competitionRegions}
-                  label="Región"
+                  items={competitionRegionOptions(t)}
+                  label={t("competitions.setup.info.region")}
                   onChange={(value) => onChange({ region: competitionRegionSchema.parse(value) })}
                   value={form.region}
                 />
@@ -135,7 +142,7 @@ export function InformationStep({
                   disabled={disabled}
                   id="competition-timezone"
                   items={competitionTimeZones}
-                  label="Zona horaria"
+                  label={t("competitions.form.timeZone")}
                   onChange={(value) => onChange({ timeZone: value })}
                   value={form.timeZone}
                 />
@@ -146,14 +153,17 @@ export function InformationStep({
                 <Separator />
                 <div {...applyStyles(styles.subsection)}>
                   <StepHeading
-                    copy="Define la capacidad de la competición."
-                    title="Participantes"
+                    copy={t("competitions.setup.info.participantsCopy")}
+                    title={t("competitions.setup.info.participants")}
                   />
                   <CompetitionTeamCapacityFields {...profileFields} />
                 </div>
                 <Separator />
                 <div {...applyStyles(styles.subsection)}>
-                  <StepHeading badge={<Badge variant="outline">Opcional</Badge>} title="Fechas" />
+                  <StepHeading
+                    badge={<Badge variant="outline">{t("competitions.setup.info.optional")}</Badge>}
+                    title={t("competitions.setup.info.dates")}
+                  />
                   <CompetitionScheduleFields {...profileFields} />
                 </div>
               </>

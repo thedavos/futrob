@@ -16,7 +16,7 @@ import {
   typography,
   vis,
 } from "@futrob/ui";
-import emptyStandingsUrl from "@/assets/illustration-empty-standings.png";
+import emptyStandingsUrl from "@/assets/illustration-empty-standings.webp";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { publicStandingsCut } from "./public-portal-model.ts";
