@@ -158,8 +158,11 @@ tabla. El portal público valida `standings` en modo estricto, así que solo env
 `?include=tables`, que pide el SDK actual.
 
 El backfill corre por competición el mismo paso que una deducción: reconstruye y reconcilia el
-fixture en una transacción bajo el lock de competición. Así un cuadro generado antes de que las
-deducciones contaran se corrige si aún es editable. Si movería un clasificado que ya tiene selección
+fixture en una transacción bajo el lock de competición. Recorre las tablas `points-gd-gf-v1` y
+toda competición con una deducción activa, aunque su tabla ya sea v2, así que un cuadro generado
+antes de que las deducciones contaran se corrige si aún es editable. La reconstrucción manual de
+superusuario (`POST /internal/…/statistics/rebuild`) usa el mismo paso y responde 409 en conflicto,
+de modo que ninguna reconstrucción deja el cuadro detrás de su tabla. Si movería un clasificado que ya tiene selección
 o resultado, esa competición no cambia y el script la informa como conflicto (código de salida 2).
 
 `reconcileFixtureAdvancement` resta las deducciones activas al ordenar una tabla. Imponer o

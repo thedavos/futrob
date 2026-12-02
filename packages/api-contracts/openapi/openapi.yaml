@@ -2558,6 +2558,11 @@ paths:
       tags:
         - statistics
       summary: Rebuild official statistics, standings and rankings (superuser only)
+      description: Rebuilds the tables and, in the same transaction, moves the
+        qualifiers the bracket draws from them, so the bracket never lags its
+        table (#359). 409 `scheduling.advancement_not_reversible` when a
+        qualifier that would move already has a selection or official result;
+        nothing changes.
   /internal/rate-limits/check:
     post:
       responses:

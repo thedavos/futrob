@@ -1,6 +1,15 @@
 import type { CompetitionSanction, CompetitionSanctionRepository } from "@futrob/competitions";
-import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import { AdvancementNotReversible } from "@futrob/scheduling";
+import {
+  asActorId,
+  asCompetitionId,
+  asEncounterId,
+  asOrganizationId,
+  asTeamId,
+  err,
+} from "@futrob/shared-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { listStandingsBackfillCompetitions } from "@/adapters/statistics/standings-backfill.query.ts";
 import { createModules } from "@/di/create-modules.ts";
 import {
   seedPerformanceModule,
@@ -274,6 +283,57 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
       expect(await state()).toEqual(before);
     },
   );
+
+  it("rolls back the deduction, its table and its activity when a qualifier already plays on (#359)", async () => {
+    const { modules, impose, state } = await composition();
+    const before = await state();
+    const refusal = vi
+      .spyOn(modules.scheduling.reconcileCompetitionFixture, "execute")
+      .mockResolvedValueOnce(
+        err(
+          new AdvancementNotReversible({
+            code: "scheduling.advancement_not_reversible",
+            message: "The qualifier already plays on",
+            encounterId: asEncounterId("semifinal-1"),
+          }),
+        ),
+      );
+    try {
+      const result = await impose();
+      expect(result.isErr() && result.error.code).toBe("scheduling.advancement_not_reversible");
+    } finally {
+      refusal.mockRestore();
+    }
+    expect(await state()).toEqual(before);
+  });
+
+  it("selects legacy tables and competitions with an active deduction for the backfill (#359)", async () => {
+    const schema = `"${isolated.schema}"`;
+    await isolated.pool.query(
+      `INSERT INTO ${schema}.competition_standing_snapshots
+         (competition_id, organization_id, formula_version, rows, source_revision_max, updated_at)
+       VALUES ($1, $2, 'points-gd-gf-v1', '[]'::jsonb, 1, NOW())`,
+      [OTHER_CMP, ORG],
+    );
+    const sanctions = new PostgresCompetitionSanctionRepository(isolated.pool);
+    await sanctions.create(sanction("active"));
+    // A revoked deduction no longer moves qualifiers.
+    await sanctions.create(sanction("revoked", { competitionId: OTHER_CMP }));
+    await sanctions.revoke(ORG, OTHER_CMP, "revoked", revocation);
+
+    expect(await listStandingsBackfillCompetitions(isolated.pool)).toEqual([
+      {
+        organizationId: ORG,
+        competitionId: CMP,
+        reasons: ["active points deduction"],
+      },
+      {
+        organizationId: ORG,
+        competitionId: OTHER_CMP,
+        reasons: ["points-gd-gf-v1 table"],
+      },
+    ]);
+  });
 
   it("keeps approved results and standings unchanged when imposing and revoking a suspension", async () => {
     const { modules, scope, state } = await composition();

@@ -5,7 +5,9 @@ import {
   RevokeSanctionUseCase,
   SANCTION_TYPE,
 } from "@futrob/competitions";
+import type { RebuildCompetitionStatisticsOutput } from "@futrob/statistics";
 import {
+  err,
   ok,
   type AuthorizationPort,
   type ClockPort,
@@ -46,7 +48,7 @@ export interface SanctionsComposition {
    * deductions, atomically under the competition lock. For the `standings:rebuild` backfill;
    * a refusal leaves the competition untouched.
    */
-  readonly refreshTables: CompetitionTableRefresh;
+  readonly refreshTables: CompetitionTableRefresh<RebuildCompetitionStatisticsOutput>;
   readonly listByCompetition: ListCompetitionSanctionsUseCase;
   readonly listByTeam: ListTeamSanctionsUseCase;
 }
@@ -78,10 +80,11 @@ export function createSanctions(
     async apply(sanction) {
       if (sanction.type !== SANCTION_TYPE.pointsDeduction) return ok(undefined);
       // The qualifiers follow the new table in the same transaction (#359, ADR-0016).
-      return rebuildTablesAndQualifiers(steps, {
+      const refreshed = await rebuildTablesAndQualifiers(steps, {
         organizationId: sanction.organizationId,
         competitionId: sanction.competitionId,
       });
+      return refreshed.isOk() ? ok(undefined) : err(refreshed.error);
     },
   };
   return {

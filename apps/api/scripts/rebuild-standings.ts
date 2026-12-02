@@ -1,6 +1,8 @@
 /**
  * Rebuilds the official tables stored before #359 (`points-gd-gf-v1`: one table summing every
- * result, knockout included) into one table per league, group or Swiss stage.
+ * result, knockout included) into one table per league, group or Swiss stage, and refreshes the
+ * bracket of every competition with an active points deduction, whose qualifiers may have been
+ * drawn before deductions counted even if its table is already v2.
  *
  *   npm run standings:rebuild -w @futrob/api             # dry run: lists what would be rebuilt
  *   npm run standings:rebuild -w @futrob/api -- --apply  # rebuilds each listed competition
@@ -16,37 +18,12 @@
  * Exit code: 0 when every competition was rebuilt, 2 when some need a decision, 1 on failures.
  */
 import "@/http/openapi/zod-openapi-setup.ts";
-import type pg from "pg";
 import { createPostgresPool } from "@/adapters/persistence/postgres.ts";
 import { loadEnv } from "@/config/env.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { loadDotEnvFile } from "@/utils/load-dotenv.ts";
-import {
-  asCompetitionId,
-  asOrganizationId,
-  type CompetitionId,
-  type OrganizationId,
-} from "@futrob/shared-kernel";
+import { listStandingsBackfillCompetitions } from "@/di/standings-backfill.composition.ts";
 import { LEGACY_COMPETITION_STANDING_FORMULA_VERSION } from "@futrob/statistics";
-
-interface LegacySnapshot {
-  readonly organizationId: OrganizationId;
-  readonly competitionId: CompetitionId;
-}
-
-async function legacySnapshots(pool: pg.Pool): Promise<LegacySnapshot[]> {
-  const result = await pool.query<{ organization_id: string; competition_id: string }>(
-    `SELECT organization_id, competition_id
-       FROM competition_standing_snapshots
-      WHERE formula_version = $1
-      ORDER BY organization_id, competition_id`,
-    [LEGACY_COMPETITION_STANDING_FORMULA_VERSION],
-  );
-  return result.rows.map((row) => ({
-    organizationId: asOrganizationId(row.organization_id),
-    competitionId: asCompetitionId(row.competition_id),
-  }));
-}
 
 async function main(): Promise<void> {
   loadDotEnvFile();
@@ -60,12 +37,14 @@ async function main(): Promise<void> {
   });
   if (!pool) throw new Error("Could not open a Postgres pool.");
   try {
-    const pending = await legacySnapshots(pool);
+    const pending = await listStandingsBackfillCompetitions(pool);
     console.log(
-      `${pending.length} competition(s) with a ${LEGACY_COMPETITION_STANDING_FORMULA_VERSION} table.`,
+      `${pending.length} competition(s) with a ${LEGACY_COMPETITION_STANDING_FORMULA_VERSION} table or an active points deduction.`,
     );
     for (const snapshot of pending) {
-      console.log(`  ${snapshot.organizationId} / ${snapshot.competitionId}`);
+      console.log(
+        `  ${snapshot.organizationId} / ${snapshot.competitionId} (${snapshot.reasons.join(", ")})`,
+      );
     }
     if (!apply) {
       console.log("Dry run. Pass --apply to rebuild them.");
@@ -81,7 +60,10 @@ async function main(): Promise<void> {
     let conflicts = 0;
     for (const snapshot of pending) {
       try {
-        const result = await modules.sanctions.refreshTables.execute(snapshot);
+        const result = await modules.sanctions.refreshTables.execute({
+          organizationId: snapshot.organizationId,
+          competitionId: snapshot.competitionId,
+        });
         if (result.isOk()) {
           console.log(`  ✓ ${snapshot.competitionId}`);
           continue;
