@@ -16,6 +16,7 @@ import type { FixtureAuditEntry } from "../domain/ports/fixture-editing.ports.ts
 import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
 import type { OfficialMatchRepository } from "../domain/ports/official-match.repository.ts";
 import { generateFixturePlan } from "../domain/policies/generate-fixture-plan.ts";
+import { withOpeningAdvancement } from "../domain/policies/reconcile-fixture-advancement.ts";
 import { EditFixtureEncounterUseCase } from "./edit-fixture-encounter.use-case.ts";
 
 const organizationId = asOrganizationId("org-1");
@@ -78,6 +79,7 @@ function createUseCase(input: {
   readonly events?: DomainEvent[];
   readonly canEdit?: boolean;
   readonly matches?: Matches;
+  readonly participants?: readonly ReturnType<typeof asTeamId>[];
 }) {
   let stored = input.plan ?? original;
   const audits = input.audits ?? [];
@@ -146,7 +148,7 @@ function createUseCase(input: {
           resolutionModes: { regular: "independent_matches", knockout: "aggregate_score" },
           standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
           pointDeductions: [],
-          approvedParticipants: seed,
+          approvedParticipants: input.participants ?? seed,
         }),
       },
       transaction: { runInTransaction: async (operation) => operation() },
@@ -352,6 +354,67 @@ describe("EditFixtureEncounterUseCase", () => {
     expect(result.isErr()).toBe(true);
     if (result.isOk()) return;
     expect(result.error.code).toBe("scheduling.invalid_fixture_configuration");
+  });
+
+  it("keeps Teams that came through a bye in their encounter", async () => {
+    const teams = ["team-a", "team-b", "team-c", "team-d", "team-e"].map(asTeamId);
+    const knockout = withOpeningAdvancement(
+      generateFixturePlan({
+        organizationId,
+        competitionId,
+        generationVersion: 1,
+        rulesVersion: 1,
+        format: "knockout",
+        timeZone: "America/Lima",
+        startsAt: new Date("2026-09-01T01:00:00.000Z"),
+        roundIntervalDays: 7,
+        officialMatchCounts: { regular: 1, knockout: 2 },
+        resolutionModes: { regular: "independent_matches", knockout: "aggregate_score" },
+        seed: teams,
+        homeAndAway: false,
+      }),
+      {
+        standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
+        advancedResolutionMode: "aggregate_score",
+      },
+    );
+    const semifinal = knockout.stages[0]!.rounds[1]!.encounters[1]!;
+    expect([semifinal.home, semifinal.away]).toMatchObject([
+      { kind: "team", teamId: "team-b", advancedFrom: { kind: "winner" } },
+      { kind: "team", teamId: "team-c", advancedFrom: { kind: "winner" } },
+    ]);
+    const harness = createUseCase({ plan: knockout, participants: teams });
+    const edit = {
+      actorId: asActorId("staff-1"),
+      organizationId,
+      competitionId,
+      fixturePlanId: knockout.id,
+      encounterId: semifinal.id,
+      reason: "Venue change",
+    };
+
+    const replaced = await harness.useCase.execute({
+      ...edit,
+      homeTeamId: asTeamId("team-d"),
+      awayTeamId: asTeamId("team-b"),
+      requestId: "request-replace-advanced",
+    });
+    expect(replaced.isErr()).toBe(true);
+    if (replaced.isOk()) return;
+    expect(replaced.error.code).toBe("scheduling.invalid_fixture_configuration");
+    expect(harness.stored).toBe(knockout);
+
+    const newStart = new Date("2026-09-09T01:00:00.000Z");
+    const rescheduled = await harness.useCase.execute({
+      ...edit,
+      homeTeamId: asTeamId("team-b"),
+      awayTeamId: asTeamId("team-c"),
+      scheduledStartAt: newStart,
+      requestId: "request-reschedule-advanced",
+    });
+    expect(rescheduled.isOk()).toBe(true);
+    const saved = harness.stored.stages[0]!.rounds[1]!.encounters[1]!;
+    expect(saved).toEqual({ ...semifinal, scheduledStartAt: newStart });
   });
 
   it("rejects an encounter with official results", async () => {

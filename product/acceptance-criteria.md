@@ -287,6 +287,7 @@ El recorrido operativo autenticado debe poder completarse tanto desde `apps/web`
 - **entonces** los byes van a los mejores seeds (en playoffs de 3, el 1.º pasa directo a la final y la semifinal es 2.º contra 3.º), nunca hay bye contra bye y, en grupos con eliminación, se evita cuando se puede un cruce inicial entre equipos del mismo grupo,
 - **y** el cuadro sigue el orden estándar: con 8 seeds los cuartos son 1-8, 4-5, 2-7 y 3-6, las semifinales enfrentan a los ganadores adyacentes (1-4 y 2-3 si gana el mejor seed) y la final, 1-2,
 - **y** en eliminación directa el equipo con bye ya figura en su encuentro de la ronda siguiente nada más generar, sin esperar un resultado oficial; en playoffs avanza cuando la clasificación queda resuelta. El encuentro se programa cuando sus dos equipos están definidos, y repetir la misma versión de generación devuelve el plan guardado sin duplicar proyecciones.
+- **y** al editar ese encuentro no se puede sustituir a un equipo que llegó por bye o por resultado (responde `scheduling.invalid_fixture_configuration`); sí se puede cambiar su fecha y hora.
 
 ## 6. Reprogramación
 
