@@ -321,6 +321,19 @@ export type PublishCompetitionResponse = z.infer<typeof publishCompetitionRespon
 export const competitionRegistrationResponseSchema = competitionDraftSchema;
 export type CompetitionRegistrationResponse = z.infer<typeof competitionRegistrationResponseSchema>;
 
+/** Pause, resume, finish and archive answer the competition in its new status. */
+export const competitionLifecycleResponseSchema = competitionDraftSchema;
+export type CompetitionLifecycleResponse = z.infer<typeof competitionLifecycleResponseSchema>;
+
+export const COMPETITION_LIFECYCLE_REASON_MAX_LENGTH = 500;
+
+export const finishCompetitionRequestSchema = z.object({
+  /** Required when Encounters are still unofficial; otherwise the API answers 409. */
+  confirmUnofficialEncounters: z.boolean().optional(),
+  reason: z.string().trim().max(COMPETITION_LIFECYCLE_REASON_MAX_LENGTH).nullable().optional(),
+});
+export type FinishCompetitionRequest = z.infer<typeof finishCompetitionRequestSchema>;
+
 export const registerTeamEntryRequestSchema = z.object({
   teamId: z.string().trim().min(1),
   creationKey: z.string().trim().min(1).max(160).optional(),

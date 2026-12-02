@@ -22,6 +22,11 @@ export interface CompetitionRepository {
     draft: CompetitionDraft,
     expected: CompetitionStatus,
   ): Promise<CompetitionDraft | null>;
+  /**
+   * Compare-and-delete: removes the competition only while it is still a `draft` in
+   * `organizationId`. Returns `false` when it no longer is one.
+   */
+  deleteDraft(organizationId: OrganizationId, competitionId: CompetitionId): Promise<boolean>;
   findById(
     organizationId: OrganizationId,
     competitionId: CompetitionId,

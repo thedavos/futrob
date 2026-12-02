@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import type {
   CompetitionDto,
   CompetitionEntryDto,
@@ -22,9 +23,14 @@ import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import {
   useCompetitionDraftQuery,
+  useCompetitionLifecycleMutation,
   useCompetitionParticipantsQuery,
   useUpdateCompetitionExploreListingMutation,
 } from "../competition-queries.ts";
+import {
+  CompetitionLifecycleCard,
+  type CompetitionLifecycleControl,
+} from "./competition-lifecycle-card.tsx";
 import {
   CompetitionExploreListingCard,
   type ExploreListingControl,
@@ -72,6 +78,8 @@ export interface CompetitionOverviewViewProps {
   readonly organizationSlug?: string | null;
   /** Explore listing switch; absent while the competition loads or once it is archived. */
   readonly exploreListing?: ExploreListingControl | null;
+  /** Pause, finish, archive and delete-draft; absent without `competitions.publish`. */
+  readonly lifecycle?: CompetitionLifecycleControl | null;
 }
 
 function mapSlice<Data, Shown>(
@@ -123,6 +131,7 @@ export function CompetitionOverviewView({
   encounters,
   entries,
   exploreListing = null,
+  lifecycle = null,
   now = new Date(),
   organizationId,
   organizationSlug = null,
@@ -231,6 +240,7 @@ export function CompetitionOverviewView({
             portalHref={portalHref}
             timeZone={competition.status === "ready" ? competition.data.timeZone : null}
           />
+          {lifecycle ? <CompetitionLifecycleCard control={lifecycle} /> : null}
         </div>
       </div>
     </main>
@@ -252,10 +262,12 @@ function sliceOf<Data, Shown>(
 }
 
 function OperatorOverview({
+  canManageLifecycle,
   canReviewResults,
   competitionId,
   organizationId,
 }: {
+  readonly canManageLifecycle: boolean;
   readonly canReviewResults: boolean;
   readonly competitionId: string;
   readonly organizationId: string;
@@ -266,6 +278,8 @@ function OperatorOverview({
   const teams = useCompetitionTeamManagementQuery(organizationId, competitionId);
   const profile = useOrganizationProfileQuery(organizationId);
   const listing = useUpdateCompetitionExploreListingMutation(organizationId, competitionId);
+  const lifecycleMutation = useCompetitionLifecycleMutation(organizationId, competitionId);
+  const navigate = useNavigate();
   const competition = draft.data?.competition;
   // The sidebar queue reads the same key, so the overview adds no request of its own.
   const activities = usePendingActivitiesQuery(
@@ -291,6 +305,27 @@ function OperatorOverview({
             }
           : null
       }
+      lifecycle={
+        competition && canManageLifecycle
+          ? {
+              status: competition.status,
+              unofficialEncounters: encounters.data
+                ? encounters.data.encounters.filter((encounter) => encounter.status !== "official")
+                    .length
+                : null,
+              pending: lifecycleMutation.isPending,
+              run: async (command) => {
+                await lifecycleMutation.mutateAsync(command);
+                // A deleted draft has no overview left; the list shows the freed slot.
+                if (command.action === "delete_draft")
+                  await navigate({
+                    to: "/orgs/$orgId/competitions",
+                    params: { orgId: organizationId },
+                  });
+              },
+            }
+          : null
+      }
       organizationId={organizationId}
       organizationSlug={profile.data?.slug ?? null}
       teams={sliceOf(teams, (data) => data.pages[0]?.items ?? [])}
@@ -300,6 +335,7 @@ function OperatorOverview({
 
 const CAPABILITIES = {
   operate: COMPETITION_PERMISSION.update,
+  manageLifecycle: COMPETITION_PERMISSION.publish,
   reviewResults: RESULT_PERMISSION.resultApprove,
 } as const;
 
@@ -332,6 +368,7 @@ export function CompetitionOverviewRoute({
   if (access.operate) {
     return (
       <OperatorOverview
+        canManageLifecycle={access.manageLifecycle}
         canReviewResults={access.reviewResults}
         competitionId={competitionId}
         organizationId={organizationId}

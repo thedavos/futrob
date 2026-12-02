@@ -1,3 +1,4 @@
+import { inlineTransaction, serialQuotaLock } from "../quota-lock.test-helper.ts";
 import { fixedPlanLimits } from "../plan-limits.test-helper.ts";
 import { FakeCompetitionRepository } from "../fake-competition-repository.test-helper.ts";
 import { describe, expect, it } from "vite-plus/test";
@@ -81,6 +82,8 @@ function createHarness(planLimits = fixedPlanLimits()) {
     }),
     seedEntry: async () => {
       const draft = await new CreateCompetitionDraftUseCase({
+        transaction: inlineTransaction,
+        quotaLock: serialQuotaLock(),
         planLimits: fixedPlanLimits(),
         competitions,
         authorization: allowAllAuthorization,
@@ -113,6 +116,30 @@ function createHarness(planLimits = fixedPlanLimits()) {
 }
 
 describe("ApproveCompetitionEntryUseCase", () => {
+  it.each(["paused", "finished", "archived"] as const)(
+    "refuses to approve a pending entry once the competition is %s",
+    async (status) => {
+      const { approve, competitions, entries, seedEntry } = createHarness();
+      const entry = await seedEntry();
+      const draft = competitions.rows.get(entry.competitionId);
+      if (!draft) throw new Error("missing competition");
+      competitions.rows.set(entry.competitionId, {
+        ...draft,
+        competition: { ...draft.competition, status },
+      });
+
+      const result = await approve.execute({
+        actorId: asActorId("actor-1"),
+        organizationId: asOrganizationId("org-1"),
+        competitionId: entry.competitionId,
+        entryId: entry.id,
+      });
+
+      expect(unwrapErr(result).code).toBe("competitions.registration_closed");
+      expect((await entries.findById(asOrganizationId("org-1"), entry.id))?.status).toBe("pending");
+    },
+  );
+
   it("approves a pending entry without consulting an external provider", async () => {
     const { approve, seedEntry } = createHarness();
     const entry = await seedEntry();

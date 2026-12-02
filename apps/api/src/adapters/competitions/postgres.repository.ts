@@ -208,6 +208,14 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
     return { ...draft, competition: rehydrateCompetition(result.rows[0]) };
   }
 
+  async deleteDraft(organizationId: OrganizationId, competitionId: CompetitionId) {
+    const result = await getPgExecutor(this.pool).query(
+      `DELETE FROM competitions WHERE id = $1 AND organization_id = $2 AND status = 'draft'`,
+      [competitionId, organizationId],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
   async findById(
     organizationId: OrganizationId,
     competitionId: CompetitionId,

@@ -85,6 +85,13 @@ export class FakeCompetitionRepository implements CompetitionRepository {
     return saved;
   }
 
+  async deleteDraft(organizationId: OrganizationId, competitionId: CompetitionId) {
+    const current = this.rows.get(competitionId);
+    if (current?.competition.organizationId !== organizationId) return false;
+    if (current.competition.status !== "draft") return false;
+    return this.rows.delete(competitionId);
+  }
+
   async findById(
     organizationId: OrganizationId,
     competitionId: CompetitionId,

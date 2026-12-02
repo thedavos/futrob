@@ -1,4 +1,4 @@
-import type { CompetitionRepository } from "@futrob/competitions";
+import { isPlayStoppedStatus, type CompetitionRepository } from "@futrob/competitions";
 import {
   selectRescheduleStageRules,
   type CompetitionRescheduleRules,
@@ -45,7 +45,9 @@ export class CompetitionRescheduleRulesAdapter implements CompetitionRescheduleR
       };
     }
     return {
-      allowRescheduling: stage.allowRescheduling,
+      // A paused, finished or archived competition takes no new schedule changes (issue #355).
+      allowRescheduling:
+        stage.allowRescheduling && !(draft && isPlayStoppedStatus(draft.competition.status)),
       maxReschedulesPerTeam: stage.maxReschedulesPerTeam ?? UNLIMITED_RESCHEDULES,
       minimumNoticeHours: stage.minimumRescheduleNoticeHours,
       proposalExpiryHours: stage.rescheduleProposalExpiryHours,

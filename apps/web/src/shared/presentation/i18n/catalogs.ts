@@ -112,6 +112,7 @@ export interface MessageParamsByKey {
   readonly "pricing.competitions": { readonly count: number };
   readonly "pricing.format": { readonly format: string };
   readonly "pricing.staff": { readonly count: number };
+  readonly "competition.overview.lifecycle.finishUnofficial": { readonly count: number };
   readonly "competition.overview.progress.encounters": {
     readonly official: number;
     readonly total: number;

@@ -1,3 +1,4 @@
+import { inlineTransaction, serialQuotaLock } from "../quota-lock.test-helper.ts";
 import { fixedPlanLimits } from "../plan-limits.test-helper.ts";
 import { FakeCompetitionRepository } from "../fake-competition-repository.test-helper.ts";
 import { describe, expect, it } from "vite-plus/test";
@@ -14,6 +15,8 @@ function createHarness(planLimits = fixedPlanLimits()) {
     competitions,
     planLimits,
     useCase: new CreateCompetitionDraftUseCase({
+      transaction: inlineTransaction,
+      quotaLock: serialQuotaLock(),
       planLimits,
       competitions,
       clock: { now: () => new Date("2026-07-31T12:00:00.000Z") },

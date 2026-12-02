@@ -25,6 +25,9 @@ import {
   addCompetitionParticipantResponseSchema,
   publishCompetitionResponseSchema,
   competitionRegistrationResponseSchema,
+  competitionLifecycleResponseSchema,
+  type CompetitionLifecycleResponse,
+  type FinishCompetitionRequest,
   updateCompetitionCoverRequestSchema,
   updateCompetitionCoverResponseSchema,
   type UpdateCompetitionCoverRequest,
@@ -364,6 +367,35 @@ export function setCompetitionRegistration(
     `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}/registration/${action}`,
     { method: "POST" },
     competitionRegistrationResponseSchema,
+  );
+}
+
+/** Organizer lifecycle commands (issue #355); `delete_draft` answers no body. */
+export type CompetitionLifecycleCommand =
+  | { readonly action: "pause" | "resume" | "archive" }
+  | ({ readonly action: "finish" } & FinishCompetitionRequest)
+  | { readonly action: "delete_draft" };
+
+export function runCompetitionLifecycleCommand(
+  organizationId: string,
+  competitionId: string,
+  command: CompetitionLifecycleCommand,
+): Promise<CompetitionLifecycleResponse | null> {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}`;
+  if (command.action === "delete_draft")
+    return competitionRequest(base, { method: "DELETE" }, z.null());
+  if (command.action === "finish") {
+    const { action, ...body } = command;
+    return competitionRequest(
+      `${base}/${action}`,
+      { method: "POST", body },
+      competitionLifecycleResponseSchema,
+    );
+  }
+  return competitionRequest(
+    `${base}/${command.action}`,
+    { method: "POST" },
+    competitionLifecycleResponseSchema,
   );
 }
 

@@ -31,6 +31,18 @@ export const Route = createFileRoute(
           return productApiBffErrorResponseForError(error);
         }
       },
+      DELETE: async ({ request, params }) => {
+        try {
+          const { client } = await createAuthenticatedProductApiClient(request);
+          await client.competitions.deleteDraft(params.organizationId, params.competitionId);
+          return new Response(null, { status: 204 });
+        } catch (error) {
+          if (!(error instanceof Error)) {
+            return productApiBffErrorResponse({ kind: "unexpected" });
+          }
+          return productApiBffErrorResponseForError(error);
+        }
+      },
       PATCH: async ({ request, params }) => {
         try {
           const parsed = updateCompetitionDraftRequestSchema.safeParse(

@@ -1,3 +1,4 @@
+import { inlineTransaction, serialQuotaLock } from "./quota-lock.test-helper.ts";
 import { fixedPlanLimits } from "./plan-limits.test-helper.ts";
 import { describe, expect, it } from "vite-plus/test";
 import type { asCompetitionId } from "@futrob/shared-kernel";
@@ -72,6 +73,9 @@ class Competitions implements CompetitionRepository {
       ? this.draft
       : null;
   }
+  async deleteDraft() {
+    return false;
+  }
   async findByCreationKey() {
     return null;
   }
@@ -144,6 +148,8 @@ async function harness() {
   const clock = { now: () => new Date("2026-08-07T12:00:00.000Z") };
   const ids = { generate: () => `id-${++id}` };
   const created = await new CreateCompetitionDraftUseCase({
+    transaction: inlineTransaction,
+    quotaLock: serialQuotaLock(),
     planLimits: fixedPlanLimits(),
     competitions,
     clock,
@@ -492,6 +498,8 @@ describe("competition setup", () => {
   it("creates a draft with teams, schedule and cover, or with defaults when omitted", async () => {
     const competitions = new Competitions();
     const create = new CreateCompetitionDraftUseCase({
+      transaction: inlineTransaction,
+      quotaLock: serialQuotaLock(),
       planLimits: fixedPlanLimits(),
       competitions,
       clock: { now: () => new Date("2026-08-07T12:00:00.000Z") },

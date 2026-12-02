@@ -72,6 +72,10 @@ import {
 } from "@/adapters/competitions/in-memory.repository.ts";
 import { PostgresCompetitionDiscoveryReader } from "@/adapters/competitions/postgres-discovery.reader.ts";
 import { PostgresCompetitionRepository } from "@/adapters/competitions/postgres.repository.ts";
+import {
+  InMemoryCompetitionQuotaLock,
+  PostgresCompetitionQuotaLock,
+} from "@/adapters/competitions/competition-quota-lock.ts";
 import { contextualCompetitionRolePermissions } from "@/adapters/authorization/contextual-authorization.adapter.ts";
 import { ExploreCompetitionsQuery } from "@/application/discovery/explore-competitions.query.ts";
 
@@ -110,6 +114,10 @@ export function createCompetitionsModule(input: {
   const getDiscoverable = new GetDiscoverableCompetitionUseCase(discovery);
   const shared = { clock: { now: () => new Date() }, ids: { generate: () => randomUUID() } };
   const planLimits = input.planLimits;
+  /** Shared by creation and the lifecycle commands that change the active count. */
+  const quotaLock = input.pool
+    ? new PostgresCompetitionQuotaLock(input.pool)
+    : new InMemoryCompetitionQuotaLock();
   const invitations: EntryInvitationRepository = input.pool
     ? new PostgresEntryInvitationRepository(input.pool)
     : new InMemoryEntryInvitationRepository();
@@ -130,10 +138,13 @@ export function createCompetitionsModule(input: {
     discovery,
     membershipRepository: memberships,
     entryRepository: entries,
+    quotaLock,
     createDraft: new CreateCompetitionDraftUseCase({
       competitions,
       planLimits,
       authorization: input.authorization,
+      transaction: input.transaction,
+      quotaLock,
       ...shared,
     }),
     updateCover: new UpdateCompetitionCoverUseCase({

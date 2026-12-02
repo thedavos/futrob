@@ -45,6 +45,7 @@ Each feature file starts with an H1 and one paragraph. Then exactly four H2s: `S
 - [Swiss format](./swiss-format.md) covers the Swiss setup, plan upsell, web fixture generation, rows, withdrawal, round closing and the standings.
 - [Explore competitions](./explore-competitions.md) covers the authenticated catalog, URL filters, detail and share.
 - [Results / Match Center](./results-match-center.md) covers the encounters lists, preview, Team negotiation, organizer review, conflicts, recovery and permissions.
+- [Competition lifecycle](./competition-lifecycle.md) covers pause, resume, finish, archive and delete-draft from the overview, the freed plan slot, the portal visibility, the server gates and the audit rows.
 - [Sanctions](./sanctions.md) covers the competition `Sanciones` page, impose and revoke, the Team's read-only section on `Mi equipo`, standings deductions and permissions.
 - [Audit](./audit.md) covers organization settings and competition audit navigation, filters, pagination, linked objects and denied reads.
 - [Public competition portal](./public-portal.md) covers the signed-out portal, its sections and empty states, the 404, crawling (robots.txt, sitemap.xml, per-page metadata) and the organizer's `Ver portal público` link.

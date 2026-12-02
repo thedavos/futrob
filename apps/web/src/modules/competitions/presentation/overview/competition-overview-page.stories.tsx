@@ -248,6 +248,19 @@ function OverviewBody({ scenario }: { readonly scenario: Scenario }) {
           ? { value: listing, saving: false, failed: false, onChange: setListing }
           : null
       }
+      lifecycle={
+        competition.status === "ready"
+          ? {
+              status: competition.data.status,
+              unofficialEncounters:
+                encounters.status === "ready"
+                  ? encounters.data.encounters.filter((item) => item.status !== "official").length
+                  : null,
+              pending: false,
+              run: async () => undefined,
+            }
+          : null
+      }
       now={OVERVIEW_NOW}
       organizationId={OVERVIEW_ORG_ID}
       organizationSlug="liga-nocturna"
@@ -365,6 +378,10 @@ export const Finished: Story = {
       expect.stringContaining("Resultado oficial 2–1"),
     );
     await expect(canvas.findByText("Resultado oficial 2–0 · 1–1")).resolves.toBeInTheDocument();
+    // A finished competition no longer uses a plan slot; archiving is the only step left.
+    await expect(canvas.findByRole("heading", { name: "Ciclo de vida" })).resolves.toBeVisible();
+    await expect(canvas.findByRole("button", { name: "Archivar" })).resolves.toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Pausar" })).toBeNull();
   },
 };
 
@@ -555,6 +572,7 @@ export const Draft: Story = {
     await expect(canvas.findByText("Borrador")).resolves.toBeVisible();
     // A draft has no public portal yet, so there is nothing to open.
     await expect(canvas.queryByRole("link", { name: "Ver portal público" })).toBeNull();
+    await expect(canvas.findByRole("button", { name: "Eliminar borrador" })).resolves.toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continuar configuración" }));
     await expect(canvas.findByText("Configuración")).resolves.toBeVisible();
   },

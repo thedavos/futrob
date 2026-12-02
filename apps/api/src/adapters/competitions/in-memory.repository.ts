@@ -61,6 +61,13 @@ export class InMemoryCompetitionRepository implements CompetitionRepository {
     return saved;
   }
 
+  async deleteDraft(organizationId: OrganizationId, competitionId: CompetitionId) {
+    const current = this.byId.get(competitionId);
+    if (current?.competition.organizationId !== organizationId) return false;
+    if (current.competition.status !== "draft") return false;
+    return this.byId.delete(competitionId);
+  }
+
   async changeStatus(
     draft: CompetitionDraft,
     expected: CompetitionStatus,

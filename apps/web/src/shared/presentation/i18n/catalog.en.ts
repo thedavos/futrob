@@ -36,6 +36,11 @@ export const en: Catalog = {
   "audit.action.organizationCreated": "Organization created",
   "audit.action.competitionCreated": "Competition created",
   "audit.action.competitionPublished": "Competition published",
+  "audit.action.competitionPaused": "Competition paused",
+  "audit.action.competitionResumed": "Competition resumed",
+  "audit.action.competitionFinished": "Competition finished",
+  "audit.action.competitionArchived": "Competition archived",
+  "audit.action.competitionDraftDeleted": "Draft deleted",
   "audit.action.teamCreated": "Team created",
   "audit.action.clubConnected": "Club connected",
   "audit.action.fixtureGenerated": "Fixture generated",
@@ -986,6 +991,11 @@ export const en: Catalog = {
   "errors.competitions.sanctions_closed":
     "Sanctions can't be recorded or revoked in the competition's current state.",
   "errors.competitions.sanction_failed": "We couldn't save the sanction. Try again.",
+  "errors.competitions.transition_not_allowed":
+    "The competition already changed status. Reload to see the available actions.",
+  "errors.competitions.finish_confirmation_required":
+    "Some encounters have no official result. Confirm to finish anyway.",
+  "errors.competitions.invalid_lifecycle_reason": "The reason can be up to 500 characters.",
   "activity.decision.generic": "Organizer decision",
   "activity.competitionEntry.pending": "Review entry",
   "activity.competitionEntry.watching": "Entry pending",
@@ -3721,6 +3731,43 @@ export const en: Catalog = {
   "competition.overview.publishing.timeZone": "Time zone",
   "competition.overview.publishing.rules": "Rules",
   "competition.overview.publishing.viewRules": "View rules",
+  "competition.overview.lifecycle.title": "Lifecycle",
+  "competition.overview.lifecycle.state.draft":
+    "Draft: uses one of your plan's active competition slots until you publish or delete it.",
+  "competition.overview.lifecycle.state.registration":
+    "Registration open: uses a plan slot. Close registration to return to draft if you want to delete it.",
+  "competition.overview.lifecycle.state.published":
+    "In progress: visible on the public portal and uses one of your plan's active competition slots.",
+  "competition.overview.lifecycle.state.paused":
+    "Paused: still visible on the portal and keeps its slot. No new entries or reschedule requests.",
+  "competition.overview.lifecycle.state.finished":
+    "Finished: visible on the portal with its results. It no longer uses a plan slot.",
+  "competition.overview.lifecycle.state.archived":
+    "Archived: off the public portal. Its history, results and audit are kept.",
+  "competition.overview.lifecycle.pause": "Pause",
+  "competition.overview.lifecycle.resume": "Resume",
+  "competition.overview.lifecycle.finish": "Finish",
+  "competition.overview.lifecycle.archive": "Archive",
+  "competition.overview.lifecycle.deleteDraft": "Delete draft",
+  "competition.overview.lifecycle.pending": "Saving…",
+  "competition.overview.lifecycle.pauseTitle": "Pause the competition?",
+  "competition.overview.lifecycle.pauseDescription":
+    "It stays visible on the public portal and keeps its active competition slot so you can resume it. While paused, it takes no new entries or reschedule requests.",
+  "competition.overview.lifecycle.finishTitle": "Finish the competition?",
+  "competition.overview.lifecycle.finishDescription":
+    "This frees its active competition slot. It stays visible on the public portal with its results. You can't resume it.",
+  "competition.overview.lifecycle.finishUnofficial": ({ count }) =>
+    count === 1
+      ? "1 encounter has no official result. It will stay that way."
+      : `${count} encounters have no official result. They will stay that way.`,
+  "competition.overview.lifecycle.finishReason": "Reason (optional)",
+  "competition.overview.lifecycle.finishReasonHint": "Kept in the organization's audit log.",
+  "competition.overview.lifecycle.archiveTitle": "Archive the competition?",
+  "competition.overview.lifecycle.archiveDescription":
+    "It leaves the public portal. Its internal history, results and audit are kept. You can't unarchive it.",
+  "competition.overview.lifecycle.deleteTitle": "Delete the draft?",
+  "competition.overview.lifecycle.deleteDescription":
+    "This deletes the draft with its entries and invitations and frees its active competition slot. The audit log keeps a record. You can't undo this.",
   "competition.overview.progress.encounters": ({ official, total }) =>
     `Paired encounters · ${official} of ${total} official`,
   "competition.overview.progress.completed": ({ official, total }) =>

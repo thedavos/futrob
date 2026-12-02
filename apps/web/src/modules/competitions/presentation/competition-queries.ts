@@ -35,6 +35,8 @@ import {
   removeCompetitionParticipant,
   publishCompetition,
   setCompetitionRegistration,
+  runCompetitionLifecycleCommand,
+  type CompetitionLifecycleCommand,
   uploadCompetitionCover,
   updateCompetitionCover,
   updateCompetitionExploreListing,
@@ -257,6 +259,33 @@ export function useCompetitionRegistrationMutation(organizationId: string, compe
         queryClient.invalidateQueries({
           queryKey: queryKeys.competitions.byOrganization(organizationId),
         }),
+      ]);
+    },
+  });
+}
+
+/**
+ * Pause, resume, finish, archive or delete a draft. Every one changes the plan usage, the lists
+ * and the portal link, so all of them are refreshed; a deleted draft drops its cached reads.
+ */
+export function useCompetitionLifecycleMutation(organizationId: string, competitionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: draftScope(organizationId, competitionId),
+    mutationFn: (command: CompetitionLifecycleCommand) =>
+      runCompetitionLifecycleCommand(organizationId, competitionId, command),
+    onSuccess: async (_result, command) => {
+      const draftKey = queryKeys.competitions.draft(organizationId, competitionId);
+      if (command.action === "delete_draft") queryClient.removeQueries({ queryKey: draftKey });
+      await Promise.all([
+        command.action === "delete_draft"
+          ? Promise.resolve()
+          : queryClient.invalidateQueries({ queryKey: draftKey }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.competitions.byOrganization(organizationId),
+        }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.billing.plan(organizationId) }),
       ]);
     },
   });

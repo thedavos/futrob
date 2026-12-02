@@ -6,10 +6,11 @@ import {
   addCompetitionParticipantResponseSchema,
   publishCompetitionResponseSchema,
   competitionRegistrationResponseSchema,
+  competitionLifecycleResponseSchema,
   registerTeamEntryResponseSchema,
 } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
-import { asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import { asCompetitionId, asOrganizationId, asTeamId, type ActorId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
 import { createServiceOpenApiRouter } from "@/http/openapi/router.ts";
@@ -17,7 +18,12 @@ import {
   acceptCompetitionInvitationRoute,
   addCompetitionParticipantRoute,
   approveTeamEntryRoute,
+  archiveCompetitionRoute,
   closeCompetitionRegistrationRoute,
+  deleteCompetitionDraftRoute,
+  finishCompetitionRoute,
+  pauseCompetitionRoute,
+  resumeCompetitionRoute,
   createCompetitionInvitationRoute,
   listCompetitionParticipantsRoute,
   openCompetitionRegistrationRoute,
@@ -160,6 +166,47 @@ export function registerCompetitionParticipantRoutes(app: Hono, deps: AppDeps): 
     return jsonResponse(
       competitionRegistrationResponseSchema.parse(competitionDraftDto(result.value)),
     );
+  });
+
+  const lifecycleTarget = (actorId: ActorId, params: { readonly [key: string]: string }) => ({
+    actorId,
+    organizationId: asOrganizationId(params.organizationId),
+    competitionId: asCompetitionId(params.competitionId),
+  });
+
+  for (const [route, command] of [
+    [pauseCompetitionRoute, deps.modules.competitionLifecycle.pause],
+    [resumeCompetitionRoute, deps.modules.competitionLifecycle.resume],
+    [archiveCompetitionRoute, deps.modules.competitionLifecycle.archive],
+  ] as const) {
+    secured.openapi(route, async (c) => {
+      const result = await command.execute(lifecycleTarget(c.get("actorId"), c.req.valid("param")));
+      if (!result.isOk()) return failureToHttp(result.error);
+      return jsonResponse(
+        competitionLifecycleResponseSchema.parse(competitionDraftDto(result.value)),
+      );
+    });
+  }
+
+  secured.openapi(finishCompetitionRoute, async (c) => {
+    const body = c.req.valid("json");
+    const result = await deps.modules.competitionLifecycle.finish.execute({
+      ...lifecycleTarget(c.get("actorId"), c.req.valid("param")),
+      confirmUnofficialEncounters: body.confirmUnofficialEncounters,
+      reason: body.reason ?? null,
+    });
+    if (!result.isOk()) return failureToHttp(result.error);
+    return jsonResponse(
+      competitionLifecycleResponseSchema.parse(competitionDraftDto(result.value)),
+    );
+  });
+
+  secured.openapi(deleteCompetitionDraftRoute, async (c) => {
+    const result = await deps.modules.competitionLifecycle.deleteDraft.execute(
+      lifecycleTarget(c.get("actorId"), c.req.valid("param")),
+    );
+    if (!result.isOk()) return failureToHttp(result.error);
+    return new Response(null, { status: 204 });
   });
 
   secured.openapi(createCompetitionInvitationRoute, async (c) => {

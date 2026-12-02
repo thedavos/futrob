@@ -282,3 +282,7 @@ export async function publishCompetition() {
 export async function setCompetitionRegistration() {
   throw new CompetitionsClientError(503, "competitions.unavailable");
 }
+
+export async function runCompetitionLifecycleCommand() {
+  throw new CompetitionsClientError(503, "competitions.unavailable");
+}

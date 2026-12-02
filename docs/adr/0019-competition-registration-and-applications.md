@@ -28,6 +28,14 @@ competiciones ya en curso. Un capitán de otra organización tampoco tenía un
 - `CloseCompetitionRegistration` vuelve a `draft` y conserva las inscripciones.
 - `PublishCompetition` acepta `draft` o `registration` y mantiene el mínimo de
   dos equipos aprobados.
+- Tras publicar (issue #355): `PauseCompetition` (`published → paused`, conserva el
+  cupo del plan), `ResumeCompetition` (`paused → published`), `FinishCompetition`
+  (`published | paused → finished`, pide confirmación si quedan encuentros sin
+  oficializar), `ArchiveCompetition` (`finished → archived`) y
+  `DeleteCompetitionDraft` (solo `draft`). Todos exigen `competitions.publish`, responden
+  `409 competitions.transition_not_allowed` desde otro estado y escriben su entrada en
+  `organization_operation_audit` en la misma transacción. En `paused`, `finished` y
+  `archived` no se aprueban inscripciones ni se aceptan nuevas reprogramaciones.
 - `registration` es descubrible (`DISCOVERABLE_COMPETITION_STATUSES`).
 - Las transiciones usan `CompetitionRepository.changeStatus` como
   compare-and-set sobre el estado leído.

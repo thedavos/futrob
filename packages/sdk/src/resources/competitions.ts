@@ -51,9 +51,11 @@ import {
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
 import { createCompetitionExploreMethods } from "./competitions-explore.ts";
+import { createCompetitionLifecycleMethods } from "./competitions-lifecycle.ts";
 
 export function createCompetitionsResource(http: HttpClient) {
   return {
+    ...createCompetitionLifecycleMethods(http),
     ...createCompetitionExploreMethods(http),
 
     async listMine(options: RequestOptions = {}): Promise<ListAccessibleCompetitionsResponse> {
