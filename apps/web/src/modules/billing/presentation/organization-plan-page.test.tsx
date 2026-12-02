@@ -9,7 +9,11 @@ import type { EffectiveAccessDto } from "@futrob/api-contracts";
 import { BILLING_PERMISSION } from "@futrob/billing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { OrganizationPlanPageView, OrganizationPlanRoute } from "./organization-plan-page.tsx";
-import { freePlanFixture, proPlanFixture } from "./organization-plan.fixtures.ts";
+import {
+  freePlanFixture,
+  leagueEntitlementsFixture,
+  proPlanFixture,
+} from "./organization-plan.fixtures.ts";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
@@ -283,5 +287,34 @@ describe("organization plan page", () => {
 
     expect(await screen.findByText("Tienes el plan más completo.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Solicitar/ })).toBeNull();
+  });
+
+  it("marks deferred v1.1 features as coming soon and omits announcements from active channels", () => {
+    render(
+      <I18nProvider initialLocale="es">
+        <OrganizationPlanPageView
+          state={{
+            kind: "ready",
+            plan: {
+              ...proPlanFixture,
+              plan: { key: "league", version: 1, entitlements: leagueEntitlementsFixture },
+            },
+          }}
+        />
+      </I18nProvider>,
+    );
+
+    const row = (pattern: RegExp) => screen.getByText(pattern).closest("li")!;
+    expect(within(row(/Sincronización automática con EA/)).getByText("Próximamente")).toBeTruthy();
+    expect(
+      within(row(/Analíticas premium de equipo y jugador/)).getByText("Próximamente"),
+    ).toBeTruthy();
+    expect(within(row(/Analítica de organizador completa/)).getByText("Próximamente")).toBeTruthy();
+    expect(
+      within(row(/Portal público con branding avanzado/)).getByText("Próximamente"),
+    ).toBeTruthy();
+    expect(within(row(/Ranking de rendimiento 0–100/)).queryByText("Próximamente")).toBeNull();
+    expect(row(/Notificaciones:/).textContent).toContain("web, email");
+    expect(row(/Notificaciones:/).textContent).not.toContain("anuncios");
   });
 });

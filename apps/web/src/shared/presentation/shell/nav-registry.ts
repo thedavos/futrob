@@ -299,13 +299,6 @@ function organizationCompetitionContext(
       requiredPermission: COMPETITION_PERMISSION.sanctionsRead,
     },
     {
-      id: "analytics",
-      label: t("pages.competition.analytics.title"),
-      href: `${base}/analytics`,
-      icon: "analytics",
-      requiredPermission: COMPETITION_PERMISSION.read,
-    },
-    {
       id: "rules",
       label: t("pages.competition.rules.title"),
       href: `${base}/rules`,

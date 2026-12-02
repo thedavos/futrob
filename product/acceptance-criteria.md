@@ -373,13 +373,13 @@ El plazo de DEC-021 no comparte regla, constante ni job con la expiración de re
 - **cuando** se recalculan proyecciones,
 - **entonces** la tabla oficial y el ranking de rendimiento coexisten sin confundirse en UI ni en API.
 
-### AC-ANA-001 — Premium protegido
+### AC-ANA-001 — Capacidades de pago protegidas
 
 **Cubre:** FR-17.
 
-- **Dado** un espectador sin permiso premium,
-- **cuando** solicita analíticas premium,
-- **entonces** recibe denegación segura sin filtrar datos sensibles.
+- **Dado** un espectador o una organización en plan Free sin entitlement de pago,
+- **cuando** solicita una capacidad de pago activa del MVP (p. ej. el ranking de rendimiento 0–100 o formatos Pro/Liga) o cualquier endpoint protegido por `RequirePremiumAnalytics`,
+- **entonces** recibe denegación segura sin filtrar datos sensibles. _(Las vistas de analíticas premium de equipo/jugador/organizador y `player_premium` se difieren a v1.1.)_
 
 ### AC-NTF-001 — Eventos clave
 

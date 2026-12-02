@@ -217,7 +217,7 @@ function matchRules(
     lossPoints: 0,
     allowRescheduling: true,
     maxReschedulesPerTeam: 2,
-    minimumRescheduleNoticeHours: 12,
+    minimumRescheduleNoticeHours: 4,
     rescheduleProposalExpiryHours: 12,
     rescheduleRequiresOpponentApproval: true,
     rescheduleRequiresOrganizerApproval: false,

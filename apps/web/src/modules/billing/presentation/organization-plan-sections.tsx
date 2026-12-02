@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
-import { CheckCircleIcon, MinusCircleIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, ClockIcon, MinusCircleIcon } from "@phosphor-icons/react";
 import type {
   GetOrganizationPlanResponse,
   PlanChange,
@@ -238,25 +238,43 @@ export function PlanUsageCard({ plan }: { readonly plan: Plan }) {
   );
 }
 
-function Feature({ included, label }: { readonly included: boolean; readonly label: string }) {
+type FeatureStatus = "included" | "excluded" | "soon";
+
+function Feature({ status, label }: { readonly status: FeatureStatus; readonly label: string }) {
   const { t } = useI18n();
-  const Icon = included ? CheckCircleIcon : MinusCircleIcon;
+  const isIncluded = status === "included";
+  const Icon = isIncluded ? CheckCircleIcon : status === "soon" ? ClockIcon : MinusCircleIcon;
   return (
     <li {...applyStyles(styles.feature)}>
       <Icon
         aria-hidden
-        weight={included ? "fill" : "regular"}
-        {...applyStyles(styles.featureIcon, included ? styles.included : styles.excluded)}
+        weight={isIncluded ? "fill" : "regular"}
+        {...applyStyles(styles.featureIcon, isIncluded ? styles.included : styles.excluded)}
       />
-      <Body as="span" {...applyStyles(included ? null : styles.excludedText)}>
+      <Body as="span" {...applyStyles(isIncluded ? null : styles.excludedText)}>
         {label}
-        <span {...applyStyles(vis.srOnly)}>
-          {" "}
-          ({included ? t("billing.features.included") : t("billing.features.notIncluded")})
-        </span>
+        {status === "soon" ? (
+          <>
+            {" "}
+            <Badge variant="neutral">{t("pricing.comingSoon")}</Badge>
+          </>
+        ) : (
+          <span {...applyStyles(vis.srOnly)}>
+            {" "}
+            ({isIncluded ? t("billing.features.included") : t("billing.features.notIncluded")})
+          </span>
+        )}
       </Body>
     </li>
   );
+}
+
+function deliveredStatus(granted: boolean): FeatureStatus {
+  return granted ? "included" : "excluded";
+}
+
+function upcomingStatus(granted: boolean): FeatureStatus {
+  return granted ? "soon" : "excluded";
 }
 
 export function PlanFeaturesCard({ plan }: { readonly plan: Plan }) {
@@ -270,6 +288,10 @@ export function PlanFeaturesCard({ plan }: { readonly plan: Plan }) {
         return key ? t(key) : value;
       })
       .join(", ");
+  // Announcements (`notificationChannels: "announcements"`) are deferred to v1.1.
+  const activeChannels = features.notificationChannels.filter(
+    (channel) => channel !== "announcements",
+  );
   return (
     <Card aria-labelledby={headingId} {...applyStyles(styles.panel)}>
       <CardHeader className={styles.header}>
@@ -280,13 +302,13 @@ export function PlanFeaturesCard({ plan }: { readonly plan: Plan }) {
       <CardContent className={styles.content}>
         <ul {...applyStyles(styles.featureList)}>
           <Feature
-            included
+            status="included"
             label={t("billing.features.formats", {
               formats: list(features.competitionFormats, PLAN_FORMAT_LABEL),
             })}
           />
           <Feature
-            included
+            status="included"
             label={
               limits.teamsPerCompetition === null
                 ? t("billing.features.teamsUnlimited")
@@ -294,29 +316,29 @@ export function PlanFeaturesCard({ plan }: { readonly plan: Plan }) {
             }
           />
           <Feature
-            included={features.automaticProviderSync}
+            status={upcomingStatus(features.automaticProviderSync)}
             label={t("billing.features.automaticProviderSync")}
           />
           <Feature
-            included={features.performanceRanking}
+            status={deliveredStatus(features.performanceRanking)}
             label={t("billing.features.performanceRanking")}
           />
           <Feature
-            included={features.premiumAnalytics}
+            status={upcomingStatus(features.premiumAnalytics)}
             label={t("billing.features.premiumAnalytics")}
           />
           <Feature
-            included={features.organizerAnalytics !== "none"}
+            status={upcomingStatus(features.organizerAnalytics !== "none")}
             label={t(`billing.features.organizerAnalytics.${features.organizerAnalytics}`)}
           />
           <Feature
-            included
+            status={features.portalBranding === "futrob" ? "included" : "soon"}
             label={t(`billing.features.portalBranding.${features.portalBranding}`)}
           />
           <Feature
-            included
+            status="included"
             label={t("billing.features.notifications", {
-              channels: list(features.notificationChannels, CHANNEL_LABEL),
+              channels: list(activeChannels, CHANNEL_LABEL),
             })}
           />
         </ul>

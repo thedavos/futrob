@@ -5,29 +5,30 @@
 
 ## Planes de organización
 
-| Entitlement                       | Gratis (`free`)           | Pro (`pro`)                               | Liga (`league`)                              |
-| --------------------------------- | ------------------------- | ----------------------------------------- | -------------------------------------------- |
-| Competiciones activas             | 1                         | 5                                         | Ilimitadas                                   |
-| Equipos por competición           | 12                        | 32                                        | Ilimitados                                   |
-| Formatos                          | Liga, eliminación directa | Todos los del MVP, sistema suizo incluido | Todos, sistema suizo incluido                |
-| Sync con el proveedor (jobs/mes)  | 60                        | 600 + sync automático                     | 5000 de uso justo, prioritario               |
-| Staff por organización            | 2                         | 10                                        | Ilimitado                                    |
-| Ranking de rendimiento 0–100      | No                        | Sí                                        | Sí                                           |
-| Analíticas premium equipo/jugador | No                        | Sí                                        | Sí                                           |
-| Analítica de organizador          | No                        | Básica                                    | Completa                                     |
-| Portal público                    | Marca Futrob              | Logo y colores                            | Branding avanzado (sin white-label, WONT-03) |
-| Notificaciones                    | Web                       | Web + email                               | Web + email + anuncios                       |
+| Entitlement                       | Gratis (`free`)           | Pro (`pro`)                               | Liga (`league`)                             |
+| --------------------------------- | ------------------------- | ----------------------------------------- | ------------------------------------------- |
+| Competiciones activas             | 1                         | 5                                         | Ilimitadas                                  |
+| Equipos por competición           | 12                        | 32                                        | Ilimitados                                  |
+| Formatos                          | Liga, eliminación directa | Todos los del MVP, sistema suizo incluido | Todos, sistema suizo incluido               |
+| Sync con el proveedor (jobs/mes)  | 60                        | 600 + sync automático                     | 5000 de uso justo, prioritario              |
+| Staff por organización            | 2                         | 10                                        | Ilimitado                                   |
+| Ranking de rendimiento 0–100      | No                        | Sí                                        | Sí                                          |
+| Analíticas premium equipo/jugador | No                        | Sí _(v1.1 · Próximamente)_                | Sí _(v1.1 · Próximamente)_                  |
+| Analítica de organizador          | No                        | Básica _(v1.1 · Próximamente)_            | Completa _(v1.1 · Próximamente)_            |
+| Portal público                    | Marca Futrob              | Logo y colores _(v1.1 · Próximamente)_    | Branding avanzado _(v1.1 · Próximamente)_   |
+| Notificaciones                    | Web                       | Web + email                               | Web + email + anuncios _(anuncios en v1.1)_ |
 
 **Precios de lista (hipótesis):** Gratis 0 USD, Pro 9 USD y Liga 29 USD al mes. Solo se muestran en
 `/pricing`, viven en `pricing-model.ts` y no están en el catálogo porque no hay cobro automático.
 
-**Qué promete `/pricing` (BILL-01b):** solo lo que el producto entrega hoy. Los entitlements del
-catálogo sin consumidor (sincronización automática, branding del portal con logo, colores o
-avanzado) aparecen con la insignia «Próximamente» en lugar de una marca de incluido. `/pricing` no
-lista notificaciones por email ni anuncios, ni sincronización prioritaria, hasta que existan. La
-regla vive en `pricing-model.ts` (`undelivered`): el cambio que construye un consumidor lo
-convierte en `included` en la misma PR. Esto sustituye la decisión del 2026-11-06 de anunciar lo
-no construido sin marca.
+**Qué promete `/pricing` y el resumen de plan (BILL-01b + recorte MVP 2026-12-01):** solo lo que el
+producto entrega hoy. Los entitlements del catálogo sin consumidor o diferidos a **v1.1**
+(sincronización automática, analíticas premium de equipo/jugador, analítica de organizador y
+branding del portal con logo, colores o avanzado) aparecen con la insignia «Próximamente» en lugar
+de una marca de incluido. Los anuncios (`announcements`) y la sincronización prioritaria tampoco se
+venden como activos hasta v1.1. La regla vive en `pricing-model.ts` (`undelivered`) y en
+`organization-plan-sections.tsx`: el cambio que construye un consumidor lo convierte en `included`
+en la misma PR. Esto sustituye la decisión del 2026-11-06 de anunciar lo no construido sin marca.
 
 **Sistema suizo:** formato del catálogo en Pro y Liga, no en Gratis
 ([ADR-0027](/docs/adr/0027-swiss-format-rounds-paired-by-reconciliation.md)). `/pricing` lo muestra
@@ -36,10 +37,11 @@ desde el catálogo, igual que los demás formatos.
 Los números de la tabla son **datos del catálogo** (`billing_plans` en Postgres), no constantes de código.
 Los cupos de sync son hipótesis de coste: cambiarlos es una actualización de datos auditable.
 
-## Add-on personal
+## Add-on personal _(diferido a v1.1)_
 
-**Jugador Premium** (`player_premium`) pertenece a un Actor, no a una organización. En la Fase 0
-solo existe el plan y su entitlement (`playerPremiumInsights`); sus features no están construidas.
+**Jugador Premium** (`player_premium`) pertenece a un Actor, no a una organización. Queda diferido
+formalmente a **v1.1** (recorte MVP 2026-12-01): en la Fase 0 solo existe el registro del catálogo y
+su entitlement (`playerPremiumInsights`), sin superficie de compra ni features construidas.
 
 ## Reglas
 
