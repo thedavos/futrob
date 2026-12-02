@@ -20,6 +20,7 @@ import {
   createCompetitionDraftRequestSchema,
   createCompetitionInvitationRequestSchema,
   exploreCompetitionsQuerySchema,
+  finishCompetitionRequestSchema,
   getMyCompetitionApplicationResponseSchema,
   openCompetitionsQuerySchema,
   listCompetitionParticipantsResponseSchema,
@@ -292,6 +293,64 @@ export const closeCompetitionRegistrationRoute = defineRoute({
   summary: "Close registration and return the competition to draft; entries are kept",
   params: pathParams(["organizationId", "competitionId"]),
   success: { status: 200, description: "Competition back in draft", schema: CompetitionDraft },
+  errors: [403, 404, 409],
+});
+
+export const pauseCompetitionRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/competitions/{competitionId}/pause",
+  operationId: "pauseCompetition",
+  tags: ["competitions"],
+  summary:
+    "Pause a published competition; it keeps its plan slot, stays public and takes no new entries or schedule changes",
+  params: pathParams(["organizationId", "competitionId"]),
+  success: { status: 200, description: "Paused competition", schema: CompetitionDraft },
+  errors: [403, 404, 409],
+});
+
+export const resumeCompetitionRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/competitions/{competitionId}/resume",
+  operationId: "resumeCompetition",
+  tags: ["competitions"],
+  summary: "Resume a paused competition",
+  params: pathParams(["organizationId", "competitionId"]),
+  success: { status: 200, description: "Published competition", schema: CompetitionDraft },
+  errors: [403, 404, 409],
+});
+
+export const finishCompetitionRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/competitions/{competitionId}/finish",
+  operationId: "finishCompetition",
+  tags: ["competitions"],
+  summary:
+    "Finish a published or paused competition and free its plan slot; unofficial Encounters need confirmUnofficialEncounters",
+  params: pathParams(["organizationId", "competitionId"]),
+  body: finishCompetitionRequestSchema,
+  success: { status: 200, description: "Finished competition", schema: CompetitionDraft },
+  errors: [400, 403, 404, 409],
+});
+
+export const archiveCompetitionRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/competitions/{competitionId}/archive",
+  operationId: "archiveCompetition",
+  tags: ["competitions"],
+  summary: "Archive a finished competition; the public portal stops serving it",
+  params: pathParams(["organizationId", "competitionId"]),
+  success: { status: 200, description: "Archived competition", schema: CompetitionDraft },
+  errors: [403, 404, 409],
+});
+
+export const deleteCompetitionDraftRoute = defineRoute({
+  method: "delete",
+  path: "/organizations/{organizationId}/competitions/{competitionId}",
+  operationId: "deleteCompetitionDraft",
+  tags: ["competitions"],
+  summary: "Delete a never-published draft and free its plan slot",
+  params: pathParams(["organizationId", "competitionId"]),
+  success: { status: 204, description: "Draft deleted" },
   errors: [403, 404, 409],
 });
 

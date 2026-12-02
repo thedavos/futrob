@@ -1,3 +1,4 @@
+import { isPlayStoppedStatus } from "../../domain/policies/competition-lifecycle.ts";
 import {
   err,
   ok,
@@ -10,6 +11,7 @@ import {
 import type { CompetitionEntry } from "../../domain/entities/competition-entry.ts";
 import {
   CompetitionNotFound,
+  CompetitionRegistrationClosed,
   CompetitionAuthorizationForbidden,
   EntryAlreadyDecided,
   EntryNotFound,
@@ -80,6 +82,15 @@ export class ApproveCompetitionEntryUseCase {
         new CompetitionNotFound({
           code: "competitions.not_found",
           message: "Competition not found",
+        }),
+      );
+    }
+
+    if (isPlayStoppedStatus(draft.competition.status)) {
+      return err(
+        new CompetitionRegistrationClosed({
+          code: "competitions.registration_closed",
+          message: "The competition no longer accepts entries",
         }),
       );
     }

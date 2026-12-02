@@ -5634,6 +5634,53 @@
       }
     },
     "/organizations/{organizationId}/competitions/{competitionId}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "competitionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Draft deleted",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "deleteCompetitionDraft",
+        "tags": [
+          "competitions"
+        ],
+        "summary": "Delete a never-published draft and free its plan slot"
+      },
       "get": {
         "parameters": [
           {
@@ -5769,6 +5816,62 @@
             }
           }
         }
+      }
+    },
+    "/organizations/{organizationId}/competitions/{competitionId}/archive": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "competitionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archived competition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionDraft"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "archiveCompetition",
+        "tags": [
+          "competitions"
+        ],
+        "summary": "Archive a finished competition; the public portal stops serving it"
       }
     },
     "/organizations/{organizationId}/competitions/{competitionId}/cover": {
@@ -6690,6 +6793,87 @@
         }
       }
     },
+    "/organizations/{organizationId}/competitions/{competitionId}/finish": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "competitionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Finished competition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionDraft"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "finishCompetition",
+        "tags": [
+          "competitions"
+        ],
+        "summary": "Finish a published or paused competition and free its plan slot; unofficial Encounters need confirmUnofficialEncounters",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmUnofficialEncounters": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organizations/{organizationId}/competitions/{competitionId}/fixture": {
       "post": {
         "parameters": [
@@ -7537,6 +7721,62 @@
         "summary": "Remove a participant while the competition is a draft"
       }
     },
+    "/organizations/{organizationId}/competitions/{competitionId}/pause": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "competitionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paused competition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionDraft"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "pauseCompetition",
+        "tags": [
+          "competitions"
+        ],
+        "summary": "Pause a published competition; it keeps its plan slot, stays public and takes no new entries or schedule changes"
+      }
+    },
     "/organizations/{organizationId}/competitions/{competitionId}/publish": {
       "post": {
         "parameters": [
@@ -7771,6 +8011,62 @@
           "competitions"
         ],
         "summary": "Open registration for a valid draft; format and rules freeze until it closes"
+      }
+    },
+    "/organizations/{organizationId}/competitions/{competitionId}/resume": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "competitionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published competition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionDraft"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "resumeCompetition",
+        "tags": [
+          "competitions"
+        ],
+        "summary": "Resume a paused competition"
       }
     },
     "/organizations/{organizationId}/competitions/{competitionId}/sanctions": {
@@ -13463,6 +13759,10 @@
               },
               "format": {
                 "type": "string"
+              },
+              "unofficialEncounters": {
+                "type": "integer",
+                "minimum": 0
               },
               "blockers": {
                 "type": "array",

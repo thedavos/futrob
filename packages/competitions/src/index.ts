@@ -59,7 +59,22 @@ export {
   PUBLISHABLE_STATUSES,
   canEditParticipants,
   canPublish,
+  COMPETITION_LIFECYCLE_ACTIONS,
+  COMPETITION_LIFECYCLE_REASON_MAX_LENGTH,
+  COMPETITION_LIFECYCLE_TRANSITIONS,
+  PLAY_STOPPED_STATUSES,
+  availableLifecycleActions,
+  canApplyLifecycleAction,
+  isPlayStoppedStatus,
+  type CompetitionLifecycleAction,
+  type CompetitionLifecycleTarget,
 } from "./domain/policies/competition-lifecycle.ts";
+export type {
+  CompetitionEncounterProgressPort,
+  CompetitionLifecycleAuditEntry,
+  CompetitionLifecycleAuditPort,
+  CompetitionQuotaLockPort,
+} from "./domain/ports/competition-lifecycle.ports.ts";
 export {
   DISCOVERABLE_COMPETITION_STATUSES,
   isDiscoverableCompetitionStatus,
@@ -120,6 +135,11 @@ export {
   type RemoveCompetitionParticipantError,
   type ChangeCompetitionMembershipRoleError,
   type GetDiscoverableCompetitionError,
+  CompetitionTransitionNotAllowed,
+  CompetitionFinishConfirmationRequired,
+  InvalidCompetitionLifecycleReason,
+  type CompetitionLifecycleError,
+  type FinishCompetitionError,
 } from "./domain/errors/competition.errors.ts";
 
 export {
@@ -161,6 +181,16 @@ export {
   UpdateCompetitionDraftUseCase,
   type UpdateCompetitionDraftInput,
 } from "./application/update-competition-draft/update-competition-draft.use-case.ts";
+export {
+  ArchiveCompetitionUseCase,
+  DeleteCompetitionDraftUseCase,
+  FinishCompetitionUseCase,
+  PauseCompetitionUseCase,
+  ResumeCompetitionUseCase,
+  type CompetitionLifecycleDependencies,
+  type CompetitionLifecycleInput,
+  type FinishCompetitionInput,
+} from "./application/competition-lifecycle/competition-lifecycle.use-cases.ts";
 export { PublishCompetitionUseCase } from "./application/publish-competition/publish-competition.use-case.ts";
 export {
   UpdateCompetitionCoverUseCase,

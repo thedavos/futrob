@@ -47,6 +47,7 @@ const homeTeamId = asTeamId("team-home");
 const awayTeamId = asTeamId("team-away");
 const actorId = asActorId("captain-1");
 const defaultApprovals = {
+  acceptsNewRequests: true,
   minimumNoticeHours: 12,
   proposalExpiryHours: 12,
   requiresOpponentApproval: true,
@@ -633,6 +634,24 @@ describe("CreateScheduleChangeRequestUseCase", () => {
 
     const error = expectErrorCode(result, "scheduling.rescheduling_disabled");
     expect(error).toBeInstanceOf(ReschedulingDisabled);
+    expect(harness.requests.rows).toHaveLength(0);
+  });
+
+  it("blocks new requests while the competition takes none", async () => {
+    const harness = createHarness({
+      getRules: async () => ({
+        ...defaultApprovals,
+        acceptsNewRequests: false,
+        allowRescheduling: true,
+        maxReschedulesPerTeam: 2,
+      }),
+    });
+
+    const result = await harness.useCase.execute(validInput);
+
+    expect(expectErrorCode(result, "scheduling.rescheduling_disabled")).toBeInstanceOf(
+      ReschedulingDisabled,
+    );
     expect(harness.requests.rows).toHaveLength(0);
   });
 

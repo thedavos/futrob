@@ -183,6 +183,10 @@ it.each([
   ["teams.roster_member_added", "Jugador añadido a la plantilla"],
   ["results.confirmation_expired", "Confirmación vencida"],
   ["teams.external_club_connected", "Club asociado"],
+  ["competitions.paused", "Competición pausada"],
+  ["competitions.finished", "Competición finalizada"],
+  ["competitions.archived", "Competición archivada"],
+  ["competitions.draft_deleted", "Borrador eliminado"],
   ["game_data.sync_queued", "Sincronización solicitada"],
   ["game_data.sync_completed", "Sincronización completada"],
 ])("translates the audit action %s", (action, label) => {

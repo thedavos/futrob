@@ -145,6 +145,7 @@ function listUseCase(deps: {
     rules: {
       getRules: async () => ({
         allowRescheduling: true,
+        acceptsNewRequests: true,
         maxReschedulesPerTeam: 2,
         minimumNoticeHours: 12,
         proposalExpiryHours: 12,

@@ -60,6 +60,9 @@ su entitlement (`playerPremiumInsights`), sin superficie de compra ni features c
 ## Definiciones operativas (defaults de la Fase 0)
 
 - **Competición activa:** cualquier estado distinto de `finished` y `archived` (incluye `draft`).
+  El cupo se libera al finalizar una competición o al eliminar un borrador nunca publicado; la
+  pausa lo conserva para poder reanudar. La creación y esas transiciones se serializan por
+  organización, así que dos creaciones simultáneas no superan el límite.
 - **Staff:** membresías de organización con rol `organizer` o `staff`.
 - **Periodo de cupo:** mes calendario UTC.
 - **Equipos por competición:** inscripciones aprobadas; el cupo efectivo es el menor entre el límite del plan y el `max` de la competición.

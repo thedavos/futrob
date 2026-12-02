@@ -24,6 +24,7 @@ import {
   asActorId,
   asCompetitionId,
   asOrganizationId,
+  Panic,
   type CompetitionId,
   type OrganizationId,
 } from "@futrob/shared-kernel";
@@ -31,30 +32,50 @@ import type { Pool } from "pg";
 import { pgTextSchema, pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 import {
   getPgExecutor,
-  isInPgTransaction,
+  joinOrRunInPgTransaction,
   type PgExecutor,
 } from "@/adapters/persistence/pg-transaction.ts";
 
 export class PostgresCompetitionRepository implements CompetitionRepository {
   constructor(private readonly pool: Pool) {}
 
-  async saveDraft(draft: CompetitionDraft): Promise<CompetitionDraft> {
-    if (isInPgTransaction()) {
-      return this.writeDraft(getPgExecutor(this.pool), draft);
-    }
+  saveDraft(draft: CompetitionDraft): Promise<CompetitionDraft> {
+    return joinOrRunInPgTransaction(this.pool, () =>
+      this.writeDraft(getPgExecutor(this.pool), draft),
+    );
+  }
 
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      const result = await this.writeDraft(client, draft);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
+  async updateDraft(draft: CompetitionDraft): Promise<CompetitionDraft | null> {
+    return joinOrRunInPgTransaction(this.pool, async () => {
+      const executor = getPgExecutor(this.pool);
+      // Locks the row, so a concurrent delete either runs first (no row) or waits for this edit.
+      const result = await executor.query(
+        `UPDATE competitions SET
+           name = $3, game_edition = $4, platform = $5, region = $6, time_zone = $7, format = $8,
+           min_teams = $9, max_teams = $10, starts_on = $11, ends_on = $12, cover_kind = $13,
+           cover_value = $14, updated_at = $15
+         WHERE id = $1 AND organization_id = $2 AND status = 'draft'
+         RETURNING *`,
+        [
+          draft.competition.id,
+          draft.competition.organizationId,
+          draft.competition.name,
+          draft.competition.gameEdition,
+          draft.competition.platform,
+          draft.competition.region,
+          draft.competition.timeZone,
+          draft.competition.format,
+          draft.competition.teams.min,
+          draft.competition.teams.max,
+          draft.competition.schedule.startsOn,
+          draft.competition.schedule.endsOn,
+          ...coverColumns(draft.competition.cover),
+          draft.competition.updatedAt.toISOString(),
+        ],
+      );
+      if (!result.rows[0]) return null;
+      return this.writeRules(executor, rehydrateCompetition(result.rows[0]), draft);
+    });
   }
 
   private async writeDraft(
@@ -106,7 +127,15 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
         ...coverColumns(draft.competition.cover),
       ],
     );
-    const competition = rehydrateCompetition(competitionResult.rows[0]);
+    if (!competitionResult.rows[0]) throw new Panic("Cannot save a competition that left draft");
+    return this.writeRules(executor, rehydrateCompetition(competitionResult.rows[0]), draft);
+  }
+
+  private async writeRules(
+    executor: PgExecutor,
+    competition: Competition,
+    draft: CompetitionDraft,
+  ): Promise<CompetitionDraft> {
     const rulesResult = await executor.query(
       `INSERT INTO competition_rules (
          competition_id, version, regular_stage, knockout_stage, away_goals_enabled,
@@ -206,6 +235,14 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
     );
     if (!result.rows[0]) return null;
     return { ...draft, competition: rehydrateCompetition(result.rows[0]) };
+  }
+
+  async deleteDraft(organizationId: OrganizationId, competitionId: CompetitionId) {
+    const result = await getPgExecutor(this.pool).query(
+      `DELETE FROM competitions WHERE id = $1 AND organization_id = $2 AND status = 'draft'`,
+      [competitionId, organizationId],
+    );
+    return (result.rowCount ?? 0) > 0;
   }
 
   async findById(

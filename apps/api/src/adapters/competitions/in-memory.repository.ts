@@ -22,6 +22,17 @@ export class InMemoryCompetitionRepository implements CompetitionRepository {
     return draft;
   }
 
+  async updateDraft(draft: CompetitionDraft): Promise<CompetitionDraft | null> {
+    const current = this.byId.get(draft.competition.id);
+    if (
+      current?.competition.organizationId !== draft.competition.organizationId ||
+      current.competition.status !== "draft"
+    )
+      return null;
+    this.byId.set(draft.competition.id, draft);
+    return draft;
+  }
+
   async publish(draft: CompetitionDraft): Promise<CompetitionDraft> {
     this.byId.set(draft.competition.id, draft);
     return draft;
@@ -59,6 +70,13 @@ export class InMemoryCompetitionRepository implements CompetitionRepository {
     };
     this.byId.set(saved.competition.id, saved);
     return saved;
+  }
+
+  async deleteDraft(organizationId: OrganizationId, competitionId: CompetitionId) {
+    const current = this.byId.get(competitionId);
+    if (current?.competition.organizationId !== organizationId) return false;
+    if (current.competition.status !== "draft") return false;
+    return this.byId.delete(competitionId);
   }
 
   async changeStatus(

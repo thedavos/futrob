@@ -207,6 +207,79 @@ describe("context discovery SDK resources", () => {
     });
   });
 
+  it("runs the lifecycle commands against their endpoints", async () => {
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    const draft = (status: string) => ({
+      competition: {
+        id: "competition-1",
+        organizationId: "org-1",
+        name: "Liga Norte",
+        status,
+        modality: "fc-clubs",
+        exploreListing: "listed",
+        gameEdition: "FC 26",
+        platform: "pc",
+        region: "south-america",
+        timeZone: "America/Lima",
+        format: "league",
+        teams: { min: 2, max: null },
+        schedule: { startsOn: null, endsOn: null },
+        cover: { kind: "preset", preset: "cup" },
+        createdAt: "2026-08-07T12:00:00.000Z",
+        updatedAt: "2026-08-07T12:00:00.000Z",
+      },
+      rules: {
+        version: 1,
+        regularStage: null,
+        knockoutStage: null,
+        awayGoalsEnabled: false,
+        maxRosterSize: null,
+        rankingEligibility: null,
+        createdAt: "2026-08-07T12:00:00.000Z",
+      },
+    });
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        const url = requestUrl(input);
+        calls.push({
+          url,
+          method: init?.method ?? "GET",
+          body: init?.body ? parseMockJsonBody(init) : null,
+        });
+        if (init?.method === "DELETE") return new Response(null, { status: 204 });
+        return Response.json(draft(url.endsWith("/finish") ? "finished" : "paused"));
+      }),
+    });
+
+    const paused = await client.competitions.pause("org-1", "competition-1");
+    const finished = await client.competitions.finish("org-1", "competition-1", {
+      confirmUnofficialEncounters: true,
+      reason: "Fin",
+    });
+    await client.competitions.deleteDraft("org-1", "competition-2");
+
+    expect(paused.competition.status).toBe("paused");
+    expect(finished.competition.status).toBe("finished");
+    expect(calls).toEqual([
+      {
+        url: "https://app.example.com/api/v1/organizations/org-1/competitions/competition-1/pause",
+        method: "POST",
+        body: null,
+      },
+      {
+        url: "https://app.example.com/api/v1/organizations/org-1/competitions/competition-1/finish",
+        method: "POST",
+        body: { confirmUnofficialEncounters: true, reason: "Fin" },
+      },
+      {
+        url: "https://app.example.com/api/v1/organizations/org-1/competitions/competition-2",
+        method: "DELETE",
+        body: null,
+      },
+    ]);
+  });
+
   it("applies to a competition and reads the actor's application", async () => {
     const calls: { url: string; method: string; body: unknown }[] = [];
     const application = {

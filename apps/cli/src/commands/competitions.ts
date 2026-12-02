@@ -10,7 +10,7 @@ import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
 import type { ClientConfig } from "../lib/futrob-client.ts";
 import type { CliError } from "../lib/errors.ts";
-import { flagString, parseCommon } from "../lib/parse-flags.ts";
+import { flagBoolean, flagString, parseCommon } from "../lib/parse-flags.ts";
 import { print, printJson } from "../lib/print.ts";
 
 const USAGE = `Uso:
@@ -21,6 +21,11 @@ const USAGE = `Uso:
   npm run cli -- comp-publish <orgId> <compId>
   npm run cli -- comp-registration-open <orgId> <compId>
   npm run cli -- comp-registration-close <orgId> <compId>
+  npm run cli -- comp-pause <orgId> <compId>
+  npm run cli -- comp-resume <orgId> <compId>
+  npm run cli -- comp-finish <orgId> <compId> [--confirm-unofficial] [--reason text]
+  npm run cli -- comp-archive <orgId> <compId>
+  npm run cli -- comp-delete-draft <orgId> <compId>
   npm run cli -- participant-add <orgId> <compId> <teamId>
   npm run cli -- participant-list <orgId> <compId>
   npm run cli -- entry-register <orgId> <compId> <teamId>
@@ -356,6 +361,60 @@ export function statisticsRebuild(raw: string[]): Effect.Effect<number, CliError
       client.statistics.rebuildCompetitionStatistics({ organizationId, competitionId }),
     );
     printJson(result);
+    return 0;
+  });
+}
+
+type LifecycleStep = "pause" | "resume" | "archive";
+
+const LIFECYCLE_DONE = {
+  pause: "Competición pausada (conserva su cupo)",
+  resume: "Competición reanudada",
+  archive: "Competición archivada (fuera del portal público)",
+} as const satisfies Record<LifecycleStep, string>;
+
+function lifecycleStep(step: LifecycleStep, raw: string[]): Effect.Effect<number, CliError> {
+  return Effect.gen(function* () {
+    const common = parseCommon(raw);
+    const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
+    const result = yield* apiCall(configOf(common), (client) =>
+      client.competitions[step](organizationId, competitionId),
+    );
+    if (common.json) printJson(result);
+    else print(`${LIFECYCLE_DONE[step]}: ${competitionId}`);
+    return 0;
+  });
+}
+
+export const compPause = (raw: string[]) => lifecycleStep("pause", raw);
+export const compResume = (raw: string[]) => lifecycleStep("resume", raw);
+export const compArchive = (raw: string[]) => lifecycleStep("archive", raw);
+
+export function compFinish(raw: string[]): Effect.Effect<number, CliError> {
+  return Effect.gen(function* () {
+    const common = parseCommon(raw);
+    const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
+    const finished = yield* apiCall(configOf(common), (client) =>
+      client.competitions.finish(organizationId, competitionId, {
+        confirmUnofficialEncounters: flagBoolean(common.flags, "confirm-unofficial"),
+        reason: flagString(common.flags, "reason") ?? null,
+      }),
+    );
+    if (common.json) printJson(finished);
+    else print(`Competición finalizada (cupo liberado): ${competitionId}`);
+    return 0;
+  });
+}
+
+export function compDeleteDraft(raw: string[]): Effect.Effect<number, CliError> {
+  return Effect.gen(function* () {
+    const common = parseCommon(raw);
+    const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
+    yield* apiCall(configOf(common), (client) =>
+      client.competitions.deleteDraft(organizationId, competitionId),
+    );
+    if (common.json) printJson({ deleted: competitionId });
+    else print(`Borrador eliminado (cupo liberado): ${competitionId}`);
     return 0;
   });
 }

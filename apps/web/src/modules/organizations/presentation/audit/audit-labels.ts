@@ -145,6 +145,33 @@ const ACTION_CATALOG = {
     category: "competition",
     variant: "neutral",
   },
+  "competitions.paused": {
+    labelKey: "audit.action.competitionPaused",
+    category: "competition",
+    variant: "warning",
+  },
+  "competitions.resumed": {
+    labelKey: "audit.action.competitionResumed",
+    category: "competition",
+    variant: "neutral",
+  },
+  "competitions.finished": {
+    labelKey: "audit.action.competitionFinished",
+    category: "competition",
+    variant: "neutral",
+    icon: TrophyIcon,
+  },
+  "competitions.archived": {
+    labelKey: "audit.action.competitionArchived",
+    category: "competition",
+    variant: "neutral",
+  },
+  "competitions.draft_deleted": {
+    labelKey: "audit.action.competitionDraftDeleted",
+    category: "competition",
+    variant: "destructive",
+    icon: WarningCircleIcon,
+  },
   "competitions.entry_registered": {
     labelKey: "audit.action.entryRegistered",
     category: "competition",

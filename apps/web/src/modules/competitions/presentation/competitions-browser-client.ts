@@ -1,4 +1,6 @@
 import {
+  apiErrorDetailsSchema,
+  type ApiErrorDetails,
   createCompetitionDraftRequestSchema,
   createCompetitionDraftResponseSchema,
   exploreCompetitionsQuerySchema,
@@ -25,6 +27,9 @@ import {
   addCompetitionParticipantResponseSchema,
   publishCompetitionResponseSchema,
   competitionRegistrationResponseSchema,
+  competitionLifecycleResponseSchema,
+  type CompetitionLifecycleResponse,
+  type FinishCompetitionRequest,
   updateCompetitionCoverRequestSchema,
   updateCompetitionCoverResponseSchema,
   type UpdateCompetitionCoverRequest,
@@ -63,6 +68,8 @@ export class CompetitionsClientError extends Error {
     readonly status: number,
     readonly code: string,
     message?: string,
+    /** The API error's details, such as the unofficial Encounters that stop a finish. */
+    readonly details: ApiErrorDetails = {},
   ) {
     super(message ?? code);
     this.name = "CompetitionsClientError";
@@ -113,7 +120,12 @@ async function competitionRequest<T>(
   });
   const raw: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    throw createCompetitionsError(response.status, errorCode(raw, "competitions.request_failed"));
+    throw new CompetitionsClientError(
+      response.status,
+      errorCode(raw, "competitions.request_failed"),
+      undefined,
+      errorDetails(raw),
+    );
   }
   return schema.parse(raw);
 }
@@ -367,7 +379,42 @@ export function setCompetitionRegistration(
   );
 }
 
+/** Organizer lifecycle commands (issue #355); `delete_draft` answers no body. */
+export type CompetitionLifecycleCommand =
+  | { readonly action: "pause" | "resume" | "archive" }
+  | ({ readonly action: "finish" } & FinishCompetitionRequest)
+  | { readonly action: "delete_draft" };
+
+export function runCompetitionLifecycleCommand(
+  organizationId: string,
+  competitionId: string,
+  command: CompetitionLifecycleCommand,
+): Promise<CompetitionLifecycleResponse | null> {
+  const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}`;
+  if (command.action === "delete_draft")
+    return competitionRequest(base, { method: "DELETE" }, z.null());
+  if (command.action === "finish") {
+    const { action, ...body } = command;
+    return competitionRequest(
+      `${base}/${action}`,
+      { method: "POST", body },
+      competitionLifecycleResponseSchema,
+    );
+  }
+  return competitionRequest(
+    `${base}/${command.action}`,
+    { method: "POST" },
+    competitionLifecycleResponseSchema,
+  );
+}
+
 const errorBodySchema = z.object({ code: z.string() });
+const errorDetailsBodySchema = z.object({ details: apiErrorDetailsSchema });
+
+function errorDetails(raw: UnparsedResponseBody): ApiErrorDetails {
+  const parsed = errorDetailsBodySchema.safeParse(raw);
+  return parsed.success ? parsed.data.details : {};
+}
 
 function errorCode(raw: UnparsedResponseBody, fallback: string): string {
   const parsed = errorBodySchema.safeParse(raw);

@@ -1,4 +1,5 @@
 import { createOrganizationAudit } from "./organization-audit.composition.ts";
+import { createCompetitionLifecycle } from "./competition-lifecycle.composition.ts";
 import { createRateLimitCheck } from "./rate-limits.composition.ts";
 import type { AppModules, CreateModulesInput } from "./app-modules.ts";
 export type { AppModules, CreateModulesInput } from "./app-modules.ts";
@@ -181,9 +182,20 @@ export function createModules(input: CreateModulesInput): AppModules {
     { pool, authorization: deferredAuthorization, clock, ids, transaction },
     modules,
   );
+  const competitionLifecycle = createCompetitionLifecycle({
+    authorization: deferredAuthorization,
+    clock,
+    ids,
+    transaction,
+    operations: audit.operations,
+    competitions,
+    scheduling: matchOps.scheduling,
+    results: matchOps.results,
+  });
   return {
     ...modules,
     audit,
+    competitionLifecycle,
     competitionInvitations: new CompetitionInvitationAcceptanceFlow(modules),
     onboardingCompletion: new OnboardingCompletionFlow(modules),
   };

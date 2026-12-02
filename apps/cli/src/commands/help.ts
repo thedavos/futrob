@@ -43,6 +43,11 @@ Integración (requieren npm run dev; auth: FUTROB_INTERNAL_JOB_SECRET + --actor)
   comp-publish <orgId> <compId>
   comp-registration-open <orgId> <compId>
   comp-registration-close <orgId> <compId>
+  comp-pause <orgId> <compId>
+  comp-resume <orgId> <compId>
+  comp-finish <orgId> <compId> [--confirm-unofficial] [--reason text]
+  comp-archive <orgId> <compId>
+  comp-delete-draft <orgId> <compId>
   comp-explore [--q name] [--format league] [--status published]
   comp-explore-show <competitionId>
   comp-apply <competitionId> <teamName> [--key creationKey]

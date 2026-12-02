@@ -9,6 +9,7 @@ import {
   type IdGeneratorPort,
   type OrganizationId,
   type Result,
+  type TransactionPort,
 } from "@futrob/shared-kernel";
 import type {
   Competition,
@@ -31,6 +32,7 @@ import type {
   CompetitionRepository,
 } from "../../domain/ports/competition.repository.ts";
 import type { CompetitionPlanLimitsPort } from "../../domain/ports/competition-plan-limits.port.ts";
+import type { CompetitionQuotaLockPort } from "../../domain/ports/competition-lifecycle.ports.ts";
 import type { CompetitionMatchRules } from "../../domain/value-objects/resolution-mode.ts";
 import { isActiveCompetitionStatus } from "../../domain/policies/competition-lifecycle.ts";
 import { COMPETITION_PERMISSION } from "../../domain/policies/competition-permissions.ts";
@@ -70,6 +72,9 @@ export class CreateCompetitionDraftUseCase {
       readonly clock: ClockPort;
       readonly ids: IdGeneratorPort;
       readonly authorization: AuthorizationPort;
+      readonly transaction: TransactionPort;
+      /** Serializes the active-competitions check with the insert, per organization. */
+      readonly quotaLock: CompetitionQuotaLockPort;
     },
   ) {}
 
@@ -111,6 +116,18 @@ export class CreateCompetitionDraftUseCase {
       );
     }
 
+    return this.deps.transaction.runInTransaction(() =>
+      this.deps.quotaLock.runExclusive(input.organizationId, () =>
+        this.createOrReplay(input, { name, gameEdition, timeZone }),
+      ),
+    );
+  }
+
+  private async createOrReplay(
+    input: CreateCompetitionDraftInput,
+    trimmed: { readonly name: string; readonly gameEdition: string; readonly timeZone: string },
+  ): Promise<Result<CompetitionDraft, CreateCompetitionDraftError>> {
+    const { name, gameEdition, timeZone } = trimmed;
     const existing = input.creationKey
       ? await this.deps.competitions.findByCreationKey(input.creationKey)
       : null;

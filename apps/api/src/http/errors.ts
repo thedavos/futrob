@@ -81,6 +81,10 @@ const httpMappableFailureSchema = z.object({
 
 const taggedErrorDetailsSchema = apiErrorDetailsSchema.partial();
 const rescheduleNoticeDetailsSchema = apiErrorDetailsSchema.pick({ anchor: true }).strip();
+const lifecycleTransitionDetailsSchema = apiErrorDetailsSchema.pick({ status: true }).strip();
+const finishConfirmationDetailsSchema = apiErrorDetailsSchema
+  .pick({ unofficialEncounters: true })
+  .strip();
 
 const planGatedPropsSchema = z.object({
   limit: z.string().optional(),
@@ -121,6 +125,12 @@ function detailsFromTaggedProps(error: HttpMappableFailure): ApiErrorDetails | u
   if (isPlanGatedFailureCode(error.code)) return planGatedDetails(error);
   if (error.code === "scheduling.reschedule_notice_not_met") {
     return rescheduleNoticeDetailsSchema.parse(error);
+  }
+  if (error.code === "competitions.transition_not_allowed") {
+    return lifecycleTransitionDetailsSchema.parse(error);
+  }
+  if (error.code === "competitions.finish_confirmation_required") {
+    return finishConfirmationDetailsSchema.parse(error);
   }
   const parsed = taggedErrorDetailsSchema.safeParse(error);
   if (!parsed.success) return undefined;
@@ -197,6 +207,8 @@ function statusForFailureCode(code: string): number {
     code === "scheduling.swiss_round_not_current" ||
     code === "scheduling.swiss_team_already_withdrawn" ||
     code === "competitions.sanctions_closed" ||
+    code === "competitions.transition_not_allowed" ||
+    code === "competitions.finish_confirmation_required" ||
     code === "competitions.sanction_already_revoked" ||
     code.includes("active_schedule_change_request_exists") ||
     code === "scheduling.schedule_change_request_closed" ||

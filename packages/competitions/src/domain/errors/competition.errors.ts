@@ -1,5 +1,6 @@
 import { TaggedError, type Permission } from "@futrob/shared-kernel";
-import type { CompetitionFormat } from "../entities/competition.ts";
+import type { CompetitionFormat, CompetitionStatus } from "../entities/competition.ts";
+import type { CompetitionLifecycleAction } from "../policies/competition-lifecycle.ts";
 
 export class CompetitionNotFound extends TaggedError("CompetitionNotFound")<{
   code: "competitions.not_found";
@@ -185,6 +186,7 @@ export type RemoveCompetitionParticipantError =
 
 export type ApproveCompetitionEntryError =
   | CompetitionPlanLimitReached
+  | CompetitionRegistrationClosed
   | EntryNotFound
   | EntryAlreadyDecided
   | CompetitionNotFound
@@ -210,3 +212,39 @@ export class CompetitionFormatNotInPlan extends TaggedError("CompetitionFormatNo
   format: CompetitionFormat;
   allowedFormats: readonly CompetitionFormat[];
 }> {}
+
+/** The command does not apply to the competition's current status (409). */
+export class CompetitionTransitionNotAllowed extends TaggedError(
+  "CompetitionTransitionNotAllowed",
+)<{
+  code: "competitions.transition_not_allowed";
+  message: string;
+  action: CompetitionLifecycleAction;
+  status: CompetitionStatus;
+}> {}
+
+/** Finishing with Encounters still unofficial needs the organizer's explicit confirmation. */
+export class CompetitionFinishConfirmationRequired extends TaggedError(
+  "CompetitionFinishConfirmationRequired",
+)<{
+  code: "competitions.finish_confirmation_required";
+  message: string;
+  unofficialEncounters: number;
+}> {}
+
+export class InvalidCompetitionLifecycleReason extends TaggedError(
+  "InvalidCompetitionLifecycleReason",
+)<{
+  code: "competitions.invalid_lifecycle_reason";
+  message: string;
+}> {}
+
+export type CompetitionLifecycleError =
+  | CompetitionNotFound
+  | CompetitionTransitionNotAllowed
+  | CompetitionAuthorizationForbidden;
+
+export type FinishCompetitionError =
+  | CompetitionLifecycleError
+  | CompetitionFinishConfirmationRequired
+  | InvalidCompetitionLifecycleReason;

@@ -29,6 +29,7 @@ import type { AccountDeletionComposition } from "./account-deletion.composition.
 import type { ListOrganizationMembersUseCase } from "@futrob/organizations";
 import type { OrganizationsModule } from "./organizations.module.ts";
 import type { CompetitionsModule } from "./competitions.module.ts";
+import type { CompetitionLifecycleCommands } from "./competition-lifecycle.composition.ts";
 import type { TeamsModule } from "./teams.module.ts";
 import type { AuthorizationModule } from "./authorization.module.ts";
 import type { withPlanUsage } from "./billing.module.ts";
@@ -59,6 +60,8 @@ export interface AppModules {
   /** Redeems a competition invitation and joins it in one transaction that rolls back on failure. */
   readonly competitionInvitations: CompetitionInvitationAcceptanceFlow;
   readonly competitions: CompetitionsModule;
+  /** Pause, resume, finish, archive and delete-draft with their audit entry (issue #355). */
+  readonly competitionLifecycle: CompetitionLifecycleCommands;
   readonly entryInvitations: EntryInvitationsComposition;
   /** Impose and revoke with their table rebuild and activity in one transaction (ADR-0028). */
   readonly sanctions: SanctionsComposition;

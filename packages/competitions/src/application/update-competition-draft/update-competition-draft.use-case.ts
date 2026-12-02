@@ -161,6 +161,14 @@ export class UpdateCompetitionDraftUseCase {
           message: "Rules are incompatible with the competition format",
         }),
       );
-    return ok(await this.deps.competitions.saveDraft({ competition, rules }));
+    const saved = await this.deps.competitions.updateDraft({ competition, rules });
+    if (!saved)
+      return err(
+        new CompetitionNotFound({
+          code: "competitions.not_found",
+          message: "Competition not found",
+        }),
+      );
+    return ok(saved);
   }
 }

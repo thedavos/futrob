@@ -30,6 +30,8 @@ export const apiErrorDetailsSchema = z
     used: z.number().int().nonnegative().optional(),
     resetsAt: z.iso.datetime().optional(),
     format: z.string().optional(),
+    /** Finishing a competition (HTTP 409): Encounters still without an official result. */
+    unofficialEncounters: z.number().int().nonnegative().optional(),
     /** Account deletion (HTTP 409): what the account holder must resolve first. */
     blockers: z.array(accountDeletionBlockerSchema).optional(),
   })

@@ -1,3 +1,4 @@
+import { inlineTransaction, serialQuotaLock } from "../quota-lock.test-helper.ts";
 import { fixedPlanLimits } from "../plan-limits.test-helper.ts";
 import { FakeCompetitionRepository } from "../fake-competition-repository.test-helper.ts";
 import { describe, expect, it } from "vite-plus/test";
@@ -66,6 +67,8 @@ describe("RegisterTeamEntryUseCase", () => {
       authorization: allowAllAuthorization,
     };
     const draft = await new CreateCompetitionDraftUseCase({
+      transaction: inlineTransaction,
+      quotaLock: serialQuotaLock(),
       planLimits: fixedPlanLimits(),
       competitions,
       ...shared,

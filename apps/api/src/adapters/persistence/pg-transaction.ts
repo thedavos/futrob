@@ -66,6 +66,11 @@ export async function runInPgAtomicScope<T>(
   }
 }
 
+/** Joins the caller's transaction as is, or opens one for a multi-statement write. */
+export function joinOrRunInPgTransaction<T>(pool: Pool, operation: () => Promise<T>): Promise<T> {
+  return isInPgTransaction() ? operation() : runInPgAtomicScope(pool, operation);
+}
+
 /** Keeps multi-query aggregate reads on one database snapshot. Mutation callers reuse their locked transaction. */
 export async function runInPgReadSnapshot<T>(pool: Pool, operation: () => Promise<T>): Promise<T> {
   if (pgTxStorage.getStore()) return operation();

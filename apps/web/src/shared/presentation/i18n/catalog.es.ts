@@ -36,6 +36,11 @@ export const es = {
   "audit.action.organizationCreated": "Organización creada",
   "audit.action.competitionCreated": "Competición creada",
   "audit.action.competitionPublished": "Competición publicada",
+  "audit.action.competitionPaused": "Competición pausada",
+  "audit.action.competitionResumed": "Competición reanudada",
+  "audit.action.competitionFinished": "Competición finalizada",
+  "audit.action.competitionArchived": "Competición archivada",
+  "audit.action.competitionDraftDeleted": "Borrador eliminado",
   "audit.action.teamCreated": "Equipo creado",
   "audit.action.clubConnected": "Club asociado",
   "audit.action.fixtureGenerated": "Fixture generado",
@@ -989,6 +994,11 @@ export const es = {
   "errors.competitions.sanctions_closed":
     "En el estado actual de la competición no se pueden registrar ni revocar sanciones.",
   "errors.competitions.sanction_failed": "No pudimos guardar la sanción. Inténtalo nuevamente.",
+  "errors.competitions.transition_not_allowed":
+    "La competición ya cambió de estado. Recarga para ver las acciones disponibles.",
+  "errors.competitions.finish_confirmation_required":
+    "Hay enfrentamientos sin resultado oficial. Confirma para finalizar igualmente.",
+  "errors.competitions.invalid_lifecycle_reason": "El motivo admite hasta 500 caracteres.",
   "activity.decision.generic": "Decisión del organizador",
   "activity.competitionEntry.pending": "Revisar inscripción",
   "activity.competitionEntry.watching": "Inscripción pendiente",
@@ -3777,6 +3787,43 @@ export const es = {
   "competition.overview.publishing.timeZone": "Zona horaria",
   "competition.overview.publishing.rules": "Reglamento",
   "competition.overview.publishing.viewRules": "Ver reglamento",
+  "competition.overview.lifecycle.title": "Ciclo de vida",
+  "competition.overview.lifecycle.state.draft":
+    "Borrador: ocupa un cupo de competiciones activas de tu plan. Lo liberas al eliminarlo, o al finalizarla una vez publicada.",
+  "competition.overview.lifecycle.state.registration":
+    "Inscripciones abiertas: ocupa un cupo de tu plan. Ciérralas para volver a borrador si quieres eliminarla.",
+  "competition.overview.lifecycle.state.published":
+    "En curso: visible en el portal público y ocupa un cupo de competiciones activas de tu plan.",
+  "competition.overview.lifecycle.state.paused":
+    "En pausa: sigue visible en el portal y conserva su cupo. No admite inscripciones ni nuevas reprogramaciones.",
+  "competition.overview.lifecycle.state.finished":
+    "Finalizada: visible en el portal con sus resultados. Ya no ocupa cupo de tu plan.",
+  "competition.overview.lifecycle.state.archived":
+    "Archivada: fuera del portal público. Su historial, resultados y auditoría se conservan.",
+  "competition.overview.lifecycle.pause": "Pausar",
+  "competition.overview.lifecycle.resume": "Reanudar",
+  "competition.overview.lifecycle.finish": "Finalizar",
+  "competition.overview.lifecycle.archive": "Archivar",
+  "competition.overview.lifecycle.deleteDraft": "Eliminar borrador",
+  "competition.overview.lifecycle.pending": "Guardando…",
+  "competition.overview.lifecycle.pauseTitle": "¿Pausar la competición?",
+  "competition.overview.lifecycle.pauseDescription":
+    "Seguirá visible en el portal público y conservará su cupo de competiciones activas para que puedas reanudarla. Mientras esté en pausa no se aceptan inscripciones ni nuevas solicitudes de reprogramación.",
+  "competition.overview.lifecycle.finishTitle": "¿Finalizar la competición?",
+  "competition.overview.lifecycle.finishDescription":
+    "Liberará su cupo de competiciones activas y seguirá visible en el portal público con sus resultados. No podrás reanudarla.",
+  "competition.overview.lifecycle.finishUnofficial": ({ count }) =>
+    count === 1
+      ? "Queda 1 enfrentamiento sin resultado oficial. Quedará así al finalizar."
+      : `Quedan ${count} enfrentamientos sin resultado oficial. Quedarán así al finalizar.`,
+  "competition.overview.lifecycle.finishReason": "Motivo (opcional)",
+  "competition.overview.lifecycle.finishReasonHint": "Queda en la auditoría de la organización.",
+  "competition.overview.lifecycle.archiveTitle": "¿Archivar la competición?",
+  "competition.overview.lifecycle.archiveDescription":
+    "Dejará de verse en el portal público. Su historial interno, resultados y auditoría se conservan. No se puede desarchivar.",
+  "competition.overview.lifecycle.deleteTitle": "¿Eliminar el borrador?",
+  "competition.overview.lifecycle.deleteDescription":
+    "Se eliminan el borrador, sus inscripciones e invitaciones, y se libera su cupo de competiciones activas. La auditoría conserva el registro. No se puede deshacer.",
   "competition.overview.progress.encounters": ({ official, total }) =>
     `Enfrentamientos definidos · ${official} de ${total} oficiales`,
   "competition.overview.progress.completed": ({ official, total }) =>
