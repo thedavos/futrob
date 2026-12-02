@@ -20,8 +20,18 @@ export interface FixtureAdvancementInput {
   readonly plan: FixturePlan;
   readonly scores: ReadonlyMap<EncounterId, OfficialEncounterScore>;
   readonly standingPoints: StandingPoints;
+  /**
+   * Active sanctions (ADR-0028), subtracted from a Team's points in every group or stage table
+   * it plays in, before ranking. Points may go below zero, as in the official table (#359).
+   */
+  readonly pointDeductions?: readonly FixturePointDeduction[];
   /** Series mode for an Encounter that becomes Team vs Team through advancement. */
   readonly advancedResolutionMode: SeriesResolutionMode;
+}
+
+export interface FixturePointDeduction {
+  readonly teamId: TeamId;
+  readonly points: number;
 }
 
 export interface FixtureAdvancementChange {
@@ -223,7 +233,7 @@ interface StandingRow {
 
 /**
  * Ranks a group or stage once every Team vs Team Encounter in it has an approved result.
- * Order: points, goal difference, goals for. A tie that touches the requested rank goes to
+ * Order: points after active deductions, goal difference, goals for. A tie that touches the requested rank goes to
  * organizer review instead of an implicit order (DEC-014 continues with criteria not modeled).
  */
 function rankedTeam(
@@ -271,6 +281,11 @@ function rankedTeam(
       continue;
     }
     for (const slot of score.slots) record(homeRow, awayRow, slot.homeGoals, slot.awayGoals);
+  }
+  // Only Teams of this table: a deduction never adds a Team from another group.
+  for (const deduction of input.pointDeductions ?? []) {
+    const sanctioned = rows.get(deduction.teamId);
+    if (sanctioned) sanctioned.points -= deduction.points;
   }
 
   const table = [...rows.values()].sort(

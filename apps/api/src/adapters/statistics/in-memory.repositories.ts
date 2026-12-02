@@ -126,6 +126,18 @@ export class InMemoryPlayerCompetitionStatsRepository implements PlayerCompetiti
   async listByPlayer(playerProfileId: string): Promise<PlayerCompetitionStats[]> {
     return [...this.rows.values()].filter((stats) => stats.playerProfileId === playerProfileId);
   }
+  async deleteByPlayerAndCompetition(
+    playerProfileId: string,
+    competitionId: CompetitionId,
+  ): Promise<void> {
+    this.rows.delete(competitionStatsKey(playerProfileId, competitionId));
+  }
+
+  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+    for (const [key, stats] of this.rows) {
+      if (stats.competitionId === competitionId) this.rows.delete(key);
+    }
+  }
 }
 
 export class InMemoryPlayerPersonalStatsRepository implements PlayerPersonalStatsRepository {
@@ -137,6 +149,9 @@ export class InMemoryPlayerPersonalStatsRepository implements PlayerPersonalStat
 
   async findByPlayerProfile(playerProfileId: string): Promise<PlayerPersonalStats | null> {
     return this.rows.get(playerProfileId) ?? null;
+  }
+  async deleteByPlayerProfile(playerProfileId: string): Promise<void> {
+    this.rows.delete(playerProfileId);
   }
 }
 
@@ -207,6 +222,10 @@ export class InMemoryTeamCompetitionStatsRepository implements TeamCompetitionSt
 
   async listByCompetition(competitionId: CompetitionId): Promise<TeamCompetitionStats[]> {
     return [...this.rows.values()].filter((stats) => stats.competitionId === competitionId);
+  }
+
+  async deleteByTeamAndCompetition(teamId: TeamId, competitionId: CompetitionId): Promise<void> {
+    this.rows.delete(`${teamId}:${competitionId}`);
   }
 
   async deleteByCompetition(competitionId: CompetitionId): Promise<void> {

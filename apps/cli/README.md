@@ -123,7 +123,7 @@ comprueba páginas, filtros, aislamiento y denegación 403 sin modificar datos.
 | `comp-explore` / `comp-explore-show <id>`                             | Catálogo autenticado de competiciones publicadas                                                             |
 | `participant-add/list`                                                | Participantes de competición                                                                                 |
 | `entry-register/approve/reject`                                       | Ciclo de entries de equipos                                                                                  |
-| `standings <orgId> <compId>`                                          | Tabla de posiciones                                                                                          |
+| `standings <orgId> <compId>`                                          | Tabla de posiciones, una por etapa o grupo con su corte                                                      |
 | `team-create/team-list`                                               | Equipos de la organización                                                                                   |
 | `roster-list/add/close/open`                                          | Roster por competición                                                                                       |
 | `club-link <orgId> <compId> <teamId> <clubId> <clubName>`             | Vincula club EA al equipo                                                                                    |

@@ -7,11 +7,15 @@ import {
   type AuthorizationPort,
 } from "@futrob/shared-kernel";
 import type {
+  CompetitionStandingRow,
   CompetitionStandingSnapshot,
   CompetitionStandingSnapshotRepository,
+  CompetitionStandingStructure,
+  CompetitionStandingTable,
   RankingKind,
   RankingSnapshot,
   RankingSnapshotRepository,
+  CompetitionSwissStandingContext,
   TeamCompetitionStats,
   TeamCompetitionStatsRepository,
 } from "../../index.ts";
@@ -44,7 +48,8 @@ describe("competition statistics read use cases", () => {
     ]);
     const useCase = new GetCompetitionStandingsUseCase({
       standings,
-      playoffSpots: playoffSpotsReader(null),
+      structure: structureReader(null),
+      clock,
       swissStandings: { find: async () => null },
       authorization: denyAll,
     });
@@ -58,7 +63,7 @@ describe("competition statistics read use cases", () => {
     ).rejects.toBeInstanceOf(StatisticsAuthorizationForbidden);
   });
 
-  it("returns the standing snapshot with its playoff spots when the actor has read", async () => {
+  it("returns the standing tables with their qualifying spots when the actor has read", async () => {
     const expected = snapshot({
       rows: [
         {
@@ -76,10 +81,11 @@ describe("competition statistics read use cases", () => {
         },
       ],
     });
-    const reader = playoffSpotsReader(4);
+    const reader = structureReader(LEAGUE);
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([expected]),
-      playoffSpots: reader,
+      structure: reader,
+      clock,
       swissStandings: { find: async () => null },
       authorization: allowRead,
     });
@@ -90,14 +96,23 @@ describe("competition statistics read use cases", () => {
         organizationId: asOrganizationId("organization-1"),
         competitionId: asCompetitionId("competition-1"),
       }),
-    ).resolves.toEqual({ ...expected, playoffSpots: 4, swiss: null });
+    ).resolves.toEqual({
+      competitionId: expected.competitionId,
+      organizationId: expected.organizationId,
+      formulaVersion: "points-gd-gf-v2",
+      tables: [{ ...expected.tables[0], qualifyingSpots: 4 }],
+      sourceRevisionMax: 1,
+      updatedAt: expected.updatedAt,
+      swiss: null,
+    });
     expect(reader.queries).toEqual([["organization-1", "competition-1"]]);
   });
 
   it("returns no standings before a snapshot exists", async () => {
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([]),
-      playoffSpots: playoffSpotsReader(4),
+      structure: structureReader(LEAGUE),
+      clock,
       swissStandings: { find: async () => null },
       authorization: allowRead,
     });
@@ -298,6 +313,10 @@ class TeamStatsRepo implements TeamCompetitionStatsRepository {
     throw new Error("not used");
   }
 
+  async deleteByTeamAndCompetition(): Promise<void> {
+    throw new Error("not used");
+  }
+
   async listByCompetition(
     competitionId: TeamCompetitionStats["competitionId"],
   ): Promise<TeamCompetitionStats[]> {
@@ -339,6 +358,7 @@ class RankingRepo implements RankingSnapshotRepository {
 describe("competition standings of a Swiss fixture", () => {
   it("applies the Swiss table on read and leaves the stored snapshot alone", async () => {
     const stored = snapshot({
+      stage: { stageKind: "swiss" },
       rows: [
         {
           position: 1,
@@ -357,7 +377,8 @@ describe("competition standings of a Swiss fixture", () => {
     });
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([stored]),
-      playoffSpots: playoffSpotsReader(null),
+      structure: structureReader(null),
+      clock,
       swissStandings: {
         find: async () => ({
           seed: [asTeamId("team-1"), asTeamId("team-2")],
@@ -383,22 +404,217 @@ describe("competition standings of a Swiss fixture", () => {
     expect(applied?.formulaVersion).toBe("swiss-points-buchholz-gd-gf-v1");
     expect(applied?.swiss?.currentRound).toBe(2);
     expect(
-      applied?.rows.map((row) => [row.teamId, row.points, row.played, row.swiss?.buchholz]),
+      applied?.tables[0]?.rows.map((row) => [
+        row.teamId,
+        row.points,
+        row.played,
+        row.swiss?.buchholz,
+      ]),
     ).toEqual([
       ["team-2", 3, 0, 3],
       ["team-1", 3, 1, 0],
     ]);
-    expect(stored.formulaVersion).toBe("points-gd-gf-v1");
+    expect(stored.formulaVersion).toBe("points-gd-gf-v2");
+  });
+
+  it("lists the rested Team when round 1 settled with a bye and closures only (#359)", async () => {
+    const useCase = new GetCompetitionStandingsUseCase({
+      standings: new StandingRepo([]),
+      structure: structureReader({
+        tables: [
+          {
+            stageId: "plan-1:stage:1",
+            stageKind: "swiss",
+            stageOrder: 1,
+            groupId: null,
+            groupLabel: null,
+            teamIds: ["A", "B", "C", "D", "E"].map(asTeamId),
+            encounterIds: [],
+            qualifyingSpots: null,
+          },
+        ],
+      }),
+      swissStandings: {
+        find: async () => swissContext({ byesByTeam: new Map([[asTeamId("E"), 1]]) }),
+      },
+      authorization: allowAll,
+      clock,
+    });
+
+    const applied = await useCase.execute({
+      actorId: asActorId("actor"),
+      organizationId: asOrganizationId("organization-1"),
+      competitionId: asCompetitionId("competition-1"),
+    });
+
+    expect(applied).toMatchObject({
+      formulaVersion: "swiss-points-buchholz-gd-gf-v1",
+      sourceRevisionMax: 0,
+      updatedAt: clock.now(),
+      swiss: { roundsCompleted: 1, currentRound: 2 },
+    });
+    expect(applied?.tables).toHaveLength(1);
+    expect(applied?.tables[0]).toMatchObject({ stageKind: "swiss", qualifyingSpots: null });
+    expect(applied?.tables[0]?.rows[0]).toMatchObject({
+      teamId: "E",
+      position: 1,
+      played: 0,
+      points: 3,
+      swiss: { byes: 1 },
+    });
+  });
+
+  it("has no Swiss table before any official result or credited bye", async () => {
+    const useCase = new GetCompetitionStandingsUseCase({
+      standings: new StandingRepo([]),
+      structure: structureReader(null),
+      swissStandings: { find: async () => swissContext({}) },
+      authorization: allowAll,
+      clock,
+    });
+
+    await expect(
+      useCase.execute({
+        actorId: asActorId("actor"),
+        organizationId: asOrganizationId("organization-1"),
+        competitionId: asCompetitionId("competition-1"),
+      }),
+    ).resolves.toBeNull();
   });
 });
 
-function playoffSpotsReader(spots: number | null) {
+describe("competition standings by group (#359)", () => {
+  it("returns each group's table with its own qualifying spots", async () => {
+    const group = (groupId: string, groupLabel: string, teamId: string) => ({
+      stageId: "plan-1:stage:1",
+      stageKind: "groups" as const,
+      stageOrder: 1,
+      groupId,
+      groupLabel,
+      rows: [
+        {
+          position: 1,
+          teamId: asTeamId(teamId),
+          played: 1,
+          wins: 1,
+          draws: 0,
+          losses: 0,
+          goalsFor: 1,
+          goalsAgainst: 0,
+          goalDifference: 1,
+          points: 3,
+          form: ["win" as const],
+        },
+      ],
+    });
+    const stored: CompetitionStandingSnapshot = {
+      ...snapshot({ rows: [] }),
+      tables: [group("group-1", "A", "A1"), group("group-2", "B", "B1")],
+    };
+    const useCase = new GetCompetitionStandingsUseCase({
+      standings: new StandingRepo([stored]),
+      structure: structureReader({
+        tables: stored.tables.map((table) => ({
+          stageId: "plan-1:stage:1",
+          stageKind: "groups",
+          stageOrder: 1,
+          groupId: table.groupId,
+          groupLabel: table.groupLabel,
+          teamIds: [],
+          encounterIds: [],
+          qualifyingSpots: 2,
+        })),
+      }),
+      swissStandings: { find: async () => null },
+      authorization: allowRead,
+      clock,
+    });
+
+    const read = await useCase.execute({
+      actorId: asActorId("actor"),
+      organizationId: stored.organizationId,
+      competitionId: stored.competitionId,
+    });
+
+    expect(
+      read?.tables.map((table) => [table.groupLabel, table.qualifyingSpots, table.rows[0]?.teamId]),
+    ).toEqual([
+      ["A", 2, "A1"],
+      ["B", 2, "B1"],
+    ]);
+  });
+
+  it("keeps the cut of a stage-less table only when the fixture has a single table", async () => {
+    const stored = snapshot({ rows: [], stage: { stageId: null, stageKind: null, stageOrder: 0 } });
+    const stage = (groupId: string | null) => ({
+      stageId: "plan-1:stage:1",
+      stageKind: groupId ? ("groups" as const) : ("league" as const),
+      stageOrder: 1,
+      groupId,
+      groupLabel: groupId,
+      teamIds: [],
+      encounterIds: [],
+      qualifyingSpots: 4,
+    });
+    const read = (tables: ReturnType<typeof stage>[]) =>
+      new GetCompetitionStandingsUseCase({
+        standings: new StandingRepo([stored]),
+        structure: structureReader({ tables }),
+        swissStandings: { find: async () => null },
+        authorization: allowRead,
+        clock,
+      }).execute({
+        actorId: asActorId("actor"),
+        organizationId: stored.organizationId,
+        competitionId: stored.competitionId,
+      });
+
+    expect((await read([stage(null)]))?.tables[0]?.qualifyingSpots).toBe(4);
+    expect((await read([stage("A"), stage("B")]))?.tables[0]?.qualifyingSpots).toBeNull();
+  });
+});
+
+function swissContext(
+  overrides: Partial<CompetitionSwissStandingContext>,
+): CompetitionSwissStandingContext {
+  return {
+    seed: ["A", "B", "C", "D", "E"].map(asTeamId),
+    opponentsByTeam: new Map(),
+    byesByTeam: new Map(),
+    withdrawnTeamIds: [],
+    pointsPerBye: 3,
+    roundsTotal: 3,
+    roundsCompleted: 1,
+    currentRound: 2,
+    isFinal: false,
+    ...overrides,
+  };
+}
+
+const clock = { now: () => new Date("2026-12-02T12:00:00.000Z") };
+
+const LEAGUE: CompetitionStandingStructure = {
+  tables: [
+    {
+      stageId: "plan-1:stage:1",
+      stageKind: "league",
+      stageOrder: 1,
+      groupId: null,
+      groupLabel: null,
+      teamIds: [asTeamId("home-team")],
+      encounterIds: [],
+      qualifyingSpots: 4,
+    },
+  ],
+};
+
+function structureReader(structure: CompetitionStandingStructure | null) {
   const queries: [string, string][] = [];
   return {
     queries,
     async find(organizationId: string, competitionId: string) {
       queries.push([organizationId, competitionId]);
-      return spots;
+      return structure;
     },
   };
 }
@@ -438,14 +654,25 @@ const allowRead: AuthorizationPort = {
 
 function snapshot(
   input: Partial<CompetitionStandingSnapshot> & {
-    readonly rows: CompetitionStandingSnapshot["rows"];
+    readonly rows: CompetitionStandingRow[];
+    readonly stage?: Partial<CompetitionStandingTable>;
   },
 ): CompetitionStandingSnapshot {
   return {
     competitionId: asCompetitionId("competition-1"),
     organizationId: asOrganizationId("organization-1"),
-    formulaVersion: "points-gd-gf-v1",
-    rows: input.rows,
+    formulaVersion: "points-gd-gf-v2",
+    tables: [
+      {
+        stageId: "plan-1:stage:1",
+        stageKind: "league",
+        stageOrder: 1,
+        groupId: null,
+        groupLabel: null,
+        ...input.stage,
+        rows: input.rows,
+      },
+    ],
     sourceRevisionMax: input.sourceRevisionMax ?? 1,
     updatedAt: input.updatedAt ?? new Date("2026-08-11T07:00:00.000Z"),
   };

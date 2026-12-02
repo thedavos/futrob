@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { CompetitionStandingSnapshotDto } from "@futrob/api-contracts";
+import type {
+  CompetitionStandingSnapshotDto,
+  CompetitionStandingTableDto,
+} from "@futrob/api-contracts";
 import {
   standingsSummary,
   standingsTableRows,
@@ -29,12 +32,23 @@ const row = (
 const snapshot: CompetitionStandingSnapshotDto = {
   competitionId: "c1",
   organizationId: "o1",
-  formulaVersion: "points-gd-gf-v1",
+  formulaVersion: "points-gd-gf-v2",
+  tables: [],
   rows: [row(1, "b"), row(2, "a"), row(3, "gone")],
   sourceRevisionMax: 1,
   updatedAt: "2026-10-12T01:00:00.000Z",
   playoffSpots: null,
   swiss: null,
+};
+
+const table: CompetitionStandingTableDto = {
+  stageId: "stage-1",
+  stageKind: "league",
+  stageOrder: 1,
+  groupId: null,
+  groupLabel: null,
+  qualifyingSpots: null,
+  rows: snapshot.rows,
 };
 
 describe("swissStandingsProgress", () => {
@@ -72,7 +86,7 @@ describe("standings rows", () => {
         { id: "b", name: "B FC" },
       ]),
     } as const;
-    expect(standingsTableRows(snapshot, names).map((r) => [r.row.position, r.team])).toEqual([
+    expect(standingsTableRows(table, names).map((r) => [r.row.position, r.team])).toEqual([
       [1, { kind: "name", value: "B FC" }],
       [2, { kind: "name", value: "A FC" }],
       [3, { kind: "unresolved" }],
@@ -80,21 +94,21 @@ describe("standings rows", () => {
   });
 
   it("marks names loading or unavailable without hiding the figures", () => {
-    expect(standingsTableRows(snapshot, { kind: "loading" })[0]?.team).toEqual({ kind: "loading" });
-    expect(standingsTableRows(snapshot, { kind: "unavailable" })[0]?.team).toEqual({
+    expect(standingsTableRows(table, { kind: "loading" })[0]?.team).toEqual({ kind: "loading" });
+    expect(standingsTableRows(table, { kind: "unavailable" })[0]?.team).toEqual({
       kind: "unresolved",
     });
   });
 
   it("highlights only the leader without a playoff cut, and the playoff zone when a cut exists", () => {
     const names = { kind: "unavailable" } as const;
-    expect(standingsTableRows(snapshot, names).map((r) => r.inHighlightedZone)).toEqual([
+    expect(standingsTableRows(table, names).map((r) => r.inHighlightedZone)).toEqual([
       true,
       false,
       false,
     ]);
     expect(
-      standingsTableRows({ ...snapshot, playoffSpots: 2 }, names).map((r) => [
+      standingsTableRows({ ...table, qualifyingSpots: 2 }, names).map((r) => [
         r.inHighlightedZone,
         r.lastAboveCut,
       ]),
@@ -122,6 +136,7 @@ describe("standingsSummary", () => {
       bestDefense: { value: 7, perMatch: 1, teamIds: ["rv", "sq"] },
       computedResults: 9,
       teamCount: 3,
+      tableCount: 1,
     });
   });
 
@@ -151,6 +166,48 @@ describe("standingsSummary", () => {
       bestDefense: null,
       computedResults: 0,
       teamCount: 2,
+      tableCount: 1,
     });
+  });
+
+  it("spans every group for attack, defense and results but names no single leader (#359)", () => {
+    const group = (groupId: string, rows: CompetitionStandingTableDto["rows"]) => ({
+      ...table,
+      stageKind: "groups" as const,
+      groupId,
+      groupLabel: groupId,
+      qualifyingSpots: 1,
+      rows,
+    });
+    const summary = standingsSummary({
+      ...snapshot,
+      rows: [],
+      tables: [
+        group("A", [
+          row(1, "a1", { goalsFor: 5, goalsAgainst: 0 }),
+          row(2, "a2", { wins: 0, losses: 1, goalsFor: 0, goalsAgainst: 5, points: 0 }),
+        ]),
+        group("B", [
+          row(1, "b1", { goalsFor: 7, goalsAgainst: 1 }),
+          row(2, "b2", { wins: 0, losses: 1, goalsFor: 1, goalsAgainst: 7, points: 0 }),
+        ]),
+      ],
+    });
+    expect(summary).toMatchObject({
+      leader: null,
+      bestAttack: { value: 7, teamIds: ["b1"] },
+      bestDefense: { value: 0, teamIds: ["a1"] },
+      computedResults: 2,
+      teamCount: 4,
+      tableCount: 2,
+    });
+  });
+
+  it("marks each group's own cut", () => {
+    const rows = standingsTableRows(
+      { ...table, stageKind: "groups", groupId: "A", groupLabel: "A", qualifyingSpots: 1 },
+      { kind: "unavailable" },
+    );
+    expect(rows.map((r) => r.lastAboveCut)).toEqual([true, false, false]);
   });
 });

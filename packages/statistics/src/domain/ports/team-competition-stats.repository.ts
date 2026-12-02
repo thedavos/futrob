@@ -8,5 +8,7 @@ export interface TeamCompetitionStatsRepository {
     competitionId: CompetitionId,
   ): Promise<TeamCompetitionStats | null>;
   listByCompetition(competitionId: CompetitionId): Promise<TeamCompetitionStats[]>;
+  /** A Team left without official contributions in the competition has no row (#359). */
+  deleteByTeamAndCompetition(teamId: TeamId, competitionId: CompetitionId): Promise<void>;
   deleteByCompetition(competitionId: CompetitionId): Promise<void>;
 }

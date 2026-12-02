@@ -41,7 +41,9 @@ describe("historicalResolutionModeByEncounter", () => {
       "aggregate_score",
       "aggregate_score",
     ]);
-    expect(snapshot.rows.find((row) => row.teamId === asTeamId("away-team"))).toMatchObject({
+    expect(
+      snapshot.tables[0]?.rows.find((row) => row.teamId === asTeamId("away-team")),
+    ).toMatchObject({
       played: 1,
       wins: 1,
       losses: 0,
@@ -49,7 +51,9 @@ describe("historicalResolutionModeByEncounter", () => {
       goalsFor: 2,
       goalsAgainst: 1,
     });
-    expect(snapshot.rows.find((row) => row.teamId === asTeamId("home-team"))).toMatchObject({
+    expect(
+      snapshot.tables[0]?.rows.find((row) => row.teamId === asTeamId("home-team")),
+    ).toMatchObject({
       played: 1,
       wins: 0,
       losses: 1,
@@ -87,7 +91,9 @@ describe("historicalResolutionModeByEncounter", () => {
       "independent_matches",
       "independent_matches",
     ]);
-    expect(snapshot.rows.find((row) => row.teamId === asTeamId("home-team"))).toMatchObject({
+    expect(
+      snapshot.tables[0]?.rows.find((row) => row.teamId === asTeamId("home-team")),
+    ).toMatchObject({
       played: 2,
       wins: 1,
       losses: 1,

@@ -8129,7 +8129,7 @@
           "competitions"
         ],
         "summary": "Sanction a Team entered in the competition, or one of its players",
-        "description": "Requires `competitions.sanctions.manage` and a competition in registration, published, paused or finished. `points_deduction` needs `pointsDeducted` (1–100) and rebuilds the table in the same transaction; `match_suspension` needs `suspensionMatches` (1–20); `administrative_defeat` needs the Team's `encounterId` and creates no official result. Failures: 400 `api.validation_error`, `competitions.invalid_sanction`; 403 `authorization.forbidden`; 404 `competitions.not_found`; 409 `competitions.sanctions_closed`; 404 `competitions.sanction_target_not_found`.",
+        "description": "Requires `competitions.sanctions.manage` and a competition in registration, published, paused or finished. `points_deduction` needs `pointsDeducted` (1–100) and rebuilds the tables and the qualifiers drawn from them in the same transaction; `match_suspension` needs `suspensionMatches` (1–20); `administrative_defeat` needs the Team's `encounterId` and creates no official result. Failures: 400 `api.validation_error`, `competitions.invalid_sanction`; 403 `authorization.forbidden`; 404 `competitions.not_found`; 409 `competitions.sanctions_closed`, `scheduling.advancement_not_reversible` (a deduction or its revocation would move a Team into or out of a later stage whose encounters already started; nothing is saved), `scheduling.fixture_update_conflict`; 404 `competitions.sanction_target_not_found`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8265,7 +8265,7 @@
           "competitions"
         ],
         "summary": "Revoke an active sanction",
-        "description": "Requires `competitions.sanctions.manage`. The sanction is never deleted: the revocation records actor, reason, date and request correlation once. A revoked deduction rebuilds the table. Failures: 400 `api.validation_error`, `competitions.invalid_sanction`; 403 `authorization.forbidden`; 404 `competitions.not_found`; 409 `competitions.sanctions_closed`; 404 `competitions.sanction_not_found`; 409 `competitions.sanction_already_revoked`.",
+        "description": "Requires `competitions.sanctions.manage`. The sanction is never deleted: the revocation records actor, reason, date and request correlation once. A revoked deduction rebuilds the tables and their qualifiers. Failures: 400 `api.validation_error`, `competitions.invalid_sanction`; 403 `authorization.forbidden`; 404 `competitions.not_found`; 409 `competitions.sanctions_closed`, `scheduling.advancement_not_reversible` (a deduction or its revocation would move a Team into or out of a later stage whose encounters already started; nothing is saved), `scheduling.fixture_update_conflict`; 404 `competitions.sanction_not_found`; 409 `competitions.sanction_already_revoked`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16099,8 +16099,166 @@
             "type": "string",
             "enum": [
               "points-gd-gf-v1",
+              "points-gd-gf-v2",
               "swiss-points-buchholz-gd-gf-v1"
             ]
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stageId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "stageKind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "league",
+                    "groups",
+                    "swiss",
+                    null
+                  ]
+                },
+                "stageOrder": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "groupId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "groupLabel": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
+                },
+                "qualifyingSpots": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "exclusiveMinimum": 0
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "position": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "teamId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "played": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "wins": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "draws": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "losses": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "goalsFor": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "goalsAgainst": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "goalDifference": {
+                        "type": "integer"
+                      },
+                      "points": {
+                        "type": "integer"
+                      },
+                      "pointsDeducted": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "form": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "win",
+                            "draw",
+                            "loss"
+                          ]
+                        },
+                        "maxItems": 5
+                      },
+                      "swiss": {
+                        "type": "object",
+                        "properties": {
+                          "buchholz": {
+                            "type": "integer"
+                          },
+                          "byes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "withdrawn": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "buchholz",
+                          "byes",
+                          "withdrawn"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "position",
+                      "teamId",
+                      "played",
+                      "wins",
+                      "draws",
+                      "losses",
+                      "goalsFor",
+                      "goalsAgainst",
+                      "goalDifference",
+                      "points",
+                      "form"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "stageId",
+                "stageKind",
+                "stageOrder",
+                "groupId",
+                "groupLabel",
+                "qualifyingSpots",
+                "rows"
+              ]
+            },
+            "default": []
           },
           "rows": {
             "type": "array",
@@ -16254,6 +16412,159 @@
           "updatedAt",
           "playoffSpots",
           "swiss"
+        ]
+      },
+      "CompetitionStandingTable": {
+        "type": "object",
+        "properties": {
+          "stageId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "stageKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "league",
+              "groups",
+              "swiss",
+              null
+            ]
+          },
+          "stageOrder": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "groupId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "groupLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "qualifyingSpots": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "teamId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "played": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "draws": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "losses": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "goalsFor": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "goalsAgainst": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "goalDifference": {
+                  "type": "integer"
+                },
+                "points": {
+                  "type": "integer"
+                },
+                "pointsDeducted": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "form": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "win",
+                      "draw",
+                      "loss"
+                    ]
+                  },
+                  "maxItems": 5
+                },
+                "swiss": {
+                  "type": "object",
+                  "properties": {
+                    "buchholz": {
+                      "type": "integer"
+                    },
+                    "byes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "withdrawn": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "buchholz",
+                    "byes",
+                    "withdrawn"
+                  ]
+                }
+              },
+              "required": [
+                "position",
+                "teamId",
+                "played",
+                "wins",
+                "draws",
+                "losses",
+                "goalsFor",
+                "goalsAgainst",
+                "goalDifference",
+                "points",
+                "form"
+              ]
+            }
+          }
+        },
+        "required": [
+          "stageId",
+          "stageKind",
+          "stageOrder",
+          "groupId",
+          "groupLabel",
+          "qualifyingSpots",
+          "rows"
         ]
       },
       "CompetitionTeamManagementDetail": {
@@ -21439,8 +21750,166 @@
                 "type": "string",
                 "enum": [
                   "points-gd-gf-v1",
+                  "points-gd-gf-v2",
                   "swiss-points-buchholz-gd-gf-v1"
                 ]
+              },
+              "tables": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stageId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1
+                    },
+                    "stageKind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "league",
+                        "groups",
+                        "swiss",
+                        null
+                      ]
+                    },
+                    "stageOrder": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "groupId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1
+                    },
+                    "groupLabel": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1
+                    },
+                    "qualifyingSpots": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "teamId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "played": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "wins": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "draws": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "losses": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "goalsFor": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "goalsAgainst": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "goalDifference": {
+                            "type": "integer"
+                          },
+                          "points": {
+                            "type": "integer"
+                          },
+                          "pointsDeducted": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "form": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "win",
+                                "draw",
+                                "loss"
+                              ]
+                            },
+                            "maxItems": 5
+                          },
+                          "swiss": {
+                            "type": "object",
+                            "properties": {
+                              "buchholz": {
+                                "type": "integer"
+                              },
+                              "byes": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "withdrawn": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "buchholz",
+                              "byes",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "position",
+                          "teamId",
+                          "played",
+                          "wins",
+                          "draws",
+                          "losses",
+                          "goalsFor",
+                          "goalsAgainst",
+                          "goalDifference",
+                          "points",
+                          "form"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "stageId",
+                    "stageKind",
+                    "stageOrder",
+                    "groupId",
+                    "groupLabel",
+                    "qualifyingSpots",
+                    "rows"
+                  ]
+                },
+                "default": []
               },
               "rows": {
                 "type": "array",
@@ -27180,6 +27649,129 @@
           "standings": {
             "type": "object",
             "properties": {
+              "tables": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stageKind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "league",
+                        "groups",
+                        "swiss",
+                        null
+                      ]
+                    },
+                    "groupLabel": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1
+                    },
+                    "qualifyingSpots": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "teamName": {
+                            "type": "string"
+                          },
+                          "played": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "wins": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "draws": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "losses": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "goalsFor": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "goalsAgainst": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "goalDifference": {
+                            "type": "integer"
+                          },
+                          "points": {
+                            "type": "integer"
+                          },
+                          "form": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "win",
+                                "draw",
+                                "loss"
+                              ]
+                            },
+                            "maxItems": 5
+                          },
+                          "buchholz": {
+                            "type": "integer"
+                          },
+                          "byes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "withdrawn": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "position",
+                          "teamName",
+                          "played",
+                          "wins",
+                          "draws",
+                          "losses",
+                          "goalsFor",
+                          "goalsAgainst",
+                          "goalDifference",
+                          "points",
+                          "form"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "stageKind",
+                    "groupLabel",
+                    "qualifyingSpots",
+                    "rows"
+                  ],
+                  "additionalProperties": false
+                },
+                "default": []
+              },
               "rows": {
                 "type": "array",
                 "items": {
@@ -36528,6 +37120,125 @@
           "goalDifference",
           "points",
           "form"
+        ],
+        "additionalProperties": false
+      },
+      "PublicStandingTable": {
+        "type": "object",
+        "properties": {
+          "stageKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "league",
+              "groups",
+              "swiss",
+              null
+            ]
+          },
+          "groupLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "qualifyingSpots": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "teamName": {
+                  "type": "string"
+                },
+                "played": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "draws": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "losses": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "goalsFor": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "goalsAgainst": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "goalDifference": {
+                  "type": "integer"
+                },
+                "points": {
+                  "type": "integer"
+                },
+                "form": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "win",
+                      "draw",
+                      "loss"
+                    ]
+                  },
+                  "maxItems": 5
+                },
+                "buchholz": {
+                  "type": "integer"
+                },
+                "byes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "withdrawn": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "position",
+                "teamName",
+                "played",
+                "wins",
+                "draws",
+                "losses",
+                "goalsFor",
+                "goalsAgainst",
+                "goalDifference",
+                "points",
+                "form"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "stageKind",
+          "groupLabel",
+          "qualifyingSpots",
+          "rows"
         ],
         "additionalProperties": false
       },

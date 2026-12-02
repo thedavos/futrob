@@ -141,6 +141,26 @@ En la ruta de aprobación, `scheduling.advancement_not_reversible` solo aparece 
 cambia de ganador sin anularse antes. Results no ofrece ese flujo, así que se trata como defecto:
 lanza y revierte. La memoria sigue sin rollback; la reversión se prueba en Postgres.
 
+### Tablas por etapa y sanciones en el cuadro (#359, 2026-12-02)
+
+La clasificación ya no suma toda la competición en una tabla. `FixtureStandingStructureReader`
+lee el plan activo y entrega una tabla por etapa `league` o `swiss` y una por grupo de una etapa
+`groups`, con sus Teams, sus Encounters y los puestos que una etapa posterior toma de ella
+(`stage-rank` o `group-rank`). Los resultados de eliminación y playoffs no entran en ninguna tabla:
+solo alimentan el cuadro y las estadísticas de Team y jugador. Las posiciones vuelven a empezar
+en 1 en cada tabla y una deducción solo resta en la tabla del Team sancionado. Los snapshots se
+guardan con `points-gd-gf-v2` en la columna `tables` (migración `0072`); uno `points-gd-gf-v1`
+se lee como una sola tabla sin etapa hasta `npm run standings:rebuild -w @futrob/api -- --apply`.
+
+`reconcileFixtureAdvancement` resta las deducciones activas al ordenar una tabla. Imponer o
+revocar una deducción toma el lock de competición antes de escribir la sanción, reconstruye las
+estadísticas y reconcilia el fixture (`ReconcileCompetitionFixtureUseCase`) en la misma
+transacción. Si el nuevo orden movería un Team de un destino que ya tiene selección o resultado,
+la reconciliación devuelve `scheduling.advancement_not_reversible`, el comando revierte y la API
+responde 409 sin guardar la sanción. A diferencia de la aprobación, aquí no es un defecto: el
+organizador puede decidir otra cosa. Un empate que la deducción deja sin resolver deja el
+destino como placeholder y la sanción se guarda.
+
 Pendiente: un comando para que el organizador resuelva un empate, la visualización del
 estado «pendiente de revisión» y el resto de criterios de DEC-014 (enfrentamiento directo,
 sanciones, sorteo auditado).

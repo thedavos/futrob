@@ -1,9 +1,11 @@
 import { assertNever, type TeamId } from "@futrob/shared-kernel";
 import {
   COMPETITION_STANDING_FORMULA_VERSION,
+  competitionWideStandingTable,
   STANDING_FORM_LENGTH,
   type CompetitionStandingRow,
   type CompetitionStandingSnapshot,
+  type CompetitionStandingTable,
   type StandingFormResult,
 } from "../entities/competition-standing-snapshot.ts";
 import {
@@ -12,6 +14,7 @@ import {
 } from "../entities/team-match-contribution.ts";
 import type { CompetitionMatchPointsRules } from "../ports/competition-match-rules-reader.port.ts";
 import type { CompetitionPointDeduction } from "../ports/competition-point-deduction-reader.port.ts";
+import type { CompetitionStandingStructure } from "../ports/competition-standing-structure-reader.port.ts";
 
 export const DEFAULT_COMPETITION_MATCH_POINTS: CompetitionMatchPointsRules = {
   winPoints: 3,
@@ -32,7 +35,7 @@ interface StandingMatch {
 
 type TimedStandingMatch = StandingMatch & { readonly occurredAt: Date };
 
-export function buildCompetitionStandings(input: {
+export interface BuildCompetitionStandingsInput {
   readonly competitionId: CompetitionStandingSnapshot["competitionId"];
   readonly organizationId: CompetitionStandingSnapshot["organizationId"];
   readonly contributions: readonly TeamMatchContribution[];
@@ -40,10 +43,78 @@ export function buildCompetitionStandings(input: {
   readonly pointsByEncounter?: ReadonlyMap<string, CompetitionMatchPointsRules>;
   /** Active sanctions: subtracted from points; a Team listed here appears even unplayed. */
   readonly pointDeductions?: readonly CompetitionPointDeduction[];
+  /**
+   * Tables of the current fixture. Each table scores only its own Encounters, and a deduction
+   * lands in the tables that list the sanctioned Team. Null or absent: one competition-wide
+   * table, as before the fixture split tables by stage and group.
+   */
+  readonly structure?: CompetitionStandingStructure | null;
   /** Official slot time keyed by `officialSlotKey`. */
   readonly occurredAtBySlot: ReadonlyMap<string, Date>;
   readonly updatedAt: Date;
-}): CompetitionStandingSnapshot {
+}
+
+/**
+ * The official tables of a competition (#359). A table only lists Teams with an official
+ * result or an active deduction in it, so a table nobody has scored in yet is left out.
+ */
+export function buildCompetitionStandings(
+  input: BuildCompetitionStandingsInput,
+): CompetitionStandingSnapshot {
+  const built = input.structure
+    ? input.structure.tables.map((table) => {
+        const encounterIds = new Set<string>(table.encounterIds);
+        const members = new Set<string>(table.teamIds);
+        return {
+          table: {
+            stageId: table.stageId,
+            stageKind: table.stageKind,
+            stageOrder: table.stageOrder,
+            groupId: table.groupId,
+            groupLabel: table.groupLabel,
+          },
+          ...buildTableRows(
+            input,
+            input.contributions.filter((contribution) =>
+              encounterIds.has(contribution.encounterId),
+            ),
+            (input.pointDeductions ?? []).filter((deduction) => members.has(deduction.teamId)),
+          ),
+        };
+      })
+    : [
+        {
+          table: competitionWideStandingTable([]),
+          ...buildTableRows(input, input.contributions, input.pointDeductions ?? []),
+        },
+      ];
+  const scored = built.filter(({ rows }) => rows.length > 0);
+  const tables: CompetitionStandingTable[] = scored.map(({ table, rows }) => ({ ...table, rows }));
+
+  return {
+    competitionId: input.competitionId,
+    organizationId: input.organizationId,
+    formulaVersion: COMPETITION_STANDING_FORMULA_VERSION,
+    tables,
+    sourceRevisionMax: Math.max(0, ...scored.map(({ sourceRevisionMax }) => sourceRevisionMax)),
+    updatedAt: input.updatedAt,
+  };
+}
+
+/** The ranked rows of one table and the newest official result revision they include. */
+interface StandingTableRows {
+  readonly rows: CompetitionStandingRow[];
+  readonly sourceRevisionMax: number;
+}
+
+function buildTableRows(
+  input: Pick<
+    BuildCompetitionStandingsInput,
+    "pointsRules" | "pointsByEncounter" | "occurredAtBySlot"
+  >,
+  contributions: readonly TeamMatchContribution[],
+  pointDeductions: readonly CompetitionPointDeduction[],
+): StandingTableRows {
   const byTeam = new Map<TeamId, MutableStanding>();
 
   const standingOf = (teamId: TeamId): MutableStanding =>
@@ -62,7 +133,7 @@ export function buildCompetitionStandings(input: {
       timedMatches: [],
     } satisfies MutableStanding);
 
-  for (const match of matchesForStandings(input.contributions, input.occurredAtBySlot)) {
+  for (const match of matchesForStandings(contributions, input.occurredAtBySlot)) {
     const standing = standingOf(match.teamId);
     standing.played += 1;
     standing.goalsFor += match.goalsFor;
@@ -88,7 +159,7 @@ export function buildCompetitionStandings(input: {
     byTeam.set(match.teamId, standing);
   }
 
-  for (const deduction of input.pointDeductions ?? []) {
+  for (const deduction of pointDeductions) {
     const standing = standingOf(deduction.teamId);
     standing.points -= deduction.points;
     standing.pointsDeducted += deduction.points;
@@ -96,29 +167,22 @@ export function buildCompetitionStandings(input: {
   }
 
   const sorted = [...byTeam.values()].sort(compareStandings);
-  const rows: CompetitionStandingRow[] = sorted.map((standing, index) => ({
-    position: index + 1,
-    teamId: standing.teamId,
-    played: standing.played,
-    wins: standing.wins,
-    draws: standing.draws,
-    losses: standing.losses,
-    goalsFor: standing.goalsFor,
-    goalsAgainst: standing.goalsAgainst,
-    goalDifference: standing.goalsFor - standing.goalsAgainst,
-    points: standing.points,
-    pointsDeducted: standing.pointsDeducted,
-    form: formFor(standing.timedMatches),
-  }));
-
   return {
-    competitionId: input.competitionId,
-    organizationId: input.organizationId,
-    formulaVersion: COMPETITION_STANDING_FORMULA_VERSION,
-    rows,
-    sourceRevisionMax:
-      rows.length === 0 ? 0 : Math.max(...sorted.map((row) => row.sourceRevisionMax)),
-    updatedAt: input.updatedAt,
+    rows: sorted.map((standing, index) => ({
+      position: index + 1,
+      teamId: standing.teamId,
+      played: standing.played,
+      wins: standing.wins,
+      draws: standing.draws,
+      losses: standing.losses,
+      goalsFor: standing.goalsFor,
+      goalsAgainst: standing.goalsAgainst,
+      goalDifference: standing.goalsFor - standing.goalsAgainst,
+      points: standing.points,
+      pointsDeducted: standing.pointsDeducted,
+      form: formFor(standing.timedMatches),
+    })),
+    sourceRevisionMax: Math.max(0, ...sorted.map((row) => row.sourceRevisionMax)),
   };
 }
 

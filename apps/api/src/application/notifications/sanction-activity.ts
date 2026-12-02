@@ -5,7 +5,15 @@ import type {
   RevokeSanctionError,
   RevokeSanctionInput,
 } from "@futrob/competitions";
-import type { ActorId, Result, TransactionPort } from "@futrob/shared-kernel";
+import type { AdvancementNotReversible, FixtureUpdateConflict } from "@futrob/scheduling";
+import {
+  err,
+  ok,
+  type ActorId,
+  type CompetitionId,
+  type Result,
+  type TransactionPort,
+} from "@futrob/shared-kernel";
 import type { ActivityWriter } from "@/di/notifications.module.ts";
 import { runAtomically } from "./run-atomically.ts";
 import { competitionName, teamName, type ActivitySubjectReaders } from "./activity-subjects.ts";
@@ -81,17 +89,31 @@ export class SanctionActivity {
   }
 }
 
-/** The table effect of a sanction: rebuilds statistics when it moves points. */
+/** Why a sanction's table effect refuses: the qualifier it moves already plays on (#359). */
+export type SanctionTableEffectError = AdvancementNotReversible | FixtureUpdateConflict;
+
+/**
+ * The table effect of a sanction: rebuilds statistics when it moves points and reconciles the
+ * qualifiers of the bracket with the new table. A refusal rolls the sanction back.
+ */
 export interface SanctionTableEffect {
-  apply(sanction: CompetitionSanction): Promise<void>;
+  apply(sanction: CompetitionSanction): Promise<Result<void, SanctionTableEffectError>>;
+}
+
+/** Serializes the commands of one competition with its approvals and statistics rebuilds. */
+export interface CompetitionCommandLock {
+  runExclusive<T>(competitionId: CompetitionId, operation: () => Promise<T>): Promise<T>;
 }
 
 /**
- * Impose and revoke, each with its table rebuild and activity in one transaction. If the
- * rebuild or the activity fails, the sanction is not stored.
+ * Impose and revoke, each with its table rebuild, bracket reconciliation and activity in one
+ * transaction under the competition lock. The lock is taken before the sanction is written, so
+ * an approval of the same competition sees the sanction and its table together or neither. If
+ * any effect fails or refuses, the sanction is not stored.
  */
 export function createSanctionCommands(deps: {
   readonly transaction: TransactionPort;
+  readonly competitionLock: CompetitionCommandLock;
   readonly activity: SanctionActivity;
   readonly table: SanctionTableEffect;
   readonly impose: {
@@ -101,30 +123,34 @@ export function createSanctionCommands(deps: {
     execute(input: RevokeSanctionInput): Promise<Result<CompetitionSanction, RevokeSanctionError>>;
   };
 }) {
-  const { transaction, activity, table } = deps;
+  const { transaction, competitionLock, activity, table } = deps;
+  function command<Input extends { readonly competitionId: CompetitionId }, Failure>(
+    execute: (input: Input) => Promise<Result<CompetitionSanction, Failure>>,
+    record: (sanction: CompetitionSanction) => Promise<void>,
+  ) {
+    return {
+      execute: (input: Input) =>
+        runAtomically<CompetitionSanction, Failure | SanctionTableEffectError>(transaction, () =>
+          competitionLock.runExclusive(input.competitionId, async () => {
+            const result = await execute(input);
+            if (!result.isOk()) return err(result.error);
+            const applied = await table.apply(result.value);
+            if (applied.isErr()) return err(applied.error);
+            await record(result.value);
+            return ok(result.value);
+          }),
+        ),
+    };
+  }
   return {
-    impose: {
-      execute: (input: ImposeSanctionInput) =>
-        runAtomically(transaction, async () => {
-          const result = await deps.impose.execute(input);
-          if (result.isOk()) {
-            await table.apply(result.value);
-            await activity.imposed(result.value);
-          }
-          return result;
-        }),
-    },
-    revoke: {
-      execute: (input: RevokeSanctionInput) =>
-        runAtomically(transaction, async () => {
-          const result = await deps.revoke.execute(input);
-          if (result.isOk()) {
-            await table.apply(result.value);
-            await activity.revoked(result.value);
-          }
-          return result;
-        }),
-    },
+    impose: command(
+      (input: ImposeSanctionInput) => deps.impose.execute(input),
+      (sanction) => activity.imposed(sanction),
+    ),
+    revoke: command(
+      (input: RevokeSanctionInput) => deps.revoke.execute(input),
+      (sanction) => activity.revoked(sanction),
+    ),
   };
 }
 

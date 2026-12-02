@@ -3761,6 +3761,11 @@ export const es = {
     count === 1
       ? "El primero pasa al playoff"
       : `Los ${SPANISH_SMALL_NUMBERS[Number(count)] ?? count} primeros pasan al playoff`,
+  "standings.groupCut": ({ count }) =>
+    count === 1
+      ? "El primero clasifica a la siguiente fase"
+      : `Los ${SPANISH_SMALL_NUMBERS[Number(count)] ?? count} primeros clasifican a la siguiente fase`,
+  "standings.group.title": ({ label }) => `Grupo ${label}`,
   "competition.overview.documentTitle": "Resumen",
   "competition.overview.description":
     "Estado, equipos, próximos enfrentamientos y pendientes de la competición.",
@@ -3944,6 +3949,10 @@ export const es = {
     "El servidor rechazó estos datos. Revisa el número de rondas y que haya al menos 2 equipos aprobados.",
   "fixture.recovery.invalidCommand":
     "No pudimos aceptar esta acción. Ciérrala, abre de nuevo el diálogo y vuelve a intentarlo.",
+  "errors.scheduling.advancement_not_reversible":
+    "Este cambio movería a un equipo que ya juega la siguiente fase. No se guardó nada.",
+  "errors.scheduling.fixture_update_conflict":
+    "El calendario cambió mientras se guardaba. Vuelve a intentarlo.",
   "errors.scheduling.not_swiss_fixture": "Este calendario no es de sistema suizo.",
   "errors.scheduling.swiss_round_not_current": "Esa ronda ya no es la que se está jugando.",
   "errors.scheduling.swiss_team_already_withdrawn": "Ese equipo ya estaba retirado.",

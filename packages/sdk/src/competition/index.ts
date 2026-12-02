@@ -12,7 +12,10 @@ export {
 } from "./fixture.ts";
 export {
   playoffCut,
+  standingsAreEmpty,
+  standingsTableKey,
   standingsTableRows,
+  standingsTables,
   swissStandingsProgress,
   type StandingsTableRow,
   type SwissStandingsProgress,

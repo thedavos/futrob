@@ -1,6 +1,7 @@
 import type { TeamId } from "@futrob/shared-kernel";
 import type {
   PublicStandingFormResult,
+  PublicStandingStageKind,
   PublicSwissProgress,
 } from "../entities/public-competition.ts";
 import type { PublicCompetitionScope } from "./published-competition-reader.port.ts";
@@ -24,18 +25,21 @@ export interface PublicStandingsSourceRow {
   };
 }
 
-export interface PublicStandingsSource {
-  readonly rows: readonly PublicStandingsSourceRow[];
-  readonly swiss: PublicSwissProgress | null;
-  /**
-   * League places that reach the playoffs, read from the active fixture. Null when the format has
-   * no league-to-playoffs cut, or once a playoffs result has entered this table.
-   */
+export interface PublicStandingsSourceTable {
+  readonly stageKind: PublicStandingStageKind | null;
+  readonly groupLabel: string | null;
+  /** Places a later stage draws from this table, read from the active fixture. */
   readonly qualifyingSpots: number | null;
+  readonly rows: readonly PublicStandingsSourceRow[];
+}
+
+export interface PublicStandingsSource {
+  readonly tables: readonly PublicStandingsSourceTable[];
+  readonly swiss: PublicSwissProgress | null;
   readonly updatedAt: Date;
 }
 
 export interface PublicStandingsReaderPort {
-  /** The official snapshot, or null while no approved result has been projected. */
+  /** The official tables, or null while there is no table yet. */
   read(scope: PublicCompetitionScope): Promise<PublicStandingsSource | null>;
 }

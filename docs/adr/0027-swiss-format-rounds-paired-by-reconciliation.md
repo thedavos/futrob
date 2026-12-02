@@ -152,7 +152,9 @@ como rival virtual, para no castigar a quien descansó. Un encuentro cerrado sin
 La fórmula se publica como `swiss-points-buchholz-gd-gf-v1`.
 
 Desde el primer resultado oficial, la tabla incluye a todos los equipos del `seed`, aunque no tengan
-resultados. Sin ningún resultado no hay tabla, como en los demás formatos. La clasificación es final
+resultados. Sin resultados oficiales, la tabla aparece en cuanto una ronda liquidada acreditó un
+bye (una ronda solo con byes y encuentros cerrados, #359); sin resultados ni byes acreditados no
+hay tabla, como en los demás formatos. La clasificación es final
 cuando todas las rondas restantes están liquidadas.
 
 ### 5. Fuera de esta entrega

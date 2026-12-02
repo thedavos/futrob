@@ -15,6 +15,7 @@ import {
   type PlayerIdentityResolverPort,
   type PlayerProfileLookupPort,
   type PerformanceRankingAccessPort,
+  type CompetitionStandingStructureReaderPort,
   type CompetitionSwissStandingReaderPort,
   type RankingSnapshotRepository,
   type CompetitionPointDeductionReaderPort,
@@ -31,7 +32,7 @@ import type { AuthorizationPort, EventPublisherPort, TransactionPort } from "@fu
 import { SystemClock } from "@/adapters/organizations/crypto-ports";
 import { CompetitionsMatchRulesReader } from "@/adapters/statistics/competition-match-rules-reader";
 import { CompetitionsRankingEligibilityReader } from "@/adapters/statistics/competition-ranking-eligibility-reader";
-import { FixturePlayoffSpotsReader } from "@/adapters/statistics/fixture-playoff-spots-reader";
+import { FixtureStandingStructureReader } from "@/adapters/statistics/fixture-standing-structure-reader";
 import { FixtureSwissStandingReader } from "@/adapters/statistics/fixture-swiss-standing-reader";
 import { TeamsPlayerIdentityResolver } from "@/adapters/statistics/player-identity-resolver";
 import { TeamsPlayerProfileLookup } from "@/adapters/statistics/player-profile-lookup";
@@ -81,6 +82,7 @@ export type StatisticsModule = {
   };
   ports: {
     swissStandings: CompetitionSwissStandingReaderPort;
+    standingStructure: CompetitionStandingStructureReaderPort;
     teamPerformanceLock: TeamPerformanceRankingLockPort;
     identities: PlayerIdentityResolverPort;
     profiles: PlayerProfileLookupPort;
@@ -142,6 +144,9 @@ export function createStatisticsModule(deps: {
   const identities = new TeamsPlayerIdentityResolver(deps.rosters, deps.accounts);
   const profiles = new TeamsPlayerProfileLookup(deps.profiles);
   const clock = new SystemClock();
+  const standingStructure = new FixtureStandingStructureReader({
+    fixturePlans: deps.fixturePlans,
+  });
   const rebuildRankings = new RebuildCompetitionRankingsUseCase({
     contributions,
     teamContributions,
@@ -184,6 +189,7 @@ export function createStatisticsModule(deps: {
     standings,
     matchRules,
     pointDeductions: deps.pointDeductions,
+    standingStructure,
     rebuildRankings,
     teamPerformanceLock,
     rebuildTeamPerformance,
@@ -216,6 +222,7 @@ export function createStatisticsModule(deps: {
         standings,
         matchRules,
         pointDeductions: deps.pointDeductions,
+        standingStructure,
         rebuildRankings,
         teamPerformanceLock,
         teamPerformanceSources,
@@ -241,12 +248,10 @@ export function createStatisticsModule(deps: {
       }),
       getCompetitionStandings: new GetCompetitionStandingsUseCase({
         standings,
-        playoffSpots: new FixturePlayoffSpotsReader({
-          fixturePlans: deps.fixturePlans,
-          results: deps.resultReader,
-        }),
+        structure: standingStructure,
         swissStandings,
         authorization: deps.authorization,
+        clock,
       }),
       getCompetitionTeamStatistics: new GetCompetitionTeamStatisticsUseCase({
         teamCompetitionStats,
@@ -259,6 +264,7 @@ export function createStatisticsModule(deps: {
     },
     ports: {
       swissStandings,
+      standingStructure,
       teamPerformanceLock,
       identities,
       profiles,

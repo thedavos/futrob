@@ -3706,6 +3706,11 @@ export const en: Catalog = {
     count === 1
       ? "The top team advances to the playoffs"
       : `The top ${ENGLISH_SMALL_NUMBERS[Number(count)] ?? count} advance to the playoffs`,
+  "standings.groupCut": ({ count }) =>
+    count === 1
+      ? "The top team advances to the next stage"
+      : `The top ${ENGLISH_SMALL_NUMBERS[Number(count)] ?? count} advance to the next stage`,
+  "standings.group.title": ({ label }) => `Group ${label}`,
   "competition.overview.documentTitle": "Overview",
   "competition.overview.description":
     "Status, teams, upcoming encounters and pending work for the competition.",
@@ -3887,6 +3892,9 @@ export const en: Catalog = {
     "The server rejected this data. Check the number of rounds and that at least 2 teams are approved.",
   "fixture.recovery.invalidCommand":
     "We couldn't accept this action. Close it, open the dialog again and retry.",
+  "errors.scheduling.advancement_not_reversible":
+    "This change would move a team that already plays the next stage. Nothing was saved.",
+  "errors.scheduling.fixture_update_conflict": "The schedule changed while saving. Try again.",
   "errors.scheduling.not_swiss_fixture": "This schedule isn't a Swiss system.",
   "errors.scheduling.swiss_round_not_current": "That round is no longer the one being played.",
   "errors.scheduling.swiss_team_already_withdrawn": "That team was already withdrawn.",

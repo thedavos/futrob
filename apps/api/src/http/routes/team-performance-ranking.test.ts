@@ -48,7 +48,7 @@ describe("private team performance HTTP", () => {
     });
     const standings = getCompetitionStandingsResponseSchema.parse(await standingResponse.json());
     expect(standings.standings).toMatchObject({
-      formulaVersion: "points-gd-gf-v1",
+      formulaVersion: "points-gd-gf-v2",
       rows: [
         { teamId: "team-a", played: 3, points: 9 },
         { teamId: "team-b", played: 3, points: 0 },

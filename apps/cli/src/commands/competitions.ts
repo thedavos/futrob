@@ -6,6 +6,7 @@ import {
   competitionRegionSchema,
   discoverableCompetitionStatusSchema,
 } from "@futrob/api-contracts";
+import { playoffCut, standingsTables } from "@futrob/sdk";
 import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
 import type { ClientConfig } from "../lib/futrob-client.ts";
@@ -307,10 +308,15 @@ export function standings(raw: string[]): Effect.Effect<number, CliError> {
       print("Sin standings aún.");
       return 0;
     }
-    for (const row of result.standings.rows) {
-      print(
-        `${row.position}\t${row.teamId}\tPJ:${row.played} G:${row.wins} E:${row.draws} P:${row.losses} GF:${row.goalsFor} GC:${row.goalsAgainst} PTS:${row.points}`,
-      );
+    for (const table of standingsTables(result.standings)) {
+      if (table.groupLabel) print(`Grupo ${table.groupLabel}`);
+      for (const row of table.rows) {
+        print(
+          `${row.position}\t${row.teamId}\tPJ:${row.played} G:${row.wins} E:${row.draws} P:${row.losses} GF:${row.goalsFor} GC:${row.goalsAgainst} PTS:${row.points}`,
+        );
+      }
+      const cut = playoffCut(table);
+      if (cut !== null) print(`Clasifican: ${cut}`);
     }
     return 0;
   });

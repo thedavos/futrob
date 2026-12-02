@@ -3,14 +3,34 @@ import type {
   GetPublicStandingsResponse,
   PublicRankingKindDto,
   PublicStandingRowDto,
+  PublicStandingTableDto,
 } from "@futrob/api-contracts";
+
+/**
+ * The tables to show, in the server's order: one per league, group or Swiss stage (#359).
+ * A response from a server that predates `tables` reads as one table from `rows`.
+ */
+export function publicStandingsTables(
+  standings: GetPublicStandingsResponse["standings"],
+): readonly PublicStandingTableDto[] {
+  if (standings.tables.length > 0) return standings.tables;
+  if (standings.rows.length === 0) return [];
+  return [
+    {
+      stageKind: null,
+      groupLabel: null,
+      qualifyingSpots: standings.qualifyingSpots,
+      rows: standings.rows,
+    },
+  ];
+}
 
 /**
  * Top rows highlighted as the qualifying zone. The places come from the fixture via the API
  * (FR-16); the table never guesses them. No cut is drawn when every row would qualify.
  */
 export function publicStandingsCut(
-  standings: Pick<GetPublicStandingsResponse["standings"], "qualifyingSpots" | "rows">,
+  standings: Pick<PublicStandingTableDto, "qualifyingSpots" | "rows">,
 ): number | null {
   const spots = standings.qualifyingSpots;
   return spots !== null && spots < standings.rows.length ? spots : null;
@@ -32,15 +52,22 @@ export interface PublicStandingsSummary {
   readonly bestDefense: PublicStandingsGoalsLeader | null;
   readonly officialMatches: number;
   readonly teamCount: number;
+  /** More than one means groups: each group has its own leader in its table. */
+  readonly tableCount: number;
 }
 
-/** Derives the 4 KPI summary values for the public standings strip (`ProfileKpiGroup`). */
+/**
+ * Derives the 4 KPI summary values for the public standings strip (`ProfileKpiGroup`).
+ * Attack, defense and matches span every table; the leader only exists with a single table.
+ */
 export function publicStandingsSummary(
   standings: GetPublicStandingsResponse["standings"],
 ): PublicStandingsSummary {
-  const { rows } = standings;
-  const first = rows[0] ?? null;
-  const second = rows[1] ?? null;
+  const tables = publicStandingsTables(standings);
+  const rows = tables.flatMap((table) => table.rows);
+  const only = tables.length === 1 ? tables[0] : undefined;
+  const first = only?.rows[0] ?? null;
+  const second = only?.rows[1] ?? null;
   const playedRows = rows.filter((row) => row.played > 0);
   const totalPlayed = rows.reduce((sum, row) => sum + row.played, 0);
 
@@ -81,6 +108,7 @@ export function publicStandingsSummary(
     ),
     officialMatches: Math.floor(totalPlayed / 2),
     teamCount: rows.length,
+    tableCount: tables.length,
   };
 }
 

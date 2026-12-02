@@ -1,6 +1,7 @@
 import type {
   CompetitionStandingRow,
   CompetitionStandingSnapshot,
+  CompetitionStandingTable,
   PlayerStatisticPartialFlags,
   PlayerStatisticRates,
   PlayerStatisticTotals,
@@ -14,7 +15,12 @@ import type {
   TeamMatchContribution,
   TeamMatchSide,
 } from "@futrob/statistics";
-import { COMPETITION_STANDING_FORMULA_VERSION, RANKING_FORMULA_VERSION } from "@futrob/statistics";
+import {
+  COMPETITION_STANDING_FORMULA_VERSION,
+  competitionWideStandingTable,
+  LEGACY_COMPETITION_STANDING_FORMULA_VERSION,
+  RANKING_FORMULA_VERSION,
+} from "@futrob/statistics";
 import {
   competitionStandingRowSchema,
   standingFormSchema,
@@ -85,7 +91,10 @@ export interface StandingSnapshotRow {
   readonly competition_id: string;
   readonly organization_id: string;
   readonly formula_version: string;
+  /** The single table of formula v1. */
   readonly rows: CompetitionStandingRow[] | string;
+  /** Every table since formula v2 (#359); `[]` on v1 rows. */
+  readonly tables?: CompetitionStandingTable[] | string;
   readonly source_revision_max: number | string;
   readonly updated_at: string | Date;
 }
@@ -174,22 +183,52 @@ const storedStandingRowSchema = competitionStandingRowSchema.extend({
   form: standingFormSchema.default([]),
 });
 
+const storedStandingTableSchema = z.object({
+  stageId: z.string().nullable(),
+  stageKind: z.enum(["league", "groups", "swiss"]).nullable(),
+  stageOrder: z.number().int(),
+  groupId: z.string().nullable(),
+  groupLabel: z.string().nullable(),
+  rows: z.array(storedStandingRowSchema),
+});
+
+/**
+ * A v1 snapshot holds one table that sums every official result, knockout included; it reads as
+ * that table until a rebuild stores the v2 tables split by stage and group (#359).
+ */
 export function rehydrateStandingSnapshot(row: StandingSnapshotRow): CompetitionStandingSnapshot {
-  const rows = parseJsonColumn(z.array(storedStandingRowSchema), row.rows).map((standing) => ({
-    ...standing,
-    teamId: asTeamId(standing.teamId),
-  }));
-  if (row.formula_version !== COMPETITION_STANDING_FORMULA_VERSION) {
-    throw new RangeError(`Unsupported standings formula version: ${row.formula_version}`);
-  }
-  return {
+  const scope = {
     competitionId: asCompetitionId(row.competition_id),
     organizationId: asOrganizationId(row.organization_id),
-    formulaVersion: COMPETITION_STANDING_FORMULA_VERSION,
-    rows,
     sourceRevisionMax: Number(row.source_revision_max),
     updatedAt: parseDate(row.updated_at),
   };
+  switch (row.formula_version) {
+    case LEGACY_COMPETITION_STANDING_FORMULA_VERSION:
+      return {
+        ...scope,
+        formulaVersion: LEGACY_COMPETITION_STANDING_FORMULA_VERSION,
+        tables: [competitionWideStandingTable(parseStandingRows(row.rows))],
+      };
+    case COMPETITION_STANDING_FORMULA_VERSION:
+      return {
+        ...scope,
+        formulaVersion: COMPETITION_STANDING_FORMULA_VERSION,
+        tables: parseJsonColumn(z.array(storedStandingTableSchema), row.tables ?? "[]").map(
+          (table) => ({ ...table, rows: table.rows.map(withTeamId) }),
+        ),
+      };
+    default:
+      throw new RangeError(`Unsupported standings formula version: ${row.formula_version}`);
+  }
+}
+
+function parseStandingRows(value: StandingSnapshotRow["rows"]): CompetitionStandingRow[] {
+  return parseJsonColumn(z.array(storedStandingRowSchema), value).map(withTeamId);
+}
+
+function withTeamId(standing: z.infer<typeof storedStandingRowSchema>): CompetitionStandingRow {
+  return { ...standing, teamId: asTeamId(standing.teamId) };
 }
 
 export function rehydrateRankingSnapshot(row: RankingSnapshotRow): RankingSnapshot {

@@ -56,7 +56,8 @@ const row = (
 const snapshot: CompetitionStandingSnapshotDto = {
   competitionId: "competition-1",
   organizationId: "org-1",
-  formulaVersion: "points-gd-gf-v1",
+  formulaVersion: "points-gd-gf-v2",
+  tables: [],
   rows: [
     row(1, "team-1", [7, 6, 0, 1, 15, 7], ["win", "win", "win", "win", "win"]),
     row(2, "team-2", [7, 3, 2, 2, 12, 8], ["win", "win", "draw", "win", "loss"]),
@@ -86,6 +87,39 @@ const sanctionedSnapshot: CompetitionStandingSnapshotDto = {
     row(4, "team-3", [6, 2, 2, 2, 8, 8], ["win", "loss", "draw", "draw", "loss"]),
     row(5, "team-6", [5, 0, 3, 2, 4, 7], ["draw", "draw", "loss", "draw", "loss"]),
     row(6, "team-4", [5, 0, 1, 4, 3, 9], ["draw", "loss", "loss", "loss", "loss"]),
+  ],
+};
+
+/** Groups stage (#359): one table per group, positions restart and each has its own cut. */
+const groupsSnapshot: CompetitionStandingSnapshotDto = {
+  ...snapshot,
+  tables: [
+    {
+      stageId: "stage-groups",
+      stageKind: "groups",
+      stageOrder: 1,
+      groupId: "group-1",
+      groupLabel: "A",
+      qualifyingSpots: 2,
+      rows: [
+        row(1, "team-1", [3, 3, 0, 0, 7, 1], ["win", "win", "win"]),
+        row(2, "team-3", [3, 1, 1, 1, 4, 4], ["draw", "win", "loss"]),
+        row(3, "team-4", [3, 0, 1, 2, 1, 7], ["loss", "draw", "loss"]),
+      ],
+    },
+    {
+      stageId: "stage-groups",
+      stageKind: "groups",
+      stageOrder: 1,
+      groupId: "group-2",
+      groupLabel: "B",
+      qualifyingSpots: 2,
+      rows: [
+        row(1, "team-5", [3, 2, 0, 1, 6, 3], ["win", "loss", "win"]),
+        row(2, "team-6", [3, 1, 1, 1, 3, 3], ["draw", "win", "loss"]),
+        row(3, "team-2", [3, 1, 1, 1, 4, 4], ["win", "draw", "loss"], 3),
+      ],
+    },
   ],
 };
 
@@ -150,6 +184,7 @@ type Scenario =
   | "ready"
   | "playoffs"
   | "sanction"
+  | "groups"
   | "zeroPlayed"
   | "swiss"
   | "swissFinal"
@@ -190,6 +225,8 @@ function stateFor(scenario: Scenario, canViewEncounters: boolean): CompetitionSt
       return ready(names, playoffSnapshot, canViewEncounters);
     case "sanction":
       return ready(names, sanctionedSnapshot, canViewEncounters);
+    case "groups":
+      return ready(names, groupsSnapshot, canViewEncounters);
     case "zeroPlayed":
       return ready(names, zeroPlayedSnapshot, canViewEncounters);
     case "swiss":
@@ -297,6 +334,7 @@ const meta = {
         "ready",
         "playoffs",
         "sanction",
+        "groups",
         "zeroPlayed",
         "swiss",
         "swissFinal",
@@ -369,6 +407,22 @@ export const WithSanctionDeduction: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Deportivo Llama")).toBeVisible();
     await expect(canvas.getByText("−3 pts")).toBeVisible();
+  },
+};
+
+export const Groups: Story = {
+  name: "Por grupos",
+  args: { scenario: "groups" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: "Grupo A" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Grupo B" })).toBeVisible();
+    await expect(
+      canvas.getAllByText("Los dos primeros clasifican a la siguiente fase"),
+    ).toHaveLength(2);
+    // A competition split in groups has one leader per table, not one for the whole page.
+    await expect(canvas.queryByText("Líder")).toBeNull();
   },
 };
 

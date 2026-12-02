@@ -13,6 +13,9 @@ import {
   competitionRankingTeamIds,
   filterRankingRows,
   playoffCut,
+  standingsAreEmpty,
+  standingsTableKey,
+  standingsTables,
   rankingBestPer90,
   rankingLeader,
   rankingNamesFromTeams,
@@ -231,7 +234,8 @@ function standings(
   return {
     competitionId: "comp-1",
     organizationId: "org-1",
-    formulaVersion: "points-gd-gf-v1",
+    formulaVersion: "points-gd-gf-v2",
+    tables: [],
     rows: [row(1, "t2"), row(2, "t1"), row(3, "t3")],
     sourceRevisionMax: 1,
     updatedAt: at,
@@ -243,19 +247,52 @@ function standings(
 
 describe("standings", () => {
   it("keeps the server order and names rows only from known teams", () => {
-    const rows = standingsTableRows(standings(), new Map([["t1", "Rayo"]]));
+    const [table] = standingsTables(standings());
+    const rows = standingsTableRows(table!, new Map([["t1", "Rayo"]]));
     expect(rows.map((row) => row.row.teamId)).toEqual(["t2", "t1", "t3"]);
     expect(rows.map((row) => row.teamName)).toEqual([null, "Rayo", null]);
-    expect(standingsTableRows(standings(), undefined).every((row) => row.teamName === null)).toBe(
-      true,
-    );
+    expect(standingsTableRows(table!, undefined).every((row) => row.teamName === null)).toBe(true);
   });
 
   it("marks the playoff cut only when teams sit on both sides of it", () => {
-    expect(playoffCut(standings({ playoffSpots: 2 }))).toBe(2);
-    expect(playoffCut(standings({ playoffSpots: 3 }))).toBeNull();
-    const rows = standingsTableRows(standings({ playoffSpots: 2 }), undefined);
+    const [two] = standingsTables(standings({ playoffSpots: 2 }));
+    const [three] = standingsTables(standings({ playoffSpots: 3 }));
+    expect(playoffCut(two!)).toBe(2);
+    expect(playoffCut(three!)).toBeNull();
+    const rows = standingsTableRows(two!, undefined);
     expect(rows.map((row) => row.lastAboveCut)).toEqual([false, true, false]);
+  });
+
+  it("returns one table per group, each with its own cut (#359)", () => {
+    const base = standings();
+    const group = (groupId: string, groupLabel: string, teamIds: readonly string[]) => ({
+      stageId: "plan:stage:1",
+      stageKind: "groups" as const,
+      stageOrder: 1,
+      groupId,
+      groupLabel,
+      qualifyingSpots: 1,
+      rows: base.rows.filter((row) => teamIds.includes(row.teamId)),
+    });
+    const snapshot = standings({
+      tables: [group("g1", "A", ["t2", "t1"]), group("g2", "B", ["t3"])],
+    });
+
+    const tables = standingsTables(snapshot);
+
+    expect(tables.map((table) => [table.groupLabel, table.rows.length])).toEqual([
+      ["A", 2],
+      ["B", 1],
+    ]);
+    expect(tables.map(playoffCut)).toEqual([1, null]);
+    expect(new Set(tables.map(standingsTableKey)).size).toBe(2);
+    expect(standingsAreEmpty(snapshot)).toBe(false);
+  });
+
+  it("treats a snapshot without rows in any table as empty", () => {
+    expect(standingsAreEmpty(null)).toBe(true);
+    expect(standingsAreEmpty(standings({ rows: [] }))).toBe(true);
+    expect(standingsTables(standings({ rows: [] }))).toEqual([]);
   });
 
   it("reads Swiss progress", () => {

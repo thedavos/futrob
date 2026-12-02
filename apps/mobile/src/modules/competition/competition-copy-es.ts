@@ -117,6 +117,9 @@ export const es: CompetitionCopy = {
     updated: (time) => `Actualizada ${time}`,
     playoffCut: (count) =>
       count === 1 ? "El primero pasa a playoffs" : `Los ${count} primeros pasan a playoffs`,
+    groupCut: (count) =>
+      count === 1 ? "El primero clasifica" : `Los ${count} primeros clasifican`,
+    groupTitle: (label) => `Grupo ${label}`,
     columns: { played: "PJ", goalDifference: "DG", points: "Pts" },
     row: ({ position, team, played, goalDifference, points }) =>
       `${position}.º ${team}: ${points} puntos, ${played} partidos jugados, diferencia de goles ${goalDifference}`,

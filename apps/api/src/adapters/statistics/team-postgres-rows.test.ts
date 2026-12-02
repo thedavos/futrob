@@ -104,15 +104,49 @@ describe("rehydrateStandingSnapshot", () => {
   });
 
   it("reads a snapshot written before form existed with an empty form", () => {
-    expect(rehydrateStandingSnapshot(snapshotRow([legacyRow])).rows).toEqual([
+    expect(rehydrateStandingSnapshot(snapshotRow([legacyRow])).tables[0]?.rows).toEqual([
       { ...legacyRow, form: [] },
     ]);
   });
 
   it("keeps the stored form", () => {
     expect(
-      rehydrateStandingSnapshot(snapshotRow([{ ...legacyRow, form: ["draw", "win"] }])).rows[0]
-        ?.form,
+      rehydrateStandingSnapshot(snapshotRow([{ ...legacyRow, form: ["draw", "win"] }])).tables[0]
+        ?.rows[0]?.form,
     ).toEqual(["draw", "win"]);
+  });
+
+  it("reads a v1 snapshot as one table without stage until it is rebuilt (#359)", () => {
+    const snapshot = rehydrateStandingSnapshot(snapshotRow([legacyRow]));
+    expect(snapshot.formulaVersion).toBe("points-gd-gf-v1");
+    expect(snapshot.tables).toEqual([
+      expect.objectContaining({ stageId: null, stageKind: null, groupId: null, groupLabel: null }),
+    ]);
+  });
+
+  it("reads the stage and group tables of a v2 snapshot", () => {
+    const table = (groupId: string, groupLabel: string) => ({
+      stageId: "plan-1:stage:1",
+      stageKind: "groups",
+      stageOrder: 1,
+      groupId,
+      groupLabel,
+      rows: [{ ...legacyRow, form: ["win"] }],
+    });
+    const snapshot = rehydrateStandingSnapshot({
+      ...snapshotRow([]),
+      formula_version: "points-gd-gf-v2",
+      tables: JSON.stringify([table("group-1", "A"), table("group-2", "B")]),
+    });
+    expect(snapshot.tables.map((stored) => [stored.groupLabel, stored.rows[0]?.teamId])).toEqual([
+      ["A", "team-1"],
+      ["B", "team-1"],
+    ]);
+  });
+
+  it("refuses an unknown formula", () => {
+    expect(() =>
+      rehydrateStandingSnapshot({ ...snapshotRow([]), formula_version: "points-v0" }),
+    ).toThrow(RangeError);
   });
 });

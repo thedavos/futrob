@@ -14,6 +14,7 @@
     "test": "vp test",
     "generate:openapi": "tsx scripts/generate-openapi.ts",
     "seed:demo": "tsx scripts/seed-demo/main.ts",
+    "standings:rebuild": "tsx scripts/rebuild-standings.ts",
     "demo:ea": "tsx scripts/seed-demo/fake-ea-server.ts"
   },
   "dependencies": {

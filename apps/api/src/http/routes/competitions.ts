@@ -283,10 +283,12 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
               competitionId: standings.competitionId,
               organizationId: standings.organizationId,
               formulaVersion: standings.formulaVersion,
-              rows: standings.rows,
+              tables: standings.tables,
+              // Deprecated mirrors of the first table for clients that predate `tables` (#359).
+              rows: standings.tables[0]?.rows ?? [],
               sourceRevisionMax: standings.sourceRevisionMax,
               updatedAt: standings.updatedAt.toISOString(),
-              playoffSpots: standings.playoffSpots,
+              playoffSpots: standings.tables[0]?.qualifyingSpots ?? null,
               swiss: standings.swiss,
             }
           : null,

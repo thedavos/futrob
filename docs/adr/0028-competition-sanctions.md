@@ -73,7 +73,14 @@ tabla se calcula siempre como _partidos oficiales aprobados + deducciones activa
   deducciones, así que recalcular da la misma tabla.
 - Imponer o revocar una deducción reconstruye las estadísticas de la competición en la misma
   transacción que el comando. Si falla la reconstrucción, la sanción no se guarda.
-- En suizo, los puntos oficiales ya incluyen la deducción; Buchholz los usa tal cual.
+- La deducción resta solo en la tabla de la etapa o el grupo del Team (#359). La clasificación
+  a la etapa siguiente (`stage-rank`, `group-rank`) usa esa misma tabla: el comando reconcilia
+  el fixture en su transacción, bajo el lock de competición que toma antes de escribir. Si el
+  cambio movería a un Team de un destino que ya tiene selección o resultado, responde 409
+  `scheduling.advancement_not_reversible` y no guarda la sanción. Si deja un empate sin
+  resolver, el destino vuelve a placeholder y la sanción se guarda.
+- En suizo, los puntos oficiales ya incluyen la deducción; Buchholz los usa tal cual. Imponer o
+  revocar no vuelve a emparejar rondas ya emparejadas; solo cambia las rondas futuras.
 - El bridge `CompetitionFixtureSourceAdapter` entrega las deducciones activas al emparejar
   rondas suizas futuras. Revocarlas actualiza el siguiente emparejamiento sin modificar rondas
   ya emparejadas ni los marcadores oficiales.
@@ -118,6 +125,9 @@ cambiar los casos de uso.
 - Migración `0066_competition_sanctions.sql`; adapter Postgres y en memoria en
   `apps/api/src/adapters/competitions/sanction.repositories.ts`, con pruebas de contrato.
 - Deducción en `buildCompetitionStandings` y bridge `SanctionPointDeductionReader`.
+- Deducción en la clasificación del cuadro (`reconcileFixtureAdvancement`) y reconciliación
+  del fixture en el comando (`apps/api/src/di/sanctions.composition.ts`), con 409 si el destino
+  ya se juega (#359).
 - Rutas `/organizations/{organizationId}/competitions/{competitionId}/sanctions` y
   `/teams/{teamId}/sanctions`, SDK, BFF, página **Sanciones** y sección en **Mi equipo**.
 - Pendiente: correo (MAIL-01), derrota administrativa aplicada a la tabla, desempate por

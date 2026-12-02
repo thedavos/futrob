@@ -86,6 +86,12 @@ export {
   type AdvanceFixtureFromOfficialResultInput,
   type AdvanceFixtureFromOfficialResultOutput,
 } from "./application/advance-fixture-from-official-result/advance-fixture-from-official-result.use-case.ts";
+export {
+  ReconcileCompetitionFixtureUseCase,
+  type ReconcileCompetitionFixtureError,
+  type ReconcileCompetitionFixtureInput,
+  type ReconcileCompetitionFixtureOutput,
+} from "./application/reconcile-competition-fixture/reconcile-competition-fixture.use-case.ts";
 export type {
   FixtureAuditEntry,
   FixtureAuditPort,

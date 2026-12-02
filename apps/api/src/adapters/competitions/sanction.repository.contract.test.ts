@@ -307,9 +307,13 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
     const imposed = await impose();
     if (imposed.isErr()) throw imposed.error;
     const deducted = await state();
-    const previous = before.standings?.rows.find((row) => row.teamId === performanceHome);
+    const previous = before.standings?.tables[0]?.rows.find(
+      (row) => row.teamId === performanceHome,
+    );
     expect(previous).toBeDefined();
-    expect(deducted.standings?.rows.find((row) => row.teamId === performanceHome)).toMatchObject({
+    expect(
+      deducted.standings?.tables[0]?.rows.find((row) => row.teamId === performanceHome),
+    ).toMatchObject({
       points: (previous?.points ?? 0) - 3,
       pointsDeducted: 3,
       played: previous?.played,
@@ -317,7 +321,9 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
     for (const attempt of [1, 2]) {
       const rebuilt = await modules.statistics.useCases.rebuildCompetitionStatistics.execute(scope);
       expect(rebuilt.isOk(), `rebuild ${attempt}`).toBe(true);
-      expect((await state()).standings?.rows).toEqual(deducted.standings?.rows);
+      expect((await state()).standings?.tables[0]?.rows).toEqual(
+        deducted.standings?.tables[0]?.rows,
+      );
     }
     const revoked = await modules.sanctions.commands.revoke.execute({
       ...scope,
@@ -327,7 +333,7 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
     });
     expect(revoked.isOk()).toBe(true);
     const restored = await state();
-    expect(restored.standings?.rows).toEqual(before.standings?.rows);
+    expect(restored.standings?.tables[0]?.rows).toEqual(before.standings?.tables[0]?.rows);
     expect(restored.sanctions).toMatchObject([
       {
         id: imposed.value.id,

@@ -168,7 +168,7 @@ it("retrying a historical void preserves the newer approval, claims, audit and s
     expect(team).toMatchObject({ matchesPlayed: 1, sourceRevisionMax: 2 });
   }
   const statsBefore = await statistics();
-  expect(statsBefore?.rows).toHaveLength(2);
+  expect(statsBefore?.tables[0]?.rows).toHaveLength(2);
   const retried = await send(first.id);
   expect(retried.status).toBe(200);
   expect(await retried.json()).toMatchObject({ id: first.id, status: "voided", revision: 1 });

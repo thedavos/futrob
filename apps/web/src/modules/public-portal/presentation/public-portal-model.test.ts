@@ -5,6 +5,7 @@ import {
   publicBracketFixture,
   publicCalendarFixture,
   publicRankingFixture,
+  publicGroupStandingsFixture,
   publicStandingsFixture,
 } from "./public-portal.fixtures.ts";
 import {
@@ -30,6 +31,7 @@ import {
   publicRankingSummary,
   publicStandingsCut,
   publicStandingsSummary,
+  publicStandingsTables,
   scoreLabel,
   scoreSummary,
   upcomingEntries,
@@ -209,6 +211,27 @@ describe("public outcomes come from the fixture, not from the visible rows", () 
     expect(publicStandingsCut({ rows: six, qualifyingSpots: 2 })).toBe(2);
     expect(publicStandingsCut({ rows: six, qualifyingSpots: null })).toBeNull();
     expect(publicStandingsCut({ rows: six.slice(0, 2), qualifyingSpots: 2 })).toBeNull();
+  });
+
+  it("reads one table per group and sums the KPIs across them without one leader (#359)", () => {
+    const tables = publicStandingsTables(publicGroupStandingsFixture);
+    expect(tables.map((table) => [table.groupLabel, publicStandingsCut(table)])).toEqual([
+      ["A", 1],
+      ["B", 1],
+    ]);
+    expect(publicStandingsSummary(publicGroupStandingsFixture)).toMatchObject({
+      leader: null,
+      teamCount: 4,
+      officialMatches: 4,
+      tableCount: 2,
+    });
+  });
+
+  it("reads a response without tables as one table from its rows", () => {
+    const tables = publicStandingsTables({ ...publicStandingsFixture, qualifyingSpots: 1 });
+    expect(tables).toHaveLength(1);
+    expect(tables[0]).toMatchObject({ groupLabel: null, qualifyingSpots: 1 });
+    expect(publicStandingsSummary(publicStandingsFixture).leader?.teamName).toBe("Atlético Norte");
   });
 
   it("keeps the champion pending on a tied series and crowns the side the API resolved", () => {

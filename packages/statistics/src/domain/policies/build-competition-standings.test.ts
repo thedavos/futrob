@@ -4,6 +4,11 @@ import {
   officialSlotKey,
   type TeamMatchContribution,
 } from "../entities/team-match-contribution.ts";
+import type { CompetitionStandingSnapshot } from "../entities/competition-standing-snapshot.ts";
+import type {
+  CompetitionStandingStructure,
+  CompetitionStandingTableStructure,
+} from "../ports/competition-standing-structure-reader.port.ts";
 import { buildCompetitionStandings } from "./build-competition-standings.ts";
 
 describe("buildCompetitionStandings", () => {
@@ -46,7 +51,7 @@ describe("buildCompetitionStandings", () => {
       updatedAt: new Date("2026-08-13T12:00:00.000Z"),
     });
 
-    expect(snapshot.rows.find((row) => row.teamId === asTeamId("home-team"))).toMatchObject({
+    expect(rowsOf(snapshot).find((row) => row.teamId === asTeamId("home-team"))).toMatchObject({
       played: 2,
       wins: 1,
       losses: 1,
@@ -86,7 +91,7 @@ describe("buildCompetitionStandings", () => {
     });
 
     expect(
-      snapshot.rows.map(({ position, teamId, played, wins, points, pointsDeducted }) => ({
+      rowsOf(snapshot).map(({ position, teamId, played, wins, points, pointsDeducted }) => ({
         position,
         teamId,
         played,
@@ -116,7 +121,7 @@ describe("buildCompetitionStandings", () => {
       updatedAt: new Date("2026-11-10T12:00:00.000Z"),
     });
 
-    expect(snapshot.rows).toEqual([
+    expect(rowsOf(snapshot)).toEqual([
       expect.objectContaining({ teamId: "idle-team", played: 0, points: -3, pointsDeducted: 3 }),
     ]);
   });
@@ -167,7 +172,7 @@ describe("buildCompetitionStandings", () => {
       updatedAt: new Date("2026-08-13T12:00:00.000Z"),
     });
 
-    expect(snapshot.rows).toEqual([
+    expect(rowsOf(snapshot)).toEqual([
       expect.objectContaining({
         position: 1,
         teamId: asTeamId("away-team"),
@@ -262,7 +267,7 @@ describe("buildCompetitionStandings", () => {
       updatedAt: new Date("2026-08-13T12:00:00.000Z"),
     });
 
-    expect(snapshot.rows.find((row) => row.teamId === asTeamId("home-team"))).toMatchObject({
+    expect(rowsOf(snapshot).find((row) => row.teamId === asTeamId("home-team"))).toMatchObject({
       played: 2,
       wins: 1,
       losses: 1,
@@ -338,7 +343,7 @@ describe("buildCompetitionStandings", () => {
       updatedAt: new Date("2026-08-13T12:00:00.000Z"),
     });
 
-    expect(snapshot.rows.find((row) => row.teamId === asTeamId("home-team"))).toMatchObject({
+    expect(rowsOf(snapshot).find((row) => row.teamId === asTeamId("home-team"))).toMatchObject({
       played: 2,
       wins: 2,
       points: 8,
@@ -470,7 +475,7 @@ function standings(
 }
 
 function rowOf(snapshot: ReturnType<typeof standings>, teamId: string) {
-  return snapshot.rows.find((row) => row.teamId === asTeamId(teamId));
+  return rowsOf(snapshot).find((row) => row.teamId === asTeamId(teamId));
 }
 
 function formOf(snapshot: ReturnType<typeof standings>, teamId: string) {
@@ -519,3 +524,171 @@ function team(input: {
     rating: null,
   };
 }
+
+function rowsOf(snapshot: CompetitionStandingSnapshot) {
+  expect(snapshot.tables).toHaveLength(1);
+  return snapshot.tables[0]?.rows ?? [];
+}
+
+const POINTS = {
+  winPoints: 3,
+  drawPoints: 1,
+  lossPoints: 0,
+  resolutionMode: "independent_matches",
+} as const;
+
+function played(
+  encounterId: string,
+  home: string,
+  away: string,
+  homeGoals: number,
+  awayGoals: number,
+): TeamMatchContribution[] {
+  const id = asEncounterId(encounterId);
+  return [
+    {
+      ...team({ encounterId: id, officialSlot: 1, goalsFor: homeGoals, goalsAgainst: awayGoals }),
+      id: `${encounterId}-home`,
+      teamId: asTeamId(home),
+    },
+    {
+      ...team({
+        encounterId: id,
+        officialSlot: 1,
+        side: "away",
+        goalsFor: awayGoals,
+        goalsAgainst: homeGoals,
+      }),
+      id: `${encounterId}-away`,
+      teamId: asTeamId(away),
+    },
+  ];
+}
+
+function groupTable(input: {
+  readonly groupId: string;
+  readonly groupLabel: string;
+  readonly teamIds: readonly string[];
+  readonly encounterIds: readonly string[];
+}): CompetitionStandingTableStructure {
+  return {
+    stageId: "plan-1:stage:1",
+    stageKind: "groups",
+    stageOrder: 1,
+    groupId: input.groupId,
+    groupLabel: input.groupLabel,
+    teamIds: input.teamIds.map(asTeamId),
+    encounterIds: input.encounterIds.map(asEncounterId),
+    qualifyingSpots: 2,
+  };
+}
+
+describe("buildCompetitionStandings by stage and group (#359)", () => {
+  const structure: CompetitionStandingStructure = {
+    tables: [
+      groupTable({
+        groupId: "group-1",
+        groupLabel: "A",
+        teamIds: ["A1", "A2", "A3", "A4"],
+        encounterIds: ["group-a-1", "group-a-2"],
+      }),
+      groupTable({
+        groupId: "group-2",
+        groupLabel: "B",
+        teamIds: ["B1", "B2", "B3", "B4"],
+        encounterIds: ["group-b-1"],
+      }),
+    ],
+  };
+
+  function build(
+    contributions: readonly TeamMatchContribution[],
+    pointDeductions: readonly { teamId: ReturnType<typeof asTeamId>; points: number }[] = [],
+  ) {
+    return buildCompetitionStandings({
+      competitionId: asCompetitionId("competition-1"),
+      organizationId: asOrganizationId("organization-1"),
+      contributions,
+      pointsRules: POINTS,
+      pointDeductions,
+      structure,
+      occurredAtBySlot: new Map(),
+      updatedAt: new Date("2026-12-02T12:00:00.000Z"),
+    });
+  }
+
+  it("returns one table per group and keeps knockout results out of every table", () => {
+    const snapshot = build([
+      ...played("group-a-1", "A1", "A2", 2, 0),
+      ...played("group-a-2", "A3", "A4", 1, 1),
+      ...played("group-b-1", "B1", "B2", 0, 1),
+      // Quarter-final: feeds the bracket and Team statistics, never a group table.
+      ...played("quarter-final-1", "A1", "B2", 5, 0),
+    ]);
+
+    expect(snapshot.formulaVersion).toBe("points-gd-gf-v2");
+    expect(
+      snapshot.tables.map((table) => ({
+        groupLabel: table.groupLabel,
+        teams: table.rows.map((row) => row.teamId),
+      })),
+    ).toEqual([
+      { groupLabel: "A", teams: ["A1", "A3", "A4", "A2"] },
+      { groupLabel: "B", teams: ["B2", "B1"] },
+    ]);
+    expect(snapshot.tables[0]?.rows[0]).toMatchObject({
+      teamId: "A1",
+      position: 1,
+      played: 1,
+      goalsFor: 2,
+      goalsAgainst: 0,
+      points: 3,
+    });
+    expect(snapshot.tables[1]?.rows[0]).toMatchObject({ teamId: "B2", position: 1, points: 3 });
+  });
+
+  it("subtracts a deduction in the sanctioned Team's own group, even below zero", () => {
+    const snapshot = build(
+      [...played("group-a-1", "A1", "A2", 2, 0), ...played("group-b-1", "B1", "B2", 0, 1)],
+      [{ teamId: asTeamId("B2"), points: 5 }],
+    );
+
+    expect(snapshot.tables[0]?.rows.map((row) => row.points)).toEqual([3, 0]);
+    expect(snapshot.tables[1]?.rows).toEqual([
+      expect.objectContaining({ teamId: "B1", position: 1, points: 0 }),
+      expect.objectContaining({ teamId: "B2", position: 2, points: -2, pointsDeducted: 5 }),
+    ]);
+  });
+
+  it("lists a sanctioned group member that has not played in its own group", () => {
+    const snapshot = build(played("group-a-1", "A1", "A2", 2, 0), [
+      { teamId: asTeamId("B4"), points: 3 },
+    ]);
+
+    expect(snapshot.tables.map((table) => table.groupLabel)).toEqual(["A", "B"]);
+    expect(snapshot.tables[1]?.rows).toEqual([
+      expect.objectContaining({ teamId: "B4", played: 0, points: -3 }),
+    ]);
+  });
+
+  it("has no table when only knockout results exist", () => {
+    expect(build(played("quarter-final-1", "A1", "B2", 5, 0)).tables).toEqual([]);
+  });
+
+  it("keeps one competition-wide table when the competition has no fixture", () => {
+    const snapshot = buildCompetitionStandings({
+      competitionId: asCompetitionId("competition-1"),
+      organizationId: asOrganizationId("organization-1"),
+      contributions: played("encounter-1", "A1", "B2", 1, 0),
+      pointsRules: POINTS,
+      structure: null,
+      occurredAtBySlot: new Map(),
+      updatedAt: new Date("2026-12-02T12:00:00.000Z"),
+    });
+
+    expect(snapshot.tables).toEqual([
+      expect.objectContaining({ stageId: null, groupId: null, groupLabel: null }),
+    ]);
+    expect(snapshot.tables[0]?.rows.map((row) => row.teamId)).toEqual(["A1", "B2"]);
+  });
+});

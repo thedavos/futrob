@@ -32,6 +32,7 @@ import {
   featuredCoverEncounter,
   latestResults,
   publicStandingsCut,
+  publicStandingsTables,
   upcomingEntries,
   type PortalRef,
 } from "./public-portal-model.ts";
@@ -86,14 +87,25 @@ function CoverStandingsCard({
   const headingId = useId();
   const signed = getNumberFormat(locale, { signDisplay: "exceptZero" });
   const crest = applyStyles(coverStyles.crestMd);
-  const cut = publicStandingsCut(standings);
-  const visible = standings.rows.slice(0, MINI_STANDINGS_LIMIT);
+  // With groups the cover previews the first group, named so it never reads as the whole table.
+  const table = publicStandingsTables(standings)[0] ?? {
+    ...standings,
+    stageKind: null,
+    groupLabel: null,
+  };
+  const cut = publicStandingsCut(table);
+  const visible = table.rows.slice(0, MINI_STANDINGS_LIMIT);
+  const groupTitle = table.groupLabel
+    ? t("standings.group.title", { label: table.groupLabel })
+    : null;
 
   return (
     <Card className={coverStyles.sectionCard}>
       <CardHeader className={coverStyles.sectionHeader}>
         <Heading as="h2" className={typography.title} id={headingId}>
-          {t("portal.cover.standings")}
+          {groupTitle
+            ? `${t("portal.cover.standings")} · ${groupTitle}`
+            : t("portal.cover.standings")}
         </Heading>
         <TextLink
           className={coverStyles.sectionAction}
@@ -155,7 +167,9 @@ function CoverStandingsCard({
         {cut !== null ? (
           <Caption as="p" className={coverStyles.cutNote}>
             <span aria-hidden="true" {...applyStyles(coverStyles.zoneBar, coverStyles.zoneKey)} />
-            {t("standings.playoffCut", { count: cut })}
+            {table.stageKind === "groups"
+              ? t("standings.groupCut", { count: cut })
+              : t("standings.playoffCut", { count: cut })}
           </Caption>
         ) : null}
       </CardContent>

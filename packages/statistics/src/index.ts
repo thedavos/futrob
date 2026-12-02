@@ -24,8 +24,14 @@ export type { TeamAggregateStats } from "./domain/entities/team-aggregate-stats.
 export type { TeamCompetitionStats } from "./domain/entities/team-competition-stats.ts";
 export {
   COMPETITION_STANDING_FORMULA_VERSION,
+  COMPETITION_STANDING_SWISS_FORMULA_VERSION,
+  LEGACY_COMPETITION_STANDING_FORMULA_VERSION,
   STANDING_FORM_LENGTH,
+  competitionWideStandingTable,
+  type CompetitionStandingFormulaVersion,
   type CompetitionStandingRow,
+  type CompetitionStandingStageKind,
+  type CompetitionStandingTable,
   type StandingFormResult,
   type CompetitionStandingSnapshot,
 } from "./domain/entities/competition-standing-snapshot.ts";
@@ -66,16 +72,22 @@ export type {
   CompetitionPointDeduction,
   CompetitionPointDeductionReaderPort,
 } from "./domain/ports/competition-point-deduction-reader.port.ts";
-export type { CompetitionPlayoffSpotsReaderPort } from "./domain/ports/competition-playoff-spots-reader.port.ts";
+export type {
+  CompetitionStandingStructure,
+  CompetitionStandingStructureReaderPort,
+  CompetitionStandingTableStructure,
+} from "./domain/ports/competition-standing-structure-reader.port.ts";
 export type {
   CompetitionSwissProgress,
   CompetitionSwissStandingContext,
   CompetitionSwissStandingReaderPort,
 } from "./domain/ports/competition-swiss-standing-reader.port.ts";
+export { applySwissStandings } from "./domain/policies/apply-swiss-standings.ts";
 export {
-  applySwissStandings,
-  type SwissStandingSnapshot,
-} from "./domain/policies/apply-swiss-standings.ts";
+  composeCompetitionStandings,
+  type CompetitionStandings,
+  type CompetitionStandingsTable,
+} from "./domain/policies/compose-competition-standings.ts";
 export type { CompetitionRankingEligibilityReaderPort } from "./domain/ports/competition-ranking-eligibility-reader.port.ts";
 export type { PlayerProfileLookupPort } from "./domain/ports/player-profile-lookup.port.ts";
 export type {
@@ -125,7 +137,6 @@ export {
 } from "./application/list-my-match-contributions/list-my-match-contributions.use-case.ts";
 export {
   GetCompetitionStandingsUseCase,
-  type CompetitionStandings,
   type GetCompetitionStandingsDependencies,
   type GetCompetitionStandingsInput,
 } from "./application/get-competition-standings/get-competition-standings.use-case.ts";
