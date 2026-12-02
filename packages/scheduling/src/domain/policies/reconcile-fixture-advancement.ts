@@ -8,7 +8,7 @@ import type {
   SeriesResolutionMode,
 } from "../entities/fixture-plan.ts";
 import type { OfficialEncounterScore } from "../ports/official-encounter-score-reader.port.ts";
-import { planEncounters } from "./edit-fixture-encounter.ts";
+import { planEncounters, replaceEncounter } from "./edit-fixture-encounter.ts";
 
 export interface StandingPoints {
   readonly winPoints: number;
@@ -123,6 +123,19 @@ export function reconcileFixtureAdvancement(input: FixtureAdvancementInput): Fix
     }
   }
   return { changes, ties };
+}
+
+/**
+ * The plan as generation saves it: reconciled with no results, so a Team facing a bye already
+ * sits in its next Encounter, and an Encounter that two byes complete gets its series.
+ */
+export function withOpeningAdvancement(
+  plan: FixturePlan,
+  rules: Pick<FixtureAdvancementInput, "standingPoints" | "advancedResolutionMode">,
+): FixturePlan {
+  if (!hasAdvancementSlots(plan)) return plan;
+  const { changes } = reconcileFixtureAdvancement({ ...rules, plan, scores: new Map() });
+  return changes.reduce((current, { after }) => replaceEncounter(current, after), plan);
 }
 
 export function placeholderOf(slot: FixtureParticipantSlot): FixturePlaceholderSlot | null {

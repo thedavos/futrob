@@ -1,3 +1,4 @@
+import { asTeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import {
   authorization,
@@ -23,6 +24,102 @@ describe("GenerateCompetitionFixtureUseCase", () => {
     ]);
     expect(harness.snapshots.rows.size).toBe(1);
     expect(harness.matches.rows).toHaveLength(1);
+  });
+
+  it("places knockout bye winners in their next encounter when generating", async () => {
+    const seeds = ["T1", "T2", "T3", "T4", "T5", "T6"].map(asTeamId);
+    const harness = useCase({
+      source: source({ format: "knockout", approvedParticipants: seeds }),
+    });
+    const first = await harness.useCase.execute(input());
+    const replay = await harness.useCase.execute(input());
+
+    expect(first.isOk()).toBe(true);
+    expect(replay.isOk()).toBe(true);
+    if (first.isErr() || replay.isErr()) return;
+    const [openingRound, semifinals] = first.value.stages[0]!.rounds;
+    const opening = openingRound!.encounters;
+    expect(opening.map(({ home, away }) => [home, away])).toEqual([
+      [{ kind: "team", teamId: "T1" }, { kind: "bye" }],
+      [
+        { kind: "team", teamId: "T4" },
+        { kind: "team", teamId: "T5" },
+      ],
+      [{ kind: "team", teamId: "T2" }, { kind: "bye" }],
+      [
+        { kind: "team", teamId: "T3" },
+        { kind: "team", teamId: "T6" },
+      ],
+    ]);
+    expect(semifinals!.encounters.map(({ home, away }) => [home, away])).toEqual([
+      [
+        {
+          kind: "team",
+          teamId: "T1",
+          advancedFrom: { kind: "winner", encounterId: opening[0]!.id },
+        },
+        { kind: "winner", encounterId: opening[1]!.id },
+      ],
+      [
+        {
+          kind: "team",
+          teamId: "T2",
+          advancedFrom: { kind: "winner", encounterId: opening[2]!.id },
+        },
+        { kind: "winner", encounterId: opening[3]!.id },
+      ],
+    ]);
+    expect([...harness.snapshots.rows.keys()].sort()).toEqual([opening[1]!.id, opening[3]!.id]);
+    expect(replay.value).toEqual(first.value);
+    expect(harness.fixtures.saves).toBe(1);
+    expect(harness.snapshots.rows.size).toBe(2);
+    expect(harness.matches.rows).toHaveLength(4);
+    expect(harness.events).toHaveLength(2);
+  });
+
+  it("projects an encounter that two knockout byes complete when generating", async () => {
+    const seeds = ["T1", "T2", "T3", "T4", "T5"].map(asTeamId);
+    const harness = useCase({
+      source: source({ format: "knockout", approvedParticipants: seeds }),
+    });
+    const result = await harness.useCase.execute(input());
+
+    expect(result.isOk()).toBe(true);
+    if (result.isErr()) return;
+    const semifinal = result.value.stages[0]!.rounds[1]!.encounters[1]!;
+    expect([semifinal.home, semifinal.away]).toMatchObject([
+      { kind: "team", teamId: "T2" },
+      { kind: "team", teamId: "T3" },
+    ]);
+    expect(semifinal.series?.resolutionMode).toBe("aggregate_score");
+    expect(await harness.snapshots.findById(semifinal.id)).toMatchObject({
+      homeTeamId: "T2",
+      awayTeamId: "T3",
+    });
+    expect(await harness.matches.listByEncounter(semifinal.id)).toHaveLength(2);
+    expect(
+      harness.events.map((event) => (event.payload as { encounterId: string }).encounterId),
+    ).toContain(semifinal.id);
+  });
+
+  it("waits for the league table before a playoff bye advances", async () => {
+    const harness = useCase({
+      source: source({
+        format: "league-playoffs",
+        approvedParticipants: ["T1", "T2", "T3", "T4"].map(asTeamId),
+      }),
+    });
+    const result = await harness.useCase.execute({ ...input(), playoffs: { teamCount: 3 } });
+
+    expect(result.isOk()).toBe(true);
+    if (result.isErr()) return;
+    const [semifinal, final] = result.value.stages[1]!.rounds;
+    expect(semifinal!.encounters[0]?.home).toMatchObject({ kind: "stage-rank", rank: 1 });
+    expect(semifinal!.encounters[0]?.away).toEqual({ kind: "bye" });
+    expect(final!.encounters[0]?.home).toEqual({
+      kind: "winner",
+      encounterId: semifinal!.encounters[0]!.id,
+    });
   });
 
   it("rejects a corrected spec that reuses the same generation version", async () => {
