@@ -103,6 +103,7 @@ describe("contextNavFor", () => {
     );
     expect(section.items.map((item) => item.id)).toContain("fixture");
     expect(section.items.map((item) => item.id)).not.toContain("team");
+    expect(section.items.map((item) => item.id)).not.toContain("analytics");
   });
 
   it("adds roster management pages for captains", () => {

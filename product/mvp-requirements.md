@@ -102,25 +102,25 @@ El MVP se considera funcional cuando se puede completar el recorrido E2E descrit
 | FTR-SEL-001 | Un capitán propone la selección; el rival confirma, rechaza o propone otra; acuerdo puede aprobar automáticamente según reglas; desacuerdo escala al organizador. |
 | FTR-SEL-002 | Antes de guardar se muestra previsualización del resultado individual o agregado.                                                                                 |
 | FTR-SEL-003 | Solo partidos aprobados alimentan estadísticas oficiales; cambiar una selección aprobada requiere permiso y deja auditoría.                                       |
-| FR-15       | Gestionar disputas básicas, sanciones y auditoría append-only de acciones sensibles.                                                                              |
+| FR-15       | Gestionar disputas básicas (con motivo en texto; evidencia adjunta R2/URL diferida a v1.1), sanciones y auditoría append-only de acciones sensibles.              |
 
 ### 3.8 Resultados, estadísticas, rankings y portal
 
-| ID          | Requisito verificable                                                                                                                                                                                                 |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR-13       | Guardar estadísticas oficiales de equipo y jugador derivadas de partidos oficiales aprobados.                                                                                                                         |
-| FR-14       | Actualizar tabla, bracket, rankings y premios; las agregaciones deben reconstruirse desde partidos oficiales.                                                                                                         |
-| FR-18       | Proveer un espacio personal autenticado para que un jugador consulte sus partidos (recientes de proveedor y oficiales de competición), estadísticas oficiales y datos individuales sin pertenecer a una organización. |
-| FR-16       | Publicar portal de competición con información sanitizada (portada, reglamento, equipos, calendario, resultados, tabla, bracket, rankings, perfiles públicos).                                                        |
-| FR-17       | Proteger analíticas premium mediante suscripción o permisos.                                                                                                                                                          |
-| FTR-PUB-001 | Datos privados, tokens, identificadores de plataforma internos y payloads EA crudos no llegan al portal público.                                                                                                      |
+| ID          | Requisito verificable                                                                                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-13       | Guardar estadísticas oficiales de equipo y jugador derivadas de partidos oficiales aprobados.                                                                                                                                                      |
+| FR-14       | Actualizar tabla, bracket, rankings y premios; las agregaciones deben reconstruirse desde partidos oficiales.                                                                                                                                      |
+| FR-18       | Proveer un espacio personal autenticado para que un jugador consulte sus partidos (recientes de proveedor y oficiales de competición), estadísticas oficiales y datos individuales sin pertenecer a una organización.                              |
+| FR-16       | Publicar portal de competición con información sanitizada (portada, reglamento, equipos, calendario, resultados, tabla, bracket, rankings y vistas públicas de organización y equipo; perfiles públicos individuales de jugador diferidos a v1.1). |
+| FR-17       | Proteger capacidades de pago (p. ej. ranking de rendimiento 0–100 y formatos Pro/Liga) mediante plan o permisos; las analíticas premium adicionales (`packages/analytics`) y `player_premium` se difieren a v1.1.                                  |
+| FTR-PUB-001 | Datos privados, tokens, identificadores de plataforma internos y payloads EA crudos no llegan al portal público.                                                                                                                                   |
 
 ### 3.9 Superficies web, mobile y notificaciones
 
 | ID          | Requisito verificable                                                                                                                                                                                                                                                                                                        |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | FTR-WEB-001 | Landing pública responsive con propuesta de valor FC Clubs / datos EA, creación y acceso.                                                                                                                                                                                                                                    |
-| FTR-WEB-002 | Shell autenticado con espacio personal, organización, competición, Match Center, fixtures, standings/bracket, equipos, disputas, analytics y settings según permiso.                                                                                                                                                         |
+| FTR-WEB-002 | Shell autenticado con espacio personal, organización, competición, Match Center, fixtures, standings/bracket, equipos, disputas, rendimiento de equipos y settings según permiso (`/analytics` queda oculto y diferido a v1.1).                                                                                              |
 | FTR-MOB-001 | Entregar `apps/mobile` como aplicación nativa React Native + Expo del MVP, con los flujos autenticados Must aplicables a jugador, capitán/subcapitán y organizador/staff. Landing y portal público no requieren duplicación nativa.                                                                                          |
 | FTR-MOB-002 | Registro, login y onboarding mobile deben respetar las mismas decisiones y destinos que web: registro → onboarding; login → comprobar onboarding → resolver espacio personal, organización o competición. Los deep links de invitación deben conservar el token y reanudar el flujo tras autenticarse.                       |
 | FTR-MOB-003 | Mobile consume `/api/v1` exclusivamente mediante `@futrob/sdk`, usa los mismos contratos y permisos efectivos que web y no importa bounded contexts, adapters ni persistencia. La sesión de usuario llega al BFF como Bearer; el secreto interno y `ActorId` nunca se distribuyen en el binario.                             |
@@ -129,12 +129,12 @@ El MVP se considera funcional cuando se puede completar el recorrido E2E descrit
 
 ## 4. Requisitos Should
 
-| ID             | Requisito                                                                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FTR-ANA-001    | Primera capa de analíticas premium para equipo, jugador y organizador.                                                                                                                      |
-| FTR-RNK-001    | Ranking de equipos por rendimiento (0–100) con fórmula transparente y versionada, distinto de la tabla oficial. Pesos iniciales: [team-performance-v1.md](/product/team-performance-v1.md). |
-| FTR-ELIG-001   | Mínimos de elegibilidad para premios/rankings (partidos, minutos, % participación).                                                                                                         |
-| FTR-HEALTH-001 | Panel o eventos de salud/latencia del proveedor EA.                                                                                                                                         |
+| ID             | Requisito                                                                                                                                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FTR-ANA-001    | **Diferido a v1.1 (2026-12-01).** Primera capa de analíticas premium para equipo, jugador y organizador (`packages/analytics`, `/analytics`); el MVP conserva el ranking de rendimiento 0–100 (`FTR-RNK-001`). |
+| FTR-RNK-001    | Ranking de equipos por rendimiento (0–100) con fórmula transparente y versionada, distinto de la tabla oficial. Pesos iniciales: [team-performance-v1.md](/product/team-performance-v1.md).                    |
+| FTR-ELIG-001   | Mínimos de elegibilidad para premios/rankings (partidos, minutos, % participación).                                                                                                                            |
+| FTR-HEALTH-001 | Panel o eventos de salud/latencia del proveedor EA.                                                                                                                                                            |
 
 ## 5. Requisitos Won't (MVP)
 
@@ -150,6 +150,17 @@ El MVP se considera funcional cuando se puede completar el recorrido E2E descrit
 | WONT-07 | OCR de capturas como fuente primaria de resultados.            |
 | WONT-08 | WhatsApp/Telegram/push nativo como canales operativos del MVP. |
 | WONT-09 | API pública de terceros.                                       |
+
+### 5.1 Diferido formalmente a v1.1 (recorte MVP — 2026-12-01)
+
+Se postergan a **v1.1** para cerrar el MVP sin superficies vacías ni promesas sin consumidor (ocultos de la navegación activa y etiquetados como «Próximamente» en precios cuando corresponda al catálogo):
+
+1. Analíticas premium de equipo, jugador y organizador (`FTR-ANA-001`, `packages/analytics` y vista `/analytics`) — en MVP permanece únicamente el ranking de rendimiento de equipos 0–100 (`FTR-RNK-001`).
+2. Perfiles públicos individuales de jugador en el portal público (`FR-16` en MVP cubre portal de competición, organización y equipos).
+3. Anuncios de competición (`notificationChannels: "announcements"`).
+4. Add-on personal `player_premium` y branding avanzado del portal (`portalBranding`: `logo_colors` y `advanced`).
+5. Evidencia adjunta en disputas (archivos en R2 o enlaces; en MVP las disputas operan con motivo en texto).
+6. Desempates configurables de liga/grupos (enfrentamiento directo H2H y menos sanciones; en MVP `PTS → DG → GF` y en suizo `PTS → Buchholz → DG → GF → seed`).
 
 ## 6. Requisitos no funcionales
 

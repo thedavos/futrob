@@ -1,7 +1,7 @@
 # Futrob — Documento maestro de producto y PRD del MVP
 
 **Estado:** canónico  
-**Fecha de revisión documental:** 2026-11-24
+**Fecha de revisión documental:** 2026-12-01
 
 **Precedencia:** la solicitud vigente del usuario prevalece sobre este documento cuando exista conflicto.
 
@@ -50,7 +50,7 @@ Los roles son contextuales. Un usuario puede ser organizador en una organizació
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Superusuario**         | Administra plataforma, ediciones, suscripciones, integraciones, moderación y auditoría.                                                                                                            |
 | **Organizador**          | Crea y opera competiciones, aprueba inscripciones, reprograma, revisa disputas y configura publicación.                                                                                            |
-| **Staff de competición** | Permisos granulares: fixtures, resultados, disputas, inscripciones, anuncios, sanciones.                                                                                                           |
+| **Staff de competición** | Permisos granulares: fixtures, resultados, disputas, inscripciones, sanciones (anuncios en v1.1).                                                                                                  |
 | **Capitán**              | Representa al equipo: club EA, plantilla, reprogramaciones, selección oficial y confirmación.                                                                                                      |
 | **Subcapitán**           | Permisos delegados del capitán.                                                                                                                                                                    |
 | **Jugador**              | Mantiene un perfil personal, consulta sus partidos y estadísticas individuales y, cuando corresponde, participa en plantillas, fixtures y analíticas. Puede existir sin membresía de organización. |
@@ -117,11 +117,11 @@ Ver detalle operativo en [mvp-requirements.md](/product/mvp-requirements.md) y v
 
 ## 12–14. Estadísticas, rankings y analíticas premium
 
-Estadísticas de equipo y jugador, tabla oficial, rankings por rol/métrica, ranking de rendimiento de equipos (0–100, fórmula versionada) y analíticas premium para equipo, jugador y organizador. Detalle en requisitos FR-13…FR-17.
+Estadísticas de equipo y jugador, tabla oficial, rankings por rol/métrica y ranking de rendimiento de equipos (0–100, fórmula versionada) forman parte del MVP. La capa adicional de analíticas premium para equipo, jugador y organizador (`packages/analytics`) y el add-on `player_premium` se difieren a **v1.1**. Detalle en requisitos FR-13…FR-17.
 
 ## 15–16. Portal público y notificaciones
 
-Cada competición puede publicar portada, reglamento, equipos, calendario, resultados, tabla, bracket, rankings y perfiles públicos. El MVP notifica por **web y correo**; WhatsApp y push quedan como ampliaciones.
+Cada competición puede publicar portada, reglamento, equipos, calendario, resultados, tabla, bracket, rankings y vistas públicas de organización y equipo (perfiles públicos individuales de jugador en **v1.1**). El MVP notifica por **web y correo**; anuncios de competición pasan a **v1.1**, y WhatsApp y push quedan como ampliaciones.
 
 ## 17–18. Requisitos funcionales y no funcionales
 
@@ -135,13 +135,15 @@ Incluye, entre otros: organizaciones, membresías, usuarios, actores, estado de 
 
 ### Incluido
 
-Aplicación web responsive y aplicación móvil nativa React Native + Expo; auth y onboarding equivalentes; perfiles personales de jugador y organizaciones/permisos; competiciones FC Clubs; ediciones configurables; formatos MVP; equipos y plantillas; fixtures y Match Center; 1–2 partidos oficiales; resultados individuales/agregados; reprogramación; vinculación y sync EA; selección/confirmación; disputas básicas; espacio personal con partidos y estadísticas individuales; tabla/bracket/stats/rankings esenciales; portal público web; auditoría; primera capa de analíticas premium.
+Aplicación web responsive y aplicación móvil nativa React Native + Expo; auth y onboarding equivalentes; perfiles personales de jugador y organizaciones/permisos; competiciones FC Clubs; ediciones configurables; formatos MVP; equipos y plantillas; fixtures y Match Center; 1–2 partidos oficiales; resultados individuales/agregados; reprogramación; vinculación y sync EA; selección/confirmación; disputas básicas con motivo en texto; espacio personal con partidos y estadísticas individuales; tabla (`PTS → DG → GF`; en suizo `PTS → Buchholz → DG → GF → seed`), bracket, stats, rankings esenciales y ranking de rendimiento de equipos 0–100; portal público web (organización, competición y equipos); auditoría.
 
 La app nativa cubre los flujos autenticados Must aplicables al rol del actor —jugador, capitán/subcapitán y organizador/staff— mediante `@futrob/sdk` y los mismos contratos `/api/v1`. No duplica lógica de negocio ni adapters de persistencia. La landing de marketing y el portal público siguen siendo superficies web responsive; pueden abrirse desde enlaces de la app sin requerir una segunda implementación nativa.
 
 ### Fuera del MVP
 
-FC Temporadas/Amistosos; competiciones de fútbol real o de otros juegos y resultados cargados manualmente o desde fuentes distintas de EA ([ADR-0035](/docs/adr/0035-competition-result-sources-beyond-ea.md)); marketplace; fantasy; streaming; white-label completo; doble eliminación; automatización de pagos/premios; predicciones con IA; OCR de capturas como fuente primaria de resultados; WhatsApp/Telegram y push nativo como canales operativos del MVP.
+**Diferido a v1.1 (recorte de MVP acordado el 2026-12-01):** analíticas premium de equipo, jugador y organizador (`packages/analytics` y vista `/analytics`, manteniendo solo el ranking de rendimiento 0–100 en MVP); perfiles públicos individuales de jugador; anuncios de competición (`announcements`); add-on `player_premium` y branding avanzado del portal (`portalBranding` más allá de la marca Futrob); evidencia adjunta en disputas (archivos R2 / enlaces; en MVP solo motivo en texto); desempates configurables de liga/grupos (enfrentamiento directo H2H y menos sanciones).
+
+**Fuera de MVP / fases posteriores:** FC Temporadas/Amistosos; competiciones de fútbol real o de otros juegos y resultados cargados manualmente o desde fuentes distintas de EA ([ADR-0035](/docs/adr/0035-competition-result-sources-beyond-ea.md)); marketplace; fantasy; streaming; white-label completo; doble eliminación; automatización de pagos/premios; predicciones con IA; OCR de capturas como fuente primaria de resultados; WhatsApp/Telegram y push nativo como canales operativos del MVP.
 
 ## 21–23. Métricas, riesgos y roadmap
 

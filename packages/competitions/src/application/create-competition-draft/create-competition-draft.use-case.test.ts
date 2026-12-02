@@ -64,7 +64,7 @@ describe("CreateCompetitionDraftUseCase", () => {
         drawPoints: 1,
         lossPoints: 0,
         maxReschedulesPerTeam: 2,
-        minimumRescheduleNoticeHours: 12,
+        minimumRescheduleNoticeHours: 4,
         rescheduleProposalExpiryHours: 12,
       },
     });

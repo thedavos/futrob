@@ -31,9 +31,9 @@ function included(granted: boolean): PlanFeatureStatus {
 }
 
 /**
- * Entitlements with no consumer today (automatic and priority sync, custom portal branding,
- * email and announcement channels) show as `soon` where a plan grants them. Make a row
- * `included` in the same change that ships its consumer.
+ * Entitlements with no consumer today or deferred to v1.1 (automatic and priority sync,
+ * premium/organizer analytics, custom portal branding, announcements) show as `soon` where
+ * a plan grants them. Make a row `included` in the same change that ships its consumer.
  */
 function undelivered(granted: boolean): PlanFeatureStatus {
   return granted ? "soon" : "excluded";
@@ -90,11 +90,11 @@ export function planFeatureRows(plan: OrganizationPlan, t: Translator): readonly
       label: t("billing.features.performanceRanking"),
     },
     {
-      status: included(features.premiumAnalytics),
+      status: undelivered(features.premiumAnalytics),
       label: t("billing.features.premiumAnalytics"),
     },
     {
-      status: included(features.organizerAnalytics !== "none"),
+      status: undelivered(features.organizerAnalytics !== "none"),
       label: t(`billing.features.organizerAnalytics.${features.organizerAnalytics}`),
     },
     {

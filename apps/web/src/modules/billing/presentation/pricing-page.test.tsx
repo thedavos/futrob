@@ -77,6 +77,16 @@ describe("PricingPage", () => {
         within(row("Sincronización automática con EA")!).getByText("Próximamente"),
       ).toBeTruthy();
       expect(
+        within(row("Analíticas premium de equipo y jugador")!).getByText("Próximamente"),
+      ).toBeTruthy();
+      expect(
+        within(
+          plan(name)
+            .getByText(/^Analítica de organizador/)
+            .closest("li")!,
+        ).getByText("Próximamente"),
+      ).toBeTruthy();
+      expect(
         within(
           plan(name)
             .getByText(/^Portal público con/)
