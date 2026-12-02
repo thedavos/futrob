@@ -73,6 +73,37 @@ describe("dueProviderSyncTargetsFromSlots", () => {
   });
 });
 
+describe("dueProviderSyncTargetFeedFromSlots", () => {
+  it("leaves excluded organizations out before applying the limit", async () => {
+    const feed = dueProviderSyncTargetFeedFromSlots(
+      () => [
+        slot({ organizationId: "org-free", externalClubId: "club-free" }),
+        slot({ organizationId: "org-pro", externalClubId: "club-pro" }),
+      ],
+      new InMemoryProviderSyncJobRepository(),
+    );
+
+    const all = await feed.list({ now, limit: 3, cooldownMs: 900_000, excludeOrganizationIds: [] });
+    const eligible = await feed.list({
+      now,
+      limit: 3,
+      cooldownMs: 900_000,
+      excludeOrganizationIds: ["org-free"],
+    });
+
+    expect(all.map((target) => target.organizationId)).toEqual([
+      "org-free",
+      "org-free",
+      "org-free",
+    ]);
+    expect(eligible.map((target) => target.externalClubId)).toEqual([
+      "club-pro",
+      "club-pro",
+      "club-pro",
+    ]);
+  });
+});
+
 describe("in-memory due sync progress", () => {
   it("visits all 82 open clubs while the prefix still has active jobs", async () => {
     const slots = Array.from({ length: 82 }, (_, index) =>
@@ -93,6 +124,7 @@ describe("in-memory due sync progress", () => {
         transaction: new NoopTransactionPort(),
         quota: { reserve: async () => ok(undefined), release: () => Promise.resolve() },
       }),
+      automaticSync: { allowsAutomaticSync: () => Promise.resolve(true) },
       ids,
       clock,
     });

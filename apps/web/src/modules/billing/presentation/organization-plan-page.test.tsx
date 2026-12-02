@@ -305,7 +305,8 @@ describe("organization plan page", () => {
     );
 
     const row = (pattern: RegExp) => screen.getByText(pattern).closest("li")!;
-    expect(within(row(/Sincronización automática con EA/)).getByText("Próximamente")).toBeTruthy();
+    expect(within(row(/Sincronización automática con EA/)).queryByText("Próximamente")).toBeNull();
+    expect(row(/Sincronización automática con EA/).textContent).toContain("Incluido");
     expect(
       within(row(/Analíticas premium de equipo y jugador/)).getByText("Próximamente"),
     ).toBeTruthy();

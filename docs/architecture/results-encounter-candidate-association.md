@@ -68,6 +68,14 @@ club and EA match type. An active job, or a finished job newer than the
 15-minute cooldown, is excluded before limiting the read to 240 targets. Never-synced
 targets precede the oldest completed syncs, so the 20-job tick cap advances through
 all eligible clubs without a process-local cursor or a raw-slot prefix limit.
+Only organizations whose effective plan grants `automaticProviderSync` (Pro and League,
+ADR-0025) get automatic jobs: `EnqueueDueProviderSyncsUseCase` reads each organization's
+plan once per run through `AutomaticProviderSyncAccessPort` (wired to billing's
+`CheckOrganizationFeatureUseCase`), skips the rest before reserving quota and reports them
+as `skippedByPlan` (one per club and match type). When skipped organizations fill a page,
+the next read excludes them, so they never starve eligible ones. A plan change applies on
+the next run. Manual syncs (`POST /internal/game-data/sync-jobs`) are not gated by the
+feature, only by the monthly quota (`402 game_data.sync_quota_exhausted`).
 The worker publishes only the ids created
 in that tick. After game-data commits the raw
 observations, normalized matches and the job's `ingested_matches_json` checkpoint

@@ -106,7 +106,10 @@ export function createGameDataResource(http: HttpClient) {
         });
       },
 
-      /** Persists due syncs for the candidate window. Returns only jobs created by this call. */
+      /**
+       * Persists due syncs for the candidate window, only for organizations whose plan grants
+       * automatic sync (the rest count as `skippedByPlan`). Returns only jobs created by this call.
+       */
       async enqueueDue(options: RequestOptions = {}): Promise<EnqueueDueProviderSyncsResponse> {
         return http.request({
           path: "/internal/game-data/sync-jobs/enqueue-due",

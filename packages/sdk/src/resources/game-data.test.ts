@@ -125,6 +125,7 @@ describe("createFutrobClient gameData", () => {
           enqueued: 1,
           alreadyCovered: 0,
           deferred: 0,
+          skippedByPlan: 3,
           jobs: [{ id: "job-due", requestId: "request-due" }],
         });
       }),
@@ -132,6 +133,7 @@ describe("createFutrobClient gameData", () => {
 
     await expect(client.gameData.syncJobs.enqueueDue()).resolves.toMatchObject({
       enqueued: 1,
+      skippedByPlan: 3,
       jobs: [{ id: "job-due" }],
     });
   });

@@ -20,6 +20,7 @@ import {
   type ProviderSyncJobRepository,
   type ProviderSyncQuotaPort,
   type ProviderHealthPort,
+  type AutomaticProviderSyncAccessPort,
 } from "@futrob/game-data";
 import type { ClockPort, IdGeneratorPort, TransactionPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
@@ -45,6 +46,7 @@ export interface GameDataModuleDependencies {
   readonly teams: Pick<TeamsModule, "externalClubConnections" | "externalClubTeams">;
   readonly results: Pick<ResultsModule, "associateEncounterCandidates">;
   readonly syncQuota: ProviderSyncQuotaPort;
+  readonly automaticSync: AutomaticProviderSyncAccessPort;
   readonly ids: IdGeneratorPort;
   readonly clock: ClockPort;
   readonly maxJobAttempts: number;
@@ -95,6 +97,7 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
       }),
       jobs: deps.jobs,
       enqueue: enqueueProviderSyncJob,
+      automaticSync: deps.automaticSync,
       ids: deps.ids,
       clock: deps.clock,
     }),

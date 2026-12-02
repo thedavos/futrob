@@ -23,9 +23,11 @@
 
 **Qué promete `/pricing` y el resumen de plan (BILL-01b + recorte MVP 2026-12-01):** solo lo que el
 producto entrega hoy. Los entitlements del catálogo sin consumidor o diferidos a **v1.1**
-(sincronización automática, analíticas premium de equipo/jugador, analítica de organizador y
-branding del portal con logo, colores o avanzado) aparecen con la insignia «Próximamente» en lugar
-de una marca de incluido. Los anuncios (`announcements`) y la sincronización prioritaria tampoco se
+(analíticas premium de equipo/jugador, analítica de organizador y branding del portal con logo,
+colores o avanzado) aparecen con la insignia «Próximamente» en lugar de una marca de incluido. La
+sincronización automática se muestra como incluida en Pro y Liga desde que el cron la consume
+(#362): solo encola syncs para organizaciones con `automaticProviderSync`; Gratis sincroniza a
+mano dentro de su cupo. Los anuncios (`announcements`) y la sincronización prioritaria tampoco se
 venden como activos hasta v1.1. La regla vive en `pricing-model.ts` (`undelivered`) y en
 `organization-plan-sections.tsx`: el cambio que construye un consumidor lo convierte en `included`
 en la misma PR. Esto sustituye la decisión del 2026-11-06 de anunciar lo no construido sin marca.

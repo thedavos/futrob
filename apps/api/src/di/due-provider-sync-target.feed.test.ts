@@ -62,7 +62,7 @@ describe("createDueProviderSyncTargetFeed", () => {
       encounters,
       matches,
       connections,
-    }).list({ now, limit: 10, cooldownMs: 900_000 });
+    }).list({ now, limit: 10, cooldownMs: 900_000, excludeOrganizationIds: [] });
 
     expect(targets.map((target) => target.matchType)).toEqual([...DUE_PROVIDER_SYNC_MATCH_TYPES]);
     expect(targets.every((target) => target.externalClubId === "club-home")).toBe(true);

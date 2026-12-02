@@ -73,9 +73,10 @@ describe("PricingPage", () => {
     renderPage(PLANS);
     for (const name of ["Pro", "Liga"]) {
       const row = (label: string) => plan(name).getByText(label).closest("li");
+      // The cron enqueues syncs only for plans that grant it (#362), so it is delivered.
       expect(
-        within(row("Sincronización automática con EA")!).getByText("Próximamente"),
-      ).toBeTruthy();
+        within(row("Sincronización automática con EA")!).queryByText("Próximamente"),
+      ).toBeNull();
       expect(
         within(row("Analíticas premium de equipo y jugador")!).getByText("Próximamente"),
       ).toBeTruthy();
