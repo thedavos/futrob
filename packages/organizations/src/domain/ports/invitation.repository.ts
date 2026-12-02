@@ -19,6 +19,12 @@ export interface MultiRedemptionClaim {
 export interface InvitationRepository {
   create(invitation: OrganizationInvitation): Promise<void>;
   findByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null>;
+  /**
+   * `findByTokenHash` that, inside a transaction, holds the invitation row until commit.
+   * Acceptance reads it before the clock, so a claim that waited for a concurrent claimer
+   * judges expiry against a "now" taken after that wait, not before it.
+   */
+  lockByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null>;
   hasRedemption(invitationId: string, actorId: ActorId): Promise<boolean>;
   update(invitation: OrganizationInvitation): Promise<void>;
   /**

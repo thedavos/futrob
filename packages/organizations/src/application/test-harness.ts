@@ -271,6 +271,10 @@ export class FakeInvitationRepository implements InvitationRepository {
     return this.byHash.get(tokenHash) ?? null;
   }
 
+  lockByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null> {
+    return this.findByTokenHash(tokenHash);
+  }
+
   async hasRedemption(invitationId: string, actorId: ActorId): Promise<boolean> {
     return this.redemptionsByInvitationId.get(invitationId)?.has(actorId) ?? false;
   }

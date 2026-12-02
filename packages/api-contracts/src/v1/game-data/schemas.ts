@@ -390,7 +390,10 @@ export type ProviderSyncJobResponse = z.infer<typeof providerSyncJobResponseSche
 export const enqueueDueProviderSyncsResponseSchema = z.object({
   enqueued: z.number().int().nonnegative(),
   alreadyCovered: z.number().int().nonnegative(),
+  /** Over the tick cap or refused by the monthly quota; a later run picks them up. */
   deferred: z.number().int().nonnegative(),
+  /** Club and match-type targets whose organization's plan excludes automatic sync. */
+  skippedByPlan: z.number().int().nonnegative(),
   jobs: z.array(
     z.object({
       id: z.string().min(1),

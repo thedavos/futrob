@@ -21,6 +21,7 @@ import { createEntryInvitations } from "./entry-invitations.composition.ts";
 import { createCompetitionsModule } from "./competitions.module.ts";
 import { createTeamsModule } from "./teams.module.ts";
 import { CompetitionApplicationFlow } from "@/application/competitions/competition-application.flow.ts";
+import { CompetitionInvitationAcceptanceFlow } from "@/application/competitions/competition-invitation-acceptance.flow.ts";
 import { createAuthorizationModule, type AuthorizationModule } from "./authorization.module.ts";
 import { DeferredAuthorizationPort } from "./deferred-authorization.port.ts";
 import { createTeamManagement } from "./team-management.composition.ts";
@@ -46,6 +47,7 @@ export function createModules(input: CreateModulesInput): AppModules {
     pool,
     authorization: deferredAuthorization,
     staffSeats: billing.planLimits.staffSeats,
+    clock,
   });
   const identity = createIdentityModule({ pool });
   const competitionRepository = pool
@@ -194,6 +196,7 @@ export function createModules(input: CreateModulesInput): AppModules {
     ...modules,
     audit,
     competitionLifecycle,
+    competitionInvitations: new CompetitionInvitationAcceptanceFlow(modules),
     onboardingCompletion: new OnboardingCompletionFlow(modules),
   };
 }

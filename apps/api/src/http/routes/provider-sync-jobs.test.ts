@@ -4,10 +4,10 @@ import {
 } from "@futrob/api-contracts";
 import { asFixtureStageId } from "@futrob/scheduling";
 import {
+  asActorId,
   asCompetitionId,
   asEncounterId,
   asOfficialMatchSlotId,
-  asOrganizationId,
   asTeamId,
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
@@ -16,6 +16,7 @@ import { createApp } from "@/app.ts";
 import { createFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { createModules } from "@/di/create-modules.ts";
+import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
 
 const secret = "provider-job-secret";
 const requestId = "032141c9-0574-4129-86d4-7192bdbbcadd";
@@ -132,7 +133,7 @@ describe("provider sync job routes", () => {
     expect(providerCalls).toBe(1);
   });
 
-  it("enqueues connected clubs inside the candidate window without calling EA or duplicating", async () => {
+  it("enqueues connected clubs inside the candidate window only once the plan grants automatic sync", async () => {
     const now = new Date("2026-10-10T20:00:00.000Z");
     let providerCalls = 0;
     const modules = createModules({
@@ -144,7 +145,13 @@ describe("provider sync job routes", () => {
       pool: undefined,
       clock: { now: () => now },
     });
-    const organizationId = asOrganizationId("org-due");
+    const organization = await modules.organizations.createOrganization.execute({
+      name: "Liga Due",
+      actorId: asActorId("actor-due-organizer"),
+      timeZone: "UTC",
+    });
+    if (!organization.isOk()) throw organization.error;
+    const organizationId = organization.value.organization.id;
     const competitionId = asCompetitionId("competition-due");
     const homeTeamId = asTeamId("team-due-home");
     const awayTeamId = asTeamId("team-due-away");
@@ -219,28 +226,49 @@ describe("provider sync job routes", () => {
       correlationLogger: { info: () => undefined, error: () => undefined },
     });
 
+    const enqueueDue = () =>
+      app.request("/api/v1/internal/game-data/sync-jobs/enqueue-due", {
+        method: "POST",
+        headers: headers(),
+      });
+    const planKey = async () =>
+      (await modules.billing.useCases.resolveOrganizationEntitlements.execute(organizationId)).plan
+        .key;
+
     const denied = await app.request("/api/v1/internal/game-data/sync-jobs/enqueue-due", {
       method: "POST",
     });
-    const first = await app.request("/api/v1/internal/game-data/sync-jobs/enqueue-due", {
-      method: "POST",
-      headers: headers(),
+    const onFree = await enqueueDue();
+    const skipped = await parseResponse(enqueueDueProviderSyncsResponseSchema, onFree);
+    expect(await planKey()).toBe("free");
+    expect(skipped).toEqual({
+      enqueued: 0,
+      alreadyCovered: 0,
+      deferred: 0,
+      skippedByPlan: 3,
+      jobs: [],
     });
-    const second = await app.request("/api/v1/internal/game-data/sync-jobs/enqueue-due", {
-      method: "POST",
-      headers: headers(),
+
+    await assignOrganizationPlanForTest(modules, {
+      organizationId,
+      actorId: asActorId("actor-due-superuser"),
+      planKey: "pro",
     });
-    const created = enqueueDueProviderSyncsResponseSchema.parse(await first.json());
-    const replay = enqueueDueProviderSyncsResponseSchema.parse(await second.json());
+    const first = await enqueueDue();
+    const second = await enqueueDue();
+    const created = await parseResponse(enqueueDueProviderSyncsResponseSchema, first);
+    const replay = await parseResponse(enqueueDueProviderSyncsResponseSchema, second);
     const stored = await Promise.all(
       created.jobs.map((job) => modules.gameData.jobs.findById(job.id)),
     );
 
+    expect(await planKey()).toBe("pro");
     expect(denied.status).toBe(401);
+    expect(onFree.status).toBe(200);
     expect(first.status).toBe(200);
-    expect(created.enqueued).toBe(3);
+    expect(created).toMatchObject({ enqueued: 3, skippedByPlan: 0 });
     expect(stored.map((job) => job?.sync.externalClubId)).toEqual(["10754", "10754", "10754"]);
     expect(providerCalls).toBe(0);
-    expect(replay).toMatchObject({ enqueued: 0, alreadyCovered: 0, jobs: [] });
+    expect(replay).toMatchObject({ enqueued: 0, alreadyCovered: 0, skippedByPlan: 0, jobs: [] });
   });
 });

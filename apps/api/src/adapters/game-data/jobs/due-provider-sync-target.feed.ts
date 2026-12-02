@@ -117,8 +117,10 @@ export function dueProviderSyncTargetFeedFromSlots(
         slots: readSlots(),
         limit: Infinity,
       });
+      const excluded = new Set(input.excludeOrganizationIds);
       const uncovered = [];
       for (const target of targets) {
+        if (excluded.has(target.organizationId)) continue;
         const latest = await jobs.findLatest({
           organizationId: target.organizationId,
           dedupeKey: providerSyncDedupeKey({ providerKey: target.providerKey, sync: target }),
@@ -167,6 +169,7 @@ export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetF
            AND match.scheduled_start_at >= $2 AND match.scheduled_start_at <= $3
            AND trim(connection.external_club_id) <> ''
            AND trim(connection.platform) <> '' AND trim(connection.game_edition) <> ''
+           AND NOT (match.organization_id = ANY($8::text[]))
          GROUP BY match.organization_id, trim(connection.external_club_id),
                   lower(trim(connection.platform)), lower(trim(connection.game_edition))
        )
@@ -193,6 +196,7 @@ export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetF
         String(DUE_PROVIDER_SYNC_MAX_RESULT_COUNT),
         new Date(input.now.getTime() - input.cooldownMs).toISOString(),
         input.limit,
+        [...input.excludeOrganizationIds],
       ],
     );
     return result.rows.map((row) => {

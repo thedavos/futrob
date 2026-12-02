@@ -316,7 +316,7 @@ export function PlanFeaturesCard({ plan }: { readonly plan: Plan }) {
             }
           />
           <Feature
-            status={upcomingStatus(features.automaticProviderSync)}
+            status={deliveredStatus(features.automaticProviderSync)}
             label={t("billing.features.automaticProviderSync")}
           />
           <Feature

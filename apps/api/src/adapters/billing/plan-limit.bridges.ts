@@ -6,7 +6,11 @@ import type {
   ResolveOrganizationEntitlementsUseCase,
 } from "@futrob/billing";
 import type { CompetitionFormat, CompetitionPlanLimitsPort } from "@futrob/competitions";
-import { ProviderSyncQuotaExhausted, type ProviderSyncQuotaPort } from "@futrob/game-data";
+import {
+  ProviderSyncQuotaExhausted,
+  type AutomaticProviderSyncAccessPort,
+  type ProviderSyncQuotaPort,
+} from "@futrob/game-data";
 import type { StaffSeatLimitPort } from "@futrob/organizations";
 import { asOrganizationId, err, ok } from "@futrob/shared-kernel";
 import type { PerformanceRankingAccessPort } from "@futrob/statistics";
@@ -78,6 +82,19 @@ export class BillingProviderSyncQuota implements ProviderSyncQuotaPort {
       quota: "provider_sync_jobs",
       usageKey: input.jobId,
     });
+  }
+}
+
+/** The cron enqueues for an organization only while its effective plan grants it. */
+export class BillingAutomaticProviderSyncAccess implements AutomaticProviderSyncAccessPort {
+  constructor(private readonly checkFeature: CheckOrganizationFeatureUseCase) {}
+
+  async allowsAutomaticSync(organizationId: string) {
+    const checked = await this.checkFeature.execute({
+      organizationId: asOrganizationId(organizationId),
+      feature: "automaticProviderSync",
+    });
+    return checked.isOk();
   }
 }
 

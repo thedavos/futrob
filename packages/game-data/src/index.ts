@@ -71,6 +71,7 @@ export type {
   DueProviderSyncTarget,
   DueProviderSyncTargetFeed,
 } from "./domain/ports/due-provider-sync-target.feed.ts";
+export type { AutomaticProviderSyncAccessPort } from "./domain/ports/automatic-provider-sync-access.port.ts";
 export type {
   ProviderSyncCompletionFailure,
   ProviderSyncCompletionPort,

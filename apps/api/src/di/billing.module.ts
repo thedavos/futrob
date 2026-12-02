@@ -26,6 +26,7 @@ import { PendingPlanRequestsQuery } from "@/application/billing/pending-plan-req
 import { OrganizationPlanUsageQuery } from "@/application/billing/organization-plan-usage.query.ts";
 import {
   BillingCompetitionPlanLimits,
+  BillingAutomaticProviderSyncAccess,
   BillingPerformanceRankingAccess,
   BillingPremiumAnalyticsAccess,
   BillingProviderSyncQuota,
@@ -146,6 +147,7 @@ export function createBillingModule(
         consume: consumeQuota,
         release: releaseQuota,
       }),
+      automaticProviderSync: new BillingAutomaticProviderSyncAccess(checkFeature),
       performanceRanking: new BillingPerformanceRankingAccess(checkFeature),
       premiumAnalytics: premiumAnalyticsAccess,
     },
