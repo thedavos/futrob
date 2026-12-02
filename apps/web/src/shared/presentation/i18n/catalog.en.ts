@@ -3733,7 +3733,7 @@ export const en: Catalog = {
   "competition.overview.publishing.viewRules": "View rules",
   "competition.overview.lifecycle.title": "Lifecycle",
   "competition.overview.lifecycle.state.draft":
-    "Draft: uses one of your plan's active competition slots until you publish or delete it.",
+    "Draft: uses one of your plan's active competition slots. Deleting it frees the slot, as does finishing it once published.",
   "competition.overview.lifecycle.state.registration":
     "Registration open: uses a plan slot. Close registration to return to draft if you want to delete it.",
   "competition.overview.lifecycle.state.published":

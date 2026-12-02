@@ -181,7 +181,7 @@ export function scheduleChangeCreationOptions(input: {
     blockedReason:
       authority.teamIds.length === 0
         ? "permission"
-        : facts.rules.allowRescheduling
+        : facts.rules.allowRescheduling && facts.rules.acceptsNewRequests
           ? null
           : "rescheduling_disabled",
     teams: authority.teamIds.map((teamId) => ({

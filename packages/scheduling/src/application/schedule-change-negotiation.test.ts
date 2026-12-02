@@ -203,6 +203,7 @@ function negotiation(
   let minimumNoticeHours = 12;
   const protectedScopes: RescheduleScope[] = [];
   let allowRescheduling = options.allowRescheduling ?? true;
+  let acceptsNewRequests = true;
   let sequence = 0;
   let now = new Date("2026-10-01T12:00:00.000Z");
   const encounters = {
@@ -241,6 +242,7 @@ function negotiation(
     rules: {
       getRules: async () => ({
         allowRescheduling,
+        acceptsNewRequests,
         maxReschedulesPerTeam: options.maxReschedulesPerTeam ?? 2,
         minimumNoticeHours,
         proposalExpiryHours: options.proposalExpiryHours ?? 12,
@@ -325,6 +327,10 @@ function negotiation(
     },
     setRescheduling(allowed: boolean) {
       allowRescheduling = allowed;
+    },
+    /** The Competition is paused, finished or archived. */
+    stopNewRequests() {
+      acceptsNewRequests = false;
     },
     protectScope(scope: RescheduleScope) {
       protectedScopes.push(scope);
@@ -1440,6 +1446,28 @@ describe("what each actor may do with a schedule change", () => {
     expect(
       unwrap(await flow.reject(captainB, asRival(teamB), firstProposal(created))).request.status,
     ).toBe("rejected");
+  });
+
+  it("lets an open request resolve once the competition stops taking new ones", async () => {
+    const flow = negotiation();
+    const created = await flow.propose(11);
+    flow.stopNewRequests();
+
+    expect(await capabilitiesOf(flow, captainB)).toEqual({
+      allowedActions: ["accept", "reject", "counter"],
+      respondAs: { authority: "rival_team", teamId: teamB },
+      blockedActions: [],
+    });
+    expect((await flow.listAs(captainA)).creation.blockedReason).toBe("rescheduling_disabled");
+    expect(
+      unwrap(await flow.accept(captainB, asRival(teamB), firstProposal(created))).request.status,
+    ).toBe("accepted");
+
+    const stopped = negotiation();
+    stopped.stopNewRequests();
+    expect(errorCode(await stopped.createAt("2026-10-11T20:00:00.000Z"))).toBe(
+      "scheduling.rescheduling_disabled",
+    );
   });
 
   it("lets organizer staff approve only when the competition requires it", async () => {

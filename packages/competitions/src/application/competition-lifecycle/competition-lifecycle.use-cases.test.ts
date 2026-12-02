@@ -13,6 +13,7 @@ import { CreateCompetitionDraftUseCase } from "../create-competition-draft/creat
 import { FakeCompetitionRepository } from "../fake-competition-repository.test-helper.ts";
 import { fixedPlanLimits } from "../plan-limits.test-helper.ts";
 import { inlineTransaction, serialQuotaLock } from "../quota-lock.test-helper.ts";
+import { UpdateCompetitionDraftUseCase } from "../update-competition-draft/update-competition-draft.use-case.ts";
 import {
   ArchiveCompetitionUseCase,
   DeleteCompetitionDraftUseCase,
@@ -154,6 +155,41 @@ describe("competition lifecycle", () => {
       status: "published",
     });
     expect(await h.competitions.findById(organizationId, published)).not.toBeNull();
+  });
+
+  it("never restores a draft deleted while an edit was in flight", async () => {
+    const h = harness();
+    const id = await h.seed("draft", "Borrador");
+    const stale = await h.competitions.findById(organizationId, id);
+    if (!stale) throw new Error("draft missing");
+    // The edit read the draft just before the delete committed.
+    const edit = new UpdateCompetitionDraftUseCase({
+      competitions: Object.assign(Object.create(h.competitions), { findById: async () => stale }),
+      entries: { countApprovedByCompetition: async () => 0 } as never,
+      planLimits: fixedPlanLimits(),
+      clock: { now: () => NOW },
+      authorization: allowAllAuthorization,
+    });
+
+    expect((await h.deleteDraft.execute(target(id))).isOk()).toBe(true);
+    const edited = await edit.execute({
+      ...target(id),
+      name: "Renombrado",
+      gameEdition: "FC 26",
+      platform: "playstation",
+      region: "south-america",
+      timeZone: "America/Lima",
+      format: "league",
+      rules: {
+        regularStage: stale.rules.regularStage,
+        knockoutStage: stale.rules.knockoutStage,
+        maxRosterSize: stale.rules.maxRosterSize,
+      },
+    });
+
+    expect(edited.isErr() && edited.error.code).toBe("competitions.not_found");
+    expect(await h.competitions.findById(organizationId, id)).toBeNull();
+    expect((await h.create("Otra")).isOk()).toBe(true);
   });
 
   it("keeps a paused competition counting and walks it to archived", async () => {

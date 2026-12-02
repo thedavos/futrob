@@ -3789,7 +3789,7 @@ export const es = {
   "competition.overview.publishing.viewRules": "Ver reglamento",
   "competition.overview.lifecycle.title": "Ciclo de vida",
   "competition.overview.lifecycle.state.draft":
-    "Borrador: ocupa un cupo de competiciones activas de tu plan hasta que la publiques o la elimines.",
+    "Borrador: ocupa un cupo de competiciones activas de tu plan. Lo liberas al eliminarlo, o al finalizarla una vez publicada.",
   "competition.overview.lifecycle.state.registration":
     "Inscripciones abiertas: ocupa un cupo de tu plan. Ciérralas para volver a borrador si quieres eliminarla.",
   "competition.overview.lifecycle.state.published":

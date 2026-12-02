@@ -73,6 +73,11 @@ class Competitions implements CompetitionRepository {
       ? this.draft
       : null;
   }
+  async updateDraft(draft: CompetitionDraft) {
+    if (this.draft?.competition.status !== "draft") return null;
+    this.draft = draft;
+    return draft;
+  }
   async deleteDraft() {
     return false;
   }

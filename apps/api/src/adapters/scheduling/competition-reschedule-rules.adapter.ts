@@ -37,6 +37,7 @@ export class CompetitionRescheduleRulesAdapter implements CompetitionRescheduleR
     if (!stage) {
       return {
         allowRescheduling: false,
+        acceptsNewRequests: false,
         maxReschedulesPerTeam: 0,
         minimumNoticeHours: 0,
         proposalExpiryHours: 12,
@@ -45,9 +46,9 @@ export class CompetitionRescheduleRulesAdapter implements CompetitionRescheduleR
       };
     }
     return {
-      // A paused, finished or archived competition takes no new schedule changes (issue #355).
-      allowRescheduling:
-        stage.allowRescheduling && !(draft && isPlayStoppedStatus(draft.competition.status)),
+      allowRescheduling: stage.allowRescheduling,
+      // A paused, finished or archived competition takes no new requests; open ones still resolve.
+      acceptsNewRequests: !(draft && isPlayStoppedStatus(draft.competition.status)),
       maxReschedulesPerTeam: stage.maxReschedulesPerTeam ?? UNLIMITED_RESCHEDULES,
       minimumNoticeHours: stage.minimumRescheduleNoticeHours,
       proposalExpiryHours: stage.rescheduleProposalExpiryHours,

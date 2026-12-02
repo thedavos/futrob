@@ -110,6 +110,32 @@ describe.skipIf(!databaseUrl)("competition lifecycle on Postgres", () => {
     expect((await createDraft(modules, organizationId, actorId, "Tercera")).isOk()).toBe(true);
   });
 
+  it("keeps a stale edit from restoring a deleted draft", async () => {
+    const actorId = asActorId("lifecycle-pg-editor");
+    const { modules, organizationId } = await freeOrganization(actorId, "Lifecycle edit");
+    const created = await createDraft(modules, organizationId, actorId, "Borrador");
+    if (created.isErr()) throw created.error;
+    const stale = created.value;
+
+    const deleted = await modules.competitionLifecycle.deleteDraft.execute({
+      actorId,
+      organizationId,
+      competitionId: stale.competition.id,
+    });
+    expect(deleted.isOk()).toBe(true);
+    const edited = await modules.competitions.repository.updateDraft({
+      ...stale,
+      competition: { ...stale.competition, name: "Restaurado" },
+    });
+
+    expect(edited).toBeNull();
+    const stored = await isolated.pool.query(
+      `SELECT count(*)::int AS total FROM competitions WHERE organization_id = $1`,
+      [organizationId],
+    );
+    expect(stored.rows[0]).toEqual({ total: 0 });
+  });
+
   it("lets only one of two concurrent creations take the last Free slot", async () => {
     const actorId = asActorId("lifecycle-pg-racer");
     const { modules, organizationId } = await freeOrganization(actorId, "Lifecycle race");

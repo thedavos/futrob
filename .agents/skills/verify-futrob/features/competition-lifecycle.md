@@ -12,7 +12,7 @@ An organizer with `competitions.publish` pauses, resumes, finishes and archives 
 - `lifecycle-delete-draft` is `Eliminar borrador` → dialog `¿Eliminar el borrador?`; on success the app opens the competitions list.
 - `lifecycle-audit` is the audit rows `Competición pausada`, `Competición reanudada`, `Competición finalizada`, `Competición archivada`, `Borrador eliminado` (the deleted draft keeps its name and id but has no link).
 - `lifecycle-quota` is `Plan y uso` and `POST /competitions` answering 402 `competitions.plan_limit_reached` until a slot is freed.
-- `lifecycle-gates` is the server refusing new entries (`competitions.registration_closed`) and new schedule-change requests (`scheduling.rescheduling_disabled`) in `paused`, `finished` and `archived`.
+- `lifecycle-gates` is the server refusing new entries (`competitions.registration_closed`) and new schedule-change requests (`scheduling.rescheduling_disabled`) in `paused`, `finished` and `archived`, while a request opened before the pause can still be accepted, rejected or countered within its deadline.
 
 ## How to get to it (user POV)
 
@@ -41,5 +41,5 @@ Steps:
 
 - `registration` has no lifecycle buttons: close registration first (back to `draft`) to delete it.
 - A command replayed on its target status (double click) answers 200 without a second audit row; any other wrong status answers 409 `competitions.transition_not_allowed` with `details.status`.
-- `finish` without `confirmUnofficialEncounters` answers 409 `competitions.finish_confirmation_required` with `details.unofficialEncounters`; the dialog always sends the confirmation.
+- `finish` without `confirmUnofficialEncounters` answers 409 `competitions.finish_confirmation_required` with `details.unofficialEncounters`. The dialog confirms only a count it has shown; when the overview could not count (loading or failed), its first submit gets the 409, shows the server's count and confirms on the next submit. A malformed BFF body answers 400 and never reaches the API.
 - Deleting a draft removes its entries, invitations and contextual memberships by cascade; grants scoped to it stay as inert rows.

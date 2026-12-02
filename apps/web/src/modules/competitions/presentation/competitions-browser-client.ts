@@ -1,4 +1,6 @@
 import {
+  apiErrorDetailsSchema,
+  type ApiErrorDetails,
   createCompetitionDraftRequestSchema,
   createCompetitionDraftResponseSchema,
   exploreCompetitionsQuerySchema,
@@ -66,6 +68,8 @@ export class CompetitionsClientError extends Error {
     readonly status: number,
     readonly code: string,
     message?: string,
+    /** The API error's details, such as the unofficial Encounters that stop a finish. */
+    readonly details: ApiErrorDetails = {},
   ) {
     super(message ?? code);
     this.name = "CompetitionsClientError";
@@ -116,7 +120,12 @@ async function competitionRequest<T>(
   });
   const raw: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    throw createCompetitionsError(response.status, errorCode(raw, "competitions.request_failed"));
+    throw new CompetitionsClientError(
+      response.status,
+      errorCode(raw, "competitions.request_failed"),
+      undefined,
+      errorDetails(raw),
+    );
   }
   return schema.parse(raw);
 }
@@ -400,6 +409,12 @@ export function runCompetitionLifecycleCommand(
 }
 
 const errorBodySchema = z.object({ code: z.string() });
+const errorDetailsBodySchema = z.object({ details: apiErrorDetailsSchema });
+
+function errorDetails(raw: UnparsedResponseBody): ApiErrorDetails {
+  const parsed = errorDetailsBodySchema.safeParse(raw);
+  return parsed.success ? parsed.data.details : {};
+}
 
 function errorCode(raw: UnparsedResponseBody, fallback: string): string {
   const parsed = errorBodySchema.safeParse(raw);

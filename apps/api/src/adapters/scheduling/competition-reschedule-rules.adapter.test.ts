@@ -148,6 +148,7 @@ async function adapterWith(input?: {
 
 const closedRules = {
   allowRescheduling: false,
+  acceptsNewRequests: false,
   maxReschedulesPerTeam: 0,
   minimumNoticeHours: 0,
   proposalExpiryHours: 12,
@@ -157,7 +158,7 @@ const closedRules = {
 
 describe("CompetitionRescheduleRulesAdapter", () => {
   it.each(["paused", "finished", "archived"] as const)(
-    "turns rescheduling off while the competition is %s",
+    "takes no new requests while the competition is %s",
     async (status) => {
       const adapter = await adapterWith({
         draft: draft({ status, allowRescheduling: true, maxReschedulesPerTeam: 3 }),
@@ -165,7 +166,11 @@ describe("CompetitionRescheduleRulesAdapter", () => {
 
       await expect(
         adapter.getRules({ organizationId, competitionId, stageId: regularStageId }),
-      ).resolves.toMatchObject({ allowRescheduling: false, maxReschedulesPerTeam: 3 });
+      ).resolves.toMatchObject({
+        allowRescheduling: true,
+        acceptsNewRequests: false,
+        maxReschedulesPerTeam: 3,
+      });
     },
   );
 
@@ -178,6 +183,7 @@ describe("CompetitionRescheduleRulesAdapter", () => {
       adapter.getRules({ organizationId, competitionId, stageId: regularStageId }),
     ).resolves.toEqual({
       allowRescheduling: true,
+      acceptsNewRequests: true,
       maxReschedulesPerTeam: 3,
       minimumNoticeHours: 12,
       proposalExpiryHours: 12,
@@ -195,6 +201,7 @@ describe("CompetitionRescheduleRulesAdapter", () => {
       adapter.getRules({ organizationId, competitionId, stageId: knockoutStageId }),
     ).resolves.toEqual({
       allowRescheduling: true,
+      acceptsNewRequests: true,
       maxReschedulesPerTeam: Number.MAX_SAFE_INTEGER,
       minimumNoticeHours: 12,
       proposalExpiryHours: 12,
@@ -225,6 +232,7 @@ describe("CompetitionRescheduleRulesAdapter", () => {
       adapter.getRules({ organizationId, competitionId, stageId: knockoutStageId }),
     ).resolves.toEqual({
       allowRescheduling: true,
+      acceptsNewRequests: true,
       maxReschedulesPerTeam: 4,
       minimumNoticeHours: 24,
       proposalExpiryHours: 6,
@@ -235,6 +243,7 @@ describe("CompetitionRescheduleRulesAdapter", () => {
       adapter.getRules({ organizationId, competitionId, stageId: regularStageId }),
     ).resolves.toEqual({
       allowRescheduling: false,
+      acceptsNewRequests: true,
       maxReschedulesPerTeam: 1,
       minimumNoticeHours: 12,
       proposalExpiryHours: 12,

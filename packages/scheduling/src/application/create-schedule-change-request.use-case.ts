@@ -184,7 +184,7 @@ export class CreateScheduleChangeRequestUseCase {
             competitionId: input.competitionId,
             stageId: encounter.stageId,
           });
-          if (!competitionRules.allowRescheduling) {
+          if (!competitionRules.allowRescheduling || !competitionRules.acceptsNewRequests) {
             return err(
               new ReschedulingDisabled({
                 code: "scheduling.rescheduling_disabled",

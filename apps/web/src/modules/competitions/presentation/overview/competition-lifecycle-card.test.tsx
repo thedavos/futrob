@@ -75,6 +75,42 @@ describe("CompetitionLifecycleCard", () => {
     );
   });
 
+  it("shows the server's count before finishing when the overview could not count", async () => {
+    const run = vi.fn<CompetitionLifecycleControl["run"]>(async (command) => {
+      if (command.action === "finish" && !command.confirmUnofficialEncounters)
+        throw new CompetitionsClientError(
+          409,
+          "competitions.finish_confirmation_required",
+          undefined,
+          { unofficialEncounters: 3 },
+        );
+    });
+    renderCard({ status: "published", unofficialEncounters: null, run });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Finalizar" }));
+    fireEvent.click(await confirmButton("Finalizar"));
+
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() =>
+      expect(dialog.textContent).toContain("Quedan 3 enfrentamientos sin resultado oficial"),
+    );
+    expect(run).toHaveBeenLastCalledWith({
+      action: "finish",
+      confirmUnofficialEncounters: false,
+      reason: null,
+    });
+    fireEvent.click(await confirmButton("Finalizar"));
+
+    await waitFor(() =>
+      expect(run).toHaveBeenLastCalledWith({
+        action: "finish",
+        confirmUnofficialEncounters: true,
+        reason: null,
+      }),
+    );
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
   it("explains the plan slot before pausing", async () => {
     const { run } = renderCard({ status: "published" });
 

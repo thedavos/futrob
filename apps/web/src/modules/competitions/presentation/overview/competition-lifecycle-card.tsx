@@ -213,8 +213,11 @@ function LifecycleConfirmForm({
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  /** The count the server answered when it asked for a confirmation. */
+  const [serverUnofficial, setServerUnofficial] = useState<number | null>(null);
   const copy = CONFIRMATION[action];
-  const unofficial = action === "finish" ? (control.unofficialEncounters ?? 0) : 0;
+  const unofficial =
+    action === "finish" ? (serverUnofficial ?? control.unofficialEncounters ?? 0) : 0;
 
   async function submit() {
     if (pending) return;
@@ -224,8 +227,9 @@ function LifecycleConfirmForm({
       action === "finish"
         ? {
             action,
-            // The dialog is the explicit confirmation; the server re-checks the count.
-            confirmUnofficialEncounters: true,
+            // Confirms only a count the dialog has shown. With the count still loading or
+            // failed, the server answers with its own count, which the next submit confirms.
+            confirmUnofficialEncounters: unofficial > 0,
             reason: reason.trim() || null,
           }
         : { action };
@@ -233,6 +237,11 @@ function LifecycleConfirmForm({
       await control.run(command);
       onClose();
     } catch (cause) {
+      if (
+        cause instanceof CompetitionsClientError &&
+        cause.code === "competitions.finish_confirmation_required"
+      )
+        setServerUnofficial(cause.details.unofficialEncounters ?? 1);
       setFailure(failureText(cause, t));
     } finally {
       setPending(false);

@@ -35,7 +35,11 @@ competiciones ya en curso. Un capitán de otra organización tampoco tenía un
   `DeleteCompetitionDraft` (solo `draft`). Todos exigen `competitions.publish`, responden
   `409 competitions.transition_not_allowed` desde otro estado y escriben su entrada en
   `organization_operation_audit` en la misma transacción. En `paused`, `finished` y
-  `archived` no se aprueban inscripciones ni se aceptan nuevas reprogramaciones.
+  `archived` no se aprueban inscripciones ni se crean solicitudes de reprogramación
+  (`CompetitionRescheduleRules.acceptsNewRequests`); las que ya estaban abiertas se siguen
+  respondiendo con las reglas de su etapa. Editar un borrador es un compare-and-set
+  (`CompetitionRepository.updateDraft`), así que una edición en curso no restaura un borrador
+  eliminado.
 - `registration` es descubrible (`DISCOVERABLE_COMPETITION_STATUSES`).
 - Las transiciones usan `CompetitionRepository.changeStatus` como
   compare-and-set sobre el estado leído.

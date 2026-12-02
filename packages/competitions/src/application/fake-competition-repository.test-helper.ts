@@ -23,6 +23,17 @@ export class FakeCompetitionRepository implements CompetitionRepository {
     return draft;
   }
 
+  async updateDraft(draft: CompetitionDraft): Promise<CompetitionDraft | null> {
+    const current = this.rows.get(draft.competition.id);
+    if (
+      current?.competition.organizationId !== draft.competition.organizationId ||
+      current.competition.status !== "draft"
+    )
+      return null;
+    this.rows.set(draft.competition.id, draft);
+    return draft;
+  }
+
   async publish(draft: CompetitionDraft): Promise<CompetitionDraft> {
     this.rows.set(draft.competition.id, draft);
     return draft;
