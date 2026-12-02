@@ -1,7 +1,23 @@
-import { asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import {
+  asCompetitionId,
+  asOrganizationId,
+  asTeamId,
+  type EncounterId,
+  type TeamId,
+} from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import type { FixtureEncounter, FixtureParticipantSlot } from "../entities/fixture-plan.ts";
+import type {
+  FixtureEncounter,
+  FixtureParticipantSlot,
+  FixturePlan,
+} from "../entities/fixture-plan.ts";
+import type { OfficialEncounterScore } from "../ports/official-encounter-score-reader.port.ts";
+import { planEncounters, replaceEncounter } from "./edit-fixture-encounter.ts";
 import { generateFixturePlan } from "./generate-fixture-plan.ts";
+import {
+  reconcileFixtureAdvancement,
+  withOpeningAdvancement,
+} from "./reconcile-fixture-advancement.ts";
 
 const teams = ["alpha", "bravo", "charlie", "delta"].map(asTeamId);
 
@@ -198,10 +214,117 @@ describe("generateFixturePlan", () => {
     ).toHaveLength(2);
     for (const encounter of qualifierRound?.encounters ?? []) {
       expect(encounter.home.kind === "bye" && encounter.away.kind === "bye").toBe(false);
+      if (encounter.away.kind === "bye") {
+        expect(encounter.home).toMatchObject({ kind: "group-rank", rank: 1 });
+      }
     }
     for (const encounter of groupRankEncounters(qualifierRound?.encounters ?? [])) {
       expect(encounter.home.groupId).not.toBe(encounter.away.groupId);
     }
+  });
+
+  it("gives the opening byes to the best seeds in standard bracket order", () => {
+    const seeds = seededTeams(6);
+    const plan = generateFixturePlan({ ...baseInput(), format: "knockout", seed: seeds });
+
+    expect(roundLabels(plan, 0, 0)).toEqual(["S1 v bye", "S4 v S5", "S2 v bye", "S3 v S6"]);
+    expect(plan.stages[0]?.rounds[1]?.encounters.map(({ home, away }) => [home, away])).toEqual([
+      [winnerOf(plan, 0, 0, 0), winnerOf(plan, 0, 0, 1)],
+      [winnerOf(plan, 0, 0, 2), winnerOf(plan, 0, 0, 3)],
+    ]);
+  });
+
+  it("sends the league leader through a three-team playoff bye", () => {
+    const plan = generateFixturePlan({
+      ...baseInput(),
+      format: "league-playoffs",
+      playoffs: { teamCount: 3 },
+    });
+    const playoffs = plan.stages[1];
+    const leagueStageId = plan.stages[0]!.id;
+
+    expect(playoffs?.rounds[0]?.encounters.map(({ home, away }) => [home, away])).toEqual([
+      [{ kind: "stage-rank", stageId: leagueStageId, rank: 1 }, { kind: "bye" }],
+      [
+        { kind: "stage-rank", stageId: leagueStageId, rank: 2 },
+        { kind: "stage-rank", stageId: leagueStageId, rank: 3 },
+      ],
+    ]);
+    expect(playoffs?.rounds[1]?.encounters.map(({ home, away }) => [home, away])).toEqual([
+      [winnerOf(plan, 1, 0, 0), winnerOf(plan, 1, 0, 1)],
+    ]);
+  });
+
+  it("meets the best seeds as late as possible in an eight-team bracket", () => {
+    const plan = playBestSeedWins(
+      generateFixturePlan({ ...baseInput(), format: "knockout", seed: seededTeams(8) }),
+    );
+
+    expect(roundLabels(plan, 0, 0)).toEqual(["S1 v S8", "S4 v S5", "S2 v S7", "S3 v S6"]);
+    expect(roundLabels(plan, 0, 1)).toEqual(["S1 v S4", "S2 v S3"]);
+    expect(roundLabels(plan, 0, 2)).toEqual(["S1 v S2"]);
+  });
+
+  it.each([3, 4, 5, 6, 7, 10, 12, 16])(
+    "keeps a standard %i-team bracket when the best seed always wins",
+    (teamCount) => {
+      const plan = playBestSeedWins(
+        generateFixturePlan({ ...baseInput(), format: "knockout", seed: seededTeams(teamCount) }),
+      );
+      const rounds = plan.stages[0]?.rounds ?? [];
+      const bracketSize = 2 ** rounds.length;
+      const byeSeeds = (rounds[0]?.encounters ?? []).flatMap(({ home, away }) =>
+        away.kind === "bye" ? [seedOf(home)] : [],
+      );
+      byeSeeds.sort((left, right) => left - right);
+
+      expect(byeSeeds).toEqual(
+        Array.from({ length: bracketSize - teamCount }, (_, index) => index + 1),
+      );
+      for (const round of rounds) {
+        const seedSum = round.encounters.length * 2 + 1;
+        for (const { home, away } of round.encounters) {
+          expect(home.kind).not.toBe("bye");
+          expect(seedOf(home) + (away.kind === "bye" ? seedSum - seedOf(home) : seedOf(away))).toBe(
+            seedSum,
+          );
+          expect(away.kind === "bye" || seedOf(home) < seedOf(away)).toBe(true);
+        }
+      }
+    },
+  );
+
+  it("places bye winners in the next round before any result", () => {
+    const generated = generateFixturePlan({
+      ...baseInput(),
+      format: "knockout",
+      seed: seededTeams(5),
+    });
+    const plan = withOpeningAdvancement(generated, {
+      standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
+      advancedResolutionMode: "aggregate_score",
+    });
+    const semifinals = plan.stages[0]?.rounds[1]?.encounters ?? [];
+
+    expect(roundLabels(plan, 0, 0)).toEqual(["S1 v bye", "S4 v S5", "S2 v bye", "S3 v bye"]);
+    expect(semifinals[0]?.home).toEqual({
+      kind: "team",
+      teamId: asTeamId("S1"),
+      advancedFrom: winnerOf(generated, 0, 0, 0),
+    });
+    expect(semifinals[0]?.away).toEqual(winnerOf(generated, 0, 0, 1));
+    expect(semifinals[0]?.series).toBeNull();
+    expect(roundLabels(plan, 0, 1)).toEqual(["S1 v winner", "S2 v S3"]);
+    expect(semifinals[1]?.series).toMatchObject({
+      resolutionMode: "aggregate_score",
+      officialMatches: [{ slot: 1 }, { slot: 2 }],
+    });
+    expect(
+      withOpeningAdvancement(plan, {
+        standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
+        advancedResolutionMode: "aggregate_score",
+      }),
+    ).toEqual(plan);
   });
 
   it("changes the generation key when schedule inputs change", () => {
@@ -264,4 +387,64 @@ function groupRankEncounters(
       readonly away: GroupRankSlot;
     } => encounter.home.kind === "group-rank" && encounter.away.kind === "group-rank",
   );
+}
+
+function seededTeams(count: number): TeamId[] {
+  return Array.from({ length: count }, (_, index) => asTeamId(`S${index + 1}`));
+}
+
+function seedOf(slot: FixtureParticipantSlot): number {
+  if (slot.kind !== "team") throw new Error(`expected a seeded Team, got ${slot.kind}`);
+  return Number(slot.teamId.slice(1));
+}
+
+function slotLabel(slot: FixtureParticipantSlot): string {
+  return slot.kind === "team" ? slot.teamId : slot.kind;
+}
+
+function roundLabels(plan: FixturePlan, stageIndex: number, roundIndex: number): string[] {
+  return (plan.stages[stageIndex]?.rounds[roundIndex]?.encounters ?? []).map(
+    ({ home, away }) => `${slotLabel(home)} v ${slotLabel(away)}`,
+  );
+}
+
+function winnerOf(
+  plan: FixturePlan,
+  stageIndex: number,
+  roundIndex: number,
+  encounterIndex: number,
+): FixtureParticipantSlot {
+  const encounter = plan.stages[stageIndex]?.rounds[roundIndex]?.encounters[encounterIndex];
+  if (!encounter) throw new Error("missing source encounter");
+  return { kind: "winner", encounterId: encounter.id };
+}
+
+/** Approves every playable encounter with the better seed winning until the plan settles. */
+function playBestSeedWins(generated: FixturePlan): FixturePlan {
+  const scores = new Map<EncounterId, OfficialEncounterScore>();
+  let plan = generated;
+  for (;;) {
+    const { changes } = reconcileFixtureAdvancement({
+      plan,
+      scores,
+      standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
+      advancedResolutionMode: "aggregate_score",
+    });
+    for (const { after } of changes) plan = replaceEncounter(plan, after);
+    const playable = [...planEncounters(plan)].filter(
+      (encounter) =>
+        encounter.home.kind === "team" &&
+        encounter.away.kind === "team" &&
+        !scores.has(encounter.id),
+    );
+    if (changes.length === 0 && playable.length === 0) return plan;
+    for (const encounter of playable) {
+      const homeWins = seedOf(encounter.home) < seedOf(encounter.away);
+      scores.set(encounter.id, {
+        officialResultId: `result:${encounter.id}`,
+        revision: 1,
+        slots: [{ officialSlot: 1, homeGoals: homeWins ? 1 : 0, awayGoals: homeWins ? 0 : 1 }],
+      });
+    }
+  }
 }

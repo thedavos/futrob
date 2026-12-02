@@ -1,15 +1,18 @@
 import {
   AdvanceFixtureFromOfficialResultUseCase,
+  GenerateCompetitionFixtureUseCase,
   generateFixturePlan,
   type CompetitionFixtureSourceSnapshot,
   type FixturePlan,
   type OfficialEncounterScore,
 } from "@futrob/scheduling";
 import {
+  asActorId,
   asCompetitionId,
   asOrganizationId,
   asTeamId,
   type EncounterId,
+  type TeamId,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -85,6 +88,111 @@ suite("fixture advancement on Postgres", () => {
     expect(await reload(pool, plan)).toEqual(plan);
   });
 });
+
+suite("fixture generation with knockout byes on Postgres", () => {
+  afterEach(async () => {
+    for (const schema of schemas.splice(0)) await schema.drop();
+  });
+
+  it("saves bye winners in their next encounter and projects it once both Teams are known", async () => {
+    const seeds = ["seed-1", "seed-2", "seed-3", "seed-4", "seed-5"].map(asTeamId);
+    const { pool, generate, events } = await generationSetup(seeds);
+
+    const first = await generate();
+    const generated = await reload(pool, first);
+    const [opening, semifinals] = generated.stages[0]!.rounds;
+    const [topSemifinal, bottomSemifinal] = semifinals!.encounters;
+
+    expect(generated).toEqual(first);
+    expect(topSemifinal).toMatchObject({
+      home: {
+        kind: "team",
+        teamId: "seed-1",
+        advancedFrom: { kind: "winner", encounterId: opening!.encounters[0]!.id },
+      },
+      away: { kind: "winner", encounterId: opening!.encounters[1]!.id },
+      series: null,
+    });
+    expect(bottomSemifinal).toMatchObject({
+      home: { kind: "team", teamId: "seed-2" },
+      away: { kind: "team", teamId: "seed-3" },
+      series: { resolutionMode: "aggregate_score" },
+    });
+    expect(await countRows(pool, "encounter_schedule_snapshots", bottomSemifinal!.id)).toBe(1);
+    expect(await countRows(pool, "official_matches", bottomSemifinal!.id)).toBe(2);
+    expect(await countRows(pool, "encounter_schedule_snapshots", topSemifinal!.id)).toBe(0);
+
+    const replay = await generate();
+    expect(replay).toEqual(first);
+    expect(await countAll(pool, "encounter_schedule_snapshots")).toBe(2);
+    expect(await countAll(pool, "official_matches")).toBe(4);
+    expect(events).toHaveLength(2);
+  });
+});
+
+async function generationSetup(seeds: readonly TeamId[]) {
+  if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+  const schema = await createIsolatedSchema(databaseUrl, "fixture_generate");
+  schemas.push(schema);
+  await migrateIsolatedSchema(schema.pool);
+  await insertTenant(schema.pool, organizationId, competitionId);
+  for (const teamId of seeds) {
+    await schema.pool.query(
+      `INSERT INTO teams (id, organization_id, name, created_at, created_by_actor_id)
+       VALUES ($1, $2, $1, NOW(), 'tenant-organizer')`,
+      [teamId, organizationId],
+    );
+  }
+  const source: CompetitionFixtureSourceSnapshot = {
+    organizationId,
+    competitionId,
+    status: "published",
+    format: "knockout",
+    timeZone: "America/Lima",
+    rulesVersion: 1,
+    officialMatchCounts: { regular: 1, knockout: 2 },
+    resolutionModes: { regular: "independent_matches", knockout: "aggregate_score" },
+    standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
+    pointDeductions: [],
+    approvedParticipants: seeds,
+  };
+  const events: unknown[] = [];
+  const useCase = new GenerateCompetitionFixtureUseCase({
+    authorization: {
+      decide: async (request) => ({ ...request, allowed: true, reason: "allowed" }),
+      getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),
+    },
+    clock: { now: () => new Date("2026-10-20T00:00:00.000Z") },
+    encounters: new PostgresEncounterScheduleRepository(schema.pool),
+    eventPublisher: {
+      publish: async (event) => {
+        events.push(event);
+      },
+      publishMany: async (batch) => {
+        events.push(...batch);
+      },
+    },
+    fixtures: new PostgresFixturePlanRepository(schema.pool),
+    matches: new PostgresOfficialMatchRepository(schema.pool),
+    occupancy: { hasApprovedOfficialResult: async () => false },
+    source: { load: async () => source },
+    transaction: new PostgresTransactionPort(schema.pool),
+  });
+  const generate = async () => {
+    const outcome = await useCase.execute({
+      actorId: asActorId("tenant-organizer"),
+      organizationId,
+      competitionId,
+      generationVersion: 1,
+      startsAt: new Date("2026-11-01T01:00:00.000Z"),
+      roundIntervalDays: 7,
+      homeAndAway: false,
+    });
+    if (!outcome.isOk()) throw outcome.error;
+    return outcome.value;
+  };
+  return { pool: schema.pool, generate, events };
+}
 
 async function setup() {
   if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
@@ -184,5 +292,10 @@ async function countRows(pool: Pool, table: string, encounterId: EncounterId): P
     `SELECT count(*)::int AS count FROM ${table} WHERE encounter_id = $1`,
     [encounterId],
   );
+  return result.rows[0].count;
+}
+
+async function countAll(pool: Pool, table: string): Promise<number> {
+  const result = await pool.query(`SELECT count(*)::int AS count FROM ${table}`);
   return result.rows[0].count;
 }

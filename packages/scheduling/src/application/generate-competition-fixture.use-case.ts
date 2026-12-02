@@ -32,6 +32,7 @@ import type { OfficialMatchRepository } from "../domain/ports/official-match.rep
 import { planEncounters } from "../domain/policies/edit-fixture-encounter.ts";
 import { generateFixturePlan } from "../domain/policies/generate-fixture-plan.ts";
 import { defaultSwissRoundCount, maxSwissRoundCount } from "../domain/policies/pair-swiss-round.ts";
+import { withOpeningAdvancement } from "../domain/policies/reconcile-fixture-advancement.ts";
 import { ENCOUNTER_PERMISSION } from "../domain/policies/encounter-permissions.ts";
 import { encounterCreatedEvents } from "./encounter-created-events.ts";
 import { projectFixturePlan, unprojectFixturePlan } from "./project-fixture-encounters.ts";
@@ -119,7 +120,10 @@ export class GenerateCompetitionFixtureUseCase {
 
     const spec = buildSpec(input, source);
     if (spec instanceof InvalidFixtureConfiguration) return err(spec);
-    const candidate = generateFixturePlan(spec);
+    const candidate = withOpeningAdvancement(generateFixturePlan(spec), {
+      standingPoints: source.standingPoints,
+      advancedResolutionMode: source.resolutionModes.knockout,
+    });
 
     return this.deps.transaction.runInTransaction(async () => {
       const existing = await this.deps.fixtures.findByGenerationVersion(

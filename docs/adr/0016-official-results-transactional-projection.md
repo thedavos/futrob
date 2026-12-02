@@ -114,6 +114,14 @@ Cuando ambos lados de un destino quedan resueltos, el avance crea su serie con e
 la etapa de eliminación y proyecta el Encounter y sus OfficialMatch. Al revertirlo, borra
 el snapshot del Encounter y Postgres elimina sus OfficialMatch en cascada.
 
+La generación del fixture aplica la misma reconciliación con cero resultados antes de guardar
+y proyectar el plan, en la misma transacción. Así, en eliminación directa, el Team que recibe
+un bye en la primera ronda ya ocupa su destino, y un destino que dos byes completan nace con
+serie, snapshot y OfficialMatch. En playoffs, el puesto con bye avanza cuando la clasificación
+de la liga queda resuelta. El cuadro sigue el orden estándar de seeds (1-8, 4-5, 2-7, 3-6) y
+cada ronda empareja a los ganadores de encuentros adyacentes, por lo que los byes recaen en los
+mejores seeds y el camino de cada ganador queda fijo desde la generación.
+
 El avance toma el lock de cada destino programado que va a cambiar, en orden de id, desde
 la comprobación de reversibilidad hasta su última escritura. Lo adquiere bajo el lock de
 competición y sin repetir el del Encounter origen. Una selección sobre ese destino solo toma
