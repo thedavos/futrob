@@ -278,6 +278,16 @@ El recorrido operativo autenticado debe poder completarse tanto desde `apps/web`
 - **cuando** se consulta la tabla,
 - **entonces** ordena por puntos, Buchholz, diferencia de goles, goles a favor y seed, muestra Buchholz, descansos y retiradas, y se identifica como «Clasificación final»; antes de eso indica «Ronda X de Y».
 
+### AC-FIX-011 — Llave de eliminación con byes
+
+**Cubre:** FR-05.
+
+- **Dado** una eliminación directa o unos playoffs con equipos ordenados por seed (o por puesto en la fase regular) cuyo número no es potencia de dos,
+- **cuando** se genera el calendario,
+- **entonces** los byes van a los mejores seeds (con 6 equipos, el 1.º y el 2.º; en playoffs de 3, el 1.º pasa directo a la final), los cruces siguen la llave estándar (con 8: 1-8, 4-5, 2-7 y 3-6; semifinales 1-4 y 2-3) y cada ronda enfrenta a ganadores de cruces vecinos,
+- **y** quien recibe un bye ya figura como equipo en su encuentro de la ronda siguiente sin esperar ningún resultado; en playoffs avanza cuando se resuelve su puesto, y el encuentro se programa cuando ambos equipos están definidos,
+- **y** repetir la generación con la misma versión devuelve el mismo calendario sin duplicar encuentros programados.
+
 ## 6. Reprogramación
 
 ### AC-SCH-001 — Reprogramar partido individual

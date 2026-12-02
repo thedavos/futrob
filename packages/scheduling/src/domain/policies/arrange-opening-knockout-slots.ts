@@ -1,68 +1,67 @@
 import type { FixtureParticipantSlot } from "../entities/fixture-plan.ts";
 
-type GroupRankSlot = Extract<FixtureParticipantSlot, { kind: "group-rank" }>;
-
-/** Pads to a power of two. Byes sit at the front so `i` vs `n-1-i` never makes bye-vs-bye. */
+/**
+ * Lays the seeded slots out in standard bracket order, padded with byes to a power of two.
+ * Opening Encounters are consecutive pairs (seed 1 vs N, N/2 vs N/2+1, ...) and each later
+ * round pairs adjacent winners, so the best seeds meet last. Missing seeds become byes, which
+ * therefore go to the best seeds and never meet each other. Qualifiers from the same group
+ * swap opponents with another opening Encounter when that avoids an immediate rematch.
+ */
 export function arrangeOpeningKnockoutSlots(
   slots: readonly FixtureParticipantSlot[],
 ): FixtureParticipantSlot[] {
   const bracketSize = nextPowerOfTwo(Math.max(slots.length, 2));
-  const arranged: FixtureParticipantSlot[] = Array.from({ length: bracketSize }, byeSlot);
-  const byesNeeded = bracketSize - slots.length;
-
-  if (slots.length > 0 && slots.every(isGroupRank)) {
-    placeGroupRankSlots(arranged, slots, byesNeeded);
-    return arranged;
-  }
-
-  slots.forEach((slot, index) => {
-    arranged[byesNeeded + index] = slot;
-  });
+  const arranged = standardSeedOrder(bracketSize).map(
+    (seed): FixtureParticipantSlot => slots[seed - 1] ?? { kind: "bye" },
+  );
+  avoidSameGroupOpeners(arranged);
   return arranged;
 }
 
-function placeGroupRankSlots(
-  arranged: FixtureParticipantSlot[],
-  slots: readonly GroupRankSlot[],
-  byesNeeded: number,
-): void {
-  const bracketSize = arranged.length;
-  const placed = new Set<GroupRankSlot>();
-  const pool = [...slots];
+/** Seed numbers by bracket position: [1, 8, 4, 5, 2, 7, 3, 6] for eight. */
+function standardSeedOrder(bracketSize: number): number[] {
+  let order = [1];
+  while (order.length < bracketSize) {
+    const size = order.length * 2;
+    order = order.flatMap((seed) => [seed, size + 1 - seed]);
+  }
+  return order;
+}
 
-  const take = (
-    position: number,
-    opponentGroupId: string | undefined,
-    prefer: (slot: GroupRankSlot) => boolean,
-  ) => {
-    const chosen =
-      pool.find((slot) => !placed.has(slot) && prefer(slot) && slot.groupId !== opponentGroupId) ??
-      pool.find((slot) => !placed.has(slot) && slot.groupId !== opponentGroupId) ??
-      pool.find((slot) => !placed.has(slot));
-    if (!chosen) return;
-    arranged[position] = chosen;
-    placed.add(chosen);
-  };
+function avoidSameGroupOpeners(arranged: FixtureParticipantSlot[]): void {
+  const awayPositions = Array.from({ length: arranged.length / 2 }, (_, index) => index * 2 + 1);
+  const clashes = (awayPosition: number) =>
+    sameGroup(arranged[awayPosition - 1], arranged[awayPosition]);
 
-  for (let index = 0; index < bracketSize / 2; index += 1) {
-    const homePos = index;
-    const awayPos = bracketSize - 1 - index;
-    if (index < byesNeeded) {
-      take(awayPos, undefined, (slot) => slot.rank === 1);
-      continue;
+  for (const awayPosition of awayPositions) {
+    if (!clashes(awayPosition)) continue;
+    for (const otherPosition of awayPositions) {
+      if (otherPosition === awayPosition || arranged[otherPosition]?.kind === "bye") continue;
+      swap(arranged, awayPosition, otherPosition);
+      if (!clashes(awayPosition) && !clashes(otherPosition)) break;
+      swap(arranged, awayPosition, otherPosition);
     }
-    take(homePos, undefined, (slot) => slot.rank === 1);
-    const home = arranged[homePos];
-    take(awayPos, home?.kind === "group-rank" ? home.groupId : undefined, (slot) => slot.rank > 1);
   }
 }
 
-function isGroupRank(slot: FixtureParticipantSlot): slot is GroupRankSlot {
-  return slot.kind === "group-rank";
+function sameGroup(
+  home: FixtureParticipantSlot | undefined,
+  away: FixtureParticipantSlot | undefined,
+): boolean {
+  return (
+    home?.kind === "group-rank" &&
+    away?.kind === "group-rank" &&
+    home.stageId === away.stageId &&
+    home.groupId === away.groupId
+  );
 }
 
-function byeSlot(): FixtureParticipantSlot {
-  return { kind: "bye" };
+function swap(slots: FixtureParticipantSlot[], left: number, right: number): void {
+  const held = slots[left];
+  const other = slots[right];
+  if (!held || !other) return;
+  slots[left] = other;
+  slots[right] = held;
 }
 
 function nextPowerOfTwo(value: number): number {

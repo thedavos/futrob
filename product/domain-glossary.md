@@ -70,7 +70,7 @@ Competition
 | **Series**               | Regla de resolución del Encounter sobre sus OfficialMatch. | Modos MVP: partidos independientes o marcador agregado.                                    |
 | **Independent matches**  | Cada OfficialMatch produce su propio resultado/puntos.     | En liga, cada partido puede puntuar por separado.                                          |
 | **Aggregate score**      | Suma de goles de los OfficialMatch para decidir la serie.  | Desempates según CompetitionRules; no asumir gol de visitante.                             |
-| **Bye**                  | Avance sin rival.                                          | No crea marcador ni estadísticas ficticias.                                                |
+| **Bye**                  | Avance sin rival.                                          | No crea marcador ni estadísticas ficticias. En eliminación lo reciben los mejores seeds.   |
 | **Sistema suizo**        | Formato de rondas emparejadas por resultados acumulados.   | Sin revanchas; cada ronda se empareja tras oficializar la anterior.                        |
 | **Bye en suizo**         | Ronda en la que un equipo descansa porque son impares.     | Sin marcador; suma los puntos de una victoria en la clasificación suiza.                   |
 | **Buchholz**             | Suma de los puntos finales de los rivales de un equipo.    | Segundo criterio suizo. Un bye cuenta los puntos propios; un partido no disputado no suma. |

@@ -203,14 +203,11 @@ function generateKnockoutStage(input: {
     const roundId = asFixtureRoundId(`${stageId}:round:${number}`);
     const scheduledStartAt = roundStart(input.spec, input.roundOffset + roundIndex);
     const encounters: FixtureEncounter[] = [];
-    const firstRound = roundIndex === 0;
-    const pairingCount = slots.length / 2;
 
-    for (let index = 0; index < pairingCount; index += 1) {
-      const home = slots[index] ?? byeSlot();
-      const away = firstRound
-        ? (slots[slots.length - 1 - index] ?? byeSlot())
-        : (slots[index + pairingCount] ?? byeSlot());
+    // Slots are in bracket order, so every round pairs neighbours (see arrangeOpeningKnockoutSlots).
+    for (let index = 0; index < slots.length / 2; index += 1) {
+      const home = slots[index * 2] ?? byeSlot();
+      const away = slots[index * 2 + 1] ?? byeSlot();
       encounters.push(
         fixtureEncounter({
           spec: input.spec,

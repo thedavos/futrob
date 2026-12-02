@@ -1,7 +1,23 @@
-import { asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import {
+  asCompetitionId,
+  asOrganizationId,
+  asTeamId,
+  type EncounterId,
+  type TeamId,
+} from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import type { FixtureEncounter, FixtureParticipantSlot } from "../entities/fixture-plan.ts";
+import type {
+  FixtureEncounter,
+  FixtureParticipantSlot,
+  FixturePlan,
+} from "../entities/fixture-plan.ts";
+import type { OfficialEncounterScore } from "../ports/official-encounter-score-reader.port.ts";
+import { planEncounters } from "./edit-fixture-encounter.ts";
 import { generateFixturePlan } from "./generate-fixture-plan.ts";
+import {
+  applyFixtureAdvancement,
+  reconcileFixtureAdvancement,
+} from "./reconcile-fixture-advancement.ts";
 
 const teams = ["alpha", "bravo", "charlie", "delta"].map(asTeamId);
 
@@ -250,6 +266,178 @@ describe("generateFixturePlan", () => {
     );
   });
 });
+
+describe("knockout bracket seeding", () => {
+  it("pairs eight seeds into a standard bracket where the favourites meet last", () => {
+    const seed = seededTeams(8);
+    const plan = playOut(generateFixturePlan({ ...baseInput(), format: "knockout", seed }), seed);
+
+    expect(roundSeeds(plan, seed)).toEqual([
+      [
+        [1, 8],
+        [4, 5],
+        [2, 7],
+        [3, 6],
+      ],
+      [
+        [1, 4],
+        [2, 3],
+      ],
+      [[1, 2]],
+    ]);
+  });
+
+  it("gives the opening byes of a six-Team bracket to seeds 1 and 2", () => {
+    const seed = seededTeams(6);
+    const plan = generateFixturePlan({ ...baseInput(), format: "knockout", seed });
+
+    expect(roundSeeds(plan, seed)[0]).toEqual([
+      [1, null],
+      [4, 5],
+      [2, null],
+      [3, 6],
+    ]);
+  });
+
+  it("advances every opening bye as soon as the plan is reconciled without results", () => {
+    const seed = seededTeams(6);
+    const generated = generateFixturePlan({ ...baseInput(), format: "knockout", seed });
+    const plan = applyFixtureAdvancement(generated, reconcile(generated, new Map()));
+    const [opening, semis] = plan.stages[0]!.rounds;
+
+    expect(semis!.encounters.map(({ home }) => home)).toEqual([
+      {
+        kind: "team",
+        teamId: seed[0],
+        advancedFrom: { kind: "winner", encounterId: opening!.encounters[0]!.id },
+      },
+      {
+        kind: "team",
+        teamId: seed[1],
+        advancedFrom: { kind: "winner", encounterId: opening!.encounters[2]!.id },
+      },
+    ]);
+    expect(semis!.encounters.map(({ away }) => away.kind)).toEqual(["winner", "winner"]);
+  });
+
+  it.each([3, 4, 5, 6, 7, 8, 10, 12, 16])(
+    "seeds %i Teams deterministically, byes to the best seeds and favourites meeting last",
+    (teamCount) => {
+      const seed = seededTeams(teamCount);
+      const spec = { ...baseInput(), format: "knockout" as const, seed };
+      const generated = generateFixturePlan(spec);
+      const bracketSize = 2 ** Math.ceil(Math.log2(teamCount));
+      const opening = roundSeeds(generated, seed)[0]!;
+
+      expect(generateFixturePlan(spec)).toEqual(generated);
+      expect(opening).toHaveLength(bracketSize / 2);
+      expect(
+        opening
+          .filter(([, away]) => away === null)
+          .map(([home]) => home)
+          .sort((left, right) => left! - right!),
+      ).toEqual(Array.from({ length: bracketSize - teamCount }, (_, index) => index + 1));
+      expect(opening.every(([home]) => home !== null)).toBe(true);
+
+      const rounds = roundSeeds(playOut(generated, seed), seed);
+      rounds.forEach((pairings, index) => {
+        const field = bracketSize / 2 ** index;
+        for (const [home, away] of pairings) {
+          if (away === null) continue;
+          expect([home, away]).toEqual([home, field + 1 - home!]);
+          expect(home!).toBeLessThan(away);
+        }
+      });
+      expect(rounds.at(-1)).toEqual([[1, 2]]);
+    },
+  );
+
+  it("gives the three-spot playoff bye to the league leader", () => {
+    const seed = seededTeams(3);
+    const generated = generateFixturePlan({
+      ...baseInput(),
+      format: "league-playoffs",
+      seed,
+      playoffs: { teamCount: 3 },
+    });
+    const leagueStageId = generated.stages[0]!.id;
+    const [semis] = generated.stages[1]!.rounds;
+
+    expect(semis!.encounters.map(({ home, away }) => [home, away])).toEqual([
+      [{ kind: "stage-rank", stageId: leagueStageId, rank: 1 }, { kind: "bye" }],
+      [
+        { kind: "stage-rank", stageId: leagueStageId, rank: 2 },
+        { kind: "stage-rank", stageId: leagueStageId, rank: 3 },
+      ],
+    ]);
+
+    const played = playOut(generated, seed);
+    const [playedSemis, playedFinal] = played.stages[1]!.rounds;
+    expect(playedSemis!.encounters[1]).toMatchObject({
+      home: { kind: "team", teamId: seed[1] },
+      away: { kind: "team", teamId: seed[2] },
+    });
+    expect(playedFinal!.encounters[0]!.home).toEqual({
+      kind: "team",
+      teamId: seed[0],
+      advancedFrom: { kind: "winner", encounterId: semis!.encounters[0]!.id },
+    });
+  });
+});
+
+function seededTeams(count: number): TeamId[] {
+  return Array.from({ length: count }, (_, index) => asTeamId(`seed-${index + 1}`));
+}
+
+function reconcile(plan: FixturePlan, scores: ReadonlyMap<EncounterId, OfficialEncounterScore>) {
+  return reconcileFixtureAdvancement({
+    plan,
+    scores,
+    standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
+    advancedResolutionMode: "aggregate_score",
+  });
+}
+
+/** Approves every playable Encounter with the better seed winning until nothing is left. */
+function playOut(plan: FixturePlan, seed: readonly TeamId[]): FixturePlan {
+  const scores = new Map<EncounterId, OfficialEncounterScore>();
+  let current = plan;
+  for (;;) {
+    current = applyFixtureAdvancement(current, reconcile(current, scores));
+    const pending = [...planEncounters(current)].filter(
+      (encounter) => encounter.series && !scores.has(encounter.id),
+    );
+    if (pending.length === 0) return current;
+    for (const encounter of pending) {
+      const { home, away, series } = encounter;
+      if (home.kind !== "team" || away.kind !== "team" || !series) continue;
+      const homeWins = seed.indexOf(home.teamId) < seed.indexOf(away.teamId);
+      scores.set(encounter.id, {
+        officialResultId: `result:${encounter.id}`,
+        revision: 1,
+        slots: series.officialMatches.map((match) => ({
+          officialSlot: match.slot,
+          homeGoals: homeWins ? 1 : 0,
+          awayGoals: homeWins ? 0 : 1,
+        })),
+      });
+    }
+  }
+}
+
+/** Each knockout round as `[homeSeed, awaySeed]` pairs; a bye reads as null. */
+function roundSeeds(
+  plan: FixturePlan,
+  seed: readonly TeamId[],
+): (readonly [number | null, number | null])[][] {
+  const seedOf = (slot: FixtureParticipantSlot) =>
+    slot.kind === "team" ? seed.indexOf(slot.teamId) + 1 : null;
+  return plan.stages
+    .at(-1)!
+    .rounds.map((round) =>
+      round.encounters.map(({ home, away }) => [seedOf(home), seedOf(away)] as const),
+    );
+}
 
 type GroupRankSlot = Extract<FixtureParticipantSlot, { kind: "group-rank" }>;
 

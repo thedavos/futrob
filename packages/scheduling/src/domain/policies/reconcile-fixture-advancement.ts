@@ -8,7 +8,7 @@ import type {
   SeriesResolutionMode,
 } from "../entities/fixture-plan.ts";
 import type { OfficialEncounterScore } from "../ports/official-encounter-score-reader.port.ts";
-import { planEncounters } from "./edit-fixture-encounter.ts";
+import { planEncounters, replaceEncounter } from "./edit-fixture-encounter.ts";
 
 export interface StandingPoints {
   readonly winPoints: number;
@@ -123,6 +123,14 @@ export function reconcileFixtureAdvancement(input: FixtureAdvancementInput): Fix
     }
   }
   return { changes, ties };
+}
+
+/** The plan with every advancement change written into its Encounters. */
+export function applyFixtureAdvancement(
+  plan: FixturePlan,
+  advancement: Pick<FixtureAdvancement, "changes">,
+): FixturePlan {
+  return advancement.changes.reduce((current, { after }) => replaceEncounter(current, after), plan);
 }
 
 export function placeholderOf(slot: FixtureParticipantSlot): FixturePlaceholderSlot | null {

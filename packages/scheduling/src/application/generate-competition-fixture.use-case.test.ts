@@ -1,3 +1,4 @@
+import { asTeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import {
   authorization,
@@ -23,6 +24,76 @@ describe("GenerateCompetitionFixtureUseCase", () => {
     ]);
     expect(harness.snapshots.rows.size).toBe(1);
     expect(harness.matches.rows).toHaveLength(1);
+  });
+
+  it("places the Teams with an opening bye in their second-round slot at generation", async () => {
+    const seed = ["t1", "t2", "t3", "t4", "t5", "t6"].map(asTeamId);
+    const harness = useCase({
+      source: source({ format: "knockout", approvedParticipants: seed }),
+    });
+    const result = await harness.useCase.execute({ ...input(), seed });
+
+    expect(result.isOk()).toBe(true);
+    if (result.isErr()) return;
+    const [opening, semis] = result.value.stages[0]!.rounds;
+    const played = opening!.encounters.filter((encounter) => encounter.series !== null);
+    expect(
+      played.map(({ home, away }) =>
+        [home, away].map((slot) => slot.kind === "team" && slot.teamId),
+      ),
+    ).toEqual([
+      ["t4", "t5"],
+      ["t3", "t6"],
+    ]);
+    expect(semis!.encounters.map(({ home }) => home)).toEqual([
+      {
+        kind: "team",
+        teamId: "t1",
+        advancedFrom: { kind: "winner", encounterId: opening!.encounters[0]!.id },
+      },
+      {
+        kind: "team",
+        teamId: "t2",
+        advancedFrom: { kind: "winner", encounterId: opening!.encounters[2]!.id },
+      },
+    ]);
+    expect(harness.fixtures.rows.get(result.value.id)).toEqual(result.value);
+    expect([...harness.snapshots.rows.keys()].sort()).toEqual(
+      played.map((encounter) => encounter.id).sort(),
+    );
+
+    const replay = await harness.useCase.execute({ ...input(), seed });
+    expect(replay.isOk() && replay.value).toEqual(result.value);
+    expect(harness.fixtures.saves).toBe(1);
+    expect(harness.snapshots.rows.size).toBe(2);
+    expect(harness.matches.rows).toHaveLength(4);
+    expect(harness.events).toHaveLength(2);
+  });
+
+  it("schedules a second-round Encounter whose two Teams both came through byes", async () => {
+    const seed = ["t1", "t2", "t3", "t4", "t5"].map(asTeamId);
+    const harness = useCase({
+      source: source({ format: "knockout", approvedParticipants: seed }),
+    });
+    const result = await harness.useCase.execute({ ...input(), seed });
+
+    expect(result.isOk()).toBe(true);
+    if (result.isErr()) return;
+    const semi = result.value.stages[0]!.rounds[1]!.encounters[1]!;
+    expect(semi).toMatchObject({
+      home: { kind: "team", teamId: "t2" },
+      away: { kind: "team", teamId: "t3" },
+      series: { resolutionMode: "aggregate_score" },
+    });
+    expect(await harness.snapshots.findById(semi.id)).toMatchObject({
+      homeTeamId: "t2",
+      awayTeamId: "t3",
+      officialMatchCount: 2,
+    });
+    expect(harness.matches.rows.filter((match) => match.encounterId === semi.id)).toHaveLength(2);
+    expect(
+      harness.events.map((event) => (event.payload as { encounterId: string }).encounterId),
+    ).toContain(semi.id);
   });
 
   it("rejects a corrected spec that reuses the same generation version", async () => {

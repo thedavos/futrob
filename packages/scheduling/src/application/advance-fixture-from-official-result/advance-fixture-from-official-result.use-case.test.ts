@@ -229,7 +229,8 @@ describe("AdvanceFixtureFromOfficialResultUseCase", () => {
     });
     const [opening, final] = stageRounds(0);
     const [byeEncounter, played] = opening!.encounters;
-    expect(byeEncounter!.home).toEqual({ kind: "bye" });
+    expect(byeEncounter!.home).toEqual({ kind: "team", teamId: teamA });
+    expect(byeEncounter!.away).toEqual({ kind: "bye" });
 
     approve(played!.id, [1, 0], [1, 0]);
     await advance(played!.id);
@@ -238,8 +239,8 @@ describe("AdvanceFixtureFromOfficialResultUseCase", () => {
     expect(scores.has(byeEncounter!.id)).toBe(false);
     expect(await encounters.findById(byeEncounter!.id)).toBeNull();
     expect(encounter(final!.encounters[0]!.id)).toMatchObject({
-      home: { kind: "team", teamId: teamC },
-      away: { kind: "team", teamId: teamA },
+      home: { kind: "team", teamId: teamA },
+      away: { kind: "team", teamId: teamB },
     });
   });
 

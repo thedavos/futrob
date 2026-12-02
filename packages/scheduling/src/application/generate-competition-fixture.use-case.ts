@@ -32,6 +32,10 @@ import type { OfficialMatchRepository } from "../domain/ports/official-match.rep
 import { planEncounters } from "../domain/policies/edit-fixture-encounter.ts";
 import { generateFixturePlan } from "../domain/policies/generate-fixture-plan.ts";
 import { defaultSwissRoundCount, maxSwissRoundCount } from "../domain/policies/pair-swiss-round.ts";
+import {
+  applyFixtureAdvancement,
+  reconcileFixtureAdvancement,
+} from "../domain/policies/reconcile-fixture-advancement.ts";
 import { ENCOUNTER_PERMISSION } from "../domain/policies/encounter-permissions.ts";
 import { encounterCreatedEvents } from "./encounter-created-events.ts";
 import { projectFixturePlan, unprojectFixturePlan } from "./project-fixture-encounters.ts";
@@ -119,7 +123,7 @@ export class GenerateCompetitionFixtureUseCase {
 
     const spec = buildSpec(input, source);
     if (spec instanceof InvalidFixtureConfiguration) return err(spec);
-    const candidate = generateFixturePlan(spec);
+    const candidate = withOpeningByesAdvanced(generateFixturePlan(spec), source);
 
     return this.deps.transaction.runInTransaction(async () => {
       const existing = await this.deps.fixtures.findByGenerationVersion(
@@ -176,6 +180,26 @@ export class GenerateCompetitionFixtureUseCase {
       return ok(saved.plan);
     });
   }
+}
+
+/**
+ * Reconciles the new plan with no results yet, so every Team that opens with a bye already
+ * sits in its next-round slot when the plan is saved and projected. Playoff byes behind a
+ * ranking advance once that ranking resolves.
+ */
+function withOpeningByesAdvanced(
+  plan: FixturePlan,
+  source: CompetitionFixtureSourceSnapshot,
+): FixturePlan {
+  return applyFixtureAdvancement(
+    plan,
+    reconcileFixtureAdvancement({
+      plan,
+      scores: new Map(),
+      standingPoints: source.standingPoints,
+      advancedResolutionMode: source.resolutionModes.knockout,
+    }),
+  );
 }
 
 function generationConflict(): Result<never, FixtureGenerationConflict> {
