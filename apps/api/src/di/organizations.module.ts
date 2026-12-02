@@ -14,7 +14,7 @@ import {
   type OrganizationRepository,
   type StaffSeatLimitPort,
 } from "@futrob/organizations";
-import type { AuthorizationPort } from "@futrob/shared-kernel";
+import type { AuthorizationPort, ClockPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import {
   CryptoIdGenerator,
@@ -39,10 +39,12 @@ export interface OrganizationsModuleDependencies {
   readonly pool: Pool | undefined;
   readonly authorization: AuthorizationPort;
   readonly staffSeats: StaffSeatLimitPort;
+  /** The composition clock, so invitation expiry follows the same "now" as other contexts. */
+  readonly clock?: ClockPort;
 }
 
 export function createOrganizationsModule(deps: OrganizationsModuleDependencies) {
-  const clock = new SystemClock();
+  const clock = deps.clock ?? new SystemClock();
   const ids = new CryptoIdGenerator();
   const tokens = new Sha256InvitationTokenPort();
 

@@ -213,6 +213,17 @@ export class PostgresInvitationRepository implements InvitationRepository {
     return row ? rehydrateInvitation(invitationRowSchema.parse(row)) : null;
   }
 
+  async lockByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null> {
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT ${INVITATION_COLUMNS}
+       FROM organization_invitations WHERE token_hash = $1
+       FOR UPDATE`,
+      [tokenHash],
+    );
+    const row = result.rows[0];
+    return row ? rehydrateInvitation(invitationRowSchema.parse(row)) : null;
+  }
+
   async hasRedemption(invitationId: string, actorId: ActorId): Promise<boolean> {
     const result = await getPgExecutor(this.pool).query(
       `SELECT 1

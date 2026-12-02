@@ -1,10 +1,19 @@
 import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   addCompetitionParticipantResponseSchema,
+  createInvitationResponseSchema,
   getCompetitionDraftResponseSchema,
+  listAccessibleCompetitionsResponseSchema,
+  listMyMembershipsResponseSchema,
   updateCompetitionDraftResponseSchema,
 } from "@futrob/api-contracts";
+import {
+  InvitationExhausted,
+  InvitationExpired,
+  InvitationInvalid,
+  InvitationRevoked,
+} from "@futrob/organizations";
 import {
   buildApp,
   buildAppWithModules,
@@ -15,7 +24,7 @@ import {
 } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
-import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
+import { asActorId, asOrganizationId, err } from "@futrob/shared-kernel";
 
 const LEAGUE_RULES = {
   regularStage: {
@@ -607,4 +616,82 @@ describe("apps/api http competitions", () => {
     const readBody = await parseResponse(getCompetitionDraftResponseSchema, read);
     expect(readBody.rules.rankingEligibility).toBeNull();
   });
+  it.each([
+    {
+      status: 409,
+      rejection: new InvitationInvalid({
+        code: "organizations.invitation_invalid",
+        message: "Another actor claimed the invitation first",
+      }),
+    },
+    {
+      status: 409,
+      rejection: new InvitationExhausted({
+        code: "organizations.invitation_exhausted",
+        message: "Another actor took the last redemption",
+      }),
+    },
+    {
+      status: 400,
+      rejection: new InvitationRevoked({
+        code: "organizations.invitation_revoked",
+        message: "Revoked after the inspection",
+      }),
+    },
+    {
+      status: 400,
+      rejection: new InvitationExpired({
+        code: "organizations.invitation_expired",
+        message: "Expired after the inspection",
+      }),
+    },
+  ])(
+    "competitions: a claim rejected with $rejection.code grants no competition membership",
+    async ({ status, rejection }) => {
+      const { app, modules } = buildAppWithModules(stubFetch);
+      const organizer = "actor-claim-rejected-organizer";
+      const player = "actor-claim-rejected-player";
+      const { organizationId, competition } = await createOrganizationCompetitionFixture(app, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({
+          name: "Liga Canje",
+          competition: onboardingCompetition,
+          gameAccount: null,
+        }),
+      });
+      const invitation = await app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competition.competition.id}/invitations`,
+        {
+          method: "POST",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ role: "player" }),
+        },
+      );
+      const { token } = await parseResponse(createInvitationResponseSchema, invitation);
+      // The token passes inspection, then loses the claim (race, revocation or expiry).
+      vi.spyOn(modules.organizations.acceptInvitation, "execute").mockResolvedValueOnce(
+        err(rejection),
+      );
+
+      const accepted = await app.request("/api/v1/competitions/invitations/accept", {
+        method: "POST",
+        headers: serviceHeaders(player),
+        body: JSON.stringify({ token }),
+      });
+
+      expect(accepted.status).toBe(status);
+      expect(await accepted.json()).toMatchObject({ code: rejection.code });
+      const competitions = await parseResponse(
+        listAccessibleCompetitionsResponseSchema,
+        await app.request("/api/v1/competitions/mine", { headers: serviceHeaders(player) }),
+      );
+      expect(competitions.competitions).toEqual([]);
+      const memberships = await parseResponse(
+        listMyMembershipsResponseSchema,
+        await app.request("/api/v1/organizations/mine", { headers: serviceHeaders(player) }),
+      );
+      expect(memberships.memberships).toEqual([]);
+    },
+  );
 });

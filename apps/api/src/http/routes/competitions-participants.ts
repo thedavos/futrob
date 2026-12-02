@@ -261,57 +261,22 @@ export function registerCompetitionParticipantRoutes(app: Hono, deps: AppDeps): 
 
   secured.openapi(acceptCompetitionInvitationRoute, async (c) => {
     const parsed = c.req.valid("json");
-    const actorId = c.get("actorId");
-
-    // Saga order — nothing is persisted until every read-only check passes:
-    //   1. inspect (read-only): validates the token without consuming it.
-    //   2. draft lookup (read-only): a missing competition 404s BEFORE the
-    //      invitation is consumed or any membership exists.
-    //   3. join (idempotent): safe to repeat.
-    //   4. accept (consuming): runs last; if it fails the invitation is still
-    //      pending and a retry heals everything.
-    const inspected = await deps.modules.organizations.inspectCompetitionInvitation.execute({
+    const result = await deps.modules.competitionInvitations.accept({
+      actorId: c.get("actorId"),
       token: parsed.token,
-      actorId,
     });
-    if (!inspected.isOk()) return failureToHttp(inspected.error);
-
-    const organizationId = inspected.value.organizationId;
-    const competitionId = inspected.value.competitionId;
-
-    const draft = await deps.modules.competitions.getDraft.execute({
-      organizationId,
-      competitionId,
-    });
-    if (!draft) {
-      return apiErrorResponse(404, {
-        code: "competitions.not_found",
-        messageKey: "errors.competitions.not_found",
-      });
+    if (!result.isOk()) {
+      return failureToHttp(result.error, invitationClaimConflictStatus(result.error.code));
     }
-
-    const joined = await deps.modules.competitions.join.execute({
-      organizationId,
-      competitionId,
-      actorId,
-      role: inspected.value.competitionRole,
-    });
-    if (!joined.isOk()) return failureToHttp(joined.error);
-
-    const accepted = await deps.modules.organizations.acceptInvitation.execute({
-      token: parsed.token,
-      actorId,
-      requireCompetition: true,
-    });
-    if (!accepted.isOk()) return failureToHttp(accepted.error);
-
+    const { invitation, competitionId, competitionName } = result.value;
     return jsonResponse(
       acceptCompetitionInvitationResponseSchema.parse({
-        ...accepted.value,
-        competitionName: draft.competition.name,
+        ...invitation,
+        competitionId,
+        competitionName,
         destination: {
           kind: "competition",
-          organizationId: accepted.value.organizationId,
+          organizationId: invitation.organizationId,
           competitionId,
         },
       }),
@@ -319,4 +284,17 @@ export function registerCompetitionParticipantRoutes(app: Hono, deps: AppDeps): 
   });
 
   app.route("/", secured);
+}
+
+/**
+ * The invitation exists but its state does not let this actor redeem it: another actor
+ * claimed the single use or the last redemption, or the token is not a competition
+ * invitation. 409 tells the client it lost to state, not that the body was malformed;
+ * expired and revoked keep the shared 400 mapping.
+ */
+function invitationClaimConflictStatus(code: string): number | undefined {
+  return code === "organizations.invitation_invalid" ||
+    code === "organizations.invitation_exhausted"
+    ? 409
+    : undefined;
 }
