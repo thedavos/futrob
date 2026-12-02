@@ -231,7 +231,7 @@ describe("Competition standings page", () => {
         Response.json({
           standings: {
             ...snapshot,
-            formulaVersion: "points-gd-gf-v2",
+            formulaVersion: "points-gd-gf-v1",
             tables: [
               group("g1", "A", [row(1, "t2", 4, 3), row(2, "t3", 1, -3)]),
               group("g2", "B", [row(1, "t1", 2, -2), row(2, "t4", 1, -4)]),

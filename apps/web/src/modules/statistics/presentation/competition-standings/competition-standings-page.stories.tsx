@@ -56,7 +56,7 @@ const row = (
 const snapshot: CompetitionStandingSnapshotDto = {
   competitionId: "competition-1",
   organizationId: "org-1",
-  formulaVersion: "points-gd-gf-v2",
+  formulaVersion: "points-gd-gf-v1",
   tables: [],
   rows: [
     row(1, "team-1", [7, 6, 0, 1, 15, 7], ["win", "win", "win", "win", "win"]),

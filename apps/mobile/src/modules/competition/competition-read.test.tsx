@@ -231,7 +231,7 @@ describe("competition read views", () => {
         standings: {
           competitionId: "competition-liga",
           organizationId: "org-1",
-          formulaVersion: "points-gd-gf-v2",
+          formulaVersion: "points-gd-gf-v1",
           tables,
           rows: tables[0]!.rows,
           sourceRevisionMax: 1,

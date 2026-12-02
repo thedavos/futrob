@@ -27,7 +27,7 @@ describe("public portal SDK resource", () => {
       fetchImpl: mockFetch(async (input, init) => {
         const url = requestUrl(input);
         requests.push({ url, authorization: new Headers(init?.headers).get("authorization") });
-        if (url.endsWith("/standings")) {
+        if (url.endsWith("/standings?include=tables")) {
           return Response.json({ standings: { rows: [], swiss: null, updatedAt: null } });
         }
         if (url.endsWith("/calendar")) {
@@ -59,9 +59,15 @@ describe("public portal SDK resource", () => {
     const base =
       "https://app.example.com/api/v1/public/organizations/liga%2Fnorte/competitions/copa%20barranco%2F1";
     expect(requests).toEqual(
-      ["", "/standings", "/calendar", "/teams", "/rules", "/bracket", "/rankings/mvp"].map(
-        (suffix) => ({ url: `${base}${suffix}`, authorization: null }),
-      ),
+      [
+        "",
+        "/standings?include=tables",
+        "/calendar",
+        "/teams",
+        "/rules",
+        "/bracket",
+        "/rankings/mvp",
+      ].map((suffix) => ({ url: `${base}${suffix}`, authorization: null })),
     );
   });
 

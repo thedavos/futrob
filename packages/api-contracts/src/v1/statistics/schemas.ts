@@ -187,7 +187,12 @@ export type CompetitionStandingTableDto = z.infer<typeof competitionStandingTabl
 export const competitionStandingSnapshotSchema = z.object({
   competitionId: z.string().min(1),
   organizationId: z.string().min(1),
-  formulaVersion: z.enum(["points-gd-gf-v1", "points-gd-gf-v2", "swiss-points-buchholz-gd-gf-v1"]),
+  /**
+   * Scoring and tiebreak formula, not the storage layout: splitting the table by stage and
+   * group (#359) kept points → GD → GF, so it stays `points-gd-gf-v1`. Installed clients
+   * validate this enum; adding a value would make them reject the whole response.
+   */
+  formulaVersion: z.enum(["points-gd-gf-v1", "swiss-points-buchholz-gd-gf-v1"]),
   /** In stage order, then group order. Defaults to none for a reader of an older API. */
   tables: z.array(competitionStandingTableSchema).default([]),
   /** @deprecated Rows of the first table only; read `tables`. Kept for older clients. */

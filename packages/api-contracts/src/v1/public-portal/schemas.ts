@@ -76,11 +76,20 @@ export const publicStandingTableSchema = z.strictObject({
 });
 export type PublicStandingTableDto = z.infer<typeof publicStandingTableSchema>;
 
+/**
+ * `include=tables` asks for one table per stage and group (#359). Without it the response keeps
+ * the shape older clients validate strictly: no `tables` key, the first table in `rows`.
+ */
+export const getPublicStandingsQuerySchema = z.object({
+  include: z.enum(["tables"]).optional(),
+});
+export type GetPublicStandingsQuery = z.infer<typeof getPublicStandingsQuerySchema>;
+
 export const getPublicStandingsResponseSchema = z.strictObject({
   standings: z.strictObject({
     /**
-     * In stage order, then group order. Knockout and playoffs results are in no table. Defaults
-     * to none so a reader keeps working against an API that predates the field.
+     * In stage order, then group order. Knockout and playoffs results are in no table. Sent only
+     * with `include=tables`; defaults to none so a reader also works without it.
      */
     tables: z.array(publicStandingTableSchema).default([]),
     /** @deprecated Rows of the first table only; read `tables`. Kept for older clients. */

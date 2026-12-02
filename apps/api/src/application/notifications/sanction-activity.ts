@@ -5,7 +5,6 @@ import type {
   RevokeSanctionError,
   RevokeSanctionInput,
 } from "@futrob/competitions";
-import type { AdvancementNotReversible, FixtureUpdateConflict } from "@futrob/scheduling";
 import {
   err,
   ok,
@@ -15,6 +14,7 @@ import {
   type TransactionPort,
 } from "@futrob/shared-kernel";
 import type { ActivityWriter } from "@/di/notifications.module.ts";
+import type { CompetitionTableRefreshError } from "@/application/competitions/competition-table-refresh.ts";
 import { runAtomically } from "./run-atomically.ts";
 import { competitionName, teamName, type ActivitySubjectReaders } from "./activity-subjects.ts";
 
@@ -90,7 +90,7 @@ export class SanctionActivity {
 }
 
 /** Why a sanction's table effect refuses: the qualifier it moves already plays on (#359). */
-export type SanctionTableEffectError = AdvancementNotReversible | FixtureUpdateConflict;
+export type SanctionTableEffectError = CompetitionTableRefreshError;
 
 /**
  * The table effect of a sanction: rebuilds statistics when it moves points and reconciles the

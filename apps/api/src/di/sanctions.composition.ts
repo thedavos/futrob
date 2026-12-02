@@ -6,15 +6,18 @@ import {
   SANCTION_TYPE,
 } from "@futrob/competitions";
 import {
-  err,
   ok,
-  Panic,
   type AuthorizationPort,
   type ClockPort,
   type IdGeneratorPort,
   type TransactionPort,
 } from "@futrob/shared-kernel";
 import { TEAM_PERMISSION } from "@futrob/teams";
+import {
+  createCompetitionTableRefresh,
+  rebuildTablesAndQualifiers,
+  type CompetitionTableRefresh,
+} from "@/application/competitions/competition-table-refresh.ts";
 import { RosterAndEncounterSanctionTargetReader } from "@/adapters/competitions/sanction-target.reader.ts";
 import {
   createSanctionCommands,
@@ -38,6 +41,12 @@ export interface SanctionsComposition {
    * qualifier it would move already has a selection or official result.
    */
   readonly commands: SanctionCommands;
+  /**
+   * Rebuilds the tables of one competition and moves its qualifiers to match the active
+   * deductions, atomically under the competition lock. For the `standings:rebuild` backfill;
+   * a refusal leaves the competition untouched.
+   */
+  readonly refreshTables: CompetitionTableRefresh;
   readonly listByCompetition: ListCompetitionSanctionsUseCase;
   readonly listByTeam: ListTeamSanctionsUseCase;
 }
@@ -61,23 +70,18 @@ export function createSanctions(
   const input = { ...ports, ...modules };
   const sanctions = input.competitions.sanctionRepository;
   const competitions = input.competitions.repository;
+  const steps = {
+    rebuild: input.statistics.useCases.rebuildCompetitionStatistics,
+    reconcile: input.scheduling.reconcileCompetitionFixture,
+  };
   const table: SanctionTableEffect = {
     async apply(sanction) {
       if (sanction.type !== SANCTION_TYPE.pointsDeduction) return ok(undefined);
-      const scope = {
+      // The qualifiers follow the new table in the same transaction (#359, ADR-0016).
+      return rebuildTablesAndQualifiers(steps, {
         organizationId: sanction.organizationId,
         competitionId: sanction.competitionId,
-      };
-      const rebuilt = await input.statistics.useCases.rebuildCompetitionStatistics.execute(scope);
-      // Throwing rolls the sanction back with the table it could not rebuild.
-      if (rebuilt.isErr()) throw new Panic(`Standings rebuild failed: ${rebuilt.error.code}`);
-      // The qualifiers follow the new table in the same transaction (#359, ADR-0016).
-      const reconciled = await input.scheduling.reconcileCompetitionFixture.execute(scope);
-      if (reconciled.isOk()) return ok(undefined);
-      if (reconciled.error.code === "scheduling.fixture_source_not_found") {
-        throw new Panic(`Fixture reconciliation failed: ${reconciled.error.code}`);
-      }
-      return err(reconciled.error);
+      });
     },
   };
   return {
@@ -107,6 +111,11 @@ export function createSanctions(
         sanctions,
         clock: input.clock,
       }),
+    }),
+    refreshTables: createCompetitionTableRefresh({
+      ...steps,
+      transaction: input.transaction,
+      competitionLock: input.statistics.ports.teamPerformanceLock,
     }),
     listByCompetition: new ListCompetitionSanctionsUseCase({
       authorization: input.authorization,

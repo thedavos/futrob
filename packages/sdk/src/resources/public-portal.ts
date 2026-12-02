@@ -67,7 +67,8 @@ export function createPublicPortalResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<GetPublicStandingsResponse> {
       return http.request({
-        path: path(ref, "standings"),
+        // One table per stage and group (#359); without it the API keeps the older shape.
+        path: `${path(ref, "standings")}?include=tables`,
         method: "GET",
         options,
         parse: (data) => getPublicStandingsResponseSchema.parse(data),

@@ -8242,6 +8242,13 @@ paths:
           required: true
           name: competitionKey
           in: path
+        - schema:
+            type: string
+            enum:
+              - tables
+          required: false
+          name: include
+          in: query
       responses:
         "200":
           description: Table rows with team names; empty before the first approved result
@@ -8268,7 +8275,10 @@ paths:
       summary: Read the official table of a published competition
       description: "Anonymous and shareable: no session or service credentials are
         read. Successful responses send `Cache-Control: public, max-age=0,
-        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`."
+        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With
+        `include=tables`, `tables` holds one table per league, group or Swiss
+        stage; without it the response omits `tables` and `rows` is the first
+        table, the shape older clients accept (#359)."
       security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/teams:
     get:
@@ -10573,7 +10583,6 @@ components:
           type: string
           enum:
             - points-gd-gf-v1
-            - points-gd-gf-v2
             - swiss-points-buchholz-gd-gf-v1
         tables:
           type: array
@@ -14589,7 +14598,6 @@ components:
               type: string
               enum:
                 - points-gd-gf-v1
-                - points-gd-gf-v2
                 - swiss-points-buchholz-gd-gf-v1
             tables:
               type: array

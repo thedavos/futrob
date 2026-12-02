@@ -151,6 +151,16 @@ solo alimentan el cuadro y las estadísticas de Team y jugador. Las posiciones v
 en 1 en cada tabla y una deducción solo resta en la tabla del Team sancionado. Los snapshots se
 guardan con `points-gd-gf-v2` en la columna `tables` (migración `0072`); uno `points-gd-gf-v1`
 se lee como una sola tabla sin etapa hasta `npm run standings:rebuild -w @futrob/api -- --apply`.
+`points-gd-gf-v2` es solo el formato guardado: `/api/v1` sigue publicando `formulaVersion:
+"points-gd-gf-v1"`, porque la fórmula (puntos → DG → GF) no cambió y los clientes instalados
+validan ese enum. `tables` llega como campo nuevo y `rows`/`playoffSpots` siguen siendo la primera
+tabla. El portal público valida `standings` en modo estricto, así que solo envía `tables` con
+`?include=tables`, que pide el SDK actual.
+
+El backfill corre por competición el mismo paso que una deducción: reconstruye y reconcilia el
+fixture en una transacción bajo el lock de competición. Así un cuadro generado antes de que las
+deducciones contaran se corrige si aún es editable. Si movería un clasificado que ya tiene selección
+o resultado, esa competición no cambia y el script la informa como conflicto (código de salida 2).
 
 `reconcileFixtureAdvancement` resta las deducciones activas al ordenar una tabla. Imponer o
 revocar una deducción toma el lock de competición antes de escribir la sanción, reconstruye las

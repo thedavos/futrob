@@ -9,8 +9,10 @@ import {
   getPublicRulesResponseSchema,
   getPublicTeamsResponseSchema,
   listPublicCompetitionsResponseSchema,
+  publicStandingRowSchema,
   type GetPublicCalendarResponse,
 } from "@futrob/api-contracts";
+import { z } from "zod";
 import {
   asActorId,
   asCompetitionId,
@@ -36,6 +38,23 @@ import {
 } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { PUBLIC_READ_CACHE_CONTROL } from "@/utils/http-response.ts";
+
+/** `GET …/standings` as validated by clients released before #359: strict, without `tables`. */
+const legacyPublicStandingsSchema = z.strictObject({
+  standings: z.strictObject({
+    rows: z.array(publicStandingRowSchema),
+    swiss: z
+      .strictObject({
+        roundsTotal: z.number().int().nonnegative(),
+        roundsCompleted: z.number().int().nonnegative(),
+        currentRound: z.number().int().positive().nullable(),
+        isFinal: z.boolean(),
+      })
+      .nullable(),
+    qualifyingSpots: z.number().int().positive().nullable().default(null),
+    updatedAt: z.string().datetime().nullable(),
+  }),
+});
 
 const ORGANIZER = "actor-public-organizer";
 const EXTERNAL_MATCH_ID = "ea-match-secret-9931";
@@ -404,10 +423,15 @@ describe("public portal reads", () => {
     const { anonymous, modules, organizationId, competitionId } = await setup({ publish: true });
     const empty = await anonymous(`/${competitionId}/standings`);
     expect(empty.status).toBe(200);
-    await expectMatchesOpenApi(empty, "get", `${PUBLIC_PATH}/standings`);
+    await expectMatchesOpenApi(empty.clone(), "get", `${PUBLIC_PATH}/standings`);
     expect(await empty.json()).toEqual({
-      standings: { tables: [], rows: [], swiss: null, qualifyingSpots: null, updatedAt: null },
+      standings: { rows: [], swiss: null, qualifyingSpots: null, updatedAt: null },
     });
+    const emptyTables = await anonymous(`/${competitionId}/standings?include=tables`);
+    await expectMatchesOpenApi(emptyTables.clone(), "get", `${PUBLIC_PATH}/standings`);
+    expect(
+      (await parseResponse(getPublicStandingsResponseSchema, emptyTables)).standings.tables,
+    ).toEqual([]);
 
     const plans = await modules.scheduling.fixturePlans.listActive(
       asOrganizationId(organizationId),
@@ -453,7 +477,14 @@ describe("public portal reads", () => {
 
     expect(response.status).toBe(200);
     const raw = await response.clone().text();
+    // A client released before #359 validates `standings` strictly and must keep reading it.
+    expect(legacyPublicStandingsSchema.safeParse(await response.clone().json()).success).toBe(true);
     const body = await parseResponse(getPublicStandingsResponseSchema, response);
+    const withTables = await parseResponse(
+      getPublicStandingsResponseSchema,
+      await anonymous(`/${competitionId}/standings?include=tables`),
+    );
+    expect(withTables.standings.tables.map((table) => table.rows.length)).toEqual([3]);
     expect(body.standings.updatedAt).toBe("2026-09-08T20:00:00.000Z");
     expect(body.standings.rows.map((row) => row.position)).toEqual([1, 2, 3]);
     expect(body.standings.rows.map((row) => row.points)).toEqual([6, 3, 0]);
@@ -521,7 +552,7 @@ describe("public portal reads", () => {
     const response = await anonymous(`/${competitionId}/standings`);
 
     expect(await response.json()).toEqual({
-      standings: { tables: [], rows: [], swiss: null, qualifyingSpots: null, updatedAt: null },
+      standings: { rows: [], swiss: null, qualifyingSpots: null, updatedAt: null },
     });
   });
 

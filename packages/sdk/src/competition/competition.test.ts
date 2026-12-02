@@ -234,7 +234,7 @@ function standings(
   return {
     competitionId: "comp-1",
     organizationId: "org-1",
-    formulaVersion: "points-gd-gf-v2",
+    formulaVersion: "points-gd-gf-v1",
     tables: [],
     rows: [row(1, "t2"), row(2, "t1"), row(3, "t3")],
     sourceRevisionMax: 1,

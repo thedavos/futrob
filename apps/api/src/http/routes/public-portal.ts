@@ -62,18 +62,20 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
     const result = await publicPortal.getStandings.execute({ key: keyOf(c.req.valid("param")) });
     if (!result.isOk()) return failureToHttp(result.error);
     const { tables, swiss, updatedAt } = result.value;
-    return publicJsonResponse(
-      getPublicStandingsResponseSchema.parse({
-        standings: {
-          tables,
-          // Deprecated mirrors of the first table for clients that predate `tables` (#359).
-          rows: tables[0]?.rows ?? [],
-          swiss,
-          qualifyingSpots: tables[0]?.qualifyingSpots ?? null,
-          updatedAt: updatedAt ? updatedAt.toISOString() : null,
-        },
-      }),
-    );
+    const { standings } = getPublicStandingsResponseSchema.parse({
+      standings: {
+        tables,
+        // Deprecated mirrors of the first table for clients that predate `tables` (#359).
+        rows: tables[0]?.rows ?? [],
+        swiss,
+        qualifyingSpots: tables[0]?.qualifyingSpots ?? null,
+        updatedAt: updatedAt ? updatedAt.toISOString() : null,
+      },
+    });
+    if (c.req.valid("query").include === "tables") return publicJsonResponse({ standings });
+    // Older clients validate `standings` strictly, so an unknown `tables` key would fail them.
+    const { tables: _requestedOnly, ...withoutTables } = standings;
+    return publicJsonResponse({ standings: withoutTables });
   });
 
   router.openapi(getPublicCalendarRoute, async (c) => {

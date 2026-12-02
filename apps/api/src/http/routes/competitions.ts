@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import type { CompetitionStandingSnapshotDto } from "@futrob/api-contracts";
 import {
   applyToCompetitionResponseSchema,
   getMyCompetitionApplicationResponseSchema,
@@ -19,6 +20,11 @@ import {
   updateCompetitionExploreListingResponseSchema,
 } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import {
+  COMPETITION_STANDING_FORMULA_VERSION,
+  LEGACY_COMPETITION_STANDING_FORMULA_VERSION,
+  type CompetitionStandings,
+} from "@futrob/statistics";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import { TaggedError, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
@@ -282,7 +288,7 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
           ? {
               competitionId: standings.competitionId,
               organizationId: standings.organizationId,
-              formulaVersion: standings.formulaVersion,
+              formulaVersion: wireStandingFormulaVersion(standings.formulaVersion),
               tables: standings.tables,
               // Deprecated mirrors of the first table for clients that predate `tables` (#359).
               rows: standings.tables[0]?.rows ?? [],
@@ -388,4 +394,17 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
   });
 
   app.route("/", secured);
+}
+
+/**
+ * `/api/v1` publishes the scoring formula, which #359 did not change: the `points-gd-gf-v2`
+ * storage layout (one table per stage and group) is read back as `points-gd-gf-v1`, the value
+ * installed clients accept. Swiss keeps its own formula.
+ */
+function wireStandingFormulaVersion(
+  version: CompetitionStandings["formulaVersion"],
+): CompetitionStandingSnapshotDto["formulaVersion"] {
+  return version === COMPETITION_STANDING_FORMULA_VERSION
+    ? LEGACY_COMPETITION_STANDING_FORMULA_VERSION
+    : version;
 }

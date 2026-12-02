@@ -32,7 +32,7 @@ const row = (
 const snapshot: CompetitionStandingSnapshotDto = {
   competitionId: "c1",
   organizationId: "o1",
-  formulaVersion: "points-gd-gf-v2",
+  formulaVersion: "points-gd-gf-v1",
   tables: [],
   rows: [row(1, "b"), row(2, "a"), row(3, "gone")],
   sourceRevisionMax: 1,
