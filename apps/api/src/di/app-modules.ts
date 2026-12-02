@@ -18,6 +18,7 @@ import type {
   ListTeamRosterManagementUseCase,
 } from "@/application/teams/team-roster-management.use-case.ts";
 import type { CompetitionApplicationFlow } from "@/application/competitions/competition-application.flow.ts";
+import type { CompetitionInvitationAcceptanceFlow } from "@/application/competitions/competition-invitation-acceptance.flow.ts";
 import type { EntryInvitationsComposition } from "./entry-invitations.composition.ts";
 import type { SanctionsComposition } from "./sanctions.composition.ts";
 import type { SchedulingModule } from "./scheduling.module.ts";
@@ -55,6 +56,8 @@ export interface AppModules {
   readonly authorization: AuthorizationModule;
   readonly billing: ReturnType<typeof withPlanUsage>;
   readonly competitionApplications: CompetitionApplicationFlow;
+  /** Redeems a competition invitation and joins it in one transaction that rolls back on failure. */
+  readonly competitionInvitations: CompetitionInvitationAcceptanceFlow;
   readonly competitions: CompetitionsModule;
   readonly entryInvitations: EntryInvitationsComposition;
   /** Impose and revoke with their table rebuild and activity in one transaction (ADR-0028). */

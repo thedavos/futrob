@@ -1052,6 +1052,21 @@
           "404": {
             "$ref": "#/components/responses/ApiError"
           },
+          "409": {
+            "description": "Invitation already redeemed by another actor or not a competition invitation (`organizations.invitation_invalid`), or its redemptions are used up (`organizations.invitation_exhausted`); no membership is granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
