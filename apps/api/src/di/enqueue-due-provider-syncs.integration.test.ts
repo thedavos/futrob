@@ -8,6 +8,7 @@ import {
   asOrganizationId,
   asTeamId,
   type EncounterId,
+  type OrganizationId,
   type TeamId,
 } from "@futrob/shared-kernel";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -24,7 +25,14 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
 const NOW = new Date("2026-10-10T20:00:00.000Z");
 const ORG = asOrganizationId("org-due-sync");
-const COMPETITION = asCompetitionId("competition-due-sync");
+const FREE_ORG = asOrganizationId("org-due-free");
+const PRO_ORG = asOrganizationId("org-due-pro");
+/** One draft competition per organization; the default organization keeps its original id. */
+function competitionOf(organizationId: OrganizationId) {
+  return asCompetitionId(
+    organizationId === ORG ? "competition-due-sync" : `competition-${organizationId}`,
+  );
+}
 const CREATOR = asActorId("actor-due-sync");
 
 suite("enqueue due provider syncs on Postgres", () => {
@@ -52,6 +60,7 @@ suite("enqueue due provider syncs on Postgres", () => {
     });
     await seedActors(isolated.pool, CREATOR);
     await seedOrganization(modules);
+    await assignOrganizationPlanForTest(modules, { organizationId: ORG, actorId: CREATOR });
     await seedClub(
       modules,
       asTeamId("team-due-home"),
@@ -98,7 +107,8 @@ suite("enqueue due provider syncs on Postgres", () => {
       "leagueMatch",
       "playoffMatch",
     ]);
-    expect(second).toMatchObject({ enqueued: 0, alreadyCovered: 0, jobs: [] });
+    expect(first.skippedByPlan).toBe(0);
+    expect(second).toMatchObject({ enqueued: 0, alreadyCovered: 0, skippedByPlan: 0, jobs: [] });
     expect(index.rows.map((row) => row.indexname)).toEqual(["provider_sync_jobs_dedupe_latest"]);
   });
 
@@ -113,6 +123,11 @@ suite("enqueue due provider syncs on Postgres", () => {
     });
     await seedActors(isolated.pool, CREATOR);
     await seedOrganization(modules);
+    await assignOrganizationPlanForTest(modules, {
+      organizationId: ORG,
+      actorId: CREATOR,
+      planKey: "pro",
+    });
     await seedClub(
       modules,
       asTeamId("quota-team"),
@@ -122,15 +137,16 @@ suite("enqueue due provider syncs on Postgres", () => {
       "scheduled",
     );
     await isolated.pool.query(`UPDATE billing_plans SET entitlements = jsonb_set(
-      entitlements, '{quotas,provider_sync_jobs,amount}', '0') WHERE key = 'free'`);
+      entitlements, '{quotas,provider_sync_jobs,amount}', '0') WHERE key = 'pro'`);
     expect(await modules.gameData.enqueueDueProviderSyncs.execute()).toMatchObject({
       enqueued: 0,
       alreadyCovered: 0,
       deferred: 3,
+      skippedByPlan: 0,
       jobs: [],
     });
     await isolated.pool.query(`UPDATE billing_plans SET entitlements = jsonb_set(
-      entitlements, '{quotas,provider_sync_jobs,amount}', '1') WHERE key = 'free'`);
+      entitlements, '{quotas,provider_sync_jobs,amount}', '1') WHERE key = 'pro'`);
     expect(await modules.gameData.enqueueDueProviderSyncs.execute()).toMatchObject({
       enqueued: 1,
       deferred: 2,
@@ -142,6 +158,111 @@ suite("enqueue due provider syncs on Postgres", () => {
       [ORG],
     );
     expect(stored.rows[0]).toEqual({ jobs: 1, usage: 1 });
+  });
+
+  it("skips Free organizations without consuming their quota and follows an upgrade on the next run", async () => {
+    const modules = createModules({
+      pool: isolated.pool,
+      clock: { now: () => NOW },
+      fetcher: async () => {
+        throw new Error("Enqueue must not call EA");
+      },
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+    });
+    await seedActors(isolated.pool, CREATOR);
+    const plans = [
+      { organizationId: FREE_ORG, planKey: null },
+      { organizationId: PRO_ORG, planKey: "pro" },
+      { organizationId: ORG, planKey: "league" },
+    ] as const;
+    for (const { organizationId, planKey } of plans) {
+      await seedOrganization(modules, organizationId);
+      if (planKey) {
+        await assignOrganizationPlanForTest(modules, { organizationId, actorId: CREATOR, planKey });
+      }
+      await seedClub(
+        modules,
+        asTeamId(`team-${organizationId}`),
+        `club-${organizationId}`,
+        asEncounterId(`encounter-${organizationId}`),
+        NOW,
+        "scheduled",
+        organizationId,
+      );
+    }
+    const usage = async (organizationId: OrganizationId) => {
+      const result = await isolated.pool.query<{ jobs: number; usage: number }>(
+        `SELECT
+        (SELECT COUNT(*)::int FROM provider_sync_jobs WHERE organization_id = $1) AS jobs,
+        (SELECT COUNT(*)::int FROM billing_quota_consumptions WHERE organization_id = $1) AS usage`,
+        [organizationId],
+      );
+      return result.rows[0];
+    };
+
+    expect(await modules.gameData.enqueueDueProviderSyncs.execute()).toMatchObject({
+      enqueued: 6,
+      skippedByPlan: 3,
+      deferred: 0,
+    });
+    expect(await usage(FREE_ORG)).toEqual({ jobs: 0, usage: 0 });
+    expect(await usage(PRO_ORG)).toEqual({ jobs: 3, usage: 3 });
+    expect(await usage(ORG)).toEqual({ jobs: 3, usage: 3 });
+
+    await assignOrganizationPlanForTest(modules, {
+      organizationId: FREE_ORG,
+      actorId: CREATOR,
+      planKey: "pro",
+    });
+    expect(await modules.gameData.enqueueDueProviderSyncs.execute()).toMatchObject({
+      enqueued: 3,
+      skippedByPlan: 0,
+    });
+    expect(await usage(FREE_ORG)).toEqual({ jobs: 3, usage: 3 });
+  });
+
+  it("pages past Free organizations that fill the whole scan", async () => {
+    const modules = createModules({
+      pool: isolated.pool,
+      clock: { now: () => NOW },
+      fetcher: async () => {
+        throw new Error("Enqueue must not call EA");
+      },
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+    });
+    await seedActors(isolated.pool, CREATOR);
+    await seedOrganization(modules, FREE_ORG);
+    await seedOrganization(modules, ORG);
+    await assignOrganizationPlanForTest(modules, { organizationId: ORG, actorId: CREATOR });
+    // 81 Free clubs give 243 targets, more than one 240-row scan; they sort first by kickoff.
+    for (let index = 0; index < 81; index += 1) {
+      const suffix = String(index).padStart(3, "0");
+      await seedClub(
+        modules,
+        asTeamId(`free-team-${suffix}`),
+        `free-club-${suffix}`,
+        asEncounterId(`free-encounter-${suffix}`),
+        NOW,
+        "scheduled",
+        FREE_ORG,
+      );
+    }
+    await seedClub(
+      modules,
+      asTeamId("paid-team"),
+      "paid-club",
+      asEncounterId("paid-encounter"),
+      new Date(NOW.getTime() + 60 * 60 * 1000),
+      "scheduled",
+    );
+
+    const result = await modules.gameData.enqueueDueProviderSyncs.execute();
+
+    expect(result).toMatchObject({ enqueued: 3, skippedByPlan: 240, deferred: 0 });
+    const stored = await isolated.pool.query(
+      "SELECT DISTINCT organization_id FROM provider_sync_jobs",
+    );
+    expect(stored.rows).toEqual([{ organization_id: ORG }]);
   });
 
   it("reaches all 82 open clubs across ticks, beyond both former scan limits", async () => {
@@ -220,12 +341,16 @@ suite("enqueue due provider syncs on Postgres", () => {
   });
 });
 
-async function seedOrganization(modules: AppModules): Promise<void> {
+async function seedOrganization(
+  modules: AppModules,
+  organizationId: OrganizationId = ORG,
+): Promise<void> {
+  const competitionId = competitionOf(organizationId);
   await modules.organizations.repositories.organizations.create({
-    id: ORG,
-    name: "org-due-sync",
-    normalizedName: "org-due-sync",
-    slug: parseOrganizationSlug("org-due-sync")!,
+    id: organizationId,
+    name: organizationId,
+    normalizedName: organizationId,
+    slug: parseOrganizationSlug(organizationId)!,
     timeZone: "America/Lima",
     logo: { kind: "monogram" },
     createdAt: NOW,
@@ -233,9 +358,9 @@ async function seedOrganization(modules: AppModules): Promise<void> {
   });
   await modules.competitions.repository.saveDraft({
     competition: {
-      id: COMPETITION,
-      organizationId: ORG,
-      name: "org-due-sync",
+      id: competitionId,
+      organizationId,
+      name: organizationId,
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
@@ -252,7 +377,7 @@ async function seedOrganization(modules: AppModules): Promise<void> {
       updatedAt: NOW,
     },
     rules: {
-      competitionId: COMPETITION,
+      competitionId,
       version: 1,
       regularStage: null,
       knockoutStage: null,
@@ -271,11 +396,13 @@ async function seedClub(
   encounterId: EncounterId,
   scheduledStartAt: Date,
   status: "scheduled" | "selected",
+  organizationId: OrganizationId = ORG,
 ): Promise<void> {
+  const competitionId = competitionOf(organizationId);
   const rivalId = asTeamId(`${teamId}-rival`);
   await modules.teams.repositories.teams.save({
     id: teamId,
-    organizationId: ORG,
+    organizationId,
     name: teamId,
     createdAt: NOW,
     createdByActorId: CREATOR,
@@ -283,7 +410,7 @@ async function seedClub(
   });
   await modules.teams.repositories.teams.save({
     id: rivalId,
-    organizationId: ORG,
+    organizationId,
     name: rivalId,
     createdAt: NOW,
     createdByActorId: CREATOR,
@@ -299,8 +426,8 @@ async function seedClub(
   });
   await modules.scheduling.encounters.upsert({
     encounterId,
-    organizationId: ORG,
-    competitionId: COMPETITION,
+    organizationId,
+    competitionId,
     stageId: asFixtureStageId(`stage-${encounterId}`),
     homeTeamId: teamId,
     awayTeamId: rivalId,
@@ -311,8 +438,8 @@ async function seedClub(
     {
       id: asOfficialMatchSlotId(`slot-${encounterId}`),
       encounterId,
-      organizationId: ORG,
-      competitionId: COMPETITION,
+      organizationId,
+      competitionId,
       slot: 1,
       status,
       scheduledStartAt,

@@ -24,13 +24,14 @@ planes, las suscripciones, la resolución de entitlements, el ledger de cupos y 
 de cambios de plan. Ningún BC importa `@futrob/billing`: cada consumidor declara un port con
 su propio vocabulario y `apps/api/src/di/` lo conecta con billing.
 
-| Consumidor    | Port propio                    | Qué limita                                         |
-| ------------- | ------------------------------ | -------------------------------------------------- |
-| competitions  | `CompetitionPlanLimitsPort`    | Competiciones activas, equipos aprobados, formatos |
-| organizations | `StaffSeatLimitPort`           | Staff (`organizer` + `staff`)                      |
-| game-data     | `ProviderSyncQuotaPort`        | Cupo mensual de jobs de sync                       |
-| statistics    | `PerformanceRankingAccessPort` | Lectura del ranking de rendimiento 0–100           |
-| analytics     | `PremiumAnalyticsAccessPort`   | Gate preparado; el BC aún no tiene features        |
+| Consumidor    | Port propio                       | Qué limita                                               |
+| ------------- | --------------------------------- | -------------------------------------------------------- |
+| competitions  | `CompetitionPlanLimitsPort`       | Competiciones activas, equipos aprobados, formatos       |
+| organizations | `StaffSeatLimitPort`              | Staff (`organizer` + `staff`)                            |
+| game-data     | `ProviderSyncQuotaPort`           | Cupo mensual de jobs de sync                             |
+| game-data     | `AutomaticProviderSyncAccessPort` | Cron de sync automático solo con `automaticProviderSync` |
+| statistics    | `PerformanceRankingAccessPort`    | Lectura del ranking de rendimiento 0–100                 |
+| analytics     | `PremiumAnalyticsAccessPort`      | Gate preparado; el BC aún no tiene features              |
 
 Estos ports no van a shared-kernel porque expresan reglas de cada contexto.
 
@@ -69,6 +70,15 @@ de disponibilidad y la inserción se serializan por organización y periodo con 
 Los límites de conteo (competiciones, equipos, staff) se comprueban en el consumidor con
 su propio repositorio; dos altas concurrentes pueden exceder el límite en uno. Se acepta en
 la Fase 0.
+
+### Sync automático
+
+El cron (`EnqueueDueProviderSyncsUseCase`) solo encola para organizaciones cuyo plan
+efectivo incluye `automaticProviderSync` (Pro y Liga). Consulta el plan una vez por
+organización y ejecución, salta los targets excluidos antes de reservar cupo y los
+cuenta en `skippedByPlan`; si llenan la página, la siguiente lectura los excluye. Un
+upgrade o downgrade aplica en la ejecución siguiente. El sync manual no consulta esta
+feature: solo el cupo mensual, hasta el `402 game_data.sync_quota_exhausted`.
 
 ### Política de downgrade y cupo agotado
 
@@ -140,8 +150,8 @@ ninguna organización. Si su coste lo requiere, se limitará con el entitlement 
   carga manual de resultados. Con el cupo agotado, un Encounter con candidatos ya
   sincronizados se oficializa igual, pero uno sin datos de proveedor no tiene camino
   manual. No se inventa un atajo; se resuelve en results/game-data.
-- **Sync automático y prioritario:** son features del catálogo, pero no existe un
-  programador automático ni prioridad en la cola. Hoy todo sync es manual.
+- **Sync prioritario:** feature del catálogo (Liga) sin prioridad en la cola. Cambia el
+  orden de atención entre organizaciones elegibles; queda para un cambio posterior.
 - **Notificaciones por email, anuncios y branding del portal:** entitlements modelados, sin consumidor.
 - **Periodo de gracia en `past_due`** y zona horaria de la organización para el periodo de cupo.
 - **Límites de conteo estrictos bajo concurrencia** si el exceso en uno deja de ser aceptable.

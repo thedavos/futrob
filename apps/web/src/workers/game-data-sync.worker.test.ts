@@ -69,6 +69,7 @@ describe("handleGameDataSyncJob", () => {
           enqueued: 1,
           alreadyCovered: 2,
           deferred: 0,
+          skippedByPlan: 3,
           jobs: [{ id: "job-new", requestId: "request-new" }],
         });
       },

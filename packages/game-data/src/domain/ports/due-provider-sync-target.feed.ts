@@ -11,11 +11,15 @@ export interface DueProviderSyncTarget {
   readonly maxResultCount: number;
 }
 
-/** Select uncovered targets before limiting, oldest completed synchronization first. */
+/**
+ * Select uncovered targets before limiting, oldest completed synchronization first.
+ * Excluded organizations are left out before the limit, so they never fill a page.
+ */
 export interface DueProviderSyncTargetFeed {
   list(input: {
     readonly now: Date;
     readonly limit: number;
     readonly cooldownMs: number;
+    readonly excludeOrganizationIds: readonly string[];
   }): Promise<readonly DueProviderSyncTarget[]>;
 }

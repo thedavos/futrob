@@ -118,10 +118,11 @@ export const enqueueDueProviderSyncsRoute = defineRoute({
   tags: ["game-data"],
   summary: "Enqueue provider syncs for official slots inside the candidate window",
   description:
-    "Service-only Cron target authenticated with the internal bearer secret. Selects connected EA clubs on scheduled or awaiting-selection slots whose start is inside the candidate window, and persists one recent-matches job per club and match type. An active job or a finished job inside the cooldown is not duplicated. The response lists only jobs created by this call so the caller can publish them. Retry converges.",
+    "Service-only Cron target authenticated with the internal bearer secret. Selects connected EA clubs on scheduled or awaiting-selection slots whose start is inside the candidate window, and persists one recent-matches job per club and match type. An active job or a finished job inside the cooldown is not duplicated. Organizations whose effective plan does not grant automatic provider sync are skipped before any quota is reserved and counted in `skippedByPlan` (one per club and match type); manual syncs stay subject only to the monthly quota. The response lists only jobs created by this call so the caller can publish them. Retry converges.",
   success: {
     status: 200,
-    description: "Jobs created in this tick, plus counts of covered and deferred targets",
+    description:
+      "Jobs created in this tick, plus counts of covered, deferred and plan-skipped targets",
     schema: EnqueueDueProviderSyncsResponse,
   },
   errors: [401],
