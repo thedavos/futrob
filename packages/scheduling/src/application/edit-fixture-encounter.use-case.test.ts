@@ -7,6 +7,7 @@ import {
   type AuthorizationPort,
   type DomainEvent,
   type EncounterId,
+  type TeamId,
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import type { EncounterScheduleSnapshot } from "../domain/entities/encounter-schedule-snapshot.ts";
@@ -16,6 +17,10 @@ import type { FixtureAuditEntry } from "../domain/ports/fixture-editing.ports.ts
 import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
 import type { OfficialMatchRepository } from "../domain/ports/official-match.repository.ts";
 import { generateFixturePlan } from "../domain/policies/generate-fixture-plan.ts";
+import {
+  applyFixtureAdvancement,
+  reconcileFixtureAdvancement,
+} from "../domain/policies/reconcile-fixture-advancement.ts";
 import { EditFixtureEncounterUseCase } from "./edit-fixture-encounter.use-case.ts";
 
 const organizationId = asOrganizationId("org-1");
@@ -78,6 +83,7 @@ function createUseCase(input: {
   readonly events?: DomainEvent[];
   readonly canEdit?: boolean;
   readonly matches?: Matches;
+  readonly participants?: readonly TeamId[];
 }) {
   let stored = input.plan ?? original;
   const audits = input.audits ?? [];
@@ -146,7 +152,7 @@ function createUseCase(input: {
           resolutionModes: { regular: "independent_matches", knockout: "aggregate_score" },
           standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
           pointDeductions: [],
-          approvedParticipants: seed,
+          approvedParticipants: input.participants ?? seed,
         }),
       },
       transaction: { runInTransaction: async (operation) => operation() },
@@ -354,6 +360,54 @@ describe("EditFixtureEncounterUseCase", () => {
     expect(result.error.code).toBe("scheduling.invalid_fixture_configuration");
   });
 
+  it("keeps the Teams a bracket placed: a semifinal reached through byes cannot swap them", async () => {
+    const { bracket, participants, semi } = fiveTeamBracket();
+    const harness = createUseCase({ plan: bracket, participants });
+
+    const result = await harness.useCase.execute({
+      actorId: asActorId("staff-1"),
+      organizationId,
+      competitionId,
+      fixturePlanId: bracket.id,
+      encounterId: semi.id,
+      homeTeamId: asTeamId("t4"),
+      awayTeamId: asTeamId("t3"),
+      reason: "Manual pairing",
+      requestId: "request-bracket-swap",
+    });
+
+    expect(result.isErr()).toBe(true);
+    if (result.isOk()) return;
+    expect(result.error.code).toBe("scheduling.invalid_fixture_configuration");
+    expect(harness.stored).toBe(bracket);
+    expect(harness.audits).toHaveLength(0);
+  });
+
+  it("reschedules a bracket-placed semifinal and keeps where its Teams came from", async () => {
+    const { bracket, participants, semi } = fiveTeamBracket();
+    const harness = createUseCase({ plan: bracket, participants });
+    const scheduledStartAt = new Date("2026-09-09T03:00:00.000Z");
+
+    const result = await harness.useCase.execute({
+      actorId: asActorId("staff-1"),
+      organizationId,
+      competitionId,
+      fixturePlanId: bracket.id,
+      encounterId: semi.id,
+      scheduledStartAt,
+      homeTeamId: asTeamId("t2"),
+      awayTeamId: asTeamId("t3"),
+      reason: "Broadcast window",
+      requestId: "request-bracket-reschedule",
+    });
+
+    expect(result.isOk()).toBe(true);
+    const stored = harness.stored.stages[0]!.rounds[1]!.encounters[1]!;
+    expect(stored).toEqual({ ...semi, scheduledStartAt });
+    expect(stored.home).toMatchObject({ advancedFrom: { kind: "winner" } });
+    expect(stored.away).toMatchObject({ advancedFrom: { kind: "winner" } });
+  });
+
   it("rejects an encounter with official results", async () => {
     const encounter = original.stages[0]?.rounds[0]?.encounters[0];
     expect(encounter).toBeDefined();
@@ -436,3 +490,37 @@ describe("EditFixtureEncounterUseCase", () => {
     expect(result.error.code).toBe("scheduling.invalid_fixture_configuration");
   });
 });
+
+/** A five-Team knockout as generation stores it: seeds 2 and 3 meet in a semifinal via byes. */
+function fiveTeamBracket() {
+  const participants = ["t1", "t2", "t3", "t4", "t5"].map(asTeamId);
+  const generated = generateFixturePlan({
+    organizationId,
+    competitionId,
+    generationVersion: 1,
+    rulesVersion: 1,
+    format: "knockout",
+    timeZone: "America/Lima",
+    startsAt: new Date("2026-09-01T01:00:00.000Z"),
+    roundIntervalDays: 7,
+    officialMatchCounts: { regular: 1, knockout: 2 },
+    resolutionModes: { regular: "independent_matches", knockout: "aggregate_score" },
+    seed: participants,
+    homeAndAway: false,
+  });
+  const bracket = applyFixtureAdvancement(
+    generated,
+    reconcileFixtureAdvancement({
+      plan: generated,
+      scores: new Map(),
+      standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
+      advancedResolutionMode: "aggregate_score",
+    }),
+  );
+  const semi = bracket.stages[0]!.rounds[1]!.encounters[1]!;
+  expect(semi).toMatchObject({
+    home: { kind: "team", teamId: "t2" },
+    away: { kind: "team", teamId: "t3" },
+  });
+  return { bracket, participants, semi };
+}

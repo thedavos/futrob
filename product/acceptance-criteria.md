@@ -286,6 +286,7 @@ El recorrido operativo autenticado debe poder completarse tanto desde `apps/web`
 - **cuando** se genera el calendario,
 - **entonces** los byes van a los mejores seeds (con 6 equipos, el 1.º y el 2.º; en playoffs de 3, el 1.º pasa directo a la final), los cruces siguen la llave estándar (con 8: 1-8, 4-5, 2-7 y 3-6; semifinales 1-4 y 2-3) y cada ronda enfrenta a ganadores de cruces vecinos,
 - **y** quien recibe un bye ya figura como equipo en su encuentro de la ronda siguiente sin esperar ningún resultado; en playoffs avanza cuando se resuelve su puesto, y el encuentro se programa cuando ambos equipos están definidos,
+- **y** un equipo que la llave colocó en una ronda no se puede sustituir al editar el enfrentamiento (`scheduling.invalid_fixture_configuration`); sí se puede cambiar su horario, y el equipo conserva su origen,
 - **y** repetir la generación con la misma versión devuelve el mismo calendario sin duplicar encuentros programados.
 
 ## 6. Reprogramación

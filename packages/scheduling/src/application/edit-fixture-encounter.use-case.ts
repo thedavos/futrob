@@ -12,7 +12,11 @@ import {
   type TeamId,
   type TransactionPort,
 } from "@futrob/shared-kernel";
-import type { FixtureEncounter, FixturePlan } from "../domain/entities/fixture-plan.ts";
+import type {
+  FixtureEncounter,
+  FixtureParticipantSlot,
+  FixturePlan,
+} from "../domain/entities/fixture-plan.ts";
 import {
   FixtureAuthorizationForbidden,
   FixtureEncounterNotEditable,
@@ -201,8 +205,8 @@ export class EditFixtureEncounterUseCase {
         if (input.homeTeamId && input.awayTeamId) {
           after = {
             ...after,
-            home: { kind: "team", teamId: input.homeTeamId },
-            away: { kind: "team", teamId: input.awayTeamId },
+            home: pairedSlot(before.home, input.homeTeamId),
+            away: pairedSlot(before.away, input.awayTeamId),
           };
         }
         if (encountersEqual(before, after)) return ok(plan);
@@ -282,6 +286,12 @@ async function validatePairingChange(
   if (before.home.kind !== "team" || before.away.kind !== "team") {
     return invalid("Only team-vs-team encounters can change pairing");
   }
+  if (
+    (before.home.advancedFrom && before.home.teamId !== homeTeamId) ||
+    (before.away.advancedFrom && before.away.teamId !== awayTeamId)
+  ) {
+    return invalid("A Team placed by the bracket cannot be replaced; only the schedule can change");
+  }
 
   const source = await sourcePort.load(input);
   const approved = new Set(source?.approvedParticipants ?? []);
@@ -300,6 +310,11 @@ async function validatePairingChange(
     }
   }
   return null;
+}
+
+/** Keeps the current slot, and where its Team came from, when the edit names the same Team. */
+function pairedSlot(slot: FixtureParticipantSlot, teamId: TeamId): FixtureParticipantSlot {
+  return slot.kind === "team" && slot.teamId === teamId ? slot : { kind: "team", teamId };
 }
 
 function invalid(message: string): InvalidFixtureConfiguration {
