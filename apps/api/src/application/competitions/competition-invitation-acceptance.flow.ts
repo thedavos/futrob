@@ -38,8 +38,8 @@ export type AcceptCompetitionInvitationError =
  * One transaction that rolls back on any failure, so no membership outlives a lost claim:
  *   1. inspect (read-only): the token targets a competition the actor may still join;
  *   2. the competition exists, so a missing one answers 404 without consuming anything;
- *   3. claim: the conditional `UPDATE` (single) or locked cupo (multi) holds the invitation
- *      row until commit, so a concurrent claimer waits and then sees it consumed;
+ *   3. claim: the invitation row is locked before the clock is read and held until commit,
+ *      so a concurrent claimer waits, then sees it consumed or expired by a fresh "now";
  *      the organization membership is written with it;
  *   4. join the competition with the role the claim returned.
  * A retry by the actor that already redeemed the invitation converges on the same memberships.

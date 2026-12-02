@@ -147,7 +147,7 @@ suite("competition invitation acceptance on Postgres", () => {
       const requests = actors.map((actorId) => accept(actorId));
       let responses: Response[];
       try {
-        await waitForLockWaiters(pool, applicationName, 2);
+        await waitForLockWaiters(pool, applicationName, 2, requests);
         await blocker.query("COMMIT");
         responses = await Promise.all(requests);
       } finally {
@@ -222,6 +222,49 @@ suite("competition invitation acceptance on Postgres", () => {
       redemptions: 0,
     });
   });
+
+  it.each([
+    { policy: "single", invitation: { expiresInMs: 60_000 } },
+    {
+      policy: "multi",
+      invitation: { expiresInMs: 60_000, redeemPolicy: "multi", maxRedemptions: 3 },
+    },
+  ])(
+    "rejects a $policy invitation that expires while its claim waits for the row",
+    async ({ invitation: options }) => {
+      const { clock, organizationId, invitation, accept } = await setup({ invitation: options });
+      const actorId = `expires-waiting-${randomUUID()}`;
+      await seedActors(pool, actorId);
+      const before = await invitationRow(invitation.invitationId);
+
+      const blocker = await pool.connect();
+      await blocker.query("BEGIN");
+      await blocker.query(`SELECT id FROM organization_invitations WHERE id = $1 FOR UPDATE`, [
+        invitation.invitationId,
+      ]);
+      const request = accept(actorId);
+      let response: Response;
+      try {
+        await waitForLockWaiters(pool, applicationName, 1, [request]);
+        clock.current = new Date(Date.parse(invitation.expiresAt) + 1);
+        await blocker.query("COMMIT");
+        response = await request;
+      } finally {
+        await blocker.query("ROLLBACK").catch(() => undefined);
+        blocker.release();
+        await Promise.allSettled([request]);
+      }
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "organizations.invitation_expired" });
+      expect(await invitationRow(invitation.invitationId)).toEqual(before);
+      expect(await membershipsOf(actorId, organizationId)).toEqual({
+        organization: 0,
+        competition: 0,
+        redemptions: 0,
+      });
+    },
+  );
 
   it.each([
     { policy: "single", invitation: {} },
@@ -311,8 +354,23 @@ suite("competition invitation acceptance on Postgres", () => {
   });
 });
 
-/** Resolves once `count` of this suite's sessions wait on a lock over the invitation row. */
-async function waitForLockWaiters(pool: Pool, applicationName: string, count: number) {
+/**
+ * Resolves once `count` of this suite's sessions wait on a lock over the invitation row.
+ * Fails as soon as a watched request settles first, so the caller's `finally` releases the row.
+ */
+async function waitForLockWaiters(
+  pool: Pool,
+  applicationName: string,
+  count: number,
+  requests: readonly unknown[],
+) {
+  let settled = false;
+  for (const request of requests) {
+    Promise.resolve(request).then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+  }
   for (;;) {
     const result = await pool.query(
       `SELECT COUNT(*)::integer AS count
@@ -324,5 +382,6 @@ async function waitForLockWaiters(pool: Pool, applicationName: string, count: nu
       [applicationName],
     );
     if (result.rows[0]?.count === count) return;
+    if (settled) throw new Error("A request settled before reaching the invitation lock");
   }
 }

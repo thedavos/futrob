@@ -65,7 +65,8 @@ export class AcceptInvitationUseCase {
     input: AcceptInvitationInput,
   ): Promise<Result<AcceptedInvitation, AcceptInvitationError>> {
     const tokenHash = this.deps.tokens.hashToken(input.token.trim());
-    const invitation = await this.deps.invitations.findByTokenHash(tokenHash);
+    // Lock before reading the clock: any wait for a concurrent claimer happens first.
+    const invitation = await this.deps.invitations.lockByTokenHash(tokenHash);
 
     if (!invitation) {
       return err(
