@@ -321,16 +321,17 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
     await sanctions.create(sanction("revoked", { competitionId: OTHER_CMP }));
     await sanctions.revoke(ORG, OTHER_CMP, "revoked", revocation);
 
+    // Ordered by organization, then competition id: "cmp-other" before "cmp-sanctions".
     expect(await listStandingsBackfillCompetitions(isolated.pool)).toEqual([
-      {
-        organizationId: ORG,
-        competitionId: CMP,
-        reasons: ["active points deduction"],
-      },
       {
         organizationId: ORG,
         competitionId: OTHER_CMP,
         reasons: ["points-gd-gf-v1 table"],
+      },
+      {
+        organizationId: ORG,
+        competitionId: CMP,
+        reasons: ["active points deduction"],
       },
     ]);
   });
