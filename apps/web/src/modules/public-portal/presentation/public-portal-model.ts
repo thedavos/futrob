@@ -352,6 +352,7 @@ export {
   publicRankingSummary,
   publicStandingsCut,
   publicStandingsSummary,
+  publicStandingsTables,
   rankingUsesPerMatchRate,
   type PublicRankingSummary,
   type PublicStandingsGoalsLeader,

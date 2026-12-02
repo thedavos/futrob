@@ -58,12 +58,24 @@ export interface PublicSwissProgress {
   readonly isFinal: boolean;
 }
 
-export interface PublicStandings {
+export type PublicStandingStageKind = "league" | "groups" | "swiss";
+
+/** One table: a league or Swiss stage, or one group. No stage or group id is published. */
+export interface PublicStandingTable {
+  /** Null on a table stored before standings were split by stage (#359). */
+  readonly stageKind: PublicStandingStageKind | null;
+  /** "A", "B"… for a group; null for any other table. */
+  readonly groupLabel: string | null;
+  /** Places that reach the next stage; null when this table has no qualifying cut. */
+  readonly qualifyingSpots: number | null;
   readonly rows: readonly PublicStandingRow[];
+}
+
+export interface PublicStandings {
+  /** In stage order, then group order. Knockout and playoffs results are in no table. */
+  readonly tables: readonly PublicStandingTable[];
   /** Null unless the competition plays a Swiss fixture and has a table. */
   readonly swiss: PublicSwissProgress | null;
-  /** League places that reach the playoffs; null when this table has no qualifying cut. */
-  readonly qualifyingSpots: number | null;
   /** Null until the first approved result is projected. */
   readonly updatedAt: Date | null;
 }

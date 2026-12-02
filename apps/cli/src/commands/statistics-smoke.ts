@@ -101,11 +101,14 @@ async function smoke(): Promise<number> {
       upsert: () => Promise.resolve(),
       findByPlayerProfile: (playerProfileId: string) =>
         Promise.resolve(playerProfileId === "profile_1" ? fakePersonalStats : null),
+      deleteByPlayerProfile: () => Promise.resolve(),
     },
     competitionStats: {
       upsert: (_stats: PlayerCompetitionStats) => Promise.resolve(),
       findByPlayerAndCompetition: () => Promise.resolve(null),
       listByPlayer: () => Promise.resolve([]),
+      deleteByPlayerAndCompetition: () => Promise.resolve(),
+      deleteByCompetition: () => Promise.resolve(),
     },
     contributions: {
       saveMany: (_contributions: readonly PlayerMatchContribution[]) => Promise.resolve(),

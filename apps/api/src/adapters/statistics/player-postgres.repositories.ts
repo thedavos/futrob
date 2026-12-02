@@ -295,6 +295,23 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
     );
     return result.rows.map(rehydrateCompetitionStats);
   }
+
+  async deleteByPlayerAndCompetition(
+    playerProfileId: string,
+    competitionId: CompetitionId,
+  ): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `DELETE FROM player_competition_stats WHERE player_profile_id = $1 AND competition_id = $2`,
+      [playerProfileId, competitionId],
+    );
+  }
+
+  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `DELETE FROM player_competition_stats WHERE competition_id = $1`,
+      [competitionId],
+    );
+  }
 }
 
 export class PostgresPlayerPersonalStatsRepository implements PlayerPersonalStatsRepository {
@@ -338,6 +355,13 @@ export class PostgresPlayerPersonalStatsRepository implements PlayerPersonalStat
     );
     const row = result.rows[0];
     return row ? rehydratePersonalStats(row) : null;
+  }
+
+  async deleteByPlayerProfile(playerProfileId: string): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `DELETE FROM player_personal_stats WHERE player_profile_id = $1`,
+      [playerProfileId],
+    );
   }
 }
 

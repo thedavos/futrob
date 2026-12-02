@@ -20,7 +20,8 @@ export function registerStatisticsRebuildRoutes(app: Hono, deps: AppDeps): void 
     if (denied) return denied;
     const params = c.req.valid("param");
     try {
-      const result = await deps.modules.statistics.useCases.rebuildCompetitionStatistics.execute({
+      // Tables and bracket together, the same step a points deduction runs (#359).
+      const result = await deps.modules.sanctions.refreshTables.execute({
         organizationId: asOrganizationId(params.organizationId),
         competitionId: asCompetitionId(params.competitionId),
       });

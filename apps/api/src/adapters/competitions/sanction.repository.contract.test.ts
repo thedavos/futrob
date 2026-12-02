@@ -1,6 +1,15 @@
 import type { CompetitionSanction, CompetitionSanctionRepository } from "@futrob/competitions";
-import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import { AdvancementNotReversible } from "@futrob/scheduling";
+import {
+  asActorId,
+  asCompetitionId,
+  asEncounterId,
+  asOrganizationId,
+  asTeamId,
+  err,
+} from "@futrob/shared-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { listStandingsBackfillCompetitions } from "@/adapters/statistics/standings-backfill.query.ts";
 import { createModules } from "@/di/create-modules.ts";
 import {
   seedPerformanceModule,
@@ -275,6 +284,58 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
     },
   );
 
+  it("rolls back the deduction, its table and its activity when a qualifier already plays on (#359)", async () => {
+    const { modules, impose, state } = await composition();
+    const before = await state();
+    const refusal = vi
+      .spyOn(modules.scheduling.reconcileCompetitionFixture, "execute")
+      .mockResolvedValueOnce(
+        err(
+          new AdvancementNotReversible({
+            code: "scheduling.advancement_not_reversible",
+            message: "The qualifier already plays on",
+            encounterId: asEncounterId("semifinal-1"),
+          }),
+        ),
+      );
+    try {
+      const result = await impose();
+      expect(result.isErr() && result.error.code).toBe("scheduling.advancement_not_reversible");
+    } finally {
+      refusal.mockRestore();
+    }
+    expect(await state()).toEqual(before);
+  });
+
+  it("selects legacy tables and competitions with an active deduction for the backfill (#359)", async () => {
+    const schema = `"${isolated.schema}"`;
+    await isolated.pool.query(
+      `INSERT INTO ${schema}.competition_standing_snapshots
+         (competition_id, organization_id, formula_version, rows, source_revision_max, updated_at)
+       VALUES ($1, $2, 'points-gd-gf-v1', '[]'::jsonb, 1, NOW())`,
+      [OTHER_CMP, ORG],
+    );
+    const sanctions = new PostgresCompetitionSanctionRepository(isolated.pool);
+    await sanctions.create(sanction("active"));
+    // A revoked deduction no longer moves qualifiers.
+    await sanctions.create(sanction("revoked", { competitionId: OTHER_CMP }));
+    await sanctions.revoke(ORG, OTHER_CMP, "revoked", revocation);
+
+    // Ordered by organization, then competition id: "cmp-other" before "cmp-sanctions".
+    expect(await listStandingsBackfillCompetitions(isolated.pool)).toEqual([
+      {
+        organizationId: ORG,
+        competitionId: OTHER_CMP,
+        reasons: ["points-gd-gf-v1 table"],
+      },
+      {
+        organizationId: ORG,
+        competitionId: CMP,
+        reasons: ["active points deduction"],
+      },
+    ]);
+  });
+
   it("keeps approved results and standings unchanged when imposing and revoking a suspension", async () => {
     const { modules, scope, state } = await composition();
     const before = await state();
@@ -307,9 +368,13 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
     const imposed = await impose();
     if (imposed.isErr()) throw imposed.error;
     const deducted = await state();
-    const previous = before.standings?.rows.find((row) => row.teamId === performanceHome);
+    const previous = before.standings?.tables[0]?.rows.find(
+      (row) => row.teamId === performanceHome,
+    );
     expect(previous).toBeDefined();
-    expect(deducted.standings?.rows.find((row) => row.teamId === performanceHome)).toMatchObject({
+    expect(
+      deducted.standings?.tables[0]?.rows.find((row) => row.teamId === performanceHome),
+    ).toMatchObject({
       points: (previous?.points ?? 0) - 3,
       pointsDeducted: 3,
       played: previous?.played,
@@ -317,7 +382,9 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
     for (const attempt of [1, 2]) {
       const rebuilt = await modules.statistics.useCases.rebuildCompetitionStatistics.execute(scope);
       expect(rebuilt.isOk(), `rebuild ${attempt}`).toBe(true);
-      expect((await state()).standings?.rows).toEqual(deducted.standings?.rows);
+      expect((await state()).standings?.tables[0]?.rows).toEqual(
+        deducted.standings?.tables[0]?.rows,
+      );
     }
     const revoked = await modules.sanctions.commands.revoke.execute({
       ...scope,
@@ -327,7 +394,7 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
     });
     expect(revoked.isOk()).toBe(true);
     const restored = await state();
-    expect(restored.standings?.rows).toEqual(before.standings?.rows);
+    expect(restored.standings?.tables[0]?.rows).toEqual(before.standings?.tables[0]?.rows);
     expect(restored.sanctions).toMatchObject([
       {
         id: imposed.value.id,

@@ -39,11 +39,16 @@ import {
   type FixturePlan,
   type FixturePlanRepository,
 } from "@futrob/scheduling";
-import { asCompetitionId, type EncounterId, type TeamId } from "@futrob/shared-kernel";
 import {
-  applySwissStandings,
-  type CompetitionPlayoffSpotsReaderPort,
+  asCompetitionId,
+  type ClockPort,
+  type EncounterId,
+  type TeamId,
+} from "@futrob/shared-kernel";
+import {
+  composeCompetitionStandings,
   type CompetitionStandingSnapshotRepository,
+  type CompetitionStandingStructureReaderPort,
   type CompetitionSwissStandingReaderPort,
   type RankingSnapshotRepository,
 } from "@futrob/statistics";
@@ -148,38 +153,53 @@ export class DiscoveryPublishedCompetitionDirectory implements PublishedCompetit
 
 export class StatisticsPublicStandingsReader implements PublicStandingsReaderPort {
   constructor(
-    private readonly standings: CompetitionStandingSnapshotRepository,
-    private readonly swissStandings: CompetitionSwissStandingReaderPort,
-    private readonly playoffSpots: CompetitionPlayoffSpotsReaderPort,
+    private readonly deps: {
+      readonly standings: CompetitionStandingSnapshotRepository;
+      readonly structure: CompetitionStandingStructureReaderPort;
+      readonly swissStandings: CompetitionSwissStandingReaderPort;
+      readonly clock: ClockPort;
+    },
   ) {}
 
+  /** The same tables the organization reads, through the shared statistics read (#359). */
   async read(scope: PublicCompetitionScope): Promise<PublicStandingsSource | null> {
-    const snapshot = await this.standings.findByCompetition(scope.competitionId);
-    // The snapshot is keyed by competition alone; a mismatched tenant is treated as absent.
-    if (!snapshot || snapshot.organizationId !== scope.organizationId) return null;
-    const [context, qualifyingSpots] = await Promise.all([
-      this.swissStandings.find(scope.organizationId, scope.competitionId),
-      this.playoffSpots.find(scope.organizationId, scope.competitionId),
+    const [snapshot, structure, swiss] = await Promise.all([
+      this.deps.standings.findByCompetition(scope.competitionId),
+      this.deps.structure.find(scope.organizationId, scope.competitionId),
+      this.deps.swissStandings.find(scope.organizationId, scope.competitionId),
     ]);
-    const applied = context ? applySwissStandings(snapshot, context) : null;
+    const standings = composeCompetitionStandings({
+      competitionId: scope.competitionId,
+      organizationId: scope.organizationId,
+      // The snapshot is keyed by competition alone; a mismatched tenant is treated as absent.
+      snapshot: snapshot?.organizationId === scope.organizationId ? snapshot : null,
+      structure,
+      swiss,
+      now: this.deps.clock.now(),
+    });
+    if (!standings) return null;
     return {
-      swiss: applied?.swiss ?? null,
-      qualifyingSpots,
-      rows: (applied ?? snapshot).rows.map((row) => ({
-        position: row.position,
-        teamId: row.teamId,
-        played: row.played,
-        wins: row.wins,
-        draws: row.draws,
-        losses: row.losses,
-        goalsFor: row.goalsFor,
-        goalsAgainst: row.goalsAgainst,
-        goalDifference: row.goalDifference,
-        points: row.points,
-        form: row.form,
-        swiss: row.swiss,
+      tables: standings.tables.map((table) => ({
+        stageKind: table.stageKind,
+        groupLabel: table.groupLabel,
+        qualifyingSpots: table.qualifyingSpots,
+        rows: table.rows.map((row) => ({
+          position: row.position,
+          teamId: row.teamId,
+          played: row.played,
+          wins: row.wins,
+          draws: row.draws,
+          losses: row.losses,
+          goalsFor: row.goalsFor,
+          goalsAgainst: row.goalsAgainst,
+          goalDifference: row.goalDifference,
+          points: row.points,
+          form: row.form,
+          swiss: row.swiss,
+        })),
       })),
-      updatedAt: snapshot.updatedAt,
+      swiss: standings.swiss,
+      updatedAt: standings.updatedAt,
     };
   }
 }

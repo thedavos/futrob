@@ -199,6 +199,60 @@ describe("competition read views", () => {
     expect(api.requests.some((request) => request.path.endsWith("/standings"))).toBe(false);
   });
 
+  it("shows each group as its own table with its own cut (#359)", async () => {
+    const row = (position: number, teamId: string, points: number) => ({
+      position,
+      teamId,
+      played: 1,
+      wins: points === 3 ? 1 : 0,
+      draws: 0,
+      losses: points === 3 ? 0 : 1,
+      goalsFor: 1,
+      goalsAgainst: 0,
+      goalDifference: points === 3 ? 1 : -1,
+      points,
+      form: [],
+    });
+    const group = (groupId: string, label: string, rows: ReturnType<typeof row>[]) => ({
+      stageId: "groups",
+      stageKind: "groups" as const,
+      stageOrder: 1,
+      groupId,
+      groupLabel: label,
+      qualifyingSpots: 1,
+      rows,
+    });
+    const tables = [
+      group("g1", "A", [row(1, "t1", 3), row(2, "t2", 0)]),
+      group("g2", "B", [row(1, "t3", 3), row(2, "t4", 0)]),
+    ];
+    competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.statisticsRead], {
+      [`${COMPETITION}/standings`]: json({
+        standings: {
+          competitionId: "competition-liga",
+          organizationId: "org-1",
+          formulaVersion: "points-gd-gf-v1",
+          tables,
+          rows: tables[0]!.rows,
+          sourceRevisionMax: 1,
+          updatedAt: at,
+          playoffSpots: 1,
+          swiss: null,
+        },
+      }),
+      [`${COMPETITION}/team-management`]: json({
+        items: [team("t1", "Rayo"), team("t2", "Norte"), team("t3", "Sur"), team("t4", "Este")],
+        nextCursor: null,
+      }),
+    });
+    renderApp(`${ROOT}/standings`);
+
+    expect(await screen.findByText("Grupo A")).toBeTruthy();
+    expect(screen.getByText("Grupo B")).toBeTruthy();
+    expect(screen.getAllByText("El primero clasifica")).toHaveLength(2);
+    expect(await screen.findByText("Sur")).toBeTruthy();
+  });
+
   it("opens a team's roster from the teams list", async () => {
     const user = userEvent.setup();
     competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.teamsRead], {

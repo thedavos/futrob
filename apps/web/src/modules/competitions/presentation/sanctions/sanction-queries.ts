@@ -42,7 +42,8 @@ export function useTeamSanctionsQuery(
 
 /**
  * Impose and revoke. Both refresh every sanctions list of the competition and its
- * statistics, because a points deduction rebuilds the table (ADR-0028).
+ * statistics, because a points deduction rebuilds the table (ADR-0028), and its fixture and
+ * encounters, because the new table can move who qualifies from it (#359).
  */
 export function useSanctionCommands(organizationId: string, competitionId: string) {
   const queryClient = useQueryClient();
@@ -52,6 +53,12 @@ export function useSanctionCommands(organizationId: string, competitionId: strin
         queryKey: queryKeys.competitions.sanctions(organizationId, competitionId),
       }),
       queryClient.invalidateQueries({ queryKey: queryKeys.statistics.all }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.scheduling.currentFixture(organizationId, competitionId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.encounters.competition(organizationId, competitionId),
+      }),
       queryClient.invalidateQueries({ queryKey: queryKeys.activities.all }),
     ]);
   }

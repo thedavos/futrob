@@ -286,7 +286,7 @@ describe.skipIf(!databaseUrl)("Swiss format on Postgres", () => {
       organizationId: ORG,
       competitionId: COMPETITION,
     });
-    expect(midway?.rows).toHaveLength(4);
+    expect(midway?.tables[0]?.rows).toHaveLength(4);
     expect(midway?.swiss).toMatchObject({ currentRound: 1, isFinal: false });
 
     await approve(first[1]!);
@@ -309,15 +309,22 @@ describe.skipIf(!databaseUrl)("Swiss format on Postgres", () => {
       currentRound: null,
       isFinal: true,
     });
-    expect(final?.rows.map((row) => row.points)).toEqual([6, 3, 3, 0]);
-    expect(final?.rows.every((row) => row.played === 2 && row.swiss?.byes === 0)).toBe(true);
+    expect(final?.tables[0]?.rows.map((row) => row.points)).toEqual([6, 3, 3, 0]);
+    expect(final?.tables[0]?.rows.every((row) => row.played === 2 && row.swiss?.byes === 0)).toBe(
+      true,
+    );
 
     const pub = await modules.publicPortal.getStandings.execute({
       key: asPublicCompetitionKey("org-selection", COMPETITION),
     });
     expect(pub.isOk() && pub.value.swiss?.isFinal).toBe(true);
     if (!pub.isOk()) throw new Error(pub.error.code);
-    expect(pub.value.rows[0]).toMatchObject({ position: 1, points: 6, withdrawn: false, byes: 0 });
+    expect(pub.value.tables[0]?.rows[0]).toMatchObject({
+      position: 1,
+      points: 6,
+      withdrawn: false,
+      byes: 0,
+    });
     expect(JSON.stringify(pub.value)).not.toContain(HOME);
     expect((await plan()).revision).toBeGreaterThan(1);
   });
@@ -360,7 +367,7 @@ describe.skipIf(!databaseUrl)("Swiss format on Postgres", () => {
         organizationId: ORG,
         competitionId: COMPETITION,
       });
-    const points = (await standing())?.rows.map((row) => row.points);
+    const points = (await standing())?.tables[0]?.rows.map((row) => row.points);
 
     const blocked = await modules.voidOfficialResultAndUnproject.execute({
       actorId: OPERATOR,
@@ -371,7 +378,7 @@ describe.skipIf(!databaseUrl)("Swiss format on Postgres", () => {
     expect(blocked.isErr() && blocked.error.code).toBe("scheduling.advancement_not_reversible");
     expect(await modules.results.results.findApprovedByEncounter(first[0]!.id)).not.toBeNull();
     expect((await round(2)).map(({ id }) => id)).toEqual(later.map(({ id }) => id));
-    expect((await standing())?.rows.map((row) => row.points)).toEqual(points);
+    expect((await standing())?.tables[0]?.rows.map((row) => row.points)).toEqual(points);
 
     const selection = await modules.results.selections.findLatestByEncounter(later[0]!.id);
     await modules.results.selections.commitTransition({

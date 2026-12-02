@@ -10,6 +10,7 @@ const standings = {
     competitionId: "competition-1",
     organizationId: "org-1",
     formulaVersion: "points-gd-gf-v1",
+    tables: [],
     rows: [
       {
         position: 1,

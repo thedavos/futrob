@@ -34,7 +34,9 @@ export type {
   PublicRules,
   PublicStageRules,
   PublicStandingRow,
+  PublicStandingStageKind,
   PublicStandings,
+  PublicStandingTable,
   PublicSwissProgress,
   PublicTeam,
   PublicTeams,
@@ -48,6 +50,7 @@ export type {
   PublicStandingsReaderPort,
   PublicStandingsSource,
   PublicStandingsSourceRow,
+  PublicStandingsSourceTable,
 } from "./domain/ports/public-standings-reader.port.ts";
 export type {
   PublicCalendarReaderPort,

@@ -38,7 +38,7 @@ import {
   StatisticsPublicStandingsReader,
   TeamsPublicTeamDirectory,
 } from "@/adapters/public-portal/readers.ts";
-import { FixturePlayoffSpotsReader } from "@/adapters/statistics/fixture-playoff-spots-reader.ts";
+import { FixtureStandingStructureReader } from "@/adapters/statistics/fixture-standing-structure-reader.ts";
 
 export function createPublicPortalModule(input: {
   readonly clock: ClockPort;
@@ -70,14 +70,12 @@ export function createPublicPortalModule(input: {
     getCompetition: new GetPublicCompetitionUseCase(competitions),
     getStandings: new GetPublicStandingsUseCase({
       competitions,
-      standings: new StatisticsPublicStandingsReader(
-        input.standings,
-        input.swissStandings,
-        new FixturePlayoffSpotsReader({
-          fixturePlans: input.fixturePlans,
-          results: input.officialResults,
-        }),
-      ),
+      standings: new StatisticsPublicStandingsReader({
+        standings: input.standings,
+        structure: new FixtureStandingStructureReader({ fixturePlans: input.fixturePlans }),
+        swissStandings: input.swissStandings,
+        clock: input.clock,
+      }),
       teams,
     }),
     getCalendar: new GetPublicCalendarUseCase({

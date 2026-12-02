@@ -15,6 +15,7 @@ import {
   publicStageRulesSchema,
   publicCompetitionSchema,
   publicStandingRowSchema,
+  publicStandingTableSchema,
 } from "@futrob/api-contracts";
 import { namedSchema } from "@/http/openapi/named-schema.ts";
 
@@ -24,6 +25,7 @@ export const GetPublicCompetitionResponse = namedSchema(
   getPublicCompetitionResponseSchema,
 );
 export const PublicStandingRow = namedSchema("PublicStandingRow", publicStandingRowSchema);
+export const PublicStandingTable = namedSchema("PublicStandingTable", publicStandingTableSchema);
 export const GetPublicStandingsResponse = namedSchema(
   "GetPublicStandingsResponse",
   getPublicStandingsResponseSchema,

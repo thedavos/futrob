@@ -111,6 +111,9 @@ class PersonalStatsRepository implements PlayerPersonalStatsRepository {
   async findByPlayerProfile(playerProfileId: string): Promise<PlayerPersonalStats | null> {
     return this.rows.get(playerProfileId) ?? null;
   }
+  async deleteByPlayerProfile(): Promise<void> {
+    throw new Error("not used");
+  }
 }
 
 class CompetitionStatsRepository implements PlayerCompetitionStatsRepository {
@@ -131,6 +134,13 @@ class CompetitionStatsRepository implements PlayerCompetitionStatsRepository {
 
   async listByPlayer(playerProfileId: string): Promise<PlayerCompetitionStats[]> {
     return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
+  }
+  async deleteByPlayerAndCompetition(): Promise<void> {
+    throw new Error("not used");
+  }
+
+  async deleteByCompetition(): Promise<void> {
+    throw new Error("not used");
   }
 }
 

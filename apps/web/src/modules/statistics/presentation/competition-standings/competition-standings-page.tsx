@@ -18,7 +18,7 @@ import accessUrl from "@/assets/illustration-permissions.webp";
 import notFoundUrl from "@/assets/illustration-sports-venue.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
-import { teamNamesFrom, type TeamNames } from "./competition-standings-model.ts";
+import { standingsAreEmpty, teamNamesFrom, type TeamNames } from "./competition-standings-model.ts";
 import {
   isRefusal,
   useCompetitionStandings,
@@ -76,7 +76,7 @@ export function CompetitionStandingsRoute({
   const teams = useStandingsTeamNames(
     organizationId,
     competitionId,
-    Boolean(snapshot && snapshot.rows.length > 0),
+    !standingsAreEmpty(snapshot ?? null),
   );
   const teamsValue = teams.data && !isRefusal(teams.data) ? teams.data : undefined;
 
@@ -90,7 +90,7 @@ export function CompetitionStandingsRoute({
     if (refusal?.refused === "not_found") return { kind: "not_found" };
     if (refusal) return { kind: "access_error", retry: () => void standings.refetch() };
     if (standingsValue) {
-      if (!snapshot || snapshot.rows.length === 0) {
+      if (!snapshot || standingsAreEmpty(snapshot)) {
         return {
           kind: "empty",
           refreshFailed: standings.isError,

@@ -21,6 +21,8 @@ import type {
   CompetitionPointDeductionReaderPort,
   CompetitionStandingSnapshot,
   CompetitionStandingSnapshotRepository,
+  CompetitionStandingStructure,
+  CompetitionStandingStructureReaderPort,
   MatchedPlayerContributionPageQuery,
   MatchedPlayerContributionQuery,
   PlayerCompetitionStats,
@@ -163,6 +165,19 @@ class CompetitionStatsRepository implements PlayerCompetitionStatsRepository {
   async listByPlayer(playerProfileId: string): Promise<PlayerCompetitionStats[]> {
     return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
   }
+
+  async deleteByPlayerAndCompetition(
+    playerProfileId: string,
+    competitionId: PlayerCompetitionStats["competitionId"],
+  ): Promise<void> {
+    this.rows.delete(`${playerProfileId}:${competitionId}`);
+  }
+
+  async deleteByCompetition(competitionId: PlayerCompetitionStats["competitionId"]): Promise<void> {
+    for (const [key, row] of this.rows) {
+      if (row.competitionId === competitionId) this.rows.delete(key);
+    }
+  }
 }
 
 class PersonalStatsRepository implements PlayerPersonalStatsRepository {
@@ -174,6 +189,10 @@ class PersonalStatsRepository implements PlayerPersonalStatsRepository {
 
   async findByPlayerProfile(playerProfileId: string): Promise<PlayerPersonalStats | null> {
     return this.rows.get(playerProfileId) ?? null;
+  }
+
+  async deleteByPlayerProfile(playerProfileId: string): Promise<void> {
+    this.rows.delete(playerProfileId);
   }
 }
 
@@ -243,6 +262,13 @@ class TeamCompetitionStatsRepo implements TeamCompetitionStatsRepository {
     competitionId: TeamCompetitionStats["competitionId"],
   ): Promise<TeamCompetitionStats[]> {
     return [...this.rows.values()].filter((row) => row.competitionId === competitionId);
+  }
+
+  async deleteByTeamAndCompetition(
+    teamId: TeamCompetitionStats["teamId"],
+    competitionId: TeamCompetitionStats["competitionId"],
+  ): Promise<void> {
+    this.rows.delete(`${teamId}:${competitionId}`);
   }
 
   async deleteByCompetition(competitionId: TeamCompetitionStats["competitionId"]): Promise<void> {
@@ -315,6 +341,7 @@ function makeHarness(input: {
   readonly pointsRules?: CompetitionMatchPointsRules | null;
   readonly getPointsRules?: CompetitionMatchRulesReaderPort["getPointsRules"];
   readonly pointDeductions?: CompetitionPointDeduction[];
+  readonly standingStructure?: CompetitionStandingStructure;
 }) {
   const byId = new Map(input.results.map((result) => [result.id, result]));
   const officialResults: OfficialResultReaderPort = {
@@ -389,6 +416,8 @@ function makeHarness(input: {
   const pointDeductions: CompetitionPointDeductionReaderPort = {
     listActive: async () => deductions,
   };
+  const standingStructure: CompetitionStandingStructureReaderPort | undefined =
+    input.standingStructure && { find: async () => input.standingStructure ?? null };
   const clock = { now: () => new Date("2026-08-11T07:00:00.000Z") };
   const transaction: TransactionPort = { runInTransaction: async (operation) => operation() };
   const events: string[] = [];
@@ -420,12 +449,14 @@ function makeHarness(input: {
     standings,
     matchRules,
     pointDeductions,
+    standingStructure,
     rebuildRankings,
     transaction,
     clock,
     encounterReader,
   });
   return {
+    standingStructure,
     deductions,
     pointDeductions,
     byId,
@@ -614,7 +645,7 @@ describe("ProjectOfficialResultUseCase", () => {
     });
   });
 
-  it("clears a voided encounter and zeros aggregates for previously matched players", async () => {
+  it("clears a voided encounter and removes the aggregates it was the only source of", async () => {
     const approved = officialResult({
       players: [player({ externalPlayerId: "matched", goals: 2 })],
     });
@@ -640,11 +671,51 @@ describe("ProjectOfficialResultUseCase", () => {
         "profile-1",
         approved.competitionId,
       ),
-    ).toMatchObject({ matchesPlayed: 0, minutes: 0, sourceRevisionMax: 0 });
+    ).toBeNull();
+    expect(await harness.personalStats.findByPlayerProfile("profile-1")).toBeNull();
+  });
+
+  it("voids a player's only match in one competition and keeps the other competition (#359)", async () => {
+    const elsewhere = officialResult({
+      id: "result-competition-2",
+      encounterId: "encounter-competition-2",
+      competitionId: "competition-2",
+      players: [player({ externalPlayerId: "matched", goals: 2, minutesPlayed: 90 })],
+    });
+    const voidedHere = officialResult({
+      id: "result-competition-1",
+      encounterId: "encounter-competition-1",
+      players: [player({ externalPlayerId: "matched", goals: 1, minutesPlayed: 90 })],
+    });
+    const harness = makeHarness({
+      results: [elsewhere, voidedHere],
+      resolutions: {
+        matched: { status: "matched", playerProfileId: "profile-1", gameAccountId: "account-1" },
+      },
+    });
+    for (const result of [elsewhere, voidedHere]) {
+      expect((await harness.project.execute({ officialResultId: result.id })).isOk()).toBe(true);
+    }
+
+    harness.byId.set(voidedHere.id, { ...voidedHere, status: "voided" });
+    expect((await harness.project.execute({ officialResultId: voidedHere.id })).isOk()).toBe(true);
+
+    expect(
+      await harness.competitionStats.findByPlayerAndCompetition(
+        "profile-1",
+        voidedHere.competitionId,
+      ),
+    ).toBeNull();
+    expect(
+      await harness.competitionStats.findByPlayerAndCompetition(
+        "profile-1",
+        elsewhere.competitionId,
+      ),
+    ).toMatchObject({ matchesPlayed: 1, totals: { goals: 2 } });
     expect(await harness.personalStats.findByPlayerProfile("profile-1")).toMatchObject({
-      matchesPlayed: 0,
-      minutes: 0,
-      sourceRevisionMax: 0,
+      matchesPlayed: 1,
+      minutes: 90,
+      totals: { goals: 2 },
     });
   });
 
@@ -685,7 +756,7 @@ describe("ProjectOfficialResultUseCase", () => {
         "profile-1",
         revisionTwo.competitionId,
       ),
-    ).toMatchObject({ matchesPlayed: 0, minutes: 0, sourceRevisionMax: 0 });
+    ).toBeNull();
   });
 
   it("leaves newer projected contributions untouched when the result is stale", async () => {
@@ -971,7 +1042,7 @@ describe("ProjectOfficialResultUseCase", () => {
     });
   });
 
-  it("clears team contributions and zeros team aggregates when the result is voided", async () => {
+  it("clears team contributions and removes team aggregates when the result is voided", async () => {
     const approved = officialResult({
       players: [
         player({ externalPlayerId: "home-1", externalClubId: "club-1", goals: 2 }),
@@ -989,18 +1060,9 @@ describe("ProjectOfficialResultUseCase", () => {
     expect((await harness.project.execute({ officialResultId: approved.id })).isOk()).toBe(true);
 
     expect(await harness.teamContributions.listByEncounter(approved.encounterId)).toEqual([]);
-    expect(
-      await harness.teamCompetitionStats.findByTeamAndCompetition(
-        asTeamId("home-team"),
-        approved.competitionId,
-      ),
-    ).toMatchObject({ matchesPlayed: 0, minutes: 0, sourceRevisionMax: 0 });
-    expect(
-      await harness.teamCompetitionStats.findByTeamAndCompetition(
-        asTeamId("away-team"),
-        approved.competitionId,
-      ),
-    ).toMatchObject({ matchesPlayed: 0, minutes: 0, sourceRevisionMax: 0 });
+    expect(await harness.teamCompetitionStats.listByCompetition(approved.competitionId)).toEqual(
+      [],
+    );
   });
 
   it("builds standings from a 1-0 result with points and positions", async () => {
@@ -1020,8 +1082,10 @@ describe("ProjectOfficialResultUseCase", () => {
 
     expect((await harness.project.execute({ officialResultId: result.id })).isOk()).toBe(true);
 
-    expect(await harness.standings.findByCompetition(result.competitionId)).toMatchObject({
-      formulaVersion: "points-gd-gf-v1",
+    expect(
+      flatStandings(await harness.standings.findByCompetition(result.competitionId)),
+    ).toMatchObject({
+      formulaVersion: "points-gd-gf-v2",
       rows: [
         {
           position: 1,
@@ -1073,9 +1137,9 @@ describe("ProjectOfficialResultUseCase", () => {
     });
     const formByTeam = async () =>
       Object.fromEntries(
-        ((await harness.standings.findByCompetition(later.competitionId))?.rows ?? []).map(
-          (row) => [row.teamId, row.form],
-        ),
+        (
+          (await harness.standings.findByCompetition(later.competitionId))?.tables[0]?.rows ?? []
+        ).map((row) => [row.teamId, row.form]),
       );
 
     for (const result of [later, earlier]) {
@@ -1172,25 +1236,25 @@ describe("ProjectOfficialResultUseCase", () => {
     expect((await projectSecond.execute({ officialResultId: second.id })).isOk()).toBe(true);
 
     const snapshot = await harness.standings.findByCompetition(first.competitionId);
-    expect(snapshot?.rows.map((row) => row.teamId)).toEqual([
+    expect(snapshot?.tables[0]?.rows.map((row) => row.teamId)).toEqual([
       asTeamId("team-c"),
       asTeamId("home-team"),
       asTeamId("team-d"),
       asTeamId("away-team"),
     ]);
-    expect(snapshot?.rows[0]).toMatchObject({
+    expect(snapshot?.tables[0]?.rows[0]).toMatchObject({
       points: 3,
       goalDifference: 2,
       goalsFor: 3,
     });
-    expect(snapshot?.rows[1]).toMatchObject({
+    expect(snapshot?.tables[0]?.rows[1]).toMatchObject({
       points: 3,
       goalDifference: 2,
       goalsFor: 2,
     });
   });
 
-  it("reverts standings when the only result is voided", async () => {
+  it("removes the standings snapshot when the only result is voided", async () => {
     const approved = officialResult({
       players: [
         player({ externalPlayerId: "home-1", externalClubId: "club-1" }),
@@ -1207,10 +1271,8 @@ describe("ProjectOfficialResultUseCase", () => {
     harness.byId.set(approved.id, { ...approved, status: "voided" });
     expect((await harness.project.execute({ officialResultId: approved.id })).isOk()).toBe(true);
 
-    expect(await harness.standings.findByCompetition(approved.competitionId)).toMatchObject({
-      rows: [],
-      sourceRevisionMax: 0,
-    });
+    // No table is left: the snapshot goes with the only result instead of keeping empty rows.
+    expect(await harness.standings.findByCompetition(approved.competitionId)).toBeNull();
   });
 
   it("replaces standings on equal revision and skips only when projected revision is newer", async () => {
@@ -1249,7 +1311,9 @@ describe("ProjectOfficialResultUseCase", () => {
     expect((await harness.project.execute({ encounterId: revisionTwo.encounterId })).isOk()).toBe(
       true,
     );
-    expect(await harness.standings.findByCompetition(revisionTwo.competitionId)).toMatchObject({
+    expect(
+      flatStandings(await harness.standings.findByCompetition(revisionTwo.competitionId)),
+    ).toMatchObject({
       rows: [
         expect.objectContaining({ teamId: asTeamId("away-team"), points: 1, draws: 1 }),
         expect.objectContaining({ teamId: asTeamId("home-team"), points: 1, draws: 1 }),
@@ -1259,7 +1323,9 @@ describe("ProjectOfficialResultUseCase", () => {
     harness.byId.set(revisionOne.id, revisionOne);
     const stale = await harness.project.execute({ officialResultId: revisionOne.id });
     expect(stale.isOk() && stale.value.contributionsProjected).toBe(0);
-    expect(await harness.standings.findByCompetition(revisionOne.competitionId)).toMatchObject({
+    expect(
+      flatStandings(await harness.standings.findByCompetition(revisionOne.competitionId)),
+    ).toMatchObject({
       rows: [
         expect.objectContaining({ draws: 1, points: 1 }),
         expect.objectContaining({ draws: 1, points: 1 }),
@@ -1314,7 +1380,9 @@ describe("ProjectOfficialResultUseCase", () => {
 
     expect((await harness.project.execute({ officialResultId: regular.id })).isOk()).toBe(true);
     expect((await harness.project.execute({ officialResultId: knockout.id })).isOk()).toBe(true);
-    expect(await harness.standings.findByCompetition(regular.competitionId)).toMatchObject({
+    expect(
+      flatStandings(await harness.standings.findByCompetition(regular.competitionId)),
+    ).toMatchObject({
       rows: expect.arrayContaining([
         expect.objectContaining({
           teamId: asTeamId("home-team"),
@@ -1336,7 +1404,9 @@ describe("ProjectOfficialResultUseCase", () => {
     harness.byId.set(knockout.id, { ...knockout, status: "voided" });
     expect((await harness.project.execute({ officialResultId: knockout.id })).isOk()).toBe(true);
 
-    expect(await harness.standings.findByCompetition(regular.competitionId)).toMatchObject({
+    expect(
+      flatStandings(await harness.standings.findByCompetition(regular.competitionId)),
+    ).toMatchObject({
       rows: [
         expect.objectContaining({
           teamId: asTeamId("home-team"),
@@ -1400,7 +1470,9 @@ describe("ProjectOfficialResultUseCase", () => {
         (row) => row.resolutionMode,
       ),
     ).toEqual(["aggregate_score", "aggregate_score", "aggregate_score", "aggregate_score"]);
-    expect(await harness.standings.findByCompetition(first.competitionId)).toMatchObject({
+    expect(
+      flatStandings(await harness.standings.findByCompetition(first.competitionId)),
+    ).toMatchObject({
       rows: expect.arrayContaining([
         expect.objectContaining({
           teamId: asTeamId("home-team"),
@@ -1502,8 +1574,10 @@ describe("ProjectOfficialResultUseCase", () => {
         (row) => row.resolutionMode,
       ),
     ).toEqual(modesAfterProject.b);
-    expect(await harness.standings.findByCompetition(first.competitionId)).toMatchObject({
-      rows: standingsAfterProject?.rows,
+    expect(
+      flatStandings(await harness.standings.findByCompetition(first.competitionId)),
+    ).toMatchObject({
+      rows: standingsAfterProject?.tables[0]?.rows,
     });
   });
 
@@ -1550,7 +1624,7 @@ describe("ProjectOfficialResultUseCase", () => {
     expect((await harness.project.execute({ officialResultId: playoff.id })).isOk()).toBe(true);
     const homeAfterProject = (
       await harness.standings.findByCompetition(league.competitionId)
-    )?.rows.find((row) => row.teamId === asTeamId("home-team"));
+    )?.tables[0]?.rows.find((row) => row.teamId === asTeamId("home-team"));
     expect(homeAfterProject).toMatchObject({
       played: 2,
       wins: 2,
@@ -1588,7 +1662,9 @@ describe("ProjectOfficialResultUseCase", () => {
     });
 
     expect((await rebuild.execute({ competitionId: league.competitionId })).isOk()).toBe(true);
-    expect(await harness.standings.findByCompetition(league.competitionId)).toMatchObject({
+    expect(
+      flatStandings(await harness.standings.findByCompetition(league.competitionId)),
+    ).toMatchObject({
       rows: expect.arrayContaining([
         expect.objectContaining({
           teamId: asTeamId("home-team"),
@@ -1598,6 +1674,78 @@ describe("ProjectOfficialResultUseCase", () => {
         }),
       ]),
     });
+  });
+});
+
+describe("standings split by group (#359)", () => {
+  const structure: CompetitionStandingStructure = {
+    tables: [
+      {
+        stageId: "plan-1:stage:1",
+        stageKind: "groups",
+        stageOrder: 1,
+        groupId: "group-1",
+        groupLabel: "A",
+        teamIds: [asTeamId("home-team"), asTeamId("away-team")],
+        encounterIds: [asEncounterId("group-a-1")],
+        qualifyingSpots: 2,
+      },
+      {
+        stageId: "plan-1:stage:1",
+        stageKind: "groups",
+        stageOrder: 1,
+        groupId: "group-2",
+        groupLabel: "B",
+        teamIds: [asTeamId("b-1"), asTeamId("b-2")],
+        encounterIds: [asEncounterId("group-b-1")],
+        qualifyingSpots: 2,
+      },
+    ],
+  };
+
+  it("keeps a quarter-final result out of the group table on projection and on rebuild", async () => {
+    const group = officialResult({
+      id: "result-group",
+      encounterId: "group-a-1",
+      homeGoals: 1,
+      awayGoals: 1,
+    });
+    const quarterFinal = officialResult({
+      id: "result-quarter-final",
+      encounterId: "quarter-final-1",
+      homeGoals: 5,
+      awayGoals: 0,
+      players: [player({ externalPlayerId: "scorer", externalClubId: "club-1", goals: 5 })],
+    });
+    const harness = makeHarness({
+      results: [group, quarterFinal],
+      resolutions: {},
+      encounters: [group, quarterFinal].map((result) => defaultEncounter(result)),
+      standingStructure: structure,
+    });
+    for (const result of [group, quarterFinal]) {
+      expect((await harness.project.execute({ officialResultId: result.id })).isOk()).toBe(true);
+    }
+
+    const projected = await harness.standings.findByCompetition(group.competitionId);
+    expect(projected?.tables.map((table) => table.groupLabel)).toEqual(["A"]);
+    expect(projected?.tables[0]?.rows).toEqual([
+      expect.objectContaining({ teamId: "away-team", played: 1, goalsFor: 1, points: 1 }),
+      expect.objectContaining({ teamId: "home-team", played: 1, goalsFor: 1, points: 1 }),
+    ]);
+    // The knockout result still counts for the Team aggregate.
+    expect(
+      await harness.teamCompetitionStats.findByTeamAndCompetition(
+        asTeamId("home-team"),
+        group.competitionId,
+      ),
+    ).toMatchObject({ matchesPlayed: 2 });
+
+    const { rebuild } = makeRebuild(harness);
+    expect((await rebuild.execute({ competitionId: group.competitionId })).isOk()).toBe(true);
+    expect((await harness.standings.findByCompetition(group.competitionId))?.tables).toEqual(
+      projected?.tables,
+    );
   });
 });
 
@@ -1638,7 +1786,7 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
       expect(harness.reads.encounters).toBeLessThanOrEqual(2 * size);
       expect(harness.reads.pointsRules).toBeLessThanOrEqual(2 * size);
       expect(
-        (await harness.standings.findByCompetition(competitionId))?.rows.find(
+        (await harness.standings.findByCompetition(competitionId))?.tables[0]?.rows.find(
           (row) => row.teamId === asTeamId("home-team"),
         ),
       ).toMatchObject({ played: size, wins: size, points: 3 * size });
@@ -1757,7 +1905,7 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     expect(statisticsState(harness, competitionId)).toEqual(projected);
   });
 
-  it("keeps personal stats from other competitions and zeros players left without contributions", async () => {
+  it("keeps personal stats from other competitions and removes players left without contributions", async () => {
     const otherCompetition = officialResult({
       id: "result-other",
       encounterId: "encounter-other",
@@ -1802,11 +1950,8 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     ).toMatchObject({ matchesPlayed: 1, totals: { goals: 2 } });
     expect(
       await harness.competitionStats.findByPlayerAndCompetition("profile-rookie", competitionId),
-    ).toMatchObject({ matchesPlayed: 0, totals: { goals: 0 } });
-    expect(await harness.personalStats.findByPlayerProfile("profile-rookie")).toMatchObject({
-      matchesPlayed: 0,
-      totals: { goals: 0 },
-    });
+    ).toBeNull();
+    expect(await harness.personalStats.findByPlayerProfile("profile-rookie")).toBeNull();
   });
 
   it("rebuilds official results plus active deductions to the table the projection produced", async () => {
@@ -1831,7 +1976,7 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
 
     expect(rebuilt.isOk()).toBe(true);
     expect(
-      projected?.rows.map(({ teamId, points, pointsDeducted }) => ({
+      projected?.tables[0]?.rows.map(({ teamId, points, pointsDeducted }) => ({
         teamId,
         points,
         pointsDeducted,
@@ -1840,8 +1985,8 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
       { teamId: asTeamId("away-team"), points: 0, pointsDeducted: 0 },
       { teamId: asTeamId("home-team"), points: -1, pointsDeducted: 4 },
     ]);
-    expect((await harness.standings.findByCompetition(competitionId))?.rows).toEqual(
-      projected?.rows,
+    expect((await harness.standings.findByCompetition(competitionId))?.tables[0]?.rows).toEqual(
+      projected?.tables[0]?.rows,
     );
   });
 
@@ -1863,7 +2008,7 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     await makeRebuild(harness).rebuild.execute({ competitionId });
 
     expect(
-      (await harness.standings.findByCompetition(competitionId))?.rows.find(
+      (await harness.standings.findByCompetition(competitionId))?.tables[0]?.rows.find(
         (row) => row.teamId === asTeamId("home-team"),
       ),
     ).toMatchObject({ points: 3, pointsDeducted: 0 });
@@ -1881,7 +2026,7 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
       organizationId: asOrganizationId("organization-1"),
     });
 
-    expect((await harness.standings.findByCompetition(competitionId))?.rows).toEqual([
+    expect((await harness.standings.findByCompetition(competitionId))?.tables[0]?.rows).toEqual([
       expect.objectContaining({ teamId: asTeamId("idle-team"), played: 0, points: -3 }),
     ]);
   });
@@ -1905,11 +2050,11 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     });
     expect(await harness.contributions.listByCompetition(competitionId)).toEqual([]);
     expect(await harness.teamContributions.listByCompetition(competitionId)).toEqual([]);
-    expect(await harness.standings.findByCompetition(competitionId)).toMatchObject({ rows: [] });
+    expect(await harness.standings.findByCompetition(competitionId)).toBeNull();
     expect(await harness.rankings.listByCompetition(competitionId)).toEqual([]);
     expect(
       await harness.competitionStats.findByPlayerAndCompetition("profile-solo", competitionId),
-    ).toMatchObject({ matchesPlayed: 0 });
+    ).toBeNull();
   });
 
   it("throws out of the rebuild transaction when projecting a result fails", async () => {
@@ -1969,7 +2114,7 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
       await harness.competitionStats.findByPlayerAndCompetition("profile-1", competitionId),
     ).toMatchObject({ matchesPlayed: 1, totals: { goals: 2 } });
     expect(
-      (await harness.standings.findByCompetition(competitionId))?.rows.find(
+      (await harness.standings.findByCompetition(competitionId))?.tables[0]?.rows.find(
         (row) => row.teamId === asTeamId("home-team"),
       ),
     ).toMatchObject({ played: 1, points: 3 });
@@ -1982,12 +2127,8 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
 
     expect(
       await harness.competitionStats.findByPlayerAndCompetition("profile-1", competitionId),
-    ).toMatchObject({ matchesPlayed: 0, totals: { goals: 0 } });
-    expect(
-      (await harness.standings.findByCompetition(competitionId))?.rows.every(
-        (row) => row.played === 0,
-      ),
-    ).toBe(true);
+    ).toBeNull();
+    expect(await harness.standings.findByCompetition(competitionId)).toBeNull();
     expect(await harness.rankings.listByCompetition(competitionId)).toEqual([]);
     expect(harness.events.filter((event) => event === "statistics.rankings-updated")).toHaveLength(
       2,
@@ -2011,6 +2152,7 @@ function makeRebuild(
     standings: harness.standings,
     matchRules: harness.matchRules,
     pointDeductions: harness.pointDeductions,
+    standingStructure: harness.standingStructure,
     encounterReader: harness.encounterReader,
     rebuildRankings: {
       execute(input) {
@@ -2153,4 +2295,9 @@ function player(
     isMvp: input.isMvp === undefined ? false : input.isMvp,
     rating: input.rating === undefined ? 8 : input.rating,
   };
+}
+
+/** The harness has no fixture, so every result lands in one competition-wide table. */
+function flatStandings(snapshot: CompetitionStandingSnapshot | null) {
+  return snapshot && { ...snapshot, rows: snapshot.tables.flatMap((table) => table.rows) };
 }

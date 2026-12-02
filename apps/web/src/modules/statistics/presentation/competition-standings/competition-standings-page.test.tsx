@@ -216,6 +216,38 @@ describe("Competition standings page", () => {
     expect(screen.queryByText(/pasan? al playoff/)).toBeNull();
   });
 
+  it("shows each group as its own table with its own cut (#359)", async () => {
+    const group = (groupId: string, label: string, rows: ReturnType<typeof row>[]) => ({
+      stageId: "stage-groups",
+      stageKind: "groups",
+      stageOrder: 1,
+      groupId,
+      groupLabel: label,
+      qualifyingSpots: 1,
+      rows,
+    });
+    serve({
+      standings: () =>
+        Response.json({
+          standings: {
+            ...snapshot,
+            formulaVersion: "points-gd-gf-v1",
+            tables: [
+              group("g1", "A", [row(1, "t2", 4, 3), row(2, "t3", 1, -3)]),
+              group("g2", "B", [row(1, "t1", 2, -2), row(2, "t4", 1, -4)]),
+            ],
+          },
+        }),
+    });
+    renderRoute();
+
+    expect(await screen.findByRole("heading", { name: "Grupo A" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Grupo B" })).toBeTruthy();
+    expect(screen.getAllByRole("table")).toHaveLength(2);
+    expect(screen.getAllByText("El primero clasifica a la siguiente fase")).toHaveLength(2);
+    expect(screen.queryByText("Líder")).toBeNull();
+  });
+
   it("speaks English", async () => {
     serve({});
     renderRoute("en");

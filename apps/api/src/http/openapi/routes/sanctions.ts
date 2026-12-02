@@ -12,7 +12,10 @@ const scopeParams = ["organizationId", "competitionId"] as const;
 
 const COMMAND_FAILURES =
   "400 `api.validation_error`, `competitions.invalid_sanction`; 403 `authorization.forbidden`; " +
-  "404 `competitions.not_found`; 409 `competitions.sanctions_closed`";
+  "404 `competitions.not_found`; 409 `competitions.sanctions_closed`, " +
+  "`scheduling.advancement_not_reversible` (a deduction or its revocation would move a Team " +
+  "into or out of a later stage whose encounters already started; nothing is saved), " +
+  "`scheduling.fixture_update_conflict`";
 
 export const listCompetitionSanctionsRoute = defineRoute({
   method: "get",
@@ -37,7 +40,7 @@ export const imposeSanctionRoute = defineRoute({
   description:
     "Requires `competitions.sanctions.manage` and a competition in registration, published, " +
     "paused or finished. `points_deduction` needs `pointsDeducted` (1–100) and rebuilds the " +
-    "table in the same transaction; `match_suspension` needs `suspensionMatches` (1–20); " +
+    "tables and the qualifiers drawn from them in the same transaction; `match_suspension` needs `suspensionMatches` (1–20); " +
     "`administrative_defeat` needs the Team's `encounterId` and creates no official result. " +
     `Failures: ${COMMAND_FAILURES}; 404 \`competitions.sanction_target_not_found\`.`,
   params: pathParams(scopeParams),
@@ -55,7 +58,7 @@ export const revokeSanctionRoute = defineRoute({
   description:
     "Requires `competitions.sanctions.manage`. The sanction is never deleted: the revocation " +
     "records actor, reason, date and request correlation once. A revoked deduction rebuilds " +
-    `the table. Failures: ${COMMAND_FAILURES}; 404 \`competitions.sanction_not_found\`; ` +
+    `the tables and their qualifiers. Failures: ${COMMAND_FAILURES}; 404 \`competitions.sanction_not_found\`; ` +
     "409 `competitions.sanction_already_revoked`.",
   params: pathParams([...scopeParams, "sanctionId"]),
   body: RevokeSanctionRequest,

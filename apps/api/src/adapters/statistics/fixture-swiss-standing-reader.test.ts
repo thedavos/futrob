@@ -8,7 +8,7 @@ import {
 } from "@futrob/scheduling";
 import { asCompetitionId, asOrganizationId, asTeamId, type TeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import { FixturePlayoffSpotsReader } from "./fixture-playoff-spots-reader.ts";
+import { FixtureStandingStructureReader } from "./fixture-standing-structure-reader.ts";
 import { FixtureSwissStandingReader } from "./fixture-swiss-standing-reader.ts";
 
 const organizationId = asOrganizationId("org");
@@ -113,12 +113,13 @@ describe("FixtureSwissStandingReader", () => {
   });
 });
 
-describe("FixturePlayoffSpotsReader on a Swiss fixture", () => {
-  it("stays null", async () => {
-    const spots = new FixturePlayoffSpotsReader({
+describe("FixtureStandingStructureReader on a Swiss fixture", () => {
+  it("has one Swiss table without a qualifying cut", async () => {
+    const structure = new FixtureStandingStructureReader({
       fixturePlans: { listActive: async () => [plan("swiss")] },
-      results: { listByCompetition: async () => [] },
     });
-    await expect(spots.find(organizationId, competitionId)).resolves.toBeNull();
+    await expect(structure.find(organizationId, competitionId)).resolves.toMatchObject({
+      tables: [{ stageKind: "swiss", qualifyingSpots: null }],
+    });
   });
 });

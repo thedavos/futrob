@@ -9,6 +9,13 @@ export const styles = stylex.create({
     gap: "1rem",
     minWidth: 0,
   },
+  /** One stage or group table with its own heading and cut legend (#359). */
+  groupTable: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.75rem",
+    minWidth: 0,
+  },
   metaBar: {
     display: "flex",
     flexWrap: "wrap",

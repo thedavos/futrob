@@ -129,6 +129,8 @@ export const en: CompetitionCopy = {
     updated: (time) => `Updated ${time}`,
     playoffCut: (count) =>
       count === 1 ? "The top team reaches the playoffs" : `The top ${count} reach the playoffs`,
+    groupCut: (count) => (count === 1 ? "The top team qualifies" : `The top ${count} qualify`),
+    groupTitle: (label) => `Group ${label}`,
     columns: { played: "P", goalDifference: "GD", points: "Pts" },
     row: ({ position, team, played, goalDifference, points }) =>
       `${englishOrdinal(position)} ${team}: ${points} points, ${played} played, goal difference ${goalDifference}`,

@@ -1,22 +1,21 @@
 import type {
   ActorId,
   AuthorizationPort,
+  ClockPort,
   CompetitionId,
   OrganizationId,
 } from "@futrob/shared-kernel";
-import type { CompetitionStandingSnapshot } from "../../domain/entities/competition-standing-snapshot.ts";
 import { StatisticsAuthorizationForbidden } from "../../domain/errors/statistics.errors.ts";
-import type { CompetitionPlayoffSpotsReaderPort } from "../../domain/ports/competition-playoff-spots-reader.port.ts";
 import type { CompetitionStandingSnapshotRepository } from "../../domain/ports/competition-standing-snapshot.repository.ts";
-import type {
-  CompetitionSwissProgress,
-  CompetitionSwissStandingReaderPort,
-} from "../../domain/ports/competition-swiss-standing-reader.port.ts";
+import type { CompetitionStandingStructureReaderPort } from "../../domain/ports/competition-standing-structure-reader.port.ts";
+import type { CompetitionSwissStandingReaderPort } from "../../domain/ports/competition-swiss-standing-reader.port.ts";
 import {
-  applySwissStandings,
-  type SwissStandingSnapshot,
-} from "../../domain/policies/apply-swiss-standings.ts";
+  composeCompetitionStandings,
+  type CompetitionStandings,
+} from "../../domain/policies/compose-competition-standings.ts";
 import { STATISTICS_PERMISSION } from "../../domain/policies/statistics-permissions.ts";
+
+export type { CompetitionStandings };
 
 export interface GetCompetitionStandingsInput {
   readonly actorId: ActorId;
@@ -24,19 +23,12 @@ export interface GetCompetitionStandingsInput {
   readonly competitionId: CompetitionId;
 }
 
-export interface CompetitionStandings extends Omit<CompetitionStandingSnapshot, "formulaVersion"> {
-  readonly formulaVersion:
-    | CompetitionStandingSnapshot["formulaVersion"]
-    | SwissStandingSnapshot["formulaVersion"];
-  readonly playoffSpots: number | null;
-  readonly swiss: CompetitionSwissProgress | null;
-}
-
 export interface GetCompetitionStandingsDependencies {
   readonly standings: CompetitionStandingSnapshotRepository;
-  readonly playoffSpots: CompetitionPlayoffSpotsReaderPort;
+  readonly structure: CompetitionStandingStructureReaderPort;
   readonly swissStandings: CompetitionSwissStandingReaderPort;
   readonly authorization: AuthorizationPort;
+  readonly clock: ClockPort;
 }
 
 export class GetCompetitionStandingsUseCase {
@@ -57,14 +49,19 @@ export class GetCompetitionStandingsUseCase {
         message: "The actor cannot read competition statistics",
       });
     }
-    const snapshot = await this.deps.standings.findByCompetition(input.competitionId);
-    if (!snapshot) return null;
-    const [playoffSpots, swiss] = await Promise.all([
-      this.deps.playoffSpots.find(input.organizationId, input.competitionId),
+    const [snapshot, structure, swiss] = await Promise.all([
+      this.deps.standings.findByCompetition(input.competitionId),
+      this.deps.structure.find(input.organizationId, input.competitionId),
       this.deps.swissStandings.find(input.organizationId, input.competitionId),
     ]);
-    return swiss
-      ? { ...applySwissStandings(snapshot, swiss), playoffSpots }
-      : { ...snapshot, playoffSpots, swiss: null };
+    return composeCompetitionStandings({
+      competitionId: input.competitionId,
+      organizationId: input.organizationId,
+      // The snapshot is keyed by competition alone; a mismatched tenant is treated as absent.
+      snapshot: snapshot?.organizationId === input.organizationId ? snapshot : null,
+      structure,
+      swiss,
+      now: this.deps.clock.now(),
+    });
   }
 }

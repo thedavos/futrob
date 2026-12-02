@@ -28,14 +28,13 @@ import type { PlayerMatchContributionRepository } from "../../domain/ports/playe
 import type { PlayerPersonalStatsRepository } from "../../domain/ports/player-personal-stats.repository.ts";
 import type { TeamCompetitionStatsRepository } from "../../domain/ports/team-competition-stats.repository.ts";
 import type { TeamMatchContributionRepository } from "../../domain/ports/team-match-contribution.repository.ts";
-import { aggregatePlayerContributions } from "../../domain/policies/aggregate-player-contributions.ts";
-import { aggregateTeamContributions } from "../../domain/policies/aggregate-team-contributions.ts";
+import type { CompetitionStandingStructureReaderPort } from "../../domain/ports/competition-standing-structure-reader.port.ts";
 import {
-  buildCompetitionStandings,
-  DEFAULT_COMPETITION_MATCH_POINTS,
-} from "../../domain/policies/build-competition-standings.ts";
+  saveCompetitionStandings,
+  savePlayerAggregates,
+  saveTeamAggregate,
+} from "../save-competition-projections.ts";
 import { projectOfficialResultContributions } from "../project-official-result/project-official-result-projection.ts";
-import { loadPointsRulesByEncounter } from "../load-points-rules-by-encounter.ts";
 import { officialSlotTimes } from "../official-slot-times.ts";
 import { addMatchedPlayerProfiles, addMatchedTeams } from "../matched-contribution-ids.ts";
 import type {
@@ -68,6 +67,8 @@ export interface RebuildCompetitionStatisticsDependencies {
   readonly matchRules: CompetitionMatchRulesReaderPort;
   /** Active sanction deductions (ADR-0028); absent means none. */
   readonly pointDeductions?: CompetitionPointDeductionReaderPort;
+  /** Tables of the current fixture (#359); absent keeps one competition-wide table. */
+  readonly standingStructure?: CompetitionStandingStructureReaderPort;
   readonly encounterReader?: EncounterReaderPort;
   readonly rebuildRankings: Pick<RebuildCompetitionRankingsUseCase, "execute">;
   readonly teamPerformanceLock?: TeamPerformanceRankingLockPort;
@@ -117,6 +118,7 @@ export class RebuildCompetitionStatisticsUseCase {
     const rebuilt = await this.deps.transaction.runInTransaction(async () => {
       await this.deps.contributions.deleteByCompetition(input.competitionId);
       await this.deps.teamContributions.deleteByCompetition(input.competitionId);
+      await this.deps.competitionStats.deleteByCompetition(input.competitionId);
       await this.deps.teamCompetitionStats.deleteByCompetition(input.competitionId);
       await this.deps.standings.deleteByCompetition(input.competitionId);
       let officialResultsProjected = 0;
@@ -151,13 +153,15 @@ export class RebuildCompetitionStatisticsUseCase {
         currentTeams,
         affectedTeams,
       );
-      await this.rebuildStandings(
-        input.competitionId,
-        input.organizationId,
-        previousTeams,
-        currentTeams,
-        officialSlotTimes(latestResults),
-      );
+      await saveCompetitionStandings(this.deps, {
+        competitionId: input.competitionId,
+        organizationId:
+          currentTeams[0]?.organizationId ??
+          previousTeams[0]?.organizationId ??
+          input.organizationId,
+        contributions: currentTeams,
+        occurredAtBySlot: officialSlotTimes(latestResults),
+      });
 
       return ok({
         competitionId: input.competitionId,
@@ -195,29 +199,22 @@ export class RebuildCompetitionStatisticsUseCase {
 
     const updatedAt = this.deps.clock.now();
     for (const playerProfileId of affectedPlayerProfiles) {
-      const competitionContributions = current.filter(
-        (contribution) =>
-          contribution.correlationStatus === "matched" &&
-          contribution.playerProfileId === playerProfileId,
-      );
-      await this.deps.competitionStats.upsert({
+      await savePlayerAggregates(this.deps, {
         playerProfileId,
         competitionId,
         organizationId,
-        ...aggregatePlayerContributions(competitionContributions),
-        updatedAt,
-      });
-
-      const personalContributions = (
-        await this.deps.contributions.listByPlayerProfile(playerProfileId)
-      ).filter(
-        (contribution) =>
-          contribution.correlationStatus === "matched" &&
-          contribution.playerProfileId === playerProfileId,
-      );
-      await this.deps.personalStats.upsert({
-        playerProfileId,
-        ...aggregatePlayerContributions(personalContributions),
+        competitionContributions: current.filter(
+          (contribution) =>
+            contribution.correlationStatus === "matched" &&
+            contribution.playerProfileId === playerProfileId,
+        ),
+        personalContributions: (
+          await this.deps.contributions.listByPlayerProfile(playerProfileId)
+        ).filter(
+          (contribution) =>
+            contribution.correlationStatus === "matched" &&
+            contribution.playerProfileId === playerProfileId,
+        ),
         updatedAt,
       });
     }
@@ -234,58 +231,17 @@ export class RebuildCompetitionStatisticsUseCase {
 
     const updatedAt = this.deps.clock.now();
     for (const teamId of affectedTeams) {
-      const competitionContributions = current.filter(
-        (contribution) =>
-          contribution.correlationStatus === "matched" && contribution.teamId === teamId,
-      );
-      await this.deps.teamCompetitionStats.upsert({
+      await saveTeamAggregate(this.deps, {
         teamId,
         competitionId,
         organizationId,
-        ...aggregateTeamContributions(competitionContributions),
+        contributions: current.filter(
+          (contribution) =>
+            contribution.correlationStatus === "matched" && contribution.teamId === teamId,
+        ),
         updatedAt,
       });
     }
-  }
-
-  private async rebuildStandings(
-    competitionId: CompetitionId,
-    scopeOrganizationId: OrganizationId | undefined,
-    previous: readonly TeamMatchContribution[],
-    current: readonly TeamMatchContribution[],
-    occurredAtBySlot: ReadonlyMap<string, Date>,
-  ): Promise<void> {
-    const contributionOrganizationId = current[0]?.organizationId ?? previous[0]?.organizationId;
-    const deductionOrganizationId = contributionOrganizationId ?? scopeOrganizationId;
-    const pointDeductions = deductionOrganizationId
-      ? ((await this.deps.pointDeductions?.listActive(deductionOrganizationId, competitionId)) ??
-        [])
-      : [];
-    // A competition with neither results nor deductions has no table to keep.
-    const organizationId =
-      contributionOrganizationId ?? (pointDeductions.length > 0 ? scopeOrganizationId : undefined);
-    if (!organizationId) {
-      await this.deps.standings.deleteByCompetition(competitionId);
-      return;
-    }
-    const pointsByEncounter = await loadPointsRulesByEncounter({
-      competitionId,
-      contributions: current,
-      matchRules: this.deps.matchRules,
-      encounterReader: this.deps.encounterReader,
-    });
-    await this.deps.standings.upsert(
-      buildCompetitionStandings({
-        competitionId,
-        organizationId,
-        contributions: current,
-        pointsRules: DEFAULT_COMPETITION_MATCH_POINTS,
-        pointsByEncounter,
-        pointDeductions,
-        occurredAtBySlot,
-        updatedAt: this.deps.clock.now(),
-      }),
-    );
   }
 }
 

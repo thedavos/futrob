@@ -63,6 +63,7 @@ export const publicCalendarFixture: readonly PublicCalendarEntryDto[] = [
 ];
 
 export const publicStandingsFixture: GetPublicStandingsResponse["standings"] = {
+  tables: [],
   rows: [
     {
       position: 1,
@@ -93,6 +94,42 @@ export const publicStandingsFixture: GetPublicStandingsResponse["standings"] = {
   ],
   swiss: null,
   qualifyingSpots: null,
+  updatedAt: "2026-11-03T03:00:00.000Z",
+};
+
+const groupRow = (position: number, teamName: string, wins: number, losses: number) => ({
+  position,
+  teamName,
+  played: wins + losses,
+  wins,
+  draws: 0,
+  losses,
+  goalsFor: wins * 2,
+  goalsAgainst: losses,
+  goalDifference: wins * 2 - losses,
+  points: wins * 3,
+  form: [],
+});
+
+/** Groups stage (#359): one table per group, each with its own cut. */
+export const publicGroupStandingsFixture: GetPublicStandingsResponse["standings"] = {
+  tables: [
+    {
+      stageKind: "groups",
+      groupLabel: "A",
+      qualifyingSpots: 1,
+      rows: [groupRow(1, "Atlético Norte", 2, 0), groupRow(2, "Real Sur", 0, 2)],
+    },
+    {
+      stageKind: "groups",
+      groupLabel: "B",
+      qualifyingSpots: 1,
+      rows: [groupRow(1, "Unión Este", 1, 1), groupRow(2, "Deportivo Oeste", 1, 1)],
+    },
+  ],
+  rows: [groupRow(1, "Atlético Norte", 2, 0), groupRow(2, "Real Sur", 0, 2)],
+  swiss: null,
+  qualifyingSpots: 1,
   updatedAt: "2026-11-03T03:00:00.000Z",
 };
 

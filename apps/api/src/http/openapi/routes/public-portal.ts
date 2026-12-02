@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  getPublicStandingsQuerySchema,
   publicCompetitionKeySchema,
   publicOrganizationSlugSchema,
   publicRankingKindSchema,
@@ -53,9 +54,13 @@ export const getPublicStandingsRoute = defineRoute({
   operationId: "getPublicStandings",
   tags: ["public-portal"],
   summary: "Read the official table of a published competition",
-  description: CACHE_NOTE,
+  description:
+    `${CACHE_NOTE} With \`include=tables\`, \`tables\` holds one table per league, group or ` +
+    "Swiss stage; without it the response omits `tables` and `rows` is the first table, the " +
+    "shape older clients accept (#359).",
   public: true,
   params: publicKeyParams,
+  query: getPublicStandingsQuerySchema,
   success: {
     status: 200,
     description: "Table rows with team names; empty before the first approved result",

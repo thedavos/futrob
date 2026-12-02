@@ -161,17 +161,45 @@ export const competitionStandingRowSchema = z.object({
 
 export type CompetitionStandingRowDto = z.infer<typeof competitionStandingRowSchema>;
 
+export const competitionStandingStageKindSchema = z.enum(["league", "groups", "swiss"]);
+
+export type CompetitionStandingStageKindDto = z.infer<typeof competitionStandingStageKindSchema>;
+
+/**
+ * One table: a league or Swiss stage, or one group of a groups stage (#359). Positions restart
+ * in each table. Knockout and playoffs results are in no table. A table stored before the split
+ * has no stage: every stage field is null until the competition is rebuilt.
+ */
+export const competitionStandingTableSchema = z.object({
+  stageId: z.string().min(1).nullable(),
+  stageKind: competitionStandingStageKindSchema.nullable(),
+  stageOrder: z.number().int().nonnegative(),
+  groupId: z.string().min(1).nullable(),
+  /** Letter to show ("A", "B"…); null for a table that is not a group. */
+  groupLabel: z.string().min(1).nullable(),
+  /** Teams this table sends to a later stage; null when nothing qualifies from it. */
+  qualifyingSpots: z.number().int().positive().nullable(),
+  rows: z.array(competitionStandingRowSchema),
+});
+
+export type CompetitionStandingTableDto = z.infer<typeof competitionStandingTableSchema>;
+
 export const competitionStandingSnapshotSchema = z.object({
   competitionId: z.string().min(1),
   organizationId: z.string().min(1),
+  /**
+   * Scoring and tiebreak formula, not the storage layout: splitting the table by stage and
+   * group (#359) kept points → GD → GF, so it stays `points-gd-gf-v1`. Installed clients
+   * validate this enum; adding a value would make them reject the whole response.
+   */
   formulaVersion: z.enum(["points-gd-gf-v1", "swiss-points-buchholz-gd-gf-v1"]),
+  /** In stage order, then group order. Defaults to none for a reader of an older API. */
+  tables: z.array(competitionStandingTableSchema).default([]),
+  /** @deprecated Rows of the first table only; read `tables`. Kept for older clients. */
   rows: z.array(competitionStandingRowSchema),
   sourceRevisionMax: z.number().int().nonnegative(),
   updatedAt: z.string().datetime(),
-  /**
-   * Teams that reach the playoffs from this table. Null when the format has no playoffs stage,
-   * or once a playoffs result is approved and the table no longer ranks the league alone.
-   */
+  /** @deprecated Qualifying spots of the first table; read `tables[].qualifyingSpots`. */
   playoffSpots: z.number().int().positive().nullable(),
   /** Round progress of a Swiss fixture; null in every other format. */
   swiss: swissProgressSchema.nullable(),

@@ -1,7 +1,11 @@
 import type {
   CompetitionStandingRowDto,
   CompetitionStandingSnapshotDto,
+  CompetitionStandingTableDto,
 } from "@futrob/api-contracts";
+import { standingsTables } from "@futrob/sdk";
+
+export { standingsAreEmpty, standingsTableKey, standingsTables } from "@futrob/sdk";
 
 /** Where the row's team name stands; the id is never shown as a name. */
 export type TeamNames =
@@ -17,12 +21,13 @@ export type StandingsTeamName =
 export type StandingsTableRow = {
   readonly row: CompetitionStandingRowDto;
   readonly team: StandingsTeamName;
-  /** True when the row sits inside the playoff places (or is the leader without a cut). */
+  /** True when the row sits inside the qualifying places (or is the leader without a cut). */
   readonly inHighlightedZone: boolean;
   /** Last row inside the playoff places; the cut line is drawn below it. */
   readonly lastAboveCut: boolean;
 };
 
+/** Leader of the only table; a competition split in groups has one leader per group. */
 export type StandingsLeaderSummary = {
   readonly teamId: string;
   readonly points: number;
@@ -47,6 +52,8 @@ export type StandingsSummary = {
    */
   readonly computedResults: number;
   readonly teamCount: number;
+  /** Tables shown: more than one means groups, each with its own leader in its table. */
+  readonly tableCount: number;
 };
 
 export function standingsTeamName(teamId: string, names: TeamNames): StandingsTeamName {
@@ -60,11 +67,11 @@ export function standingsTeamName(teamId: string, names: TeamNames): StandingsTe
  * re-sort here, so scoring and tiebreaks stay in `statistics`.
  */
 export function standingsTableRows(
-  snapshot: CompetitionStandingSnapshotDto,
+  table: CompetitionStandingTableDto,
   names: TeamNames,
 ): readonly StandingsTableRow[] {
-  const cut = playoffCut(snapshot);
-  return snapshot.rows.map((row, index) => ({
+  const cut = playoffCut(table);
+  return table.rows.map((row, index) => ({
     row,
     team: standingsTeamName(row.teamId, names),
     inHighlightedZone: cut !== null ? index < cut : row.position === 1,
@@ -72,17 +79,22 @@ export function standingsTableRows(
   }));
 }
 
-/** Playoff places when the table has teams on both sides of the cut. */
-export function playoffCut(snapshot: CompetitionStandingSnapshotDto): number | null {
-  const spots = snapshot.playoffSpots;
-  return spots !== null && snapshot.rows.length > spots ? spots : null;
+/** Qualifying places of one table when it has teams on both sides of the cut. */
+export function playoffCut(table: CompetitionStandingTableDto): number | null {
+  const spots = table.qualifyingSpots;
+  return spots !== null && table.rows.length > spots ? spots : null;
 }
 
-/** Derives summary KPIs strictly from the official standing rows without inventing metrics. */
+/**
+ * Derives summary KPIs strictly from the official standing rows without inventing metrics.
+ * Attack, defense and results span every table; the leader only exists with a single table.
+ */
 export function standingsSummary(snapshot: CompetitionStandingSnapshotDto): StandingsSummary {
-  const { rows } = snapshot;
-  const first = rows[0];
-  const second = rows[1];
+  const tables = standingsTables(snapshot);
+  const rows = tables.flatMap((table) => table.rows);
+  const [only] = tables.length === 1 ? tables : [];
+  const first = only?.rows[0];
+  const second = only?.rows[1];
   const leader: StandingsLeaderSummary | null = first
     ? {
         teamId: first.teamId,
@@ -102,6 +114,7 @@ export function standingsSummary(snapshot: CompetitionStandingSnapshotDto): Stan
     bestDefense,
     computedResults: Math.floor(totalTeamResults / 2),
     teamCount: rows.length,
+    tableCount: tables.length,
   };
 }
 

@@ -501,6 +501,8 @@ export interface MessageParamsByKey {
   readonly "standings.summary.join": { readonly first: string; readonly second: string };
   readonly "standings.summary.results.hint": { readonly teams: string; readonly time: string };
   readonly "standings.playoffCut": { readonly count: number };
+  readonly "standings.groupCut": { readonly count: number };
+  readonly "standings.group.title": { readonly label: string };
   readonly "standings.swiss.round": { readonly current: number; readonly total: number };
   readonly "standings.swiss.completed": { readonly completed: number; readonly total: number };
   readonly "standings.swiss.byes": { readonly count: number };

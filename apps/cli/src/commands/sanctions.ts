@@ -1,5 +1,6 @@
 import { Effect, Result } from "effect";
 import { SANCTION_LIMITS, type GetCompetitionStandingsResponse } from "@futrob/api-contracts";
+import { standingsTables } from "@futrob/sdk";
 import { ApiError, UsageError, type CliError } from "../lib/errors.ts";
 import { apiCall, type ClientConfig } from "../lib/futrob-client.ts";
 import { flagString, parseCommon } from "../lib/parse-flags.ts";
@@ -46,7 +47,12 @@ export function sanctionList(raw: string[]): Effect.Effect<number, CliError> {
 }
 
 function teamPoints(response: GetCompetitionStandingsResponse, teamId: string) {
-  const row = response.standings?.rows.find((candidate) => candidate.teamId === teamId);
+  // A Team ranks in at most one table (its league, group or Swiss stage; #359).
+  const row = response.standings
+    ? standingsTables(response.standings)
+        .flatMap((table) => table.rows)
+        .find((candidate) => candidate.teamId === teamId)
+    : undefined;
   return { points: row?.points ?? 0, pointsDeducted: row?.pointsDeducted ?? 0 };
 }
 

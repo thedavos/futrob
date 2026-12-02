@@ -239,6 +239,13 @@ export class PostgresTeamCompetitionStatsRepository implements TeamCompetitionSt
     return result.rows.map(rehydrateTeamCompetitionStats);
   }
 
+  async deleteByTeamAndCompetition(teamId: TeamId, competitionId: CompetitionId): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `DELETE FROM team_competition_stats WHERE team_id = $1 AND competition_id = $2`,
+      [teamId, competitionId],
+    );
+  }
+
   async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
     await getPgExecutor(this.pool).query(
       `DELETE FROM team_competition_stats WHERE competition_id = $1`,
@@ -252,20 +259,23 @@ export class PostgresCompetitionStandingSnapshotRepository implements Competitio
 
   async upsert(snapshot: CompetitionStandingSnapshot): Promise<void> {
     await getPgExecutor(this.pool).query(
+      // `rows` held the single table of formula v1; tables carry every row since v2 (#359).
       `INSERT INTO competition_standing_snapshots (
-         competition_id, organization_id, formula_version, rows, source_revision_max, updated_at
-       ) VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+         competition_id, organization_id, formula_version, rows, tables, source_revision_max,
+         updated_at
+       ) VALUES ($1, $2, $3, '[]'::jsonb, $4::jsonb, $5, $6)
        ON CONFLICT (competition_id) DO UPDATE SET
          organization_id = EXCLUDED.organization_id,
          formula_version = EXCLUDED.formula_version,
          rows = EXCLUDED.rows,
+         tables = EXCLUDED.tables,
          source_revision_max = EXCLUDED.source_revision_max,
          updated_at = EXCLUDED.updated_at`,
       [
         snapshot.competitionId,
         snapshot.organizationId,
         snapshot.formulaVersion,
-        JSON.stringify(snapshot.rows),
+        JSON.stringify(snapshot.tables),
         snapshot.sourceRevisionMax,
         snapshot.updatedAt.toISOString(),
       ],

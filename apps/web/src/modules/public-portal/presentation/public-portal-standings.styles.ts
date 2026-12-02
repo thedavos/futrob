@@ -3,6 +3,13 @@ import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
 export const standingsStyles = stylex.create({
+  /** One stage or group table with its own heading and cut legend (#359). */
+  groupTable: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.75rem",
+    minWidth: 0,
+  },
   stack: {
     display: "flex",
     flexDirection: "column",

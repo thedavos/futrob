@@ -72,17 +72,19 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
   return (
     <section aria-label={t("standings.summary.label")}>
       <ProfileKpiGroup>
-        <ProfileKpiStat
-          emptyLabel={unavailable}
-          hint={leaderHint}
-          icon={TrophyIcon}
-          label={t("standings.summary.leader")}
-          value={
-            summary.leader
-              ? t("standings.summary.points", { points: integer.format(summary.leader.points) })
-              : null
-          }
-        />
+        {summary.tableCount > 1 ? null : (
+          <ProfileKpiStat
+            emptyLabel={unavailable}
+            hint={leaderHint}
+            icon={TrophyIcon}
+            label={t("standings.summary.leader")}
+            value={
+              summary.leader
+                ? t("standings.summary.points", { points: integer.format(summary.leader.points) })
+                : null
+            }
+          />
+        )}
         <ProfileKpiStat
           emptyLabel={unavailable}
           hint={goalsLeaderHint(summary.bestAttack, rate, t)}

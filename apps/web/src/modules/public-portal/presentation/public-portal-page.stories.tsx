@@ -18,6 +18,7 @@ import {
   publicCompetitionFixture,
   publicRankingFixture,
   publicRulesFixture,
+  publicGroupStandingsFixture,
   publicStandingsFixture,
 } from "./public-portal.fixtures.ts";
 import { PortalCalendarView } from "./public-portal-calendar.tsx";
@@ -34,6 +35,7 @@ type Scenario =
   | "calendar"
   | "noFixture"
   | "standings"
+  | "standingsGroups"
   | "standingsEmpty"
   | "bracket"
   | "bracketEmpty"
@@ -63,6 +65,7 @@ const SECTION_OF: Record<Exclude<Scenario, "notFound">, PortalSection> = {
   calendar: "calendar",
   noFixture: "calendar",
   standings: "standings",
+  standingsGroups: "standings",
   standingsEmpty: "standings",
   bracket: "bracket",
   bracketEmpty: "bracket",
@@ -99,10 +102,12 @@ function body(scenario: Exclude<Scenario, "notFound">): ReactNode {
       return <PortalCalendarView calendar={NO_CALENDAR} />;
     case "standings":
       return <PortalStandingsView standings={publicStandingsFixture} />;
+    case "standingsGroups":
+      return <PortalStandingsView standings={publicGroupStandingsFixture} />;
     case "standingsEmpty":
       return (
         <PortalStandingsView
-          standings={{ rows: [], swiss: null, qualifyingSpots: null, updatedAt: null }}
+          standings={{ tables: [], rows: [], swiss: null, qualifyingSpots: null, updatedAt: null }}
         />
       );
     case "bracket":
@@ -217,6 +222,7 @@ const meta = {
         "calendar",
         "noFixture",
         "standings",
+        "standingsGroups",
         "standingsEmpty",
         "bracket",
         "bracketEmpty",
@@ -264,6 +270,16 @@ export const Cover: Story = {
 export const Calendar: Story = { name: "Calendario y resultados", args: { scenario: "calendar" } };
 export const NoFixture: Story = { name: "Sin fixture", args: { scenario: "noFixture" } };
 export const Standings: Story = { name: "Tabla", args: { scenario: "standings" } };
+export const StandingsGroups: Story = {
+  name: "Tabla por grupos",
+  args: { scenario: "standingsGroups" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: "Grupo A" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Grupo B" })).toBeVisible();
+    await expect(canvas.getAllByText("El primero clasifica a la siguiente fase")).toHaveLength(2);
+  },
+};
 export const StandingsEmpty: Story = { name: "Tabla vacía", args: { scenario: "standingsEmpty" } };
 export const Bracket: Story = { name: "Bracket", args: { scenario: "bracket" } };
 export const BracketEmpty: Story = {

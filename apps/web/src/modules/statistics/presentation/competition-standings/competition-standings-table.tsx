@@ -1,7 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { CompetitionStandingSnapshotDto } from "@futrob/api-contracts";
+import type {
+  CompetitionStandingSnapshotDto,
+  CompetitionStandingTableDto,
+} from "@futrob/api-contracts";
 import { CheckCircleIcon, FlagCheckeredIcon, TableIcon } from "@phosphor-icons/react";
 import {
   applyStyles,
@@ -19,7 +22,9 @@ import {
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   playoffCut,
+  standingsTableKey,
   standingsTableRows,
+  standingsTables,
   swissStandingsProgress,
   type TeamNames,
 } from "./competition-standings-model.ts";
@@ -74,8 +79,7 @@ export function CompetitionStandingsTable({
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(snapshot.updatedAt));
-  const rows = standingsTableRows(snapshot, names);
-  const cut = playoffCut(snapshot);
+  const tables = standingsTables(snapshot);
   const preFormFigures = snapshot.swiss ? SWISS_PRE_FORM : LEAGUE_PRE_FORM;
   const progress = swissStandingsProgress(snapshot.swiss);
   const tiebreakCopy =
@@ -111,7 +115,7 @@ export function CompetitionStandingsTable({
           </Caption>
         </p>
         <Button
-          aria-controls={tableId}
+          aria-controls={tables.map((table) => `${tableId}-${standingsTableKey(table)}`).join(" ")}
           aria-expanded={allColumns}
           className={styles.columnsToggle}
           onClick={() => setAllColumns((value) => !value)}
@@ -122,11 +126,69 @@ export function CompetitionStandingsTable({
         </Button>
       </div>
       {snapshot.swiss ? <Caption as="p">{t("standings.swiss.tiebreak")}</Caption> : null}
+      {tables.map((table) => (
+        <StandingsTableSection
+          allColumns={allColumns}
+          formats={formats}
+          headingId={headingId}
+          id={`${tableId}-${standingsTableKey(table)}`}
+          key={standingsTableKey(table)}
+          names={names}
+          preFormFigures={preFormFigures}
+          t={t}
+          table={table}
+        />
+      ))}
+    </section>
+  );
+}
+
+/**
+ * One table: a league or Swiss stage, or one group with its own positions and cut (#359).
+ * A group table is named by its letter; a single table keeps the page heading as its name.
+ */
+function StandingsTableSection({
+  allColumns,
+  formats,
+  headingId,
+  id,
+  names,
+  preFormFigures,
+  t,
+  table,
+}: {
+  readonly allColumns: boolean;
+  readonly formats: StandingsFormats;
+  readonly headingId: string;
+  readonly id: string;
+  readonly names: TeamNames;
+  readonly preFormFigures: readonly PreFormFigureId[];
+  readonly t: Translator;
+  readonly table: CompetitionStandingTableDto;
+}) {
+  const groupHeadingId = useId();
+  const rows = standingsTableRows(table, names);
+  const cut = playoffCut(table);
+  const title = table.groupLabel ? t("standings.group.title", { label: table.groupLabel }) : null;
+  const cutCopy =
+    cut === null
+      ? null
+      : table.stageKind === "groups"
+        ? t("standings.groupCut", { count: cut })
+        : t("standings.playoffCut", { count: cut });
+
+  return (
+    <div {...applyStyles(styles.groupTable)}>
+      {title ? (
+        <h3 id={groupHeadingId} {...applyStyles(typography.title)}>
+          {title}
+        </h3>
+      ) : null}
       <Table
         className={styles.table}
         containerClassName={styles.tableContainer}
-        containerLabelledBy={headingId}
-        id={tableId}
+        containerLabelledBy={title ? groupHeadingId : headingId}
+        id={id}
       >
         <TableHeader className={styles.header}>
           <TableRow className={styles.headerRow}>
@@ -180,7 +242,7 @@ export function CompetitionStandingsTable({
       </Table>
       <div {...applyStyles(styles.footer)}>
         <div {...applyStyles(styles.legend)}>
-          {cut === null ? (
+          {cutCopy === null ? (
             <span {...applyStyles(typography.caption, styles.legendItem)}>
               <span aria-hidden="true" {...applyStyles(styles.legendBar)} />
               {t("standings.legend.leader")}
@@ -189,7 +251,7 @@ export function CompetitionStandingsTable({
             <>
               <span {...applyStyles(typography.caption, styles.legendItem, styles.cutNote)}>
                 <span aria-hidden="true" {...applyStyles(styles.legendBar)} />
-                {t("standings.playoffCut", { count: cut })}
+                {cutCopy}
               </span>
               <span {...applyStyles(typography.caption, styles.legendItem)}>
                 <span aria-hidden="true" {...applyStyles(styles.legendDash)} />
@@ -200,7 +262,7 @@ export function CompetitionStandingsTable({
         </div>
         <Caption as="span">{t("standings.legend.form")}</Caption>
       </div>
-    </section>
+    </div>
   );
 }
 

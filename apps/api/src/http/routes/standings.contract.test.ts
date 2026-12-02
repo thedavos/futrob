@@ -3,7 +3,12 @@ import { createApp } from "@/app.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
 import { INTERNAL_JOB_SECRET, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
-import { getCompetitionStandingsResponseSchema } from "@futrob/api-contracts";
+import {
+  competitionStandingRowSchema,
+  getCompetitionStandingsResponseSchema,
+} from "@futrob/api-contracts";
+import { COMPETITION_STANDING_FORMULA_VERSION } from "@futrob/statistics";
+import { z } from "zod";
 import { generateFixturePlan } from "@futrob/scheduling";
 import {
   seedPerformanceModule,
@@ -14,6 +19,22 @@ import {
   performanceHome,
   performanceScope,
 } from "../../../../../packages/statistics/src/domain/policies/team-performance.fixture.ts";
+
+/** The standings snapshot as validated by clients released before #359 (mobile included). */
+const legacyStandingsSchema = z.object({
+  standings: z
+    .object({
+      competitionId: z.string().min(1),
+      organizationId: z.string().min(1),
+      formulaVersion: z.enum(["points-gd-gf-v1", "swiss-points-buchholz-gd-gf-v1"]),
+      rows: z.array(competitionStandingRowSchema),
+      sourceRevisionMax: z.number().int().nonnegative(),
+      updatedAt: z.string().datetime(),
+      playoffSpots: z.number().int().positive().nullable(),
+      swiss: z.unknown().nullable(),
+    })
+    .nullable(),
+});
 
 const PATH = "/organizations/{organizationId}/competitions/{competitionId}/standings";
 const URL = "/api/v1/organizations/organization-1/competitions/competition-1/standings";
@@ -54,7 +75,16 @@ describe("competition standings OpenAPI contract", () => {
     const withoutFixture = await app.request(URL, { headers: serviceHeaders("actor-1") });
     expect(withoutFixture.status).toBe(200);
     await expectMatchesOpenApi(withoutFixture.clone(), "get", PATH);
-    const before = getCompetitionStandingsResponseSchema.parse(await withoutFixture.json());
+    const stored = await modules.statistics.ports.standings.findByCompetition(
+      performanceScope.competitionId,
+    );
+    expect(stored?.formulaVersion).toBe(COMPETITION_STANDING_FORMULA_VERSION);
+    const json = await withoutFixture.json();
+    // Stored as v2 (one table per stage), still readable by a client that predates `tables`.
+    expect(legacyStandingsSchema.safeParse(json).success).toBe(true);
+    const before = getCompetitionStandingsResponseSchema.parse(json);
+    expect(before.standings?.formulaVersion).toBe("points-gd-gf-v1");
+    expect(before.standings?.tables.map((table) => table.rows.length)).toEqual([2]);
     expect(before.standings?.playoffSpots).toBeNull();
     expect(before.standings?.rows.map((row) => row.form.length)).toEqual([3, 3]);
 

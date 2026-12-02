@@ -1,43 +1,27 @@
 import type { TeamId } from "@futrob/shared-kernel";
-import {
-  COMPETITION_STANDING_SWISS_FORMULA_VERSION,
-  type CompetitionStandingRow,
-  type CompetitionStandingSnapshot,
-} from "../entities/competition-standing-snapshot.ts";
-import type {
-  CompetitionSwissProgress,
-  CompetitionSwissStandingContext,
-} from "../ports/competition-swiss-standing-reader.port.ts";
-
-export interface SwissStandingSnapshot extends Omit<CompetitionStandingSnapshot, "formulaVersion"> {
-  readonly formulaVersion: typeof COMPETITION_STANDING_SWISS_FORMULA_VERSION;
-  readonly swiss: CompetitionSwissProgress;
-}
+import type { CompetitionStandingRow } from "../entities/competition-standing-snapshot.ts";
+import type { CompetitionSwissStandingContext } from "../ports/competition-swiss-standing-reader.port.ts";
 
 /**
- * The Swiss table over the official snapshot, computed on each read (ADR-0027, section 4): byes
+ * The Swiss table over the official rows, computed on each read (ADR-0027, section 4): byes
  * and withdrawals never rebuild the snapshot, which keeps holding approved results only. Order:
  * points, Buchholz, goal difference, goals for, seed. Played and W/D/L stay official, so a bye
- * adds points but no match.
+ * adds points but no match. There is no table before the first official result or credited bye;
+ * a round settled only by a bye already lists the rested Team (#359).
  */
 export function applySwissStandings(
-  snapshot: CompetitionStandingSnapshot,
+  officialRows: readonly CompetitionStandingRow[],
   context: CompetitionSwissStandingContext,
-): SwissStandingSnapshot {
-  const progress: CompetitionSwissProgress = {
-    roundsTotal: context.roundsTotal,
-    roundsCompleted: context.roundsCompleted,
-    currentRound: context.currentRound,
-    isFinal: context.isFinal,
-  };
-  const base = {
-    ...snapshot,
-    formulaVersion: COMPETITION_STANDING_SWISS_FORMULA_VERSION,
-    swiss: progress,
-  };
-  if (snapshot.rows.length === 0 && context.opponentsByTeam.size === 0) return base;
+): CompetitionStandingRow[] {
+  if (
+    officialRows.length === 0 &&
+    context.opponentsByTeam.size === 0 &&
+    context.byesByTeam.size === 0
+  ) {
+    return [];
+  }
 
-  const official = new Map(snapshot.rows.map((row) => [row.teamId, row]));
+  const official = new Map(officialRows.map((row) => [row.teamId, row]));
   const seedOrder = new Map(context.seed.map((teamId, index) => [teamId, index]));
   const teamIds = [...new Set([...context.seed, ...official.keys()])];
   const byesOf = (teamId: TeamId) => context.byesByTeam.get(teamId) ?? 0;
@@ -50,7 +34,7 @@ export function applySwissStandings(
   const pointsOf = (teamId: TeamId) => points.get(teamId) ?? 0;
   const withdrawn = new Set(context.withdrawnTeamIds);
 
-  const rows = teamIds
+  return teamIds
     .map((teamId): CompetitionStandingRow => {
       const row = official.get(teamId) ?? emptyRow(teamId);
       const rivals = context.opponentsByTeam.get(teamId) ?? [];
@@ -77,8 +61,6 @@ export function applySwissStandings(
           (seedOrder.get(right.teamId) ?? seedOrder.size),
     )
     .map((row, index) => ({ ...row, position: index + 1 }));
-
-  return { ...base, rows };
 }
 
 function emptyRow(teamId: TeamId): CompetitionStandingRow {

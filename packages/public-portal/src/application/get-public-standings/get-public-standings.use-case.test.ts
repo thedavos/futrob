@@ -30,12 +30,28 @@ const row = (position: number, teamId: typeof BARRANCO, points: number) => ({
   form: points === 3 ? (["draw", "win"] as const) : (["draw", "loss"] as const),
 });
 
+function table(input: {
+  readonly rows: readonly object[];
+  readonly stageKind?: "league" | "groups" | "swiss";
+  readonly groupLabel?: string;
+  readonly qualifyingSpots?: number;
+  readonly stageId?: string;
+  readonly groupId?: string;
+}) {
+  return {
+    ...input,
+    stageKind: input.stageKind ?? "league",
+    groupLabel: input.groupLabel ?? null,
+    qualifyingSpots: input.qualifyingSpots ?? null,
+    rows: input.rows as ReturnType<typeof row>[],
+  };
+}
+
 describe("GetPublicStandingsUseCase", () => {
   it("returns the official table in snapshot order with public team names", async () => {
     const standings = countingStandings(async () => ({
-      rows: [row(1, BARRANCO, 3), row(2, SURQUILLO, 0)],
+      tables: [table({ rows: [row(1, BARRANCO, 3), row(2, SURQUILLO, 0)], qualifyingSpots: 2 })],
       swiss: null,
-      qualifyingSpots: 2,
       updatedAt: UPDATED_AT,
     }));
     const result = await new GetPublicStandingsUseCase({
@@ -45,36 +61,42 @@ describe("GetPublicStandingsUseCase", () => {
     }).execute({ key: PUBLIC_KEY });
 
     expect(result.isOk() && result.value).toEqual({
-      rows: [
+      tables: [
         {
-          position: 1,
-          teamName: "Barranco FC",
-          played: 1,
-          wins: 1,
-          draws: 0,
-          losses: 0,
-          goalsFor: 2,
-          goalsAgainst: 0,
-          goalDifference: 2,
-          points: 3,
-          form: ["draw", "win"],
-        },
-        {
-          position: 2,
-          teamName: "Surquillo United",
-          played: 1,
-          wins: 0,
-          draws: 0,
-          losses: 1,
-          goalsFor: 0,
-          goalsAgainst: 2,
-          goalDifference: -2,
-          points: 0,
-          form: ["draw", "loss"],
+          stageKind: "league",
+          groupLabel: null,
+          qualifyingSpots: 2,
+          rows: [
+            {
+              position: 1,
+              teamName: "Barranco FC",
+              played: 1,
+              wins: 1,
+              draws: 0,
+              losses: 0,
+              goalsFor: 2,
+              goalsAgainst: 0,
+              goalDifference: 2,
+              points: 3,
+              form: ["draw", "win"],
+            },
+            {
+              position: 2,
+              teamName: "Surquillo United",
+              played: 1,
+              wins: 0,
+              draws: 0,
+              losses: 1,
+              goalsFor: 0,
+              goalsAgainst: 2,
+              goalDifference: -2,
+              points: 0,
+              form: ["draw", "loss"],
+            },
+          ],
         },
       ],
       swiss: null,
-      qualifyingSpots: 2,
       updatedAt: UPDATED_AT,
     });
     expect(standings.calls).toEqual([COMPETITION_ID]);
@@ -84,9 +106,15 @@ describe("GetPublicStandingsUseCase", () => {
     const result = await new GetPublicStandingsUseCase({
       competitions: publishedReader(competitionSource()),
       standings: countingStandings(async () => ({
-        rows: [{ ...row(1, BARRANCO, 3), organizationId: ORGANIZATION_ID }],
+        tables: [
+          table({
+            stageId: "plan-1:stage:1",
+            groupId: "group-1",
+            groupLabel: "A",
+            rows: [{ ...row(1, BARRANCO, 3), organizationId: ORGANIZATION_ID }],
+          }),
+        ],
         swiss: null,
-        qualifyingSpots: null,
         updatedAt: UPDATED_AT,
       })),
       teams: teamDirectory(TEAM_NAMES),
@@ -94,7 +122,13 @@ describe("GetPublicStandingsUseCase", () => {
 
     expect(result.isOk()).toBe(true);
     if (!result.isOk()) return;
-    expect(Object.keys(result.value.rows[0] ?? {}).sort()).toEqual([
+    expect(Object.keys(result.value.tables[0] ?? {}).sort()).toEqual([
+      "groupLabel",
+      "qualifyingSpots",
+      "rows",
+      "stageKind",
+    ]);
+    expect(Object.keys(result.value.tables[0]?.rows[0] ?? {}).sort()).toEqual([
       "draws",
       "form",
       "goalDifference",
@@ -108,7 +142,7 @@ describe("GetPublicStandingsUseCase", () => {
       "wins",
     ]);
     const wire = JSON.stringify(result.value);
-    for (const internal of [BARRANCO, COMPETITION_ID, ORGANIZATION_ID]) {
+    for (const internal of [BARRANCO, COMPETITION_ID, ORGANIZATION_ID, "plan-1", "group-1"]) {
       expect(wire).not.toContain(internal);
     }
   });
@@ -120,28 +154,59 @@ describe("GetPublicStandingsUseCase", () => {
       teams: teamDirectory(TEAM_NAMES),
     }).execute({ key: PUBLIC_KEY });
 
-    expect(result.isOk() && result.value).toEqual({
-      rows: [],
-      swiss: null,
-      qualifyingSpots: null,
-      updatedAt: null,
-    });
+    expect(result.isOk() && result.value).toEqual({ tables: [], swiss: null, updatedAt: null });
   });
 
   it("leaves out a row whose team has no public name instead of printing an id", async () => {
     const result = await new GetPublicStandingsUseCase({
       competitions: publishedReader(competitionSource()),
       standings: countingStandings(async () => ({
-        rows: [row(1, MIRAFLORES, 3), row(2, BARRANCO, 0)],
+        tables: [table({ rows: [row(1, MIRAFLORES, 3), row(2, BARRANCO, 0)] })],
         swiss: null,
-        qualifyingSpots: null,
         updatedAt: UPDATED_AT,
       })),
       teams: teamDirectory(new Map([[BARRANCO, "Barranco FC"]])),
     }).execute({ key: PUBLIC_KEY });
 
-    expect(result.isOk() && result.value.rows.map((item) => item.teamName)).toEqual([
+    expect(result.isOk() && result.value.tables[0]?.rows.map((item) => item.teamName)).toEqual([
       "Barranco FC",
+    ]);
+  });
+
+  it("publishes one table per group with its letter and cut (#359)", async () => {
+    const result = await new GetPublicStandingsUseCase({
+      competitions: publishedReader(competitionSource()),
+      standings: countingStandings(async () => ({
+        tables: [
+          table({
+            stageKind: "groups",
+            groupLabel: "A",
+            qualifyingSpots: 1,
+            rows: [row(1, BARRANCO, 3)],
+          }),
+          table({
+            stageKind: "groups",
+            groupLabel: "B",
+            qualifyingSpots: 1,
+            rows: [row(1, SURQUILLO, 3)],
+          }),
+        ],
+        swiss: null,
+        updatedAt: UPDATED_AT,
+      })),
+      teams: teamDirectory(TEAM_NAMES),
+    }).execute({ key: PUBLIC_KEY });
+
+    expect(
+      result.isOk() &&
+        result.value.tables.map((group) => [
+          group.groupLabel,
+          group.qualifyingSpots,
+          group.rows.map((item) => item.teamName),
+        ]),
+    ).toEqual([
+      ["A", 1, ["Barranco FC"]],
+      ["B", 1, ["Surquillo United"]],
     ]);
   });
 

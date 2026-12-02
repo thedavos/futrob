@@ -17,6 +17,7 @@ import type { OfficialEncounterScore } from "../../domain/ports/official-encount
 import { findEncounter } from "../../domain/policies/edit-fixture-encounter.ts";
 import { generateFixturePlan } from "../../domain/policies/generate-fixture-plan.ts";
 import { FixturePlans, Matches, Snapshots } from "../generate-competition-fixture.test-harness.ts";
+import { ReconcileCompetitionFixtureUseCase } from "../reconcile-competition-fixture/reconcile-competition-fixture.use-case.ts";
 import { AdvanceFixtureFromOfficialResultUseCase } from "./advance-fixture-from-official-result.use-case.ts";
 
 const organizationId = asOrganizationId("org-1");
@@ -34,6 +35,7 @@ function setup(options: {
   readonly knockoutMatches?: 1 | 2;
   readonly knockoutMode?: SeriesResolutionMode;
   readonly groups?: FixtureGenerationSpec["groups"];
+  readonly playoffs?: FixtureGenerationSpec["playoffs"];
 }) {
   const knockoutMode = options.knockoutMode ?? "aggregate_score";
   const generated = generateFixturePlan({
@@ -50,6 +52,7 @@ function setup(options: {
     seed: options.seed,
     homeAndAway: false,
     ...(options.groups ? { groups: options.groups } : {}),
+    ...(options.playoffs ? { playoffs: options.playoffs } : {}),
   });
   const fixtures = new FixturePlans();
   fixtures.rows.set(generated.id, generated);
@@ -64,6 +67,7 @@ function setup(options: {
     await deleteSnapshots(ids);
   };
   const participantChanges: EncounterId[] = [];
+  const pointDeductions: { teamId: TeamId; points: number }[] = [];
   const source: CompetitionFixtureSourceSnapshot = {
     organizationId,
     competitionId,
@@ -74,10 +78,10 @@ function setup(options: {
     officialMatchCounts: { regular: 1, knockout: options.knockoutMatches ?? 2 },
     resolutionModes: { regular: "independent_matches", knockout: knockoutMode },
     standingPoints: { winPoints: 3, drawPoints: 1, lossPoints: 0 },
-    pointDeductions: [],
+    pointDeductions,
     approvedParticipants: [...options.seed],
   };
-  const useCase = new AdvanceFixtureFromOfficialResultUseCase({
+  const deps: ConstructorParameters<typeof AdvanceFixtureFromOfficialResultUseCase>[0] = {
     clock: { now: () => new Date("2026-11-10T00:00:00.000Z") },
     editGuard: {
       canEdit: async ({ encounterId }) => !scores.has(encounterId) && !selections.has(encounterId),
@@ -107,7 +111,9 @@ function setup(options: {
         throw new Error("Only a Swiss plan delegates to the Swiss reconciliation");
       },
     },
-  });
+  };
+  const useCase = new AdvanceFixtureFromOfficialResultUseCase(deps);
+  const reconcileCompetition = new ReconcileCompetitionFixtureUseCase(deps);
   const occupancy = {
     hasApprovedOfficialResult: async (ids: readonly EncounterId[]) =>
       ids.some((id) => scores.has(id)),
@@ -130,9 +136,13 @@ function setup(options: {
   const advance = (encounterId: EncounterId) =>
     useCase.execute({ organizationId, competitionId, encounterId });
 
+  const reconcile = () => reconcileCompetition.execute({ organizationId, competitionId });
+
   return {
     approve,
     advance,
+    reconcile,
+    pointDeductions,
     encounter,
     encounters,
     participantChanges,
@@ -388,5 +398,101 @@ describe("AdvanceFixtureFromOfficialResultUseCase", () => {
 
     expect(outcome.isErr() && outcome.error.code).toBe("scheduling.tie_requires_organizer_review");
     expect(plan()).toEqual(before);
+  });
+});
+
+describe("point deductions in qualification (#359)", () => {
+  /**
+   * Three Teams for two playoff places. Without sanctions A has 6 points, B 3 and C 0; a
+   * deduction of 4 leaves B at -1, below C.
+   */
+  function leaguePlayoffs() {
+    const fixture = setup({
+      format: "league-playoffs",
+      seed: [teamA, teamB, teamC],
+      knockoutMatches: 1,
+      knockoutMode: "independent_matches",
+      playoffs: { teamCount: 2 },
+    });
+    const league = fixture.stageRounds(0).flatMap((round) => round.encounters);
+    const playoff = fixture.stageRounds(1)[0]!.encounters[0]!;
+    const strength = [teamA, teamB, teamC];
+    const played = league.filter(
+      (encounter) => encounter.home.kind === "team" && encounter.away.kind === "team",
+    );
+    for (const encounter of played) {
+      const { home, away } = encounter;
+      if (home.kind !== "team" || away.kind !== "team")
+        throw new Error("league slot is not a Team");
+      fixture.approve(
+        encounter.id,
+        strength.indexOf(home.teamId) < strength.indexOf(away.teamId) ? [1, 0] : [0, 1],
+      );
+    }
+    const qualified = () => {
+      const { home, away } = fixture.encounter(playoff.id);
+      return [home, away].map((slot) => (slot.kind === "team" ? slot.teamId : null));
+    };
+    return { ...fixture, last: played.at(-1)!, playoff, qualified };
+  }
+
+  it("ranks the sanctioned Team by its remaining points, even below zero", async () => {
+    const { advance, last, pointDeductions, qualified } = leaguePlayoffs();
+    pointDeductions.push({ teamId: teamB, points: 4 });
+
+    expect((await advance(last.id)).isOk()).toBe(true);
+
+    expect(qualified()).toEqual([teamA, teamC]);
+  });
+
+  it("reconciles the bracket for the competition when a deduction is imposed or revoked", async () => {
+    const { advance, last, pointDeductions, qualified, reconcile } = leaguePlayoffs();
+    expect((await advance(last.id)).isOk()).toBe(true);
+    expect(qualified()).toEqual([teamA, teamB]);
+
+    pointDeductions.push({ teamId: teamB, points: 4 });
+    const imposed = await reconcile();
+    expect(imposed.isOk() && imposed.value.changedEncounterIds).toHaveLength(1);
+    expect(qualified()).toEqual([teamA, teamC]);
+
+    pointDeductions.splice(0);
+    expect((await reconcile()).isOk()).toBe(true);
+    expect(qualified()).toEqual([teamA, teamB]);
+  });
+
+  it("refuses to swap a qualifier whose playoff already has a selection", async () => {
+    const { advance, last, playoff, plan, pointDeductions, reconcile, selections } =
+      leaguePlayoffs();
+    expect((await advance(last.id)).isOk()).toBe(true);
+    selections.add(playoff.id);
+    const before = plan();
+
+    pointDeductions.push({ teamId: teamB, points: 4 });
+    const outcome = await reconcile();
+
+    expect(outcome.isErr() && outcome.error.code).toBe("scheduling.advancement_not_reversible");
+    expect(plan()).toEqual(before);
+  });
+
+  it("writes nothing when a deduction changes no qualifier", async () => {
+    const { advance, last, plan, pointDeductions, reconcile } = leaguePlayoffs();
+    expect((await advance(last.id)).isOk()).toBe(true);
+    const before = plan();
+
+    pointDeductions.push({ teamId: teamC, points: 1 });
+    const outcome = await reconcile();
+
+    expect(outcome.isOk() && outcome.value.changedEncounterIds).toEqual([]);
+    expect(plan()).toEqual(before);
+  });
+
+  it("keeps the qualifier when a deduction only levels points: goal difference decides", async () => {
+    const { advance, last, playoff, pointDeductions, reconcile, encounter } = leaguePlayoffs();
+    expect((await advance(last.id)).isOk()).toBe(true);
+
+    // B: 3 - 3 = 0 points, goal difference 0; C: 0 points, goal difference -2.
+    pointDeductions.push({ teamId: teamB, points: 3 });
+    expect((await reconcile()).isOk()).toBe(true);
+    expect(encounter(playoff.id).away).toMatchObject({ kind: "team", teamId: teamB });
   });
 });

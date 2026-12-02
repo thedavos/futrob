@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import type { RankingKindDto, RankingRowDto } from "@futrob/api-contracts";
+import type {
+  CompetitionStandingTableDto,
+  RankingKindDto,
+  RankingRowDto,
+} from "@futrob/api-contracts";
 import {
   DEFAULT_RANKING_KIND,
   RANKING_KINDS,
@@ -8,7 +12,10 @@ import {
   rankingPlayerName,
   rankingTeamIds,
   selectRankingSnapshot,
+  standingsAreEmpty,
+  standingsTableKey,
   standingsTableRows,
+  standingsTables,
   swissStandingsProgress,
   type StandingsTableRow,
   type SwissStandingsProgress,
@@ -70,11 +77,11 @@ function StandingsTable({
   const copy = useCompetitionCopy();
   const query = useCompetitionStandings(scope, true);
   const snapshot = query.data && "standings" in query.data ? query.data.standings : null;
-  const names = useStandingsTeamNames(scope, Boolean(snapshot && snapshot.rows.length > 0));
+  const names = useStandingsTeamNames(scope, !standingsAreEmpty(snapshot));
   return (
     <ReadState query={query} copy={copy.standings} forbidden={forbidden}>
       {({ standings }) => {
-        if (!standings || standings.rows.length === 0) {
+        if (!standings || standingsAreEmpty(standings)) {
           return (
             <EmptyState
               title={copy.standings.emptyTitle}
@@ -83,7 +90,6 @@ function StandingsTable({
           );
         }
         const progress = swissStandingsProgress(standings.swiss);
-        const cut = playoffCut(standings);
         return (
           <>
             <Text role="caption" color="muted-foreground">
@@ -94,21 +100,48 @@ function StandingsTable({
                 .filter(Boolean)
                 .join(" · ")}
             </Text>
-            <List label={copy.standings.title}>
-              <StandingsHeader />
-              {standingsTableRows(standings, names).map((row) => (
-                <StandingsRow key={row.row.teamId} row={row} />
-              ))}
-            </List>
-            {cut !== null ? (
-              <Text role="caption" color="muted-foreground">
-                {copy.standings.playoffCut(cut)}
-              </Text>
-            ) : null}
+            {standingsTables(standings).map((table) => (
+              <StandingsSection key={standingsTableKey(table)} table={table} names={names} />
+            ))}
           </>
         );
       }}
     </ReadState>
+  );
+}
+
+/** One table: a league or Swiss stage, or one group with its own positions and cut (#359). */
+function StandingsSection({
+  table,
+  names,
+}: {
+  table: CompetitionStandingTableDto;
+  names: ReadonlyMap<string, string> | undefined;
+}) {
+  const copy = useCompetitionCopy();
+  const cut = playoffCut(table);
+  const title = table.groupLabel ? copy.standings.groupTitle(table.groupLabel) : null;
+  return (
+    <View style={{ gap: theme.spacing[3] }}>
+      {title ? (
+        <Text role="subtitle" accessibilityRole="header">
+          {title}
+        </Text>
+      ) : null}
+      <List label={title ?? copy.standings.title}>
+        <StandingsHeader />
+        {standingsTableRows(table, names).map((row) => (
+          <StandingsRow key={row.row.teamId} row={row} />
+        ))}
+      </List>
+      {cut !== null ? (
+        <Text role="caption" color="muted-foreground">
+          {table.stageKind === "groups"
+            ? copy.standings.groupCut(cut)
+            : copy.standings.playoffCut(cut)}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 

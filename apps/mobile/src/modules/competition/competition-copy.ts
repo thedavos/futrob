@@ -59,6 +59,9 @@ export type CompetitionCopy = {
     readonly teamUnresolved: string;
     readonly updated: (time: string) => string;
     readonly playoffCut: (count: number) => string;
+    /** Cut of a group table, whose qualifiers may go to a knockout stage (#359). */
+    readonly groupCut: (count: number) => string;
+    readonly groupTitle: (label: string) => string;
     readonly columns: {
       readonly played: string;
       readonly goalDifference: string;

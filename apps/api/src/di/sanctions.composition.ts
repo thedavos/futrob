@@ -5,14 +5,21 @@ import {
   RevokeSanctionUseCase,
   SANCTION_TYPE,
 } from "@futrob/competitions";
+import type { RebuildCompetitionStatisticsOutput } from "@futrob/statistics";
 import {
-  Panic,
+  err,
+  ok,
   type AuthorizationPort,
   type ClockPort,
   type IdGeneratorPort,
   type TransactionPort,
 } from "@futrob/shared-kernel";
 import { TEAM_PERMISSION } from "@futrob/teams";
+import {
+  createCompetitionTableRefresh,
+  rebuildTablesAndQualifiers,
+  type CompetitionTableRefresh,
+} from "@/application/competitions/competition-table-refresh.ts";
 import { RosterAndEncounterSanctionTargetReader } from "@/adapters/competitions/sanction-target.reader.ts";
 import {
   createSanctionCommands,
@@ -30,8 +37,18 @@ import type { TeamsModule } from "./teams.module.ts";
 export { SanctionPointDeductionReader } from "@/adapters/statistics/sanction-point-deduction.reader.ts";
 
 export interface SanctionsComposition {
-  /** Impose and revoke with their table rebuild and activity in one transaction. */
+  /**
+   * Impose and revoke with their table rebuild, bracket reconciliation and activity in one
+   * transaction under the competition lock. 409 `scheduling.advancement_not_reversible` when a
+   * qualifier it would move already has a selection or official result.
+   */
   readonly commands: SanctionCommands;
+  /**
+   * Rebuilds the tables of one competition and moves its qualifiers to match the active
+   * deductions, atomically under the competition lock. For the `standings:rebuild` backfill;
+   * a refusal leaves the competition untouched.
+   */
+  readonly refreshTables: CompetitionTableRefresh<RebuildCompetitionStatisticsOutput>;
   readonly listByCompetition: ListCompetitionSanctionsUseCase;
   readonly listByTeam: ListTeamSanctionsUseCase;
 }
@@ -48,27 +65,32 @@ export function createSanctions(
     readonly writer: ActivityWriter;
     readonly competitions: CompetitionsModule;
     readonly teams: TeamsModule;
-    readonly scheduling: Pick<SchedulingModule, "encounters">;
-    readonly statistics: Pick<StatisticsModule, "useCases">;
+    readonly scheduling: Pick<SchedulingModule, "encounters" | "reconcileCompetitionFixture">;
+    readonly statistics: Pick<StatisticsModule, "useCases" | "ports">;
   },
 ): SanctionsComposition {
   const input = { ...ports, ...modules };
   const sanctions = input.competitions.sanctionRepository;
   const competitions = input.competitions.repository;
+  const steps = {
+    rebuild: input.statistics.useCases.rebuildCompetitionStatistics,
+    reconcile: input.scheduling.reconcileCompetitionFixture,
+  };
   const table: SanctionTableEffect = {
     async apply(sanction) {
-      if (sanction.type !== SANCTION_TYPE.pointsDeduction) return;
-      const rebuilt = await input.statistics.useCases.rebuildCompetitionStatistics.execute({
+      if (sanction.type !== SANCTION_TYPE.pointsDeduction) return ok(undefined);
+      // The qualifiers follow the new table in the same transaction (#359, ADR-0016).
+      const refreshed = await rebuildTablesAndQualifiers(steps, {
         organizationId: sanction.organizationId,
         competitionId: sanction.competitionId,
       });
-      // Throwing rolls the sanction back with the table it could not rebuild.
-      if (rebuilt.isErr()) throw new Panic(`Standings rebuild failed: ${rebuilt.error.code}`);
+      return refreshed.isOk() ? ok(undefined) : err(refreshed.error);
     },
   };
   return {
     commands: createSanctionCommands({
       transaction: input.transaction,
+      competitionLock: input.statistics.ports.teamPerformanceLock,
       table,
       activity: new SanctionActivity({
         writer: input.writer,
@@ -92,6 +114,11 @@ export function createSanctions(
         sanctions,
         clock: input.clock,
       }),
+    }),
+    refreshTables: createCompetitionTableRefresh({
+      ...steps,
+      transaction: input.transaction,
+      competitionLock: input.statistics.ports.teamPerformanceLock,
     }),
     listByCompetition: new ListCompetitionSanctionsUseCase({
       authorization: input.authorization,

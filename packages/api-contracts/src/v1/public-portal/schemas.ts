@@ -64,8 +64,35 @@ export const publicStandingRowSchema = z.strictObject({
 });
 export type PublicStandingRowDto = z.infer<typeof publicStandingRowSchema>;
 
+/** One table: a league or Swiss stage, or one group (#359). No stage or group id is published. */
+export const publicStandingTableSchema = z.strictObject({
+  /** Null on a table stored before standings were split by stage. */
+  stageKind: z.enum(["league", "groups", "swiss"]).nullable(),
+  /** "A", "B"… for a group; null for any other table. */
+  groupLabel: z.string().min(1).nullable(),
+  /** Places that reach the next stage; null when this table has no qualifying cut. */
+  qualifyingSpots: z.number().int().positive().nullable(),
+  rows: z.array(publicStandingRowSchema),
+});
+export type PublicStandingTableDto = z.infer<typeof publicStandingTableSchema>;
+
+/**
+ * `include=tables` asks for one table per stage and group (#359). Without it the response keeps
+ * the shape older clients validate strictly: no `tables` key, the first table in `rows`.
+ */
+export const getPublicStandingsQuerySchema = z.object({
+  include: z.enum(["tables"]).optional(),
+});
+export type GetPublicStandingsQuery = z.infer<typeof getPublicStandingsQuerySchema>;
+
 export const getPublicStandingsResponseSchema = z.strictObject({
   standings: z.strictObject({
+    /**
+     * In stage order, then group order. Knockout and playoffs results are in no table. Sent only
+     * with `include=tables`; defaults to none so a reader also works without it.
+     */
+    tables: z.array(publicStandingTableSchema).default([]),
+    /** @deprecated Rows of the first table only; read `tables`. Kept for older clients. */
     rows: z.array(publicStandingRowSchema),
     /** Null unless the competition plays a Swiss fixture and has a table. */
     swiss: z
@@ -76,11 +103,7 @@ export const getPublicStandingsResponseSchema = z.strictObject({
         isFinal: z.boolean(),
       })
       .nullable(),
-    /**
-     * League places that reach the playoffs, from the active fixture. Null when the format has no
-     * league-to-playoffs cut (groups are ranked per group) or once a playoffs result is in the table.
-     * Defaults to null so a reader keeps working against an API that predates the field.
-     */
+    /** @deprecated Qualifying spots of the first table; read `tables[].qualifyingSpots`. */
     qualifyingSpots: z.number().int().positive().nullable().default(null),
     /** Null until the first approved result is projected. */
     updatedAt: z.string().datetime().nullable(),

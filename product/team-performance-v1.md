@@ -3,7 +3,7 @@
 **Formula version:** `team-performance-v1`  
 **Range:** integer 0–100  
 **Owner:** statistics (product weights here; domain applies this table only)  
-**Distinct from:** official standings (`points-gd-gf-v1`) and player rankings (`player-ranking-v1`)
+**Distinct from:** official standings (`points-gd-gf-v2`, one table per league, group or Swiss stage) and player rankings (`player-ranking-v1`)
 
 DEC-041: a versioned 0–100 team performance score from **results**, **goal difference**, **recent form**, and **offensive/defensive efficiency when those metrics exist**. Missing metrics stay absent; they are never stored or scored as zero.
 

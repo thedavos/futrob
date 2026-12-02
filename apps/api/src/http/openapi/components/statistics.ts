@@ -1,6 +1,7 @@
 import {
   competitionStandingRowSchema,
   competitionStandingSnapshotSchema,
+  competitionStandingTableSchema,
   getCompetitionStandingsResponseSchema,
   teamCompetitionStatsSchema,
   getCompetitionTeamStatisticsResponseSchema,
@@ -16,6 +17,10 @@ import { namedSchema } from "@/http/openapi/named-schema.ts";
 export const CompetitionStandingRow = namedSchema(
   "CompetitionStandingRow",
   competitionStandingRowSchema,
+);
+export const CompetitionStandingTable = namedSchema(
+  "CompetitionStandingTable",
+  competitionStandingTableSchema,
 );
 export const CompetitionStandingSnapshot = namedSchema(
   "CompetitionStandingSnapshot",
