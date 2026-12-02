@@ -327,7 +327,7 @@ describe.each([
         reason: "Home travel conflict",
         idempotencyKey: "notice-create",
       };
-      flow.setNow("2099-01-10T11:00:00.001Z");
+      flow.setNow("2099-01-10T19:00:00.001Z");
       const denied = await flow.send(
         flow.actors.homeCaptain,
         "POST",
@@ -347,7 +347,7 @@ describe.each([
       ).toEqual([]);
       expect((await flow.snapshot()).scheduledStartAt).toBe("2099-01-10T23:00:00.000Z");
 
-      flow.setNow("2099-01-10T11:00:00.000Z");
+      flow.setNow("2099-01-10T19:00:00.000Z");
       const createdResponse = await flow.send(
         flow.actors.homeCaptain,
         "POST",
@@ -361,7 +361,7 @@ describe.each([
         commandKey: "notice-accept",
         responder: { authority: "rival_team", teamId: flow.away },
       };
-      flow.setNow("2099-01-10T11:00:00.001Z");
+      flow.setNow("2099-01-10T19:00:00.001Z");
       const rejectedConsent = await flow.command(
         flow.actors.awayCaptain,
         created,
@@ -383,7 +383,7 @@ describe.each([
       ).toEqual(created);
       expect((await flow.snapshot()).scheduledStartAt).toBe("2099-01-10T23:00:00.000Z");
 
-      flow.setNow("2099-01-10T11:00:00.000Z");
+      flow.setNow("2099-01-10T19:00:00.000Z");
       const acceptedResponse = await flow.command(
         flow.actors.awayCaptain,
         created,
@@ -409,12 +409,12 @@ describe.each([
   );
 
   it.skipIf(skip)(
-    "returns a proposed notice error to the captain and accepts the twelve-hour neighbor",
+    "returns a proposed notice error to the captain and accepts the four-hour neighbor",
     async () => {
       const flow = await seed();
-      flow.setNow("2099-01-09T12:00:00.000Z");
+      flow.setNow("2099-01-09T20:00:00.000Z");
       const created = await flow.create(15);
-      flow.setNow("2099-01-09T12:00:00.001Z");
+      flow.setNow("2099-01-09T20:00:00.001Z");
       const body = {
         expectedVersion: 1,
         commandKey: "notice-counter",
@@ -441,7 +441,7 @@ describe.each([
           ),
         ),
       ).toEqual(created);
-      flow.setNow("2099-01-09T12:00:00.000Z");
+      flow.setNow("2099-01-09T20:00:00.000Z");
       const counterResponse = await flow.command(
         flow.actors.awayCaptain,
         created,
