@@ -7,7 +7,7 @@ import {
   type OrganizationId,
   type Result,
 } from "@futrob/shared-kernel";
-import type { FixturePlan } from "../domain/entities/fixture-plan.ts";
+import type { FixtureParticipantSlot, FixturePlan } from "../domain/entities/fixture-plan.ts";
 import {
   AdvancementNotReversible,
   FixtureUpdateConflict,
@@ -53,7 +53,9 @@ export function applyFixtureAdvancement(
   >
 > {
   const locked = input.changes
-    .filter(({ before }) => before.series && before.id !== input.held)
+    .filter(
+      (change) => movesTeams(change) && change.before.series && change.before.id !== input.held,
+    )
     .map(({ before }) => before.id)
     .sort();
   return withLocks(deps.mutationLock, locked, () => write(deps, input));
@@ -85,8 +87,13 @@ async function write(
 > {
   const { plan, changes } = input;
   const scope = { organizationId: input.organizationId, competitionId: input.competitionId };
-  for (const { before } of changes) {
-    if (before.series && !(await deps.editGuard.canEdit({ ...scope, encounterId: before.id }))) {
+  for (const change of changes) {
+    const { before } = change;
+    if (
+      movesTeams(change) &&
+      before.series &&
+      !(await deps.editGuard.canEdit({ ...scope, encounterId: before.id }))
+    ) {
       return err(
         new AdvancementNotReversible({
           code: "scheduling.advancement_not_reversible",
@@ -98,7 +105,8 @@ async function write(
   }
 
   let revision = plan.revision;
-  for (const { before, after } of changes) {
+  for (const change of changes) {
+    const { before, after } = change;
     const updated = await deps.fixtures.updateEncounter({
       organizationId: plan.organizationId,
       competitionId: plan.competitionId,
@@ -115,6 +123,9 @@ async function write(
       );
     }
     revision = updated.revision;
+    // Only slot metadata moved (a tie decision a deduction made unnecessary): the Encounter, its
+    // schedule and whoever plays it stay as they are.
+    if (!movesTeams(change)) continue;
     if (after.series) {
       await projectFixtureEncounter(deps, updated, after);
     } else if (before.series) {
@@ -125,4 +136,21 @@ async function write(
     }
   }
   return ok({ changedEncounterIds: changes.map(({ after }) => after.id) });
+}
+
+/**
+ * Whether a change touches who plays the Encounter or its series. One that keeps both Teams on
+ * the same sides and the same series only rewrites slot metadata, such as a `tieBreak` a
+ * deduction made unnecessary, so it needs no reversibility check, projection or notice.
+ */
+function movesTeams({ before, after }: FixtureAdvancementChange): boolean {
+  return !(
+    sameTeam(before.home, after.home) &&
+    sameTeam(before.away, after.away) &&
+    JSON.stringify(before.series) === JSON.stringify(after.series)
+  );
+}
+
+function sameTeam(before: FixtureParticipantSlot, after: FixtureParticipantSlot): boolean {
+  return before.kind === "team" && after.kind === "team" && before.teamId === after.teamId;
 }

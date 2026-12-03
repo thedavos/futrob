@@ -740,6 +740,51 @@ describe("ResolveFixtureTieUseCase (#357)", () => {
       pendingTie: { candidateTeamIds: [teamB, teamC] },
     });
   });
+  it("keeps a decided qualifier with a selection when a deduction breaks the tie its way", async () => {
+    const fixture = tiedGroup();
+    const { advance, encounter, encounters, final, group, participantChanges } = fixture;
+    await advance(group.at(-1)!.id);
+    await fixture.resolve({ encounterId: final.id, side: "away", teamId: teamC });
+    fixture.selections.add(final.id);
+    const notified = [...participantChanges];
+
+    // B drops below C: C now qualifies on points, the same Team on the same side.
+    fixture.pointDeductions.push({ teamId: teamB, points: 1 });
+    const outcome = await fixture.reconcile();
+
+    expect(outcome.isOk()).toBe(true);
+    expect(encounter(final.id).away).toEqual({
+      kind: "team",
+      teamId: teamC,
+      advancedFrom: final.away,
+    });
+    expect(await encounters.findById(final.id)).toMatchObject({ awayTeamId: teamC });
+    expect(participantChanges).toEqual(notified);
+  });
+
+  it("replays a cleared decision only for the side it cleared", async () => {
+    const fixture = setup({
+      format: "league-playoffs",
+      seed: [teamA, teamB, teamC],
+      knockoutMatches: 1,
+      knockoutMode: "independent_matches",
+      playoffs: { teamCount: 2 },
+    });
+    const league = fixture.stageRounds(0).flatMap((round) => round.encounters);
+    const played = league.filter(({ home, away }) => home.kind === "team" && away.kind === "team");
+    for (const encounter of played) fixture.approve(encounter.id, [1, 1]);
+    const playoff = fixture.stageRounds(1)[0]!.encounters[0]!;
+    await fixture.advance(played.at(-1)!.id);
+    await fixture.resolve({ encounterId: playoff.id, side: "home", teamId: teamA });
+    const clear = { encounterId: playoff.id, teamId: null, requestId: "clear-home" } as const;
+    await fixture.resolve({ ...clear, side: "home" });
+
+    const same = await fixture.resolve({ ...clear, side: "home" });
+    const other = await fixture.resolve({ ...clear, side: "away" });
+
+    expect(same.isOk()).toBe(true);
+    expect(other.isErr() && other.error.code).toBe("scheduling.invalid_fixture_configuration");
+  });
 });
 
 describe("point deductions in qualification (#359)", () => {

@@ -225,14 +225,31 @@ export class ResolveFixtureTieUseCase {
   }
 }
 
-/** A replayed request names the same slot and the same choice it made the first time. */
+/**
+ * A replayed request names the same slot and the same choice it made the first time. The slot is
+ * the one the organizer decided: it held the cleared decision before, or holds the chosen one
+ * after. A side that merely followed in the same cluster never carries a `tieBreak`.
+ */
 function isSameDecision(prior: FixtureAuditEntry, input: ResolveFixtureTieInput): boolean {
   if (prior.fixturePlanId !== input.fixturePlanId || prior.encounterId !== input.encounterId) {
     return false;
   }
-  const slot = prior.after[input.side];
-  if (input.teamId === null) return prior.action === "tie_cleared" && slot.kind !== "team";
-  return prior.action === "tie_resolved" && slot.kind === "team" && slot.teamId === input.teamId;
+  const before = prior.before[input.side];
+  const after = prior.after[input.side];
+  if (input.teamId === null) {
+    return (
+      prior.action === "tie_cleared" &&
+      before.kind === "team" &&
+      before.tieBreak !== undefined &&
+      after.kind !== "team"
+    );
+  }
+  return (
+    prior.action === "tie_resolved" &&
+    after.kind === "team" &&
+    after.tieBreak !== undefined &&
+    after.teamId === input.teamId
+  );
 }
 
 function teamFacingItself({ home, away }: FixtureEncounter): TeamId | null {
