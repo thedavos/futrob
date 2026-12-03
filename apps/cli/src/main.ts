@@ -64,6 +64,7 @@ import {
   fixtureShow,
   snapshotSet,
   swissCloseRound,
+  fixtureResolveTie,
   swissWithdraw,
 } from "./commands/scheduling.ts";
 import {
@@ -160,6 +161,7 @@ const commands = {
   "fixture-show": (args) => fixtureShow(args),
   "swiss-withdraw": (args) => swissWithdraw(args),
   "swiss-close-round": (args) => swissCloseRound(args),
+  "fixture-resolve-tie": (args) => fixtureResolveTie(args),
   "snapshot-set": (args) => snapshotSet(args),
 
   "club-search": (args) => clubSearch(args),

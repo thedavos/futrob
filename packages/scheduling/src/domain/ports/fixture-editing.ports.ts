@@ -23,7 +23,11 @@ export interface FixtureOccupancyGuardPort {
   hasApprovedOfficialResult(encounterIds: readonly EncounterId[]): Promise<boolean>;
 }
 
+/** What the organizer did to the Encounter: a free edit or a tie decision on one slot (#357). */
+export type FixtureAuditAction = "edit" | "tie_resolved" | "tie_cleared";
+
 export interface FixtureAuditEntry {
+  readonly action: FixtureAuditAction;
   readonly organizationId: OrganizationId;
   readonly competitionId: CompetitionId;
   readonly fixturePlanId: string;

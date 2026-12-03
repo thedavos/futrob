@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -11,6 +11,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import type { GetCurrentCompetitionFixtureResponse } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { competitionFixturePageState } from "../competition-fixture-state.ts";
 import {
@@ -25,6 +26,8 @@ import {
   sixteenTeamKnockout,
   uncertainSources,
 } from "./bracket.fixtures.ts";
+import { groupsWithTies } from "./bracket-ties.fixtures.ts";
+import type { FixtureTieCommands } from "../fixture-tie-commands.ts";
 import type { BracketViewMode } from "./bracket-page-shared.ts";
 import { CompetitionBracketPageView, type BracketResultsState } from "./bracket-page.tsx";
 import { bracketResults } from "./bracket-results.ts";
@@ -38,6 +41,7 @@ type MountOptions = {
   view?: BracketViewMode;
   onViewChange?: (view: BracketViewMode) => void;
   results?: BracketResultsState;
+  tieCommands?: FixtureTieCommands;
 };
 
 function mount(data: GetCurrentCompetitionFixtureResponse, options?: MountOptions) {
@@ -57,6 +61,7 @@ function mountState(
     view = "canvas",
     onViewChange = () => undefined,
     results,
+    tieCommands,
   }: MountOptions = {},
 ) {
   const rootRoute = createRootRoute({ component: Outlet });
@@ -73,6 +78,7 @@ function mountState(
           results={results}
           state={state}
           teamId={teamId}
+          tieCommands={tieCommands}
           view={view}
         />
       ),
@@ -313,5 +319,139 @@ describe("CompetitionBracketPageView", () => {
       "/orgs/org-1/competitions/competition-1/fixture",
     );
     expect(screen.queryByRole("region")).toBeNull();
+  });
+});
+
+describe("Tied places (#357)", () => {
+  const apiError = (status: number, code: string) =>
+    new FutrobApiError({ status, body: { code, messageKey: `errors.${code}` } });
+  const fakeTieCommands = () => ({
+    resolve: vi.fn<FixtureTieCommands["resolve"]>(async () => undefined),
+  });
+  const reason = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value } });
+
+  it("tells everyone which place waits on a tie, without commands or past decisions", async () => {
+    mount(groupsWithTies);
+
+    const panel = await screen.findByRole("region", { name: "Empates por resolver" });
+    expect(within(panel).getByText("La organización decidirá quién avanza.")).toBeTruthy();
+    expect(
+      within(panel).getByText(
+        "Semifinales · cruce 1 · Visitante: empate entre Lobos del Norte y Unión Marea",
+      ),
+    ).toBeTruthy();
+    expect(within(panel).queryByText(/por decisión de la organización/)).toBeNull();
+    expect(within(panel).queryByRole("button")).toBeNull();
+    expect(screen.getAllByText("Empate pendiente").length).toBeGreaterThan(0);
+  });
+
+  it("hides the panel when no place is tied", async () => {
+    mount(fourTeamAdvanced, { tieCommands: fakeTieCommands() });
+    expect(await screen.findByRole("heading", { name: "Bracket" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Empates por resolver" })).toBeNull();
+  });
+
+  it("gives the organizer both the pending tie and the decision they can still change", async () => {
+    mount(groupsWithTies, { tieCommands: fakeTieCommands() });
+
+    const panel = await screen.findByRole("region", { name: "Empates por resolver" });
+    expect(
+      within(panel).getByText(
+        "Semifinales · cruce 2 · Local: Club Atlético Halcones del Pacífico, por decisión de la organización",
+      ),
+    ).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Resolver empate" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Cambiar desempate" })).toBeTruthy();
+  });
+
+  it("requires a Team and a reason before resolving", async () => {
+    const commands = fakeTieCommands();
+    mount(groupsWithTies, { tieCommands: commands });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Resolver empate" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).queryByRole("button", { name: "Anular desempate" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar desempate" }));
+
+    expect(await screen.findByText("Selecciona el equipo.")).toBeTruthy();
+    expect(screen.getByText("Escribe el motivo.")).toBeTruthy();
+    expect(commands.resolve).not.toHaveBeenCalled();
+  });
+
+  it("changes a decision with the chosen Team and a stable request id", async () => {
+    const commands = fakeTieCommands();
+    mount(groupsWithTies, { tieCommands: commands });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar desempate" }));
+    await screen.findByRole("alertdialog");
+    reason("  Sorteo en la reunión de delegados ");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar desempate" }));
+
+    await waitFor(() => expect(commands.resolve).toHaveBeenCalledTimes(1));
+    const [plan, encounter, body] = commands.resolve.mock.calls[0]!;
+    expect([plan, encounter]).toEqual([
+      "fixture-cup",
+      "fixture-cup:stage:knockout:round:1:encounter:2",
+    ]);
+    expect(body).toMatchObject({
+      side: "home",
+      teamId: "team-3",
+      reason: "Sorteo en la reunión de delegados",
+    });
+    expect(body.requestId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(
+      await screen.findByText("Club Atlético Halcones del Pacífico ocupa el puesto."),
+    ).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("clears a decision so the place waits again", async () => {
+    const commands = fakeTieCommands();
+    mount(groupsWithTies, { tieCommands: commands });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar desempate" }));
+    await screen.findByRole("alertdialog");
+    reason("Decisión registrada por error");
+    fireEvent.click(screen.getByRole("button", { name: "Anular desempate" }));
+
+    await waitFor(() => expect(commands.resolve).toHaveBeenCalledTimes(1));
+    expect(commands.resolve.mock.calls[0]![2]).toMatchObject({ side: "home", teamId: null });
+    expect(
+      await screen.findByText("Desempate anulado. El puesto vuelve a quedar pendiente."),
+    ).toBeTruthy();
+  });
+
+  it("drops the dialog when the place stopped being tied", async () => {
+    const commands = fakeTieCommands();
+    commands.resolve.mockRejectedValue(apiError(409, "scheduling.fixture_tie_not_pending"));
+    mount(groupsWithTies, { tieCommands: commands });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar desempate" }));
+    await screen.findByRole("alertdialog");
+    reason("Sorteo");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar desempate" }));
+
+    expect(await screen.findByText(/Ese puesto ya no está empatado/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("keeps the dialog and replays the same request after an unknown outcome", async () => {
+    const commands = fakeTieCommands();
+    commands.resolve.mockRejectedValueOnce(new TypeError("Network interrupted"));
+    mount(groupsWithTies, { tieCommands: commands });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar desempate" }));
+    await screen.findByRole("alertdialog");
+    reason("Sorteo");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar desempate" }));
+    expect(await screen.findByText(/No sabemos si se aplicó/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Anular desempate" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar desempate" }));
+    await waitFor(() => expect(commands.resolve).toHaveBeenCalledTimes(2));
+    expect(commands.resolve.mock.calls[1]![2].requestId).toBe(
+      commands.resolve.mock.calls[0]![2].requestId,
+    );
   });
 });

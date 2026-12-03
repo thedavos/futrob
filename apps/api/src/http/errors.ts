@@ -206,6 +206,8 @@ function statusForFailureCode(code: string): number {
     code === "scheduling.not_swiss_fixture" ||
     code === "scheduling.swiss_round_not_current" ||
     code === "scheduling.swiss_team_already_withdrawn" ||
+    code === "scheduling.fixture_tie_not_pending" ||
+    code === "scheduling.fixture_tie_not_decided" ||
     code === "competitions.sanctions_closed" ||
     code === "competitions.transition_not_allowed" ||
     code === "competitions.finish_confirmation_required" ||
@@ -220,6 +222,8 @@ function statusForFailureCode(code: string): number {
   ) {
     return 409;
   }
+  // The request is well formed but names a Team the tie does not allow (#357).
+  if (code === "scheduling.fixture_tie_candidate_invalid") return 422;
   if (
     code === "scheduling.swiss_team_not_participant" ||
     code.includes("schema") ||

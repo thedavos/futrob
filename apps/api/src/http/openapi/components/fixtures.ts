@@ -8,6 +8,7 @@ import {
   generateCompetitionFixtureRequestSchema,
   editFixtureEncounterRequestSchema,
   closeSwissRoundRequestSchema,
+  resolveFixtureTieRequestSchema,
   withdrawSwissTeamRequestSchema,
   getCurrentCompetitionFixtureResponseSchema,
 } from "@futrob/api-contracts";
@@ -33,6 +34,10 @@ export const WithdrawSwissTeamRequest = namedSchema(
 export const CloseSwissRoundRequest = namedSchema(
   "CloseSwissRoundRequest",
   closeSwissRoundRequestSchema,
+);
+export const ResolveFixtureTieRequest = namedSchema(
+  "ResolveFixtureTieRequest",
+  resolveFixtureTieRequestSchema,
 );
 export const EditFixtureEncounterRequest = namedSchema(
   "EditFixtureEncounterRequest",

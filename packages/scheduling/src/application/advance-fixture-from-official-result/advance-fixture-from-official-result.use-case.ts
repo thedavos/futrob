@@ -8,7 +8,6 @@ import {
 } from "@futrob/shared-kernel";
 import {
   FixtureSourceNotFound,
-  TieRequiresOrganizerReview,
   type AdvanceFixtureFromOfficialResultError,
 } from "../../domain/errors/fixture.errors.ts";
 import type { CompetitionFixtureSourcePort } from "../../domain/ports/fixture-plan.repository.ts";
@@ -16,8 +15,8 @@ import type { OfficialEncounterScoreReaderPort } from "../../domain/ports/offici
 import { findEncounter } from "../../domain/policies/edit-fixture-encounter.ts";
 import {
   hasAdvancementSlots,
-  placeholderDependsOn,
   reconcileFixtureAdvancement,
+  type FixtureTieSlot,
 } from "../../domain/policies/reconcile-fixture-advancement.ts";
 import {
   applyFixtureAdvancement,
@@ -34,13 +33,16 @@ export interface AdvanceFixtureFromOfficialResultInput {
 
 export interface AdvanceFixtureFromOfficialResultOutput {
   readonly changedEncounterIds: readonly EncounterId[];
+  /** Slots left tied for the organizer to decide (DEC-017, #357). */
+  readonly pendingTies: readonly FixtureTieSlot[];
 }
 
 /**
  * Converges the advanced slots of the Encounter's fixture to its approved official results:
  * fills winner, group-rank and stage-rank slots (ranking after active point deductions), and
- * restores the placeholder when a source result is voided. Writes nothing when the Encounter's destination is tied (DEC-017) or when
- * a destination to change already has a selection or official result.
+ * restores the placeholder when a source result is voided. A tied slot keeps its placeholder,
+ * marked with the tied Teams for the organizer (DEC-017), while every other slot still advances.
+ * Writes nothing when a destination to change already has a selection or official result.
  *
  * The caller holds the triggering Encounter's lock. Each scheduled destination is locked from
  * its reversibility check until its last write, so a concurrent selection on it either runs
@@ -63,15 +65,17 @@ export class AdvanceFixtureFromOfficialResultUseCase {
     const plans = await this.deps.fixtures.listActive(input.organizationId, input.competitionId);
     const plan = plans.find((candidate) => findEncounter(candidate, input.encounterId));
     const trigger = plan ? findEncounter(plan, input.encounterId) : null;
-    if (!plan || !trigger) return ok({ changedEncounterIds: [] });
+    if (!plan || !trigger) return ok({ changedEncounterIds: [], pendingTies: [] });
     if (plan.format === "swiss") {
-      return this.deps.swissRounds.execute({
+      const paired = await this.deps.swissRounds.execute({
         organizationId: input.organizationId,
         competitionId: input.competitionId,
         heldEncounterIds: [input.encounterId],
       });
+      if (paired.isErr()) return err(paired.error);
+      return ok({ changedEncounterIds: paired.value.changedEncounterIds, pendingTies: [] });
     }
-    if (!hasAdvancementSlots(plan)) return ok({ changedEncounterIds: [] });
+    if (!hasAdvancementSlots(plan)) return ok({ changedEncounterIds: [], pendingTies: [] });
 
     const source = await this.deps.source.load(input);
     if (!source) {
@@ -90,22 +94,17 @@ export class AdvanceFixtureFromOfficialResultUseCase {
       pointDeductions: source.pointDeductions,
       advancedResolutionMode: source.resolutionModes.knockout,
     });
-
-    if (advancement.ties.some((placeholder) => placeholderDependsOn(placeholder, trigger))) {
-      return err(
-        new TieRequiresOrganizerReview({
-          code: "scheduling.tie_requires_organizer_review",
-          message: "The result is tied and no tie-break data is configured",
-          encounterId: input.encounterId,
-        }),
-      );
-    }
-    return applyFixtureAdvancement(this.deps, {
+    const applied = await applyFixtureAdvancement(this.deps, {
       organizationId: input.organizationId,
       competitionId: input.competitionId,
       plan,
       changes: advancement.changes,
       held: trigger.id,
+    });
+    if (applied.isErr()) return err(applied.error);
+    return ok({
+      changedEncounterIds: applied.value.changedEncounterIds,
+      pendingTies: advancement.ties.filter((tie) => tie.decidedTeamId === null),
     });
   }
 }

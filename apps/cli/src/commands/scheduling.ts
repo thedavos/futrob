@@ -12,6 +12,7 @@ const USAGE = `Uso:
   npm run cli -- fixture-generate <orgId> <compId> [--starts-at ISO] [--interval-days 7] [--home-and-away] [--rounds N]
   npm run cli -- swiss-withdraw <orgId> <compId> <fixturePlanId> <teamId> --reason "<motivo>" [--request-id ID]
   npm run cli -- swiss-close-round <orgId> <compId> <fixturePlanId> <roundNumber> --reason "<motivo>" [--request-id ID]
+  npm run cli -- fixture-resolve-tie <orgId> <compId> <fixturePlanId> <encounterId> <home|away> <teamId|--clear> --reason "<motivo>" [--request-id ID]
   npm run cli -- fixture-current <orgId> <compId>
   npm run cli -- fixture-show <orgId> <compId> <fixturePlanId>
   npm run cli -- snapshot-set <encounterId> <orgId> <compId> <homeTeamId> <awayTeamId> <startISO> [--slots 1|2] [--stage-id STAGE]`;
@@ -112,6 +113,65 @@ export function swissCloseRound(raw: string[]): Effect.Effect<number, CliError> 
     else printPlanSummary(plan);
     return 0;
   });
+}
+
+/** Chooses, changes or clears (`--clear`) the Team of a place whose source ended tied (#357). */
+export function fixtureResolveTie(raw: string[]): Effect.Effect<number, CliError> {
+  return Effect.gen(function* () {
+    const common = parseCommon(raw);
+    const clear = flagBoolean(common.flags, "clear");
+    const [organizationId, competitionId, fixturePlanId, encounterId, side, teamId] =
+      yield* requirePositionals(common.positionals, clear ? 5 : 6, USAGE);
+    if (side !== "home" && side !== "away") {
+      return yield* new UsageError({ message: `Lado inválido: ${side}`, usage: USAGE });
+    }
+    if (clear && common.positionals.length > 5) {
+      return yield* new UsageError({ message: "Usa <teamId> o --clear, no ambos", usage: USAGE });
+    }
+    const reason = flagString(common.flags, "reason");
+    if (!reason) return yield* new UsageError({ message: "Falta --reason", usage: USAGE });
+    const requestId = flagString(common.flags, "request-id");
+    const plan = yield* apiCall(configOf(common), (client) =>
+      client.encounters.resolveFixtureTie(
+        organizationId,
+        competitionId,
+        fixturePlanId,
+        encounterId,
+        {
+          side,
+          teamId: clear ? null : (teamId ?? null),
+          reason,
+          requestId,
+        },
+      ),
+    );
+    if (common.json) {
+      printJson(plan);
+      return 0;
+    }
+    const encounter = plan.stages
+      .flatMap((stage) => stage.rounds)
+      .flatMap((round) => round.encounters)
+      .find((candidate) => candidate.id === encounterId);
+    const slot = encounter?.[side];
+    print(`fixturePlanId: ${plan.id} revision=${plan.revision}`);
+    print(`${encounterId} ${side}: ${slot ? describeSlot(slot) : "-"}`);
+    return 0;
+  });
+}
+
+function describeSlot(
+  slot: FixturePlanDto["stages"][number]["rounds"][number]["encounters"][number]["home"],
+): string {
+  if (slot.kind === "team") {
+    return slot.tieBreak
+      ? `${slot.teamId} (desempate entre ${slot.tieBreak.candidateTeamIds.join(", ")})`
+      : slot.teamId;
+  }
+  if (slot.kind === "bye") return "bye";
+  return slot.pendingTie
+    ? `${slot.kind} · empate pendiente entre ${slot.pendingTie.candidateTeamIds.join(", ")}`
+    : slot.kind;
 }
 
 export function fixtureCurrent(raw: string[]): Effect.Effect<number, CliError> {

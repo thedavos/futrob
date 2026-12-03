@@ -71,8 +71,9 @@ export interface OfficialSelectionCommands {
 
 /**
  * Converges the fixture's advanced slots with the Encounter's official result (ADR-0016).
- * A tie keeps the placeholder and leaves the decision to the organizer (DEC-017); any other
- * failure throws so the surrounding transaction rolls back the result and its projections.
+ * A tied slot keeps its placeholder, marked for the organizer (DEC-017, #357), while the other
+ * slots advance; any failure throws so the surrounding transaction rolls back the result and
+ * its projections.
  */
 async function advanceFixture(
   scheduling: Pick<SchedulingModule, "advanceFixtureFromOfficialResult">,
@@ -83,7 +84,7 @@ async function advanceFixture(
     competitionId: result.competitionId,
     encounterId: result.encounterId,
   });
-  if (advanced.isOk() || advanced.error.code === "scheduling.tie_requires_organizer_review") return;
+  if (advanced.isOk()) return;
   throw advanced.error;
 }
 

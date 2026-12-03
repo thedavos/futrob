@@ -3,6 +3,7 @@ import type {
   FixtureRoundName,
   FixtureSide,
   FixtureStageKind,
+  FixtureTieCandidate,
 } from "./competition-fixture-view.ts";
 
 /** Stage names already live with the rules copy. The fixture reuses them. */
@@ -60,7 +61,21 @@ export function fixtureByeLabel(home: FixtureSide, away: FixtureSide, t: Transla
   return t("fixture.bye", { team: fixtureSideLabel(resting, t) });
 }
 
+/** The place a side stands for, marked while its tied source waits for the organizer (#357). */
 export function fixtureSideLabel(side: FixtureSide, t: Translator): string {
+  const place = fixturePlaceLabel(side, t);
+  return "pendingTie" in side && side.pendingTie ? t("fixture.side.pendingTie", { place }) : place;
+}
+
+/** «Norte y Rayo»: the tied Teams as a list, in the reader's language. */
+export function fixtureTieTeamsLabel(teams: readonly FixtureTieCandidate[], t: Translator): string {
+  return new Intl.ListFormat(t.locale, { type: "conjunction" }).format(
+    teams.map((team) => team.name ?? t("fixture.side.unknownTeam")),
+  );
+}
+
+/** The place itself: a Team's name, or where the Team will come from. */
+export function fixturePlaceLabel(side: FixtureSide, t: Translator): string {
   switch (side.kind) {
     case "team":
       return side.name ?? t("fixture.side.unknownTeam");

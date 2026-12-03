@@ -28,7 +28,10 @@ import { ORGANIZATION_AUDIT_SQL } from "@/adapters/organizations/organization-au
 import { AUTHORIZATION_AUDIT_SQL } from "@/adapters/authorization/authorization-audit.source.ts";
 import { COMPETITION_AUDIT_SQL } from "@/adapters/competitions/competition-audit.source.ts";
 import { TEAM_AUDIT_SQL } from "@/adapters/teams/team-audit.source.ts";
-import { SCHEDULING_AUDIT_SQL } from "@/adapters/scheduling/scheduling-audit.source.ts";
+import {
+  FIXTURE_AUDIT_ACTIONS,
+  SCHEDULING_AUDIT_SQL,
+} from "@/adapters/scheduling/scheduling-audit.source.ts";
 import { ResultsAuditSource } from "@/adapters/results/results-audit.source.ts";
 import { BILLING_AUDIT_SQL } from "@/adapters/billing/billing-audit.source.ts";
 import { NOTIFICATION_AUDIT_SQL } from "@/adapters/notifications/notification-audit.source.ts";
@@ -242,7 +245,7 @@ async function readMemorySources(query: OrganizationAuditReadQuery, modules: Aud
           id: `61:fixture-edit:${String(index + 1).padStart(20, "0")}`,
           competitionId: row.competitionId,
           actorId: row.actorId,
-          action: "scheduling.encounter_edited",
+          action: FIXTURE_AUDIT_ACTIONS[row.action],
           reason: row.reason,
           occurredAt: row.occurredAt,
           requestId: row.requestId,

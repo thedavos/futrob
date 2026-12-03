@@ -544,6 +544,12 @@ export interface MessageParamsByKey {
   readonly "fixture.close.title": { readonly number: number };
   readonly "fixture.close.done": { readonly number: number };
   readonly "fixture.withdraw.done": { readonly team: string };
+  readonly "fixture.tie.pending": { readonly place: string; readonly teams: string };
+  readonly "fixture.tie.decided": { readonly place: string; readonly team: string };
+  readonly "fixture.tie.dialogTitle": { readonly place: string };
+  readonly "fixture.tie.encounter": { readonly round: string; readonly number: string };
+  readonly "fixture.tie.done": { readonly team: string };
+  readonly "fixture.side.pendingTie": { readonly place: string };
   readonly "settings.emailCurrent": { readonly email: string };
   readonly "settings.emailSent": { readonly email: string };
   readonly "settings.sessionActivity": { readonly signedIn: string; readonly lastActive: string };

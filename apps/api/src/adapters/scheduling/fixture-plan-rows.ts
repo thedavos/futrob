@@ -3,8 +3,10 @@ import {
   asFixtureRoundId,
   type FixtureEncounter,
   type FixtureParticipantSlot,
+  type FixturePlaceholderSlot,
   type FixturePlan,
   type FixtureStage,
+  type FixtureTie,
 } from "@futrob/scheduling";
 import { fixtureParticipantSlotSchema } from "@futrob/api-contracts";
 import {
@@ -112,34 +114,59 @@ function parseParticipantSlot(value: PgJsonInput): FixtureParticipantSlot {
   return { ...slot, advancedFrom: origin };
 }
 
-function toParticipantSlot(
+/** Maps a stored or audited slot, keeping the tie it waits on or was decided from (#357). */
+export function toParticipantSlot(
   parsed: z.infer<typeof fixtureParticipantSlotSchema>,
 ): FixtureParticipantSlot {
   switch (parsed.kind) {
-    case "team":
-      return { kind: "team", teamId: asTeamId(parsed.teamId) };
+    case "team": {
+      const slot = { kind: "team", teamId: asTeamId(parsed.teamId) } as const;
+      return parsed.tieBreak ? { ...slot, tieBreak: fixtureTie(parsed.tieBreak) } : slot;
+    }
     case "bye":
       return { kind: "bye" };
     case "winner":
-      return { kind: "winner", encounterId: asEncounterId(parsed.encounterId) };
+      return withPendingTie(
+        { kind: "winner", encounterId: asEncounterId(parsed.encounterId) },
+        parsed.pendingTie,
+      );
     case "group-rank":
-      return {
-        kind: "group-rank",
-        stageId: asFixtureStageId(parsed.stageId),
-        groupId: parsed.groupId,
-        rank: parsed.rank,
-      };
+      return withPendingTie(
+        {
+          kind: "group-rank",
+          stageId: asFixtureStageId(parsed.stageId),
+          groupId: parsed.groupId,
+          rank: parsed.rank,
+        },
+        parsed.pendingTie,
+      );
     case "stage-rank":
-      return {
-        kind: "stage-rank",
-        stageId: asFixtureStageId(parsed.stageId),
-        rank: parsed.rank,
-      };
+      return withPendingTie(
+        {
+          kind: "stage-rank",
+          stageId: asFixtureStageId(parsed.stageId),
+          rank: parsed.rank,
+        },
+        parsed.pendingTie,
+      );
     default: {
       const _exhaustive: never = parsed;
       throw new Error(`Invalid fixture participant slot: ${String(_exhaustive)}`);
     }
   }
+}
+
+type ParsedTie = { readonly candidateTeamIds: readonly string[] };
+
+function fixtureTie(tie: ParsedTie): FixtureTie {
+  return { candidateTeamIds: tie.candidateTeamIds.map(asTeamId) };
+}
+
+function withPendingTie(
+  placeholder: FixturePlaceholderSlot,
+  pendingTie: ParsedTie | undefined,
+): FixtureParticipantSlot {
+  return pendingTie ? { ...placeholder, pendingTie: fixtureTie(pendingTie) } : placeholder;
 }
 
 const officialMatchCountSchema = z.union([z.literal(1), z.literal(2)]);

@@ -478,7 +478,43 @@ function bracketSuite(backend: () => Promise<Backend>, options: { readonly durab
 
     expect(confirmed.isOk() && confirmed.value.selection.status).toBe("approved");
     expect(await modules.results.results.findApprovedByEncounter(ENCOUNTER)).not.toBeNull();
-    expect(await finalAway()).toEqual({ kind: "winner", encounterId: ENCOUNTER });
+    expect(await finalAway()).toEqual({
+      kind: "winner",
+      encounterId: ENCOUNTER,
+      pendingTie: { candidateTeamIds: [AWAY, HOME].sort() },
+    });
+  });
+
+  it("marks a draw approved before tie decisions existed as pending (fixture-ties:backfill)", async () => {
+    const { modules, finalAway, approve } = await seedBracket(await backend());
+    await approve("m-draw");
+    // Before #357 the reconciliation left the bare placeholder, with no candidates.
+    const [plan] = await modules.scheduling.fixturePlans.listActive(ORG, COMPETITION);
+    const final = plan!.stages[0]!.rounds[1]!.encounters[0]!;
+    await modules.scheduling.fixturePlans.updateEncounter({
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      fixturePlanId: plan!.id,
+      revision: plan!.revision,
+      encounter: { ...final, away: { kind: "winner", encounterId: ENCOUNTER } },
+    });
+
+    const backfilled = await modules.fixtureTieCommands.backfill.execute({
+      organizationId: ORG,
+      competitionId: COMPETITION,
+    });
+    const repeated = await modules.fixtureTieCommands.backfill.execute({
+      organizationId: ORG,
+      competitionId: COMPETITION,
+    });
+
+    expect(backfilled.isOk() && backfilled.value.changedEncounterIds).toEqual([final.id]);
+    expect(repeated.isOk() && repeated.value.changedEncounterIds).toEqual([]);
+    expect(await finalAway()).toEqual({
+      kind: "winner",
+      encounterId: ENCOUNTER,
+      pendingTie: { candidateTeamIds: [AWAY, HOME].sort() },
+    });
   });
 
   it("keeps the result when a void would unwind a destination that already has a result", async () => {

@@ -24,6 +24,7 @@ import { styles } from "./bracket-page.styles.ts";
 const STATUS_BADGE = {
   bye: "outline",
   pending: "outline",
+  tie: "warning",
   scheduled: "neutral",
   awaiting_result: "warning",
   official: "approved",

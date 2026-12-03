@@ -192,6 +192,30 @@ describe("apps/api http fixtures", () => {
     expect(conflictingReplay.status).toBe(200);
     expect(await conflictingReplay.json()).toEqual(editedFixture);
 
+    const tieResolution = (actor: string, body: unknown) =>
+      app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}/encounters/${encodeURIComponent(readableEncounter.id)}/tie-resolution`,
+        { method: "POST", headers: serviceHeaders(actor), body: JSON.stringify(body) },
+      );
+    const choice = { side: "home", teamId: fixture.seed[0], reason: "Penales desempate" };
+    const notTied = await tieResolution(organizer, choice);
+    expect({ status: notTied.status, body: await notTied.json() }).toMatchObject({
+      status: 409,
+      body: { code: "scheduling.fixture_tie_not_pending" },
+    });
+    const nothingToClear = await tieResolution(organizer, { ...choice, teamId: null });
+    expect({ status: nothingToClear.status, body: await nothingToClear.json() }).toMatchObject({
+      status: 409,
+      body: { code: "scheduling.fixture_tie_not_decided" },
+    });
+    const denied = await tieResolution("fixture-outsider", choice);
+    expect({ status: denied.status, body: await denied.json() }).toMatchObject({
+      status: 403,
+      body: { code: "authorization.forbidden" },
+    });
+    expect((await tieResolution(organizer, { ...choice, reason: " " })).status).toBe(400);
+    expect((await tieResolution(organizer, { ...choice, side: "middle" })).status).toBe(400);
+
     const outsiderRead = await app.request(
       `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}`,
       { headers: serviceHeaders("fixture-outsider") },

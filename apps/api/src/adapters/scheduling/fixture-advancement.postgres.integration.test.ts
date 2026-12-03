@@ -2,6 +2,7 @@ import {
   AdvanceFixtureFromOfficialResultUseCase,
   GenerateCompetitionFixtureUseCase,
   generateFixturePlan,
+  ResolveFixtureTieUseCase,
   type CompetitionFixtureSourceSnapshot,
   type FixturePlan,
   type OfficialEncounterScore,
@@ -25,6 +26,7 @@ import {
 } from "@/testing/isolated-schema.ts";
 import { PostgresEncounterMutationLock } from "./encounter-mutation-lock.ts";
 import { PostgresEncounterScheduleRepository } from "./encounter-schedule.repository.ts";
+import { PostgresFixtureAuditPort } from "./fixture-editing.adapters.ts";
 import { PostgresFixturePlanRepository } from "./fixture-plan.repository.ts";
 import { PostgresOfficialMatchRepository } from "./official-match.repository.ts";
 
@@ -70,6 +72,50 @@ suite("fixture advancement on Postgres", () => {
     });
     expect(await countRows(pool, "encounter_series", final.id)).toBe(0);
     expect(await countRows(pool, "encounter_schedule_snapshots", final.id)).toBe(0);
+  });
+
+  it("stores a pending tie, the organizer's choice and its audit row, then clears it (#357)", async () => {
+    const { pool, plan, scores, advance, resolve } = await setup();
+    const [semiOne, semiTwo] = plan.stages[0]!.rounds[0]!.encounters;
+    const final = findFinal(plan);
+    approve(scores, semiOne!.id, [2, 0]);
+    approve(scores, semiTwo!.id, [1, 1]);
+    await advance(semiOne!.id);
+    await advance(semiTwo!.id);
+
+    expect(findFinal(await reload(pool, plan)).away).toEqual({
+      ...final.away,
+      pendingTie: { candidateTeamIds: ["team-b", "team-c"] },
+    });
+
+    const resolved = await resolve(final.id, asTeamId("team-c"), "pick-c");
+    expect(resolved.isOk()).toBe(true);
+    expect(findFinal(await reload(pool, plan))).toMatchObject({
+      away: {
+        kind: "team",
+        teamId: "team-c",
+        advancedFrom: final.away,
+        tieBreak: { candidateTeamIds: ["team-b", "team-c"] },
+      },
+      series: { id: `${final.id}:series` },
+    });
+    expect(await countRows(pool, "encounter_schedule_snapshots", final.id)).toBe(1);
+    expect((await resolve(final.id, asTeamId("team-c"), "pick-c")).isOk()).toBe(true);
+
+    expect((await resolve(final.id, null, "clear")).isOk()).toBe(true);
+    expect(findFinal(await reload(pool, plan))).toMatchObject({
+      away: { kind: "winner", pendingTie: { candidateTeamIds: ["team-b", "team-c"] } },
+      series: null,
+    });
+    expect(await countRows(pool, "encounter_schedule_snapshots", final.id)).toBe(0);
+    const audit = await pool.query(
+      `SELECT action, request_id FROM fixture_encounter_audit WHERE encounter_id = $1 ORDER BY id`,
+      [final.id],
+    );
+    expect(audit.rows).toEqual([
+      { action: "tie_resolved", request_id: "pick-c" },
+      { action: "tie_cleared", request_id: "clear" },
+    ]);
   });
 
   it("rolls the advance back with the surrounding transaction", async () => {
@@ -237,9 +283,11 @@ async function setup() {
     pointDeductions: [],
     approvedParticipants: teams,
   };
-  const useCase = new AdvanceFixtureFromOfficialResultUseCase({
+  const deps = {
     clock: { now: () => new Date("2026-11-10T00:00:00.000Z") },
-    editGuard: { canEdit: async ({ encounterId }) => !scores.has(encounterId) },
+    editGuard: {
+      canEdit: async ({ encounterId }: { encounterId: EncounterId }) => !scores.has(encounterId),
+    },
     encounters: new PostgresEncounterScheduleRepository(schema.pool),
     fixtures,
     matches: new PostgresOfficialMatchRepository(schema.pool),
@@ -247,6 +295,32 @@ async function setup() {
     participants: { participantsChanged: async () => undefined },
     scores: { listApproved: async () => scores },
     source: { load: async () => source },
+  };
+  const tieDecision = new ResolveFixtureTieUseCase({
+    ...deps,
+    audit: new PostgresFixtureAuditPort(schema.pool),
+    authorization: {
+      decide: async (request) => ({ ...request, allowed: true, reason: "allowed" }),
+      getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),
+    },
+  });
+  const transaction = new PostgresTransactionPort(schema.pool);
+  const resolve = (encounterId: EncounterId, teamId: TeamId | null, requestId: string) =>
+    transaction.runInTransaction(() =>
+      tieDecision.execute({
+        actorId: asActorId("tenant-organizer"),
+        organizationId,
+        competitionId,
+        fixturePlanId: plan.id,
+        encounterId,
+        side: "away",
+        teamId,
+        reason: "Penales desempate",
+        requestId,
+      }),
+    );
+  const useCase = new AdvanceFixtureFromOfficialResultUseCase({
+    ...deps,
     swissRounds: {
       execute: async () => {
         throw new Error("Only a Swiss plan delegates to the Swiss reconciliation");
@@ -258,7 +332,7 @@ async function setup() {
     if (!outcome.isOk()) throw outcome.error;
     return outcome.value;
   };
-  return { pool: schema.pool, plan, scores, advance };
+  return { pool: schema.pool, plan, scores, advance, resolve };
 }
 
 function approve(

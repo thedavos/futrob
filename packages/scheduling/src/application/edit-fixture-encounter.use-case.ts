@@ -154,6 +154,7 @@ export class EditFixtureEncounterUseCase {
         );
         if (prior) {
           if (
+            prior.action !== "edit" ||
             prior.fixturePlanId !== input.fixturePlanId ||
             prior.encounterId !== input.encounterId
           ) {
@@ -243,6 +244,7 @@ export class EditFixtureEncounterUseCase {
         await projectFixtureEncounter(this.deps, updated, after);
         const occurredAt = this.deps.clock.now();
         await this.deps.audit.append({
+          action: "edit",
           organizationId: input.organizationId,
           competitionId: input.competitionId,
           fixturePlanId: input.fixturePlanId,

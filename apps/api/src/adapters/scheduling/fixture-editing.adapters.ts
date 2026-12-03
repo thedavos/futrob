@@ -6,7 +6,6 @@ import {
   type FixtureEncounter,
   type FixtureEncounterEditGuardPort,
   type FixtureOccupancyGuardPort,
-  type FixtureParticipantSlot,
   type FixtureSeries,
   type OfficialEncounterScore,
   type OfficialEncounterScoreReaderPort,
@@ -23,15 +22,16 @@ import {
   type EncounterId,
   asOfficialMatchSlotId,
   asOrganizationId,
-  asTeamId,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { parseJsonColumn, type PgJsonInput } from "@/adapters/persistence/parse-json-column.ts";
 import { pgTextSchema, pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
+import { toParticipantSlot } from "@/adapters/scheduling/fixture-plan-rows.ts";
 
 const fixtureAuditRowSchema = z.object({
+  action: z.enum(["edit", "tie_resolved", "tie_cleared"]),
   organization_id: pgTextSchema,
   competition_id: pgTextSchema,
   fixture_plan_id: pgTextSchema,
@@ -86,7 +86,7 @@ export class PostgresFixtureAuditPort implements FixtureAuditPort {
     requestId: string,
   ): Promise<FixtureAuditEntry | null> {
     const result = await getPgExecutor(this.pool).query(
-      `SELECT organization_id, competition_id, fixture_plan_id, encounter_id, actor_id,
+      `SELECT action, organization_id, competition_id, fixture_plan_id, encounter_id, actor_id,
               request_id, reason, occurred_at, before_state, after_state
        FROM fixture_encounter_audit
        WHERE organization_id = $1 AND competition_id = $2 AND request_id = $3`,
@@ -96,6 +96,7 @@ export class PostgresFixtureAuditPort implements FixtureAuditPort {
     if (!row) return null;
     const parsed = fixtureAuditRowSchema.parse(row);
     return {
+      action: parsed.action,
       organizationId: asOrganizationId(parsed.organization_id),
       competitionId: asCompetitionId(parsed.competition_id),
       fixturePlanId: parsed.fixture_plan_id,
@@ -113,8 +114,8 @@ export class PostgresFixtureAuditPort implements FixtureAuditPort {
     await getPgExecutor(this.pool).query(
       `INSERT INTO fixture_encounter_audit (
          organization_id, competition_id, fixture_plan_id, encounter_id, actor_id,
-         request_id, reason, occurred_at, before_state, after_state
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb)
+         request_id, reason, occurred_at, before_state, after_state, action
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11)
        ON CONFLICT (organization_id, competition_id, request_id) DO NOTHING`,
       [
         entry.organizationId,
@@ -127,36 +128,13 @@ export class PostgresFixtureAuditPort implements FixtureAuditPort {
         entry.occurredAt.toISOString(),
         JSON.stringify(entry.before),
         JSON.stringify(entry.after),
+        entry.action,
       ],
     );
   }
 }
 
 type ParsedFixtureEncounter = FixtureEncounterDto;
-
-function fixtureParticipantSlot(slot: ParsedFixtureEncounter["home"]): FixtureParticipantSlot {
-  switch (slot.kind) {
-    case "team":
-      return { kind: "team", teamId: asTeamId(slot.teamId) };
-    case "bye":
-      return { kind: "bye" };
-    case "winner":
-      return { kind: "winner", encounterId: asEncounterId(slot.encounterId) };
-    case "group-rank":
-      return {
-        kind: "group-rank",
-        stageId: asFixtureStageId(slot.stageId),
-        groupId: slot.groupId,
-        rank: slot.rank,
-      };
-    case "stage-rank":
-      return {
-        kind: "stage-rank",
-        stageId: asFixtureStageId(slot.stageId),
-        rank: slot.rank,
-      };
-  }
-}
 
 function fixtureSeries(series: NonNullable<ParsedFixtureEncounter["series"]>): FixtureSeries {
   return {
@@ -176,8 +154,8 @@ function fixtureEncounter(value: PgJsonInput): FixtureEncounter {
     stageId: asFixtureStageId(parsed.stageId),
     roundId: asFixtureRoundId(parsed.roundId),
     order: parsed.order,
-    home: fixtureParticipantSlot(parsed.home),
-    away: fixtureParticipantSlot(parsed.away),
+    home: toParticipantSlot(parsed.home),
+    away: toParticipantSlot(parsed.away),
     scheduledStartAt: new Date(parsed.scheduledStartAt),
     officialMatchCount: parsed.officialMatchCount,
     series: parsed.series ? fixtureSeries(parsed.series) : null,

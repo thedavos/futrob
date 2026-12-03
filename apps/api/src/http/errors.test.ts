@@ -6,7 +6,13 @@ import {
   ProviderSchemaError,
   ProviderUnavailable,
 } from "@futrob/game-data";
-import { RescheduleNoticeNotMet } from "@futrob/scheduling";
+import {
+  FixtureTieCandidateInvalid,
+  FixtureTieNotDecided,
+  FixtureTieNotPending,
+  RescheduleNoticeNotMet,
+} from "@futrob/scheduling";
+import { asEncounterId, asTeamId } from "@futrob/shared-kernel";
 import { HTTPException } from "hono/http-exception";
 import { failureToHttp, openApiHttpExceptionResponse } from "./errors.ts";
 
@@ -155,5 +161,39 @@ describe("OpenAPIHono HTTPException mapping", () => {
         new HTTPException(400, { res: new Response("already shaped", { status: 400 }) }),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("fixture tie HTTP failures (#357)", () => {
+  it("answers 422 for a Team outside the tie and 409 for a slot with nothing to decide", () => {
+    const encounterId = asEncounterId("final");
+    expect(
+      failureToHttp(
+        new FixtureTieCandidateInvalid({
+          code: "scheduling.fixture_tie_candidate_invalid",
+          message: "not tied",
+          encounterId,
+          teamId: asTeamId("team-c"),
+        }),
+      ).status,
+    ).toBe(422);
+    expect(
+      failureToHttp(
+        new FixtureTieNotPending({
+          code: "scheduling.fixture_tie_not_pending",
+          message: "not pending",
+          encounterId,
+        }),
+      ).status,
+    ).toBe(409);
+    expect(
+      failureToHttp(
+        new FixtureTieNotDecided({
+          code: "scheduling.fixture_tie_not_decided",
+          message: "not decided",
+          encounterId,
+        }),
+      ).status,
+    ).toBe(409);
   });
 });

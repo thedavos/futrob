@@ -7144,6 +7144,98 @@
         }
       }
     },
+    "/organizations/{organizationId}/competitions/{competitionId}/fixtures/{fixturePlanId}/encounters/{encounterId}/tie-resolution": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "competitionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "fixturePlanId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "encounterId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated competition fixture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixturePlan"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "resolveFixtureTie",
+        "tags": [
+          "fixtures"
+        ],
+        "summary": "Choose, change or clear the Team of a tied advanced slot",
+        "description": "Requires encounters.schedule.manage on the competition. A slot whose final source is tied (a drawn elimination series, or Teams level on points, goal difference and goals in a group or stage table) carries `pendingTie.candidateTeamIds`. `teamId` puts one of them in the slot, marked with `tieBreak`; null clears that choice and the slot waits again. The choice holds while the source stays tied between the same Teams: voiding a source result or a deduction that breaks the tie restores the placeholder. Once both sides are Teams the Encounter gets its series and schedule, as after an approval. The decision is audited with its reason. Repeating `requestId` returns the fixture without applying anything. Failures carry a stable `code`: 400 `api.validation_error`, `scheduling.invalid_fixture_configuration`; 403 `authorization.forbidden`; 404 `scheduling.fixture_plan_not_found`, `scheduling.fixture_encounter_not_found`; 409 `scheduling.fixture_tie_not_pending`, `scheduling.fixture_tie_not_decided`, `scheduling.advancement_not_reversible` (the Encounter already has a selection or official result), `scheduling.fixture_update_conflict`; 422 `scheduling.fixture_tie_candidate_invalid`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveFixtureTieRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/organizations/{organizationId}/competitions/{competitionId}/fixtures/{fixturePlanId}/swiss/rounds/{roundNumber}/close": {
       "post": {
         "parameters": [
@@ -19543,6 +19635,22 @@
                   "teamId": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "tieBreak": {
+                    "type": "object",
+                    "properties": {
+                      "candidateTeamIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 2
+                      }
+                    },
+                    "required": [
+                      "candidateTeamIds"
+                    ]
                   }
                 },
                 "required": [
@@ -19576,6 +19684,22 @@
                   "encounterId": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "pendingTie": {
+                    "type": "object",
+                    "properties": {
+                      "candidateTeamIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 2
+                      }
+                    },
+                    "required": [
+                      "candidateTeamIds"
+                    ]
                   }
                 },
                 "required": [
@@ -19603,6 +19727,22 @@
                   "rank": {
                     "type": "integer",
                     "exclusiveMinimum": 0
+                  },
+                  "pendingTie": {
+                    "type": "object",
+                    "properties": {
+                      "candidateTeamIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 2
+                      }
+                    },
+                    "required": [
+                      "candidateTeamIds"
+                    ]
                   }
                 },
                 "required": [
@@ -19628,6 +19768,22 @@
                   "rank": {
                     "type": "integer",
                     "exclusiveMinimum": 0
+                  },
+                  "pendingTie": {
+                    "type": "object",
+                    "properties": {
+                      "candidateTeamIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 2
+                      }
+                    },
+                    "required": [
+                      "candidateTeamIds"
+                    ]
                   }
                 },
                 "required": [
@@ -19652,6 +19808,22 @@
                   "teamId": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "tieBreak": {
+                    "type": "object",
+                    "properties": {
+                      "candidateTeamIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 2
+                      }
+                    },
+                    "required": [
+                      "candidateTeamIds"
+                    ]
                   }
                 },
                 "required": [
@@ -19685,6 +19857,22 @@
                   "encounterId": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "pendingTie": {
+                    "type": "object",
+                    "properties": {
+                      "candidateTeamIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 2
+                      }
+                    },
+                    "required": [
+                      "candidateTeamIds"
+                    ]
                   }
                 },
                 "required": [
@@ -19712,6 +19900,22 @@
                   "rank": {
                     "type": "integer",
                     "exclusiveMinimum": 0
+                  },
+                  "pendingTie": {
+                    "type": "object",
+                    "properties": {
+                      "candidateTeamIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 2
+                      }
+                    },
+                    "required": [
+                      "candidateTeamIds"
+                    ]
                   }
                 },
                 "required": [
@@ -19737,6 +19941,22 @@
                   "rank": {
                     "type": "integer",
                     "exclusiveMinimum": 0
+                  },
+                  "pendingTie": {
+                    "type": "object",
+                    "properties": {
+                      "candidateTeamIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 2
+                      }
+                    },
+                    "required": [
+                      "candidateTeamIds"
+                    ]
                   }
                 },
                 "required": [
@@ -19858,6 +20078,22 @@
               "teamId": {
                 "type": "string",
                 "minLength": 1
+              },
+              "tieBreak": {
+                "type": "object",
+                "properties": {
+                  "candidateTeamIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 2
+                  }
+                },
+                "required": [
+                  "candidateTeamIds"
+                ]
               }
             },
             "required": [
@@ -19891,6 +20127,22 @@
               "encounterId": {
                 "type": "string",
                 "minLength": 1
+              },
+              "pendingTie": {
+                "type": "object",
+                "properties": {
+                  "candidateTeamIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 2
+                  }
+                },
+                "required": [
+                  "candidateTeamIds"
+                ]
               }
             },
             "required": [
@@ -19918,6 +20170,22 @@
               "rank": {
                 "type": "integer",
                 "exclusiveMinimum": 0
+              },
+              "pendingTie": {
+                "type": "object",
+                "properties": {
+                  "candidateTeamIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 2
+                  }
+                },
+                "required": [
+                  "candidateTeamIds"
+                ]
               }
             },
             "required": [
@@ -19943,6 +20211,22 @@
               "rank": {
                 "type": "integer",
                 "exclusiveMinimum": 0
+              },
+              "pendingTie": {
+                "type": "object",
+                "properties": {
+                  "candidateTeamIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 2
+                  }
+                },
+                "required": [
+                  "candidateTeamIds"
+                ]
               }
             },
             "required": [
@@ -20106,6 +20390,22 @@
                                     "teamId": {
                                       "type": "string",
                                       "minLength": 1
+                                    },
+                                    "tieBreak": {
+                                      "type": "object",
+                                      "properties": {
+                                        "candidateTeamIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 2
+                                        }
+                                      },
+                                      "required": [
+                                        "candidateTeamIds"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20139,6 +20439,22 @@
                                     "encounterId": {
                                       "type": "string",
                                       "minLength": 1
+                                    },
+                                    "pendingTie": {
+                                      "type": "object",
+                                      "properties": {
+                                        "candidateTeamIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 2
+                                        }
+                                      },
+                                      "required": [
+                                        "candidateTeamIds"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20166,6 +20482,22 @@
                                     "rank": {
                                       "type": "integer",
                                       "exclusiveMinimum": 0
+                                    },
+                                    "pendingTie": {
+                                      "type": "object",
+                                      "properties": {
+                                        "candidateTeamIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 2
+                                        }
+                                      },
+                                      "required": [
+                                        "candidateTeamIds"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20191,6 +20523,22 @@
                                     "rank": {
                                       "type": "integer",
                                       "exclusiveMinimum": 0
+                                    },
+                                    "pendingTie": {
+                                      "type": "object",
+                                      "properties": {
+                                        "candidateTeamIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 2
+                                        }
+                                      },
+                                      "required": [
+                                        "candidateTeamIds"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20215,6 +20563,22 @@
                                     "teamId": {
                                       "type": "string",
                                       "minLength": 1
+                                    },
+                                    "tieBreak": {
+                                      "type": "object",
+                                      "properties": {
+                                        "candidateTeamIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 2
+                                        }
+                                      },
+                                      "required": [
+                                        "candidateTeamIds"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20248,6 +20612,22 @@
                                     "encounterId": {
                                       "type": "string",
                                       "minLength": 1
+                                    },
+                                    "pendingTie": {
+                                      "type": "object",
+                                      "properties": {
+                                        "candidateTeamIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 2
+                                        }
+                                      },
+                                      "required": [
+                                        "candidateTeamIds"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20275,6 +20655,22 @@
                                     "rank": {
                                       "type": "integer",
                                       "exclusiveMinimum": 0
+                                    },
+                                    "pendingTie": {
+                                      "type": "object",
+                                      "properties": {
+                                        "candidateTeamIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 2
+                                        }
+                                      },
+                                      "required": [
+                                        "candidateTeamIds"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20300,6 +20696,22 @@
                                     "rank": {
                                       "type": "integer",
                                       "exclusiveMinimum": 0
+                                    },
+                                    "pendingTie": {
+                                      "type": "object",
+                                      "properties": {
+                                        "candidateTeamIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "minItems": 2
+                                        }
+                                      },
+                                      "required": [
+                                        "candidateTeamIds"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -20503,6 +20915,22 @@
                         "teamId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "tieBreak": {
+                          "type": "object",
+                          "properties": {
+                            "candidateTeamIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 2
+                            }
+                          },
+                          "required": [
+                            "candidateTeamIds"
+                          ]
                         }
                       },
                       "required": [
@@ -20536,6 +20964,22 @@
                         "encounterId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "pendingTie": {
+                          "type": "object",
+                          "properties": {
+                            "candidateTeamIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 2
+                            }
+                          },
+                          "required": [
+                            "candidateTeamIds"
+                          ]
                         }
                       },
                       "required": [
@@ -20563,6 +21007,22 @@
                         "rank": {
                           "type": "integer",
                           "exclusiveMinimum": 0
+                        },
+                        "pendingTie": {
+                          "type": "object",
+                          "properties": {
+                            "candidateTeamIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 2
+                            }
+                          },
+                          "required": [
+                            "candidateTeamIds"
+                          ]
                         }
                       },
                       "required": [
@@ -20588,6 +21048,22 @@
                         "rank": {
                           "type": "integer",
                           "exclusiveMinimum": 0
+                        },
+                        "pendingTie": {
+                          "type": "object",
+                          "properties": {
+                            "candidateTeamIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 2
+                            }
+                          },
+                          "required": [
+                            "candidateTeamIds"
+                          ]
                         }
                       },
                       "required": [
@@ -20612,6 +21088,22 @@
                         "teamId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "tieBreak": {
+                          "type": "object",
+                          "properties": {
+                            "candidateTeamIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 2
+                            }
+                          },
+                          "required": [
+                            "candidateTeamIds"
+                          ]
                         }
                       },
                       "required": [
@@ -20645,6 +21137,22 @@
                         "encounterId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "pendingTie": {
+                          "type": "object",
+                          "properties": {
+                            "candidateTeamIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 2
+                            }
+                          },
+                          "required": [
+                            "candidateTeamIds"
+                          ]
                         }
                       },
                       "required": [
@@ -20672,6 +21180,22 @@
                         "rank": {
                           "type": "integer",
                           "exclusiveMinimum": 0
+                        },
+                        "pendingTie": {
+                          "type": "object",
+                          "properties": {
+                            "candidateTeamIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 2
+                            }
+                          },
+                          "required": [
+                            "candidateTeamIds"
+                          ]
                         }
                       },
                       "required": [
@@ -20697,6 +21221,22 @@
                         "rank": {
                           "type": "integer",
                           "exclusiveMinimum": 0
+                        },
+                        "pendingTie": {
+                          "type": "object",
+                          "properties": {
+                            "candidateTeamIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "minItems": 2
+                            }
+                          },
+                          "required": [
+                            "candidateTeamIds"
+                          ]
                         }
                       },
                       "required": [
@@ -20950,6 +21490,22 @@
                               "teamId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "tieBreak": {
+                                "type": "object",
+                                "properties": {
+                                  "candidateTeamIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 2
+                                  }
+                                },
+                                "required": [
+                                  "candidateTeamIds"
+                                ]
                               }
                             },
                             "required": [
@@ -20983,6 +21539,22 @@
                               "encounterId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "pendingTie": {
+                                "type": "object",
+                                "properties": {
+                                  "candidateTeamIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 2
+                                  }
+                                },
+                                "required": [
+                                  "candidateTeamIds"
+                                ]
                               }
                             },
                             "required": [
@@ -21010,6 +21582,22 @@
                               "rank": {
                                 "type": "integer",
                                 "exclusiveMinimum": 0
+                              },
+                              "pendingTie": {
+                                "type": "object",
+                                "properties": {
+                                  "candidateTeamIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 2
+                                  }
+                                },
+                                "required": [
+                                  "candidateTeamIds"
+                                ]
                               }
                             },
                             "required": [
@@ -21035,6 +21623,22 @@
                               "rank": {
                                 "type": "integer",
                                 "exclusiveMinimum": 0
+                              },
+                              "pendingTie": {
+                                "type": "object",
+                                "properties": {
+                                  "candidateTeamIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 2
+                                  }
+                                },
+                                "required": [
+                                  "candidateTeamIds"
+                                ]
                               }
                             },
                             "required": [
@@ -21059,6 +21663,22 @@
                               "teamId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "tieBreak": {
+                                "type": "object",
+                                "properties": {
+                                  "candidateTeamIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 2
+                                  }
+                                },
+                                "required": [
+                                  "candidateTeamIds"
+                                ]
                               }
                             },
                             "required": [
@@ -21092,6 +21712,22 @@
                               "encounterId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "pendingTie": {
+                                "type": "object",
+                                "properties": {
+                                  "candidateTeamIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 2
+                                  }
+                                },
+                                "required": [
+                                  "candidateTeamIds"
+                                ]
                               }
                             },
                             "required": [
@@ -21119,6 +21755,22 @@
                               "rank": {
                                 "type": "integer",
                                 "exclusiveMinimum": 0
+                              },
+                              "pendingTie": {
+                                "type": "object",
+                                "properties": {
+                                  "candidateTeamIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 2
+                                  }
+                                },
+                                "required": [
+                                  "candidateTeamIds"
+                                ]
                               }
                             },
                             "required": [
@@ -21144,6 +21796,22 @@
                               "rank": {
                                 "type": "integer",
                                 "exclusiveMinimum": 0
+                              },
+                              "pendingTie": {
+                                "type": "object",
+                                "properties": {
+                                  "candidateTeamIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "minItems": 2
+                                  }
+                                },
+                                "required": [
+                                  "candidateTeamIds"
+                                ]
                               }
                             },
                             "required": [
@@ -22497,6 +23165,22 @@
                                         "teamId": {
                                           "type": "string",
                                           "minLength": 1
+                                        },
+                                        "tieBreak": {
+                                          "type": "object",
+                                          "properties": {
+                                            "candidateTeamIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 2
+                                            }
+                                          },
+                                          "required": [
+                                            "candidateTeamIds"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -22530,6 +23214,22 @@
                                         "encounterId": {
                                           "type": "string",
                                           "minLength": 1
+                                        },
+                                        "pendingTie": {
+                                          "type": "object",
+                                          "properties": {
+                                            "candidateTeamIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 2
+                                            }
+                                          },
+                                          "required": [
+                                            "candidateTeamIds"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -22557,6 +23257,22 @@
                                         "rank": {
                                           "type": "integer",
                                           "exclusiveMinimum": 0
+                                        },
+                                        "pendingTie": {
+                                          "type": "object",
+                                          "properties": {
+                                            "candidateTeamIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 2
+                                            }
+                                          },
+                                          "required": [
+                                            "candidateTeamIds"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -22582,6 +23298,22 @@
                                         "rank": {
                                           "type": "integer",
                                           "exclusiveMinimum": 0
+                                        },
+                                        "pendingTie": {
+                                          "type": "object",
+                                          "properties": {
+                                            "candidateTeamIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 2
+                                            }
+                                          },
+                                          "required": [
+                                            "candidateTeamIds"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -22606,6 +23338,22 @@
                                         "teamId": {
                                           "type": "string",
                                           "minLength": 1
+                                        },
+                                        "tieBreak": {
+                                          "type": "object",
+                                          "properties": {
+                                            "candidateTeamIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 2
+                                            }
+                                          },
+                                          "required": [
+                                            "candidateTeamIds"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -22639,6 +23387,22 @@
                                         "encounterId": {
                                           "type": "string",
                                           "minLength": 1
+                                        },
+                                        "pendingTie": {
+                                          "type": "object",
+                                          "properties": {
+                                            "candidateTeamIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 2
+                                            }
+                                          },
+                                          "required": [
+                                            "candidateTeamIds"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -22666,6 +23430,22 @@
                                         "rank": {
                                           "type": "integer",
                                           "exclusiveMinimum": 0
+                                        },
+                                        "pendingTie": {
+                                          "type": "object",
+                                          "properties": {
+                                            "candidateTeamIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 2
+                                            }
+                                          },
+                                          "required": [
+                                            "candidateTeamIds"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -22691,6 +23471,22 @@
                                         "rank": {
                                           "type": "integer",
                                           "exclusiveMinimum": 0
+                                        },
+                                        "pendingTie": {
+                                          "type": "object",
+                                          "properties": {
+                                            "candidateTeamIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "minItems": 2
+                                            }
+                                          },
+                                          "required": [
+                                            "candidateTeamIds"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -37569,6 +38365,39 @@
           "request"
         ],
         "additionalProperties": false
+      },
+      "ResolveFixtureTieRequest": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "home",
+              "away"
+            ]
+          },
+          "teamId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "side",
+          "teamId",
+          "reason"
+        ]
       },
       "ResolveMatchDisputeRequest": {
         "type": "object",

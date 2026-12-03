@@ -26,6 +26,9 @@ import {
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { fixtureStageLabel } from "../competition-fixture-labels.ts";
+import type { FixtureTieCommands } from "../fixture-tie-commands.ts";
+import { FixtureTiePanel } from "../fixture-tie-panel.tsx";
+import type { FixtureTie } from "../fixture-ties.ts";
 import { BracketCanvas } from "./bracket-canvas.tsx";
 import { BracketList } from "./bracket-list.tsx";
 import {
@@ -55,6 +58,9 @@ const ALL_TEAMS = "all";
 type ContentProps = TeamFilter &
   ViewModeControl & {
     readonly bracket: BracketView;
+    readonly fixturePlanId: string;
+    readonly ties: readonly FixtureTie[];
+    readonly tieCommands?: FixtureTieCommands;
     readonly locale: string;
     readonly refreshFailed: boolean;
     readonly retry: () => void;
@@ -68,6 +74,9 @@ type ContentProps = TeamFilter &
 
 export function BracketContent({
   bracket,
+  fixturePlanId,
+  ties,
+  tieCommands,
   locale,
   onTeamChange,
   onViewChange,
@@ -119,6 +128,7 @@ export function BracketContent({
       {resultsFailed ? (
         <RetryAlert message={t("bracket.resultsError")} retry={retryResults} t={t} />
       ) : null}
+      <FixtureTiePanel commands={tieCommands} fixturePlanId={fixturePlanId} ties={ties} />
       <Tabs
         className={styles.tabs}
         onValueChange={(value) => {

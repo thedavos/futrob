@@ -5,6 +5,7 @@ import {
   fixtureRoundLabel,
   fixtureSideAccessibleName,
   fixtureSideLabel,
+  fixtureTieTeamsLabel,
   fixtureStageLabel,
 } from "./competition-fixture-labels.ts";
 import { competitionFixtureView } from "./competition-fixture-view.ts";
@@ -57,7 +58,13 @@ describe("fixture labels", () => {
 
   it("says a withdrawn Team is withdrawn in the accessible name only when it is", () => {
     const t = createTranslator("es");
-    const side = { kind: "team", teamId: "t", name: "Norte", withdrawn: true } as const;
+    const side = {
+      kind: "team",
+      teamId: "t",
+      name: "Norte",
+      withdrawn: true,
+      tieBreak: null,
+    } as const;
     expect(fixtureSideAccessibleName(side, t)).toBe("Norte (Retirado)");
     expect(fixtureSideAccessibleName({ ...side, withdrawn: false }, t)).toBe("Norte");
   });
@@ -65,12 +72,39 @@ describe("fixture labels", () => {
   it("keeps a missing team, a bye and a league place distinct", () => {
     const t = createTranslator("es");
     expect(
-      fixtureSideLabel({ kind: "team", teamId: "team-gone", name: null, withdrawn: false }, t),
+      fixtureSideLabel(
+        { kind: "team", teamId: "team-gone", name: null, withdrawn: false, tieBreak: null },
+        t,
+      ),
     ).toBe("Equipo no disponible");
     expect(fixtureSideLabel({ kind: "bye" }, t)).toBe("Descansa");
-    expect(fixtureSideLabel({ kind: "stageRank", stage: "league", rank: 2 }, t)).toBe(
-      "2.º de Liga",
+    expect(
+      fixtureSideLabel({ kind: "stageRank", stage: "league", rank: 2, pendingTie: null }, t),
+    ).toBe("2.º de Liga");
+    expect(fixtureSideLabel({ kind: "winner", from: null, pendingTie: null }, t)).toBe(
+      "Ganador por definir",
     );
-    expect(fixtureSideLabel({ kind: "winner", from: null }, t)).toBe("Ganador por definir");
+  });
+
+  it("marks a place whose source is tied until the organizer decides (#357)", () => {
+    const tied = {
+      kind: "groupRank",
+      group: "A",
+      rank: 2,
+      pendingTie: [
+        { teamId: "b", name: "Norte" },
+        { teamId: "c", name: null },
+      ],
+    } as const;
+    expect(fixtureSideLabel(tied, createTranslator("es"))).toBe(
+      "2.º del grupo A · empate pendiente",
+    );
+    expect(fixtureSideLabel(tied, createTranslator("en"))).toBe("2nd in group A · tie pending");
+    expect(fixtureTieTeamsLabel(tied.pendingTie, createTranslator("es"))).toBe(
+      "Norte y Equipo no disponible",
+    );
+    expect(fixtureTieTeamsLabel(tied.pendingTie, createTranslator("en"))).toBe(
+      "Norte and Team unavailable",
+    );
   });
 });

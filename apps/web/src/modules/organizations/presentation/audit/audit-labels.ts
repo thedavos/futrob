@@ -206,6 +206,18 @@ const ACTION_CATALOG = {
     variant: "info",
     icon: CalendarDotsIcon,
   },
+  "scheduling.fixture_tie_resolved": {
+    labelKey: "audit.action.fixtureTieResolved",
+    category: "scheduling",
+    variant: "info",
+    icon: CalendarDotsIcon,
+  },
+  "scheduling.fixture_tie_cleared": {
+    labelKey: "audit.action.fixtureTieCleared",
+    category: "scheduling",
+    variant: "info",
+    icon: CalendarDotsIcon,
+  },
   "scheduling.team_withdrawn": {
     labelKey: "audit.action.teamWithdrawn",
     category: "scheduling",

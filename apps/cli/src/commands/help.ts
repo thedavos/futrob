@@ -71,6 +71,8 @@ Integración (requieren npm run dev; auth: FUTROB_INTERNAL_JOB_SECRET + --actor)
   fixture-generate <orgId> <compId> [--starts-at ISO] [--interval-days 7] [--rounds N]
   swiss-withdraw <orgId> <compId> <fixturePlanId> <teamId> --reason "<motivo>" [--request-id ID]
   swiss-close-round <orgId> <compId> <fixturePlanId> <round> --reason "<motivo>" [--request-id ID]
+  fixture-resolve-tie <orgId> <compId> <fixturePlanId> <encounterId> <home|away> <teamId|--clear>
+                          --reason "<motivo>" [--request-id ID]  Desempate de un puesto (organizador)
   fixture-current <orgId> <compId>
   fixture-show <orgId> <compId> <fixturePlanId>
   snapshot-set <encounterId> <orgId> <compId> <homeTeamId> <awayTeamId> <startISO> [--slots 1|2]

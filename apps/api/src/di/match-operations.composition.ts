@@ -56,6 +56,7 @@ import { createResultsModule } from "./results.module.ts";
 import { createSanctions, SanctionPointDeductionReader } from "./sanctions.composition.ts";
 import { createSchedulingModule } from "./scheduling.module.ts";
 import { createStatisticsModule } from "./statistics.module.ts";
+import { createFixtureTieCommands } from "./fixture-tie.commands.ts";
 import { createSwissRoundCommands } from "./swiss-round.commands.ts";
 import type { TeamsModule } from "./teams.module.ts";
 
@@ -301,6 +302,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     transaction,
     encounterLock: encounterMutationLock,
   });
+  const fixtureTieCommands = createFixtureTieCommands({ scheduling, statistics, transaction });
   const sanctions = createSanctions(
     { authorization, transaction, clock, ids },
     { writer: activityFeed.notifications.writer, competitions, teams, scheduling, statistics },
@@ -310,6 +312,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     activityFeed,
     encounterOpenSelection,
     encounterReads,
+    fixtureTieCommands,
     gameData,
     listCompetitionDisputes,
     officialSelection,

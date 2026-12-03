@@ -39,6 +39,8 @@ export function bracketStatusLabel(status: BracketNodeStatus, t: Translator): st
       return t("bracket.status.bye");
     case "pending":
       return t("bracket.status.pending");
+    case "tie":
+      return t("bracket.status.tie");
     case "scheduled":
       return t("bracket.status.scheduled");
     case "awaiting_result":
