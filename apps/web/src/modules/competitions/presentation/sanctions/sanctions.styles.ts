@@ -8,6 +8,12 @@ export const styles = stylex.create({
     minWidth: 0,
     gap: "0.75rem",
   },
+  rowActions: {
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: "0.5rem",
+  },
   loadingRegion: {
     minWidth: 0,
   },

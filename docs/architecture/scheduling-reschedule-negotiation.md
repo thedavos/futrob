@@ -277,7 +277,8 @@ con `proposalId`, `expectedVersion`, `commandKey` y una resolución:
   slots, selección y resultados. No requiere consentimientos antiguos ni aviso mínimo.
 - `schedule_kept`: motivo, sin aplicación ni cupo.
 - `walkover_intended`: motivo y `winningTeamId` participante; intención sobre el alcance de
-  la solicitud, sin horario nuevo, aplicación, cupo, OfficialResult o proyección oficial.
+  la solicitud, sin horario nuevo, aplicación, cupo, OfficialResult o proyección oficial. Quien
+  aprueba resultados la convierte en resultado con `Oficializar walkover` (#356).
 
 Los tres cierran como `resolved_by_organizer` y añaden acción de auditoría append-only con
 resolución, actor, deadline y versiones. Replay requiere autorización vigente y conserva
@@ -297,4 +298,5 @@ comandos llevan capacidades vacías; el cliente vuelve a leer la lista.
 Límites operativos: backlog de más de 50 casos requiere varios barridos. La indisponibilidad
 del actor o del runner retrasa la escalada visible, pero no abre la ventana de respuesta.
 El handoff existente recupera el recálculo de candidatos; no se afirma entrega de correo.
-Walkover oficial sigue pendiente de un contrato propio en Results.
+El walkover oficial es un resultado administrativo de Results (#356) con la solicitud como
+`origin`; Results comprueba que siga cerrada como `walkover_intended` con el mismo ganador.

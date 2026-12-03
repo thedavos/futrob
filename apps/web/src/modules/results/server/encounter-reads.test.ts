@@ -26,6 +26,8 @@ const view = {
   resolutionMode: null,
   officialMatches: [{ officialSlot: 1, scheduledStartAt: "2026-09-14T20:00:00.000Z" }],
   score: null,
+  administrativeDecision: null,
+  officialSlotSources: [],
 };
 
 function sessionOf(actorId: string, respond: (url: string) => Response) {

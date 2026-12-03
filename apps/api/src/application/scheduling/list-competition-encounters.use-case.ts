@@ -1,4 +1,5 @@
 import { COMPETITION_PERMISSION, type Competition } from "@futrob/competitions";
+import type { AdministrativeResultKind, OfficialResult } from "@futrob/results";
 import {
   ENCOUNTER_PERMISSION,
   type FixturePlan,
@@ -48,6 +49,8 @@ export type CompetitionEncounter = {
   readonly away: { readonly teamId: TeamId; readonly name: string };
   readonly status: CompetitionEncounterStatus;
   readonly score: readonly OrientedEncounterScore[] | null;
+  /** Kind of administrative result when the official result is one (#356). */
+  readonly administrativeKind: AdministrativeResultKind | null;
 };
 
 export type CompetitionEncounters = {
@@ -81,7 +84,10 @@ export type ListCompetitionEncountersDependencies = {
     listByCompetition(
       competitionId: CompetitionId,
       organizationId?: OrganizationId,
-    ): Promise<readonly OfficialResultScoreSource[]>;
+    ): Promise<
+      readonly (OfficialResultScoreSource &
+        Partial<Pick<OfficialResult, "administrativeDecision">>)[]
+    >;
   };
 };
 
@@ -127,9 +133,12 @@ export class ListCompetitionEncountersUseCase {
       this.teamNames(input.organizationId, readable),
       this.deps.officialResults.listByCompetition(input.competitionId, input.organizationId),
     ]);
-    const official = new Set(
-      results.filter((result) => result.status === "approved").map((result) => result.encounterId),
-    );
+    const official = new Map<EncounterId, (typeof results)[number]>();
+    for (const result of results) {
+      if (result.status !== "approved") continue;
+      const current = official.get(result.encounterId);
+      if (!current || current.revision < result.revision) official.set(result.encounterId, result);
+    }
     const scores = officialEncounterScores(readable, results);
     const now = this.deps.clock.now();
 
@@ -159,6 +168,7 @@ export class ListCompetitionEncountersUseCase {
                 ? "awaiting_result"
                 : "scheduled",
             score: isOfficial ? (scores.get(encounter.id) ?? null) : null,
+            administrativeKind: official.get(encounter.id)?.administrativeDecision?.kind ?? null,
           },
         ];
       },

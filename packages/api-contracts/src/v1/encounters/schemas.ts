@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { externalClubSchema } from "../game-data/schemas.ts";
+import {
+  administrativeDecisionSchema,
+  administrativeResultKindSchema,
+  officialSlotSourceSchema,
+} from "../results/schemas.ts";
 import { requestIdSchema } from "../request-correlation.ts";
 
 const officialMatchStartsSchema = z
@@ -306,6 +311,10 @@ export const encounterViewSchema = nextEncounterSchema.extend({
    * which snapshot is newer, never by when the responses arrived.
    */
   officialStateAt: z.string().datetime().nullable(),
+  /** What the operator decided when the approved result is administrative (#356); else null. */
+  administrativeDecision: administrativeDecisionSchema.nullable(),
+  /** Source of each approved slot in slot order; empty while the Encounter is not official. */
+  officialSlotSources: z.array(officialSlotSourceSchema).max(2),
 });
 
 /**
@@ -319,6 +328,8 @@ export const encounterViewReadSchema = encounterViewSchema.extend({
   /** Undefined from an API that predates it: the official state is then unknown, not absent. */
   approvedResultId: z.string().min(1).nullable().optional(),
   officialStateAt: z.string().datetime().nullable().optional(),
+  administrativeDecision: administrativeDecisionSchema.nullable().default(null),
+  officialSlotSources: z.array(officialSlotSourceSchema).max(2).default([]),
 });
 
 export type EncounterViewDto = z.output<typeof encounterViewReadSchema>;
@@ -367,6 +378,8 @@ export const competitionEncounterSchema = z.object({
   status: competitionEncounterStatusSchema,
   /** Null until official or unattributable. */
   score: encounterScoreSchema.nullable(),
+  /** Kind of administrative result when the official result is one (#356); else null. */
+  administrativeKind: administrativeResultKindSchema.nullable(),
 });
 
 /** Encounters of the competition's active fixture the actor may read, earliest first. */
@@ -391,6 +404,7 @@ export const competitionEncounterReadSchema = competitionEncounterSchema.extend(
   }),
   resolutionMode: seriesResolutionModeSchema.nullable().default(null),
   score: encounterScoreSchema.nullable().default(null),
+  administrativeKind: administrativeResultKindSchema.nullable().default(null),
 });
 
 export const listCompetitionEncountersReadSchema = listCompetitionEncountersResponseSchema.extend({

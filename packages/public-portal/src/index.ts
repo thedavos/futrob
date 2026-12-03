@@ -26,6 +26,7 @@ export type {
   PublicCompetition,
   PublicCompetitionListing,
   PublicEncounterStatus,
+  PublicResultOrigin,
   PublicMatchScore,
   PublicRanking,
   PublicRankingKind,

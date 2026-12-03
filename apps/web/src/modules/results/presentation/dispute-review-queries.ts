@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EncounterViewDto, OfficialSelectionCommandResponse } from "@futrob/api-contracts";
+import { administrativeRequestOf } from "@futrob/sdk";
 import { RESULT_PERMISSION } from "@futrob/results";
 import { allowedPermissionSet, getEffectiveAccess } from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import type { DisputeReviewState } from "./dispute-review-section.tsx";
-import type { OperatorIntent } from "./dispute-review-draft.ts";
+import type { AdministrativeEntry } from "./administrative-entry.ts";
+import type { DisputeReviewState, ReviewIntent } from "./dispute-review-section.tsx";
 import { officialSelectionBrowserClient } from "./official-selection-browser-client.ts";
 import { useSelectionRead } from "./official-selection-queries.ts";
 import type { Attempt } from "./selection-draft.ts";
@@ -18,10 +19,13 @@ const APPROVES_RESULTS = [RESULT_PERMISSION.resultApprove];
  * by the server.
  */
 export function useDisputeReview({
+  administrativeEntry = null,
   encounter,
   encounterId,
   organizationId,
 }: {
+  /** Administrative result an entry point asked to open, already filled in (#356). */
+  readonly administrativeEntry?: AdministrativeEntry | null;
   /** Undefined until the Encounter is known to belong to the route's competition. */
   readonly encounter: EncounterViewDto | undefined;
   readonly encounterId: string;
@@ -37,7 +41,8 @@ export function useDisputeReview({
   const operates =
     access.isSuccess && allowedPermissionSet(access.data).has(RESULT_PERMISSION.resultApprove);
 
-  const read = useSelectionRead<OperatorIntent>({
+  const queryClient = useQueryClient();
+  const read = useSelectionRead<ReviewIntent>({
     enabled: operates,
     queryKey: queryKeys.encounters.operatorSelection(organizationId, encounterId),
     read: (signal) =>
@@ -47,15 +52,28 @@ export function useDisputeReview({
     send: (attempt) => sendDecision(organizationId, encounterId, attempt),
   });
 
-  return operates ? { kind: "visible", read } : { kind: "hidden" };
+  async function voidResult(officialResultId: string, reason: string) {
+    await officialSelectionBrowserClient().voidOfficialResult(officialResultId, { reason });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all });
+  }
+
+  return operates ? { kind: "visible", read, administrativeEntry, voidResult } : { kind: "hidden" };
 }
 
 function sendDecision(
   organizationId: string,
   encounterId: string,
-  { intent, expectedVersion, commandKey }: Attempt<OperatorIntent>,
+  attempt: Attempt<ReviewIntent>,
 ): Promise<OfficialSelectionCommandResponse> {
   const results = officialSelectionBrowserClient();
+  const { intent, expectedVersion, commandKey } = attempt;
+  if (intent.kind === "record_administrative_result") {
+    return results.recordAdministrativeResult(
+      organizationId,
+      encounterId,
+      administrativeRequestOf({ intent, expectedVersion, commandKey }),
+    );
+  }
   const base = { expectedVersion, commandKey, reason: intent.reason };
   switch (intent.kind) {
     case "review_dispute":

@@ -25,6 +25,7 @@ function encounter(
     home: { teamId: "team-a", name: "Cuervos FC" },
     away: { teamId: "team-b", name: "Maderas FC" },
     status: "scheduled",
+    administrativeKind: null,
     score: null,
   };
 }

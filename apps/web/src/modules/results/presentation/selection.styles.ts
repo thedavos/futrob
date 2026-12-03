@@ -79,4 +79,19 @@ export const styles = stylex.create({
   dialog: { maxWidth: "40rem" },
   form: { display: "flex", flexDirection: "column", gap: "1.25rem", marginTop: "1.25rem" },
   skeleton: { minHeight: "6rem", width: "100%" },
+  fieldset: {
+    borderWidth: 0,
+    margin: 0,
+    padding: 0,
+    minWidth: 0,
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.75rem",
+  },
+  scores: {
+    display: "grid",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gap: "0.75rem",
+    minWidth: 0,
+  },
 });

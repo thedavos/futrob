@@ -20,21 +20,23 @@ const ALL_STATUSES: readonly SelectionStatus[] = [
 ];
 
 describe("selection transition matrix", () => {
-  it("accepts only a proposal before any selection exists", () => {
-    expect(selectionCommandsFor(null)).toEqual(["propose"]);
+  it("accepts a proposal or an administrative result before any selection exists", () => {
+    expect(selectionCommandsFor(null)).toEqual(["propose", "record_administrative_result"]);
     expect(canApplySelectionCommand(null, "confirm")).toBe(false);
   });
 
   it.each([
     [
       "awaiting_opponent_confirmation",
-      ["confirm", "reject", "propose_alternative", "open_dispute"],
+      ["confirm", "reject", "propose_alternative", "open_dispute", "record_administrative_result"],
     ],
-    ["disputed", ["review_dispute"]],
-    ["organizer_review", ["resolve_dispute"]],
+    ["disputed", ["review_dispute", "record_administrative_result"]],
+    ["organizer_review", ["resolve_dispute", "record_administrative_result"]],
     ["approved", ["void"]],
-    ["voided", ["propose"]],
-    ["selection_in_progress", ["propose"]],
+    ["voided", ["propose", "record_administrative_result"]],
+    ["selection_in_progress", ["propose", "record_administrative_result"]],
+    ["awaiting_provider_data", ["propose", "record_administrative_result"]],
+    ["candidates_available", ["propose", "record_administrative_result"]],
     ["confirmed", []],
   ] as const)("%s accepts %j", (status, commands) => {
     expect(selectionCommandsFor(status)).toEqual(commands);
@@ -47,6 +49,14 @@ describe("selection transition matrix", () => {
         expect(canApplySelectionCommand(status, command)).toBe(false);
       }
     }
+  });
+
+  it("records an administrative result in every status except approved and confirmed", () => {
+    expect(
+      ALL_STATUSES.filter(
+        (status) => !canApplySelectionCommand(status, "record_administrative_result"),
+      ),
+    ).toEqual(["confirmed", "approved"]);
   });
 
   it("marks disputed and organizer_review as under dispute", () => {

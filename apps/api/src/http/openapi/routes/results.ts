@@ -10,6 +10,7 @@ import {
   OpenMatchDisputeRequest,
   ProposeAlternativeOfficialSelectionRequest,
   ProposeOfficialSelectionRequest,
+  RecordAdministrativeResultRequest,
   RejectOfficialSelectionRequest,
   ResolveMatchDisputeRequest,
   ReviewMatchDisputeRequest,
@@ -220,6 +221,24 @@ export const resolveMatchDisputeRoute = defineRoute({
     "Requires `encounters.results.approve` on the authenticated actor and Encounter scope. Actor, role and permissions in the body grant no authority. A nonblank reason is required. Repeating `commandKey` with the same payload returns the original outcome with `replayed: true` and no duplicate projection. Resolution approves the exact `proposalId` in the current round at `expectedVersion`, with `acknowledgeIntegrityFlags: true` when blocking flags exist, or returns to selection, releasing references and requiring a new proposal and consent. Only approval creates an official result, atomically with statistics. 404 `results.proposal_not_found`; 409 `results.integrity_flags_not_acknowledged`. Failures carry a stable `code`: 400 `api.validation_error`, `results.invalid_selection`, `results.duplicate_provider_match`, `results.reason_required`; 403 `results.official_selection_forbidden`, `results.official_result_forbidden`, `results.self_confirmation_forbidden`; 404 `results.encounter_not_found`, `results.selection_not_found`; 409 `results.candidate_not_associated`, `results.provider_match_snapshot_missing`, `results.reference_already_claimed`, `results.selection_not_confirmable`, `results.selection_version_conflict`, `results.selection_proposal_stale`, `results.selection_state_conflict`, `results.selection_already_approved`, `results.command_key_reused`, `results.confirmation_window_closed` (the response was evaluated at or after its deadline).",
   params: pathParams(["organizationId", "encounterId"]),
   body: ResolveMatchDisputeRequest,
+  success: {
+    status: 200,
+    description: "Command outcome or its replay",
+    schema: OfficialSelectionCommandResponse,
+  },
+  errors: [400, 401, 403, 404, 409],
+});
+
+export const recordAdministrativeResultRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/encounters/{encounterId}/official-selection/administrative-result",
+  operationId: "recordAdministrativeResult",
+  tags: ["results"],
+  summary: "Officialize a manual result, a walkover or an administrative defeat",
+  description:
+    "Requires `encounters.results.approve` on the authenticated actor and Encounter scope. Actor, role and permissions in the body grant no authority. A nonblank reason and `confirmed: true` are required. Each slot is either an associated EA match (`source: provider`) or a score oriented to the Encounter home Team (`source: administrative`). A walkover or an administrative defeat names the winning Team, needs at least one administrative slot, and every administrative slot and the series must favor that Team. An optional `origin` links a reschedule resolved as a walkover or an active administrative-defeat sanction on the same Encounter. Allowed in every selection state except confirmed and approved; after a void it opens a new round. Approval projects official statistics, advances the fixture and resolves an open dispute as `administrative_result`, in one transaction. Administrative slots count for tables and the fixture and never for player or team metrics. Repeating `commandKey` with the same payload returns the original outcome with `replayed: true`. Failures carry a stable `code`: 400 `api.validation_error`, `results.reason_required`, `results.administrative_result_invalid`, `results.administrative_confirmation_required`; 403 `results.official_result_forbidden`; 404 `results.encounter_not_found`; 409 `results.administrative_origin_mismatch`, `results.integrity_flags_not_acknowledged`, `results.candidate_not_associated`, `results.provider_match_snapshot_missing`, `results.reference_already_claimed`, `results.selection_version_conflict`, `results.selection_state_conflict`, `results.selection_already_approved`, `results.command_key_reused`.",
+  params: pathParams(["organizationId", "encounterId"]),
+  body: RecordAdministrativeResultRequest,
   success: {
     status: 200,
     description: "Command outcome or its replay",

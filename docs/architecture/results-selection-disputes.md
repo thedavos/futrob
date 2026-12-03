@@ -12,11 +12,12 @@ la previsualización y la revisión de disputas.
 
 Base `/api/v1/organizations/:organizationId/encounters/:encounterId/official-selection`:
 
-| Método y ruta            | Contrato                                                                                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /disputes`          | `OfficialSelectionView`, sin `actingTeamId`; incluye historial sanitizado, deadlines y acciones permitidas.                                                                    |
-| `POST /disputes/review`  | `ReviewMatchDisputeRequest`: `commandKey`, `expectedVersion` y motivo no vacío.                                                                                                |
-| `POST /disputes/resolve` | `ResolveMatchDisputeRequest`: misma base y `decision` discriminada entre `approve_proposal` (con `proposalId` y `acknowledgeIntegrityFlags` opcional) y `return_to_selection`. |
+| Método y ruta                 | Contrato                                                                                                                                                                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /disputes`               | `OfficialSelectionView`, sin `actingTeamId`; incluye historial sanitizado, deadlines y acciones permitidas.                                                                                                                                         |
+| `POST /disputes/review`       | `ReviewMatchDisputeRequest`: `commandKey`, `expectedVersion` y motivo no vacío.                                                                                                                                                                     |
+| `POST /disputes/resolve`      | `ResolveMatchDisputeRequest`: misma base y `decision` discriminada entre `approve_proposal` (con `proposalId` y `acknowledgeIntegrityFlags` opcional) y `return_to_selection`.                                                                      |
+| `POST /administrative-result` | `RecordAdministrativeResultRequest` (#356): misma base, `kind`, `winningTeamId`, `slots` administrativos o EA, `confirmed: true`, `origin` y `acknowledgeIntegrityFlags` opcionales. Ver [Resultado administrativo](#resultado-administrativo-356). |
 
 Los comandos devuelven `OfficialSelectionCommandResponse`. Las tres operaciones exigen
 `encounters.results.approve` contextual y actor de service auth; body/query no concede autoridad.
@@ -197,19 +198,23 @@ La entrada del digest son los bytes UTF-8 de `JSON.stringify` de esta tupla, sin
 ["results.selection-command", organizationId, encounterId, actorId, commandType, expectedVersion, ...payload]
 ```
 
-| commandType     | payload (elementos consecutivos de la tupla) |
-| --------------- | -------------------------------------------- |
-| propose         | actingTeamId, slots                          |
-| confirm         | actingTeamId, proposalId                     |
-| reject          | actingTeamId, proposalId, reason             |
-| alternative     | actingTeamId, proposalId, slots, reason      |
-| open_dispute    | actingTeamId, reason                         |
-| review_dispute  | reason                                       |
-| resolve_dispute | decision, reason                             |
+| commandType                  | payload (elementos consecutivos de la tupla)                                     |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| propose                      | actingTeamId, slots                                                              |
+| confirm                      | actingTeamId, proposalId                                                         |
+| reject                       | actingTeamId, proposalId, reason                                                 |
+| alternative                  | actingTeamId, proposalId, slots, reason                                          |
+| open_dispute                 | actingTeamId, reason                                                             |
+| review_dispute               | reason                                                                           |
+| resolve_dispute              | decision, reason                                                                 |
+| record_administrative_result | kind, winningTeamId, slots, origin, confirmed, acknowledgeIntegrityFlags, reason |
 
 `slots` es una matriz de `[officialSlot, providerKey, externalId]` ordenada por slot numérico.
 `decision` es `["return_to_selection"]` o
 `["approve_proposal", proposalId, acknowledgeIntegrityFlags === true]`.
+En `record_administrative_result`, cada slot es `[officialSlot, "provider", providerKey, externalId]`
+o `[officialSlot, "administrative", homeGoals, awayGoals]`, ordenado por slot; `origin` es
+`[type, id]` o null. Este comando nació con el formato opaco y nunca se compara con recibos textuales.
 Los números, booleanos, strings y null conservan su tipo; ni `|`, `:`, `=`, comillas ni
 saltos de línea de un campo alteran su estructura. El motivo se recorta con `trim()`; vacío,
 omitido o solo espacios se normalizan a null. No se normaliza Unicode ni se redacta antes del
@@ -255,6 +260,38 @@ Mantiene IDs, actores, fechas, versiones y conteos; no actualiza el recibo ni du
 disputa, resultado o proyección. Los tests de composición llaman la entrada del consumidor sobre
 Postgres aislado, contrastan los vectores literales y leen las filas originales tras replay/conflicto.
 
+## Resultado administrativo (#356)
+
+El operador con `encounters.results.approve` oficializa sin acuerdo de los Teams un
+`manual_result` (marcador acordado fuera de EA o corregido), un `walkover` o una
+`administrative_defeat`. Cada slot es un marcador administrativo (0–99 por lado) o un
+`ProviderMatch` asociado al Encounter. Un walkover o una derrota administrativa exige ganador,
+al menos un slot administrativo y que cada marcador administrativo dé la victoria al ganador;
+el resultado manual no lleva ganador. Siempre exige `confirmed: true` y motivo; los flags de un
+partido EA elegido exigen `acknowledgeIntegrityFlags`. Sirve sobre una selección sin propuesta,
+pendiente, disputada o en revisión, y tras anular un resultado. Nunca sobre una ya aprobada:
+para corregirla se anula y se registra otra.
+
+`origin` enlaza la decisión con su respaldo. `AdministrativeOriginBridge` (en `apps/api`) lo
+comprueba en la transacción: una reprogramación `resolved_by_organizer` de la misma competición
+y Encounter cuya última resolución es `walkover_intended` con el mismo ganador, o una sanción
+activa `administrative_defeat` sobre ese Encounter cuyo Team sancionado es el perdedor. Si no
+cuadra responde 409 `results.administrative_origin_mismatch`. Otros errores: 400
+`results.administrative_result_invalid` y `results.administrative_confirmation_required`.
+
+El comando sigue el camino de aprobación de ADR-0016: lock de competición y de Encounter,
+`OfficialResult` con base `administrative`, proyección de tablas, avance del cuadro y
+actividad en la misma transacción. Resuelve la disputa abierta con `administrative_result` y
+audita `administrative_result_approved` con tipo, ganador, origen de cada slot y motivo. Los
+slots administrativos cuentan para tablas y cuadro, pero no aportan estadísticas de jugadores
+ni de equipo. El portal público solo dice el tipo (`resultOrigin` con `?include=origin` en el
+calendario): nunca el motivo, el actor ni las referencias EA. Anular (`POST
+/official-results/{id}/void`) es idempotente y deja registrar otro resultado.
+
+Entradas: Match Center (`Registrar resultado administrativo`), historial de una reprogramación
+cerrada como walkover (`Oficializar walkover`), la página de sanciones (`Oficializar derrota`),
+y la CLI `result-administrative`. Los dos enlaces llenan el diálogo, pero el servidor revalida todo.
+
 ## Composición y estadísticas
 
 `apps/api/src/di/create-modules.ts` ejecuta cada comando dentro de `TransactionPort.runInTransaction` con el
@@ -271,7 +308,7 @@ se publican tras el commit pero no se entregan de forma durable. No hay outbox n
 
 ## Pendiente
 
-- Disputa abierta por un Team sobre un resultado ya aprobado, sanciones, evidencias y notificaciones.
+- Disputa abierta por un Team sobre un resultado ya aprobado, evidencias y notificaciones.
 
 ## Vencimiento de la confirmación rival (DEC-021)
 

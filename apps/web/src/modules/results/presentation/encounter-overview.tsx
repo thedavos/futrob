@@ -80,7 +80,12 @@ export function EncounterOverviewTab({
               <Heading as="h2" id="encounter-overview-official">
                 {t("encounter.selection.approved")}
               </Heading>
-              {approvedProposal && selectionView ? (
+              {view.administrativeDecision ? (
+                <Caption>
+                  {t(`encounter.administrative.kind.${view.administrativeDecision.kind}`)} ·{" "}
+                  {t("encounter.selection.outcome.byAdministrative")}
+                </Caption>
+              ) : approvedProposal && selectionView ? (
                 <Caption>
                   {t("encounter.overview.officialSubtitle", {
                     proposal: proposalLabel(approvedProposal, t),
@@ -154,7 +159,11 @@ export function EncounterOverviewTab({
               <LockIcon aria-hidden="true" />
               {t("encounter.overview.scheduleLocked")}
             </Caption>
-            {hasReviewTab ? <Caption>{t("encounter.review.noCommands")}</Caption> : null}
+            {hasReviewTab ? (
+              <Button variant="ghost" onClick={() => onNavigateTab("review")}>
+                {t("encounter.void.trigger")}
+              </Button>
+            ) : null}
           </div>
         </Card>
 
@@ -279,12 +288,21 @@ function ApprovedSlotTableRow({
         </div>
       </TableCell>
       <TableCell>
-        <SlotEaBacking
-          boundId={bound?.providerMatchRef.externalId ?? null}
-          formats={formats}
-          slot={slot}
-          t={t}
-        />
+        {view.officialSlotSources[slot.slot - 1] === "administrative" ? (
+          <div {...applyStyles(styles.cellStack)}>
+            <Text tone="default" weight="medium">
+              {t("encounter.administrative.slot.source.administrative")}
+            </Text>
+            <Caption>{t("encounter.administrative.metricsExcluded")}</Caption>
+          </div>
+        ) : (
+          <SlotEaBacking
+            boundId={bound?.providerMatchRef.externalId ?? null}
+            formats={formats}
+            slot={slot}
+            t={t}
+          />
+        )}
       </TableCell>
       <TableCell align="end">
         {slot.kind === "scored" ? (

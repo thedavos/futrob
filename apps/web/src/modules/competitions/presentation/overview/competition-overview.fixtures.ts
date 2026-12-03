@@ -63,6 +63,7 @@ function encounter(
     away: { teamId: away.toLowerCase(), name: away },
     status,
     score,
+    administrativeKind: null,
   };
 }
 

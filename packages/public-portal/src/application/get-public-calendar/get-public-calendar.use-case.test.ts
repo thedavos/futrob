@@ -66,6 +66,7 @@ describe("GetPublicCalendarUseCase", () => {
           awayTeamName: "Surquillo United",
           status: "official",
           score: [{ homeGoals: 3, awayGoals: 1 }],
+          resultOrigin: null,
         },
         {
           roundNumber: 1,
@@ -74,6 +75,7 @@ describe("GetPublicCalendarUseCase", () => {
           awayTeamName: "Barranco FC",
           status: "awaiting_result",
           score: null,
+          resultOrigin: null,
         },
         {
           roundNumber: 1,
@@ -82,6 +84,7 @@ describe("GetPublicCalendarUseCase", () => {
           awayTeamName: "Surquillo United",
           status: "scheduled",
           score: null,
+          resultOrigin: null,
         },
         {
           roundNumber: 2,
@@ -90,6 +93,7 @@ describe("GetPublicCalendarUseCase", () => {
           awayTeamName: "Barranco FC",
           status: "scheduled",
           score: null,
+          resultOrigin: null,
         },
       ],
     });
@@ -120,6 +124,7 @@ describe("GetPublicCalendarUseCase", () => {
     expect(Object.keys(result.value.entries[0] ?? {}).sort()).toEqual([
       "awayTeamName",
       "homeTeamName",
+      "resultOrigin",
       "roundNumber",
       "scheduledStartAt",
       "score",
@@ -164,6 +169,42 @@ describe("GetPublicCalendarUseCase", () => {
       ],
     ]);
     expect(JSON.stringify(result.isOk() && result.value)).not.toContain("ea-match-secret");
+  });
+
+  it("says how an organizer officialized an Encounter, only once it is official (#356)", async () => {
+    const result = await new GetPublicCalendarUseCase({
+      competitions: publishedReader(competitionSource()),
+      calendar: countingCalendar(async () => [
+        {
+          roundNumber: 1,
+          scheduledStartAt: new Date("2026-11-01T20:00:00.000Z"),
+          homeTeamId: BARRANCO,
+          awayTeamId: SURQUILLO,
+          officialScore: [{ homeGoals: 3, awayGoals: 0 }],
+          resultOrigin: "walkover",
+          reason: "secret-reason",
+          approvedBy: "actor-secret",
+        } as never,
+        {
+          roundNumber: 2,
+          scheduledStartAt: new Date("2026-11-15T20:00:00.000Z"),
+          homeTeamId: SURQUILLO,
+          awayTeamId: BARRANCO,
+          officialScore: null,
+          resultOrigin: "manual_result",
+        },
+      ]),
+      teams: teamDirectory(TEAM_NAMES),
+      clock,
+    }).execute({ key: PUBLIC_KEY });
+
+    expect(result.isOk() && result.value.entries.map((entry) => entry.resultOrigin)).toEqual([
+      "walkover",
+      null,
+    ]);
+    const wire = JSON.stringify(result.isOk() && result.value);
+    expect(wire).not.toContain("secret-reason");
+    expect(wire).not.toContain("actor-secret");
   });
 
   it("skips an encounter with a team that has no public name", async () => {

@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import type { CompetitionEntryRepository, CompetitionRepository } from "@futrob/competitions";
-import type { OfficialResult, OfficialResultReaderPort } from "@futrob/results";
+import {
+  isAdministrativeSlot,
+  type OfficialResult,
+  type OfficialResultReaderPort,
+} from "@futrob/results";
 import {
   officialSlotKey,
   TeamPerformanceScopeInvalid,
@@ -68,8 +72,9 @@ export class OfficialTeamPerformanceSource implements TeamPerformanceSourcePort 
     let projectionComplete = true;
     for (const result of revisions) {
       if (result.status !== "approved") continue;
-      for (const slot of result.slots) {
-        const pair =
+      const pairs = result.slots.map((slot) => ({
+        slot,
+        pair:
           contributionsBySlot.get(
             officialSlotKey({
               officialResultId: result.id,
@@ -77,7 +82,15 @@ export class OfficialTeamPerformanceSource implements TeamPerformanceSourcePort 
               officialSlot: slot.officialSlot,
               encounterId: result.encounterId,
             }),
-          ) ?? [];
+          ) ?? [],
+      }));
+      // Nobody played an administrative slot (#356). Independent matches drop that slot; an
+      // aggregate-score series is one competitive unit, so half of it would misreport the
+      // winner and the whole Encounter stays out. Projection gaps are still reported.
+      const aggregateWithAdministrative =
+        result.slots.some(isAdministrativeSlot) &&
+        pairs.some(({ pair }) => pair.some((row) => row.resolutionMode === "aggregate_score"));
+      for (const { slot, pair } of pairs) {
         if (
           pair.length !== 2 ||
           !pair.some((row) => row.side === "home") ||
@@ -87,6 +100,7 @@ export class OfficialTeamPerformanceSource implements TeamPerformanceSourcePort 
           projectionComplete = false;
           continue;
         }
+        if (aggregateWithAdministrative || isAdministrativeSlot(slot)) continue;
         for (const row of pair) {
           const expectedFor = row.side === "home" ? slot.homeGoals : slot.awayGoals;
           const expectedAgainst = row.side === "home" ? slot.awayGoals : slot.homeGoals;
@@ -133,7 +147,10 @@ export class OfficialTeamPerformanceSource implements TeamPerformanceSourcePort 
               : null,
             homeGoals: slot.homeGoals,
             awayGoals: slot.awayGoals,
-            provider: slot.providerMatchRef,
+            // Provider-only material is unchanged, so earlier fingerprints stay valid.
+            ...(isAdministrativeSlot(slot)
+              ? { provider: null, source: slot.source }
+              : { provider: slot.providerMatchRef }),
           })),
       })),
       contributions: contributions.map((row) => ({

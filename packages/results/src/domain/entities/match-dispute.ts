@@ -7,7 +7,11 @@ import type {
 } from "@futrob/shared-kernel";
 
 export type MatchDisputeStatus = "open" | "under_review" | "resolved";
-export type MatchDisputeResolution = "approved_proposal" | "returned_to_selection";
+/** `administrative_result`: an operator closed the case with an administrative result (#356). */
+export type MatchDisputeResolution =
+  | "approved_proposal"
+  | "returned_to_selection"
+  | "administrative_result";
 
 /** At most one non-resolved dispute exists per selection. */
 export interface MatchDispute {

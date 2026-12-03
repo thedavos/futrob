@@ -20,6 +20,7 @@ Comandos base:
   domain-smoke-game-data  Smoke de @futrob/game-data (pure helpers + use case con fake)
   statistics-rebuild <orgId> <compId>  Reconstruir estadísticas y rankings (superusuario)
   statistics-smoke        Smoke de GetMyPersonalStatisticsUseCase con fakes
+  result-administrative <orgId> <encounterId> --kind <k> [--winner <teamId>] --slot1 <3-0|ea:id> [--slot2 …] --reason <text> --expected-version <n> --confirm [--origin-type <t> --origin-id <id>] [--ack-integrity-flags] — Oficializar resultado manual, walkover o derrota administrativa
   result-void <officialResultId> [--reason <text>] [--actor <id>] — Anular resultado aprobado
   results-smoke           Select → Confirm con fakes en memoria (@futrob/results)
   swiss-smoke             Torneo suizo con políticas puras: sin revanchas y bye con impares

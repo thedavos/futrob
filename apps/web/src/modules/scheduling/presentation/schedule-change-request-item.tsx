@@ -12,7 +12,7 @@ import {
   Text,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { ScheduleChangeHistory } from "./schedule-change-history.tsx";
+import { ScheduleChangeHistory, type WalkoverToRecord } from "./schedule-change-history.tsx";
 import { ScheduleChangeResponses } from "./schedule-change-responses.tsx";
 import { ScheduleResolutionForm } from "./schedule-resolution-form.tsx";
 import type { ScheduleChangeCommands } from "./schedule-changes-section.tsx";
@@ -27,7 +27,9 @@ export function ScheduleChangeRequestItem({
   commands,
   refreshFailed,
   announce,
+  onRecordWalkover,
 }: {
+  readonly onRecordWalkover?: (walkover: WalkoverToRecord) => void;
   readonly request: ScheduleChangeRequestDto;
   readonly view: EncounterViewDto;
   readonly format: Intl.DateTimeFormat;
@@ -93,7 +95,12 @@ export function ScheduleChangeRequestItem({
       <Collapsible>
         <CollapsibleTrigger>{t("reschedule.history")}</CollapsibleTrigger>
         <CollapsibleContent>
-          <ScheduleChangeHistory format={format} request={request} teamName={teamName} />
+          <ScheduleChangeHistory
+            format={format}
+            onRecordWalkover={onRecordWalkover}
+            request={request}
+            teamName={teamName}
+          />
         </CollapsibleContent>
       </Collapsible>
       {canResolve ? (

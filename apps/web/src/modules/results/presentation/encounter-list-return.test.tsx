@@ -38,6 +38,7 @@ const list: ListCompetitionEncountersResponse = {
       home: { teamId: "team-cuervos", name: "Cuervos FC" },
       away: { teamId: "team-maderas", name: "Maderas FC" },
       status: "official",
+      administrativeKind: null,
       score: [{ homeGoals: 2, awayGoals: 1 }],
     },
     {
@@ -49,6 +50,7 @@ const list: ListCompetitionEncountersResponse = {
       home: { teamId: "team-halcones", name: "Halcones FC" },
       away: { teamId: "team-cuervos", name: "Cuervos FC" },
       status: "scheduled",
+      administrativeKind: null,
       score: null,
     },
     {
@@ -60,6 +62,7 @@ const list: ListCompetitionEncountersResponse = {
       home: { teamId: "team-maderas", name: "Maderas FC" },
       away: { teamId: "team-halcones", name: "Halcones FC" },
       status: "scheduled",
+      administrativeKind: null,
       score: null,
     },
   ],

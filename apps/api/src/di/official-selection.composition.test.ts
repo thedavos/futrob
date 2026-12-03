@@ -254,4 +254,100 @@ describe("official selection composition (real resolver, in-memory stores)", () 
       }),
     ).rejects.toThrow("projection exploded");
   });
+
+  describe("administrative results (#356)", () => {
+    const walkover = (commandKey: string, expectedVersion = 0) => ({
+      actorId: OPERATOR,
+      organizationId: ORG,
+      encounterId: ENCOUNTER,
+      expectedVersion,
+      commandKey,
+      kind: "walkover" as const,
+      winningTeamId: HOME,
+      slots: [{ officialSlot: 1, source: "administrative" as const, homeGoals: 3, awayGoals: 0 }],
+      reason: "El visitante no se presentó",
+      confirmed: true,
+    });
+
+    it("approves a walkover without a selection, projects it once and replays it", async () => {
+      const { modules, project } = await seed();
+      const input = walkover("walkover");
+      const recorded = await modules.officialSelection.recordAdministrativeResult.execute(input);
+      if (!recorded.isOk()) throw new Error(`record failed: ${recorded.error.code}`);
+      expect(recorded.value.selection.status).toBe("approved");
+      expect(recorded.value.approvedResult).toMatchObject({
+        approvalBasis: "administrative",
+        proposalId: null,
+        administrativeDecision: { kind: "walkover", winningTeamId: HOME },
+      });
+      expect(project).toHaveBeenCalledTimes(1);
+
+      const replay = await modules.officialSelection.recordAdministrativeResult.execute(input);
+      expect(replay.isOk() && replay.value.replayed).toBe(true);
+      expect(project).toHaveBeenCalledTimes(1);
+      expect(await modules.results.results.listByEncounter(ENCOUNTER)).toHaveLength(1);
+    });
+
+    it("denies captains, players and staff without the approve grant", async () => {
+      const { modules, project } = await seed();
+      const attempts = await Promise.all(
+        [HOME_CAPTAIN, AWAY_PLAYER, STAFF].map((actorId, index) =>
+          modules.officialSelection.recordAdministrativeResult.execute({
+            ...walkover(`denied-${index}`),
+            actorId,
+          }),
+        ),
+      );
+      expect(attempts.map((attempt) => attempt.isErr() && attempt.error.code)).toEqual([
+        "results.official_result_forbidden",
+        "results.official_result_forbidden",
+        "results.official_result_forbidden",
+      ]);
+      expect(project).not.toHaveBeenCalled();
+      expect(await modules.results.results.listByEncounter(ENCOUNTER)).toHaveLength(0);
+    });
+
+    it("rejects an unconfirmed decision and a winner the score contradicts", async () => {
+      const { modules } = await seed();
+      const unconfirmed = await modules.officialSelection.recordAdministrativeResult.execute({
+        ...walkover("unconfirmed"),
+        confirmed: false,
+      });
+      expect(unconfirmed.isErr() && unconfirmed.error.code).toBe(
+        "results.administrative_confirmation_required",
+      );
+      const contradicted = await modules.officialSelection.recordAdministrativeResult.execute({
+        ...walkover("contradicted"),
+        winningTeamId: AWAY,
+      });
+      expect(contradicted.isErr() && contradicted.error.code).toBe(
+        "results.administrative_result_invalid",
+      );
+    });
+
+    it("lets the operator void it and record a corrected result in a new round", async () => {
+      const { modules, project } = await seed();
+      const recorded = await modules.officialSelection.recordAdministrativeResult.execute(
+        walkover("walkover"),
+      );
+      if (!recorded.isOk()) throw new Error("record failed");
+      const voided = await modules.voidOfficialResultAndUnproject.execute({
+        actorId: OPERATOR,
+        officialResultId: recorded.value.approvedResult!.id,
+        reason: "Se presentó con retraso documentado",
+      });
+      expect(voided.isOk() && voided.value.status).toBe("voided");
+
+      const corrected = await modules.officialSelection.recordAdministrativeResult.execute({
+        ...walkover("manual", recorded.value.selection.version + 1),
+        kind: "manual_result",
+        winningTeamId: null,
+        slots: [{ officialSlot: 1, source: "administrative", homeGoals: 1, awayGoals: 2 }],
+      });
+      if (!corrected.isOk()) throw new Error(`correction failed: ${corrected.error.code}`);
+      expect(corrected.value.selection.round).toBe(recorded.value.selection.round + 1);
+      expect(project).toHaveBeenCalledTimes(3);
+      expect(await modules.results.results.listByEncounter(ENCOUNTER)).toHaveLength(2);
+    });
+  });
 });

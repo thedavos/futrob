@@ -52,11 +52,13 @@ export interface TeamContributionRow {
   readonly team_id: string | null;
   readonly correlation_status: string;
   readonly side: string;
-  readonly external_club_id: string;
+  readonly external_club_id: string | null;
   readonly goals_for: number | string;
   readonly goals_against: number | string;
-  readonly platform: string;
-  readonly game_edition: string;
+  readonly platform: string | null;
+  readonly game_edition: string | null;
+  /** Absent before migration 0075. */
+  readonly source?: string | null;
   readonly minutes_played: number | string | null;
   readonly goals: number | string | null;
   readonly assists: number | string | null;
@@ -141,6 +143,7 @@ export function rehydrateTeamContribution(
     teamId: row.team_id === null ? null : asTeamId(row.team_id),
     correlationStatus: parseTeamCorrelationStatus(row.correlation_status),
     side: parseTeamSide(row.side),
+    source: row.source === "administrative" ? "administrative" : "provider",
     externalClubId: row.external_club_id,
     goalsFor: Number(row.goals_for),
     goalsAgainst: Number(row.goals_against),

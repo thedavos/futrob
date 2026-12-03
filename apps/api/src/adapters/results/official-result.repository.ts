@@ -29,7 +29,8 @@ export type { InMemoryReferenceClaim } from "./official-selection.in-memory.ts";
 export { PostgresOfficialMatchSelectionRepository } from "./official-selection.postgres.ts";
 
 const officialResultStatusSchema = z.enum(["approved", "voided"]);
-const approvalBasisSchema = z.enum(["team_agreement", "operator_resolution"]);
+const approvalBasisSchema = z.enum(["team_agreement", "operator_resolution", "administrative"]);
+const administrativeKindSchema = z.enum(["manual_result", "walkover", "administrative_defeat"]);
 
 const providerPlayerMatchStatsSchema = z.object({
   externalPlayerId: z.string(),
@@ -51,20 +52,42 @@ const providerPlayerMatchStatsSchema = z.object({
   rating: z.number().nullable(),
 });
 
-const officialResultSlotSnapshotSchema = z.object({
-  officialSlot: z.union([z.literal(1), z.literal(2)]),
+const officialSlotNumberSchema = z.union([z.literal(1), z.literal(2)]);
+const slotOccurredAtSchema = z.union([pgTimestampSchema, z.string()]);
+
+/** An operator-decided slot (#356): Encounter Teams, goals and the slot's scheduled start. */
+const administrativeSlotSnapshotSchema = z.object({
+  officialSlot: officialSlotNumberSchema,
+  source: z.literal("administrative"),
+  homeTeamId: z.string().transform(asTeamId),
+  awayTeamId: z.string().transform(asTeamId),
+  homeGoals: z.number(),
+  awayGoals: z.number(),
+  occurredAt: slotOccurredAtSchema,
+  players: z.array(z.never()),
+});
+
+/** A provider-backed slot; rows written before #356 have no `source`. */
+const providerSlotSnapshotSchema = z.object({
+  officialSlot: officialSlotNumberSchema,
+  source: z.literal("provider").optional(),
   providerMatchRef: externalReferenceSchema,
   homeExternalClubId: z.string(),
   awayExternalClubId: z.string(),
   homeGoals: z.number(),
   awayGoals: z.number(),
-  occurredAt: z.union([pgTimestampSchema, z.string()]),
+  occurredAt: slotOccurredAtSchema,
   gameEdition: z.string(),
   platform: z.string(),
   players: z.array(providerPlayerMatchStatsSchema),
   homeTeamId: z.string().transform(asTeamId).nullable().optional(),
   awayTeamId: z.string().transform(asTeamId).nullable().optional(),
 });
+
+const officialResultSlotSnapshotSchema = z.union([
+  administrativeSlotSnapshotSchema,
+  providerSlotSnapshotSchema,
+]);
 
 const officialResultRowSchema = z.object({
   id: pgTextSchema,
@@ -79,6 +102,8 @@ const officialResultRowSchema = z.object({
   selection_id: pgNullableTextSchema,
   proposal_id: pgNullableTextSchema,
   approval_basis: z.union([z.null(), approvalBasisSchema]),
+  administrative_kind: z.union([z.null(), administrativeKindSchema]),
+  administrative_winning_team_id: pgNullableTextSchema,
 });
 
 export class InMemoryOfficialResultRepository implements OfficialResultRepository {
@@ -154,11 +179,13 @@ function normalizeOfficialResult(result: OfficialResult): OfficialResult {
     selectionId: result.selectionId ?? null,
     proposalId: result.proposalId ?? null,
     approvalBasis: result.approvalBasis ?? null,
+    administrativeDecision: result.administrativeDecision ?? null,
   };
 }
 
 const RESULT_COLUMNS = `id, encounter_id, organization_id, competition_id, revision, status,
-  slots, approved_at, approved_by, selection_id, proposal_id, approval_basis`;
+  slots, approved_at, approved_by, selection_id, proposal_id, approval_basis,
+  administrative_kind, administrative_winning_team_id`;
 
 export class PostgresOfficialResultRepository implements OfficialResultRepository {
   constructor(private readonly pool: Pool) {}
@@ -167,8 +194,9 @@ export class PostgresOfficialResultRepository implements OfficialResultRepositor
     await getPgExecutor(this.pool).query(
       `INSERT INTO official_results (
          id, encounter_id, organization_id, competition_id, revision, status,
-         slots, approved_at, approved_by, selection_id, proposal_id, approval_basis
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12)`,
+         slots, approved_at, approved_by, selection_id, proposal_id, approval_basis,
+         administrative_kind, administrative_winning_team_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14)`,
       [
         result.id,
         result.encounterId,
@@ -187,6 +215,8 @@ export class PostgresOfficialResultRepository implements OfficialResultRepositor
         result.selectionId ?? null,
         result.proposalId ?? null,
         result.approvalBasis ?? null,
+        result.administrativeDecision?.kind ?? null,
+        result.administrativeDecision?.winningTeamId ?? null,
       ],
     );
     return normalizeOfficialResult(result);
@@ -286,6 +316,15 @@ function rehydrateOfficialResult(row: z.infer<typeof officialResultRowSchema>): 
     selectionId: row.selection_id,
     proposalId: row.proposal_id,
     approvalBasis: row.approval_basis,
+    administrativeDecision: row.administrative_kind
+      ? {
+          kind: row.administrative_kind,
+          winningTeamId:
+            row.administrative_winning_team_id === null
+              ? null
+              : asTeamId(row.administrative_winning_team_id),
+        }
+      : null,
   };
 }
 

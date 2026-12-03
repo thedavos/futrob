@@ -91,6 +91,9 @@ export interface PublicMatchScore {
   readonly awayGoals: number;
 }
 
+/** How an organizer officialized an Encounter without the teams' EA matches (#356). */
+export type PublicResultOrigin = "manual_result" | "walkover" | "administrative_defeat";
+
 export interface PublicCalendarEntry {
   readonly roundNumber: number;
   readonly scheduledStartAt: Date;
@@ -99,6 +102,11 @@ export interface PublicCalendarEntry {
   readonly status: PublicEncounterStatus;
   /** Official matches in slot order; null until the Encounter has an approved result. */
   readonly score: readonly PublicMatchScore[] | null;
+  /**
+   * Set only when the official result was recorded administratively; null for one from the
+   * teams' EA matches or while not official. Never its reason, author or matches.
+   */
+  readonly resultOrigin: PublicResultOrigin | null;
 }
 
 export interface PublicCalendar {

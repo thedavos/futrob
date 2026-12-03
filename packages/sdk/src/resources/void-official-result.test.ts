@@ -22,6 +22,6 @@ it("voids the encoded result with a validated reason and response", async () => 
   });
   await expect(
     client.results.voidOfficialResult("result/1", { reason: " Correction " }),
-  ).resolves.toEqual(result);
+  ).resolves.toEqual({ ...result, administrativeDecision: null, slotSources: [] });
   await expect(client.results.voidOfficialResult("result/1", { reason: " " })).rejects.toThrow();
 });

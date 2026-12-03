@@ -383,6 +383,8 @@ export function commandResponse(view: OfficialSelectionViewDto): OfficialSelecti
           approvalBasis: "team_agreement",
           proposalId: view.selection.currentProposalId,
           approvedAt: "2026-09-17T04:00:00.000Z",
+          administrativeDecision: null,
+          slotSources: ["provider"],
         }
       : null,
     integrityFlags: view.integrityFlags,

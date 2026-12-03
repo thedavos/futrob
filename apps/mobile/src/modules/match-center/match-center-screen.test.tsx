@@ -47,6 +47,8 @@ const view: EncounterViewDto = {
     { officialSlot: 2, scheduledStartAt: "2026-09-17T01:40:00.000Z" },
   ],
   score: null,
+  administrativeDecision: null,
+  officialSlotSources: [],
 };
 
 function candidate(externalId: string, homeGoals: number, awayGoals: number, minute: number) {

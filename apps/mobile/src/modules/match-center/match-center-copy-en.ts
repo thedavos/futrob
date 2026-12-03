@@ -130,6 +130,7 @@ export const en: MatchCenterCopy = {
     reference_reuse_rejected: "EA match already used in another fixture",
     legacy_review_required: "Review required by earlier data",
     confirmation_expired: "Confirmation window expired",
+    administrative_result_approved: "Administrative result approved",
   },
   teamUnknown: "Unidentified team",
   command: {

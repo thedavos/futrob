@@ -52,7 +52,8 @@ su entitlement (`playerPremiumInsights`), sin superficie de compra ni features c
 2. **Downgrade o cupo agotado** solo bloquean acciones nuevas: crear competiciones, sumar equipos o
    staff, encolar syncs nuevos. Las competiciones en curso terminan igual.
 3. **Cupo de sync agotado:** el enfrentamiento se resuelve con los candidatos ya sincronizados.
-   La revisión manual de FR-09 sin datos de proveedor **no existe todavía** (ver ADR-0025, cuestiones pendientes).
+   Sin datos de proveedor, la organización oficializa un resultado administrativo (#356): cuenta
+   para tablas y cuadro, sin estadísticas de jugadores, y no consume cupo.
 4. **Un job deduplicado no consume cupo:** reintentos y dobles clics no cobran dos veces.
 5. **El espacio personal del jugador** («Mis partidos») no consume cupo de ninguna organización.
 6. **Venta solo en web.** Mobile lee entitlements para ocultar lo que no aplica, sin CTA de compra.

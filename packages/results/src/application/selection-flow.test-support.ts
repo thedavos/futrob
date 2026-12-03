@@ -41,6 +41,9 @@ import { ResolveMatchDisputeUseCase } from "./resolve-match-dispute/resolve-matc
 import { ReviewMatchDisputeUseCase } from "./review-match-dispute/review-match-dispute.use-case.ts";
 import { SelectOfficialMatchesUseCase } from "./select-official-matches/select-official-matches.use-case.ts";
 import { VoidOfficialResultUseCase } from "./void-official-result/void-official-result.use-case.ts";
+import { RecordAdministrativeOfficialResultUseCase } from "./record-administrative-official-result/record-administrative-official-result.use-case.ts";
+import type { AdministrativeOriginReaderPort } from "../domain/ports/administrative-origin-reader.port.ts";
+import type { AdministrativeOriginFacts } from "../domain/policies/administrative-result.ts";
 import {
   MemoryEncounterCandidateAssociations,
   WindowedProviderMatchReader,
@@ -106,6 +109,35 @@ export class ScriptedTeamRepresentation implements TeamRepresentationPort {
 }
 
 export { MemoryOfficialResults, MemoryOfficialSelections, MemoryReferenceClaims };
+
+/** Origins keyed by `type:id`, scoped to one organization and Encounter like the real bridge. */
+export class ScriptedAdministrativeOrigins implements AdministrativeOriginReaderPort {
+  private readonly rows = new Map<
+    string,
+    { organizationId: string; encounterId: string; facts: AdministrativeOriginFacts }
+  >();
+
+  set(
+    origin: { type: "schedule_change_request" | "sanction"; id: string },
+    facts: AdministrativeOriginFacts,
+    scope: { organizationId?: string; encounterId?: string } = {},
+  ) {
+    this.rows.set(`${origin.type}:${origin.id}`, {
+      organizationId: scope.organizationId ?? ORG,
+      encounterId: scope.encounterId ?? ENCOUNTER,
+      facts,
+    });
+  }
+
+  async find(input: Parameters<AdministrativeOriginReaderPort["find"]>[0]) {
+    const row = this.rows.get(`${input.origin.type}:${input.origin.id}`);
+    if (!row) return null;
+    if (row.organizationId !== input.organizationId || row.encounterId !== input.encounterId) {
+      return null;
+    }
+    return row.facts;
+  }
+}
 
 /** Application tests model a stable opaque digest; Postgres composition proves SHA-256. */
 export function createTestCommandDigest(): SelectionCommandDigestPort {
@@ -251,7 +283,9 @@ export function createSelectionHarness(options: HarnessOptions = {}) {
     await associations.replaceForEncounter(ORG, encounterId, rows, existing.generation);
   }
 
+  const administrativeOrigins = new ScriptedAdministrativeOrigins();
   const common = {
+    administrativeOrigins,
     commandDigest: createTestCommandDigest(),
     encounterReader: reader,
     selections,
@@ -279,6 +313,7 @@ export function createSelectionHarness(options: HarnessOptions = {}) {
     resolve: new ResolveMatchDisputeUseCase(common),
     get: new GetOfficialSelectionUseCase(common),
     void: new VoidOfficialResultUseCase(common),
+    administrative: new RecordAdministrativeOfficialResultUseCase(common),
   };
 
   const base = (encounterId: EncounterId = ENCOUNTER) => ({

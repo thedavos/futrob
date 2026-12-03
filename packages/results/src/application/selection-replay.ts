@@ -84,8 +84,11 @@ export async function replayOutput(
     deps.selections.listDisputes(current.id),
   ]);
   const returned = last.type === "returned_to_selection";
+  // An administrative result leaves no current proposal; its action only names the
+  // proposal it superseded, and its round is recorded because no proposal carries it.
+  const administrative = last.details?.administrative;
   const proposalId = actions.find((action) => action.proposalId)?.proposalId ?? null;
-  const proposal = proposals.find((row) => row.id === proposalId) ?? null;
+  const proposal = administrative ? null : (proposals.find((row) => row.id === proposalId) ?? null);
   const resultId = actions.find((action) => action.officialResultId)?.officialResultId ?? null;
   const result = resultId ? await deps.results.findById(resultId) : null;
   const disputeId = actions.find((action) => action.details?.disputeId)?.details?.disputeId;
@@ -94,8 +97,12 @@ export async function replayOutput(
       ...current,
       status: last.toStatus ?? current.status,
       version: last.versionAfter,
-      round: returned ? (proposal?.round ?? current.round) + 1 : (proposal?.round ?? current.round),
-      currentProposalId: returned ? null : (proposal?.id ?? null),
+      round: administrative
+        ? administrative.round
+        : returned
+          ? (proposal?.round ?? current.round) + 1
+          : (proposal?.round ?? current.round),
+      currentProposalId: returned || administrative ? null : (proposal?.id ?? null),
       updatedAt: last.occurredAt,
     },
     proposal: returned ? null : proposal,

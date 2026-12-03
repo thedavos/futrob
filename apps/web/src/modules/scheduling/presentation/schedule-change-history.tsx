@@ -1,15 +1,21 @@
 import type { ScheduleChangeRequestDto } from "@futrob/api-contracts";
-import { applyStyles, Caption, Text } from "@futrob/ui";
+import { applyStyles, Button, Caption, Text } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./schedule-changes.styles.ts";
+
+/** A reschedule the organizer closed as a walkover, ready to become the official result. */
+export type WalkoverToRecord = { readonly requestId: string; readonly winningTeamId: string };
 
 export function ScheduleChangeHistory({
   request,
   format,
+  onRecordWalkover,
   teamName,
 }: {
   readonly request: ScheduleChangeRequestDto;
   readonly format: Intl.DateTimeFormat;
+  /** Set only for an actor who approves results; opens the administrative result (#356). */
+  readonly onRecordWalkover?: (walkover: WalkoverToRecord) => void;
   readonly teamName: (id: string) => string;
 }) {
   const { t } = useI18n();
@@ -95,6 +101,21 @@ export function ScheduleChangeHistory({
                         {t("reschedule.winningTeam")}: {teamName(action.resolution.winningTeamId)}
                       </Text>
                       <Caption>{t("reschedule.walkoverHelp")}</Caption>
+                      {onRecordWalkover && request.status === "resolved_by_organizer" ? (
+                        <Button
+                          variant="outline"
+                          onClick={() =>
+                            action.resolution?.outcome === "walkover_intended"
+                              ? onRecordWalkover({
+                                  requestId: request.id,
+                                  winningTeamId: action.resolution.winningTeamId,
+                                })
+                              : undefined
+                          }
+                        >
+                          {t("reschedule.recordWalkover")}
+                        </Button>
+                      ) : null}
                     </>
                   ) : null}
                 </>

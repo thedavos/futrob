@@ -10,6 +10,7 @@ import {
 } from "@futrob/shared-kernel";
 import {
   asEncounterStageId,
+  isAdministrativeSlot,
   type EncounterScheduleSnapshot,
   type OfficialResult,
   type OfficialResultReaderPort,
@@ -971,6 +972,83 @@ describe("ProjectOfficialResultUseCase", () => {
       matchesPlayed: 1,
       totals: { goals: 0 },
     });
+  });
+
+  it("projects a walkover into the table without player lines or team metrics (#356)", async () => {
+    const result = administrativeResult({ homeGoals: 3, awayGoals: 0 });
+    const harness = makeHarness({
+      results: [result],
+      resolutions: {},
+      encounter: defaultEncounter(result),
+    });
+
+    expect((await harness.project.execute({ officialResultId: result.id })).isOk()).toBe(true);
+
+    expect(await harness.contributions.listByOfficialResult(result.id)).toEqual([]);
+    const teams = await harness.teamContributions.listByEncounter(result.encounterId);
+    expect(teams).toEqual([
+      expect.objectContaining({
+        side: "home",
+        source: "administrative",
+        teamId: asTeamId("home-team"),
+        correlationStatus: "matched",
+        externalClubId: null,
+        platform: null,
+        gameEdition: null,
+        goalsFor: 3,
+        goalsAgainst: 0,
+        goals: null,
+        minutesPlayed: null,
+      }),
+      expect.objectContaining({
+        side: "away",
+        source: "administrative",
+        teamId: asTeamId("away-team"),
+        goalsFor: 0,
+        goalsAgainst: 3,
+      }),
+    ]);
+    // Only the EA matches feed team metrics: a Team with walkovers only has no metrics row.
+    expect(await harness.teamCompetitionStats.listByCompetition(result.competitionId)).toEqual([]);
+    const table = flatStandings(await harness.standings.findByCompetition(result.competitionId));
+    expect(table?.rows.map((row) => [row.teamId, row.points, row.goalsFor])).toEqual([
+      [asTeamId("home-team"), 3, 3],
+      [asTeamId("away-team"), 0, 0],
+    ]);
+  });
+
+  it("keeps EA metrics of a mixed series and ignores its administrative slot (#356)", async () => {
+    const ea = officialResult({
+      players: [
+        player({ externalPlayerId: "home-1", externalClubId: "club-1", goals: 1 }),
+        player({ externalPlayerId: "away-1", externalClubId: "club-2", goals: 0 }),
+      ],
+    });
+    const mixed: OfficialResult = {
+      ...ea,
+      approvalBasis: "administrative",
+      administrativeDecision: { kind: "walkover", winningTeamId: asTeamId("home-team") },
+      slots: [
+        { ...ea.slots[0]!, homeTeamId: asTeamId("home-team"), awayTeamId: asTeamId("away-team") },
+        administrativeSlot(2, 3, 0),
+      ],
+    };
+    const harness = makeHarness({
+      results: [mixed],
+      resolutions: {},
+      encounter: { ...defaultEncounter(mixed), officialMatchCount: 2 },
+    });
+
+    expect((await harness.project.execute({ officialResultId: mixed.id })).isOk()).toBe(true);
+
+    expect(await harness.contributions.listByOfficialResult(mixed.id)).toHaveLength(2);
+    expect(await harness.teamContributions.listByEncounter(mixed.encounterId)).toHaveLength(4);
+    expect(
+      await harness.teamCompetitionStats.findByTeamAndCompetition(
+        asTeamId("home-team"),
+        mixed.competitionId,
+      ),
+    ).toMatchObject({ matchesPlayed: 1, totals: { goals: 1 }, minutes: 90 });
   });
 
   it("marks team sides unmatched when no encounter snapshot is available", async () => {
@@ -2241,6 +2319,36 @@ function officialResult(
   };
 }
 
+function administrativeSlot(
+  officialSlot: 1 | 2,
+  homeGoals: number,
+  awayGoals: number,
+): OfficialResult["slots"][number] {
+  return {
+    officialSlot,
+    source: "administrative",
+    homeTeamId: asTeamId("home-team"),
+    awayTeamId: asTeamId("away-team"),
+    homeGoals,
+    awayGoals,
+    occurredAt: new Date("2026-08-10T19:00:00.000Z"),
+    players: [],
+  };
+}
+
+function administrativeResult(input: {
+  readonly homeGoals: number;
+  readonly awayGoals: number;
+}): OfficialResult {
+  return {
+    ...officialResult(),
+    approvalBasis: "administrative",
+    proposalId: null,
+    administrativeDecision: { kind: "walkover", winningTeamId: asTeamId("home-team") },
+    slots: [administrativeSlot(1, input.homeGoals, input.awayGoals)],
+  };
+}
+
 function twoLegResult(input: {
   readonly id: string;
   readonly encounterId: string;
@@ -2255,7 +2363,10 @@ function twoLegResult(input: {
     homeGoals: input.homeGoalsFirst,
     awayGoals: input.awayGoalsFirst,
   });
-  const firstSlot = first.slots[0]!;
+  const firstSlot = first.slots[0];
+  if (!firstSlot || isAdministrativeSlot(firstSlot)) {
+    throw new Error("officialResult() builds one provider slot");
+  }
   return {
     ...first,
     slots: [

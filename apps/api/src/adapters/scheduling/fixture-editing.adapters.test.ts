@@ -14,7 +14,10 @@ import {
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { InMemoryEncounterMutationLock } from "./encounter-mutation-lock.ts";
-import { OfficialResultFixtureEditGuard } from "./fixture-editing.adapters.ts";
+import {
+  OfficialResultFixtureEditGuard,
+  OfficialResultScoreReader,
+} from "./fixture-editing.adapters.ts";
 
 const encounterId = asEncounterId("encounter-1");
 
@@ -259,5 +262,80 @@ describe("OfficialResultFixtureEditGuard.canRequestScheduleChange", () => {
         scope: { type: "official_match", officialSlot: 2 },
       }),
     ).resolves.toBe(false);
+  });
+});
+
+describe("OfficialResultScoreReader", () => {
+  const organizationId = asOrganizationId("org-1");
+  const competitionId = asCompetitionId("competition-1");
+  const plan = generateFixturePlan({
+    organizationId,
+    competitionId,
+    generationVersion: 1,
+    rulesVersion: 1,
+    format: "league",
+    timeZone: "America/Lima",
+    startsAt: new Date("2026-09-01T01:00:00.000Z"),
+    roundIntervalDays: 7,
+    officialMatchCounts: { regular: 1, knockout: 2 },
+    resolutionModes: { regular: "independent_matches", knockout: "aggregate_score" },
+    seed: [asTeamId("team-a"), asTeamId("team-b")],
+    homeAndAway: false,
+  });
+  const encounter = plan.stages[0]!.rounds[0]!.encounters[0]!;
+  const teamOf = (side: typeof encounter.home) => (side.kind === "team" ? side.teamId : null);
+  const home = teamOf(encounter.home)!;
+  const away = teamOf(encounter.away)!;
+
+  function result(slot: Partial<OfficialResult["slots"][number]>): OfficialResult {
+    return {
+      id: "result-1",
+      encounterId: encounter.id,
+      organizationId,
+      competitionId,
+      revision: 1,
+      status: "approved",
+      slots: [
+        {
+          officialSlot: 1,
+          providerMatchRef: { providerKey: "ea-clubs", externalId: "m-1" },
+          homeExternalClubId: "club-away",
+          awayExternalClubId: "club-home",
+          homeGoals: 3,
+          awayGoals: 1,
+          occurredAt: new Date("2026-09-01T02:00:00.000Z"),
+          gameEdition: "fc26",
+          platform: "common-gen5",
+          players: [],
+          ...slot,
+        } as OfficialResult["slots"][number],
+      ],
+      approvedAt: new Date("2026-09-01T03:00:00.000Z"),
+      approvedBy: asActorId("organizer-1"),
+    };
+  }
+
+  function reader(stored: OfficialResult) {
+    return new OfficialResultScoreReader(
+      { listByCompetition: async () => [stored] },
+      { listActive: async () => [plan] },
+    );
+  }
+
+  it("orients a provider match that lists the Encounter away Team as its home side", async () => {
+    const scores = await reader(result({ homeTeamId: away, awayTeamId: home })).listApproved({
+      organizationId,
+      competitionId,
+    });
+    expect(scores.get(encounter.id)?.slots).toEqual([
+      { officialSlot: 1, homeGoals: 1, awayGoals: 3 },
+    ]);
+  });
+
+  it("keeps the provider order when the slot froze no Teams", async () => {
+    const scores = await reader(result({})).listApproved({ organizationId, competitionId });
+    expect(scores.get(encounter.id)?.slots).toEqual([
+      { officialSlot: 1, homeGoals: 3, awayGoals: 1 },
+    ]);
   });
 });

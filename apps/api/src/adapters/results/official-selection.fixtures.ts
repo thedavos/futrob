@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ExternalReference } from "@futrob/game-data";
 import type {
+  ProviderOfficialResultSlot,
   ConfirmationAction,
   MatchDispute,
   OfficialMatchSelection,
@@ -171,6 +172,42 @@ export function buildDispute(
   };
 }
 
+/** A provider-backed official slot with one player line. */
+export function buildProviderSlot(): ProviderOfficialResultSlot {
+  return {
+    officialSlot: 1,
+    providerMatchRef: newRef(),
+    homeExternalClubId: "club-home",
+    awayExternalClubId: "club-away",
+    homeGoals: 2,
+    awayGoals: 1,
+    occurredAt: at(-90),
+    gameEdition: "fc27",
+    platform: "playstation",
+    players: [
+      {
+        externalPlayerId: "player-1",
+        displayName: "Player One",
+        externalClubId: "club-home",
+        position: "ST",
+        minutesPlayed: 90,
+        goals: 2,
+        assists: 0,
+        shots: 4,
+        passAttempts: 20,
+        passesMade: 15,
+        tackleAttempts: 1,
+        tacklesMade: 1,
+        saves: null,
+        yellowCards: 0,
+        redCards: 0,
+        isMvp: true,
+        rating: 8.5,
+      },
+    ],
+  };
+}
+
 export function buildResult(
   tenant: ContractTenant,
   encounterId: EncounterId,
@@ -184,45 +221,13 @@ export function buildResult(
     competitionId: tenant.competitionId,
     revision: 1,
     status: "approved",
-    slots: [
-      {
-        officialSlot: 1,
-        providerMatchRef: newRef(),
-        homeExternalClubId: "club-home",
-        awayExternalClubId: "club-away",
-        homeGoals: 2,
-        awayGoals: 1,
-        occurredAt: at(-90),
-        gameEdition: "fc27",
-        platform: "playstation",
-        players: [
-          {
-            externalPlayerId: "player-1",
-            displayName: "Player One",
-            externalClubId: "club-home",
-            position: "ST",
-            minutesPlayed: 90,
-            goals: 2,
-            assists: 0,
-            shots: 4,
-            passAttempts: 20,
-            passesMade: 15,
-            tackleAttempts: 1,
-            tacklesMade: 1,
-            saves: null,
-            yellowCards: 0,
-            redCards: 0,
-            isMvp: true,
-            rating: 8.5,
-          },
-        ],
-      },
-    ],
+    slots: [buildProviderSlot()],
     approvedAt: at(0),
     approvedBy: actorId,
     selectionId: null,
     proposalId: null,
     approvalBasis: null,
+    administrativeDecision: null,
     ...overrides,
   };
 }

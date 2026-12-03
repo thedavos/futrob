@@ -1,7 +1,10 @@
 import type { EncounterReaderPort } from "@futrob/results";
 import type { ClockPort, CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type { PlayerMatchContribution } from "../domain/entities/player-match-contribution.ts";
-import type { TeamMatchContribution } from "../domain/entities/team-match-contribution.ts";
+import {
+  isProviderContribution,
+  type TeamMatchContribution,
+} from "../domain/entities/team-match-contribution.ts";
 import type { CompetitionMatchRulesReaderPort } from "../domain/ports/competition-match-rules-reader.port.ts";
 import type { CompetitionPointDeductionReaderPort } from "../domain/ports/competition-point-deduction-reader.port.ts";
 import type { CompetitionStandingSnapshotRepository } from "../domain/ports/competition-standing-snapshot.repository.ts";
@@ -59,7 +62,11 @@ export async function savePlayerAggregates(
   }
 }
 
-/** Stores a Team's competition aggregate, or removes it when no matched contribution is left. */
+/**
+ * Stores a Team's competition aggregate, or removes it when no matched provider contribution is
+ * left. Administrative slots count for the table but carry no metrics, so a Team with walkovers
+ * only has no aggregate (#356).
+ */
 export async function saveTeamAggregate(
   deps: { readonly teamCompetitionStats: TeamCompetitionStatsRepository },
   input: {
@@ -70,7 +77,8 @@ export async function saveTeamAggregate(
     readonly updatedAt: Date;
   },
 ): Promise<void> {
-  if (input.contributions.length === 0) {
+  const metrics = input.contributions.filter(isProviderContribution);
+  if (metrics.length === 0) {
     await deps.teamCompetitionStats.deleteByTeamAndCompetition(input.teamId, input.competitionId);
     return;
   }
@@ -78,7 +86,7 @@ export async function saveTeamAggregate(
     teamId: input.teamId,
     competitionId: input.competitionId,
     organizationId: input.organizationId,
-    ...aggregateTeamContributions(input.contributions),
+    ...aggregateTeamContributions(metrics),
     updatedAt: input.updatedAt,
   });
 }

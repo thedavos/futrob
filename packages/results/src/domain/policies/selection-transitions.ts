@@ -9,24 +9,38 @@ export type SelectionCommand =
   | "open_dispute"
   | "review_dispute"
   | "resolve_dispute"
+  | "record_administrative_result"
   | "void";
 
 /**
  * Commands each status accepts. The mapped type makes the table exhaustive:
  * adding a `SelectionStatus` without deciding its commands fails to compile.
- * `confirmed` is transient inside an approving command and accepts nothing.
+ * `confirmed` is transient inside an approving command and accepts nothing. An operator can
+ * record an administrative result over any case that is not approved yet (#356).
  */
 const COMMANDS_BY_STATUS = {
-  awaiting_provider_data: ["propose"],
-  candidates_available: ["propose"],
-  selection_in_progress: ["propose"],
-  awaiting_opponent_confirmation: ["confirm", "reject", "propose_alternative", "open_dispute"],
+  awaiting_provider_data: ["propose", "record_administrative_result"],
+  candidates_available: ["propose", "record_administrative_result"],
+  selection_in_progress: ["propose", "record_administrative_result"],
+  awaiting_opponent_confirmation: [
+    "confirm",
+    "reject",
+    "propose_alternative",
+    "open_dispute",
+    "record_administrative_result",
+  ],
   confirmed: [],
-  disputed: ["review_dispute"],
-  organizer_review: ["resolve_dispute"],
+  disputed: ["review_dispute", "record_administrative_result"],
+  organizer_review: ["resolve_dispute", "record_administrative_result"],
   approved: ["void"],
-  voided: ["propose"],
+  voided: ["propose", "record_administrative_result"],
 } satisfies Record<SelectionStatus, readonly SelectionCommand[]>;
+
+/** Commands accepted before the Encounter has any selection. */
+const COMMANDS_WITHOUT_SELECTION: readonly SelectionCommand[] = [
+  "propose",
+  "record_administrative_result",
+];
 
 function commandsOf(status: SelectionStatus): readonly SelectionCommand[] {
   return COMMANDS_BY_STATUS[status];
@@ -37,12 +51,12 @@ export function canApplySelectionCommand(
   status: SelectionStatus | null,
   command: SelectionCommand,
 ): boolean {
-  if (status === null) return command === "propose";
+  if (status === null) return COMMANDS_WITHOUT_SELECTION.includes(command);
   return commandsOf(status).includes(command);
 }
 
 export function selectionCommandsFor(status: SelectionStatus | null): readonly SelectionCommand[] {
-  return status === null ? ["propose"] : commandsOf(status);
+  return status === null ? COMMANDS_WITHOUT_SELECTION : commandsOf(status);
 }
 
 /** Statuses in which an active dispute may exist and Teams can no longer mutate the case. */

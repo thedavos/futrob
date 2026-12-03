@@ -154,6 +154,7 @@ export const es = {
     reference_reuse_rejected: "Partido EA ya usado en otro enfrentamiento",
     legacy_review_required: "Revisión requerida por datos anteriores",
     confirmation_expired: "Plazo de confirmación vencido",
+    administrative_result_approved: "Resultado administrativo aprobado",
   } satisfies Record<ActionType, string>,
   teamUnknown: "Equipo sin identificar",
   command: {

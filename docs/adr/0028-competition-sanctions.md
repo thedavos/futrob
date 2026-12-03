@@ -32,12 +32,12 @@ consulta.
 
 **Tipos.**
 
-| Tipo                    | Destinatario    | Dato obligatorio                     | Efecto automático                  |
-| ----------------------- | --------------- | ------------------------------------ | ---------------------------------- |
-| `warning`               | equipo, jugador | —                                    | Ninguno                            |
-| `points_deduction`      | equipo          | `pointsDeducted` (1–100)             | Resta puntos en la tabla           |
-| `match_suspension`      | equipo, jugador | `suspensionMatches` (1–20)           | Ninguno: registro para el staff    |
-| `administrative_defeat` | equipo          | `encounterId` (encuentro del equipo) | Ninguno: no crea resultado oficial |
+| Tipo                    | Destinatario    | Dato obligatorio                     | Efecto automático                                                |
+| ----------------------- | --------------- | ------------------------------------ | ---------------------------------------------------------------- |
+| `warning`               | equipo, jugador | —                                    | Ninguno                                                          |
+| `points_deduction`      | equipo          | `pointsDeducted` (1–100)             | Resta puntos en la tabla                                         |
+| `match_suspension`      | equipo, jugador | `suspensionMatches` (1–20)           | Ninguno: registro para el staff                                  |
+| `administrative_defeat` | equipo          | `encounterId` (encuentro del equipo) | Ninguno por sí sola; respalda un resultado administrativo (#356) |
 
 Todas exigen un motivo de 3 a 500 caracteres. Los datos de otro tipo se rechazan.
 
@@ -87,8 +87,11 @@ tabla se calcula siempre como _partidos oficiales aprobados + deducciones activa
 
 **Suspensiones y derrota administrativa.** No cambian resultados ya oficializados ni crean
 resultados nuevos. Una suspensión es un registro visible para el staff y el equipo. Aplicar
-una derrota administrativa a la tabla exige un resultado oficial por el camino de `results`
-(walkover/forfeit), que todavía no existe; hasta entonces la sanción documenta la decisión.
+una derrota administrativa a la tabla exige un resultado oficial por el camino de `results`:
+desde #356, quien aprueba resultados usa `Oficializar derrota` en la página de sanciones y
+registra una `administrative_defeat` con la sanción como origen. Results comprueba que la
+sanción siga activa, sea de ese Encounter y caiga sobre el perdedor. Revocar la sanción después
+no anula el resultado; para eso se anula el resultado.
 
 **Actividad y correo.** Imponer y revocar escriben una fila `organizer_decision` con los
 resultados `sanction_imposed` / `sanction_revoked` para el Team afectado y para la
@@ -112,8 +115,8 @@ cambiar los casos de uso.
 - **Bounded context `discipline` nuevo.** Añade un paquete, permisos y composición para un
   agregado que solo vive dentro de una competición.
 - **Sanciones en `results`.** `results` decide qué partidos cuentan; una advertencia o una
-  suspensión no tiene que ver con eso. La derrota administrativa sí lo tendrá cuando exista
-  el walkover, y entonces `results` lo resolverá con su propio flujo.
+  suspensión no tiene que ver con eso. La derrota administrativa sí lo tiene, y `results` la
+  resuelve con su propio flujo (#356).
 - **Aplicar la deducción al leer la tabla.** Evita reconstruir, pero el portal público lee el
   snapshot directamente y mostraría otros puntos.
 - **Borrado lógico con `deleted_at`.** Pierde quién revocó y por qué.
@@ -130,5 +133,6 @@ cambiar los casos de uso.
   ya se juega (#359).
 - Rutas `/organizations/{organizationId}/competitions/{competitionId}/sanctions` y
   `/teams/{teamId}/sanctions`, SDK, BFF, página **Sanciones** y sección en **Mi equipo**.
-- Pendiente: correo (MAIL-01), derrota administrativa aplicada a la tabla, desempate por
-  sanciones (DEC-014) y vista móvil.
+- Derrota administrativa aplicada a la tabla mediante un resultado administrativo con la
+  sanción como origen (#356).
+- Pendiente: correo (MAIL-01), desempate por sanciones (DEC-014) y vista móvil.

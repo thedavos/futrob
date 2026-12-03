@@ -5,6 +5,8 @@ import {
   type VoidOfficialResultResponse,
   reviewMatchDisputeRequestSchema,
   resolveMatchDisputeRequestSchema,
+  recordAdministrativeResultRequestSchema,
+  type RecordAdministrativeResultRequest,
   type ReviewMatchDisputeRequest,
   type ResolveMatchDisputeRequest,
   proposeOfficialSelectionRequestSchema,
@@ -118,6 +120,32 @@ export function createResultsResource(http: HttpClient) {
         ),
         method: "POST",
         body: resolveMatchDisputeRequestSchema.parse(input),
+        options,
+        parse: (data) => officialSelectionCommandResponseSchema.parse(data),
+      });
+    },
+
+    /**
+     * Officializes a manual result, a walkover or an administrative defeat (#356). Needs
+     * `encounters.results.approve`; the body is validated before any request is sent.
+     */
+    async recordAdministrativeResult(
+      organizationId: string,
+      encounterId: string,
+      input: RecordAdministrativeResultRequest,
+      options: RequestOptions = {},
+    ): Promise<OfficialSelectionCommandResponse> {
+      return http.request({
+        path: apiPath(
+          "organizations",
+          organizationId,
+          "encounters",
+          encounterId,
+          "official-selection",
+          "administrative-result",
+        ),
+        method: "POST",
+        body: recordAdministrativeResultRequestSchema.parse(input),
         options,
         parse: (data) => officialSelectionCommandResponseSchema.parse(data),
       });

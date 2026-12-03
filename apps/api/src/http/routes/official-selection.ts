@@ -12,6 +12,7 @@ import type { AppDeps } from "@/app.ts";
 import {
   teamOfficialSelectionFailureToHttp,
   operatorOfficialSelectionFailureToHttp,
+  toApprovedResultDto,
   toCompetitionDisputesDto,
   toOfficialSelectionCommandResponse,
   toOfficialSelectionViewDto,
@@ -29,6 +30,7 @@ import {
   openMatchDisputeRoute,
   proposeAlternativeOfficialSelectionRoute,
   proposeOfficialSelectionRoute,
+  recordAdministrativeResultRoute,
   rejectOfficialSelectionRoute,
   resolveMatchDisputeRoute,
   reviewMatchDisputeRoute,
@@ -133,6 +135,23 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
     );
   });
 
+  secured.openapi(recordAdministrativeResultRoute, async (c) => {
+    const body = c.req.valid("json");
+    const params = c.req.valid("param");
+    return operatorCommandResponse(
+      await commands.recordAdministrativeResult.execute({
+        ...operatorCommandScope(c, params.organizationId, params.encounterId, body),
+        kind: body.kind,
+        winningTeamId: body.winningTeamId === null ? null : asTeamId(body.winningTeamId),
+        slots: body.slots,
+        reason: body.reason,
+        confirmed: body.confirmed,
+        acknowledgeIntegrityFlags: body.acknowledgeIntegrityFlags,
+        origin: body.origin ?? null,
+      }),
+    );
+  });
+
   secured.openapi(getTeamOfficialSelectionRoute, async (c) => {
     const query = c.req.valid("query");
     const params = c.req.valid("param");
@@ -221,15 +240,7 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
             ? 409
             : 404,
       );
-    const result = outcome.value;
-    return jsonResponse({
-      id: result.id,
-      revision: result.revision,
-      status: result.status,
-      approvalBasis: result.approvalBasis ?? null,
-      proposalId: result.proposalId ?? null,
-      approvedAt: result.approvedAt.toISOString(),
-    });
+    return jsonResponse(toApprovedResultDto(outcome.value));
   });
   app.route("/", secured);
 }

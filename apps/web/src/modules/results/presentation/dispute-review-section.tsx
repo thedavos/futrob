@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type Dispatch, type RefObject } from "react";
+import type { AdministrativeIntent } from "@futrob/sdk";
 import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -19,6 +20,7 @@ import {
 } from "@futrob/ui";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { DisputeCommandDialog } from "./dispute-command-dialog.tsx";
 import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
 import {
@@ -38,21 +40,37 @@ import {
   SelectionProposalList,
   SelectionStatusSummary,
 } from "./selection-record.tsx";
+import {
+  OfficialResultControls,
+  officialResultActionsOf,
+  type VoidOfficialResult,
+} from "./official-result-controls.tsx";
 import { styles } from "./selection.styles.ts";
 import { useCommandAttempt } from "./use-command-attempt.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
+/** Every decision the operator panel sends: a dispute decision or an administrative result. */
+export type ReviewIntent = OperatorIntent | AdministrativeIntent;
+
 /** `hidden` covers "not an operator" and "not known yet": nothing renders or loads. */
 export type DisputeReviewState =
   | { readonly kind: "hidden" }
-  | { readonly kind: "visible"; readonly read: SelectionRead<OperatorIntent> };
+  | {
+      readonly kind: "visible";
+      readonly read: SelectionRead<ReviewIntent>;
+      /** Administrative result an entry point asked to open, already filled in (#356). */
+      readonly administrativeEntry?: AdministrativeEntry | null;
+      /** Absent where the panel cannot void, such as a story without an API. */
+      readonly voidResult?: VoidOfficialResult;
+    };
 
 /**
  * The organization's view of the official selection: the current case with its
  * decisions, and the audit history. Reasons render as the server redacted them.
  */
 export function DisputeReviewSection({
+  administrativeEntry,
   candidates,
   dispatch,
   draft,
@@ -60,6 +78,8 @@ export function DisputeReviewSection({
   onInteract,
   state,
 }: {
+  /** An entry point on the page asked for the administrative result; wins over the URL's. */
+  readonly administrativeEntry?: AdministrativeEntry | null;
   readonly candidates: readonly EncounterCandidateDto[];
   readonly dispatch: Dispatch<OperatorDraftEvent>;
   readonly draft: OperatorDraft;
@@ -118,10 +138,12 @@ export function DisputeReviewSection({
           dispatch={dispatch}
           draft={draft}
           encounter={encounter}
+          entry={administrativeEntry ?? state.administrativeEntry ?? null}
           format={format}
           heading={heading}
           onInteract={onInteract}
           read={read}
+          voidResult={state.voidResult}
         />
       ) : null}
     </Card>
@@ -133,19 +155,23 @@ function ReviewReady({
   dispatch,
   draft,
   encounter,
+  entry,
   format,
   heading,
   onInteract,
   read,
+  voidResult,
 }: {
   readonly candidates: readonly EncounterCandidateDto[];
   readonly dispatch: Dispatch<OperatorDraftEvent>;
   readonly draft: OperatorDraft;
   readonly encounter: EncounterViewDto;
+  readonly entry: AdministrativeEntry | null;
   readonly format: Intl.DateTimeFormat;
   readonly heading: RefObject<HTMLHeadingElement | null>;
   readonly onInteract?: () => void;
-  readonly read: Extract<SelectionRead<OperatorIntent>, { kind: "ready" }>;
+  readonly read: Extract<SelectionRead<ReviewIntent>, { kind: "ready" }>;
+  readonly voidResult?: VoidOfficialResult;
 }) {
   const { t } = useI18n();
   const triggers = useRef<Partial<Record<OperatorCommand, HTMLButtonElement | null>>>({});
@@ -153,6 +179,7 @@ function ReviewReady({
   const { view } = read;
   const allowed = operatorCommandsFor(view);
   const readVersion = readVersionOf(view);
+  const resultActions = officialResultActionsOf(view, voidResult);
 
   function submit(command: OperatorCommand) {
     const checked = buildOperatorIntent(command, view, draft.input, draft.submission);
@@ -198,9 +225,21 @@ function ReviewReady({
                   </Button>
                 ))}
               </div>
-            ) : (
+            ) : resultActions.record || resultActions.void ? null : (
               <Caption>{t("encounter.review.noCommands")}</Caption>
             )}
+            <OfficialResultControls
+              // A new entry starts a new draft, already open; reset with a key, not an effect.
+              key={entry ? JSON.stringify(entry) : "manual"}
+              candidates={candidates}
+              encounter={encounter}
+              entry={entry}
+              heading={heading}
+              onInteract={onInteract}
+              read={read}
+              t={t}
+              voidResult={voidResult}
+            />
             {view.proposals.length > 0 ? (
               <SelectionProposalList
                 candidates={candidates}

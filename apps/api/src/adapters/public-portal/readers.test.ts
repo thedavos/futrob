@@ -9,7 +9,7 @@ import {
   type TeamId,
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import { buildResult } from "@/adapters/results/official-selection.fixtures.ts";
+import { buildProviderSlot, buildResult } from "@/adapters/results/official-selection.fixtures.ts";
 import { SchedulingPublicBracketReader, SchedulingPublicCalendarReader } from "./readers.ts";
 
 const scope = {
@@ -47,7 +47,7 @@ function slot(
   home: [team: TeamId | null, goals: number],
   away: [team: TeamId | null, goals: number],
 ): OfficialResultSlotSnapshot {
-  const base = buildResult(scope, encounterId, asActorId("actor-1")).slots[0]!;
+  const base = buildProviderSlot();
   return {
     ...base,
     officialSlot,

@@ -419,6 +419,72 @@ describe("public portal reads", () => {
     expect(raw).not.toContain(plans[0]?.id ?? "missing-plan");
   });
 
+  it("says a walkover was administrative only with include=origin, without its reason (#356)", async () => {
+    const { anonymous, modules, organizationId, competitionId } = await setup({ publish: true });
+    const plans = await modules.scheduling.fixturePlans.listActive(
+      asOrganizationId(organizationId),
+      asCompetitionId(competitionId),
+    );
+    const firstEncounter = plans[0]?.stages[0]?.rounds[0]?.encounters.find(
+      (encounter) => encounter.home.kind === "team" && encounter.away.kind === "team",
+    );
+    if (firstEncounter?.home.kind !== "team" || firstEncounter.away.kind !== "team") {
+      throw new Error("fixture has no paired Encounter");
+    }
+    await modules.results.results.append({
+      id: "official-result-secret-id",
+      encounterId: firstEncounter.id,
+      organizationId: asOrganizationId(organizationId),
+      competitionId: asCompetitionId(competitionId),
+      revision: 1,
+      status: "approved",
+      approvedAt: new Date("2026-09-02T00:00:00Z"),
+      approvedBy: asActorId("approver-secret-actor"),
+      approvalBasis: "administrative",
+      administrativeDecision: { kind: "walkover", winningTeamId: firstEncounter.home.teamId },
+      slots: [
+        {
+          officialSlot: 1,
+          source: "administrative",
+          homeTeamId: firstEncounter.home.teamId,
+          awayTeamId: firstEncounter.away.teamId,
+          homeGoals: 3,
+          awayGoals: 0,
+          occurredAt: new Date("2026-09-01T02:00:00Z"),
+          players: [],
+        },
+      ],
+    });
+
+    const legacy = await anonymous(`/${competitionId}/calendar`);
+    await expectMatchesOpenApi(legacy.clone(), "get", `${PUBLIC_PATH}/calendar`);
+    const legacyBody = await parseResponse(getPublicCalendarResponseSchema, legacy);
+    expect(legacyBody.calendar.entries.every((entry) => !("resultOrigin" in entry))).toBe(true);
+
+    const response = await anonymous(`/${competitionId}/calendar?include=origin`);
+    expect(response.status).toBe(200);
+    await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/calendar`);
+    const raw = await response.clone().text();
+    const body = await parseResponse(getPublicCalendarResponseSchema, response);
+    expect(
+      body.calendar.entries.map((entry) => [entry.status, entry.resultOrigin, entry.score]),
+    ).toContainEqual(["official", "walkover", [{ homeGoals: 3, awayGoals: 0 }]]);
+    expect(
+      body.calendar.entries
+        .filter((entry) => entry.status !== "official")
+        .every((entry) => entry.resultOrigin === null),
+    ).toBe(true);
+    for (const secret of [
+      "official-result-secret-id",
+      "approver-secret-actor",
+      "administrativeDecision",
+      "winningTeamId",
+      firstEncounter.home.teamId,
+    ]) {
+      expect(raw).not.toContain(secret);
+    }
+  });
+
   it("serves an empty table before any result and the official table after projection", async () => {
     const { anonymous, modules, organizationId, competitionId } = await setup({ publish: true });
     const empty = await anonymous(`/${competitionId}/standings`);

@@ -6130,6 +6130,74 @@ paths:
       summary: Read an Encounter's official selection as one of its Teams
       description: Proposals, redacted audit history, disputes and the commands the
         Team can issue. Command keys and request fingerprints are never exposed.
+  /organizations/{organizationId}/encounters/{encounterId}/official-selection/administrative-result:
+    post:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: encounterId
+          in: path
+      responses:
+        "200":
+          description: Command outcome or its replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficialSelectionCommandResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a115
+          $ref: "#/components/responses/ApiError"
+        "401": *a115
+        "403": *a115
+        "404": *a115
+        "409": *a115
+      operationId: recordAdministrativeResult
+      tags:
+        - results
+      summary: Officialize a manual result, a walkover or an administrative defeat
+      description: "Requires `encounters.results.approve` on the authenticated actor
+        and Encounter scope. Actor, role and permissions in the body grant no
+        authority. A nonblank reason and `confirmed: true` are required. Each
+        slot is either an associated EA match (`source: provider`) or a score
+        oriented to the Encounter home Team (`source: administrative`). A
+        walkover or an administrative defeat names the winning Team, needs at
+        least one administrative slot, and every administrative slot and the
+        series must favor that Team. An optional `origin` links a reschedule
+        resolved as a walkover or an active administrative-defeat sanction on
+        the same Encounter. Allowed in every selection state except confirmed
+        and approved; after a void it opens a new round. Approval projects
+        official statistics, advances the fixture and resolves an open dispute
+        as `administrative_result`, in one transaction. Administrative slots
+        count for tables and the fixture and never for player or team metrics.
+        Repeating `commandKey` with the same payload returns the original
+        outcome with `replayed: true`. Failures carry a stable `code`: 400
+        `api.validation_error`, `results.reason_required`,
+        `results.administrative_result_invalid`,
+        `results.administrative_confirmation_required`; 403
+        `results.official_result_forbidden`; 404 `results.encounter_not_found`;
+        409 `results.administrative_origin_mismatch`,
+        `results.integrity_flags_not_acknowledged`,
+        `results.candidate_not_associated`,
+        `results.provider_match_snapshot_missing`,
+        `results.reference_already_claimed`,
+        `results.selection_version_conflict`,
+        `results.selection_state_conflict`,
+        `results.selection_already_approved`, `results.command_key_reused`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordAdministrativeResultRequest"
   /organizations/{organizationId}/encounters/{encounterId}/official-selection/disputes:
     get:
       parameters:
@@ -6154,10 +6222,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a115
+        "401": &a116
           $ref: "#/components/responses/ApiError"
-        "403": *a115
-        "404": *a115
+        "403": *a116
+        "404": *a116
       operationId: getOperatorOfficialSelection
       tags:
         - results
@@ -6190,12 +6258,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a116
+        "400": &a117
           $ref: "#/components/responses/ApiError"
-        "401": *a116
-        "403": *a116
-        "404": *a116
-        "409": *a116
+        "401": *a117
+        "403": *a117
+        "404": *a117
+        "409": *a117
       operationId: openMatchDispute
       tags:
         - results
@@ -6248,12 +6316,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a117
+        "400": &a118
           $ref: "#/components/responses/ApiError"
-        "401": *a117
-        "403": *a117
-        "404": *a117
-        "409": *a117
+        "401": *a118
+        "403": *a118
+        "404": *a118
+        "409": *a118
       operationId: resolveMatchDispute
       tags:
         - results
@@ -6315,12 +6383,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a118
+        "400": &a119
           $ref: "#/components/responses/ApiError"
-        "401": *a118
-        "403": *a118
-        "404": *a118
-        "409": *a118
+        "401": *a119
+        "403": *a119
+        "404": *a119
+        "409": *a119
       operationId: reviewMatchDispute
       tags:
         - results
@@ -6381,12 +6449,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a119
+        "400": &a120
           $ref: "#/components/responses/ApiError"
-        "401": *a119
-        "403": *a119
-        "404": *a119
-        "409": *a119
+        "401": *a120
+        "403": *a120
+        "404": *a120
+        "409": *a120
       operationId: proposeOfficialSelection
       tags:
         - results
@@ -6444,12 +6512,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a120
+        "400": &a121
           $ref: "#/components/responses/ApiError"
-        "401": *a120
-        "403": *a120
-        "404": *a120
-        "409": *a120
+        "401": *a121
+        "403": *a121
+        "404": *a121
+        "409": *a121
       operationId: proposeAlternativeOfficialSelection
       tags:
         - results
@@ -6507,12 +6575,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a121
+        "400": &a122
           $ref: "#/components/responses/ApiError"
-        "401": *a121
-        "403": *a121
-        "404": *a121
-        "409": *a121
+        "401": *a122
+        "403": *a122
+        "404": *a122
+        "409": *a122
       operationId: confirmOfficialSelection
       tags:
         - results
@@ -6570,12 +6638,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a122
+        "400": &a123
           $ref: "#/components/responses/ApiError"
-        "401": *a122
-        "403": *a122
-        "404": *a122
-        "409": *a122
+        "401": *a123
+        "403": *a123
+        "404": *a123
+        "409": *a123
       operationId: rejectOfficialSelection
       tags:
         - results
@@ -6623,9 +6691,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a123
+        "400": &a124
           $ref: "#/components/responses/ApiError"
-        "401": *a123
+        "401": *a124
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -6636,9 +6704,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a123
-        "404": *a123
-        "409": *a123
+        "403": *a124
+        "404": *a124
+        "409": *a124
       operationId: createOrganizationInvitation
       tags:
         - organizations
@@ -6668,11 +6736,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a124
+        "400": &a125
           $ref: "#/components/responses/ApiError"
-        "401": *a124
-        "403": *a124
-        "404": *a124
+        "401": *a125
+        "403": *a125
+        "404": *a125
       operationId: setOrganizationLogo
       tags:
         - organizations
@@ -6863,12 +6931,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a125
+        "400": &a126
           $ref: "#/components/responses/ApiError"
-        "401": *a125
-        "403": *a125
-        "404": *a125
-        "409": *a125
+        "401": *a126
+        "403": *a126
+        "404": *a126
+        "409": *a126
       operationId: listOrganizationMembers
       tags:
         - organizations
@@ -6900,7 +6968,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a126
+        "400": &a127
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -6912,9 +6980,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a126
-        "404": *a126
-        "409": *a126
+        "403": *a127
+        "404": *a127
+        "409": *a127
       operationId: changeOrganizationRole
       tags:
         - authorization
@@ -6944,11 +7012,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a127
+        "400": &a128
           $ref: "#/components/responses/ApiError"
-        "401": *a127
-        "403": *a127
-        "409": *a127
+        "401": *a128
+        "403": *a128
+        "409": *a128
       operationId: createOrganizationTeam
       tags:
         - teams
@@ -7002,9 +7070,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a128
+        "401": &a129
           $ref: "#/components/responses/ApiError"
-        "403": *a128
+        "403": *a129
       operationId: listOrganizationTeams
       tags:
         - teams
@@ -7033,11 +7101,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a129
+        "400": &a130
           $ref: "#/components/responses/ApiError"
-        "401": *a129
-        "403": *a129
-        "404": *a129
+        "401": *a130
+        "403": *a130
+        "404": *a130
       operationId: connectOrganizationTeamExternalClub
       tags:
         - teams
@@ -7071,9 +7139,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a130
+        "401": &a131
           $ref: "#/components/responses/ApiError"
-        "403": *a130
+        "403": *a131
       operationId: getOrganizationTeamExternalClub
       tags:
         - teams
@@ -7121,9 +7189,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a131
+        "400": &a132
           $ref: "#/components/responses/ApiError"
-        "401": *a131
+        "401": *a132
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -7134,8 +7202,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "404": *a131
-        "409": *a131
+        "404": *a132
+        "409": *a132
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptOrganizationInvitation
@@ -7245,9 +7313,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a132
+        "400": &a133
           $ref: "#/components/responses/ApiError"
-        "401": *a132
+        "401": *a133
       operationId: checkOrganizationNameAvailability
       tags:
         - organizations
@@ -7313,9 +7381,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a133
+        "400": &a134
           $ref: "#/components/responses/ApiError"
-        "401": *a133
+        "401": *a134
       operationId: checkOrganizationSlugAvailability
       tags:
         - organizations
@@ -7370,11 +7438,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a134
+        "400": &a135
           $ref: "#/components/responses/ApiError"
-        "401": *a134
-        "403": *a134
-        "404": *a134
+        "401": *a135
+        "403": *a135
+        "404": *a135
       operationId: setMyActiveTeam
       tags:
         - teams
@@ -7445,9 +7513,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a135
+        "400": &a136
           $ref: "#/components/responses/ApiError"
-        "401": *a135
+        "401": *a136
       operationId: listMyActivities
       tags:
         - notifications
@@ -7487,10 +7555,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a136
+        "400": &a137
           $ref: "#/components/responses/ApiError"
-        "401": *a136
-        "404": *a136
+        "401": *a137
+        "404": *a137
       operationId: associateMyPlayerExternalClub
       tags:
         - players
@@ -7515,9 +7583,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a137
+        "400": &a138
           $ref: "#/components/responses/ApiError"
-        "401": *a137
+        "401": *a138
       operationId: addMyPlayerGameAccount
       tags:
         - players
@@ -7550,11 +7618,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a138
+        "400": &a139
           $ref: "#/components/responses/ApiError"
-        "401": *a138
-        "404": *a138
-        "409": *a138
+        "401": *a139
+        "404": *a139
+        "409": *a139
       operationId: updateMyPlayerGameAccount
       tags:
         - players
@@ -7597,10 +7665,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a139
+        "400": &a140
           $ref: "#/components/responses/ApiError"
-        "401": *a139
-        "503": *a139
+        "401": *a140
+        "503": *a140
       operationId: getMyGameProfile
       tags:
         - players
@@ -7666,10 +7734,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a140
+        "400": &a141
           $ref: "#/components/responses/ApiError"
-        "401": *a140
-        "403": *a140
+        "401": *a141
+        "403": *a141
       operationId: getMyMatches
       tags:
         - players
@@ -7719,11 +7787,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a141
+        "400": &a142
           $ref: "#/components/responses/ApiError"
-        "401": *a141
-        "403": *a141
-        "502": *a141
+        "401": *a142
+        "403": *a142
+        "502": *a142
       operationId: getMyRecentMatches
       tags:
         - players
@@ -7765,12 +7833,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a142
+        "400": &a143
           $ref: "#/components/responses/ApiError"
-        "401": *a142
-        "403": *a142
-        "502": *a142
-        "503": *a142
+        "401": *a143
+        "403": *a143
+        "502": *a143
+        "503": *a143
       operationId: getMyRecentMatch
       tags:
         - players
@@ -7948,9 +8016,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a143
+        "401": &a144
           $ref: "#/components/responses/ApiError"
-        "403": *a143
+        "403": *a144
       operationId: getMyStatistics
       tags:
         - players
@@ -8156,6 +8224,13 @@ paths:
           required: true
           name: competitionKey
           in: path
+        - schema:
+            type: string
+            enum:
+              - origin
+          required: false
+          name: include
+          in: query
       responses:
         "200":
           description: Encounters with both teams known, earliest first, with the approved
@@ -8183,7 +8258,10 @@ paths:
       summary: Read the calendar and official scores of a published competition
       description: "Anonymous and shareable: no session or service credentials are
         read. Successful responses send `Cache-Control: public, max-age=0,
-        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`."
+        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With
+        `include=origin`, each entry also says whether an organizer recorded its
+        official result administratively (manual result, walkover or
+        administrative defeat); never its reason, author or matches."
       security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/rankings/{kind}:
     get:
@@ -8496,12 +8574,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a144
+        "400": &a145
           $ref: "#/components/responses/ApiError"
-        "401": *a144
-        "403": *a144
-        "404": *a144
-        "409": *a144
+        "401": *a145
+        "403": *a145
+        "404": *a145
+        "409": *a145
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: respondToRosterInvitation
@@ -8535,11 +8613,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a145
+        "400": &a146
           $ref: "#/components/responses/ApiError"
-        "401": *a145
-        "404": *a145
-        "409": *a145
+        "401": *a146
+        "404": *a146
+        "409": *a146
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptRosterInvitation
@@ -10123,6 +10201,15 @@ components:
               - awayGoals
           minItems: 1
           maxItems: 2
+        administrativeKind:
+          type:
+            - string
+            - "null"
+          enum:
+            - manual_result
+            - walkover
+            - administrative_defeat
+            - null
       required:
         - encounterId
         - round
@@ -10133,6 +10220,7 @@ components:
         - away
         - status
         - score
+        - administrativeKind
     CompetitionEntry:
       type: object
       properties:
@@ -12531,6 +12619,33 @@ components:
             - string
             - "null"
           format: date-time
+        administrativeDecision:
+          type:
+            - object
+            - "null"
+          properties:
+            kind:
+              type: string
+              enum:
+                - manual_result
+                - walkover
+                - administrative_defeat
+            winningTeamId:
+              type:
+                - string
+                - "null"
+              minLength: 1
+          required:
+            - kind
+            - winningTeamId
+        officialSlotSources:
+          type: array
+          items:
+            type: string
+            enum:
+              - provider
+              - administrative
+          maxItems: 2
       required:
         - encounterId
         - competition
@@ -12544,6 +12659,8 @@ components:
         - score
         - approvedResultId
         - officialStateAt
+        - administrativeDecision
+        - officialSlotSources
     EnqueueDueProviderSyncsResponse:
       type: object
       properties:
@@ -19029,6 +19146,15 @@ components:
                       additionalProperties: false
                     minItems: 1
                     maxItems: 2
+                  resultOrigin:
+                    type:
+                      - string
+                      - "null"
+                    enum:
+                      - manual_result
+                      - walkover
+                      - administrative_defeat
+                      - null
                 required:
                   - roundNumber
                   - scheduledStartAt
@@ -20503,6 +20629,15 @@ components:
                     - awayGoals
                 minItems: 1
                 maxItems: 2
+              administrativeKind:
+                type:
+                  - string
+                  - "null"
+                enum:
+                  - manual_result
+                  - walkover
+                  - administrative_defeat
+                  - null
             required:
               - encounterId
               - round
@@ -20513,6 +20648,7 @@ components:
               - away
               - status
               - score
+              - administrativeKind
       required:
         - competition
         - encounters
@@ -22087,6 +22223,7 @@ components:
                   - reference_reuse_rejected
                   - legacy_review_required
                   - confirmation_expired
+                  - administrative_result_approved
               fromStatus:
                 type:
                   - string
@@ -22234,6 +22371,55 @@ components:
                   processedAt:
                     type: string
                     format: date-time
+                  administrative:
+                    type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
+                          - manual_result
+                          - walkover
+                          - administrative_defeat
+                      winningTeamId:
+                        type:
+                          - string
+                          - "null"
+                        minLength: 1
+                      slotSources:
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - provider
+                            - administrative
+                        minItems: 1
+                        maxItems: 2
+                      origin:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - schedule_change_request
+                              - sanction
+                          id:
+                            type: string
+                            minLength: 1
+                            maxLength: 200
+                        required:
+                          - type
+                          - id
+                      round:
+                        type: integer
+                        exclusiveMinimum: 0
+                    required:
+                      - kind
+                      - winningTeamId
+                      - slotSources
+                      - origin
+                      - round
               occurredAt:
                 type: string
                 format: date-time
@@ -22294,6 +22480,7 @@ components:
               enum:
                 - approved_proposal
                 - returned_to_selection
+                - administrative_result
                 - null
             resolutionProposalId:
               type:
@@ -22339,6 +22526,7 @@ components:
               enum:
                 - team_agreement
                 - operator_resolution
+                - administrative
                 - null
             proposalId:
               type:
@@ -22348,6 +22536,35 @@ components:
             approvedAt:
               type: string
               format: date-time
+            administrativeDecision:
+              type:
+                - object
+                - "null"
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - manual_result
+                    - walkover
+                    - administrative_defeat
+                winningTeamId:
+                  type:
+                    - string
+                    - "null"
+                  minLength: 1
+              default: null
+              required:
+                - kind
+                - winningTeamId
+            slotSources:
+              type: array
+              items:
+                type: string
+                enum:
+                  - provider
+                  - administrative
+              maxItems: 2
+              default: []
           required:
             - id
             - revision
@@ -22567,6 +22784,7 @@ components:
                   - reference_reuse_rejected
                   - legacy_review_required
                   - confirmation_expired
+                  - administrative_result_approved
               fromStatus:
                 type:
                   - string
@@ -22714,6 +22932,55 @@ components:
                   processedAt:
                     type: string
                     format: date-time
+                  administrative:
+                    type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
+                          - manual_result
+                          - walkover
+                          - administrative_defeat
+                      winningTeamId:
+                        type:
+                          - string
+                          - "null"
+                        minLength: 1
+                      slotSources:
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - provider
+                            - administrative
+                        minItems: 1
+                        maxItems: 2
+                      origin:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - schedule_change_request
+                              - sanction
+                          id:
+                            type: string
+                            minLength: 1
+                            maxLength: 200
+                        required:
+                          - type
+                          - id
+                      round:
+                        type: integer
+                        exclusiveMinimum: 0
+                    required:
+                      - kind
+                      - winningTeamId
+                      - slotSources
+                      - origin
+                      - round
               occurredAt:
                 type: string
                 format: date-time
@@ -22774,6 +23041,7 @@ components:
                 enum:
                   - approved_proposal
                   - returned_to_selection
+                  - administrative_result
                   - null
               resolutionProposalId:
                 type:
@@ -22838,6 +23106,7 @@ components:
               enum:
                 - approved_proposal
                 - returned_to_selection
+                - administrative_result
                 - null
             resolutionProposalId:
               type:
@@ -22905,6 +23174,7 @@ components:
               - open_dispute
               - review_dispute
               - resolve_dispute
+              - record_administrative_result
               - void
       required:
         - encounterId
@@ -25815,6 +26085,15 @@ components:
             additionalProperties: false
           minItems: 1
           maxItems: 2
+        resultOrigin:
+          type:
+            - string
+            - "null"
+          enum:
+            - manual_result
+            - walkover
+            - administrative_defeat
+            - null
       required:
         - roundNumber
         - scheduledStartAt
@@ -26302,6 +26581,128 @@ components:
         - rows
         - sourceRevisionMax
         - updatedAt
+    RecordAdministrativeResultRequest:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        commandKey:
+          type: string
+          minLength: 1
+          maxLength: 200
+        kind:
+          type: string
+          enum:
+            - manual_result
+            - walkover
+            - administrative_defeat
+        winningTeamId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+        slots:
+          type: array
+          items:
+            oneOf:
+              - type: object
+                properties:
+                  officialSlot:
+                    anyOf:
+                      - type: number
+                        enum:
+                          - 1
+                      - type: number
+                        enum:
+                          - 2
+                  source:
+                    type: string
+                    enum:
+                      - provider
+                  providerMatchRef:
+                    type: object
+                    properties:
+                      providerKey:
+                        type: string
+                        enum:
+                          - ea-clubs
+                          - manual
+                          - screenshot-ocr
+                      externalId:
+                        type: string
+                        minLength: 1
+                    required:
+                      - providerKey
+                      - externalId
+                required:
+                  - officialSlot
+                  - source
+                  - providerMatchRef
+              - type: object
+                properties:
+                  officialSlot:
+                    anyOf:
+                      - type: number
+                        enum:
+                          - 1
+                      - type: number
+                        enum:
+                          - 2
+                  source:
+                    type: string
+                    enum:
+                      - administrative
+                  homeGoals:
+                    type: integer
+                    minimum: 0
+                    maximum: 99
+                  awayGoals:
+                    type: integer
+                    minimum: 0
+                    maximum: 99
+                required:
+                  - officialSlot
+                  - source
+                  - homeGoals
+                  - awayGoals
+          minItems: 1
+          maxItems: 2
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        confirmed:
+          type: boolean
+          enum:
+            - true
+        acknowledgeIntegrityFlags:
+          type: boolean
+        origin:
+          type:
+            - object
+            - "null"
+          properties:
+            type:
+              type: string
+              enum:
+                - schedule_change_request
+                - sanction
+            id:
+              type: string
+              minLength: 1
+              maxLength: 200
+          required:
+            - type
+            - id
+      required:
+        - expectedVersion
+        - commandKey
+        - kind
+        - winningTeamId
+        - slots
+        - reason
+        - confirmed
     RegisterTeamEntryRequest:
       type: object
       properties:
@@ -28797,6 +29198,7 @@ components:
           enum:
             - team_agreement
             - operator_resolution
+            - administrative
             - null
         proposalId:
           type:
@@ -28806,6 +29208,35 @@ components:
         approvedAt:
           type: string
           format: date-time
+        administrativeDecision:
+          type:
+            - object
+            - "null"
+          properties:
+            kind:
+              type: string
+              enum:
+                - manual_result
+                - walkover
+                - administrative_defeat
+            winningTeamId:
+              type:
+                - string
+                - "null"
+              minLength: 1
+          default: null
+          required:
+            - kind
+            - winningTeamId
+        slotSources:
+          type: array
+          items:
+            type: string
+            enum:
+              - provider
+              - administrative
+          maxItems: 2
+          default: []
       required:
         - id
         - revision
@@ -28850,7 +29281,7 @@ components:
     ApiError:
       description: API error
       headers:
-        X-Request-ID: &a146
+        X-Request-ID: &a147
           $ref: "#/components/headers/RequestId"
       content:
         application/json:
@@ -28859,7 +29290,7 @@ components:
     RateLimited:
       description: Rate limit exceeded
       headers:
-        X-Request-ID: *a146
+        X-Request-ID: *a147
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
       content:

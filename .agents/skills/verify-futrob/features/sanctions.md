@@ -43,6 +43,6 @@ Proof: ARIA snapshot and screenshot per step, the CLI transcripts with exit code
 ## Gotchas
 
 - `draft` and `archived` competitions refuse impose and revoke with `En el estado actual de la competición no se pueden registrar ni revocar sanciones.`
-- Suspensions and administrative defeats change no result and no table row. They are records only, by decision (ADR-0028).
+- Suspensions and administrative defeats change no result and no table row by themselves (ADR-0028). An actor with `encounters.results.approve` sees `Oficializar derrota` on an active administrative defeat with an Encounter; it opens the Match Center administrative result prefilled with the sanction as origin (#356; see results-match-center `res-administrative`).
 - The table stores `pointsDeducted`; a snapshot written before migration 0066 reads 0 until the next rebuild.
 - Email for sanctions is not built (MAIL-01). Only the activity feed is.

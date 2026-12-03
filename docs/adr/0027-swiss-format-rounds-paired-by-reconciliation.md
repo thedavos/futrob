@@ -21,7 +21,8 @@ de aprobación.
 En un suizo no se sabe de antemano ni quién juega ni cuántas mesas tiene una ronda, porque una
 retirada cambia la paridad. Tampoco existe hoy retirada de un equipo, ni cierre de un partido sin
 resultado: `walkover_intended` no crea resultado oficial y la revisión manual de FR-09 no está
-construida. Sin una salida operativa, un solo partido sin jugar bloquearía la competición.
+construida. (Desde #356 un operador puede oficializar ese walkover o un resultado manual; el
+cierre sin resultado de esta decisión sigue siendo la salida cuando nadie gana.) Sin una salida operativa, un solo partido sin jugar bloquearía la competición.
 
 ## Decisión
 

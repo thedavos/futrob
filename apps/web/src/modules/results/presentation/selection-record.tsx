@@ -267,6 +267,16 @@ export function SelectionHistory({
                 {t("encounter.selection.history.acknowledged", { count: acknowledged })}
               </Caption>
             ) : null}
+            {action.details?.administrative ? (
+              <Caption>
+                {t(`encounter.administrative.kind.${action.details.administrative.kind}`)}
+                {action.details.administrative.winningTeamId
+                  ? ` · ${t("encounter.selection.history.winner", {
+                      team: teamName(action.details.administrative.winningTeamId),
+                    })}`
+                  : ""}
+              </Caption>
+            ) : null}
             {action.reason ? <Text className={styles.reason}>{action.reason}</Text> : null}
           </li>
         );
@@ -288,13 +298,36 @@ export function SelectionOutcome({
 }: SelectionRecordProps & { readonly candidates: readonly EncounterCandidateDto[] }) {
   const resolved = view.disputes.filter((dispute) => dispute.status === "resolved").at(-1);
   const approved = view.selection?.status === "approved" ? currentProposalOf(view) : null;
+  const administrative =
+    view.selection?.status === "approved" && view.selection.currentProposalId === null
+      ? [...view.actions]
+          .reverse()
+          .find((action) => action.type === "administrative_result_approved")?.details
+          ?.administrative
+      : undefined;
   const byOperator =
     approved !== null &&
     resolved?.resolution === "approved_proposal" &&
     resolved.resolutionProposalId === approved.id;
-  if (!resolved && !approved) return null;
+  if (!resolved && !approved && !administrative) return null;
   return (
     <div {...applyStyles(styles.summary)}>
+      {administrative ? (
+        <div aria-label={t("encounter.selection.outcome.approved")} role="group">
+          <Text look="label">{t("encounter.selection.outcome.approved")}</Text>
+          <Caption>
+            {t(`encounter.administrative.kind.${administrative.kind}`)} ·{" "}
+            {t("encounter.selection.outcome.byAdministrative")}
+          </Caption>
+          {administrative.winningTeamId ? (
+            <Caption>
+              {t("encounter.selection.history.winner", {
+                team: teamNameIn(encounter, t)(administrative.winningTeamId),
+              })}
+            </Caption>
+          ) : null}
+        </div>
+      ) : null}
       {approved ? (
         <div aria-label={t("encounter.selection.outcome.approved")} role="group">
           <Text look="label">{t("encounter.selection.outcome.approved")}</Text>

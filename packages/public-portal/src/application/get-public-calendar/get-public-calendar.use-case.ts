@@ -57,6 +57,7 @@ export class GetPublicCalendarUseCase {
           awayTeamName,
           status,
           score: entry.officialScore ? toPublicScore(entry.officialScore) : null,
+          resultOrigin: status === "official" ? (entry.resultOrigin ?? null) : null,
         },
       ];
     });

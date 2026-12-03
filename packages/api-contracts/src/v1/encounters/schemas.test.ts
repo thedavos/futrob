@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   acceptScheduleChangeProposalRequestSchema,
+  encounterViewReadSchema,
+  encounterViewSchema,
   getMyNextEncounterResponseSchema,
   listCompetitionEncountersReadSchema,
   listCompetitionEncountersResponseSchema,
@@ -61,6 +63,33 @@ describe("getMyNextEncounterResponseSchema", () => {
   });
 });
 
+describe("encounterViewSchema administrative origin (#356)", () => {
+  const view = {
+    ...encounter,
+    resolutionMode: null,
+    officialMatches: [{ officialSlot: 1 as const, scheduledStartAt: encounter.scheduledStartAt }],
+    score: [{ homeGoals: 3, awayGoals: 0 }],
+    approvedResultId: "result-1",
+    officialStateAt: "2026-09-07T04:00:00.000Z",
+    administrativeDecision: { kind: "walkover" as const, winningTeamId: "team-home" },
+    officialSlotSources: ["administrative" as const],
+  };
+
+  it("requires the administrative origin from the API", () => {
+    expect(encounterViewSchema.parse(view)).toEqual(view);
+    const { administrativeDecision: _decision, ...withoutDecision } = view;
+    expect(encounterViewSchema.safeParse(withoutDecision).success).toBe(false);
+  });
+
+  it("reads a view from an API that predates it as a provider-only result", () => {
+    const { administrativeDecision: _decision, officialSlotSources: _sources, ...legacy } = view;
+    expect(encounterViewReadSchema.parse(legacy)).toMatchObject({
+      administrativeDecision: null,
+      officialSlotSources: [],
+    });
+  });
+});
+
 describe("listCompetitionEncountersResponseSchema", () => {
   it("accepts official scores for single and two-match series, and rejects empty score arrays", () => {
     const base = {
@@ -84,6 +113,7 @@ describe("listCompetitionEncountersResponseSchema", () => {
             { homeGoals: 2, awayGoals: 1 },
             { homeGoals: 1, awayGoals: 0 },
           ],
+          administrativeKind: "walkover" as const,
         },
         {
           encounterId: "enc-2",
@@ -100,6 +130,7 @@ describe("listCompetitionEncountersResponseSchema", () => {
           away: { teamId: "team-1", name: "Cuervos FC" },
           status: "scheduled" as const,
           score: null,
+          administrativeKind: null,
         },
       ],
     };
@@ -137,6 +168,7 @@ describe("listCompetitionEncountersResponseSchema", () => {
         round: { id: null, number: 1, total: 3, stage: null },
         resolutionMode: null,
         score: null,
+        administrativeKind: null,
       },
     ]);
   });

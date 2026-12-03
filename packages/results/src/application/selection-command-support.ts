@@ -21,11 +21,16 @@ import type { MatchDispute } from "../domain/entities/match-dispute.ts";
 import type {
   OfficialMatchSelection,
   OfficialSelectionProposal,
+  OfficialSlotSelection,
 } from "../domain/entities/official-match-selection.ts";
-import type {
-  OfficialResult,
-  OfficialResultApprovalBasis,
-  OfficialResultSlotSnapshot,
+import {
+  isAdministrativeSlot,
+  type AdministrativeDecision,
+  type AdministrativeOfficialResultSlot,
+  type OfficialResult,
+  type OfficialResultApprovalBasis,
+  type OfficialResultSlotSnapshot,
+  type ProviderOfficialResultSlot,
 } from "../domain/entities/official-result.ts";
 import {
   ReasonRequired,
@@ -250,7 +255,7 @@ export function buildAction(
 export type ProposalSnapshots =
   | {
       readonly ok: true;
-      readonly slots: readonly OfficialResultSlotSnapshot[];
+      readonly slots: readonly ProviderOfficialResultSlot[];
       readonly flags: readonly IntegrityFlag[];
     }
   | { readonly ok: false; readonly error: ProviderMatchSnapshotMissing };
@@ -258,11 +263,19 @@ export type ProposalSnapshots =
 /** Reads every selected match from the provider and derives the integrity flags. */
 export async function snapshotProposal(
   providerMatches: ProviderMatchReaderPort,
-  proposal: OfficialSelectionProposal,
+  proposal: Pick<OfficialSelectionProposal, "slots">,
 ): Promise<ProposalSnapshots> {
-  const slots: OfficialResultSlotSnapshot[] = [];
+  return snapshotProviderSlots(providerMatches, proposal.slots);
+}
+
+/** Snapshots the provider matches chosen for some official slots. */
+export async function snapshotProviderSlots(
+  providerMatches: ProviderMatchReaderPort,
+  selected: readonly OfficialSlotSelection[],
+): Promise<ProposalSnapshots> {
+  const slots: ProviderOfficialResultSlot[] = [];
   const entries: Array<{ providerMatchRef: ExternalReference; match: ProviderMatch }> = [];
-  for (const slot of proposal.slots) {
+  for (const slot of selected) {
     const match = await providerMatches.getByExternalRef(slot.providerMatchRef);
     if (!match) {
       return {
@@ -291,6 +304,29 @@ export async function snapshotProposal(
   return { ok: true, slots, flags: integrityFlagsFor(entries) };
 }
 
+/**
+ * An administrative slot stands for the Encounter's own Teams, with goals oriented to them,
+ * and occurred when the slot was scheduled to start.
+ */
+export function buildAdministrativeSlot(
+  encounter: EncounterScheduleSnapshot,
+  slot: { readonly officialSlot: 1 | 2; readonly homeGoals: number; readonly awayGoals: number },
+): AdministrativeOfficialResultSlot {
+  const start =
+    encounter.officialMatchStarts?.find((entry) => entry.slot === slot.officialSlot)
+      ?.scheduledStartAt ?? encounter.scheduledStartAt;
+  return {
+    officialSlot: slot.officialSlot,
+    source: "administrative",
+    homeTeamId: encounter.homeTeamId,
+    awayTeamId: encounter.awayTeamId,
+    homeGoals: slot.homeGoals,
+    awayGoals: slot.awayGoals,
+    occurredAt: start,
+    players: [],
+  };
+}
+
 export function buildApprovedResult(input: {
   readonly id: string;
   readonly encounter: EncounterScheduleSnapshot;
@@ -299,8 +335,10 @@ export function buildApprovedResult(input: {
   readonly approvedAt: Date;
   readonly approvedBy: ActorId;
   readonly selectionId: string;
-  readonly proposalId: string;
+  /** Null for an administrative result, which no Team proposed. */
+  readonly proposalId: string | null;
   readonly basis: OfficialResultApprovalBasis;
+  readonly administrativeDecision?: AdministrativeDecision | null;
 }): OfficialResult {
   return {
     id: input.id,
@@ -315,14 +353,19 @@ export function buildApprovedResult(input: {
     selectionId: input.selectionId,
     proposalId: input.proposalId,
     approvalBasis: input.basis,
+    administrativeDecision: input.administrativeDecision ?? null,
   };
 }
 
-/** Freezes which Encounter team each provider side's club stood for at approval. */
+/**
+ * Freezes which Encounter team each provider side's club stood for at approval. An
+ * administrative slot already names the Encounter's Teams.
+ */
 function attributeSlot(
   slot: OfficialResultSlotSnapshot,
   encounter: EncounterScheduleSnapshot,
 ): OfficialResultSlotSnapshot {
+  if (isAdministrativeSlot(slot)) return slot;
   const teamOf = (externalClubId: string): TeamId | null =>
     externalClubId === encounter.homeExternalClubId
       ? encounter.homeTeamId

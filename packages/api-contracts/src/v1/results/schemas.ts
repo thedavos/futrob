@@ -10,6 +10,28 @@ export const officialSlotSelectionSchema = z.object({
   providerMatchRef: providerMatchRefSchema,
 });
 
+/** Kinds of administrative result an operator can record (#356). */
+export const administrativeResultKindSchema = z.enum([
+  "manual_result",
+  "walkover",
+  "administrative_defeat",
+]);
+
+/** Where an official slot's score comes from. */
+export const officialSlotSourceSchema = z.enum(["provider", "administrative"]);
+
+/** Reschedule or sanction an administrative result carries out. */
+export const administrativeResultOriginSchema = z.object({
+  type: z.enum(["schedule_change_request", "sanction"]),
+  id: z.string().min(1).max(200),
+});
+
+export const administrativeDecisionSchema = z.object({
+  kind: administrativeResultKindSchema,
+  /** Null only for a manual result. */
+  winningTeamId: z.string().min(1).nullable(),
+});
+
 export const selectionStatusSchema = z.enum([
   "awaiting_provider_data",
   "candidates_available",
@@ -74,6 +96,7 @@ export const officialSelectionActionSchema = z.object({
     "reference_reuse_rejected",
     "legacy_review_required",
     "confirmation_expired",
+    "administrative_result_approved",
   ]),
   fromStatus: selectionStatusSchema.nullable(),
   toStatus: selectionStatusSchema.nullable(),
@@ -94,6 +117,14 @@ export const officialSelectionActionSchema = z.object({
       disputeId: z.string().min(1).optional(),
       confirmationDeadline: z.string().datetime().optional(),
       processedAt: z.string().datetime().optional(),
+      /** What the operator decided; set only on `administrative_result_approved`. */
+      administrative: administrativeDecisionSchema
+        .extend({
+          slotSources: z.array(officialSlotSourceSchema).min(1).max(2),
+          origin: administrativeResultOriginSchema.nullable(),
+          round: z.number().int().positive(),
+        })
+        .optional(),
     })
     .nullable(),
   occurredAt: z.string().datetime(),
@@ -109,7 +140,9 @@ export const matchDisputeSchema = z.object({
   openedAt: z.string().datetime(),
   reviewStartedAt: z.string().datetime().nullable(),
   resolvedAt: z.string().datetime().nullable(),
-  resolution: z.enum(["approved_proposal", "returned_to_selection"]).nullable(),
+  resolution: z
+    .enum(["approved_proposal", "returned_to_selection", "administrative_result"])
+    .nullable(),
   resolutionProposalId: z.string().min(1).nullable(),
   /** Redacted audit text. */
   resolutionReason: z.string().nullable(),
@@ -163,6 +196,7 @@ export const officialSelectionAllowedActionSchema = z.enum([
   "open_dispute",
   "review_dispute",
   "resolve_dispute",
+  "record_administrative_result",
   "void",
 ]);
 
@@ -184,9 +218,13 @@ export const approvedOfficialResultSchema = z.object({
   id: z.string().min(1),
   revision: z.number().int().positive(),
   status: z.enum(["approved", "voided"]),
-  approvalBasis: z.enum(["team_agreement", "operator_resolution"]).nullable(),
+  approvalBasis: z.enum(["team_agreement", "operator_resolution", "administrative"]).nullable(),
   proposalId: z.string().min(1).nullable(),
   approvedAt: z.string().datetime(),
+  /** Set when an operator recorded the result administratively; null from an older API. */
+  administrativeDecision: administrativeDecisionSchema.nullable().default(null),
+  /** Source of each slot in slot order; empty from an API that predates #356. */
+  slotSources: z.array(officialSlotSourceSchema).max(2).default([]),
 });
 
 export const officialSelectionCommandResponseSchema = z.object({
@@ -259,6 +297,43 @@ export const resolveMatchDisputeRequestSchema = selectionCommandSchema.extend({
   ]),
 });
 
+/** One slot of an administrative result: an EA match or a score oriented to the Encounter. */
+export const administrativeResultSlotSchema = z.discriminatedUnion("source", [
+  z.object({
+    officialSlot: z.union([z.literal(1), z.literal(2)]),
+    source: z.literal("provider"),
+    providerMatchRef: providerMatchRefSchema,
+  }),
+  z.object({
+    officialSlot: z.union([z.literal(1), z.literal(2)]),
+    source: z.literal("administrative"),
+    homeGoals: z.number().int().min(0).max(99),
+    awayGoals: z.number().int().min(0).max(99),
+  }),
+]);
+
+/**
+ * Records a manual result, a walkover or an administrative defeat (#356). The operator must
+ * give a reason and confirm explicitly; the result is applied like any approval.
+ */
+export const recordAdministrativeResultRequestSchema = selectionCommandSchema.extend({
+  kind: administrativeResultKindSchema,
+  /** Required for a walkover or an administrative defeat; null for a manual result. */
+  winningTeamId: z.string().min(1).nullable(),
+  slots: z.array(administrativeResultSlotSchema).min(1).max(2),
+  reason: auditReasonSchema.trim().min(1),
+  confirmed: z.literal(true),
+  acknowledgeIntegrityFlags: z.boolean().optional(),
+  origin: administrativeResultOriginSchema.nullable().optional(),
+});
+
+export type AdministrativeResultKind = z.infer<typeof administrativeResultKindSchema>;
+export type AdministrativeResultSlotDto = z.infer<typeof administrativeResultSlotSchema>;
+export type AdministrativeResultOriginDto = z.infer<typeof administrativeResultOriginSchema>;
+export type OfficialSlotSource = z.infer<typeof officialSlotSourceSchema>;
+export type RecordAdministrativeResultRequest = z.input<
+  typeof recordAdministrativeResultRequestSchema
+>;
 export type OfficialSelectionViewDto = z.infer<typeof officialSelectionViewSchema>;
 export type OfficialSelectionCommandResponse = z.infer<
   typeof officialSelectionCommandResponseSchema

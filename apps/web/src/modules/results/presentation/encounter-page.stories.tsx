@@ -693,7 +693,10 @@ export const ActiveRescheduleBanner: Story = {
       await canvas.findByText("Hay 1 solicitud de reprogramación activa en este enfrentamiento."),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Ver reprogramación" }));
-    await expect(await canvas.findByText("Dos titulares viajan el día del partido.")).toBeVisible();
+    // The panel shows once the tab switch commits; wait for that, not for the text alone.
+    await waitFor(() =>
+      expect(canvas.getByText("Dos titulares viajan el día del partido.")).toBeVisible(),
+    );
   },
 };
 

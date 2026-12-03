@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -245,6 +251,68 @@ describe("Competition sanctions page", () => {
     expect(within(table).getByText("Cuervos FC")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
     expect(within(table).queryByRole("button", { name: "Revocar" })).toBeNull();
+  });
+
+  it("links an active administrative defeat to its official result only for a result approver (#356)", async () => {
+    const defeat: CompetitionSanctionDto = {
+      ...active,
+      id: "sanction-2",
+      type: "administrative_defeat",
+      pointsDeducted: null,
+      encounterId: "encounter-1",
+    };
+    const revoked: CompetitionSanctionDto = {
+      ...defeat,
+      id: "sanction-3",
+      revocation: {
+        actorId: "actor-1",
+        revokedAt: "2026-10-15T10:00:00.000Z",
+        reason: "Error de registro",
+        requestId: "req-3",
+      },
+    };
+    const renderView = (canOfficialize: boolean) => {
+      const root = createRootRoute({
+        component: () => (
+          <CompetitionSanctionsPageView
+            canOfficialize={canOfficialize}
+            commands={null}
+            competitionId="competition-1"
+            organizationId="org-1"
+            state={{ kind: "ready", data: { sanctions: [active, defeat, revoked] } }}
+          />
+        ),
+      });
+      const router = createRouter({
+        routeTree: root,
+        history: createMemoryHistory({ initialEntries: ["/"] }),
+      });
+      return render(
+        <I18nProvider initialLocale="es">
+          <RouterProvider router={router} />
+        </I18nProvider>,
+      );
+    };
+
+    renderView(true);
+    const links = await screen.findAllByRole("link", { name: "Oficializar derrota" });
+    expect(links).toHaveLength(1);
+    const href = links[0]?.getAttribute("href") ?? "";
+    expect(href.startsWith("/orgs/org-1/competitions/competition-1/encounters/encounter-1?")).toBe(
+      true,
+    );
+    const search = new URLSearchParams(href.slice(href.indexOf("?")));
+    expect(Object.fromEntries(search)).toEqual({
+      administrative: "administrative_defeat",
+      loser: "team-1",
+      originType: "sanction",
+      originId: "sanction-2",
+    });
+    cleanup();
+
+    renderView(false);
+    await screen.findByRole("table", { name: "Sanciones de la competición" });
+    expect(screen.queryByRole("link", { name: "Oficializar derrota" })).toBeNull();
   });
 
   it("shows the permission state, not an empty list, when the API refuses with 403", async () => {

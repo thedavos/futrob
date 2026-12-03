@@ -39,6 +39,8 @@ export function encounterViewDto(view: EncounterView): EncounterViewDto {
       : null,
     approvedResultId: view.approvedResultId,
     officialStateAt: view.officialStateAt?.toISOString() ?? null,
+    administrativeDecision: view.administrativeDecision,
+    officialSlotSources: [...view.officialSlotSources],
   };
 }
 

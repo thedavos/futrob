@@ -30,6 +30,7 @@ import type {
   PublishedCompetitionDirectoryEntry,
   PublishedCompetitionDirectoryPort,
   PublishedCompetitionReaderPort,
+  PublicResultOrigin,
 } from "@futrob/public-portal";
 import { asPublicCompetitionKey } from "@futrob/public-portal";
 import type { OfficialResultReaderPort } from "@futrob/results";
@@ -217,12 +218,23 @@ export class SchedulingPublicCalendarReader implements PublicCalendarReaderPort 
     ]);
     const paired = plans.flatMap(pairedEncounters);
     const scores = officialEncounterScores(paired, results);
+    const origins = new Map<string, { revision: number; origin: PublicResultOrigin | null }>();
+    for (const result of results) {
+      if (result.status !== "approved") continue;
+      const current = origins.get(result.encounterId);
+      if (current && current.revision > result.revision) continue;
+      origins.set(result.encounterId, {
+        revision: result.revision,
+        origin: result.administrativeDecision?.kind ?? null,
+      });
+    }
     return paired.map(({ encounter, homeTeamId, awayTeamId, roundNumber }) => ({
       roundNumber,
       scheduledStartAt: encounter.scheduledStartAt,
       homeTeamId,
       awayTeamId,
       officialScore: scores.get(encounter.id) ?? null,
+      resultOrigin: origins.get(encounter.id)?.origin ?? null,
     }));
   }
 }

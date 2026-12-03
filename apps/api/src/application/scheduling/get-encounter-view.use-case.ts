@@ -5,6 +5,12 @@ import {
   type OfficialMatch,
   type OfficialMatchSchedule,
 } from "@futrob/scheduling";
+import {
+  officialSlotSource,
+  type AdministrativeDecision,
+  type OfficialResult,
+  type OfficialResultSlotSource,
+} from "@futrob/results";
 import type { EncounterId } from "@futrob/shared-kernel";
 import {
   summarizeEncounter,
@@ -24,10 +30,15 @@ export type EncounterView = EncounterSummary & {
   readonly approvedResultId: string | null;
   /** When the official selection last changed, as persisted; null before the first proposal. */
   readonly officialStateAt: Date | null;
+  /** Set when the approved result was recorded administratively (#356). */
+  readonly administrativeDecision: AdministrativeDecision | null;
+  /** Source of each approved slot in slot order; empty when not official. */
+  readonly officialSlotSources: readonly OfficialResultSlotSource[];
 };
 
 /** The active approved revision; its id stays readable even when its score is not. */
-export type ApprovedResultSource = OfficialResultScoreSource & { readonly id: string };
+export type ApprovedResultSource = OfficialResultScoreSource &
+  Pick<OfficialResult, "administrativeDecision"> & { readonly id: string };
 
 export type GetEncounterViewDependencies = EncounterSummaryDependencies & {
   readonly officialMatches: {
@@ -56,13 +67,20 @@ export class GetEncounterViewUseCase {
     ]);
     if (!summary) return null;
     const officialMatches = officialMatchSchedules(snapshot, matches);
+    const approved = approvedResult?.status === "approved" ? approvedResult : null;
     return {
       ...summary,
       scheduledStartAt: encounterStartOf(officialMatches) ?? snapshot.scheduledStartAt,
       officialMatches,
       score: officialEncounterScore(snapshot, approvedResult),
-      approvedResultId: approvedResult?.status === "approved" ? approvedResult.id : null,
+      approvedResultId: approved?.id ?? null,
       officialStateAt: selectionUpdatedAt,
+      administrativeDecision: approved?.administrativeDecision ?? null,
+      officialSlotSources: approved
+        ? [...approved.slots]
+            .sort((a, b) => a.officialSlot - b.officialSlot)
+            .map(officialSlotSource)
+        : [],
     };
   }
 }

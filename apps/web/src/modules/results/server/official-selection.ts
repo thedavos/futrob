@@ -7,6 +7,8 @@ import {
   rejectOfficialSelectionRequestSchema,
   proposeAlternativeOfficialSelectionRequestSchema,
   openMatchDisputeRequestSchema,
+  recordAdministrativeResultRequestSchema,
+  voidOfficialResultRequestSchema,
 } from "@futrob/api-contracts";
 import type { FutrobClient } from "@futrob/sdk";
 import type { z } from "zod";
@@ -146,5 +148,19 @@ export function reviewMatchDispute(request: Request, scope: SelectionScope) {
 export function resolveMatchDispute(request: Request, scope: SelectionScope) {
   return selectionCommand(request, resolveMatchDisputeRequestSchema, (client, input) =>
     client.results.resolveMatchDispute(scope.organizationId, scope.encounterId, input),
+  );
+}
+
+/** Manual result, walkover or administrative defeat (#356); the API checks the permission. */
+export function recordAdministrativeResult(request: Request, scope: SelectionScope) {
+  return selectionCommand(request, recordAdministrativeResultRequestSchema, (client, input) =>
+    client.results.recordAdministrativeResult(scope.organizationId, scope.encounterId, input),
+  );
+}
+
+/** Voids an approved result so the operator can record another one; idempotent in the API. */
+export function voidOfficialResult(request: Request, scope: { officialResultId: string }) {
+  return selectionCommand(request, voidOfficialResultRequestSchema, (client, input) =>
+    client.results.voidOfficialResult(scope.officialResultId, input),
   );
 }

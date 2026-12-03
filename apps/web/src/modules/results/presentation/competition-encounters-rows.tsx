@@ -218,6 +218,11 @@ function EncounterRow({
           <StatusIcon aria-hidden="true" />
           {t(`encounters.list.status.${encounter.status}`)}
         </Badge>
+        {encounter.administrativeKind ? (
+          <Badge variant="outline">
+            {t(`encounter.administrative.kind.${encounter.administrativeKind}`)}
+          </Badge>
+        ) : null}
       </div>
 
       <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />

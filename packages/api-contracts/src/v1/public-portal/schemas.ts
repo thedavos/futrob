@@ -124,6 +124,23 @@ export type PublicMatchScoreDto = z.infer<typeof publicMatchScoreSchema>;
 /** Official matches in slot order; null until the Encounter has an approved result. */
 const publicScoreSchema = z.array(publicMatchScoreSchema).min(1).max(2).nullable();
 
+/** How an organizer officialized an Encounter without the teams' EA matches (#356). */
+export const publicResultOriginSchema = z.enum([
+  "manual_result",
+  "walkover",
+  "administrative_defeat",
+]);
+export type PublicResultOriginDto = z.infer<typeof publicResultOriginSchema>;
+
+/**
+ * `include=origin` adds `resultOrigin` to each calendar entry (#356). Without it the response
+ * keeps the shape older clients validate strictly.
+ */
+export const getPublicCalendarQuerySchema = z.object({
+  include: z.enum(["origin"]).optional(),
+});
+export type GetPublicCalendarQuery = z.infer<typeof getPublicCalendarQuerySchema>;
+
 export const publicCalendarEntrySchema = z.strictObject({
   roundNumber: z.number().int().positive(),
   scheduledStartAt: z.string().datetime(),
@@ -131,6 +148,11 @@ export const publicCalendarEntrySchema = z.strictObject({
   awayTeamName: z.string(),
   status: publicEncounterStatusSchema,
   score: publicScoreSchema,
+  /**
+   * Sent only with `include=origin`: set when the official result was recorded
+   * administratively, null otherwise. Never its reason, author or matches.
+   */
+  resultOrigin: publicResultOriginSchema.nullable().optional(),
 });
 export type PublicCalendarEntryDto = z.infer<typeof publicCalendarEntrySchema>;
 

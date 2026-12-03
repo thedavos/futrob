@@ -10,6 +10,7 @@ import {
   openMatchDisputeRequestSchema,
   reviewMatchDisputeRequestSchema,
   resolveMatchDisputeRequestSchema,
+  recordAdministrativeResultRequestSchema,
   runConfirmationExpiryResponseSchema,
   runCandidateRecalculationResponseSchema,
   listCompetitionDisputesResponseSchema,
@@ -55,6 +56,10 @@ export const ReviewMatchDisputeRequest = namedSchema(
 export const ResolveMatchDisputeRequest = namedSchema(
   "ResolveMatchDisputeRequest",
   resolveMatchDisputeRequestSchema,
+);
+export const RecordAdministrativeResultRequest = namedSchema(
+  "RecordAdministrativeResultRequest",
+  recordAdministrativeResultRequestSchema,
 );
 export const RunConfirmationExpiryResponse = namedSchema(
   "RunConfirmationExpiryResponse",

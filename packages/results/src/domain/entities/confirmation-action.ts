@@ -6,6 +6,11 @@ import type {
   TeamId,
 } from "@futrob/shared-kernel";
 import type { ExternalReference } from "@futrob/game-data";
+import type {
+  AdministrativeResultKind,
+  AdministrativeResultOrigin,
+  OfficialResultSlotSource,
+} from "./official-result.ts";
 import type { IntegrityFlag } from "../policies/integrity-flags.ts";
 import type { SelectionStatus } from "../value-objects/selection-status.ts";
 
@@ -23,7 +28,8 @@ export type ConfirmationActionType =
   | "voided"
   | "reference_reuse_rejected"
   | "legacy_review_required"
-  | "confirmation_expired";
+  | "confirmation_expired"
+  | "administrative_result_approved";
 
 /** Who acted: a Team representative, an operator with `results.approve`, or the system. */
 export type ConfirmationCapacity = "team" | "operator" | "system";
@@ -38,6 +44,18 @@ export interface ConfirmationActionDetails {
   readonly selectedProposalId?: string;
   /** Dispute this action opened, advanced or closed. */
   readonly disputeId?: string;
+  /** What an operator decided when recording an administrative result (#356). */
+  readonly administrative?: AdministrativeActionDetails;
+}
+
+export interface AdministrativeActionDetails {
+  readonly kind: AdministrativeResultKind;
+  readonly winningTeamId: TeamId | null;
+  /** Source of each slot in slot order. */
+  readonly slotSources: readonly OfficialResultSlotSource[];
+  readonly origin: AdministrativeResultOrigin | null;
+  /** Negotiation round the result closed, so a replay reports it as it was. */
+  readonly round: number;
 }
 
 /**

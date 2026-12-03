@@ -37,22 +37,26 @@ type AuditActionMeta = {
   readonly icon?: Icon;
 };
 
+/** Every action that leaves an official approved result. */
+const OFFICIAL_RESULT = {
+  category: "results",
+  variant: "approved",
+  icon: CheckCircleIcon,
+} as const;
+
 /**
  * Semantic mapping of every known audit action.
  * Per design.md: `approved` is reserved exclusively for official approved results.
  */
 const ACTION_CATALOG = {
-  "results.approved": {
-    labelKey: "audit.action.resultApproved",
-    category: "results",
-    variant: "approved",
-    icon: CheckCircleIcon,
-  },
+  "results.approved": { labelKey: "audit.action.resultApproved", ...OFFICIAL_RESULT },
   "results.dispute_resolved_approved": {
     labelKey: "audit.action.disputeResolved",
-    category: "results",
-    variant: "approved",
-    icon: CheckCircleIcon,
+    ...OFFICIAL_RESULT,
+  },
+  "results.administrative_result_approved": {
+    labelKey: "audit.action.administrativeResultApproved",
+    ...OFFICIAL_RESULT,
   },
   "results.dispute_opened": {
     labelKey: "audit.action.disputeOpened",

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  approvedOfficialResultSchema,
   officialSelectionActionSchema,
+  recordAdministrativeResultRequestSchema,
   proposeOfficialSelectionRequestSchema,
   resolveMatchDisputeRequestSchema,
   reviewMatchDisputeRequestSchema,
@@ -149,5 +151,88 @@ describe("official selection wire contract", () => {
     expect(
       proposeOfficialSelectionRequestSchema.safeParse({ ...valid, expectedVersion: -1 }).success,
     ).toBe(false);
+  });
+});
+
+describe("administrative result wire contract (#356)", () => {
+  const request = {
+    expectedVersion: 0,
+    commandKey: "  admin-1  ",
+    kind: "walkover",
+    winningTeamId: "team-home",
+    slots: [
+      { officialSlot: 1, source: "administrative", homeGoals: 3, awayGoals: 0 },
+      {
+        officialSlot: 2,
+        source: "provider",
+        providerMatchRef: { providerKey: "ea-clubs", externalId: "m-1" },
+      },
+    ],
+    reason: "  Away team did not show up  ",
+    confirmed: true,
+    origin: { type: "schedule_change_request", id: "request-1" },
+  } as const;
+
+  it("parses a mixed series and drops forged identity fields", () => {
+    const parsed = recordAdministrativeResultRequestSchema.parse({
+      ...request,
+      actorId: "actor-forged",
+      role: "superuser",
+    });
+    expect(parsed).toEqual({
+      ...request,
+      commandKey: "admin-1",
+      reason: "Away team did not show up",
+    });
+  });
+
+  it.each([
+    ["an unconfirmed decision", { confirmed: false }],
+    ["a blank reason", { reason: "   " }],
+    [
+      "negative goals",
+      { slots: [{ officialSlot: 1, source: "administrative", homeGoals: -1, awayGoals: 0 }] },
+    ],
+    [
+      "fractional goals",
+      { slots: [{ officialSlot: 1, source: "administrative", homeGoals: 1.5, awayGoals: 0 }] },
+    ],
+    ["more than two slots", { slots: [...request.slots, request.slots[0]] }],
+    ["an unknown kind", { kind: "forfeit" }],
+  ])("rejects %s", (_label, override) => {
+    expect(
+      recordAdministrativeResultRequestSchema.safeParse({ ...request, ...override }).success,
+    ).toBe(false);
+  });
+
+  it("reads an approved result from an API that predates administrative results", () => {
+    expect(
+      approvedOfficialResultSchema.parse({
+        id: "result-1",
+        revision: 1,
+        status: "approved",
+        approvalBasis: "team_agreement",
+        proposalId: "proposal-1",
+        approvedAt: "2026-09-14T21:00:00.000Z",
+      }),
+    ).toMatchObject({ administrativeDecision: null, slotSources: [] });
+  });
+
+  it("carries the administrative decision on its audit action", () => {
+    expect(
+      officialSelectionActionSchema.parse({
+        ...action,
+        type: "administrative_result_approved",
+        details: {
+          administrative: {
+            kind: "administrative_defeat",
+            winningTeamId: "team-home",
+            slotSources: ["provider", "administrative"],
+            origin: { type: "sanction", id: "sanction-1" },
+            round: 1,
+          },
+        },
+      }).details?.administrative?.kind,
+    ).toBe("administrative_defeat");
   });
 });

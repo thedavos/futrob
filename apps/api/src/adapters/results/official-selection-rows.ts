@@ -93,6 +93,17 @@ const actionDetailsSchema = z.object({
   conflictingReference: externalReferenceSchema.optional(),
   selectedProposalId: z.string().optional(),
   disputeId: z.string().optional(),
+  administrative: z
+    .object({
+      kind: z.enum(["manual_result", "walkover", "administrative_defeat"]),
+      winningTeamId: z.string().transform(asTeamId).nullable(),
+      slotSources: z.array(z.enum(["provider", "administrative"])),
+      origin: z
+        .object({ type: z.enum(["schedule_change_request", "sanction"]), id: z.string() })
+        .nullable(),
+      round: z.number().int().positive(),
+    })
+    .optional(),
 });
 
 export const actionRowSchema = z.object({
@@ -117,6 +128,7 @@ export const actionRowSchema = z.object({
     "reference_reuse_rejected",
     "legacy_review_required",
     "confirmation_expired",
+    "administrative_result_approved",
   ]),
   from_status: z.union([z.null(), selectionStatusSchema]),
   to_status: z.union([z.null(), selectionStatusSchema]),
@@ -148,7 +160,10 @@ export const disputeRowSchema = z.object({
   review_started_at: pgNullableTimestampSchema,
   resolved_by_actor_id: pgNullableTextSchema,
   resolved_at: pgNullableTimestampSchema,
-  resolution: z.union([z.null(), z.enum(["approved_proposal", "returned_to_selection"])]),
+  resolution: z.union([
+    z.null(),
+    z.enum(["approved_proposal", "returned_to_selection", "administrative_result"]),
+  ]),
   resolution_proposal_id: pgNullableTextSchema,
   resolution_reason: pgNullableTextSchema,
 });

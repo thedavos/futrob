@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  getPublicCalendarQuerySchema,
   getPublicStandingsQuerySchema,
   publicCompetitionKeySchema,
   publicOrganizationSlugSchema,
@@ -76,9 +77,10 @@ export const getPublicCalendarRoute = defineRoute({
   operationId: "getPublicCalendar",
   tags: ["public-portal"],
   summary: "Read the calendar and official scores of a published competition",
-  description: CACHE_NOTE,
+  description: `${CACHE_NOTE} With \`include=origin\`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches.`,
   public: true,
   params: publicKeyParams,
+  query: getPublicCalendarQuerySchema,
   success: {
     status: 200,
     description:

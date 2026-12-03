@@ -195,6 +195,7 @@ const NOT_A_CONFLICT: ReadonlySet<string> = new Set([
   "results.reference_already_claimed",
   "results.candidate_not_associated",
   "results.provider_match_snapshot_missing",
+  "results.administrative_origin_mismatch",
 ]);
 
 /** A selection read the server refused: asking again cannot change the answer. */

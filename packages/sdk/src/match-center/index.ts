@@ -8,3 +8,4 @@ export * from "./selection-command.ts";
 export * from "./encounter-preview.ts";
 export * from "./team-selection.ts";
 export * from "./dispute-review.ts";
+export * from "./administrative-result.ts";

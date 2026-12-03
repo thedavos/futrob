@@ -1,5 +1,5 @@
 import type { TeamId } from "@futrob/shared-kernel";
-import type { PublicMatchScore } from "../entities/public-competition.ts";
+import type { PublicMatchScore, PublicResultOrigin } from "../entities/public-competition.ts";
 import type { PublicCompetitionScope } from "./published-competition-reader.port.ts";
 
 /** One scheduled Encounter whose two sides are already known teams. */
@@ -13,6 +13,8 @@ export interface PublicCalendarSourceEntry {
    * approved. Nothing else of the result reaches this port.
    */
   readonly officialScore: readonly PublicMatchScore[] | null;
+  /** Kind of the approved result when an organizer recorded it administratively (#356). */
+  readonly resultOrigin?: PublicResultOrigin | null;
 }
 
 export interface PublicCalendarReaderPort {

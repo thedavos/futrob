@@ -380,6 +380,7 @@ export function encountersFor(
             home: { teamId: home.teamId, name: names.get(home.teamId) ?? home.teamId },
             away: { teamId: away.teamId, name: names.get(away.teamId) ?? away.teamId },
             status: seed?.status ?? "scheduled",
+            administrativeKind: null,
             score: seed?.score ?? null,
           },
         ];
