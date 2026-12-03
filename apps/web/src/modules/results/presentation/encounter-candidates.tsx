@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contracts";
+import type {
+  EncounterCandidateDto,
+  EncounterCandidateWindowDto,
+  EncounterViewDto,
+} from "@futrob/api-contracts";
 import {
   Alert,
   AlertDescription,
@@ -179,12 +183,7 @@ function CandidatesBody({
       }
       return (
         <>
-          <Caption>
-            {t("encounter.candidates.window", {
-              from: formats.kickoff.format(new Date(data.window.from)),
-              to: formats.kickoff.format(new Date(data.window.to)),
-            })}
-          </Caption>
+          <Caption>{searchedWindowsLabel(data.windows, formats, t)}</Caption>
           <ul aria-label={t("encounter.candidates.list")} {...applyStyles(styles.list)}>
             {data.candidates.map((candidate, index) => {
               const key = candidateKey(candidate);
@@ -371,4 +370,21 @@ function Notice({
       </div>
     </div>
   );
+}
+
+/** «Buscados entre … y …, y entre … y …»: every window searched, one per distant slot (#360). */
+function searchedWindowsLabel(
+  windows: readonly EncounterCandidateWindowDto[],
+  formats: Formats,
+  t: Translator,
+): string {
+  const ranges = windows.map((window) =>
+    t("encounter.candidates.windowRange", {
+      from: formats.kickoff.format(new Date(window.from)),
+      to: formats.kickoff.format(new Date(window.to)),
+    }),
+  );
+  return t("encounter.candidates.window", {
+    ranges: new Intl.ListFormat(t.locale, { type: "conjunction" }).format(ranges),
+  });
 }

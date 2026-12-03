@@ -30280,6 +30280,27 @@
                   "to"
                 ]
               },
+              "windows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "to": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ]
+                },
+                "minItems": 1
+              },
               "candidates": {
                 "type": "array",
                 "items": {
@@ -30438,6 +30459,7 @@
             "required": [
               "status",
               "window",
+              "windows",
               "candidates"
             ]
           },

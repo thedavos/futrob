@@ -79,6 +79,7 @@ export { RESULT_PERMISSION, RESULT_PERMISSIONS } from "./domain/policies/result-
 export {
   CANDIDATE_WINDOW_HALF_HOURS,
   candidateWindowFor,
+  candidateSearchWindowsFor,
   candidateWindowsFor,
   type CandidateWindow,
 } from "./domain/policies/candidate-window.ts";

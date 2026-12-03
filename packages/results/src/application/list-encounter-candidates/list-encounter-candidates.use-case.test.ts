@@ -141,6 +141,12 @@ describe("ListEncounterCandidatesUseCase", () => {
         from: new Date("2026-09-14T14:00:00.000Z"),
         to: new Date("2026-09-15T02:00:00.000Z"),
       },
+      windows: [
+        {
+          from: new Date("2026-09-14T14:00:00.000Z"),
+          to: new Date("2026-09-15T02:00:00.000Z"),
+        },
+      ],
       candidates: [
         {
           reference: { providerKey: "ea-clubs", externalId: "external-match-1" },
@@ -184,6 +190,12 @@ describe("ListEncounterCandidatesUseCase", () => {
         from: new Date("2026-09-14T14:00:00.000Z"),
         to: new Date("2026-09-15T02:00:00.000Z"),
       },
+      windows: [
+        {
+          from: new Date("2026-09-14T14:00:00.000Z"),
+          to: new Date("2026-09-15T02:00:00.000Z"),
+        },
+      ],
       candidates: [],
     });
     expect(notConnected.isOk() && notConnected.value).toEqual({
@@ -191,6 +203,121 @@ describe("ListEncounterCandidatesUseCase", () => {
       sides: ["away"],
     });
     expect(mismatch.isOk() && mismatch.value).toEqual({ status: "provider_mismatch" });
+  });
+
+  describe("an Encounter whose OfficialMatch slots start far apart (#360)", () => {
+    const tuesday = new Date("2026-09-15T20:00:00.000Z");
+    const thursday = new Date("2026-09-17T20:00:00.000Z");
+
+    function matchAt(externalMatchId: string, occurredAt: string): ProviderMatch {
+      return {
+        ...providerMatch,
+        id: externalMatchId,
+        provider: { key: "ea-clubs", externalMatchId },
+        occurredAt: new Date(occurredAt),
+      };
+    }
+
+    /** Provider reader that, like the adapter, answers one inclusive window per call. */
+    function providerReaderOver(matches: readonly ProviderMatch[]): ProviderMatchReaderPort {
+      return {
+        listCandidatesForEncounter: async ({ window }) => ({
+          status: "ready",
+          matches: matches.filter(
+            (match) => match.occurredAt >= window.from && match.occurredAt <= window.to,
+          ),
+        }),
+        getByExternalRef: async () => null,
+      };
+    }
+
+    function listFor(
+      slots: readonly { readonly slot: 1 | 2; readonly scheduledStartAt: Date }[],
+      matches: readonly ProviderMatch[],
+    ) {
+      return new ListEncounterCandidatesUseCase({
+        encounterReader: encounterReaderWith({
+          ...encounter,
+          scheduledStartAt: slots[0]!.scheduledStartAt,
+          officialMatchCount: 2,
+          officialMatchStarts: slots,
+        }),
+        providerMatches: providerReaderOver(matches),
+        authorization: authorizationWith(true),
+      }).execute(baseInput);
+    }
+
+    it("lists the match played near slot 2 and leaves out one between both windows", async () => {
+      const result = await listFor(
+        [
+          { slot: 1, scheduledStartAt: tuesday },
+          { slot: 2, scheduledStartAt: thursday },
+        ],
+        [
+          matchAt("tuesday-20-10", "2026-09-15T20:10:00.000Z"),
+          matchAt("wednesday-15-00", "2026-09-16T15:00:00.000Z"),
+          matchAt("thursday-20-15", "2026-09-17T20:15:00.000Z"),
+        ],
+      );
+
+      expect(result.isOk()).toBe(true);
+      if (!result.isOk() || result.value.status !== "ready") return;
+      expect(result.value.candidates.map((candidate) => candidate.reference.externalId)).toEqual([
+        "tuesday-20-10",
+        "thursday-20-15",
+      ]);
+      expect(result.value.windows).toEqual([
+        { from: new Date("2026-09-15T14:00:00.000Z"), to: new Date("2026-09-16T02:00:00.000Z") },
+        { from: new Date("2026-09-17T14:00:00.000Z"), to: new Date("2026-09-18T02:00:00.000Z") },
+      ]);
+      expect(result.value.window).toEqual({
+        from: new Date("2026-09-15T14:00:00.000Z"),
+        to: new Date("2026-09-18T02:00:00.000Z"),
+      });
+    });
+
+    it("lists a match inside both slot windows once", async () => {
+      const result = await listFor(
+        [
+          { slot: 1, scheduledStartAt: tuesday },
+          { slot: 2, scheduledStartAt: new Date("2026-09-15T22:00:00.000Z") },
+        ],
+        [matchAt("tuesday-21-00", "2026-09-15T21:00:00.000Z")],
+      );
+
+      expect(result.isOk() && result.value.status === "ready" && result.value.candidates).toEqual([
+        expect.objectContaining({
+          reference: { providerKey: "ea-clubs", externalId: "tuesday-21-00" },
+        }),
+      ]);
+    });
+
+    it("lists a match returned by two windows once, ordered by when it was played", async () => {
+      const shared = matchAt("shared", "2026-09-16T20:00:00.000Z");
+      const result = await new ListEncounterCandidatesUseCase({
+        encounterReader: encounterReaderWith({
+          ...encounter,
+          scheduledStartAt: tuesday,
+          officialMatchCount: 2,
+          officialMatchStarts: [
+            { slot: 1, scheduledStartAt: tuesday },
+            { slot: 2, scheduledStartAt: thursday },
+          ],
+        }),
+        // An adapter may answer more than the window asked; the listing still shows it once.
+        providerMatches: {
+          listCandidatesForEncounter: async () => ({ status: "ready", matches: [shared] }),
+          getByExternalRef: async () => null,
+        },
+        authorization: authorizationWith(true),
+      }).execute(baseInput);
+
+      expect(
+        result.isOk() &&
+          result.value.status === "ready" &&
+          result.value.candidates.map((candidate) => candidate.reference.externalId),
+      ).toEqual(["shared"]);
+    });
   });
 
   it("maps candidate persistence failures to a stable safe error", async () => {

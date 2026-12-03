@@ -1,7 +1,14 @@
-import { asCompetitionId, asEncounterId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
-import { asFixtureStageId } from "@futrob/scheduling";
+import {
+  asCompetitionId,
+  asEncounterId,
+  asOfficialMatchSlotId,
+  asOrganizationId,
+  asTeamId,
+} from "@futrob/shared-kernel";
+import { asFixtureStageId, type OfficialMatch } from "@futrob/scheduling";
 import { describe, expect, it } from "vite-plus/test";
 import { InMemoryEncounterScheduleRepository } from "./encounter-schedule.repository.ts";
+import { InMemoryOfficialMatchRepository } from "./official-match.repository.ts";
 
 describe("InMemoryEncounterScheduleRepository", () => {
   it("defensively refuses cross-tenant reparenting for an existing ID", async () => {
@@ -69,5 +76,82 @@ describe("InMemoryEncounterScheduleRepository", () => {
 
     expect(await repository.findNextUpcomingByTeamIds([asTeamId("home-1")], now)).toEqual(next);
     expect(await repository.findNextUpcomingByTeamIds([], now)).toBeNull();
+  });
+
+  describe("listByOrganizationTeamsAndWindow (#360)", () => {
+    const snapshot = {
+      encounterId: asEncounterId("encounter-two-legs"),
+      organizationId: asOrganizationId("org-1"),
+      competitionId: asCompetitionId("competition-1"),
+      stageId: asFixtureStageId("stage-1"),
+      homeTeamId: asTeamId("home-1"),
+      awayTeamId: asTeamId("away-1"),
+      // Earliest slot: Tuesday 20:00.
+      scheduledStartAt: new Date("2026-09-15T20:00:00.000Z"),
+      officialMatchCount: 2 as const,
+    };
+
+    function slot(slotNumber: 1 | 2, scheduledStartAt: string): OfficialMatch {
+      return {
+        id: asOfficialMatchSlotId(`${snapshot.encounterId}:${slotNumber}`),
+        encounterId: snapshot.encounterId,
+        organizationId: snapshot.organizationId,
+        competitionId: snapshot.competitionId,
+        slot: slotNumber,
+        status: "scheduled",
+        scheduledStartAt: new Date(scheduledStartAt),
+        createdAt: new Date("2026-09-01T00:00:00.000Z"),
+      };
+    }
+
+    async function seeded() {
+      const matches = new InMemoryOfficialMatchRepository();
+      await matches.upsertMany([
+        slot(1, "2026-09-15T20:00:00.000Z"),
+        slot(2, "2026-09-17T20:00:00.000Z"),
+      ]);
+      const repository = new InMemoryEncounterScheduleRepository(matches);
+      await repository.upsert(snapshot);
+      return repository;
+    }
+
+    it("finds the Encounter when only its slot 2 falls inside the range", async () => {
+      const repository = await seeded();
+
+      const found = await repository.listByOrganizationTeamsAndWindow({
+        organizationId: snapshot.organizationId,
+        teamIds: [snapshot.homeTeamId],
+        from: new Date("2026-09-17T14:15:00.000Z"),
+        to: new Date("2026-09-18T02:15:00.000Z"),
+      });
+
+      expect(found.map((row) => row.encounterId)).toEqual([snapshot.encounterId]);
+    });
+
+    it("leaves the Encounter out when no slot falls inside the range", async () => {
+      const repository = await seeded();
+
+      const found = await repository.listByOrganizationTeamsAndWindow({
+        organizationId: snapshot.organizationId,
+        teamIds: [snapshot.homeTeamId],
+        from: new Date("2026-09-16T09:00:00.000Z"),
+        to: new Date("2026-09-16T21:00:00.000Z"),
+      });
+
+      expect(found).toEqual([]);
+    });
+
+    it("keeps another organization's slots out of the range", async () => {
+      const repository = await seeded();
+
+      const found = await repository.listByOrganizationTeamsAndWindow({
+        organizationId: asOrganizationId("org-2"),
+        teamIds: [snapshot.homeTeamId],
+        from: new Date("2026-09-17T14:15:00.000Z"),
+        to: new Date("2026-09-18T02:15:00.000Z"),
+      });
+
+      expect(found).toEqual([]);
+    });
   });
 });

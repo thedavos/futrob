@@ -147,13 +147,23 @@ describe("listEncounterCandidatesResponseSchema", () => {
       from: "2026-09-14T02:00:00.000Z",
       to: "2026-09-15T14:00:00.000Z",
     };
+    const windows = [window];
     expect(
       listEncounterCandidatesResponseSchema.parse({
         status: "ready",
         window,
+        windows,
         candidates: [],
       }),
-    ).toEqual({ status: "ready", window, candidates: [] });
+    ).toEqual({ status: "ready", window, windows, candidates: [] });
+    expect(
+      listEncounterCandidatesResponseSchema.safeParse({
+        status: "ready",
+        window,
+        windows: [],
+        candidates: [],
+      }).success,
+    ).toBe(false);
     expect(
       listEncounterCandidatesResponseSchema.parse({
         status: "clubs_not_connected",
@@ -172,6 +182,7 @@ describe("listEncounterCandidatesResponseSchema", () => {
         from: "2026-09-14T02:00:00.000Z",
         to: "2026-09-15T14:00:00.000Z",
       },
+      windows: [{ from: "2026-09-14T02:00:00.000Z", to: "2026-09-15T14:00:00.000Z" }],
       candidates: [
         {
           reference: { providerKey: "ea-clubs", externalId: "match-1" },

@@ -1,5 +1,6 @@
 import {
   asFixtureStageId,
+  type OfficialMatch,
   type EncounterWindowReaderPort,
   type EncounterScheduleRepository,
   type EncounterScheduleSnapshot,
@@ -33,6 +34,11 @@ export class InMemoryEncounterScheduleRepository
   implements EncounterScheduleRepository, EncounterWindowReaderPort
 {
   readonly rows = new Map<EncounterId, EncounterScheduleSnapshot>();
+
+  /** `officialMatches` gives each slot's own start to the window search (#360). */
+  constructor(
+    private readonly officialMatches?: { readonly rows: ReadonlyMap<string, OfficialMatch> },
+  ) {}
 
   async findById(encounterId: EncounterId): Promise<EncounterScheduleSnapshot | null> {
     return this.rows.get(encounterId) ?? null;
@@ -91,9 +97,8 @@ export class InMemoryEncounterScheduleRepository
       .filter(
         (row) =>
           row.organizationId === input.organizationId &&
-          row.scheduledStartAt >= input.from &&
-          row.scheduledStartAt <= input.to &&
-          (wanted.has(row.homeTeamId) || wanted.has(row.awayTeamId)),
+          (wanted.has(row.homeTeamId) || wanted.has(row.awayTeamId)) &&
+          this.slotStarts(row).some((start) => start >= input.from && start <= input.to),
       )
       .sort((left, right) => {
         const byTime = compareByTime<EncounterScheduleSnapshot>((row) => row.scheduledStartAt)(
@@ -102,6 +107,17 @@ export class InMemoryEncounterScheduleRepository
         );
         return byTime !== 0 ? byTime : left.encounterId.localeCompare(right.encounterId);
       });
+  }
+
+  /** The Encounter start and the start of each of its OfficialMatch slots. */
+  private slotStarts(row: EncounterScheduleSnapshot): readonly Date[] {
+    const starts = [row.scheduledStartAt];
+    for (const match of this.officialMatches?.rows.values() ?? []) {
+      if (match.encounterId === row.encounterId && match.organizationId === row.organizationId) {
+        starts.push(match.scheduledStartAt);
+      }
+    }
+    return starts;
   }
 }
 
@@ -200,13 +216,22 @@ export class PostgresEncounterScheduleRepository
     const result = await getPgExecutor(this.pool).query(
       `SELECT encounter_id, organization_id, competition_id, stage_id, home_team_id, away_team_id,
               scheduled_start_at, official_match_count
-       FROM encounter_schedule_snapshots
-       WHERE organization_id = $1
-         AND (home_team_id = ANY($2::text[]) OR away_team_id = ANY($2::text[]))
-         AND scheduled_start_at >= $3
-         AND scheduled_start_at <= $4
-         AND stage_id IS NOT NULL
-       ORDER BY scheduled_start_at ASC, encounter_id ASC`,
+       FROM encounter_schedule_snapshots AS encounter
+       WHERE encounter.organization_id = $1
+         AND (encounter.home_team_id = ANY($2::text[]) OR encounter.away_team_id = ANY($2::text[]))
+         AND encounter.stage_id IS NOT NULL
+         AND (
+           (encounter.scheduled_start_at >= $3 AND encounter.scheduled_start_at <= $4)
+           -- A slot moved on its own (#122) is found by its own start (#360).
+           OR EXISTS (
+             SELECT 1 FROM official_matches AS slot
+             WHERE slot.encounter_id = encounter.encounter_id
+               AND slot.organization_id = encounter.organization_id
+               AND slot.scheduled_start_at >= $3
+               AND slot.scheduled_start_at <= $4
+           )
+         )
+       ORDER BY encounter.scheduled_start_at ASC, encounter.encounter_id ASC`,
       [input.organizationId, input.teamIds, input.from.toISOString(), input.to.toISOString()],
     );
     return result.rows

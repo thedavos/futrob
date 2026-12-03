@@ -4,7 +4,7 @@ Results owns eligibility of a `ProviderMatch` for an `Encounter`. Game-data keep
 
 ## Product defaults
 
-- Window is DEC-023. `CANDIDATE_WINDOW_HALF_HOURS = 6`. Inclusive `[from, to]` around `scheduledStartAt`.
+- Window is DEC-023. `CANDIDATE_WINDOW_HALF_HOURS = 6`. Inclusive `[from, to]` around the start of each OfficialMatch slot (`candidateWindowsFor`); an Encounter whose slots start far apart is searched in several windows, never in the gap between them (#360).
 - Per-competition 1–24h configuration is not in this wave.
 - DEC-024. Recalc after `scheduling.encounter-rescheduled` keeps prior rows and sets `eligible = false` when they leave the new window. It inserts newly in-window refs. It does not mutate `OfficialMatchSelection` slots.
 
@@ -45,10 +45,10 @@ Do not copy score, clubs, players, or raw payload into this table. Join `provide
 ## Application API
 
 - `AssociateEncounterCandidatesUseCase` upserts the current window. Idempotent.
-- `RecalculateEncounterCandidatesUseCase` is the same reconcile keyed by `encounterId` from `scheduling.encounter-rescheduled`.
+- `RecalculateEncounterCandidatesUseCase` is the same reconcile keyed by `encounterId`. The schedule change handoff (negotiated changes and direct fixture edits) and `EncounterParticipantsChangePort` (advancement, Swiss rounds and fixture pairing edits) call it.
 - `SelectOfficialMatchesUseCase` requires an associated row with `eligible = true`. Code `results.candidate_not_associated` otherwise. Failed select does not overwrite the previous selection.
 
-`ListEncounterCandidatesUseCase` stays a live window read. Persist is for history and select integrity.
+`ListEncounterCandidatesUseCase` stays a live window read. It searches `candidateSearchWindowsFor`, the slot windows with overlapping ones merged, lists a match found by two windows once (by provider reference) and returns `windows`. `window` is the span from the first to the last window, kept for older clients. Persist is for history and select integrity.
 
 ## DI and consumers
 
@@ -94,8 +94,9 @@ association work; thrown failures leave a reclaimable lease. Permanent completio
 failures require operator attention and do not masquerade as successful syncs.
 
 The public `EncounterWindowReaderPort` is read-only and separate from Scheduling's
-request/negotiation repository (#121). It uses the current Encounter kickoff; applying
-per-slot schedules and consuming reschedule events remain outside #111 (#112/#122).
+request/negotiation repository (#121). It finds an Encounter when its start or the start of
+any of its `official_matches` slots falls inside the range (#360), so a match played near a
+slot 2 moved on its own is associated by the sync.
 No selection/confirmation contract changes are needed by #127.
 
 Not covered here:

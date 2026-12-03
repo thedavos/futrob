@@ -28,3 +28,26 @@ export function candidateWindowsFor(
     .sort((left, right) => left - right)
     .map((start) => candidateWindowFor(new Date(start)));
 }
+
+/**
+ * Where candidates are searched: the union of every slot window, with overlapping windows
+ * merged so a match near two close slots is searched once and the gap between distant slots
+ * is never searched.
+ */
+export function candidateSearchWindowsFor(
+  encounter: Pick<EncounterScheduleSnapshot, "scheduledStartAt" | "officialMatchStarts">,
+): readonly CandidateWindow[] {
+  const merged: CandidateWindow[] = [];
+  for (const window of candidateWindowsFor(encounter)) {
+    const last = merged.at(-1);
+    if (last && window.from.getTime() <= last.to.getTime()) {
+      merged[merged.length - 1] = {
+        from: last.from,
+        to: new Date(Math.max(last.to.getTime(), window.to.getTime())),
+      };
+    } else {
+      merged.push(window);
+    }
+  }
+  return merged;
+}

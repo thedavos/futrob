@@ -431,13 +431,21 @@ export const encounterCandidateSchema = z.object({
   playerObservationCount: z.number().int().nonnegative(),
 });
 
+export const encounterCandidateWindowSchema = z.object({
+  from: z.string().datetime(),
+  to: z.string().datetime(),
+});
+
 export const listEncounterCandidatesResponseSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("ready"),
-    window: z.object({
-      from: z.string().datetime(),
-      to: z.string().datetime(),
-    }),
+    /**
+     * @deprecated Span from the first to the last searched window, gaps included; read
+     * `windows`. Kept for older clients.
+     */
+    window: encounterCandidateWindowSchema,
+    /** Windows searched, earliest first: ±6 h around each OfficialMatch slot, overlaps merged. */
+    windows: z.array(encounterCandidateWindowSchema).min(1),
     candidates: z.array(encounterCandidateSchema),
   }),
   z.object({
@@ -453,4 +461,5 @@ export const listEncounterCandidatesResponseSchema = z.discriminatedUnion("statu
 ]);
 
 export type EncounterCandidateDto = z.infer<typeof encounterCandidateSchema>;
+export type EncounterCandidateWindowDto = z.infer<typeof encounterCandidateWindowSchema>;
 export type ListEncounterCandidatesResponse = z.infer<typeof listEncounterCandidatesResponseSchema>;

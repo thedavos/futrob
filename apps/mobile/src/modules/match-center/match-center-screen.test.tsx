@@ -69,6 +69,7 @@ function candidate(externalId: string, homeGoals: number, awayGoals: number, min
 const candidates: ListEncounterCandidatesResponse = {
   status: "ready",
   window: { from: "2026-09-16T23:00:00.000Z", to: "2026-09-17T04:00:00.000Z" },
+  windows: [{ from: "2026-09-16T23:00:00.000Z", to: "2026-09-17T04:00:00.000Z" }],
   candidates: [candidate("m-1", 2, 1, 5), candidate("m-2", 1, 1, 45), candidate("m-3", 0, 3, 50)],
 };
 

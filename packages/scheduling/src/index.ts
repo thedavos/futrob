@@ -67,6 +67,7 @@ export type {
 export type {
   AppliedScheduleChange,
   ScheduleChangeApplicationFeedPort,
+  ScheduleChangeSource,
 } from "./domain/ports/schedule-change-application-feed.port.ts";
 export type { CompetitionTimeZonePort } from "./domain/ports/competition-time-zone.port.ts";
 export type { OfficialMatchRepository } from "./domain/ports/official-match.repository.ts";
@@ -87,6 +88,10 @@ export type {
 } from "./domain/policies/reconcile-fixture-advancement.ts";
 export { seriesWinnerSide } from "./domain/policies/reconcile-fixture-advancement.ts";
 export type { EncounterParticipantsChangePort } from "./domain/ports/encounter-participants-change.port.ts";
+export type {
+  FixtureEncounterReschedule,
+  FixtureEncounterRescheduleLogPort,
+} from "./domain/ports/fixture-encounter-reschedule-log.port.ts";
 export {
   AdvanceFixtureFromOfficialResultUseCase,
   type AdvanceFixtureFromOfficialResultInput,

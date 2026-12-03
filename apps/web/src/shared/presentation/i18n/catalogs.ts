@@ -313,7 +313,8 @@ export interface MessageParamsByKey {
   readonly "encounter.slot.label": { readonly slot: number };
   readonly "encounter.slot.clear": { readonly slot: number };
   readonly "encounter.outcome.win": { readonly team: string };
-  readonly "encounter.candidates.window": { readonly from: string; readonly to: string };
+  readonly "encounter.candidates.window": { readonly ranges: string };
+  readonly "encounter.candidates.windowRange": { readonly from: string; readonly to: string };
   readonly "encounter.candidates.updated": { readonly time: string };
   readonly "encounter.candidates.notConnected.side": { readonly team: string };
   readonly "encounter.candidate.label": {

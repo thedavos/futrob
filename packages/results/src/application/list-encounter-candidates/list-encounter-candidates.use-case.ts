@@ -1,5 +1,10 @@
-import type { ExternalReference, ProviderMatch } from "@futrob/game-data";
 import {
+  externalReferenceKey,
+  type ExternalReference,
+  type ProviderMatch,
+} from "@futrob/game-data";
+import {
+  compareTime,
   err,
   ok,
   type ActorId,
@@ -19,7 +24,7 @@ import {
 import type { EncounterReaderPort } from "../../domain/ports/encounter-reader.port.ts";
 import type { ProviderMatchReaderPort } from "../../domain/ports/provider-match-reader.port.ts";
 import {
-  candidateWindowFor,
+  candidateSearchWindowsFor,
   type CandidateWindow,
 } from "../../domain/policies/candidate-window.ts";
 import { RESULT_PERMISSION } from "../../domain/policies/result-permissions.ts";
@@ -59,7 +64,10 @@ export interface EncounterCandidateTeam {
 export type ListEncounterCandidatesOutput =
   | {
       readonly status: "ready";
+      /** Span from the first to the last searched window. Kept for older clients. */
       readonly window: CandidateWindow;
+      /** Windows actually searched, earliest first: one per slot, overlapping ones merged. */
+      readonly windows: readonly CandidateWindow[];
       readonly candidates: readonly EncounterCandidateSummary[];
     }
   | {
@@ -111,20 +119,31 @@ export class ListEncounterCandidatesUseCase {
       );
     }
 
-    const window = candidateWindowFor(encounter.scheduledStartAt);
+    const windows = candidateSearchWindowsFor(encounter);
     try {
-      const read = await this.deps.providerMatches.listCandidatesForEncounter({
-        encounterId: encounter.encounterId,
-        homeTeamId: encounter.homeTeamId,
-        awayTeamId: encounter.awayTeamId,
-        window,
-      });
-      if (read.status !== "ready") return ok(read);
+      const matches = new Map<string, ProviderMatch>();
+      for (const window of windows) {
+        const read = await this.deps.providerMatches.listCandidatesForEncounter({
+          encounterId: encounter.encounterId,
+          homeTeamId: encounter.homeTeamId,
+          awayTeamId: encounter.awayTeamId,
+          window,
+        });
+        if (read.status !== "ready") return ok(read);
+        for (const match of read.matches) {
+          const key = externalReferenceKey({
+            providerKey: match.provider.key,
+            externalId: match.provider.externalMatchId,
+          });
+          if (!matches.has(key)) matches.set(key, match);
+        }
+      }
 
       return ok({
         status: "ready",
-        window,
-        candidates: read.matches.map(toCandidateSummary),
+        window: { from: windows[0]!.from, to: windows.at(-1)!.to },
+        windows,
+        candidates: [...matches.values()].sort(byOccurredAt).map(toCandidateSummary),
       });
     } catch {
       return err(
@@ -135,6 +154,10 @@ export class ListEncounterCandidatesUseCase {
       );
     }
   }
+}
+
+function byOccurredAt(left: ProviderMatch, right: ProviderMatch): number {
+  return compareTime(left.occurredAt, right.occurredAt);
 }
 
 function toCandidateSummary(match: ProviderMatch): EncounterCandidateSummary {

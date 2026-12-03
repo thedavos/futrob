@@ -155,6 +155,33 @@ describe("Encounter page", () => {
     expect(row.getByText("lun, 14 sept, 20:05")).toBeTruthy();
   });
 
+  it("lists candidates from both days and names each searched window, not the gap (#360)", async () => {
+    serve({
+      [VIEW_PATH]: () => Response.json(encounterView()),
+      [CANDIDATES_PATH]: () => Response.json(ready([m1, m2])),
+    });
+    const spanish = renderEncounter();
+
+    expect(
+      await screen.findByRole("listitem", { name: /^Cuervos EA contra Maderas EA/ }),
+    ).toBeTruthy();
+    expect(candidateRow(/^Maderas EA contra Cuervos EA/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Buscados entre lun, 14 sept, 14:00 y mar, 15 sept, 02:00 y entre mié, 16 sept, 14:30 y jue, 17 sept, 02:30",
+      ),
+    ).toBeTruthy();
+    spanish.unmount();
+
+    renderEncounter("en");
+
+    expect(
+      await screen.findByText(
+        /^Searched between Mon, Sep 14, 02:00\sPM and Tue, Sep 15, 02:00\sAM and between Wed, Sep 16, 02:30\sPM and Thu, Sep 17, 02:30\sAM$/,
+      ),
+    ).toBeTruthy();
+  });
+
   it("swaps a slot's candidate locally and forgets it when the screen reopens", async () => {
     const user = userEvent.setup();
     serve({
