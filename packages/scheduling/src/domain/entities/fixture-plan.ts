@@ -37,15 +37,33 @@ export type FixturePlaceholderSlot =
       readonly rank: number;
     };
 
+/** Teams level on every modeled criterion for one advanced slot, sorted by id (DEC-017). */
+export interface FixtureTie {
+  readonly candidateTeamIds: readonly TeamId[];
+}
+
+/**
+ * A placeholder as the fixture stores it. `pendingTie` marks a final source that left the slot
+ * tied: the organizer picks one of its candidates (#357).
+ */
+export type FixturePendingPlaceholderSlot = FixturePlaceholderSlot & {
+  readonly pendingTie?: FixtureTie;
+};
+
 export type FixtureParticipantSlot =
   | {
       readonly kind: "team";
       readonly teamId: TeamId;
       /** Placeholder this Team was advanced into; restored when the advance is reverted. */
       readonly advancedFrom?: FixturePlaceholderSlot;
+      /**
+       * The organizer chose this Team among the tied ones. It holds while the source stays tied
+       * between exactly these Teams; any other outcome restores the placeholder.
+       */
+      readonly tieBreak?: FixtureTie;
     }
   | { readonly kind: "bye" }
-  | FixturePlaceholderSlot;
+  | FixturePendingPlaceholderSlot;
 
 export interface FixtureEncounter {
   readonly id: EncounterId;

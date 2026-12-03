@@ -181,7 +181,13 @@ describe("competitionFixtureView", () => {
     const view = competitionFixtureView(leaguePlayoffs)!;
     const [closed, bye] = view.stages[0]!.rounds[0]!.encounters;
     expect(closed!.kind).toBe("closed");
-    expect(closed!.home).toEqual({ kind: "team", teamId: "t1", name: "Rayo", withdrawn: false });
+    expect(closed!.home).toEqual({
+      kind: "team",
+      teamId: "t1",
+      name: "Rayo",
+      withdrawn: false,
+      tieBreak: null,
+    });
     expect(closed!.away).toMatchObject({ kind: "team", name: null });
     expect(bye!.kind).toBe("bye");
     expect(bye!.group).toBe("B");
@@ -190,12 +196,66 @@ describe("competitionFixtureView", () => {
     expect(final.home).toEqual({
       kind: "winner",
       from: { round: { kind: "semifinal" }, order: 1 },
+      pendingTie: null,
     });
-    expect(final.away).toEqual({ kind: "winner", from: null });
+    expect(final.away).toEqual({ kind: "winner", from: null, pendingTie: null });
     expect(view.stages[1]!.rounds[0]!.encounters[0]!.home).toEqual({
       kind: "stageRank",
       stage: "league",
       rank: 1,
+      pendingTie: null,
+    });
+  });
+
+  it("names the Teams of a pending tie and marks a Team the organizer chose (#357)", () => {
+    const fixture = leaguePlayoffs.fixture!;
+    const tied = {
+      ...leaguePlayoffs,
+      fixture: {
+        ...fixture,
+        stages: fixture.stages.map((stage) => ({
+          ...stage,
+          rounds: stage.rounds.map((round) => ({
+            ...round,
+            encounters: round.encounters.map((encounter) =>
+              encounter.id === "e-semi-1"
+                ? {
+                    ...encounter,
+                    home: {
+                      kind: "team" as const,
+                      teamId: "t1",
+                      tieBreak: { candidateTeamIds: ["t1", "t2"] },
+                    },
+                    away: {
+                      kind: "stage-rank" as const,
+                      stageId: "league",
+                      rank: 4,
+                      pendingTie: { candidateTeamIds: ["t2", "t-gone"] },
+                    },
+                  }
+                : encounter,
+            ),
+          })),
+        })),
+      },
+    };
+    const encounter = competitionFixtureView(tied)!.stages[1]!.rounds[0]!.encounters[0]!;
+    expect(encounter.home).toMatchObject({
+      kind: "team",
+      teamId: "t1",
+      tieBreak: [
+        { teamId: "t1", name: "Rayo" },
+        { teamId: "t2", name: "Norte" },
+      ],
+    });
+    expect(encounter.away).toEqual({
+      kind: "stageRank",
+      stage: "league",
+      rank: 4,
+      pendingTie: [
+        { teamId: "t2", name: "Norte" },
+        { teamId: "t-gone", name: null },
+      ],
     });
   });
 });

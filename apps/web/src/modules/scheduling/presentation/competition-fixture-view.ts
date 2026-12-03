@@ -14,6 +14,15 @@ export type FixtureRoundName =
   | { readonly kind: "final" | "semifinal" | "quarterfinal" | "roundOf16" }
   | { readonly kind: "round"; readonly number: number };
 
+/** A Team tied for an advanced slot, named like any other side. */
+export type FixtureTieCandidate = { readonly teamId: string; readonly name: string | null };
+
+/**
+ * The Teams tied for an advanced slot (DEC-017, #357), or null when it is not tied. On a
+ * placeholder they wait for the organizer; on a Team they are the tie it was chosen from.
+ */
+export type FixtureTieTeams = readonly FixtureTieCandidate[] | null;
+
 /** Who fills one side of an Encounter, as far as the fixture knows today. */
 export type FixtureSide =
   | {
@@ -22,15 +31,28 @@ export type FixtureSide =
       readonly name: string | null;
       /** Swiss only: left out of later pairings; earlier results still count. */
       readonly withdrawn: boolean;
+      /** Set when the organizer chose this Team to break a tie. */
+      readonly tieBreak: FixtureTieTeams;
     }
   | { readonly kind: "bye" }
   | {
       readonly kind: "winner";
       /** The Encounter whose winner advances; null if it is not in this fixture. */
       readonly from: { readonly round: FixtureRoundName; readonly order: number } | null;
+      readonly pendingTie: FixtureTieTeams;
     }
-  | { readonly kind: "groupRank"; readonly group: string; readonly rank: number }
-  | { readonly kind: "stageRank"; readonly stage: FixtureStageKind; readonly rank: number };
+  | {
+      readonly kind: "groupRank";
+      readonly group: string;
+      readonly rank: number;
+      readonly pendingTie: FixtureTieTeams;
+    }
+  | {
+      readonly kind: "stageRank";
+      readonly stage: FixtureStageKind;
+      readonly rank: number;
+      readonly pendingTie: FixtureTieTeams;
+    };
 
 /** A bye and a closed encounter have no Encounter page, so they never read as a link. */
 export type FixtureEncounterKind = "match" | "bye" | "closed";
@@ -76,6 +98,8 @@ export type SwissFixtureView = {
 };
 
 export type CompetitionFixtureView = {
+  /** The plan organizer commands address, such as a tie decision. */
+  readonly fixturePlanId: string;
   readonly timeZone: string;
   readonly stages: readonly FixtureStageView[];
   /** Null in every other format. */
@@ -106,6 +130,10 @@ export function competitionFixtureView(
     ]),
   );
 
+  const tieTeams = (tie: { readonly candidateTeamIds: readonly string[] } | undefined) =>
+    tie
+      ? tie.candidateTeamIds.map((teamId) => ({ teamId, name: names.get(teamId) ?? null }))
+      : null;
   const side = (slot: FixtureParticipantSlotDto): FixtureSide => {
     switch (slot.kind) {
       case "team":
@@ -114,18 +142,29 @@ export function competitionFixtureView(
           teamId: slot.teamId,
           name: names.get(slot.teamId) ?? null,
           withdrawn: withdrawnIds.has(slot.teamId),
+          tieBreak: tieTeams(slot.tieBreak),
         };
       case "bye":
         return { kind: "bye" };
       case "winner":
-        return { kind: "winner", from: positions.get(slot.encounterId) ?? null };
+        return {
+          kind: "winner",
+          from: positions.get(slot.encounterId) ?? null,
+          pendingTie: tieTeams(slot.pendingTie),
+        };
       case "group-rank":
-        return { kind: "groupRank", group: groupLabel(slot.groupId), rank: slot.rank };
+        return {
+          kind: "groupRank",
+          group: groupLabel(slot.groupId),
+          rank: slot.rank,
+          pendingTie: tieTeams(slot.pendingTie),
+        };
       case "stage-rank":
         return {
           kind: "stageRank",
           stage: stageKinds.get(slot.stageId) ?? "league",
           rank: slot.rank,
+          pendingTie: tieTeams(slot.pendingTie),
         };
       default: {
         const exhaustive: never = slot;
@@ -135,6 +174,7 @@ export function competitionFixtureView(
   };
 
   return {
+    fixturePlanId: fixture.id,
     timeZone: fixture.timeZone,
     stages: stages.map((stage) => ({
       id: stage.id,

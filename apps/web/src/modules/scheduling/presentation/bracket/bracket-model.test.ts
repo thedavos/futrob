@@ -203,7 +203,7 @@ describe("layoutBracketStage connectors", () => {
     expect(stage.wires.filter((w) => w.targetId === semifinal2.encounter.id)).toEqual([
       expect.objectContaining({ side: "home" }),
     ]);
-    expect(semifinal2.encounter.away).toEqual({ kind: "winner", from: null });
+    expect(semifinal2.encounter.away).toEqual({ kind: "winner", from: null, pendingTie: null });
     expect(stage.unlinkedWinnerCount).toBe(1);
     expect(stage.wires).toHaveLength(5);
   });

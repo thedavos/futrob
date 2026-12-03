@@ -46,20 +46,35 @@ export type UpsertEncounterScheduleSnapshotRequest = z.infer<
   typeof upsertEncounterScheduleSnapshotRequestSchema
 >;
 
+/** Teams level on every modeled criterion for one advanced slot, sorted by id (DEC-017). */
+export const fixtureTieSchema = z.object({
+  candidateTeamIds: z.array(z.string().min(1)).min(2),
+});
+
+/** A tied source left this slot for the organizer to fill with one of the candidates. */
+const pendingTie = fixtureTieSchema.optional();
+
 export const fixtureParticipantSlotSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("team"), teamId: z.string().min(1) }),
+  z.object({
+    kind: z.literal("team"),
+    teamId: z.string().min(1),
+    /** The organizer chose this Team among the tied ones (#357). */
+    tieBreak: fixtureTieSchema.optional(),
+  }),
   z.object({ kind: z.literal("bye") }),
-  z.object({ kind: z.literal("winner"), encounterId: z.string().min(1) }),
+  z.object({ kind: z.literal("winner"), encounterId: z.string().min(1), pendingTie }),
   z.object({
     kind: z.literal("group-rank"),
     stageId: z.string().min(1),
     groupId: z.string().min(1),
     rank: z.number().int().positive(),
+    pendingTie,
   }),
   z.object({
     kind: z.literal("stage-rank"),
     stageId: z.string().min(1),
     rank: z.number().int().positive(),
+    pendingTie,
   }),
 ]);
 
@@ -196,6 +211,19 @@ export const withdrawSwissTeamRequestSchema = z.object({
 });
 
 export type WithdrawSwissTeamRequest = z.infer<typeof withdrawSwissTeamRequestSchema>;
+
+/**
+ * The organizer settles a tied advanced slot (#357): `teamId` picks one of its candidates, or
+ * null clears the choice so the slot waits again.
+ */
+export const resolveFixtureTieRequestSchema = z.object({
+  side: z.enum(["home", "away"]),
+  teamId: z.string().min(1).nullable(),
+  reason: z.string().trim().min(1).max(500),
+  requestId: requestIdSchema.optional(),
+});
+
+export type ResolveFixtureTieRequest = z.infer<typeof resolveFixtureTieRequestSchema>;
 
 export const closeSwissRoundRequestSchema = z.object({
   reason: z.string().trim().min(1).max(500),

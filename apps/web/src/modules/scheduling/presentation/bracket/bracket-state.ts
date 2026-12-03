@@ -1,4 +1,5 @@
 import type { CompetitionFixturePageState } from "../competition-fixture-state.ts";
+import { fixtureTies, type FixtureTie } from "../fixture-ties.ts";
 import { bracketView, type BracketView } from "./bracket-model.ts";
 
 /**
@@ -14,6 +15,10 @@ export type BracketPageState =
   | {
       readonly kind: "ready";
       readonly bracket: BracketView;
+      /** The plan a tie decision addresses. */
+      readonly fixturePlanId: string;
+      /** Places left tied for the organizer, pending first (#357). */
+      readonly ties: readonly FixtureTie[];
       readonly refreshFailed: boolean;
       readonly retry: () => void;
     };
@@ -24,5 +29,12 @@ export function bracketPageState(fixture: CompetitionFixturePageState): BracketP
   if (!bracket) {
     return { kind: "no_bracket", refreshFailed: fixture.refreshFailed, retry: fixture.retry };
   }
-  return { kind: "ready", bracket, refreshFailed: fixture.refreshFailed, retry: fixture.retry };
+  return {
+    kind: "ready",
+    bracket,
+    fixturePlanId: fixture.view.fixturePlanId,
+    ties: fixtureTies(fixture.view),
+    refreshFailed: fixture.refreshFailed,
+    retry: fixture.retry,
+  };
 }

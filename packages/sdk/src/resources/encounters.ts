@@ -9,6 +9,8 @@ import {
   type CloseSwissRoundRequest,
   withdrawSwissTeamRequestSchema,
   type WithdrawSwissTeamRequest,
+  resolveFixtureTieRequestSchema,
+  type ResolveFixtureTieRequest,
   editFixtureEncounterRequestSchema,
   type EditFixtureEncounterRequest,
   encounterScheduleSnapshotSchema,
@@ -184,6 +186,35 @@ export function createEncountersResource(http: HttpClient) {
         method: "POST",
         requestId,
         body: withdrawSwissTeamRequestSchema.parse({ ...input, requestId }),
+        options,
+        parse: (data) => fixturePlanSchema.parse(data),
+      });
+    },
+    /** Chooses, changes or clears (`teamId: null`) the Team of a tied advanced slot (#357). */
+    async resolveFixtureTie(
+      organizationId: string,
+      competitionId: string,
+      fixturePlanId: string,
+      encounterId: string,
+      input: ResolveFixtureTieRequest,
+      options: RequestOptions = {},
+    ): Promise<FixturePlanDto> {
+      const requestId = input.requestId ?? crypto.randomUUID();
+      return http.request({
+        path: apiPath(
+          "organizations",
+          organizationId,
+          "competitions",
+          competitionId,
+          "fixtures",
+          fixturePlanId,
+          "encounters",
+          encounterId,
+          "tie-resolution",
+        ),
+        method: "POST",
+        requestId,
+        body: resolveFixtureTieRequestSchema.parse({ ...input, requestId }),
         options,
         parse: (data) => fixturePlanSchema.parse(data),
       });

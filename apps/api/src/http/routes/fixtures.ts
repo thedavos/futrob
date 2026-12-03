@@ -16,6 +16,7 @@ import {
   generateCompetitionFixtureRoute,
   getCompetitionFixtureRoute,
   getCurrentCompetitionFixtureRoute,
+  resolveFixtureTieRoute,
 } from "@/http/openapi/routes/fixtures.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
@@ -116,6 +117,24 @@ export function registerFixtureRoutes(app: Hono, deps: AppDeps): void {
       fixturePlanId: params.fixturePlanId,
       // A number no round has falls out as scheduling.swiss_round_not_current.
       roundNumber: Number(params.roundNumber),
+      reason: parsed.reason,
+      requestId: parsed.requestId ?? currentRequestCorrelation()?.requestId ?? crypto.randomUUID(),
+    });
+    if (result.isErr()) return failureToHttp(result.error);
+    return jsonResponse(fixturePlanSchema.parse(fixturePlanDto(result.value)));
+  });
+
+  secured.openapi(resolveFixtureTieRoute, async (c) => {
+    const parsed = c.req.valid("json");
+    const params = c.req.valid("param");
+    const result = await deps.modules.fixtureTieCommands.resolve.execute({
+      actorId: c.get("actorId"),
+      organizationId: asOrganizationId(params.organizationId),
+      competitionId: asCompetitionId(params.competitionId),
+      fixturePlanId: params.fixturePlanId,
+      encounterId: asEncounterId(params.encounterId),
+      side: parsed.side,
+      teamId: parsed.teamId === null ? null : asTeamId(parsed.teamId),
       reason: parsed.reason,
       requestId: parsed.requestId ?? currentRequestCorrelation()?.requestId ?? crypto.randomUUID(),
     });

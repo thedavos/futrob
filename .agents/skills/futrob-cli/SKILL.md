@@ -69,6 +69,7 @@ These responses come from domain rules and RBAC, not from CLI defects:
 
 - `snapshot-set` returns 409 `fixture_managed_conflict` on encounters owned by a generated fixture plan. Manual snapshots only apply to manually scheduled encounters.
 - `provider-health` returns 403 for actors without the `superusersManage` permission.
+- `fixture-resolve-tie` returns 409 `scheduling.fixture_tie_not_pending` when the place is not tied, 409 `scheduling.fixture_tie_not_decided` for `--clear` with no decision, and 422 `scheduling.fixture_tie_candidate_invalid` for a Team outside the tie. Only an actor with `encounters.schedule.manage` in the competition may call it.
 - A sync job that reaches `status=dead` after `sync-job-run` means EA egress failed, for example a nonexistent club id. Check the DLQ path.
 
 ## Adding a command

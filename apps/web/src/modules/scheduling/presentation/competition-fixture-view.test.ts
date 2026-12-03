@@ -29,8 +29,9 @@ describe("competitionFixtureView of a Swiss plan", () => {
       teamId: "team-norte",
       name: "Norte Athletic",
       withdrawn: true,
+      tieBreak: null,
     });
-    expect(rounds[0]?.encounters[0]?.home).toMatchObject({ withdrawn: false });
+    expect(rounds[0]?.encounters[0]?.home).toMatchObject({ withdrawn: false, tieBreak: null });
   });
 
   it("derives progress and who can still withdraw from the plan alone", () => {
@@ -115,8 +116,20 @@ describe("competitionFixtureView", () => {
     expect(opening?.map((encounter) => [encounter.group, encounter.home, encounter.away])).toEqual([
       [
         "A",
-        { kind: "team", teamId: "team-cuervos", name: "Cuervos FC", withdrawn: false },
-        { kind: "team", teamId: "team-maderas", name: "Maderas FC", withdrawn: false },
+        {
+          kind: "team",
+          teamId: "team-cuervos",
+          name: "Cuervos FC",
+          withdrawn: false,
+          tieBreak: null,
+        },
+        {
+          kind: "team",
+          teamId: "team-maderas",
+          name: "Maderas FC",
+          withdrawn: false,
+          tieBreak: null,
+        },
       ],
       [
         "B",
@@ -125,18 +138,20 @@ describe("competitionFixtureView", () => {
           teamId: "team-halcones",
           name: "Club Atlético Halcones del Pacífico",
           withdrawn: false,
+          tieBreak: null,
         },
-        { kind: "team", teamId: "team-gone", name: null, withdrawn: false },
+        { kind: "team", teamId: "team-gone", name: null, withdrawn: false, tieBreak: null },
       ],
     ]);
     expect(knockout?.rounds[0]?.encounters[0]?.home).toEqual({
       kind: "groupRank",
       group: "A",
       rank: 1,
+      pendingTie: null,
     });
     expect([final?.home, final?.away]).toEqual([
-      { kind: "winner", from: { round: { kind: "semifinal" }, order: 1 } },
-      { kind: "winner", from: { round: { kind: "semifinal" }, order: 2 } },
+      { kind: "winner", from: { round: { kind: "semifinal" }, order: 1 }, pendingTie: null },
+      { kind: "winner", from: { round: { kind: "semifinal" }, order: 2 }, pendingTie: null },
     ]);
   });
 
@@ -172,7 +187,7 @@ describe("competitionFixtureView", () => {
 
     expect(playoff?.name).toEqual({ kind: "final" });
     expect([playoff?.encounters[0]?.home, playoff?.encounters[0]?.away]).toEqual([
-      { kind: "stageRank", stage: "league", rank: 1 },
+      { kind: "stageRank", stage: "league", rank: 1, pendingTie: null },
       { kind: "bye" },
     ]);
   });

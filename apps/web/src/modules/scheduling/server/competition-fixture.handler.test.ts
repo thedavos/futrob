@@ -6,6 +6,7 @@ import {
   handleCloseSwissRound,
   handleGenerateCompetitionFixture,
   handleGetCurrentCompetitionFixture,
+  handleResolveFixtureTie,
   handleWithdrawSwissTeam,
 } from "./competition-fixture.handler.ts";
 import type { ConnectProductApi } from "./schedule-change-requests.handler.ts";
@@ -159,6 +160,43 @@ describe("Swiss fixture command BFF", () => {
         actor: "actor-organizer",
         method: "POST",
         body: { teamId: "team-sur", reason: "Se retiró", requestId },
+      },
+    ]);
+  });
+
+  it("forwards a tie decision and its clearing with the request id (#357)", async () => {
+    const session = sessionOf("actor-organizer", respondWithPlan);
+    const tieScope = { ...fixtureScope, encounterId: "final" };
+    const chosen = await handleResolveFixtureTie(
+      post({ side: "away", teamId: "team-sur", reason: "Penales", requestId }),
+      tieScope,
+      session.connect,
+    );
+    const cleared = await handleResolveFixtureTie(
+      post({ side: "away", teamId: null, reason: "Error de carga", requestId }),
+      tieScope,
+      session.connect,
+    );
+    const refused = await handleResolveFixtureTie(
+      post({ side: "middle", teamId: "team-sur", reason: "Penales" }),
+      tieScope,
+      session.connect,
+    );
+
+    expect([chosen.status, cleared.status, refused.status]).toEqual([200, 200, 400]);
+    const url = `${API}/organizations/org-1/competitions/competition-1/fixtures/fixture-1/encounters/final/tie-resolution`;
+    expect(session.sent).toEqual([
+      {
+        url,
+        actor: "actor-organizer",
+        method: "POST",
+        body: { side: "away", teamId: "team-sur", reason: "Penales", requestId },
+      },
+      {
+        url,
+        actor: "actor-organizer",
+        method: "POST",
+        body: { side: "away", teamId: null, reason: "Error de carga", requestId },
       },
     ]);
   });

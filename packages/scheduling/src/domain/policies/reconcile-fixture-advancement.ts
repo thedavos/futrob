@@ -27,6 +27,11 @@ export interface FixtureAdvancementInput {
   readonly pointDeductions?: readonly FixturePointDeduction[];
   /** Series mode for an Encounter that becomes Team vs Team through advancement. */
   readonly advancedResolutionMode: SeriesResolutionMode;
+  /**
+   * Organizer decisions to try instead of the ones stored in the plan, by `placeholderKey`:
+   * a Team to choose, or null to drop the stored choice (#357). A Team outside the tie is ignored.
+   */
+  readonly tieDecisions?: ReadonlyMap<string, TeamId | null>;
 }
 
 export interface FixturePointDeduction {
@@ -39,19 +44,40 @@ export interface FixtureAdvancementChange {
   readonly after: FixtureEncounter;
 }
 
+export type FixtureSide = "home" | "away";
+
+/** An advanced slot whose final source is tied without configured tie-break data (DEC-017). */
+export interface FixtureTieSlot {
+  readonly encounterId: EncounterId;
+  readonly side: FixtureSide;
+  readonly placeholder: FixturePlaceholderSlot;
+  /** Teams the organizer may put in this slot: the tied Teams no other slot of the tie holds. */
+  readonly candidateTeamIds: readonly TeamId[];
+  /** The organizer's choice in force, or null while the slot waits for one. */
+  readonly decidedTeamId: TeamId | null;
+}
+
 export interface FixtureAdvancement {
   readonly changes: readonly FixtureAdvancementChange[];
-  /** Placeholders whose source is final but tied without configured tie-break data (DEC-017). */
-  readonly ties: readonly FixturePlaceholderSlot[];
+  /** Every tied slot, pending or decided by the organizer. */
+  readonly ties: readonly FixtureTieSlot[];
 }
 
 type Resolution =
   | { readonly status: "pending" }
-  | { readonly status: "tie" }
+  | {
+      readonly status: "tie";
+      /** Every Team of the tie, sorted: what a stored decision must still match. */
+      readonly tiedTeamIds: readonly TeamId[];
+      readonly candidateTeamIds: readonly TeamId[];
+      readonly decidedTeamId: TeamId | null;
+    }
   | { readonly status: "team"; readonly teamId: TeamId };
 
 const PENDING: Resolution = { status: "pending" };
-const TIE: Resolution = { status: "tie" };
+
+/** Picks the organizer's Team for a slot when it is still one of the given tied Teams. */
+type DecisionLookup = (key: string, tiedTeamIds: readonly TeamId[]) => TeamId | null;
 
 /**
  * Derives every advanced slot of the plan from the approved official scores. The result
@@ -61,13 +87,14 @@ export function reconcileFixtureAdvancement(input: FixtureAdvancementInput): Fix
   const byId = new Map<EncounterId, FixtureEncounter>();
   for (const encounter of planEncounters(input.plan)) byId.set(encounter.id, encounter);
   const desired = new Map<EncounterId, FixtureEncounter>();
-  const ties: FixturePlaceholderSlot[] = [];
+  const ties: FixtureTieSlot[] = [];
+  const decisionFor = tieDecisionLookup(byId.values(), input.tieDecisions);
 
   const desiredEncounter = (encounter: FixtureEncounter): FixtureEncounter => {
     const known = desired.get(encounter.id);
     if (known) return known;
-    const home = desiredSlot(encounter.home);
-    const away = desiredSlot(encounter.away);
+    const home = desiredSlot(encounter, "home");
+    const away = desiredSlot(encounter, "away");
     const concrete = home.kind === "team" && away.kind === "team";
     const next: FixtureEncounter = {
       ...encounter,
@@ -81,22 +108,46 @@ export function reconcileFixtureAdvancement(input: FixtureAdvancementInput): Fix
     return next;
   };
 
-  const desiredSlot = (slot: FixtureParticipantSlot): FixtureParticipantSlot => {
+  const desiredSlot = (encounter: FixtureEncounter, side: FixtureSide): FixtureParticipantSlot => {
+    const slot = encounter[side];
     const placeholder = placeholderOf(slot);
     if (!placeholder) return slot;
     const resolution = resolve(placeholder);
-    if (resolution.status === "team") {
-      return { kind: "team", teamId: resolution.teamId, advancedFrom: placeholder };
+    switch (resolution.status) {
+      case "pending":
+        return placeholder;
+      case "team":
+        return { kind: "team", teamId: resolution.teamId, advancedFrom: placeholder };
+      case "tie": {
+        const { candidateTeamIds, decidedTeamId, tiedTeamIds } = resolution;
+        ties.push({
+          encounterId: encounter.id,
+          side,
+          placeholder,
+          candidateTeamIds,
+          decidedTeamId,
+        });
+        return decidedTeamId
+          ? {
+              kind: "team",
+              teamId: decidedTeamId,
+              advancedFrom: placeholder,
+              tieBreak: { candidateTeamIds: tiedTeamIds },
+            }
+          : { ...placeholder, pendingTie: { candidateTeamIds } };
+      }
     }
-    if (resolution.status === "tie") ties.push(placeholder);
-    return placeholder;
   };
 
   const resolve = (placeholder: FixturePlaceholderSlot): Resolution => {
     switch (placeholder.kind) {
       case "winner": {
         const source = byId.get(placeholder.encounterId);
-        return source ? encounterWinner(desiredEncounter(source), input.scores) : PENDING;
+        if (!source) return PENDING;
+        const winner = encounterWinner(desiredEncounter(source), input.scores);
+        if (winner.status !== "tie") return winner;
+        const decidedTeamId = decisionFor(placeholderKey(placeholder), winner.tiedTeamIds);
+        return { ...winner, decidedTeamId };
       }
       case "group-rank":
         return rankedTeam(
@@ -107,16 +158,18 @@ export function reconcileFixtureAdvancement(input: FixtureAdvancementInput): Fix
                 encounter.groupId === placeholder.groupId,
             )
             .map(desiredEncounter),
-          placeholder.rank,
+          placeholder,
           input,
+          decisionFor,
         );
       case "stage-rank":
         return rankedTeam(
           [...byId.values()]
             .filter((encounter) => encounter.stageId === placeholder.stageId)
             .map(desiredEncounter),
-          placeholder.rank,
+          placeholder,
           input,
+          decisionFor,
         );
     }
   };
@@ -148,17 +201,85 @@ export function withOpeningAdvancement(
   return changes.reduce((current, { after }) => replaceEncounter(current, after), plan);
 }
 
+/** The placeholder behind a slot, without the tie it may be waiting on. */
 export function placeholderOf(slot: FixtureParticipantSlot): FixturePlaceholderSlot | null {
   switch (slot.kind) {
     case "team":
-      return slot.advancedFrom ?? null;
+      return slot.advancedFrom ? barePlaceholder(slot.advancedFrom) : null;
     case "bye":
       return null;
     case "winner":
     case "group-rank":
     case "stage-rank":
-      return slot;
+      return barePlaceholder(slot);
   }
+}
+
+function barePlaceholder(placeholder: FixturePlaceholderSlot): FixturePlaceholderSlot {
+  switch (placeholder.kind) {
+    case "winner":
+      return { kind: "winner", encounterId: placeholder.encounterId };
+    case "group-rank":
+      return {
+        kind: "group-rank",
+        stageId: placeholder.stageId,
+        groupId: placeholder.groupId,
+        rank: placeholder.rank,
+      };
+    case "stage-rank":
+      return { kind: "stage-rank", stageId: placeholder.stageId, rank: placeholder.rank };
+  }
+}
+
+/** Identifies an advanced slot across reconciliations: one placeholder appears once per plan. */
+export function placeholderKey(placeholder: FixturePlaceholderSlot): string {
+  switch (placeholder.kind) {
+    case "winner":
+      return `winner:${placeholder.encounterId}`;
+    case "group-rank":
+      return `group-rank:${placeholder.stageId}:${placeholder.groupId}:${placeholder.rank}`;
+    case "stage-rank":
+      return `stage-rank:${placeholder.stageId}:${placeholder.rank}`;
+  }
+}
+
+/**
+ * Reads the organizer decisions stored in the plan, overridden by `overrides`. A decision holds
+ * only while the source is tied between exactly the Teams it was taken among.
+ */
+function tieDecisionLookup(
+  encounters: Iterable<FixtureEncounter>,
+  overrides: ReadonlyMap<string, TeamId | null> | undefined,
+): DecisionLookup {
+  const stored = new Map<string, { teamId: TeamId; tiedTeamIds: readonly TeamId[] }>();
+  for (const encounter of encounters) {
+    for (const slot of [encounter.home, encounter.away]) {
+      if (slot.kind !== "team" || !slot.advancedFrom || !slot.tieBreak) continue;
+      stored.set(placeholderKey(slot.advancedFrom), {
+        teamId: slot.teamId,
+        tiedTeamIds: slot.tieBreak.candidateTeamIds,
+      });
+    }
+  }
+  return (key, tiedTeamIds) => {
+    if (overrides?.has(key)) {
+      const teamId = overrides.get(key) ?? null;
+      return teamId && tiedTeamIds.includes(teamId) ? teamId : null;
+    }
+    const decision = stored.get(key);
+    if (!decision || !sameTeams(decision.tiedTeamIds, tiedTeamIds)) return null;
+    return tiedTeamIds.includes(decision.teamId) ? decision.teamId : null;
+  };
+}
+
+function sameTeams(left: readonly TeamId[], right: readonly TeamId[]): boolean {
+  return (
+    left.length === right.length && sortedTeams(left).every((id, i) => id === sortedTeams(right)[i])
+  );
+}
+
+function sortedTeams(teamIds: Iterable<TeamId>): TeamId[] {
+  return [...teamIds].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 }
 
 export function hasAdvancementSlots(plan: FixturePlan): boolean {
@@ -166,21 +287,6 @@ export function hasAdvancementSlots(plan: FixturePlan): boolean {
     if (placeholderOf(encounter.home) || placeholderOf(encounter.away)) return true;
   }
   return false;
-}
-
-/** True when the placeholder's outcome depends on the given Encounter's result. */
-export function placeholderDependsOn(
-  placeholder: FixturePlaceholderSlot,
-  encounter: FixtureEncounter,
-): boolean {
-  switch (placeholder.kind) {
-    case "winner":
-      return placeholder.encounterId === encounter.id;
-    case "group-rank":
-      return placeholder.stageId === encounter.stageId && placeholder.groupId === encounter.groupId;
-    case "stage-rank":
-      return placeholder.stageId === encounter.stageId;
-  }
 }
 
 function encounterWinner(
@@ -194,7 +300,10 @@ function encounterWinner(
   const score = scores.get(encounter.id);
   if (!score) return PENDING;
   const side = seriesWinnerSide(encounter.series.resolutionMode, score.slots);
-  if (side === null) return TIE;
+  if (side === null) {
+    const tiedTeamIds = sortedTeams([home.teamId, away.teamId]);
+    return { status: "tie", tiedTeamIds, candidateTeamIds: tiedTeamIds, decidedTeamId: null };
+  }
   return { status: "team", teamId: side === "home" ? home.teamId : away.teamId };
 }
 
@@ -233,14 +342,18 @@ interface StandingRow {
 
 /**
  * Ranks a group or stage once every Team vs Team Encounter in it has an approved result.
- * Order: points after active deductions, goal difference, goals for. A tie that touches the requested rank goes to
- * organizer review instead of an implicit order (DEC-014 continues with criteria not modeled).
+ * Order: points after active deductions, goal difference, goals for. A tie that touches the
+ * requested rank goes to organizer review instead of an implicit order (DEC-014 continues with
+ * criteria not modeled). The ranks a tie spans share its Teams: a Team the organizer put in one
+ * of them leaves the others, and the last Team left takes the last rank without a decision.
  */
 function rankedTeam(
   encounters: readonly FixtureEncounter[],
-  rank: number,
+  placeholder: Extract<FixturePlaceholderSlot, { readonly rank: number }>,
   input: FixtureAdvancementInput,
+  decisionFor: DecisionLookup,
 ): Resolution {
+  const { rank } = placeholder;
   const rows = new Map<TeamId, StandingRow>();
   const row = (teamId: TeamId): StandingRow => {
     const existing = rows.get(teamId);
@@ -296,13 +409,37 @@ function rankedTeam(
   );
   const ranked = table[rank - 1];
   if (!ranked) return PENDING;
-  const sameStanding = (other: StandingRow | undefined) =>
-    other !== undefined &&
+  const sameStanding = (other: StandingRow) =>
     other.points === ranked.points &&
     other.goalsFor === ranked.goalsFor &&
     other.goalsAgainst - other.goalsFor === ranked.goalsAgainst - ranked.goalsFor;
-  if (sameStanding(table[rank - 2]) || sameStanding(table[rank])) return TIE;
-  return { status: "team", teamId: ranked.teamId };
+  // Sorting on the compared criteria keeps a tie contiguous: it spans ranks first..last.
+  const first = table.findIndex(sameStanding) + 1;
+  const tied = table.filter(sameStanding);
+  if (tied.length === 1) return { status: "team", teamId: ranked.teamId };
+  const tiedTeamIds = sortedTeams(tied.map((row) => row.teamId));
+
+  const decided = new Map<number, TeamId>();
+  for (let tiedRank = first; tiedRank < first + tied.length; tiedRank += 1) {
+    const teamId = decisionFor(placeholderKey({ ...placeholder, rank: tiedRank }), tiedTeamIds);
+    if (teamId) decided.set(tiedRank, teamId);
+  }
+  // Two ranks never hold the same Team: such conflicting choices both lapse.
+  const counts = new Map<TeamId, number>();
+  for (const teamId of decided.values()) counts.set(teamId, (counts.get(teamId) ?? 0) + 1);
+  for (const [tiedRank, teamId] of decided) {
+    if ((counts.get(teamId) ?? 0) > 1) decided.delete(tiedRank);
+  }
+
+  const taken = new Set(
+    [...decided].filter(([tiedRank]) => tiedRank !== rank).map(([, teamId]) => teamId),
+  );
+  const candidateTeamIds = tiedTeamIds.filter((teamId) => !taken.has(teamId));
+  const decidedTeamId = decided.get(rank) ?? null;
+  if (!decidedTeamId && candidateTeamIds.length === 1) {
+    return { status: "team", teamId: candidateTeamIds[0]! };
+  }
+  return { status: "tie", tiedTeamIds, candidateTeamIds, decidedTeamId };
 }
 
 function newSeries(
@@ -320,19 +457,21 @@ function newSeries(
   };
 }
 
+/** Everything a write must persist about a slot, ties included. */
 function slotKey(slot: FixtureParticipantSlot): string {
   switch (slot.kind) {
     case "team": {
-      const origin = slot.advancedFrom ? slotKey(slot.advancedFrom) : "";
-      return `team:${slot.teamId}:${origin}`;
+      const origin = slot.advancedFrom ? placeholderKey(slot.advancedFrom) : "";
+      const tieBreak = slot.tieBreak ? sortedTeams(slot.tieBreak.candidateTeamIds).join(",") : "";
+      return `team:${slot.teamId}:${origin}:${tieBreak}`;
     }
     case "bye":
       return "bye";
     case "winner":
-      return `winner:${slot.encounterId}`;
     case "group-rank":
-      return `group-rank:${slot.stageId}:${slot.groupId}:${slot.rank}`;
-    case "stage-rank":
-      return `stage-rank:${slot.stageId}:${slot.rank}`;
+    case "stage-rank": {
+      const tie = slot.pendingTie ? sortedTeams(slot.pendingTie.candidateTeamIds).join(",") : "";
+      return `${placeholderKey(slot)}:${tie}`;
+    }
   }
 }

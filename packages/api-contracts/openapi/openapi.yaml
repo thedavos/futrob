@@ -4591,6 +4591,76 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/EditFixtureEncounterRequest"
+  /organizations/{organizationId}/competitions/{competitionId}/fixtures/{fixturePlanId}/encounters/{encounterId}/tie-resolution:
+    post:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: competitionId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: fixturePlanId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: encounterId
+          in: path
+      responses:
+        "200":
+          description: Updated competition fixture
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixturePlan"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a83
+          $ref: "#/components/responses/ApiError"
+        "401": *a83
+        "403": *a83
+        "404": *a83
+        "409": *a83
+        "422": *a83
+      operationId: resolveFixtureTie
+      tags:
+        - fixtures
+      summary: Choose, change or clear the Team of a tied advanced slot
+      description: "Requires encounters.schedule.manage on the competition. A slot
+        whose final source is tied (a drawn elimination series, or Teams level
+        on points, goal difference and goals in a group or stage table) carries
+        `pendingTie.candidateTeamIds`. `teamId` puts one of them in the slot,
+        marked with `tieBreak`; null clears that choice and the slot waits
+        again. The choice holds while the source stays tied between the same
+        Teams: voiding a source result or a deduction that breaks the tie
+        restores the placeholder. Once both sides are Teams the Encounter gets
+        its series and schedule, as after an approval. The decision is audited
+        with its reason. Repeating `requestId` returns the fixture without
+        applying anything. Failures carry a stable `code`: 400
+        `api.validation_error`, `scheduling.invalid_fixture_configuration`; 403
+        `authorization.forbidden`; 404 `scheduling.fixture_plan_not_found`,
+        `scheduling.fixture_encounter_not_found`; 409
+        `scheduling.fixture_tie_not_pending`,
+        `scheduling.fixture_tie_not_decided`,
+        `scheduling.advancement_not_reversible` (the Encounter already has a
+        selection or official result), `scheduling.fixture_update_conflict`; 422
+        `scheduling.fixture_tie_candidate_invalid`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveFixtureTieRequest"
   /organizations/{organizationId}/competitions/{competitionId}/fixtures/{fixturePlanId}/swiss/rounds/{roundNumber}/close:
     post:
       parameters:
@@ -4625,12 +4695,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a83
+        "400": &a84
           $ref: "#/components/responses/ApiError"
-        "401": *a83
-        "403": *a83
-        "404": *a83
-        "409": *a83
+        "401": *a84
+        "403": *a84
+        "404": *a84
+        "409": *a84
       operationId: closeSwissRound
       tags:
         - fixtures
@@ -4680,12 +4750,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a84
+        "400": &a85
           $ref: "#/components/responses/ApiError"
-        "401": *a84
-        "403": *a84
-        "404": *a84
-        "409": *a84
+        "401": *a85
+        "403": *a85
+        "404": *a85
+        "409": *a85
       operationId: withdrawSwissTeam
       tags:
         - fixtures
@@ -4733,11 +4803,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a85
+        "400": &a86
           $ref: "#/components/responses/ApiError"
-        "401": *a85
-        "403": *a85
-        "404": *a85
+        "401": *a86
+        "403": *a86
+        "404": *a86
       operationId: createCompetitionInvitation
       tags:
         - competitions
@@ -4801,9 +4871,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a86
+        "403": &a87
           $ref: "#/components/responses/ApiError"
-        "404": *a86
+        "404": *a87
       operationId: changeCompetitionRole
       tags:
         - authorization
@@ -4838,7 +4908,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a87
+        "400": &a88
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -4850,8 +4920,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a87
-        "409": *a87
+        "403": *a88
+        "409": *a88
       operationId: addCompetitionParticipant
       tags:
         - competitions
@@ -4952,10 +5022,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a88
+        "403": &a89
           $ref: "#/components/responses/ApiError"
-        "404": *a88
-        "409": *a88
+        "404": *a89
+        "409": *a89
       operationId: removeCompetitionParticipant
       tags:
         - competitions
@@ -4984,10 +5054,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a89
+        "403": &a90
           $ref: "#/components/responses/ApiError"
-        "404": *a89
-        "409": *a89
+        "404": *a90
+        "409": *a90
       operationId: pauseCompetition
       tags:
         - competitions
@@ -5017,10 +5087,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a90
+        "403": &a91
           $ref: "#/components/responses/ApiError"
-        "404": *a90
-        "409": *a90
+        "404": *a91
+        "409": *a91
       operationId: publishCompetition
       tags:
         - competitions
@@ -5061,9 +5131,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a91
+        "401": &a92
           $ref: "#/components/responses/ApiError"
-        "403": *a91
+        "403": *a92
       operationId: getCompetitionRankings
       tags:
         - statistics
@@ -5092,10 +5162,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a92
+        "403": &a93
           $ref: "#/components/responses/ApiError"
-        "404": *a92
-        "409": *a92
+        "404": *a93
+        "409": *a93
       operationId: closeCompetitionRegistration
       tags:
         - competitions
@@ -5124,10 +5194,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a93
+        "403": &a94
           $ref: "#/components/responses/ApiError"
-        "404": *a93
-        "409": *a93
+        "404": *a94
+        "409": *a94
       operationId: openCompetitionRegistration
       tags:
         - competitions
@@ -5157,10 +5227,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a94
+        "403": &a95
           $ref: "#/components/responses/ApiError"
-        "404": *a94
-        "409": *a94
+        "404": *a95
+        "409": *a95
       operationId: resumeCompetition
       tags:
         - competitions
@@ -5189,12 +5259,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a95
+        "400": &a96
           $ref: "#/components/responses/ApiError"
-        "401": *a95
-        "403": *a95
-        "404": *a95
-        "409": *a95
+        "401": *a96
+        "403": *a96
+        "404": *a96
+        "409": *a96
       operationId: imposeSanction
       tags:
         - competitions
@@ -5241,10 +5311,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a96
+        "401": &a97
           $ref: "#/components/responses/ApiError"
-        "403": *a96
-        "404": *a96
+        "403": *a97
+        "404": *a97
       operationId: listCompetitionSanctions
       tags:
         - competitions
@@ -5281,12 +5351,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a97
+        "400": &a98
           $ref: "#/components/responses/ApiError"
-        "401": *a97
-        "403": *a97
-        "404": *a97
-        "409": *a97
+        "401": *a98
+        "403": *a98
+        "404": *a98
+        "409": *a98
       operationId: revokeSanction
       tags:
         - competitions
@@ -5332,9 +5402,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a98
+        "401": &a99
           $ref: "#/components/responses/ApiError"
-        "403": *a98
+        "403": *a99
       operationId: getCompetitionStandings
       tags:
         - statistics
@@ -5504,9 +5574,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a99
+        "400": &a100
           $ref: "#/components/responses/ApiError"
-        "403": *a99
+        "403": *a100
       operationId: listCompetitionTeamManagement
       tags:
         - teams
@@ -5540,9 +5610,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a100
+        "403": &a101
           $ref: "#/components/responses/ApiError"
-        "404": *a100
+        "404": *a101
       operationId: getCompetitionTeamManagement
       tags:
         - teams
@@ -5572,7 +5642,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a101
+        "401": &a102
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -5584,7 +5654,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a101
+        "403": *a102
       operationId: getTeamPerformanceRanking
       tags:
         - statistics
@@ -5614,9 +5684,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a102
+        "401": &a103
           $ref: "#/components/responses/ApiError"
-        "403": *a102
+        "403": *a103
       operationId: getCompetitionTeamStatistics
       tags:
         - statistics
@@ -5650,11 +5720,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a103
+        "400": &a104
           $ref: "#/components/responses/ApiError"
-        "401": *a103
-        "403": *a103
-        "404": *a103
+        "401": *a104
+        "403": *a104
+        "404": *a104
       operationId: connectCompetitionTeamExternalClub
       tags:
         - teams
@@ -5693,9 +5763,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a104
+        "401": &a105
           $ref: "#/components/responses/ApiError"
-        "403": *a104
+        "403": *a105
       operationId: getCompetitionTeamExternalClub
       tags:
         - teams
@@ -5729,12 +5799,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a105
+        "400": &a106
           $ref: "#/components/responses/ApiError"
-        "401": *a105
-        "403": *a105
-        "404": *a105
-        "409": *a105
+        "401": *a106
+        "403": *a106
+        "404": *a106
+        "409": *a106
       operationId: addToTeamRoster
       tags:
         - teams
@@ -5773,9 +5843,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a106
+        "401": &a107
           $ref: "#/components/responses/ApiError"
-        "403": *a106
+        "403": *a107
       operationId: listTeamRoster
       tags:
         - teams
@@ -5809,11 +5879,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a107
+        "400": &a108
           $ref: "#/components/responses/ApiError"
-        "401": *a107
-        "403": *a107
-        "409": *a107
+        "401": *a108
+        "403": *a108
+        "409": *a108
       operationId: createRosterInvitation
       tags:
         - teams
@@ -5858,12 +5928,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a108
+        "400": &a109
           $ref: "#/components/responses/ApiError"
-        "401": *a108
-        "403": *a108
-        "404": *a108
-        "409": *a108
+        "401": *a109
+        "403": *a109
+        "404": *a109
+        "409": *a109
       operationId: changeRosterRole
       tags:
         - teams
@@ -5903,10 +5973,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a109
+        "401": &a110
           $ref: "#/components/responses/ApiError"
-        "403": *a109
-        "409": *a109
+        "403": *a110
+        "409": *a110
       operationId: closeTeamRoster
       tags:
         - teams
@@ -5940,10 +6010,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a110
+        "401": &a111
           $ref: "#/components/responses/ApiError"
-        "403": *a110
-        "409": *a110
+        "403": *a111
+        "409": *a111
       operationId: openTeamRoster
       tags:
         - teams
@@ -5977,9 +6047,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a111
+        "401": &a112
           $ref: "#/components/responses/ApiError"
-        "403": *a111
+        "403": *a112
       operationId: listTeamSanctions
       tags:
         - competitions
@@ -6011,9 +6081,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a112
+        "401": &a113
           $ref: "#/components/responses/ApiError"
-        "404": *a112
+        "404": *a113
       operationId: getEncounterView
       tags:
         - encounters
@@ -6049,11 +6119,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a113
+        "400": &a114
           $ref: "#/components/responses/ApiError"
-        "401": *a113
-        "403": *a113
-        "404": *a113
+        "401": *a114
+        "403": *a114
+        "404": *a114
       operationId: getTeamOfficialSelection
       tags:
         - results
@@ -6084,10 +6154,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a114
+        "401": &a115
           $ref: "#/components/responses/ApiError"
-        "403": *a114
-        "404": *a114
+        "403": *a115
+        "404": *a115
       operationId: getOperatorOfficialSelection
       tags:
         - results
@@ -6120,12 +6190,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a115
+        "400": &a116
           $ref: "#/components/responses/ApiError"
-        "401": *a115
-        "403": *a115
-        "404": *a115
-        "409": *a115
+        "401": *a116
+        "403": *a116
+        "404": *a116
+        "409": *a116
       operationId: openMatchDispute
       tags:
         - results
@@ -6178,12 +6248,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a116
+        "400": &a117
           $ref: "#/components/responses/ApiError"
-        "401": *a116
-        "403": *a116
-        "404": *a116
-        "409": *a116
+        "401": *a117
+        "403": *a117
+        "404": *a117
+        "409": *a117
       operationId: resolveMatchDispute
       tags:
         - results
@@ -6245,12 +6315,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a117
+        "400": &a118
           $ref: "#/components/responses/ApiError"
-        "401": *a117
-        "403": *a117
-        "404": *a117
-        "409": *a117
+        "401": *a118
+        "403": *a118
+        "404": *a118
+        "409": *a118
       operationId: reviewMatchDispute
       tags:
         - results
@@ -6311,12 +6381,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a118
+        "400": &a119
           $ref: "#/components/responses/ApiError"
-        "401": *a118
-        "403": *a118
-        "404": *a118
-        "409": *a118
+        "401": *a119
+        "403": *a119
+        "404": *a119
+        "409": *a119
       operationId: proposeOfficialSelection
       tags:
         - results
@@ -6374,12 +6444,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a119
+        "400": &a120
           $ref: "#/components/responses/ApiError"
-        "401": *a119
-        "403": *a119
-        "404": *a119
-        "409": *a119
+        "401": *a120
+        "403": *a120
+        "404": *a120
+        "409": *a120
       operationId: proposeAlternativeOfficialSelection
       tags:
         - results
@@ -6437,12 +6507,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a120
+        "400": &a121
           $ref: "#/components/responses/ApiError"
-        "401": *a120
-        "403": *a120
-        "404": *a120
-        "409": *a120
+        "401": *a121
+        "403": *a121
+        "404": *a121
+        "409": *a121
       operationId: confirmOfficialSelection
       tags:
         - results
@@ -6500,12 +6570,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a121
+        "400": &a122
           $ref: "#/components/responses/ApiError"
-        "401": *a121
-        "403": *a121
-        "404": *a121
-        "409": *a121
+        "401": *a122
+        "403": *a122
+        "404": *a122
+        "409": *a122
       operationId: rejectOfficialSelection
       tags:
         - results
@@ -6553,9 +6623,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a122
+        "400": &a123
           $ref: "#/components/responses/ApiError"
-        "401": *a122
+        "401": *a123
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -6566,9 +6636,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a122
-        "404": *a122
-        "409": *a122
+        "403": *a123
+        "404": *a123
+        "409": *a123
       operationId: createOrganizationInvitation
       tags:
         - organizations
@@ -6598,11 +6668,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a123
+        "400": &a124
           $ref: "#/components/responses/ApiError"
-        "401": *a123
-        "403": *a123
-        "404": *a123
+        "401": *a124
+        "403": *a124
+        "404": *a124
       operationId: setOrganizationLogo
       tags:
         - organizations
@@ -6793,12 +6863,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a124
+        "400": &a125
           $ref: "#/components/responses/ApiError"
-        "401": *a124
-        "403": *a124
-        "404": *a124
-        "409": *a124
+        "401": *a125
+        "403": *a125
+        "404": *a125
+        "409": *a125
       operationId: listOrganizationMembers
       tags:
         - organizations
@@ -6830,7 +6900,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a125
+        "400": &a126
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -6842,9 +6912,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a125
-        "404": *a125
-        "409": *a125
+        "403": *a126
+        "404": *a126
+        "409": *a126
       operationId: changeOrganizationRole
       tags:
         - authorization
@@ -6874,11 +6944,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a126
+        "400": &a127
           $ref: "#/components/responses/ApiError"
-        "401": *a126
-        "403": *a126
-        "409": *a126
+        "401": *a127
+        "403": *a127
+        "409": *a127
       operationId: createOrganizationTeam
       tags:
         - teams
@@ -6932,9 +7002,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a127
+        "401": &a128
           $ref: "#/components/responses/ApiError"
-        "403": *a127
+        "403": *a128
       operationId: listOrganizationTeams
       tags:
         - teams
@@ -6963,11 +7033,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a128
+        "400": &a129
           $ref: "#/components/responses/ApiError"
-        "401": *a128
-        "403": *a128
-        "404": *a128
+        "401": *a129
+        "403": *a129
+        "404": *a129
       operationId: connectOrganizationTeamExternalClub
       tags:
         - teams
@@ -7001,9 +7071,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a129
+        "401": &a130
           $ref: "#/components/responses/ApiError"
-        "403": *a129
+        "403": *a130
       operationId: getOrganizationTeamExternalClub
       tags:
         - teams
@@ -7051,9 +7121,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a130
+        "400": &a131
           $ref: "#/components/responses/ApiError"
-        "401": *a130
+        "401": *a131
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -7064,8 +7134,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "404": *a130
-        "409": *a130
+        "404": *a131
+        "409": *a131
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptOrganizationInvitation
@@ -7175,9 +7245,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a131
+        "400": &a132
           $ref: "#/components/responses/ApiError"
-        "401": *a131
+        "401": *a132
       operationId: checkOrganizationNameAvailability
       tags:
         - organizations
@@ -7243,9 +7313,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a132
+        "400": &a133
           $ref: "#/components/responses/ApiError"
-        "401": *a132
+        "401": *a133
       operationId: checkOrganizationSlugAvailability
       tags:
         - organizations
@@ -7300,11 +7370,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a133
+        "400": &a134
           $ref: "#/components/responses/ApiError"
-        "401": *a133
-        "403": *a133
-        "404": *a133
+        "401": *a134
+        "403": *a134
+        "404": *a134
       operationId: setMyActiveTeam
       tags:
         - teams
@@ -7375,9 +7445,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a134
+        "400": &a135
           $ref: "#/components/responses/ApiError"
-        "401": *a134
+        "401": *a135
       operationId: listMyActivities
       tags:
         - notifications
@@ -7417,10 +7487,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a135
+        "400": &a136
           $ref: "#/components/responses/ApiError"
-        "401": *a135
-        "404": *a135
+        "401": *a136
+        "404": *a136
       operationId: associateMyPlayerExternalClub
       tags:
         - players
@@ -7445,9 +7515,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a136
+        "400": &a137
           $ref: "#/components/responses/ApiError"
-        "401": *a136
+        "401": *a137
       operationId: addMyPlayerGameAccount
       tags:
         - players
@@ -7480,11 +7550,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a137
+        "400": &a138
           $ref: "#/components/responses/ApiError"
-        "401": *a137
-        "404": *a137
-        "409": *a137
+        "401": *a138
+        "404": *a138
+        "409": *a138
       operationId: updateMyPlayerGameAccount
       tags:
         - players
@@ -7527,10 +7597,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a138
+        "400": &a139
           $ref: "#/components/responses/ApiError"
-        "401": *a138
-        "503": *a138
+        "401": *a139
+        "503": *a139
       operationId: getMyGameProfile
       tags:
         - players
@@ -7596,10 +7666,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a139
+        "400": &a140
           $ref: "#/components/responses/ApiError"
-        "401": *a139
-        "403": *a139
+        "401": *a140
+        "403": *a140
       operationId: getMyMatches
       tags:
         - players
@@ -7649,11 +7719,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a140
+        "400": &a141
           $ref: "#/components/responses/ApiError"
-        "401": *a140
-        "403": *a140
-        "502": *a140
+        "401": *a141
+        "403": *a141
+        "502": *a141
       operationId: getMyRecentMatches
       tags:
         - players
@@ -7695,12 +7765,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a141
+        "400": &a142
           $ref: "#/components/responses/ApiError"
-        "401": *a141
-        "403": *a141
-        "502": *a141
-        "503": *a141
+        "401": *a142
+        "403": *a142
+        "502": *a142
+        "503": *a142
       operationId: getMyRecentMatch
       tags:
         - players
@@ -7878,9 +7948,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a142
+        "401": &a143
           $ref: "#/components/responses/ApiError"
-        "403": *a142
+        "403": *a143
       operationId: getMyStatistics
       tags:
         - players
@@ -8426,12 +8496,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a143
+        "400": &a144
           $ref: "#/components/responses/ApiError"
-        "401": *a143
-        "403": *a143
-        "404": *a143
-        "409": *a143
+        "401": *a144
+        "403": *a144
+        "404": *a144
+        "409": *a144
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: respondToRosterInvitation
@@ -8465,11 +8535,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a144
+        "400": &a145
           $ref: "#/components/responses/ApiError"
-        "401": *a144
-        "404": *a144
-        "409": *a144
+        "401": *a145
+        "404": *a145
+        "409": *a145
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptRosterInvitation
@@ -13101,6 +13171,17 @@ components:
                 teamId:
                   type: string
                   minLength: 1
+                tieBreak:
+                  type: object
+                  properties:
+                    candidateTeamIds:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                      minItems: 2
+                  required:
+                    - candidateTeamIds
               required:
                 - kind
                 - teamId
@@ -13121,6 +13202,17 @@ components:
                 encounterId:
                   type: string
                   minLength: 1
+                pendingTie:
+                  type: object
+                  properties:
+                    candidateTeamIds:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                      minItems: 2
+                  required:
+                    - candidateTeamIds
               required:
                 - kind
                 - encounterId
@@ -13139,6 +13231,17 @@ components:
                 rank:
                   type: integer
                   exclusiveMinimum: 0
+                pendingTie:
+                  type: object
+                  properties:
+                    candidateTeamIds:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                      minItems: 2
+                  required:
+                    - candidateTeamIds
               required:
                 - kind
                 - stageId
@@ -13156,6 +13259,17 @@ components:
                 rank:
                   type: integer
                   exclusiveMinimum: 0
+                pendingTie:
+                  type: object
+                  properties:
+                    candidateTeamIds:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                      minItems: 2
+                  required:
+                    - candidateTeamIds
               required:
                 - kind
                 - stageId
@@ -13171,6 +13285,17 @@ components:
                 teamId:
                   type: string
                   minLength: 1
+                tieBreak:
+                  type: object
+                  properties:
+                    candidateTeamIds:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                      minItems: 2
+                  required:
+                    - candidateTeamIds
               required:
                 - kind
                 - teamId
@@ -13191,6 +13316,17 @@ components:
                 encounterId:
                   type: string
                   minLength: 1
+                pendingTie:
+                  type: object
+                  properties:
+                    candidateTeamIds:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                      minItems: 2
+                  required:
+                    - candidateTeamIds
               required:
                 - kind
                 - encounterId
@@ -13209,6 +13345,17 @@ components:
                 rank:
                   type: integer
                   exclusiveMinimum: 0
+                pendingTie:
+                  type: object
+                  properties:
+                    candidateTeamIds:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                      minItems: 2
+                  required:
+                    - candidateTeamIds
               required:
                 - kind
                 - stageId
@@ -13226,6 +13373,17 @@ components:
                 rank:
                   type: integer
                   exclusiveMinimum: 0
+                pendingTie:
+                  type: object
+                  properties:
+                    candidateTeamIds:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                      minItems: 2
+                  required:
+                    - candidateTeamIds
               required:
                 - kind
                 - stageId
@@ -13304,6 +13462,17 @@ components:
             teamId:
               type: string
               minLength: 1
+            tieBreak:
+              type: object
+              properties:
+                candidateTeamIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 1
+                  minItems: 2
+              required:
+                - candidateTeamIds
           required:
             - kind
             - teamId
@@ -13324,6 +13493,17 @@ components:
             encounterId:
               type: string
               minLength: 1
+            pendingTie:
+              type: object
+              properties:
+                candidateTeamIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 1
+                  minItems: 2
+              required:
+                - candidateTeamIds
           required:
             - kind
             - encounterId
@@ -13342,6 +13522,17 @@ components:
             rank:
               type: integer
               exclusiveMinimum: 0
+            pendingTie:
+              type: object
+              properties:
+                candidateTeamIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 1
+                  minItems: 2
+              required:
+                - candidateTeamIds
           required:
             - kind
             - stageId
@@ -13359,6 +13550,17 @@ components:
             rank:
               type: integer
               exclusiveMinimum: 0
+            pendingTie:
+              type: object
+              properties:
+                candidateTeamIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 1
+                  minItems: 2
+              required:
+                - candidateTeamIds
           required:
             - kind
             - stageId
@@ -13483,6 +13685,17 @@ components:
                                   teamId:
                                     type: string
                                     minLength: 1
+                                  tieBreak:
+                                    type: object
+                                    properties:
+                                      candidateTeamIds:
+                                        type: array
+                                        items:
+                                          type: string
+                                          minLength: 1
+                                        minItems: 2
+                                    required:
+                                      - candidateTeamIds
                                 required:
                                   - kind
                                   - teamId
@@ -13503,6 +13716,17 @@ components:
                                   encounterId:
                                     type: string
                                     minLength: 1
+                                  pendingTie:
+                                    type: object
+                                    properties:
+                                      candidateTeamIds:
+                                        type: array
+                                        items:
+                                          type: string
+                                          minLength: 1
+                                        minItems: 2
+                                    required:
+                                      - candidateTeamIds
                                 required:
                                   - kind
                                   - encounterId
@@ -13521,6 +13745,17 @@ components:
                                   rank:
                                     type: integer
                                     exclusiveMinimum: 0
+                                  pendingTie:
+                                    type: object
+                                    properties:
+                                      candidateTeamIds:
+                                        type: array
+                                        items:
+                                          type: string
+                                          minLength: 1
+                                        minItems: 2
+                                    required:
+                                      - candidateTeamIds
                                 required:
                                   - kind
                                   - stageId
@@ -13538,6 +13773,17 @@ components:
                                   rank:
                                     type: integer
                                     exclusiveMinimum: 0
+                                  pendingTie:
+                                    type: object
+                                    properties:
+                                      candidateTeamIds:
+                                        type: array
+                                        items:
+                                          type: string
+                                          minLength: 1
+                                        minItems: 2
+                                    required:
+                                      - candidateTeamIds
                                 required:
                                   - kind
                                   - stageId
@@ -13553,6 +13799,17 @@ components:
                                   teamId:
                                     type: string
                                     minLength: 1
+                                  tieBreak:
+                                    type: object
+                                    properties:
+                                      candidateTeamIds:
+                                        type: array
+                                        items:
+                                          type: string
+                                          minLength: 1
+                                        minItems: 2
+                                    required:
+                                      - candidateTeamIds
                                 required:
                                   - kind
                                   - teamId
@@ -13573,6 +13830,17 @@ components:
                                   encounterId:
                                     type: string
                                     minLength: 1
+                                  pendingTie:
+                                    type: object
+                                    properties:
+                                      candidateTeamIds:
+                                        type: array
+                                        items:
+                                          type: string
+                                          minLength: 1
+                                        minItems: 2
+                                    required:
+                                      - candidateTeamIds
                                 required:
                                   - kind
                                   - encounterId
@@ -13591,6 +13859,17 @@ components:
                                   rank:
                                     type: integer
                                     exclusiveMinimum: 0
+                                  pendingTie:
+                                    type: object
+                                    properties:
+                                      candidateTeamIds:
+                                        type: array
+                                        items:
+                                          type: string
+                                          minLength: 1
+                                        minItems: 2
+                                    required:
+                                      - candidateTeamIds
                                 required:
                                   - kind
                                   - stageId
@@ -13608,6 +13887,17 @@ components:
                                   rank:
                                     type: integer
                                     exclusiveMinimum: 0
+                                  pendingTie:
+                                    type: object
+                                    properties:
+                                      candidateTeamIds:
+                                        type: array
+                                        items:
+                                          type: string
+                                          minLength: 1
+                                        minItems: 2
+                                    required:
+                                      - candidateTeamIds
                                 required:
                                   - kind
                                   - stageId
@@ -13747,6 +14037,17 @@ components:
                       teamId:
                         type: string
                         minLength: 1
+                      tieBreak:
+                        type: object
+                        properties:
+                          candidateTeamIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                            minItems: 2
+                        required:
+                          - candidateTeamIds
                     required:
                       - kind
                       - teamId
@@ -13767,6 +14068,17 @@ components:
                       encounterId:
                         type: string
                         minLength: 1
+                      pendingTie:
+                        type: object
+                        properties:
+                          candidateTeamIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                            minItems: 2
+                        required:
+                          - candidateTeamIds
                     required:
                       - kind
                       - encounterId
@@ -13785,6 +14097,17 @@ components:
                       rank:
                         type: integer
                         exclusiveMinimum: 0
+                      pendingTie:
+                        type: object
+                        properties:
+                          candidateTeamIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                            minItems: 2
+                        required:
+                          - candidateTeamIds
                     required:
                       - kind
                       - stageId
@@ -13802,6 +14125,17 @@ components:
                       rank:
                         type: integer
                         exclusiveMinimum: 0
+                      pendingTie:
+                        type: object
+                        properties:
+                          candidateTeamIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                            minItems: 2
+                        required:
+                          - candidateTeamIds
                     required:
                       - kind
                       - stageId
@@ -13817,6 +14151,17 @@ components:
                       teamId:
                         type: string
                         minLength: 1
+                      tieBreak:
+                        type: object
+                        properties:
+                          candidateTeamIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                            minItems: 2
+                        required:
+                          - candidateTeamIds
                     required:
                       - kind
                       - teamId
@@ -13837,6 +14182,17 @@ components:
                       encounterId:
                         type: string
                         minLength: 1
+                      pendingTie:
+                        type: object
+                        properties:
+                          candidateTeamIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                            minItems: 2
+                        required:
+                          - candidateTeamIds
                     required:
                       - kind
                       - encounterId
@@ -13855,6 +14211,17 @@ components:
                       rank:
                         type: integer
                         exclusiveMinimum: 0
+                      pendingTie:
+                        type: object
+                        properties:
+                          candidateTeamIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                            minItems: 2
+                        required:
+                          - candidateTeamIds
                     required:
                       - kind
                       - stageId
@@ -13872,6 +14239,17 @@ components:
                       rank:
                         type: integer
                         exclusiveMinimum: 0
+                      pendingTie:
+                        type: object
+                        properties:
+                          candidateTeamIds:
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                            minItems: 2
+                        required:
+                          - candidateTeamIds
                     required:
                       - kind
                       - stageId
@@ -14046,6 +14424,17 @@ components:
                             teamId:
                               type: string
                               minLength: 1
+                            tieBreak:
+                              type: object
+                              properties:
+                                candidateTeamIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 1
+                                  minItems: 2
+                              required:
+                                - candidateTeamIds
                           required:
                             - kind
                             - teamId
@@ -14066,6 +14455,17 @@ components:
                             encounterId:
                               type: string
                               minLength: 1
+                            pendingTie:
+                              type: object
+                              properties:
+                                candidateTeamIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 1
+                                  minItems: 2
+                              required:
+                                - candidateTeamIds
                           required:
                             - kind
                             - encounterId
@@ -14084,6 +14484,17 @@ components:
                             rank:
                               type: integer
                               exclusiveMinimum: 0
+                            pendingTie:
+                              type: object
+                              properties:
+                                candidateTeamIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 1
+                                  minItems: 2
+                              required:
+                                - candidateTeamIds
                           required:
                             - kind
                             - stageId
@@ -14101,6 +14512,17 @@ components:
                             rank:
                               type: integer
                               exclusiveMinimum: 0
+                            pendingTie:
+                              type: object
+                              properties:
+                                candidateTeamIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 1
+                                  minItems: 2
+                              required:
+                                - candidateTeamIds
                           required:
                             - kind
                             - stageId
@@ -14116,6 +14538,17 @@ components:
                             teamId:
                               type: string
                               minLength: 1
+                            tieBreak:
+                              type: object
+                              properties:
+                                candidateTeamIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 1
+                                  minItems: 2
+                              required:
+                                - candidateTeamIds
                           required:
                             - kind
                             - teamId
@@ -14136,6 +14569,17 @@ components:
                             encounterId:
                               type: string
                               minLength: 1
+                            pendingTie:
+                              type: object
+                              properties:
+                                candidateTeamIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 1
+                                  minItems: 2
+                              required:
+                                - candidateTeamIds
                           required:
                             - kind
                             - encounterId
@@ -14154,6 +14598,17 @@ components:
                             rank:
                               type: integer
                               exclusiveMinimum: 0
+                            pendingTie:
+                              type: object
+                              properties:
+                                candidateTeamIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 1
+                                  minItems: 2
+                              required:
+                                - candidateTeamIds
                           required:
                             - kind
                             - stageId
@@ -14171,6 +14626,17 @@ components:
                             rank:
                               type: integer
                               exclusiveMinimum: 0
+                            pendingTie:
+                              type: object
+                              properties:
+                                candidateTeamIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                    minLength: 1
+                                  minItems: 2
+                              required:
+                                - candidateTeamIds
                           required:
                             - kind
                             - stageId
@@ -15138,6 +15604,17 @@ components:
                                       teamId:
                                         type: string
                                         minLength: 1
+                                      tieBreak:
+                                        type: object
+                                        properties:
+                                          candidateTeamIds:
+                                            type: array
+                                            items:
+                                              type: string
+                                              minLength: 1
+                                            minItems: 2
+                                        required:
+                                          - candidateTeamIds
                                     required:
                                       - kind
                                       - teamId
@@ -15158,6 +15635,17 @@ components:
                                       encounterId:
                                         type: string
                                         minLength: 1
+                                      pendingTie:
+                                        type: object
+                                        properties:
+                                          candidateTeamIds:
+                                            type: array
+                                            items:
+                                              type: string
+                                              minLength: 1
+                                            minItems: 2
+                                        required:
+                                          - candidateTeamIds
                                     required:
                                       - kind
                                       - encounterId
@@ -15176,6 +15664,17 @@ components:
                                       rank:
                                         type: integer
                                         exclusiveMinimum: 0
+                                      pendingTie:
+                                        type: object
+                                        properties:
+                                          candidateTeamIds:
+                                            type: array
+                                            items:
+                                              type: string
+                                              minLength: 1
+                                            minItems: 2
+                                        required:
+                                          - candidateTeamIds
                                     required:
                                       - kind
                                       - stageId
@@ -15193,6 +15692,17 @@ components:
                                       rank:
                                         type: integer
                                         exclusiveMinimum: 0
+                                      pendingTie:
+                                        type: object
+                                        properties:
+                                          candidateTeamIds:
+                                            type: array
+                                            items:
+                                              type: string
+                                              minLength: 1
+                                            minItems: 2
+                                        required:
+                                          - candidateTeamIds
                                     required:
                                       - kind
                                       - stageId
@@ -15208,6 +15718,17 @@ components:
                                       teamId:
                                         type: string
                                         minLength: 1
+                                      tieBreak:
+                                        type: object
+                                        properties:
+                                          candidateTeamIds:
+                                            type: array
+                                            items:
+                                              type: string
+                                              minLength: 1
+                                            minItems: 2
+                                        required:
+                                          - candidateTeamIds
                                     required:
                                       - kind
                                       - teamId
@@ -15228,6 +15749,17 @@ components:
                                       encounterId:
                                         type: string
                                         minLength: 1
+                                      pendingTie:
+                                        type: object
+                                        properties:
+                                          candidateTeamIds:
+                                            type: array
+                                            items:
+                                              type: string
+                                              minLength: 1
+                                            minItems: 2
+                                        required:
+                                          - candidateTeamIds
                                     required:
                                       - kind
                                       - encounterId
@@ -15246,6 +15778,17 @@ components:
                                       rank:
                                         type: integer
                                         exclusiveMinimum: 0
+                                      pendingTie:
+                                        type: object
+                                        properties:
+                                          candidateTeamIds:
+                                            type: array
+                                            items:
+                                              type: string
+                                              minLength: 1
+                                            minItems: 2
+                                        required:
+                                          - candidateTeamIds
                                     required:
                                       - kind
                                       - stageId
@@ -15263,6 +15806,17 @@ components:
                                       rank:
                                         type: integer
                                         exclusiveMinimum: 0
+                                      pendingTie:
+                                        type: object
+                                        properties:
+                                          candidateTeamIds:
+                                            type: array
+                                            items:
+                                              type: string
+                                              minLength: 1
+                                            minItems: 2
+                                        required:
+                                          - candidateTeamIds
                                     required:
                                       - kind
                                       - stageId
@@ -25838,6 +26392,30 @@ components:
         - organizationId
         - request
       additionalProperties: false
+    ResolveFixtureTieRequest:
+      type: object
+      properties:
+        side:
+          type: string
+          enum:
+            - home
+            - away
+        teamId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        requestId:
+          type: string
+          format: uuid
+      required:
+        - side
+        - teamId
+        - reason
     ResolveMatchDisputeRequest:
       type: object
       properties:
@@ -28256,7 +28834,7 @@ components:
     ApiError:
       description: API error
       headers:
-        X-Request-ID: &a145
+        X-Request-ID: &a146
           $ref: "#/components/headers/RequestId"
       content:
         application/json:
@@ -28265,7 +28843,7 @@ components:
     RateLimited:
       description: Rate limit exceeded
       headers:
-        X-Request-ID: *a145
+        X-Request-ID: *a146
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
       content:

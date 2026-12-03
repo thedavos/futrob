@@ -37,14 +37,18 @@ export function bracketResults(
   );
 }
 
-/** A bye or an open place is a property of the draw; everything else is the Encounter list's. */
-export type BracketNodeStatus = "bye" | "pending" | CompetitionEncounterStatusDto;
+/**
+ * A bye, an open place or a place left tied for the organizer (#357) is a property of the draw;
+ * everything else is the Encounter list's.
+ */
+export type BracketNodeStatus = "bye" | "pending" | "tie" | CompetitionEncounterStatusDto;
 
 export function bracketNodeStatus(
   encounter: FixtureEncounterView,
   result: BracketResult | undefined,
 ): BracketNodeStatus {
   if (isEncounterWithBye(encounter)) return "bye";
+  if (hasPendingTie(encounter)) return "tie";
   if (isEncounterOpen(encounter)) return "pending";
   return result?.status ?? "scheduled";
 }
@@ -138,4 +142,8 @@ export function bracketStatusCounts(
     else if (status !== "bye") upcoming += 1;
   }
   return { official, awaiting_result: awaiting, upcoming };
+}
+
+function hasPendingTie({ home, away }: FixtureEncounterView): boolean {
+  return [home, away].some((side) => "pendingTie" in side && side.pendingTie !== null);
 }

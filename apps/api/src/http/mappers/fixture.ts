@@ -1,5 +1,5 @@
-import type { FixturePlanDto } from "@futrob/api-contracts";
-import type { FixturePlan } from "@futrob/scheduling";
+import type { FixtureParticipantSlotDto, FixturePlanDto } from "@futrob/api-contracts";
+import type { FixtureParticipantSlot, FixturePlan } from "@futrob/scheduling";
 
 export function fixturePlanDto(plan: FixturePlan): FixturePlanDto {
   return {
@@ -31,8 +31,8 @@ export function fixturePlanDto(plan: FixturePlan): FixturePlanDto {
             stageId: encounter.stageId,
             roundId: encounter.roundId,
             order: encounter.order,
-            home: encounter.home,
-            away: encounter.away,
+            home: slotDto(encounter.home),
+            away: slotDto(encounter.away),
             scheduledStartAt: encounter.scheduledStartAt.toISOString(),
             officialMatchCount: encounter.officialMatchCount,
             series: encounter.series
@@ -55,4 +55,28 @@ export function fixturePlanDto(plan: FixturePlan): FixturePlanDto {
       })),
     })),
   };
+}
+
+/** The public shape of a slot: where it advanced from stays internal; ties are shown (#357). */
+function slotDto(slot: FixtureParticipantSlot): FixtureParticipantSlotDto {
+  switch (slot.kind) {
+    case "team":
+      return slot.tieBreak
+        ? {
+            kind: "team",
+            teamId: slot.teamId,
+            tieBreak: { candidateTeamIds: [...slot.tieBreak.candidateTeamIds] },
+          }
+        : { kind: "team", teamId: slot.teamId };
+    case "bye":
+      return { kind: "bye" };
+    case "winner":
+    case "group-rank":
+    case "stage-rank": {
+      const { pendingTie, ...placeholder } = slot;
+      return pendingTie
+        ? { ...placeholder, pendingTie: { candidateTeamIds: [...pendingTie.candidateTeamIds] } }
+        : placeholder;
+    }
+  }
 }

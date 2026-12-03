@@ -3,6 +3,7 @@ import {
   fixturePlanSchema,
   generateCompetitionFixtureRequestSchema,
   getCurrentCompetitionFixtureResponseSchema,
+  resolveFixtureTieRequestSchema,
   withdrawSwissTeamRequestSchema,
 } from "@futrob/api-contracts";
 import { z } from "zod";
@@ -95,6 +96,28 @@ export async function handleCloseSwissRound(
         scope.competitionId,
         scope.fixturePlanId,
         roundNumber.data,
+        body.data,
+      ),
+    );
+  });
+}
+
+/** The organizer's tie decision (#357); `requestId` is forwarded so a retry replays. */
+export async function handleResolveFixtureTie(
+  request: Request,
+  scope: FixtureScope & Readonly<{ encounterId: string }>,
+  connect: ConnectProductApi,
+): Promise<Response> {
+  const body = await parseBody(request, resolveFixtureTieRequestSchema);
+  if (!body.success) return validationError(body.error);
+  return respond(async () => {
+    const { client } = await connect(request);
+    return fixturePlanSchema.parse(
+      await client.encounters.resolveFixtureTie(
+        scope.organizationId,
+        scope.competitionId,
+        scope.fixturePlanId,
+        scope.encounterId,
         body.data,
       ),
     );

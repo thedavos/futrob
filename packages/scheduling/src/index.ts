@@ -30,6 +30,7 @@ export {
   type FixtureFormat,
   type FixtureGenerationSpec,
   type FixtureParticipantSlot,
+  type FixturePendingPlaceholderSlot,
   type FixturePlaceholderSlot,
   type FixturePlan,
   type FixturePlanStatus,
@@ -38,6 +39,7 @@ export {
   type FixtureSeries,
   type FixtureStage,
   type FixtureStageId,
+  type FixtureTie,
   type SeriesResolutionMode,
 } from "./domain/entities/fixture-plan.ts";
 export type { EncounterScheduleSnapshot } from "./domain/entities/encounter-schedule-snapshot.ts";
@@ -78,7 +80,11 @@ export type {
   OfficialEncounterScore,
   OfficialEncounterScoreReaderPort,
 } from "./domain/ports/official-encounter-score-reader.port.ts";
-export type { StandingPoints } from "./domain/policies/reconcile-fixture-advancement.ts";
+export type {
+  FixtureSide,
+  FixtureTieSlot,
+  StandingPoints,
+} from "./domain/policies/reconcile-fixture-advancement.ts";
 export { seriesWinnerSide } from "./domain/policies/reconcile-fixture-advancement.ts";
 export type { EncounterParticipantsChangePort } from "./domain/ports/encounter-participants-change.port.ts";
 export {
@@ -93,6 +99,7 @@ export {
   type ReconcileCompetitionFixtureOutput,
 } from "./application/reconcile-competition-fixture/reconcile-competition-fixture.use-case.ts";
 export type {
+  FixtureAuditAction,
   FixtureAuditEntry,
   FixtureAuditPort,
   FixtureEncounterEditGuardPort,
@@ -112,6 +119,10 @@ export {
   EditFixtureEncounterUseCase,
   type EditFixtureEncounterInput,
 } from "./application/edit-fixture-encounter.use-case.ts";
+export {
+  ResolveFixtureTieUseCase,
+  type ResolveFixtureTieInput,
+} from "./application/resolve-fixture-tie.use-case.ts";
 export {
   CreateScheduleChangeRequestUseCase,
   type CreateScheduleChangeRequestInput,
@@ -175,8 +186,11 @@ export {
   InvalidFixtureConfiguration,
   type EditFixtureEncounterError,
   AdvancementNotReversible,
-  TieRequiresOrganizerReview,
+  FixtureTieCandidateInvalid,
+  FixtureTieNotDecided,
+  FixtureTieNotPending,
   type AdvanceFixtureFromOfficialResultError,
+  type ResolveFixtureTieError,
   NotSwissFixture,
   SwissRoundNotCurrent,
   SwissTeamAlreadyWithdrawn,

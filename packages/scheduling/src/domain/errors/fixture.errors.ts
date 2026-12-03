@@ -78,11 +78,26 @@ export type EditFixtureEncounterError =
   | InvalidFixtureConfiguration
   | FixtureUpdateConflict;
 
-/** DEC-017: a tie without configured tie-break data never advances by seed. */
-export class TieRequiresOrganizerReview extends TaggedError("TieRequiresOrganizerReview")<{
-  code: "scheduling.tie_requires_organizer_review";
+/** DEC-017: the slot is not waiting on a tie, so the organizer has nothing to decide there. */
+export class FixtureTieNotPending extends TaggedError("FixtureTieNotPending")<{
+  code: "scheduling.fixture_tie_not_pending";
   message: string;
   encounterId: EncounterId;
+}> {}
+
+/** The slot holds no organizer choice to clear. */
+export class FixtureTieNotDecided extends TaggedError("FixtureTieNotDecided")<{
+  code: "scheduling.fixture_tie_not_decided";
+  message: string;
+  encounterId: EncounterId;
+}> {}
+
+/** The Team is not one of the tied Teams this slot may take. */
+export class FixtureTieCandidateInvalid extends TaggedError("FixtureTieCandidateInvalid")<{
+  code: "scheduling.fixture_tie_candidate_invalid";
+  message: string;
+  encounterId: EncounterId;
+  teamId: TeamId;
 }> {}
 
 /** The destination already has a selection or official result, so its Team cannot change. */
@@ -94,7 +109,18 @@ export class AdvancementNotReversible extends TaggedError("AdvancementNotReversi
 
 export type AdvanceFixtureFromOfficialResultError =
   | FixtureSourceNotFound
-  | TieRequiresOrganizerReview
+  | AdvancementNotReversible
+  | FixtureUpdateConflict;
+
+export type ResolveFixtureTieError =
+  | FixtureAuthorizationForbidden
+  | FixturePlanNotFound
+  | FixtureEncounterNotFound
+  | FixtureSourceNotFound
+  | InvalidFixtureConfiguration
+  | FixtureTieNotPending
+  | FixtureTieNotDecided
+  | FixtureTieCandidateInvalid
   | AdvancementNotReversible
   | FixtureUpdateConflict;
 

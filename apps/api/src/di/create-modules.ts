@@ -159,6 +159,7 @@ export function createModules(input: CreateModulesInput): AppModules {
     sanctions: matchOps.sanctions,
     officialSelection: matchOps.officialSelection,
     swissRoundCommands: matchOps.swissRoundCommands,
+    fixtureTieCommands: matchOps.fixtureTieCommands,
     runScheduleChangeExpiry: matchOps.runScheduleChangeExpiry,
     runConfirmationExpiry: matchOps.runConfirmationExpiry,
     recalculateRescheduledCandidates: matchOps.recalculateRescheduledCandidates,

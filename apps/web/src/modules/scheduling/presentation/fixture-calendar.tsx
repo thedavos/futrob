@@ -134,7 +134,10 @@ export function FixtureCalendar({
       value: team.teamId,
       label:
         team.name ??
-        fixtureSideLabel({ kind: "team", teamId: team.teamId, name: null, withdrawn: false }, t),
+        fixtureSideLabel(
+          { kind: "team", teamId: team.teamId, name: null, withdrawn: false, tieBreak: null },
+          t,
+        ),
     })),
   ];
   const roundItems = [

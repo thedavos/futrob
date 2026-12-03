@@ -32,6 +32,8 @@ import {
   twoTeamFinal,
   uncertainSources,
 } from "./bracket.fixtures.ts";
+import { groupsWithTies } from "./bracket-ties.fixtures.ts";
+import type { FixtureTieCommands } from "../fixture-tie-commands.ts";
 import type { BracketViewMode } from "./bracket-page-shared.ts";
 import { CompetitionBracketPageView, type BracketResultsState } from "./bracket-page.tsx";
 import { bracketResults } from "./bracket-results.ts";
@@ -63,6 +65,7 @@ type Scenario =
   | "twoLegs"
   | "final"
   | "groups"
+  | "ties"
   | "playoffs"
   | "uncertain"
   | "stale"
@@ -80,6 +83,7 @@ const STATES: Record<Scenario, BracketPageState> = {
   twoLegs: fromFixture(eightTeamTwoLegs),
   final: fromFixture(twoTeamFinal),
   groups: fromFixture(groupsThenKnockout),
+  ties: fromFixture(groupsWithTies),
   playoffs: fromFixture(leagueThenPlayoffs),
   uncertain: fromFixture(uncertainSources),
   stale: fromFixture(sixteenTeamKnockout, true),
@@ -111,7 +115,12 @@ type StoryArgs = {
   readonly team?: string;
   /** View the link opens with (`?view=`); the tabs change it afterwards. */
   readonly initialView?: BracketViewMode;
+  /** Shows the tie commands an actor who manages the schedule gets. */
+  readonly organizer?: boolean;
 };
+
+/** Accepts every tie decision; the draw itself does not change in a story. */
+const storyTieCommands: FixtureTieCommands = { resolve: async () => undefined };
 
 type Harness = {
   readonly teamId: string | null;
@@ -127,6 +136,7 @@ function BracketStory({
   initialView = "canvas",
   locale,
   narrow = false,
+  organizer = false,
   scenario,
   team,
 }: StoryArgs) {
@@ -150,6 +160,7 @@ function BracketStory({
             results={RESULTS[scenario]}
             state={STATES[scenario]}
             teamId={harness.teamId}
+            tieCommands={organizer ? storyTieCommands : undefined}
             view={harness.view}
           />
         );
@@ -171,7 +182,7 @@ function BracketStory({
         initialEntries: ["/orgs/org-1/competitions/competition-1/bracket"],
       }),
     });
-  }, [scenario]);
+  }, [organizer, scenario]);
   return (
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
@@ -194,7 +205,10 @@ const meta = {
     locale: { control: "inline-radio", options: ["es", "en"] },
   },
   render: (args) => (
-    <BracketStory key={`${args.scenario}-${args.locale}-${args.team ?? ""}`} {...args} />
+    <BracketStory
+      key={`${args.scenario}-${args.locale}-${args.team ?? ""}-${String(args.organizer)}`}
+      {...args}
+    />
   ),
 } satisfies Meta<StoryArgs>;
 
@@ -304,6 +318,44 @@ export const GroupsThenKnockout: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole("heading", { name: "Grupos" })).toBeNull();
     await expect(canvas.getAllByText("1.º del grupo A")[0]).toBeVisible();
+  },
+};
+
+export const Ties: Story = {
+  name: "Empate pendiente",
+  args: { scenario: "ties" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const panel = canvas.getByRole("region", { name: "Empates por resolver" });
+    await expect(
+      within(panel).getByText(/empate entre Lobos del Norte y Unión Marea/),
+    ).toBeVisible();
+    await expect(within(panel).queryByRole("button")).toBeNull();
+    await expect(canvas.getAllByText("Empate pendiente")[0]).toBeVisible();
+  },
+};
+
+export const TiesOrganizer: Story = {
+  name: "Empate pendiente · organización",
+  args: { scenario: "ties", organizer: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "Resolver empate" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Cambiar desempate" }));
+    const dialog = await within(document.body).findByRole("alertdialog");
+    await waitFor(async () => {
+      await expect(within(dialog).getByRole("button", { name: "Anular desempate" })).toBeVisible();
+    });
+  },
+};
+
+export const TiesEnglish: Story = {
+  name: "Tie pending · organizer (EN)",
+  args: { scenario: "ties", organizer: true, locale: "en" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("region", { name: "Ties to resolve" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Resolve tie" })).toBeVisible();
   },
 };
 

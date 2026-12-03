@@ -7,6 +7,7 @@ import {
   FixturePlan,
   GenerateCompetitionFixtureRequest,
   GetCurrentCompetitionFixtureResponse,
+  ResolveFixtureTieRequest,
 } from "@/http/openapi/components.ts";
 
 export const generateCompetitionFixtureRoute = defineRoute({
@@ -89,4 +90,18 @@ export const closeSwissRoundRoute = defineRoute({
   body: CloseSwissRoundRequest,
   success: { status: 200, description: "Updated competition fixture", schema: FixturePlan },
   errors: [400, 401, 403, 404, 409],
+});
+
+export const resolveFixtureTieRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/competitions/{competitionId}/fixtures/{fixturePlanId}/encounters/{encounterId}/tie-resolution",
+  operationId: "resolveFixtureTie",
+  tags: ["fixtures"],
+  summary: "Choose, change or clear the Team of a tied advanced slot",
+  description:
+    "Requires encounters.schedule.manage on the competition. A slot whose final source is tied (a drawn elimination series, or Teams level on points, goal difference and goals in a group or stage table) carries `pendingTie.candidateTeamIds`. `teamId` puts one of them in the slot, marked with `tieBreak`; null clears that choice and the slot waits again. The choice holds while the source stays tied between the same Teams: voiding a source result or a deduction that breaks the tie restores the placeholder. Once both sides are Teams the Encounter gets its series and schedule, as after an approval. The decision is audited with its reason. Repeating `requestId` returns the fixture without applying anything. Failures carry a stable `code`: 400 `api.validation_error`, `scheduling.invalid_fixture_configuration`; 403 `authorization.forbidden`; 404 `scheduling.fixture_plan_not_found`, `scheduling.fixture_encounter_not_found`; 409 `scheduling.fixture_tie_not_pending`, `scheduling.fixture_tie_not_decided`, `scheduling.advancement_not_reversible` (the Encounter already has a selection or official result), `scheduling.fixture_update_conflict`; 422 `scheduling.fixture_tie_candidate_invalid`.",
+  params: pathParams(["organizationId", "competitionId", "fixturePlanId", "encounterId"]),
+  body: ResolveFixtureTieRequest,
+  success: { status: 200, description: "Updated competition fixture", schema: FixturePlan },
+  errors: [400, 401, 403, 404, 409, 422],
 });

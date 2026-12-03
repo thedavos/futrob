@@ -6,7 +6,9 @@ export {
   type FixtureEncounterView,
   type FixtureRoundName,
   type FixtureRoundView,
+  type FixturePendingTie,
   type FixtureSide,
+  type FixtureTieCandidate,
   type FixtureStageKind,
   type FixtureStageView,
 } from "./fixture.ts";

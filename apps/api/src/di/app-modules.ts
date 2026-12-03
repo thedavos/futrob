@@ -10,6 +10,7 @@ import type { RecalculateRescheduledCandidates } from "@/application/results/rec
 import type { GetEncounterViewUseCase } from "@/application/scheduling/get-encounter-view.use-case.ts";
 import type { GetMyNextEncounterUseCase } from "@/application/scheduling/get-my-next-encounter.use-case.ts";
 import type { ListCompetitionEncountersUseCase } from "@/application/scheduling/list-competition-encounters.use-case.ts";
+import type { FixtureTieCommands } from "./fixture-tie.commands.ts";
 import type { SwissRoundCommands } from "./swiss-round.commands.ts";
 import type { GetCurrentCompetitionFixtureViewUseCase } from "@/application/scheduling/get-current-competition-fixture-view.use-case.ts";
 import type { ListCompetitionDisputesQuery } from "@/application/results/list-competition-disputes.query.ts";
@@ -69,6 +70,8 @@ export interface AppModules {
   readonly officialSelection: OfficialSelectionCommands;
   /** Withdrawal and round closing composed with their transaction and locks (ADR-0027). */
   readonly swissRoundCommands: SwissRoundCommands;
+  /** The organizer's tie decisions composed with their transaction and lock (#357). */
+  readonly fixtureTieCommands: FixtureTieCommands;
   readonly runConfirmationExpiry: RunConfirmationExpiry;
   readonly runScheduleChangeExpiry: RunScheduleChangeExpiry;
   /** Consumes applied schedule changes; recovery is the Cron calling it again. */

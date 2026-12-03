@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CloseSwissRoundRequest,
   GenerateCompetitionFixtureRequest,
+  ResolveFixtureTieRequest,
   WithdrawSwissTeamRequest,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
@@ -9,6 +10,7 @@ import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-clien
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { scheduleChangeBrowserClient } from "./schedule-change-browser-client.ts";
+import type { FixtureTieCommands } from "./fixture-tie-commands.ts";
 import type { SwissFixtureCommands } from "./swiss-fixture-commands.ts";
 
 export function useCurrentCompetitionFixture(organizationId: string, competitionId: string) {
@@ -94,6 +96,53 @@ export function useSwissFixtureCommands(
     },
     closeRound: async (fixturePlanId, roundNumber, body) => {
       await closeRound.mutateAsync({ fixturePlanId, roundNumber, body });
+    },
+  };
+}
+
+/**
+ * The organizer's tie decision (#357). Like the Swiss commands it rereads the fixture either way;
+ * the Encounter list, standings and a player's next Encounter change once a place is filled.
+ */
+export function useFixtureTieCommands(
+  organizationId: string,
+  competitionId: string,
+): FixtureTieCommands {
+  const client = useQueryClient();
+  const reread = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.scheduling.all }),
+      client.invalidateQueries({ queryKey: queryKeys.encounters.all }),
+      client.invalidateQueries({ queryKey: queryKeys.statistics.all }),
+      client.invalidateQueries({ queryKey: queryKeys.players.meNextEncounter() }),
+    ]);
+  const resolve = useMutation({
+    mutationFn: ({
+      body,
+      encounterId,
+      fixturePlanId,
+    }: {
+      readonly fixturePlanId: string;
+      readonly encounterId: string;
+      readonly body: ResolveFixtureTieRequest;
+    }) =>
+      scheduleChangeBrowserClient().resolveFixtureTie(
+        organizationId,
+        competitionId,
+        fixturePlanId,
+        encounterId,
+        body,
+      ),
+    onSuccess: async () => {
+      await reread();
+    },
+    onError: () => {
+      void reread();
+    },
+  });
+  return {
+    resolve: async (fixturePlanId, encounterId, body) => {
+      await resolve.mutateAsync({ fixturePlanId, encounterId, body });
     },
   };
 }

@@ -46,6 +46,8 @@ export const es = {
   "audit.action.fixtureGenerated": "Fixture generado",
   "audit.action.encounterEdited": "Enfrentamiento modificado",
   "audit.action.teamWithdrawn": "Equipo retirado",
+  "audit.action.fixtureTieResolved": "Empate resuelto por la organización",
+  "audit.action.fixtureTieCleared": "Desempate anulado",
   "audit.action.roundClosed": "Ronda cerrada",
   "audit.action.selectionProposed": "Selección propuesta",
   "audit.action.selectionConfirmed": "Selección confirmada",
@@ -202,6 +204,7 @@ export const es = {
   "bracket.status.bye": "Sin rival",
   "bracket.status.awaitingResult": "Por confirmar",
   "bracket.status.official": "Oficial",
+  "bracket.status.tie": "Empate pendiente",
   "bracket.filter.team": "Seguir a un equipo",
   "bracket.filter.allTeams": "Todos los equipos",
   "bracket.filter.summary": ({ shown, total }) =>
@@ -3931,6 +3934,31 @@ export const es = {
   "fixture.withdraw.teamRequired": "Selecciona el equipo.",
   "fixture.withdraw.confirm": "Confirmar retirada",
   "fixture.withdraw.done": ({ team }) => `${team} queda retirado.`,
+  "fixture.tie.title": "Empates por resolver",
+  "fixture.tie.description":
+    "Los equipos quedaron igualados en todos los criterios. La organización decide quién ocupa el puesto según el reglamento; la decisión queda registrada.",
+  "fixture.tie.pending": ({ place, teams }) => `${place}: empate entre ${teams}`,
+  "fixture.tie.decided": ({ place, team }) => `${place}: ${team}, por decisión de la organización`,
+  "fixture.tie.waiting": "La organización decidirá quién avanza.",
+  "fixture.tie.resolveTrigger": "Resolver empate",
+  "fixture.tie.changeTrigger": "Cambiar desempate",
+  "fixture.tie.dialogTitle": ({ place }) => `Desempate de ${place}`,
+  "fixture.tie.encounter": ({ round, number }) => `${round} · cruce ${number}`,
+  "fixture.tie.dialogDescription":
+    "Elige al equipo que ocupa el puesto. Mientras el siguiente partido no tenga selección ni resultado oficial, podrás cambiarlo o anularlo.",
+  "fixture.tie.team": "Equipo que avanza",
+  "fixture.tie.teamPlaceholder": "Selecciona un equipo",
+  "fixture.tie.teamRequired": "Selecciona el equipo.",
+  "fixture.tie.confirm": "Confirmar desempate",
+  "fixture.tie.clear": "Anular desempate",
+  "fixture.tie.done": ({ team }) => `${team} ocupa el puesto.`,
+  "fixture.tie.cleared": "Desempate anulado. El puesto vuelve a quedar pendiente.",
+  "fixture.tie.recovery.notPending":
+    "Ese puesto ya no está empatado. Revisa el cuadro actualizado.",
+  "fixture.tie.recovery.notDecided": "Ese puesto ya no tiene un desempate que anular.",
+  "fixture.tie.recovery.candidate": "Ese equipo no está entre los empatados para este puesto.",
+  "fixture.tie.recovery.locked":
+    "El siguiente partido ya tiene selección o resultado oficial, así que este puesto no puede cambiar.",
   "fixture.recovery.unknown":
     "No sabemos si se aplicó. Vuelve a intentarlo: si ya se aplicó, no se repetirá.",
   "fixture.recovery.roundNotCurrent":
@@ -3982,6 +4010,7 @@ export const es = {
     `Ganador del cruce ${order} de la ronda ${number}`,
   "fixture.side.groupRank": ({ place, group }) => `${place} del grupo ${group}`,
   "fixture.side.stageRank": ({ place, stage }) => `${place} de ${stage}`,
+  "fixture.side.pendingTie": ({ place }) => `${place} · empate pendiente`,
   "fixture.slots": ({ count }) => (Number(count) === 1 ? "1 partido" : `${count} partidos`),
   "fixture.group": ({ group }) => `Grupo ${group}`,
   "fixture.open": ({ home, away }) => `Abrir ${home} vs ${away}`,

@@ -21,7 +21,14 @@ import {
   isRefusal,
   useCompetitionEncountersQuery,
 } from "@/modules/results/presentation/encounter-queries.ts";
-import { isFixtureRefusal, useCurrentCompetitionFixture } from "../competition-fixture-queries.ts";
+import { ENCOUNTER_PERMISSION } from "@futrob/scheduling";
+import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
+import {
+  isFixtureRefusal,
+  useCurrentCompetitionFixture,
+  useFixtureTieCommands,
+} from "../competition-fixture-queries.ts";
+import type { FixtureTieCommands } from "../fixture-tie-commands.ts";
 import { competitionFixturePageState } from "../competition-fixture-state.ts";
 import { BracketContent } from "./bracket-content.tsx";
 import type { Scope, TeamFilter, ViewModeControl } from "./bracket-page-shared.ts";
@@ -30,12 +37,16 @@ import { bracketResults, type BracketResults } from "./bracket-results.ts";
 import { BracketPageSkeleton } from "./bracket-skeleton.tsx";
 import { bracketPageState, type BracketPageState } from "./bracket-state.ts";
 
+const CAPABILITIES = { manageSchedule: ENCOUNTER_PERMISSION.scheduleManage } as const;
+
 export function CompetitionBracketRoute({
   competitionId,
   organizationId,
   ...filter
 }: Scope & TeamFilter & ViewModeControl) {
   const query = useCurrentCompetitionFixture(organizationId, competitionId);
+  const access = useCapabilities({ organizationId, competitionId }, CAPABILITIES);
+  const tieCommands = useFixtureTieCommands(organizationId, competitionId);
   // Scores and official status come from the Encounter list; the draw never waits for them.
   const encounters = useCompetitionEncountersQuery(organizationId, competitionId);
   const retry = () => void query.refetch();
@@ -57,6 +68,7 @@ export function CompetitionBracketRoute({
         retry: () => void encounters.refetch(),
       }}
       state={state}
+      tieCommands={access.manageSchedule ? tieCommands : undefined}
       {...filter}
     />
   );
@@ -77,6 +89,7 @@ export function CompetitionBracketPageView({
   results = NO_RESULTS,
   state,
   teamId,
+  tieCommands,
   onTeamChange,
   view,
   onViewChange,
@@ -85,6 +98,8 @@ export function CompetitionBracketPageView({
   ViewModeControl & {
     readonly state: BracketPageState;
     readonly results?: BracketResultsState;
+    /** Only for an actor who manages the schedule; the server checks again. */
+    readonly tieCommands?: FixtureTieCommands;
   }) {
   const { locale, t } = useI18n();
   const scope = { competitionId, organizationId };
@@ -162,6 +177,9 @@ export function CompetitionBracketPageView({
             return (
               <BracketContent
                 bracket={state.bracket}
+                fixturePlanId={state.fixturePlanId}
+                tieCommands={tieCommands}
+                ties={state.ties}
                 locale={locale}
                 onTeamChange={onTeamChange}
                 onViewChange={onViewChange}

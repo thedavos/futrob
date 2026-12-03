@@ -5,6 +5,7 @@ import {
   ClockIcon,
   HourglassIcon,
   MinusCircleIcon,
+  ScalesIcon,
   SealCheckIcon,
   TrophyIcon,
 } from "@phosphor-icons/react";
@@ -38,6 +39,7 @@ import { BRACKET_HEADINGS_HEIGHT, styles } from "./bracket-page.styles.ts";
 const STATUS_ICON = {
   bye: MinusCircleIcon,
   pending: HourglassIcon,
+  tie: ScalesIcon,
   scheduled: CalendarBlankIcon,
   awaiting_result: ClockIcon,
   official: SealCheckIcon,
@@ -252,7 +254,7 @@ function BracketCard({
             typography.caption,
             styles.status,
             status === "official" && styles.statusOfficial,
-            status === "awaiting_result" && styles.statusAwaiting,
+            (status === "awaiting_result" || status === "tie") && styles.statusAwaiting,
           )}
         >
           <StatusIcon aria-hidden="true" {...applyStyles(styles.statusIcon)} />

@@ -518,6 +518,38 @@ describe("Swiss commands", () => {
       },
     ]);
   });
+
+  it("resolves and clears a fixture tie with a stable request ID (#357)", async () => {
+    const { calls, client } = recording();
+    await client.encounters.resolveFixtureTie("org-1", "competition-1", "fixture-1", "final", {
+      side: "away",
+      teamId: "team-b",
+      reason: "Penales desempate",
+      requestId,
+    });
+    await client.encounters.resolveFixtureTie("org-1", "competition-1", "fixture-1", "final", {
+      side: "away",
+      teamId: null,
+      reason: "Error de carga",
+      requestId,
+    });
+    const url =
+      "https://app.example.com/api/v1/organizations/org-1/competitions/competition-1/fixtures/fixture-1/encounters/final/tie-resolution";
+    expect(calls).toEqual([
+      {
+        url,
+        method: "POST",
+        requestId,
+        body: { side: "away", teamId: "team-b", reason: "Penales desempate", requestId },
+      },
+      {
+        url,
+        method: "POST",
+        requestId,
+        body: { side: "away", teamId: null, reason: "Error de carga", requestId },
+      },
+    ]);
+  });
 });
 
 function fixturePlan() {

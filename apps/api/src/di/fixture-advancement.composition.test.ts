@@ -478,7 +478,11 @@ function bracketSuite(backend: () => Promise<Backend>, options: { readonly durab
 
     expect(confirmed.isOk() && confirmed.value.selection.status).toBe("approved");
     expect(await modules.results.results.findApprovedByEncounter(ENCOUNTER)).not.toBeNull();
-    expect(await finalAway()).toEqual({ kind: "winner", encounterId: ENCOUNTER });
+    expect(await finalAway()).toEqual({
+      kind: "winner",
+      encounterId: ENCOUNTER,
+      pendingTie: { candidateTeamIds: [AWAY, HOME].sort() },
+    });
   });
 
   it("keeps the result when a void would unwind a destination that already has a result", async () => {
