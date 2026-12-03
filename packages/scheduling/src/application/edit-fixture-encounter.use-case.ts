@@ -7,6 +7,7 @@ import {
   type CompetitionId,
   type EncounterId,
   type EventPublisherPort,
+  type IdGeneratorPort,
   type OrganizationId,
   type Result,
   type TeamId,
@@ -28,7 +29,9 @@ import {
 } from "../domain/errors/fixture.errors.ts";
 import type { EncounterRescheduledEvent } from "../domain/events/encounter-rescheduled.event.ts";
 import type { EncounterMutationLockPort } from "../domain/ports/encounter-mutation-lock.port.ts";
+import type { EncounterParticipantsChangePort } from "../domain/ports/encounter-participants-change.port.ts";
 import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
+import type { EncounterStartChangePort } from "../domain/ports/encounter-start-change.port.ts";
 import type {
   FixtureAuditPort,
   FixtureEncounterEditGuardPort,
@@ -37,6 +40,7 @@ import type {
   CompetitionFixtureSourcePort,
   FixturePlanRepository,
 } from "../domain/ports/fixture-plan.repository.ts";
+import type { FixtureEncounterRescheduleLogPort } from "../domain/ports/fixture-encounter-reschedule-log.port.ts";
 import type { OfficialMatchRepository } from "../domain/ports/official-match.repository.ts";
 import {
   encountersEqual,
@@ -72,9 +76,16 @@ export class EditFixtureEncounterUseCase {
       readonly encounters: EncounterScheduleRepository;
       readonly eventPublisher: EventPublisherPort;
       readonly fixtures: FixturePlanRepository;
+      readonly ids: IdGeneratorPort;
       readonly matches: OfficialMatchRepository;
       readonly mutationLock: EncounterMutationLockPort;
+      /** Withdraws the previous pairing's candidates inside this transaction. */
+      readonly participants: EncounterParticipantsChangePort;
+      /** Durable handoff of a moved start to the candidate recalculation (#112, #360). */
+      readonly rescheduleLog: FixtureEncounterRescheduleLogPort;
       readonly source: CompetitionFixtureSourcePort;
+      /** Withdraws the previous start's candidates inside this transaction. */
+      readonly starts: EncounterStartChangePort;
       readonly transaction: TransactionPort;
     },
   ) {}
@@ -233,7 +244,8 @@ export class EditFixtureEncounterUseCase {
             }),
           );
         }
-        if (before.scheduledStartAt.getTime() !== after.scheduledStartAt.getTime()) {
+        const moved = before.scheduledStartAt.getTime() !== after.scheduledStartAt.getTime();
+        if (moved) {
           await shiftOfficialMatches(
             this.deps.matches,
             input.encounterId,
@@ -242,7 +254,35 @@ export class EditFixtureEncounterUseCase {
           );
         }
         await projectFixtureEncounter(this.deps, updated, after);
+        const scope = {
+          organizationId: input.organizationId,
+          competitionId: input.competitionId,
+          encounterId: input.encounterId,
+        };
+        // Only an Encounter between two Teams has candidates to withdraw or recalculate.
+        const hasCandidates = teamOf(after.home) !== null && teamOf(after.away) !== null;
+        if (!sameTeams(before, after)) {
+          // Re-associates the new pairing against the new start too.
+          await this.deps.participants.participantsChanged(scope);
+        } else if (moved && hasCandidates) {
+          // Nobody may officialize a match of the previous start while the recalculation waits.
+          await this.deps.starts.startChanged(scope);
+        }
         const occurredAt = this.deps.clock.now();
+        if (moved && hasCandidates) {
+          await this.deps.rescheduleLog.record({
+            id: this.deps.ids.generate(),
+            organizationId: input.organizationId,
+            competitionId: input.competitionId,
+            fixturePlanId: input.fixturePlanId,
+            encounterId: input.encounterId,
+            requestId: input.requestId,
+            appliedBy: input.actorId,
+            previousStartAt: before.scheduledStartAt,
+            appliedStartAt: after.scheduledStartAt,
+            appliedAt: occurredAt,
+          });
+        }
         await this.deps.audit.append({
           action: "edit",
           organizationId: input.organizationId,
@@ -256,7 +296,7 @@ export class EditFixtureEncounterUseCase {
           before,
           after,
         });
-        if (before.scheduledStartAt.getTime() !== after.scheduledStartAt.getTime()) {
+        if (moved) {
           const event: EncounterRescheduledEvent = {
             eventName: "scheduling.encounter-rescheduled",
             occurredAt: occurredAt.toISOString(),
@@ -319,6 +359,14 @@ function invalid(message: string): InvalidFixtureConfiguration {
     code: "scheduling.invalid_fixture_configuration",
     message,
   });
+}
+
+function teamOf(slot: FixtureParticipantSlot): TeamId | null {
+  return slot.kind === "team" ? slot.teamId : null;
+}
+
+function sameTeams(before: FixtureEncounter, after: FixtureEncounter): boolean {
+  return teamOf(before.home) === teamOf(after.home) && teamOf(before.away) === teamOf(after.away);
 }
 
 /** Keeps the slot, and the result it advanced from, when its Team stays on that side. */

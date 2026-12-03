@@ -3283,8 +3283,9 @@ export const es = {
   "encounter.outcome.draw": "Empate",
   "encounter.candidates.title": "Partidos EA candidatos",
   "encounter.candidates.description":
-    "Partidos EA entre los clubes de ambos equipos cerca del horario. Elegir uno no envía nada.",
-  "encounter.candidates.window": ({ from, to }) => `Buscados entre ${from} y ${to}`,
+    "Partidos EA entre los clubes de ambos equipos cerca del horario de cada partido. Elegir uno no envía nada.",
+  "encounter.candidates.window": ({ ranges }) => `Buscados ${ranges}`,
+  "encounter.candidates.windowRange": ({ from, to }) => `entre ${from} y ${to}`,
   "encounter.candidates.updated": ({ time }) => `Actualizado a las ${time}`,
   "encounter.candidates.refresh": "Actualizar candidatos",
   "encounter.candidates.refreshing": "Actualizando candidatos",

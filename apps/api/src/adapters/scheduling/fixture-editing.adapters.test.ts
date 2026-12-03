@@ -143,7 +143,11 @@ describe("OfficialResultFixtureEditGuard", () => {
         saveSchedules: async () => {},
         voidByEncounterIds: async () => {},
       },
+      ids: { generate: () => "reschedule-1" },
       mutationLock: lock,
+      participants: { participantsChanged: async () => {} },
+      rescheduleLog: { record: async () => {} },
+      starts: { startChanged: async () => {} },
       source: { load: async () => null },
       transaction: { runInTransaction: async (operation) => operation() },
     }).execute({

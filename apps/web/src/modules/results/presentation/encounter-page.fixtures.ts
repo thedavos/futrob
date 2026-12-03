@@ -117,5 +117,10 @@ export const readyCandidates = (
 ): ListEncounterCandidatesResponse => ({
   status: "ready",
   window: { from: "2026-09-14T19:00:00.000Z", to: "2026-09-17T07:30:00.000Z" },
+  // Slot 1 and slot 2 were played on different days (#360): two searched windows.
+  windows: [
+    { from: "2026-09-14T19:00:00.000Z", to: "2026-09-15T07:00:00.000Z" },
+    { from: "2026-09-16T19:30:00.000Z", to: "2026-09-17T07:30:00.000Z" },
+  ],
   candidates,
 });

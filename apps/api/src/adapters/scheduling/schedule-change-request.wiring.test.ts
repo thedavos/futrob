@@ -220,7 +220,10 @@ async function wiredScheduling() {
     },
     officialSelections: { findLatestByEncounter: async () => null },
     encounterMutationLock: new InMemoryEncounterMutationLock(),
-    encounterParticipants: { participantsChanged: async () => undefined },
+    encounterChanges: {
+      participantsChanged: async () => undefined,
+      startChanged: async () => undefined,
+    },
     encounterOpenSelection: { cancelOpen: async () => undefined },
     competitions,
   });

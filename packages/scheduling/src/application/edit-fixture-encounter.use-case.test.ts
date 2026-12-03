@@ -13,6 +13,7 @@ import type { EncounterScheduleSnapshot } from "../domain/entities/encounter-sch
 import type { FixturePlan } from "../domain/entities/fixture-plan.ts";
 import type { OfficialMatch } from "../domain/entities/official-match.ts";
 import type { FixtureAuditEntry } from "../domain/ports/fixture-editing.ports.ts";
+import type { FixtureEncounterReschedule } from "../domain/ports/fixture-encounter-reschedule-log.port.ts";
 import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
 import type { OfficialMatchRepository } from "../domain/ports/official-match.repository.ts";
 import { generateFixturePlan } from "../domain/policies/generate-fixture-plan.ts";
@@ -80,11 +81,17 @@ function createUseCase(input: {
   readonly canEdit?: boolean;
   readonly matches?: Matches;
   readonly participants?: readonly ReturnType<typeof asTeamId>[];
+  readonly participantsChanged?: () => Promise<void>;
+  readonly startChanged?: () => Promise<void>;
 }) {
   let stored = input.plan ?? original;
   const audits = input.audits ?? [];
   const events = input.events ?? [];
   const snapshots = new Snapshots();
+  const reschedules: FixtureEncounterReschedule[] = [];
+  const participantChanges: unknown[] = [];
+  const startChanges: unknown[] = [];
+  let nextId = 0;
   return {
     get stored() {
       return stored;
@@ -92,6 +99,9 @@ function createUseCase(input: {
     audits,
     events,
     snapshots,
+    reschedules,
+    participantChanges,
+    startChanges,
     useCase: new EditFixtureEncounterUseCase({
       authorization: authorization(),
       audit: {
@@ -134,8 +144,22 @@ function createUseCase(input: {
         markSuperseded: async () => {},
         containsEncounter: async () => true,
       },
+      ids: { generate: () => `reschedule-${++nextId}` },
       matches: input.matches ?? new Matches(),
       mutationLock: { runExclusive: async (_encounterId, operation) => operation() },
+      participants: {
+        participantsChanged: async (change) => {
+          participantChanges.push(change);
+          await input.participantsChanged?.();
+        },
+      },
+      rescheduleLog: { record: async (entry) => void reschedules.push(entry) },
+      starts: {
+        startChanged: async (change) => {
+          startChanges.push(change);
+          await input.startChanged?.();
+        },
+      },
       source: {
         load: async () => ({
           organizationId,
@@ -202,6 +226,140 @@ describe("EditFixtureEncounterUseCase", () => {
     ]);
     expect(await harness.snapshots.findById(encounter.id)).toMatchObject({
       scheduledStartAt: new Date("2026-09-02T01:00:00.000Z"),
+    });
+  });
+
+  describe("keeps official result candidates in step with the edit (#360)", () => {
+    const teamEncounter = original.stages
+      .flatMap((stage) => stage.rounds.flatMap((round) => round.encounters))
+      .find((item) => item.home.kind === "team" && item.away.kind === "team");
+    if (!teamEncounter || teamEncounter.home.kind !== "team") {
+      throw new Error("fixture has no team encounter");
+    }
+    const edit = {
+      actorId: asActorId("staff-1"),
+      organizationId,
+      competitionId,
+      fixturePlanId: original.id,
+      encounterId: teamEncounter.id,
+      reason: "Organizer correction",
+    };
+    const withNewcomer = [...seed, asTeamId("team-d")];
+
+    it("records the new start for the durable candidate recalculation, once per request", async () => {
+      const harness = createUseCase({});
+      const newStart = new Date("2026-09-02T23:00:00.000Z");
+
+      await harness.useCase.execute({ ...edit, scheduledStartAt: newStart, requestId: "move" });
+      await harness.useCase.execute({ ...edit, scheduledStartAt: newStart, requestId: "move" });
+
+      expect(harness.reschedules).toEqual([
+        {
+          id: "reschedule-1",
+          organizationId,
+          competitionId,
+          fixturePlanId: original.id,
+          encounterId: teamEncounter.id,
+          requestId: "move",
+          appliedBy: asActorId("staff-1"),
+          previousStartAt: teamEncounter.scheduledStartAt,
+          appliedStartAt: newStart,
+          appliedAt: new Date("2026-08-11T22:00:00.000Z"),
+        },
+      ]);
+      // The previous start's candidates stop being eligible in this transaction (#360 review).
+      expect(harness.startChanges).toEqual([
+        { organizationId, competitionId, encounterId: teamEncounter.id },
+      ]);
+      expect(harness.participantChanges).toEqual([]);
+    });
+
+    it("records nothing for an Encounter that waits for a bye or a result", async () => {
+      const bye = original.stages
+        .flatMap((stage) => stage.rounds.flatMap((round) => round.encounters))
+        .find((item) => item.home.kind === "bye" || item.away.kind === "bye");
+      if (!bye) throw new Error("fixture has no bye");
+      const harness = createUseCase({});
+
+      const moved = await harness.useCase.execute({
+        ...edit,
+        encounterId: bye.id,
+        scheduledStartAt: new Date("2026-09-02T23:30:00.000Z"),
+        requestId: "move-bye",
+      });
+
+      expect(moved.isOk()).toBe(true);
+      expect(harness.reschedules).toEqual([]);
+      expect(harness.startChanges).toEqual([]);
+    });
+
+    it("records nothing when the edit keeps the start", async () => {
+      const harness = createUseCase({});
+
+      await harness.useCase.execute({
+        ...edit,
+        scheduledStartAt: teamEncounter.scheduledStartAt,
+        requestId: "same-start",
+      });
+
+      expect(harness.reschedules).toEqual([]);
+      expect(harness.participantChanges).toEqual([]);
+      expect(harness.startChanges).toEqual([]);
+    });
+
+    it("withdraws the previous pairing's candidates when the Teams change", async () => {
+      const harness = createUseCase({ participants: withNewcomer });
+
+      const changed = await harness.useCase.execute({
+        ...edit,
+        homeTeamId: teamEncounter.home.kind === "team" ? teamEncounter.home.teamId : seed[0]!,
+        awayTeamId: asTeamId("team-d"),
+        requestId: "repair",
+      });
+
+      expect(changed.isOk()).toBe(true);
+      expect(harness.participantChanges).toEqual([
+        { organizationId, competitionId, encounterId: teamEncounter.id },
+      ]);
+      expect(harness.reschedules).toEqual([]);
+      expect(harness.startChanges).toEqual([]);
+    });
+
+    it("fails the edit when the candidates cannot follow the new pairing", async () => {
+      const harness = createUseCase({
+        participants: withNewcomer,
+        participantsChanged: async () => {
+          throw new Error("candidate store unavailable");
+        },
+      });
+
+      await expect(
+        harness.useCase.execute({
+          ...edit,
+          homeTeamId: teamEncounter.home.kind === "team" ? teamEncounter.home.teamId : seed[0]!,
+          awayTeamId: asTeamId("team-d"),
+          requestId: "repair-fails",
+        }),
+      ).rejects.toThrow("candidate store unavailable");
+      expect(harness.audits).toEqual([]);
+    });
+
+    it("fails the edit when the previous start's candidates cannot be withdrawn", async () => {
+      const harness = createUseCase({
+        startChanged: async () => {
+          throw new Error("candidate store unavailable");
+        },
+      });
+
+      await expect(
+        harness.useCase.execute({
+          ...edit,
+          scheduledStartAt: new Date("2026-09-02T23:00:00.000Z"),
+          requestId: "move-fails",
+        }),
+      ).rejects.toThrow("candidate store unavailable");
+      expect(harness.reschedules).toEqual([]);
+      expect(harness.audits).toEqual([]);
     });
   });
 
@@ -478,8 +636,12 @@ describe("EditFixtureEncounterUseCase", () => {
         markSuperseded: async () => {},
         containsEncounter: async () => true,
       },
+      ids: { generate: () => "reschedule-1" },
       matches: new Matches(),
       mutationLock: { runExclusive: async (_encounterId, operation) => operation() },
+      participants: { participantsChanged: async () => {} },
+      rescheduleLog: { record: async () => {} },
+      starts: { startChanged: async () => {} },
       source: { load: async () => null },
       transaction: { runInTransaction: async (operation) => operation() },
     }).execute({

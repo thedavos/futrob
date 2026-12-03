@@ -119,7 +119,9 @@ Una excepción (p. ej. del publicador de eventos) revierte igual.
   Encounter; todos los slots se desplazan el mismo delta (`propuesta - inicio actual`) y conservan
   su separación. Requiere que ningún slot esté protegido (guard existente).
 - Los escritores directos del inicio del Encounter (edición auditada del fixture y upsert manual del
-  snapshot) desplazan los slots guardados con la misma regla.
+  snapshot) desplazan los slots guardados con la misma regla. La edición del fixture además deja el
+  recálculo pendiente en el handoff (ver abajo) y, si cambia los Teams, llama a
+  `EncounterParticipantsChangePort` dentro de su transacción (#360).
 
 ### Historial y handoff de recálculo
 
@@ -136,6 +138,23 @@ actualiza. Scheduling la expone con el puerto público `ScheduleChangeApplicatio
 No hay cursor ni ventana temporal: `applied_at` se lee antes del commit, así que una aplicación
 puede hacerse visible después de otra posterior; mientras no tenga confirmación sigue pendiente.
 Nadie se suscribe al `NoopEventPublisher`.
+
+Una edición directa del fixture (#360) no tiene solicitud ni propuesta, así que no cabe en
+`schedule_change_applications`. `EditFixtureEncounterUseCase` escribe, en la misma transacción que
+los nuevos horarios, una fila append-only en `fixture_encounter_reschedules` (migración `0074`,
+`UNIQUE (organization_id, competition_id, request_id)`, en cascada con su `fixture_encounters`)
+por el puerto `FixtureEncounterRescheduleLogPort`. El feed lista ambas fuentes con
+`AppliedScheduleChange.source` (`negotiated` o `fixture_edit`), ordenadas por
+`(applied_at, source, id)`, y `acknowledge` escribe en la tabla de confirmaciones de cada fuente
+(`fixture_encounter_reschedule_acknowledgements` para las ediciones). Las ediciones directas
+anteriores a `0074` no se reprocesan y no consumen cupo de reprogramación.
+
+En la misma transacción, la edición retira la elegibilidad de los candidatos del horario anterior
+(`EncounterStartChangePort.startChanged`, que invalida sin recalcular). Así nadie puede proponer ni
+confirmar un partido del horario anterior mientras el consumidor espera; los candidatos de la
+ventana nueva vuelven a ser elegibles cuando el consumidor recalcula. Cambiar los Teams usa
+`EncounterParticipantsChangePort`: retira la elegibilidad del cruce anterior y recalcula en la
+transacción de la edición, como el avance de llaves.
 
 `RecalculateRescheduledCandidates` (`apps/api/src/application/results/`) es el consumidor
 `results.candidate-recalculation`. Llama a `recalculateEncounterCandidates` con la organización y
@@ -160,9 +179,11 @@ Con #112 el `EncounterReaderPort` de Results lleva `officialMatchStarts`: lo lle
 `candidateWindowsFor` busca candidatos alrededor de cada slot. Si el campo falta, todos los slots
 empiezan con el Encounter.
 
-`ListEncounterCandidatesUseCase` y su respuesta HTTP siguen usando una sola ventana alrededor del
-inicio del Encounter. El `EncounterWindowReaderPort` del sync de proveedor también filtra por ese
-inicio, así que un partido jugado cerca de un slot 2 movido aparte no se asocia al sincronizar.
+Desde #360 `ListEncounterCandidatesUseCase` busca en esas ventanas (fusionando las que se solapan) y
+su respuesta HTTP publica `windows`; `window` queda como el rango total para clientes anteriores.
+El `EncounterWindowReaderPort` del sync de proveedor encuentra el Encounter si su inicio o el de
+cualquiera de sus slots cae en el rango, así que un partido jugado cerca de un slot 2 movido aparte
+se asocia al sincronizar.
 
 ### Migración `0052`
 

@@ -18,7 +18,7 @@ class VisibleFeed implements ScheduleChangeApplicationFeedPort {
   ): Promise<readonly AppliedScheduleChange[]> {
     const done = new Set(this.acknowledged.get(input.consumer) ?? []);
     return this.visible
-      .filter((application) => !done.has(application.applicationId))
+      .filter((application) => !done.has(keyOf(application)))
       .sort((left, right) => left.appliedAt.getTime() - right.appliedAt.getTime())
       .slice(0, input.limit);
   }
@@ -27,13 +27,25 @@ class VisibleFeed implements ScheduleChangeApplicationFeedPort {
     input: Parameters<ScheduleChangeApplicationFeedPort["acknowledge"]>[0],
   ): Promise<void> {
     const done = this.acknowledged.get(input.consumer) ?? [];
-    if (!done.includes(input.applicationId)) done.push(input.applicationId);
+    if (!done.includes(keyOf(input))) done.push(keyOf(input));
     this.acknowledged.set(input.consumer, done);
   }
 }
 
-function applied(id: string, appliedAt: string): AppliedScheduleChange {
+/** Ids are unique within a source only; a negotiated id prints bare to keep cases readable. */
+function keyOf(change: Pick<AppliedScheduleChange, "source" | "applicationId">): string {
+  return change.source === "negotiated"
+    ? change.applicationId
+    : `${change.source}:${change.applicationId}`;
+}
+
+function applied(
+  id: string,
+  appliedAt: string,
+  source: AppliedScheduleChange["source"] = "negotiated",
+): AppliedScheduleChange {
   return {
+    source,
     applicationId: id,
     requestId: `request-${id}`,
     organizationId: asOrganizationId("org-1"),
@@ -140,6 +152,33 @@ describe("RecalculateRescheduledCandidates", () => {
       "encounter-flaky",
       "encounter-flaky",
       "encounter-after",
+    ]);
+  });
+
+  it("recalculates a direct fixture edit and acknowledges it under its own source (#360)", async () => {
+    let providerDown = true;
+    const { feed, recalculated, runner, acknowledged } = harness(() =>
+      providerDown ? "unavailable" : "associated",
+    );
+    // Same id in both sources: each is its own change.
+    feed.visible.push(
+      applied("shared-id", "2026-10-06T10:00:00.000Z", "fixture_edit"),
+      applied("shared-id", "2026-10-06T10:01:00.000Z"),
+    );
+
+    const crashed = await runner.execute();
+    expect(crashed.isErr()).toBe(true);
+    expect(acknowledged()).toEqual([]);
+
+    providerDown = false;
+    const retried = await runner.execute();
+
+    expect(retried.isOk() && retried.value).toEqual({ recalculated: 2 });
+    expect(acknowledged()).toEqual(["fixture_edit:shared-id", "shared-id"]);
+    expect(recalculated).toEqual([
+      "encounter-shared-id",
+      "encounter-shared-id",
+      "encounter-shared-id",
     ]);
   });
 });

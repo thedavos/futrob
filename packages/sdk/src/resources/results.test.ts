@@ -17,6 +17,10 @@ describe("createFutrobClient results", () => {
             from: "2026-09-14T02:00:00.000Z",
             to: "2026-09-15T14:00:00.000Z",
           },
+          windows: [
+            { from: "2026-09-14T02:00:00.000Z", to: "2026-09-14T14:00:00.000Z" },
+            { from: "2026-09-15T02:00:00.000Z", to: "2026-09-15T14:00:00.000Z" },
+          ],
           candidates: [],
         });
       }),
@@ -28,6 +32,25 @@ describe("createFutrobClient results", () => {
         from: "2026-09-14T02:00:00.000Z",
         to: "2026-09-15T14:00:00.000Z",
       },
+      windows: [
+        { from: "2026-09-14T02:00:00.000Z", to: "2026-09-14T14:00:00.000Z" },
+        { from: "2026-09-15T02:00:00.000Z", to: "2026-09-15T14:00:00.000Z" },
+      ],
+      candidates: [],
+    });
+  });
+
+  it("reads a list from an API that predates `windows` as its one window (#360)", async () => {
+    const window = { from: "2026-09-14T02:00:00.000Z", to: "2026-09-14T14:00:00.000Z" };
+    const client = createFutrobClient({
+      baseUrl: "https://api.example.com/api/v1",
+      fetchImpl: mockFetch(async () => Response.json({ status: "ready", window, candidates: [] })),
+    });
+
+    await expect(client.results.listEncounterCandidates("encounter-1")).resolves.toEqual({
+      status: "ready",
+      window,
+      windows: [window],
       candidates: [],
     });
   });

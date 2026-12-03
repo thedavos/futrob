@@ -26,6 +26,8 @@ import {
   type EncounterMutationLockPort,
   type EncounterOpenSelectionPort,
   type EncounterParticipantsChangePort,
+  type EncounterStartChangePort,
+  type FixtureEncounterRescheduleLogPort,
   type EncounterParticipantValidationPort,
   type EncounterScheduleRepository,
   type EncounterWindowReaderPort,
@@ -48,6 +50,10 @@ import {
   InMemoryScheduleChangeApplicationFeed,
   PostgresScheduleChangeApplicationFeed,
 } from "@/adapters/scheduling/schedule-change-application-feed.ts";
+import {
+  InMemoryFixtureEncounterRescheduleLog,
+  PostgresFixtureEncounterRescheduleLog,
+} from "@/adapters/scheduling/fixture-encounter-reschedule-log.ts";
 import {
   InMemoryEncounterScheduleRepository,
   PostgresEncounterScheduleRepository,
@@ -92,19 +98,21 @@ export function createSchedulingModule(input: {
   >;
   readonly officialSelections: Pick<OfficialMatchSelectionRepository, "findLatestByEncounter">;
   readonly encounterMutationLock: EncounterMutationLockPort;
-  readonly encounterParticipants: EncounterParticipantsChangePort;
+  /** Withdraws or re-associates candidates when an Encounter's Teams or start change. */
+  readonly encounterChanges: EncounterParticipantsChangePort & EncounterStartChangePort;
   readonly encounterOpenSelection: EncounterOpenSelectionPort;
   readonly competitions: Pick<CompetitionRepository, "findById">;
 }) {
+  const inMemoryOfficialMatches = new InMemoryOfficialMatchRepository();
+  const officialMatches: OfficialMatchRepository = input.pool
+    ? new PostgresOfficialMatchRepository(input.pool)
+    : inMemoryOfficialMatches;
   const encounterStore = input.pool
     ? new PostgresEncounterScheduleRepository(input.pool)
-    : new InMemoryEncounterScheduleRepository();
+    : new InMemoryEncounterScheduleRepository(inMemoryOfficialMatches);
   const encounters: EncounterScheduleRepository = encounterStore;
   const encounterWindow: EncounterWindowReaderPort = encounterStore;
   const encounterAuthorization: EncounterAuthorizationReader = encounterStore;
-  const officialMatches: OfficialMatchRepository = input.pool
-    ? new PostgresOfficialMatchRepository(input.pool)
-    : new InMemoryOfficialMatchRepository();
   const fixturePlans: FixturePlanRepository = input.pool
     ? new PostgresFixturePlanRepository(input.pool)
     : new InMemoryFixturePlanRepository();
@@ -115,9 +123,13 @@ export function createSchedulingModule(input: {
   const scheduleChangeRequests = input.pool
     ? new PostgresScheduleChangeRequestRepository(input.pool)
     : inMemoryRequests;
+  const inMemoryReschedules = new InMemoryFixtureEncounterRescheduleLog();
+  const fixtureReschedules: FixtureEncounterRescheduleLogPort = input.pool
+    ? new PostgresFixtureEncounterRescheduleLog(input.pool)
+    : inMemoryReschedules;
   const scheduleChangeApplications: ScheduleChangeApplicationFeedPort = input.pool
     ? new PostgresScheduleChangeApplicationFeed(input.pool)
-    : new InMemoryScheduleChangeApplicationFeed(inMemoryRequests);
+    : new InMemoryScheduleChangeApplicationFeed(inMemoryRequests, inMemoryReschedules);
   const clock = input.clock ?? new SystemClock();
   const ids = new CryptoIdGenerator();
   const editGuard = new OfficialResultFixtureEditGuard(
@@ -144,7 +156,7 @@ export function createSchedulingModule(input: {
     matches: officialMatches,
     mutationLock: input.encounterMutationLock,
     openSelections: input.encounterOpenSelection,
-    participants: input.encounterParticipants,
+    participants: input.encounterChanges,
     scores: officialScores,
     source: input.fixtureSource,
   });
@@ -199,9 +211,13 @@ export function createSchedulingModule(input: {
       encounters,
       eventPublisher: input.eventPublisher,
       fixtures: fixturePlans,
+      ids,
       matches: officialMatches,
       mutationLock: input.encounterMutationLock,
+      participants: input.encounterChanges,
+      rescheduleLog: fixtureReschedules,
       source: input.fixtureSource,
+      starts: input.encounterChanges,
       transaction: input.transaction,
     }),
     createScheduleChangeRequest: new CreateScheduleChangeRequestUseCase({
@@ -254,7 +270,7 @@ export function createSchedulingModule(input: {
       fixtures: fixturePlans,
       matches: officialMatches,
       mutationLock: input.encounterMutationLock,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       scores: officialScores,
       source: input.fixtureSource,
       swissRounds: reconcileSwissRounds,
@@ -266,7 +282,7 @@ export function createSchedulingModule(input: {
       fixtures: fixturePlans,
       matches: officialMatches,
       mutationLock: input.encounterMutationLock,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       scores: officialScores,
       source: input.fixtureSource,
     }),
@@ -279,7 +295,7 @@ export function createSchedulingModule(input: {
       fixtures: fixturePlans,
       matches: officialMatches,
       mutationLock: input.encounterMutationLock,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       scores: officialScores,
       source: input.fixtureSource,
     }),
@@ -298,7 +314,7 @@ export function createSchedulingModule(input: {
       encounters,
       fixtures: fixturePlans,
       openSelections: input.encounterOpenSelection,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       reconcile: reconcileSwissRounds,
       scores: officialScores,
     }),

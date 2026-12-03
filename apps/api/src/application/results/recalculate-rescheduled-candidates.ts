@@ -10,8 +10,8 @@ export const CANDIDATE_RECALCULATION_CONSUMER = "results.candidate-recalculation
 const PAGE_SIZE = 50;
 
 /**
- * Consumes the schedule change handoff and recalculates the candidates of each rescheduled
- * Encounter from its stored slot starts. It never applies a schedule, selects or approves.
+ * Consumes the schedule change handoff, negotiated changes and direct fixture edits alike, and
+ * recalculates the candidates of each rescheduled Encounter from its stored slot starts. It never applies a schedule, selects or approves.
  * An application is acknowledged only after its recalculation converged or its Encounter is
  * gone; a transient failure or crash leaves it unacknowledged for the next run.
  */
@@ -41,6 +41,7 @@ export class RecalculateRescheduledCandidates {
         if (result.isErr() && !EncounterNotFound.is(result.error)) return err(result.error);
         await this.deps.feed.acknowledge({
           consumer: CANDIDATE_RECALCULATION_CONSUMER,
+          source: application.source,
           applicationId: application.applicationId,
           acknowledgedAt: this.deps.clock.now(),
         });

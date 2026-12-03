@@ -23,7 +23,7 @@ import {
   type GetTeamOfficialSelectionQuery,
   type OfficialSelectionViewDto,
   type OfficialSelectionCommandResponse,
-  listEncounterCandidatesResponseSchema,
+  listEncounterCandidatesReadSchema,
   type ListEncounterCandidatesResponse,
   listCompetitionDisputesResponseSchema,
   type ListCompetitionDisputesResponse,
@@ -260,7 +260,7 @@ export function createResultsResource(http: HttpClient) {
         path: apiPath("encounters", encounterId, "candidates"),
         method: "GET",
         options,
-        parse: (data) => listEncounterCandidatesResponseSchema.parse(data),
+        parse: (data) => listEncounterCandidatesReadSchema.parse(data),
       });
     },
   };

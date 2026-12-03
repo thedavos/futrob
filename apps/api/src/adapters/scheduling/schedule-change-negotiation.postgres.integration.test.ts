@@ -428,7 +428,10 @@ async function negotiationModule(
     },
     officialSelections: { findLatestByEncounter: async () => null },
     encounterMutationLock: new PostgresEncounterMutationLock(pool),
-    encounterParticipants: { participantsChanged: async () => undefined },
+    encounterChanges: {
+      participantsChanged: async () => undefined,
+      startChanged: async () => undefined,
+    },
     encounterOpenSelection: { cancelOpen: async () => undefined },
     competitions,
   });

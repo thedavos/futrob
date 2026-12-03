@@ -531,8 +531,12 @@ describe("EditFixtureEncounterUseCase on a Swiss plan", () => {
       encounters: fixture.snapshots,
       eventPublisher: { publish: async () => undefined, publishMany: async () => undefined },
       fixtures: fixture.fixtures,
+      ids: { generate: () => "reschedule-1" },
       matches: fixture.matches,
       mutationLock: { runExclusive: async (_id, operation) => operation() },
+      participants: { participantsChanged: async () => undefined },
+      rescheduleLog: { record: async () => undefined },
+      starts: { startChanged: async () => undefined },
       source: fixture.fixtureSource,
       transaction: { runInTransaction: async (operation) => operation() },
     });

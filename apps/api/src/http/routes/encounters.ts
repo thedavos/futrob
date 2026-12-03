@@ -93,6 +93,10 @@ export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
               from: result.value.window.from.toISOString(),
               to: result.value.window.to.toISOString(),
             },
+            windows: result.value.windows.map((window) => ({
+              from: window.from.toISOString(),
+              to: window.to.toISOString(),
+            })),
             candidates: result.value.candidates.map((candidate) => ({
               ...candidate,
               occurredAt: candidate.occurredAt.toISOString(),

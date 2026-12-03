@@ -3201,8 +3201,9 @@ export const en: Catalog = {
   "encounter.outcome.draw": "Draw",
   "encounter.candidates.title": "Candidate EA matches",
   "encounter.candidates.description":
-    "EA matches between both teams' clubs around kickoff. Choosing one sends nothing.",
-  "encounter.candidates.window": ({ from, to }) => `Searched between ${from} and ${to}`,
+    "EA matches between both teams' clubs around each match's kickoff. Choosing one sends nothing.",
+  "encounter.candidates.window": ({ ranges }) => `Searched ${ranges}`,
+  "encounter.candidates.windowRange": ({ from, to }) => `between ${from} and ${to}`,
   "encounter.candidates.updated": ({ time }) => `Updated at ${time}`,
   "encounter.candidates.refresh": "Refresh candidates",
   "encounter.candidates.refreshing": "Refreshing candidates",

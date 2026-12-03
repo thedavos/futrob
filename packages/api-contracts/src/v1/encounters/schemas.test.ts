@@ -4,6 +4,7 @@ import {
   getMyNextEncounterResponseSchema,
   listCompetitionEncountersReadSchema,
   listCompetitionEncountersResponseSchema,
+  listEncounterCandidatesReadSchema,
   listEncounterCandidatesResponseSchema,
   createScheduleChangeRequestSchema,
   listScheduleChangeRequestsResponseSchema,
@@ -147,13 +148,23 @@ describe("listEncounterCandidatesResponseSchema", () => {
       from: "2026-09-14T02:00:00.000Z",
       to: "2026-09-15T14:00:00.000Z",
     };
+    const windows = [window];
     expect(
       listEncounterCandidatesResponseSchema.parse({
         status: "ready",
         window,
+        windows,
         candidates: [],
       }),
-    ).toEqual({ status: "ready", window, candidates: [] });
+    ).toEqual({ status: "ready", window, windows, candidates: [] });
+    expect(
+      listEncounterCandidatesResponseSchema.safeParse({
+        status: "ready",
+        window,
+        windows: [],
+        candidates: [],
+      }).success,
+    ).toBe(false);
     expect(
       listEncounterCandidatesResponseSchema.parse({
         status: "clubs_not_connected",
@@ -165,6 +176,20 @@ describe("listEncounterCandidatesResponseSchema", () => {
     });
   });
 
+  it("reads a ready list from an API that predates `windows` as one window (#360)", () => {
+    const window = { from: "2026-09-14T14:00:00.000Z", to: "2026-09-15T02:00:00.000Z" };
+
+    expect(
+      listEncounterCandidatesReadSchema.parse({ status: "ready", window, candidates: [] }),
+    ).toEqual({ status: "ready", window, windows: [window], candidates: [] });
+    expect(listEncounterCandidatesReadSchema.parse({ status: "provider_mismatch" })).toEqual({
+      status: "provider_mismatch",
+    });
+    expect(() =>
+      listEncounterCandidatesResponseSchema.parse({ status: "ready", window, candidates: [] }),
+    ).toThrow();
+  });
+
   it("validates a safe candidate projection without provider player payloads", () => {
     const parsed = listEncounterCandidatesResponseSchema.parse({
       status: "ready",
@@ -172,6 +197,7 @@ describe("listEncounterCandidatesResponseSchema", () => {
         from: "2026-09-14T02:00:00.000Z",
         to: "2026-09-15T14:00:00.000Z",
       },
+      windows: [{ from: "2026-09-14T02:00:00.000Z", to: "2026-09-15T14:00:00.000Z" }],
       candidates: [
         {
           reference: { providerKey: "ea-clubs", externalId: "match-1" },
