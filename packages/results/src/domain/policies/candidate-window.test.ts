@@ -43,8 +43,12 @@ describe("candidateSearchWindowsFor", () => {
   });
 
   it("falls back to the Encounter start without slot starts", () => {
-    expect(candidateSearchWindowsFor(base)).toEqual([
+    const encounterWindow = [
       { from: new Date("2026-09-15T14:00:00.000Z"), to: new Date("2026-09-16T02:00:00.000Z") },
-    ]);
+    ];
+    expect(candidateSearchWindowsFor(base)).toEqual(encounterWindow);
+    expect(candidateSearchWindowsFor({ ...base, officialMatchStarts: [] })).toEqual(
+      encounterWindow,
+    );
   });
 });

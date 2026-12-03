@@ -436,18 +436,21 @@ export const encounterCandidateWindowSchema = z.object({
   to: z.string().datetime(),
 });
 
-export const listEncounterCandidatesResponseSchema = z.discriminatedUnion("status", [
-  z.object({
-    status: z.literal("ready"),
-    /**
-     * @deprecated Span from the first to the last searched window, gaps included; read
-     * `windows`. Kept for older clients.
-     */
-    window: encounterCandidateWindowSchema,
-    /** Windows searched, earliest first: ±6 h around each OfficialMatch slot, overlaps merged. */
-    windows: z.array(encounterCandidateWindowSchema).min(1),
-    candidates: z.array(encounterCandidateSchema),
-  }),
+/** Windows searched, earliest first: ±6 h around each OfficialMatch slot, overlaps merged. */
+const searchedWindowsSchema = z.array(encounterCandidateWindowSchema).min(1);
+
+const readyEncounterCandidatesSchema = z.object({
+  status: z.literal("ready"),
+  /**
+   * @deprecated Span from the first to the last searched window, gaps included; read
+   * `windows`. Kept for older clients.
+   */
+  window: encounterCandidateWindowSchema,
+  windows: searchedWindowsSchema,
+  candidates: z.array(encounterCandidateSchema),
+});
+
+const unavailableEncounterCandidatesSchemas = [
   z.object({
     status: z.literal("clubs_not_connected"),
     sides: z
@@ -458,8 +461,29 @@ export const listEncounterCandidatesResponseSchema = z.discriminatedUnion("statu
   z.object({
     status: z.literal("provider_mismatch"),
   }),
+] as const;
+
+export const listEncounterCandidatesResponseSchema = z.discriminatedUnion("status", [
+  readyEncounterCandidatesSchema,
+  ...unavailableEncounterCandidatesSchemas,
 ]);
 
 export type EncounterCandidateDto = z.infer<typeof encounterCandidateSchema>;
 export type EncounterCandidateWindowDto = z.infer<typeof encounterCandidateWindowSchema>;
 export type ListEncounterCandidatesResponse = z.infer<typeof listEncounterCandidatesResponseSchema>;
+
+/**
+ * What a client reads: the same response, also from a product API that predates `windows`
+ * (#360). The web Worker can deploy before the API, so a missing `windows` reads as the one
+ * `window` that API searched. Use it to parse; the API parses with the strict schema.
+ */
+export const listEncounterCandidatesReadSchema = z
+  .discriminatedUnion("status", [
+    readyEncounterCandidatesSchema.extend({
+      windows: searchedWindowsSchema.optional(),
+    }),
+    ...unavailableEncounterCandidatesSchemas,
+  ])
+  .transform((data): ListEncounterCandidatesResponse =>
+    data.status === "ready" ? { ...data, windows: data.windows ?? [data.window] } : data,
+  );

@@ -2,7 +2,7 @@ import {
   encounterViewReadSchema,
   listCompetitionDisputesResponseSchema,
   listCompetitionEncountersReadSchema,
-  listEncounterCandidatesResponseSchema,
+  listEncounterCandidatesReadSchema,
 } from "@futrob/api-contracts";
 import type { FutrobClient } from "@futrob/sdk";
 import {
@@ -66,7 +66,7 @@ export function handleListEncounterCandidates(
 ): Promise<Response> {
   return respond(async () => {
     const { client } = await connect(request);
-    return listEncounterCandidatesResponseSchema.parse(
+    return listEncounterCandidatesReadSchema.parse(
       await client.results.listEncounterCandidates(scope.encounterId),
     );
   });

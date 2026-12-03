@@ -48,7 +48,7 @@ Do not copy score, clubs, players, or raw payload into this table. Join `provide
 - `RecalculateEncounterCandidatesUseCase` is the same reconcile keyed by `encounterId`. The schedule change handoff (negotiated changes and direct fixture edits) and `EncounterParticipantsChangePort` (advancement, Swiss rounds and fixture pairing edits) call it.
 - `SelectOfficialMatchesUseCase` requires an associated row with `eligible = true`. Code `results.candidate_not_associated` otherwise. Failed select does not overwrite the previous selection.
 
-`ListEncounterCandidatesUseCase` stays a live window read. It searches `candidateSearchWindowsFor`, the slot windows with overlapping ones merged, lists a match found by two windows once (by provider reference) and returns `windows`. `window` is the span from the first to the last window, kept for older clients. Persist is for history and select integrity.
+`ListEncounterCandidatesUseCase` stays a live window read. It searches `candidateSearchWindowsFor`, the slot windows with overlapping ones merged, lists a match found by two windows once (by provider reference) and returns `windows`. `window` is the span from the first to the last window, kept for older clients. The SDK and the web BFF parse with `listEncounterCandidatesReadSchema`, which reads a response from an API that predates `windows` as its one `window`, because the web Worker can deploy first. Persist is for history and select integrity.
 
 ## DI and consumers
 

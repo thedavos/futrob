@@ -4,6 +4,7 @@ import {
   getMyNextEncounterResponseSchema,
   listCompetitionEncountersReadSchema,
   listCompetitionEncountersResponseSchema,
+  listEncounterCandidatesReadSchema,
   listEncounterCandidatesResponseSchema,
   createScheduleChangeRequestSchema,
   listScheduleChangeRequestsResponseSchema,
@@ -173,6 +174,20 @@ describe("listEncounterCandidatesResponseSchema", () => {
     expect(listEncounterCandidatesResponseSchema.parse({ status: "provider_mismatch" })).toEqual({
       status: "provider_mismatch",
     });
+  });
+
+  it("reads a ready list from an API that predates `windows` as one window (#360)", () => {
+    const window = { from: "2026-09-14T14:00:00.000Z", to: "2026-09-15T02:00:00.000Z" };
+
+    expect(
+      listEncounterCandidatesReadSchema.parse({ status: "ready", window, candidates: [] }),
+    ).toEqual({ status: "ready", window, windows: [window], candidates: [] });
+    expect(listEncounterCandidatesReadSchema.parse({ status: "provider_mismatch" })).toEqual({
+      status: "provider_mismatch",
+    });
+    expect(() =>
+      listEncounterCandidatesResponseSchema.parse({ status: "ready", window, candidates: [] }),
+    ).toThrow();
   });
 
   it("validates a safe candidate projection without provider player payloads", () => {

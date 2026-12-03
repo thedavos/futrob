@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS fixture_encounter_reschedules (
   competition_id TEXT NOT NULL,
   fixture_plan_id TEXT NOT NULL,
   encounter_id TEXT NOT NULL,
-  request_id TEXT NOT NULL CHECK (request_id <> ''),
+  request_id TEXT NOT NULL CHECK (char_length(btrim(request_id)) > 0),
   applied_by_actor_id TEXT NOT NULL REFERENCES actors (id) ON DELETE RESTRICT,
   previous_start_at TIMESTAMPTZ NOT NULL,
   applied_start_at TIMESTAMPTZ NOT NULL,

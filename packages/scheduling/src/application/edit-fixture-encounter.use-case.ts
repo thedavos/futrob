@@ -259,7 +259,8 @@ export class EditFixtureEncounterUseCase {
           });
         }
         const occurredAt = this.deps.clock.now();
-        if (moved) {
+        // Only an Encounter between two Teams has candidates to recalculate.
+        if (moved && teamOf(after.home) && teamOf(after.away)) {
           await this.deps.rescheduleLog.record({
             id: this.deps.ids.generate(),
             organizationId: input.organizationId,

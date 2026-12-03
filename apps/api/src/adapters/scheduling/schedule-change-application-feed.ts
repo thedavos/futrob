@@ -119,16 +119,24 @@ export class PostgresScheduleChangeApplicationFeed implements ScheduleChangeAppl
     });
   }
 
+  /**
+   * A change whose Encounter was removed after it was listed is gone with it (ON DELETE
+   * CASCADE); acknowledging it is then a no-op instead of a foreign key violation.
+   */
   async acknowledge(input: AcknowledgeInput): Promise<void> {
     const sql =
       input.source === "negotiated"
         ? `INSERT INTO schedule_change_application_acknowledgements (
              consumer, application_id, acknowledged_at
-           ) VALUES ($1, $2, $3)
+           )
+           SELECT $1, $2, $3
+           WHERE EXISTS (SELECT 1 FROM schedule_change_applications WHERE id = $2)
            ON CONFLICT (consumer, application_id) DO NOTHING`
         : `INSERT INTO fixture_encounter_reschedule_acknowledgements (
              consumer, reschedule_id, acknowledged_at
-           ) VALUES ($1, $2, $3)
+           )
+           SELECT $1, $2, $3
+           WHERE EXISTS (SELECT 1 FROM fixture_encounter_reschedules WHERE id = $2)
            ON CONFLICT (consumer, reschedule_id) DO NOTHING`;
     await getPgExecutor(this.pool).query(sql, [
       input.consumer,

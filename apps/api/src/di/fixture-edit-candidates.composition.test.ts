@@ -303,7 +303,7 @@ function suite(backend: () => Promise<Backend>) {
         listed.value.candidates.map((candidate) => candidate.reference.externalId),
     ).toEqual(["tuesday-20-10", "thursday-20-15"]);
     const wednesday = await propose(["tuesday-20-10", "wednesday-15-00"], "propose-wednesday");
-    expect(wednesday.isErr()).toBe(true);
+    expect(wednesday.isErr() && wednesday.error.code).toBe("results.candidate_not_associated");
     const proposed = await propose(["tuesday-20-10", "thursday-20-15"], "propose-thursday");
     expect(proposed.isOk()).toBe(true);
   });
@@ -363,6 +363,25 @@ function suite(backend: () => Promise<Backend>) {
     expect(again.isOk() && again.value).toEqual({ recalculated: 0 });
   });
 
+  it("acknowledges a change whose Encounter was removed after it was listed", async () => {
+    const { modules } = await seedLeague(await backend(), []);
+    const feed = modules.scheduling.scheduleChangeApplications;
+
+    for (const source of ["negotiated", "fixture_edit"] as const) {
+      await expect(
+        feed.acknowledge({
+          consumer: "results.candidate-recalculation",
+          source,
+          applicationId: `removed-${source}`,
+          acknowledgedAt: NOW,
+        }),
+      ).resolves.toBeUndefined();
+    }
+    expect(
+      await feed.listUnacknowledged({ consumer: "results.candidate-recalculation", limit: 10 }),
+    ).toEqual([]);
+  });
+
   it("withdraws the previous pairing's candidates when the organizer changes the Teams", async () => {
     const { eligibility, edit, propose } = await seedLeague(await backend(), [
       playedAt("home-vs-newcomer", "2026-09-14T20:30:00.000Z", {
@@ -384,7 +403,7 @@ function suite(backend: () => Promise<Backend>) {
       ["m-2", false],
     ]);
     const previous = await propose(["m-1"], "propose-previous-pairing");
-    expect(previous.isErr()).toBe(true);
+    expect(previous.isErr() && previous.error.code).toBe("results.candidate_not_associated");
     const current = await propose(["home-vs-newcomer"], "propose-current-pairing");
     expect(current.isOk()).toBe(true);
   });

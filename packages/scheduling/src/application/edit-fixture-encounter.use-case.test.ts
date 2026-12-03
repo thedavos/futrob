@@ -261,6 +261,24 @@ describe("EditFixtureEncounterUseCase", () => {
       expect(harness.participantChanges).toEqual([]);
     });
 
+    it("records nothing for an Encounter that waits for a bye or a result", async () => {
+      const bye = original.stages
+        .flatMap((stage) => stage.rounds.flatMap((round) => round.encounters))
+        .find((item) => item.home.kind === "bye" || item.away.kind === "bye");
+      if (!bye) throw new Error("fixture has no bye");
+      const harness = createUseCase({});
+
+      const moved = await harness.useCase.execute({
+        ...edit,
+        encounterId: bye.id,
+        scheduledStartAt: new Date("2026-09-02T23:30:00.000Z"),
+        requestId: "move-bye",
+      });
+
+      expect(moved.isOk()).toBe(true);
+      expect(harness.reschedules).toEqual([]);
+    });
+
     it("records nothing when the edit keeps the start", async () => {
       const harness = createUseCase({});
 

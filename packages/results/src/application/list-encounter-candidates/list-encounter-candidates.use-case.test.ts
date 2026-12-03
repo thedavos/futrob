@@ -276,6 +276,22 @@ describe("ListEncounterCandidatesUseCase", () => {
       });
     });
 
+    it("orders matches played at the same time by provider reference", async () => {
+      const result = await listFor(
+        [{ slot: 1, scheduledStartAt: tuesday }],
+        [
+          matchAt("b-same-time", "2026-09-15T20:10:00.000Z"),
+          matchAt("a-same-time", "2026-09-15T20:10:00.000Z"),
+        ],
+      );
+
+      expect(
+        result.isOk() &&
+          result.value.status === "ready" &&
+          result.value.candidates.map((candidate) => candidate.reference.externalId),
+      ).toEqual(["a-same-time", "b-same-time"]);
+    });
+
     it("lists a match inside both slot windows once", async () => {
       const result = await listFor(
         [

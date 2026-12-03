@@ -131,10 +131,7 @@ export class ListEncounterCandidatesUseCase {
         });
         if (read.status !== "ready") return ok(read);
         for (const match of read.matches) {
-          const key = externalReferenceKey({
-            providerKey: match.provider.key,
-            externalId: match.provider.externalMatchId,
-          });
+          const key = referenceKeyOf(match);
           if (!matches.has(key)) matches.set(key, match);
         }
       }
@@ -157,7 +154,18 @@ export class ListEncounterCandidatesUseCase {
 }
 
 function byOccurredAt(left: ProviderMatch, right: ProviderMatch): number {
-  return compareTime(left.occurredAt, right.occurredAt);
+  const time = compareTime(left.occurredAt, right.occurredAt);
+  if (time !== 0) return time;
+  const leftKey = referenceKeyOf(left);
+  const rightKey = referenceKeyOf(right);
+  return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
+}
+
+function referenceKeyOf(match: ProviderMatch): string {
+  return externalReferenceKey({
+    providerKey: match.provider.key,
+    externalId: match.provider.externalMatchId,
+  });
 }
 
 function toCandidateSummary(match: ProviderMatch): EncounterCandidateSummary {

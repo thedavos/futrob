@@ -17,13 +17,13 @@ export function candidateWindowFor(scheduledStartAt: Date): CandidateWindow {
   };
 }
 
-/** One window per distinct slot start, earliest first. */
+/** One window per distinct slot start, earliest first; never empty. */
 export function candidateWindowsFor(
   encounter: Pick<EncounterScheduleSnapshot, "scheduledStartAt" | "officialMatchStarts">,
 ): readonly CandidateWindow[] {
-  const starts = encounter.officialMatchStarts?.map((slot) => slot.scheduledStartAt.getTime()) ?? [
-    encounter.scheduledStartAt.getTime(),
-  ];
+  const starts = encounter.officialMatchStarts?.length
+    ? encounter.officialMatchStarts.map((slot) => slot.scheduledStartAt.getTime())
+    : [encounter.scheduledStartAt.getTime()];
   return [...new Set(starts)]
     .sort((left, right) => left - right)
     .map((start) => candidateWindowFor(new Date(start)));
