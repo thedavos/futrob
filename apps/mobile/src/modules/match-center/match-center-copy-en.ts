@@ -1,4 +1,5 @@
 import type { MatchCenterCopy } from "./match-center-copy";
+import { listOf } from "./searched-ranges";
 
 export const en: MatchCenterCopy = {
   back: "Back",
@@ -30,8 +31,12 @@ export const en: MatchCenterCopy = {
   draw: "Draw",
   candidatesTitle: "Candidate EA matches",
   candidatesDescription:
-    "EA matches between both teams' clubs near the kickoff. Choosing one sends nothing.",
-  candidatesWindow: (from, to) => `Searched between ${from} and ${to}`,
+    "EA matches between both teams' clubs around each match's kickoff. Choosing one sends nothing.",
+  candidatesWindow: (ranges) =>
+    `Searched ${listOf(
+      ranges.map(({ from, to }) => `between ${from} and ${to}`),
+      "and",
+    )}`,
   candidatesUpdated: (time) => `Updated at ${time}`,
   candidatesRefresh: "Refresh candidates",
   candidatesRefreshFailed: "We couldn't refresh. You're seeing the last candidates loaded.",

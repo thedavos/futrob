@@ -26,6 +26,7 @@ import {
   type EncounterMutationLockPort,
   type EncounterOpenSelectionPort,
   type EncounterParticipantsChangePort,
+  type EncounterStartChangePort,
   type FixtureEncounterRescheduleLogPort,
   type EncounterParticipantValidationPort,
   type EncounterScheduleRepository,
@@ -97,7 +98,8 @@ export function createSchedulingModule(input: {
   >;
   readonly officialSelections: Pick<OfficialMatchSelectionRepository, "findLatestByEncounter">;
   readonly encounterMutationLock: EncounterMutationLockPort;
-  readonly encounterParticipants: EncounterParticipantsChangePort;
+  /** Withdraws or re-associates candidates when an Encounter's Teams or start change. */
+  readonly encounterChanges: EncounterParticipantsChangePort & EncounterStartChangePort;
   readonly encounterOpenSelection: EncounterOpenSelectionPort;
   readonly competitions: Pick<CompetitionRepository, "findById">;
 }) {
@@ -154,7 +156,7 @@ export function createSchedulingModule(input: {
     matches: officialMatches,
     mutationLock: input.encounterMutationLock,
     openSelections: input.encounterOpenSelection,
-    participants: input.encounterParticipants,
+    participants: input.encounterChanges,
     scores: officialScores,
     source: input.fixtureSource,
   });
@@ -212,9 +214,10 @@ export function createSchedulingModule(input: {
       ids,
       matches: officialMatches,
       mutationLock: input.encounterMutationLock,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       rescheduleLog: fixtureReschedules,
       source: input.fixtureSource,
+      starts: input.encounterChanges,
       transaction: input.transaction,
     }),
     createScheduleChangeRequest: new CreateScheduleChangeRequestUseCase({
@@ -267,7 +270,7 @@ export function createSchedulingModule(input: {
       fixtures: fixturePlans,
       matches: officialMatches,
       mutationLock: input.encounterMutationLock,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       scores: officialScores,
       source: input.fixtureSource,
       swissRounds: reconcileSwissRounds,
@@ -279,7 +282,7 @@ export function createSchedulingModule(input: {
       fixtures: fixturePlans,
       matches: officialMatches,
       mutationLock: input.encounterMutationLock,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       scores: officialScores,
       source: input.fixtureSource,
     }),
@@ -292,7 +295,7 @@ export function createSchedulingModule(input: {
       fixtures: fixturePlans,
       matches: officialMatches,
       mutationLock: input.encounterMutationLock,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       scores: officialScores,
       source: input.fixtureSource,
     }),
@@ -311,7 +314,7 @@ export function createSchedulingModule(input: {
       encounters,
       fixtures: fixturePlans,
       openSelections: input.encounterOpenSelection,
-      participants: input.encounterParticipants,
+      participants: input.encounterChanges,
       reconcile: reconcileSwissRounds,
       scores: officialScores,
     }),

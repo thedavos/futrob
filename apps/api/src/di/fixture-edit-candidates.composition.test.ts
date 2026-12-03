@@ -309,7 +309,7 @@ function suite(backend: () => Promise<Backend>) {
   });
 
   it("recalculates after a direct reschedule, through a crash, keeping old matches as evidence", async () => {
-    const { modules, eligibility, edit } = await seedLeague(await backend(), [
+    const { modules, eligibility, edit, propose } = await seedLeague(await backend(), [
       playedAt("next-day-23-15", "2026-09-15T23:15:00.000Z"),
     ]);
     expect(await eligibility()).toEqual([
@@ -322,11 +322,14 @@ function suite(backend: () => Promise<Backend>) {
       scheduledStartAt: new Date("2026-09-15T23:00:00.000Z"),
     });
     expect(moved.isOk()).toBe(true);
-    // The edit commits the new start and the pending work; the consumer recalculates.
+    // The edit withdraws the previous start's candidates with the new start, so nobody can
+    // officialize them while the pending work waits; the consumer associates the new window.
     expect(await eligibility()).toEqual([
-      ["m-1", true],
-      ["m-2", true],
+      ["m-1", false],
+      ["m-2", false],
     ]);
+    const stale = await propose(["m-1"], "propose-before-recalculation");
+    expect(stale.isErr() && stale.error.code).toBe("results.candidate_not_associated");
 
     const recalculate = vi
       .spyOn(modules.results.recalculateEncounterCandidates, "execute")
@@ -336,8 +339,8 @@ function suite(backend: () => Promise<Backend>) {
     );
     recalculate.mockRestore();
     expect(await eligibility()).toEqual([
-      ["m-1", true],
-      ["m-2", true],
+      ["m-1", false],
+      ["m-2", false],
     ]);
 
     const retried = await modules.recalculateRescheduledCandidates.execute();

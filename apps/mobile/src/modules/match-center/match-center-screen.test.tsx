@@ -68,8 +68,12 @@ function candidate(externalId: string, homeGoals: number, awayGoals: number, min
 
 const candidates: ListEncounterCandidatesResponse = {
   status: "ready",
-  window: { from: "2026-09-16T23:00:00.000Z", to: "2026-09-17T04:00:00.000Z" },
-  windows: [{ from: "2026-09-16T23:00:00.000Z", to: "2026-09-17T04:00:00.000Z" }],
+  window: { from: "2026-09-16T23:00:00.000Z", to: "2026-09-19T04:00:00.000Z" },
+  // Slots on different days: the gap between both windows was never searched (#360).
+  windows: [
+    { from: "2026-09-16T23:00:00.000Z", to: "2026-09-17T04:00:00.000Z" },
+    { from: "2026-09-18T23:00:00.000Z", to: "2026-09-19T04:00:00.000Z" },
+  ],
   candidates: [candidate("m-1", 2, 1, 5), candidate("m-2", 1, 1, 45), candidate("m-3", 0, 3, 50)],
 };
 
@@ -174,6 +178,13 @@ describe("Match Center on the Encounter route", () => {
     expect(await screen.findByRole("heading", { name: "Cuervos FC VS Maderas FC" })).toBeTruthy();
     expect(await screen.findByText("Actúas por: Cuervos FC")).toBeTruthy();
     expect(await screen.findByText("Aún no hay propuesta")).toBeTruthy();
+    const lima = (iso: string) => formatInCompetitionZone(iso, "America/Lima", "es");
+    expect(
+      await screen.findByText(
+        `Buscados entre ${lima("2026-09-16T23:00:00.000Z")} y ${lima("2026-09-17T04:00:00.000Z")}` +
+          ` y entre ${lima("2026-09-18T23:00:00.000Z")} y ${lima("2026-09-19T04:00:00.000Z")}`,
+      ),
+    ).toBeTruthy();
     expect(
       screen.getByText("Asigna un partido EA a cada partido oficial para ver la serie."),
     ).toBeTruthy();

@@ -2,6 +2,7 @@ import type { OfficialSelectionActionDto, OfficialSelectionViewDto } from "@futr
 import type { OperatorCommand, TeamCommand } from "@futrob/sdk";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import { en } from "./match-center-copy-en";
+import { listOf, type SearchedRange } from "./searched-ranges";
 
 type SelectionStatus = NonNullable<OfficialSelectionViewDto["selection"]>["status"];
 type DisputeStatus = OfficialSelectionViewDto["disputes"][number]["status"];
@@ -47,8 +48,12 @@ export const es = {
   draw: "Empate",
   candidatesTitle: "Partidos EA candidatos",
   candidatesDescription:
-    "Partidos EA entre los clubes de ambos equipos cerca del horario. Elegir uno no envía nada.",
-  candidatesWindow: (from: string, to: string) => `Buscados entre ${from} y ${to}`,
+    "Partidos EA entre los clubes de ambos equipos cerca del horario de cada partido. Elegir uno no envía nada.",
+  candidatesWindow: (ranges: readonly SearchedRange[]) =>
+    `Buscados ${listOf(
+      ranges.map(({ from, to }) => `entre ${from} y ${to}`),
+      "y",
+    )}`,
   candidatesUpdated: (time: string) => `Actualizado a las ${time}`,
   candidatesRefresh: "Actualizar candidatos",
   candidatesRefreshFailed: "No pudimos actualizar. Ves los últimos candidatos cargados.",

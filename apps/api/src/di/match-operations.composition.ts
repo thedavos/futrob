@@ -145,7 +145,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     officialResults,
     officialSelections,
     encounterMutationLock,
-    encounterParticipants,
+    encounterChanges: encounterParticipants,
     encounterOpenSelection,
     competitions: competitions.repository,
     fixtureSource,

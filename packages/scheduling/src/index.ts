@@ -88,6 +88,7 @@ export type {
 } from "./domain/policies/reconcile-fixture-advancement.ts";
 export { seriesWinnerSide } from "./domain/policies/reconcile-fixture-advancement.ts";
 export type { EncounterParticipantsChangePort } from "./domain/ports/encounter-participants-change.port.ts";
+export type { EncounterStartChangePort } from "./domain/ports/encounter-start-change.port.ts";
 export type {
   FixtureEncounterReschedule,
   FixtureEncounterRescheduleLogPort,

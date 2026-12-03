@@ -9,7 +9,7 @@ import { SectionHeading } from "./match-center-parts";
 import type { CandidatesState } from "./use-match-center";
 
 /**
- * EA matches between both Teams' clubs near the kickoff. Choosing one for an official slot is
+ * EA matches between both Teams' clubs around each official match's kickoff. Choosing one for an official slot is
  * a local draft: it previews the score and feeds a proposal, and sends nothing on its own.
  */
 export function CandidatesSection({
@@ -91,7 +91,9 @@ export function CandidatesSection({
         ) : (
           <>
             <Text role="caption" color="muted-foreground">
-              {copy.candidatesWindow(at(state.data.window.from), at(state.data.window.to))}
+              {copy.candidatesWindow(
+                state.data.windows.map((window) => ({ from: at(window.from), to: at(window.to) })),
+              )}
             </Text>
             {state.data.candidates.map((candidate) => (
               <CandidateCard

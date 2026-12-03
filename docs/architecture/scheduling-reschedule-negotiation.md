@@ -147,9 +147,14 @@ por el puerto `FixtureEncounterRescheduleLogPort`. El feed lista ambas fuentes c
 `AppliedScheduleChange.source` (`negotiated` o `fixture_edit`), ordenadas por
 `(applied_at, source, id)`, y `acknowledge` escribe en la tabla de confirmaciones de cada fuente
 (`fixture_encounter_reschedule_acknowledgements` para las ediciones). Las ediciones directas
-anteriores a `0074` no se reprocesan y no consumen cupo de reprogramación. Cambiar los Teams no
-pasa por el handoff: retira la elegibilidad del cruce anterior y recalcula en la transacción de la
-edición, como el avance de llaves.
+anteriores a `0074` no se reprocesan y no consumen cupo de reprogramación.
+
+En la misma transacción, la edición retira la elegibilidad de los candidatos del horario anterior
+(`EncounterStartChangePort.startChanged`, que invalida sin recalcular). Así nadie puede proponer ni
+confirmar un partido del horario anterior mientras el consumidor espera; los candidatos de la
+ventana nueva vuelven a ser elegibles cuando el consumidor recalcula. Cambiar los Teams usa
+`EncounterParticipantsChangePort`: retira la elegibilidad del cruce anterior y recalcula en la
+transacción de la edición, como el avance de llaves.
 
 `RecalculateRescheduledCandidates` (`apps/api/src/application/results/`) es el consumidor
 `results.candidate-recalculation`. Llama a `recalculateEncounterCandidates` con la organización y

@@ -536,6 +536,7 @@ describe("EditFixtureEncounterUseCase on a Swiss plan", () => {
       mutationLock: { runExclusive: async (_id, operation) => operation() },
       participants: { participantsChanged: async () => undefined },
       rescheduleLog: { record: async () => undefined },
+      starts: { startChanged: async () => undefined },
       source: fixture.fixtureSource,
       transaction: { runInTransaction: async (operation) => operation() },
     });

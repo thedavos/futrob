@@ -82,6 +82,7 @@ function createUseCase(input: {
   readonly matches?: Matches;
   readonly participants?: readonly ReturnType<typeof asTeamId>[];
   readonly participantsChanged?: () => Promise<void>;
+  readonly startChanged?: () => Promise<void>;
 }) {
   let stored = input.plan ?? original;
   const audits = input.audits ?? [];
@@ -89,6 +90,7 @@ function createUseCase(input: {
   const snapshots = new Snapshots();
   const reschedules: FixtureEncounterReschedule[] = [];
   const participantChanges: unknown[] = [];
+  const startChanges: unknown[] = [];
   let nextId = 0;
   return {
     get stored() {
@@ -99,6 +101,7 @@ function createUseCase(input: {
     snapshots,
     reschedules,
     participantChanges,
+    startChanges,
     useCase: new EditFixtureEncounterUseCase({
       authorization: authorization(),
       audit: {
@@ -151,6 +154,12 @@ function createUseCase(input: {
         },
       },
       rescheduleLog: { record: async (entry) => void reschedules.push(entry) },
+      starts: {
+        startChanged: async (change) => {
+          startChanges.push(change);
+          await input.startChanged?.();
+        },
+      },
       source: {
         load: async () => ({
           organizationId,
@@ -258,6 +267,10 @@ describe("EditFixtureEncounterUseCase", () => {
           appliedAt: new Date("2026-08-11T22:00:00.000Z"),
         },
       ]);
+      // The previous start's candidates stop being eligible in this transaction (#360 review).
+      expect(harness.startChanges).toEqual([
+        { organizationId, competitionId, encounterId: teamEncounter.id },
+      ]);
       expect(harness.participantChanges).toEqual([]);
     });
 
@@ -277,6 +290,7 @@ describe("EditFixtureEncounterUseCase", () => {
 
       expect(moved.isOk()).toBe(true);
       expect(harness.reschedules).toEqual([]);
+      expect(harness.startChanges).toEqual([]);
     });
 
     it("records nothing when the edit keeps the start", async () => {
@@ -290,6 +304,7 @@ describe("EditFixtureEncounterUseCase", () => {
 
       expect(harness.reschedules).toEqual([]);
       expect(harness.participantChanges).toEqual([]);
+      expect(harness.startChanges).toEqual([]);
     });
 
     it("withdraws the previous pairing's candidates when the Teams change", async () => {
@@ -307,6 +322,7 @@ describe("EditFixtureEncounterUseCase", () => {
         { organizationId, competitionId, encounterId: teamEncounter.id },
       ]);
       expect(harness.reschedules).toEqual([]);
+      expect(harness.startChanges).toEqual([]);
     });
 
     it("fails the edit when the candidates cannot follow the new pairing", async () => {
@@ -325,6 +341,24 @@ describe("EditFixtureEncounterUseCase", () => {
           requestId: "repair-fails",
         }),
       ).rejects.toThrow("candidate store unavailable");
+      expect(harness.audits).toEqual([]);
+    });
+
+    it("fails the edit when the previous start's candidates cannot be withdrawn", async () => {
+      const harness = createUseCase({
+        startChanged: async () => {
+          throw new Error("candidate store unavailable");
+        },
+      });
+
+      await expect(
+        harness.useCase.execute({
+          ...edit,
+          scheduledStartAt: new Date("2026-09-02T23:00:00.000Z"),
+          requestId: "move-fails",
+        }),
+      ).rejects.toThrow("candidate store unavailable");
+      expect(harness.reschedules).toEqual([]);
       expect(harness.audits).toEqual([]);
     });
   });
@@ -607,6 +641,7 @@ describe("EditFixtureEncounterUseCase", () => {
       mutationLock: { runExclusive: async (_encounterId, operation) => operation() },
       participants: { participantsChanged: async () => {} },
       rescheduleLog: { record: async () => {} },
+      starts: { startChanged: async () => {} },
       source: { load: async () => null },
       transaction: { runInTransaction: async (operation) => operation() },
     }).execute({

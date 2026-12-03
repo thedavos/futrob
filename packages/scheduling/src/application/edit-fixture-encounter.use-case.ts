@@ -31,6 +31,7 @@ import type { EncounterRescheduledEvent } from "../domain/events/encounter-resch
 import type { EncounterMutationLockPort } from "../domain/ports/encounter-mutation-lock.port.ts";
 import type { EncounterParticipantsChangePort } from "../domain/ports/encounter-participants-change.port.ts";
 import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
+import type { EncounterStartChangePort } from "../domain/ports/encounter-start-change.port.ts";
 import type {
   FixtureAuditPort,
   FixtureEncounterEditGuardPort,
@@ -83,6 +84,8 @@ export class EditFixtureEncounterUseCase {
       /** Durable handoff of a moved start to the candidate recalculation (#112, #360). */
       readonly rescheduleLog: FixtureEncounterRescheduleLogPort;
       readonly source: CompetitionFixtureSourcePort;
+      /** Withdraws the previous start's candidates inside this transaction. */
+      readonly starts: EncounterStartChangePort;
       readonly transaction: TransactionPort;
     },
   ) {}
@@ -251,16 +254,22 @@ export class EditFixtureEncounterUseCase {
           );
         }
         await projectFixtureEncounter(this.deps, updated, after);
+        const scope = {
+          organizationId: input.organizationId,
+          competitionId: input.competitionId,
+          encounterId: input.encounterId,
+        };
+        // Only an Encounter between two Teams has candidates to withdraw or recalculate.
+        const hasCandidates = teamOf(after.home) !== null && teamOf(after.away) !== null;
         if (!sameTeams(before, after)) {
-          await this.deps.participants.participantsChanged({
-            organizationId: input.organizationId,
-            competitionId: input.competitionId,
-            encounterId: input.encounterId,
-          });
+          // Re-associates the new pairing against the new start too.
+          await this.deps.participants.participantsChanged(scope);
+        } else if (moved && hasCandidates) {
+          // Nobody may officialize a match of the previous start while the recalculation waits.
+          await this.deps.starts.startChanged(scope);
         }
         const occurredAt = this.deps.clock.now();
-        // Only an Encounter between two Teams has candidates to recalculate.
-        if (moved && teamOf(after.home) && teamOf(after.away)) {
+        if (moved && hasCandidates) {
           await this.deps.rescheduleLog.record({
             id: this.deps.ids.generate(),
             organizationId: input.organizationId,

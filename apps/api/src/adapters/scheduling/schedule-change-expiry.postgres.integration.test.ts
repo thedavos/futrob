@@ -439,6 +439,7 @@ suite("DEC-032/033 durable outcomes on isolated Postgres", () => {
     const restarted = expiryFlow(pool);
     expect(await restarted.handoffs()).toEqual([
       {
+        source: "negotiated",
         applicationId: result.request.application!.id,
         requestId: initial.id,
         organizationId: org,
