@@ -172,7 +172,7 @@ export const WalkoverIntention: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("radio", { name: "Registrar intención de walkover" }));
-    await expect(canvas.getByText(/No crea un resultado oficial/)).toBeVisible();
+    await expect(canvas.getByText(/Solo registra una intención/)).toBeVisible();
     await expect(
       canvas.getByRole("radiogroup", { name: "Equipo ganador de la intención" }),
     ).toBeVisible();

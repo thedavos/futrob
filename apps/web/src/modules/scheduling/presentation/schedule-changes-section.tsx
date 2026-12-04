@@ -15,6 +15,7 @@ import type {
 import { applyStyles, Button, Caption, SectionTitle, Skeleton, Text } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { creationBlocks, ScheduleChangeCreateForm } from "./schedule-change-create-form.tsx";
+import type { WalkoverToRecord } from "./schedule-change-history.tsx";
 import { ScheduleChangeRequestItem } from "./schedule-change-request-item.tsx";
 import { styles } from "./schedule-changes.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -62,9 +63,12 @@ export type ScheduleChangesState =
     };
 
 export function ScheduleChangesSection({
+  onRecordWalkover,
   state,
   view,
 }: {
+  /** Set only for an actor who approves results; opens the administrative result (#356). */
+  readonly onRecordWalkover?: (walkover: WalkoverToRecord) => void;
   readonly state: ScheduleChangesState;
   readonly view: EncounterViewDto;
 }) {
@@ -183,6 +187,7 @@ export function ScheduleChangesSection({
               commands={state.commands}
               refreshFailed={state.refreshFailed}
               announce={setAnnouncement}
+              onRecordWalkover={onRecordWalkover}
             />
           ))}
         </ol>

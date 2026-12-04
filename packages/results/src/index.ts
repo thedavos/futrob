@@ -3,13 +3,22 @@ export type {
   OfficialMatchSelection,
   OfficialSlotSelection,
 } from "./domain/entities/official-match-selection.ts";
-export type {
-  OfficialResult,
-  OfficialResultSlotSnapshot,
-  OfficialResultStatus,
+export {
+  isAdministrativeSlot,
+  officialSlotSource,
+  type AdministrativeDecision,
+  type AdministrativeOfficialResultSlot,
+  type AdministrativeResultKind,
+  type AdministrativeResultOrigin,
+  type OfficialResult,
+  type OfficialResultSlotSnapshot,
+  type OfficialResultSlotSource,
+  type OfficialResultStatus,
+  type ProviderOfficialResultSlot,
 } from "./domain/entities/official-result.ts";
 export type { OfficialSelectionProposal } from "./domain/entities/official-match-selection.ts";
 export type {
+  AdministrativeActionDetails,
   ConfirmationAction,
   ConfirmationActionDetails,
   ConfirmationActionType,
@@ -33,6 +42,26 @@ export {
   normalizeSlotSelection,
   slotSelectionKey,
 } from "./domain/policies/slot-selection.ts";
+export {
+  ADMINISTRATIVE_MAX_GOALS,
+  normalizeAdministrativeResult,
+  type AdministrativeOriginFacts,
+  type AdministrativeResultIssue,
+  type AdministrativeSlotInput,
+  type SeriesResolutionMode,
+} from "./domain/policies/administrative-result.ts";
+export {
+  encounterOrientedScore,
+  type EncounterOrientedSlotScore,
+} from "./domain/policies/slot-orientation.ts";
+export type { AdministrativeOriginReaderPort } from "./domain/ports/administrative-origin-reader.port.ts";
+export type { SeriesResolutionReaderPort } from "./domain/ports/series-resolution-reader.port.ts";
+export {
+  AdministrativeConfirmationRequired,
+  AdministrativeOriginMismatch,
+  AdministrativeResultInvalid,
+  type RecordAdministrativeOfficialResultError,
+} from "./domain/errors/administrative-result.errors.ts";
 export {
   integrityFlagsFor,
   type IntegrityFlag,
@@ -199,6 +228,11 @@ export {
   type VoidOfficialResultDependencies,
   type VoidOfficialResultInput,
 } from "./application/void-official-result/void-official-result.use-case.ts";
+
+export {
+  RecordAdministrativeOfficialResultUseCase,
+  type RecordAdministrativeOfficialResultInput,
+} from "./application/record-administrative-official-result/record-administrative-official-result.use-case.ts";
 
 export {
   ExpireConfirmationWindowUseCase,

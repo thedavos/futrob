@@ -143,7 +143,7 @@ export function createSchedulingModule(input: {
     requests: scheduleChangeRequests,
   });
   const timeZones = new CompetitionTimeZoneAdapter(input.competitions);
-  const officialScores = new OfficialResultScoreReader(input.officialResults);
+  const officialScores = new OfficialResultScoreReader(input.officialResults, fixturePlans);
   const swissActions = input.pool
     ? new PostgresSwissRoundActionLog(input.pool)
     : new InMemorySwissRoundActionLog();

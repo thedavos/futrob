@@ -7,6 +7,11 @@ import type {
 import type { SelectionCommandDigestPort } from "../domain/ports/selection-command-digest.port.ts";
 import { redactOptionalAuditReason } from "../domain/policies/audit-reason.ts";
 import { slotSelectionKey } from "../domain/policies/slot-selection.ts";
+import type {
+  AdministrativeResultKind,
+  AdministrativeResultOrigin,
+} from "../domain/entities/official-result.ts";
+import type { AdministrativeSlotInput } from "../domain/policies/administrative-result.ts";
 
 interface CommandScope {
   readonly organizationId: OrganizationId;
@@ -55,6 +60,16 @@ type SemanticCommand = { readonly expectedVersion: number } & (
         | { readonly type: "return_to_selection" };
       readonly reason: string | null;
     }
+  | {
+      readonly type: "record_administrative_result";
+      readonly kind: AdministrativeResultKind;
+      readonly winningTeamId: TeamId | null;
+      readonly slots: readonly AdministrativeSlotInput[];
+      readonly origin: AdministrativeResultOrigin | null;
+      readonly confirmed: boolean;
+      readonly acknowledgeIntegrityFlags: boolean;
+      readonly reason: string | null;
+    }
 );
 
 export interface CommandFingerprint {
@@ -73,6 +88,22 @@ function canonicalSlots(slots: readonly OfficialSlotSelection[]) {
       providerMatchRef.providerKey,
       providerMatchRef.externalId,
     ]);
+}
+
+/** Slot order and object key order never change the meaning of an administrative command. */
+function canonicalAdministrativeSlots(slots: readonly AdministrativeSlotInput[]) {
+  return [...slots]
+    .sort((left, right) => left.officialSlot - right.officialSlot)
+    .map((slot) =>
+      slot.source === "provider"
+        ? [
+            slot.officialSlot,
+            slot.source,
+            slot.providerMatchRef.providerKey,
+            slot.providerMatchRef.externalId,
+          ]
+        : [slot.officialSlot, slot.source, slot.homeGoals, slot.awayGoals],
+    );
 }
 
 export function commandFingerprint(
@@ -150,6 +181,19 @@ export function commandFingerprint(
       ];
       break;
     }
+    case "record_administrative_result":
+      payload = [
+        command.kind,
+        command.winningTeamId,
+        canonicalAdministrativeSlots(command.slots),
+        command.origin ? [command.origin.type, command.origin.id] : null,
+        command.confirmed,
+        command.acknowledgeIntegrityFlags,
+        command.reason,
+      ];
+      // Introduced after the legacy receipt format: never matched against it.
+      legacy = [command.type, command.expectedVersion, "sha256-only"];
+      break;
   }
   const canonical = JSON.stringify([
     "results.selection-command",
@@ -226,6 +270,8 @@ export function matchesLegacyCommand(
       )
         return false;
       break;
+    case "record_administrative_result":
+      return false;
   }
   if (
     "selections" in command &&

@@ -81,6 +81,8 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
   router.openapi(getPublicCalendarRoute, async (c) => {
     const result = await publicPortal.getCalendar.execute({ key: keyOf(c.req.valid("param")) });
     if (!result.isOk()) return failureToHttp(result.error);
+    // Older clients validate entries strictly, so `resultOrigin` is sent only when asked for.
+    const withOrigin = c.req.valid("query").include === "origin";
     return publicJsonResponse(
       getPublicCalendarResponseSchema.parse({
         calendar: {
@@ -92,6 +94,8 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
             awayTeamName: entry.awayTeamName,
             status: entry.status,
             score: entry.score,
+            // Undefined is dropped from the JSON: clients that did not ask keep the old shape.
+            resultOrigin: withOrigin ? entry.resultOrigin : undefined,
           })),
         },
       }),

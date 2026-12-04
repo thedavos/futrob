@@ -21,6 +21,8 @@ import type {
   ReviewMatchDisputeError,
   ReviewMatchDisputeInput,
   OfficialResult,
+  RecordAdministrativeOfficialResultError,
+  RecordAdministrativeOfficialResultInput,
   SelectOfficialMatchesInput,
   VoidOfficialResultError,
   VoidOfficialResultInput,
@@ -62,6 +64,10 @@ export interface OfficialSelectionCommands {
   readonly openDispute: Command<OpenMatchDisputeInput, OpenMatchDisputeError>;
   readonly reviewDispute: Command<ReviewMatchDisputeInput, ReviewMatchDisputeError>;
   readonly resolveDispute: Command<ResolveMatchDisputeInput, ResolveMatchDisputeError>;
+  readonly recordAdministrativeResult: Command<
+    RecordAdministrativeOfficialResultInput,
+    RecordAdministrativeOfficialResultError
+  >;
   readonly get: SelectionCommand<
     GetOfficialSelectionInput,
     OfficialSelectionView,
@@ -165,6 +171,10 @@ export function createOfficialSelectionCommands(deps: {
     openDispute: composed((input) => results.openMatchDispute.execute(input)),
     reviewDispute: composed((input) => results.reviewMatchDispute.execute(input)),
     resolveDispute: composed((input) => results.resolveMatchDispute.execute(input), true),
+    recordAdministrativeResult: composed(
+      (input) => results.recordAdministrativeOfficialResult.execute(input),
+      true,
+    ),
     get: { execute: (input) => results.getOfficialSelection.execute(input) },
   };
 }

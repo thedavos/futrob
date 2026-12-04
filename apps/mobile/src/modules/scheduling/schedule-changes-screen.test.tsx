@@ -30,6 +30,8 @@ const view: EncounterViewDto = {
   resolutionMode: "independent_matches",
   officialMatches: [{ officialSlot: 1, scheduledStartAt: "2026-12-05T01:00:00.000Z" }],
   score: null,
+  administrativeDecision: null,
+  officialSlotSources: [],
 };
 
 /** Cuervos proposed a new date; the reader answers for Tigres. */

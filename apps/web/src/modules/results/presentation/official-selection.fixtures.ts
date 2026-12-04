@@ -342,6 +342,54 @@ export function resolvedByApproval(
   };
 }
 
+export const administrativeReason = "El visitante no se presentó en la ventana oficial.";
+
+/** The operator closed the open dispute with a walkover for the home Team (#356). */
+export function administrativeApproval(): OfficialSelectionViewDto {
+  const review = reviewCase();
+  return {
+    ...review,
+    selection: selection("approved", 5, null),
+    actions: [
+      ...review.actions,
+      {
+        ...operatorAction(
+          "action-5",
+          "administrative_result_approved",
+          5,
+          "proposal-2",
+          administrativeReason,
+          {
+            disputeId: "dispute-1",
+            administrative: {
+              kind: "walkover",
+              winningTeamId: "team-home",
+              slotSources: ["administrative", "administrative"],
+              origin: null,
+              round: 1,
+            },
+          },
+        ),
+        officialResultId: "result-1",
+      },
+    ],
+    disputes: [
+      {
+        ...openDispute,
+        status: "resolved" as const,
+        reviewStartedAt: "2026-09-17T06:30:00.000Z",
+        resolvedAt: "2026-09-17T07:30:00.000Z",
+        resolution: "administrative_result" as const,
+        resolutionReason: administrativeReason,
+      },
+    ],
+    activeDispute: null,
+    approvedResultId: "result-1",
+    integrityFlags: [],
+    allowedActions: ["void"],
+  };
+}
+
 export function returnedToSelection(): OfficialSelectionViewDto {
   const review = reviewCase();
   const dispute = {
@@ -383,6 +431,8 @@ export function commandResponse(view: OfficialSelectionViewDto): OfficialSelecti
           approvalBasis: "team_agreement",
           proposalId: view.selection.currentProposalId,
           approvedAt: "2026-09-17T04:00:00.000Z",
+          administrativeDecision: null,
+          slotSources: ["provider"],
         }
       : null,
     integrityFlags: view.integrityFlags,

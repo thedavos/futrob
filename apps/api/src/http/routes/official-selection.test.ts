@@ -4,7 +4,8 @@ import { futrobOpenApiV1 } from "@futrob/api-contracts/openapi";
 import { buildApp, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 
 type JsonSchema = {
-  readonly type?: string;
+  /** OpenAPI 3.1 writes a nullable type as a list, e.g. `["string", "null"]`. */
+  readonly type?: string | readonly string[];
   readonly properties?: Record<string, JsonSchema>;
   readonly required?: readonly string[];
   readonly items?: JsonSchema;
@@ -22,7 +23,10 @@ function documentedExample(schema: JsonSchema): unknown {
   if (schema.enum) return schema.enum[0];
   if (schema.anyOf) return documentedExample(schema.anyOf[0]!);
   if (schema.oneOf) return documentedExample(schema.oneOf[0]!);
-  switch (schema.type) {
+  const type = Array.isArray(schema.type)
+    ? schema.type.find((candidate) => candidate !== "null")
+    : schema.type;
+  switch (type) {
     case "string":
       return "x".repeat(Math.max(1, schema.minLength ?? 1));
     case "integer":
@@ -37,7 +41,7 @@ function documentedExample(schema: JsonSchema): unknown {
         (schema.required ?? []).map((key) => [key, documentedExample(schema.properties![key]!)]),
       );
     default:
-      throw new Error(`Unsupported documented schema type: ${schema.type}`);
+      throw new Error(`Unsupported documented schema type: ${String(schema.type)}`);
   }
 }
 

@@ -185,6 +185,10 @@ export function PortalEncounterRow({
             <StatusIcon aria-hidden="true" {...applyStyles(sharedStyles.statusIcon)} />
             {t(meta.label)}
           </Badge>
+          {entry.status === "official" && entry.resultOrigin ? (
+            // The organization decided this result; the public never sees its reason (#356).
+            <Badge variant="outline">{t(`portal.encounter.origin.${entry.resultOrigin}`)}</Badge>
+          ) : null}
         </div>
       </article>
     </li>

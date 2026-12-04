@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { administrativeEntryOf } from "@/modules/results/presentation/administrative-entry.ts";
 import {
   encounterDetailSearchSchema,
   encounterListReturn,
@@ -19,6 +20,7 @@ function EncounterPage() {
   const search = Route.useSearch();
   return (
     <EncounterRoute
+      administrativeEntry={administrativeEntryOf(search)}
       competitionId={competitionId}
       encounterId={encounterId}
       listReturn={encounterListReturn(search)}

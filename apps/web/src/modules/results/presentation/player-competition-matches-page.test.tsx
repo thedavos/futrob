@@ -78,6 +78,7 @@ const encounters: ListCompetitionEncountersResponse = {
       home: { teamId: "team-pijadores", name: "Pijadores FC" },
       away: { teamId: "team-sobrenaturales", name: "Sobrenaturales" },
       status: "scheduled",
+      administrativeKind: null,
       score: null,
     },
   ],

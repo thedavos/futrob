@@ -6,6 +6,13 @@ export type TeamCorrelationStatus = "matched" | "unmatched";
 
 export type TeamMatchSide = "home" | "away";
 
+/**
+ * `administrative`: the slot's score was decided by an operator (#356). It counts for the
+ * table, the fixture and the Team's matches played, never for team metrics, the DEC-043 clock
+ * or team performance.
+ */
+export type TeamContributionSource = "provider" | "administrative";
+
 export interface TeamMatchContribution {
   readonly id: string;
   readonly officialResultId: string;
@@ -18,11 +25,14 @@ export interface TeamMatchContribution {
   readonly teamId: TeamId | null;
   readonly correlationStatus: TeamCorrelationStatus;
   readonly side: TeamMatchSide;
-  readonly externalClubId: string;
+  /** Absent on rows that predate administrative results; read as `provider`. */
+  readonly source?: TeamContributionSource;
+  /** Null only for an administrative slot, which has no provider club, platform or edition. */
+  readonly externalClubId: string | null;
   readonly goalsFor: number;
   readonly goalsAgainst: number;
-  readonly platform: string;
-  readonly gameEdition: string;
+  readonly platform: string | null;
+  readonly gameEdition: string | null;
   readonly minutesPlayed: number | null;
   readonly goals: number | null;
   readonly assists: number | null;
@@ -36,6 +46,13 @@ export interface TeamMatchContribution {
   readonly redCards: number | null;
   readonly isMvp: boolean | null;
   readonly rating: number | null;
+}
+
+/** True when the contribution carries provider metrics (every row before #356). */
+export function isProviderContribution(
+  contribution: Pick<TeamMatchContribution, "source">,
+): boolean {
+  return contribution.source !== "administrative";
 }
 
 export function officialSlotKey(

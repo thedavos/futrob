@@ -1,29 +1,34 @@
 import {
+  approvedOfficialResultSchema,
   listCompetitionDisputesResponseSchema,
   officialSelectionCommandResponseSchema,
   officialSelectionViewSchema,
   type ListCompetitionDisputesResponse,
+  type VoidOfficialResultResponse,
   type MatchDisputeDto,
   type OfficialSelectionActionDto,
   type OfficialSelectionCommandResponse,
   type OfficialSelectionProposalDto,
   type OfficialSelectionViewDto,
 } from "@futrob/api-contracts";
-import type {
-  ConfirmationAction,
-  ConfirmOfficialSelectionError,
-  GetOfficialSelectionError,
-  MatchDispute,
-  OfficialMatchSelection,
-  OfficialSelectionCommandOutput,
-  OfficialSelectionProposal,
-  OfficialSelectionView,
-  OpenMatchDisputeError,
-  ProposeAlternativeOfficialSelectionError,
-  ProposeOfficialSelectionError,
-  RejectOfficialSelectionError,
-  ResolveMatchDisputeError,
-  ReviewMatchDisputeError,
+import {
+  officialSlotSource,
+  type ConfirmationAction,
+  type ConfirmOfficialSelectionError,
+  type GetOfficialSelectionError,
+  type MatchDispute,
+  type OfficialMatchSelection,
+  type OfficialSelectionCommandOutput,
+  type OfficialSelectionProposal,
+  type OfficialSelectionView,
+  type OpenMatchDisputeError,
+  type ProposeAlternativeOfficialSelectionError,
+  type ProposeOfficialSelectionError,
+  type RejectOfficialSelectionError,
+  type ResolveMatchDisputeError,
+  type ReviewMatchDisputeError,
+  type OfficialResult,
+  type RecordAdministrativeOfficialResultError,
 } from "@futrob/results";
 import type { CompetitionDisputes } from "@/application/results/list-competition-disputes.query.ts";
 import { failureToHttp } from "@/http/errors.ts";
@@ -68,12 +73,20 @@ export function teamOfficialSelectionFailureToHttp(error: TeamOfficialSelectionE
 export type OperatorOfficialSelectionError =
   | GetOfficialSelectionError
   | ReviewMatchDisputeError
-  | ResolveMatchDisputeError;
+  | ResolveMatchDisputeError
+  | RecordAdministrativeOfficialResultError;
 
+/**
+ * Input and rule failures are 400 like the rest of the family; an origin that does not back
+ * the decision is a conflict with state owned elsewhere (409).
+ */
 const OPERATOR_OFFICIAL_SELECTION_ERROR_STATUS = {
   ...TEAM_OFFICIAL_SELECTION_ERROR_STATUS,
   "results.proposal_not_found": 404,
   "results.integrity_flags_not_acknowledged": 409,
+  "results.administrative_result_invalid": 400,
+  "results.administrative_confirmation_required": 400,
+  "results.administrative_origin_mismatch": 409,
 } as const satisfies Record<OperatorOfficialSelectionError["code"], number>;
 
 export function operatorOfficialSelectionFailureToHttp(
@@ -139,6 +152,13 @@ function toActionDto(action: ConfirmationAction): OfficialSelectionActionDto {
           disputeId: action.details.disputeId,
           confirmationDeadline: action.details.confirmationDeadline,
           processedAt: action.details.processedAt,
+          administrative: action.details.administrative && {
+            kind: action.details.administrative.kind,
+            winningTeamId: action.details.administrative.winningTeamId,
+            slotSources: [...action.details.administrative.slotSources],
+            origin: action.details.administrative.origin,
+            round: action.details.administrative.round,
+          },
         }
       : null,
     occurredAt: action.occurredAt.toISOString(),
@@ -161,8 +181,37 @@ function toDisputeDto(dispute: MatchDispute): MatchDisputeDto {
   };
 }
 
-export function toOfficialSelectionViewDto(view: OfficialSelectionView): OfficialSelectionViewDto {
-  return officialSelectionViewSchema.parse({
+/**
+ * Whether the client asked for the #356 vocabulary (`include=administrative`). Without it a
+ * read keeps the values older clients validate against closed enums.
+ */
+export interface AdministrativeVocabulary {
+  readonly administrative: boolean;
+}
+
+const ADMINISTRATIVE: AdministrativeVocabulary = { administrative: true };
+
+// An administrative approval reads as the approval older clients know, without its decision.
+function toLegacyActionDto(action: OfficialSelectionActionDto): OfficialSelectionActionDto {
+  if (action.type !== "administrative_result_approved") return action;
+  return {
+    ...action,
+    type: action.details?.disputeId ? "dispute_resolved_approved" : "approved",
+    details: action.details && { ...action.details, administrative: undefined },
+  };
+}
+
+function toLegacyDisputeDto(dispute: MatchDisputeDto): MatchDisputeDto {
+  return dispute.resolution === "administrative_result"
+    ? { ...dispute, resolution: null }
+    : dispute;
+}
+
+export function toOfficialSelectionViewDto(
+  view: OfficialSelectionView,
+  vocabulary: AdministrativeVocabulary,
+): OfficialSelectionViewDto {
+  const dto = officialSelectionViewSchema.parse({
     encounterId: view.encounterId,
     selection: view.selection ? toSelectionDto(view.selection) : null,
     proposals: view.proposals.map(toProposalDto),
@@ -172,6 +221,37 @@ export function toOfficialSelectionViewDto(view: OfficialSelectionView): Officia
     approvedResultId: view.approvedResultId,
     integrityFlags: view.integrityFlags,
     allowedActions: view.allowedActions,
+  });
+  if (vocabulary.administrative) return dto;
+  return {
+    ...dto,
+    actions: dto.actions.map(toLegacyActionDto),
+    disputes: dto.disputes.map(toLegacyDisputeDto),
+    activeDispute: dto.activeDispute && toLegacyDisputeDto(dto.activeDispute),
+    allowedActions: dto.allowedActions.filter(
+      (action) => action !== "record_administrative_result",
+    ),
+  };
+}
+
+/** The result a command approved or a void closed; never its slots' provider data. */
+export function toApprovedResultDto(
+  result: OfficialResult,
+  vocabulary: AdministrativeVocabulary = ADMINISTRATIVE,
+): VoidOfficialResultResponse {
+  const basis =
+    !vocabulary.administrative && result.approvalBasis === "administrative"
+      ? "operator_resolution"
+      : result.approvalBasis;
+  return approvedOfficialResultSchema.parse({
+    id: result.id,
+    revision: result.revision,
+    status: result.status,
+    approvalBasis: basis ?? null,
+    proposalId: result.proposalId ?? null,
+    approvedAt: result.approvedAt.toISOString(),
+    administrativeDecision: result.administrativeDecision ?? null,
+    slotSources: result.slots.map(officialSlotSource),
   });
 }
 
@@ -184,16 +264,7 @@ export function toOfficialSelectionCommandResponse(
     proposal: output.proposal ? toProposalDto(output.proposal) : null,
     actions: output.actions.map(toActionDto),
     dispute: output.dispute ? toDisputeDto(output.dispute) : null,
-    approvedResult: approved
-      ? {
-          id: approved.id,
-          revision: approved.revision,
-          status: approved.status,
-          approvalBasis: approved.approvalBasis ?? null,
-          proposalId: approved.proposalId ?? null,
-          approvedAt: approved.approvedAt.toISOString(),
-        }
-      : null,
+    approvedResult: approved ? toApprovedResultDto(approved) : null,
     integrityFlags: output.integrityFlags,
     replayed: output.replayed,
   });

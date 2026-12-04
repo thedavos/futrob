@@ -85,3 +85,20 @@ export function protectOfficialSelectionView(view: OfficialSelectionView): Offic
     activeDispute: view.activeDispute ? protectDispute(view.activeDispute) : null,
   };
 }
+
+/**
+ * A Team's read keeps an administrative decision's kind and winner but drops its reason,
+ * which only the organizer and the authorized audit see (#356).
+ */
+export function withoutAdministrativeReasons(view: OfficialSelectionView): OfficialSelectionView {
+  const dispute = (row: MatchDispute): MatchDispute =>
+    row.resolution === "administrative_result" ? { ...row, resolutionReason: null } : row;
+  return {
+    ...view,
+    actions: view.actions.map((action) =>
+      action.type === "administrative_result_approved" ? { ...action, reason: null } : action,
+    ),
+    disputes: view.disputes.map(dispute),
+    activeDispute: view.activeDispute ? dispute(view.activeDispute) : null,
+  };
+}

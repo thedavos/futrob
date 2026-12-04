@@ -10,8 +10,6 @@ import {
   Card,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
   Text,
   vis,
 } from "@futrob/ui";
@@ -25,6 +23,7 @@ import {
 } from "@/modules/scheduling/presentation/schedule-changes-section.tsx";
 import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
 import { EMPTY_OPERATOR_DRAFT, operatorDraftReducer } from "./dispute-review-draft.ts";
+import { walkoverEntry, type AdministrativeEntry } from "./administrative-entry.ts";
 import { DisputeReviewSection, type DisputeReviewState } from "./dispute-review-section.tsx";
 import { approvedSourcesOf, loadedSelectionOf, officialStateOf } from "./encounter-approval.ts";
 import { EncounterHero, EncounterUnavailable, listLink } from "./encounter-hero.tsx";
@@ -36,6 +35,7 @@ import {
   type ListLink,
 } from "./encounter-page-skeleton.tsx";
 import { EncounterSelectionWorkspace } from "./encounter-selection-workspace.tsx";
+import { EncounterTabList } from "./encounter-tab-list.tsx";
 import { previewEncounter } from "./encounter-preview.ts";
 import { styles } from "./encounter-page.styles.ts";
 import { type Formats } from "./encounter-parts.tsx";
@@ -173,6 +173,8 @@ function EncounterReady({
   const [draft, dispatch] = useReducer(teamDraftReducer, EMPTY_TEAM_DRAFT);
   const [operatorDraft, operatorDispatch] = useReducer(operatorDraftReducer, EMPTY_OPERATOR_DRAFT);
   const [selectedTab, setSelectedTab] = useState<EncounterTab | null>(null);
+  /** Set when an entry point on this page asks for the administrative result (#356). */
+  const [administrativeEntry, setAdministrativeEntry] = useState<AdministrativeEntry | null>(null);
   const { assignments } = draft.input;
   const formats: Formats = {
     kickoff: getDateTimeFormat(locale, {
@@ -230,7 +232,7 @@ function EncounterReady({
 
   const prefersReviewHash = globalThis.location?.hash === `#${DISPUTE_REVIEW_ANCHOR}`;
   const defaultTab: EncounterTab = (() => {
-    if (prefersReviewHash && hasReviewTab) return "review";
+    if (hasReviewTab && (prefersReviewHash || disputeReview.administrativeEntry)) return "review";
     if (isApproved) return "overview";
     if (
       hasReviewTab &&
@@ -328,40 +330,28 @@ function EncounterReady({
         value={activeTab}
         variant="pills"
       >
-        <TabsList aria-label={t("encounter.tabs.label")}>
-          <TabsTrigger value="overview">{t("encounter.tabs.overview")}</TabsTrigger>
-          <TabsTrigger value="selection">
-            {t("encounter.tabs.selection")}
-            {candidates.kind === "ready" && candidates.data.status === "ready" ? (
-              <span {...applyStyles(styles.tabCount)}>{candidateList.length}</span>
-            ) : null}
-          </TabsTrigger>
-          {scheduleChanges ? (
-            <TabsTrigger value="schedule">
-              {t("encounter.tabs.schedule")}
-              {scheduleChanges.kind === "ready" ? (
-                <span
-                  {...applyStyles(
-                    styles.tabCount,
-                    openScheduleRequests > 0 && styles.tabCountAlert,
-                  )}
-                >
-                  {totalScheduleRequests}
-                </span>
-              ) : null}
-            </TabsTrigger>
-          ) : null}
-          {hasReviewTab ? (
-            <TabsTrigger value="review">
-              {t("encounter.tabs.review")}
-              {reviewCount !== null ? (
-                <span {...applyStyles(styles.tabCount, reviewAlert && styles.tabCountAlert)}>
-                  {reviewCount}
-                </span>
-              ) : null}
-            </TabsTrigger>
-          ) : null}
-        </TabsList>
+        <EncounterTabList
+          candidates={
+            candidates.kind === "ready" && candidates.data.status === "ready"
+              ? candidateList.length
+              : null
+          }
+          review={
+            hasReviewTab
+              ? reviewCount !== null
+                ? { count: reviewCount, alert: reviewAlert }
+                : undefined
+              : null
+          }
+          schedule={
+            scheduleChanges
+              ? scheduleChanges.kind === "ready"
+                ? { count: totalScheduleRequests, alert: openScheduleRequests > 0 }
+                : undefined
+              : null
+          }
+          t={t}
+        />
 
         <TabsContent value="overview">
           <div {...applyStyles(styles.tabPanel)}>
@@ -405,7 +395,18 @@ function EncounterReady({
           <TabsContent value="schedule">
             <div {...applyStyles(styles.tabPanel)}>
               <Card className={styles.panelCard}>
-                <ScheduleChangesSection state={scheduleChanges} view={view} />
+                <ScheduleChangesSection
+                  onRecordWalkover={
+                    hasReviewTab
+                      ? (walkover) => {
+                          setAdministrativeEntry(walkoverEntry(walkover));
+                          setSelectedTab("review");
+                        }
+                      : undefined
+                  }
+                  state={scheduleChanges}
+                  view={view}
+                />
               </Card>
             </div>
           </TabsContent>
@@ -415,6 +416,7 @@ function EncounterReady({
           <TabsContent value="review">
             <div {...applyStyles(styles.tabPanel)}>
               <DisputeReviewSection
+                administrativeEntry={administrativeEntry}
                 candidates={candidateList}
                 dispatch={operatorDispatch}
                 draft={operatorDraft}

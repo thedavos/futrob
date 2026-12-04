@@ -79,7 +79,9 @@ export function createPublicPortalResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<GetPublicCalendarResponse> {
       return http.request({
-        path: path(ref, "calendar"),
+        // Says which official results an organizer recorded administratively (#356); an API
+        // that predates it ignores the query and entries read without `resultOrigin`.
+        path: `${path(ref, "calendar")}?include=origin`,
         method: "GET",
         options,
         parse: (data) => getPublicCalendarResponseSchema.parse(data),

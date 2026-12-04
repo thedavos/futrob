@@ -6,8 +6,10 @@ import type {
   ListCompetitionSanctionsResponse,
 } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import { RESULT_PERMISSION } from "@futrob/results";
 import {
   applyStyles,
+  Button,
   EmptyState,
   EmptyStateCopy,
   EmptyStateDescription,
@@ -16,6 +18,7 @@ import {
   Skeleton,
   vis,
 } from "@futrob/ui";
+import { Link } from "@tanstack/react-router";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import rulesUrl from "@/assets/illustration-rules.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -55,6 +58,7 @@ export type SanctionCommands = {
 export function CompetitionSanctionsRoute(scope: Scope) {
   const query = useCompetitionSanctionsQuery(scope.organizationId, scope.competitionId);
   const manage = useCan(scope, COMPETITION_PERMISSION.sanctionsManage);
+  const officialize = useCan(scope, RESULT_PERMISSION.resultApprove);
   const { impose, revoke } = useSanctionCommands(scope.organizationId, scope.competitionId);
   const state: CompetitionSanctionsState = (() => {
     if (sanctionRefusal(query.error)) return { kind: "not_found" };
@@ -74,15 +78,36 @@ export function CompetitionSanctionsRoute(scope: Scope) {
         },
       }
     : null;
-  return <CompetitionSanctionsPageView {...scope} commands={commands} state={state} />;
+  return (
+    <CompetitionSanctionsPageView
+      {...scope}
+      canOfficialize={officialize.allowed}
+      commands={commands}
+      state={state}
+    />
+  );
+}
+
+/** An active administrative defeat on an Encounter, which a result approver can carry out. */
+function officializable(sanction: CompetitionSanctionDto): sanction is CompetitionSanctionDto & {
+  readonly encounterId: string;
+} {
+  return (
+    sanction.type === "administrative_defeat" &&
+    sanction.revocation === null &&
+    sanction.encounterId !== null
+  );
 }
 
 export function CompetitionSanctionsPageView({
+  canOfficialize = false,
   commands,
   competitionId,
   organizationId,
   state,
 }: Scope & {
+  /** The actor approves results: an administrative defeat links to its official result (#356). */
+  readonly canOfficialize?: boolean;
   readonly commands: SanctionCommands | null;
   readonly state: CompetitionSanctionsState;
 }) {
@@ -153,11 +178,21 @@ export function CompetitionSanctionsPageView({
               <section aria-label={t("sanctions.list.label")} {...applyStyles(styles.section)}>
                 <SanctionTable
                   action={
-                    commands
-                      ? (sanction) =>
-                          sanction.revocation ? null : (
-                            <RevokeSanctionControl revoke={commands.revoke} sanction={sanction} />
-                          )
+                    commands || canOfficialize
+                      ? (sanction) => (
+                          <div {...applyStyles(styles.rowActions)}>
+                            {canOfficialize && officializable(sanction) ? (
+                              <OfficializeDefeatLink
+                                competitionId={competitionId}
+                                organizationId={organizationId}
+                                sanction={sanction}
+                              />
+                            ) : null}
+                            {commands && !sanction.revocation ? (
+                              <RevokeSanctionControl revoke={commands.revoke} sanction={sanction} />
+                            ) : null}
+                          </div>
+                        )
                       : undefined
                   }
                   label={t("sanctions.list.label")}
@@ -172,6 +207,38 @@ export function CompetitionSanctionsPageView({
         }
       })()}
     </PageScaffold>
+  );
+}
+
+/**
+ * Opens the Match Center on the administrative result, already filled in with the sanction
+ * as its origin (#356). The API checks again that the sanction still backs the decision.
+ */
+function OfficializeDefeatLink({
+  competitionId,
+  organizationId,
+  sanction,
+}: Scope & { readonly sanction: CompetitionSanctionDto & { readonly encounterId: string } }) {
+  const { t } = useI18n();
+  return (
+    <Button
+      render={
+        <Link
+          params={{ orgId: organizationId, competitionId, encounterId: sanction.encounterId }}
+          search={{
+            administrative: "administrative_defeat",
+            loser: sanction.teamId,
+            originType: "sanction",
+            originId: sanction.id,
+          }}
+          to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
+        />
+      }
+      role="link"
+      variant="outline"
+    >
+      {t("sanctions.officialize.trigger")}
+    </Button>
   );
 }
 

@@ -52,6 +52,7 @@ const list: ListCompetitionEncountersResponse = {
       home: { teamId: "team-1", name: "Cuervos FC" },
       away: { teamId: "team-2", name: "Maderas FC" },
       status: "official",
+      administrativeKind: null,
       score: [{ homeGoals: 3, awayGoals: 1 }],
     },
     {
@@ -68,6 +69,7 @@ const list: ListCompetitionEncountersResponse = {
       home: { teamId: "team-4", name: "Inti United" },
       away: { teamId: "team-3", name: "Club Atlético Halcones del Pacífico" },
       status: "official",
+      administrativeKind: null,
       score: [
         { homeGoals: 2, awayGoals: 1 },
         { homeGoals: 2, awayGoals: 0 },
@@ -87,6 +89,7 @@ const list: ListCompetitionEncountersResponse = {
       home: { teamId: "team-3", name: "Club Atlético Halcones del Pacífico" },
       away: { teamId: "team-1", name: "Cuervos FC" },
       status: "awaiting_result",
+      administrativeKind: null,
       score: null,
     },
     {
@@ -103,6 +106,7 @@ const list: ListCompetitionEncountersResponse = {
       home: { teamId: "team-2", name: "Maderas FC" },
       away: { teamId: "team-4", name: "Inti United" },
       status: "official",
+      administrativeKind: null,
       score: [
         { homeGoals: 1, awayGoals: 1 },
         { homeGoals: 0, awayGoals: 2 },
@@ -122,6 +126,7 @@ const list: ListCompetitionEncountersResponse = {
       home: { teamId: "team-2", name: "Maderas FC" },
       away: { teamId: "team-3", name: "Club Atlético Halcones del Pacífico" },
       status: "scheduled",
+      administrativeKind: null,
       score: null,
     },
   ],

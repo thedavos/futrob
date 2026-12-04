@@ -1,4 +1,4 @@
-import type { OfficialResult, OfficialResultSlotSnapshot } from "@futrob/results";
+import { encounterOrientedScore, type OfficialResult } from "@futrob/results";
 import type { EncounterId, TeamId } from "@futrob/shared-kernel";
 import type { PairedEncounter } from "./paired-encounters.ts";
 
@@ -25,15 +25,14 @@ export function officialEncounterScore(
   if (!result || result.status !== "approved" || result.slots.length === 0) return null;
   const oriented = [...result.slots]
     .sort((a, b) => a.officialSlot - b.officialSlot)
-    .map((slot) => orientSlot(slot, encounter.homeTeamId, encounter.awayTeamId));
-  if (
-    oriented.length >= 1 &&
-    oriented.length <= 2 &&
-    oriented.every((score): score is OrientedEncounterScore => score !== null)
-  ) {
-    return oriented;
+    .map((slot) => encounterOrientedScore(slot, encounter));
+  if (oriented.length < 1 || oriented.length > 2) return null;
+  const scores: OrientedEncounterScore[] = [];
+  for (const score of oriented) {
+    if (!score) return null;
+    scores.push({ homeGoals: score.homeGoals, awayGoals: score.awayGoals });
   }
-  return null;
+  return scores;
 }
 
 /**
@@ -64,18 +63,4 @@ export function officialEncounterScores(
     if (oriented) scores.set(encounter.id, oriented);
   }
   return scores;
-}
-
-function orientSlot(
-  slot: OfficialResultSlotSnapshot,
-  homeTeamId: TeamId,
-  awayTeamId: TeamId,
-): OrientedEncounterScore | null {
-  if (slot.homeTeamId === homeTeamId || slot.awayTeamId === awayTeamId) {
-    return { homeGoals: slot.homeGoals, awayGoals: slot.awayGoals };
-  }
-  if (slot.homeTeamId === awayTeamId || slot.awayTeamId === homeTeamId) {
-    return { homeGoals: slot.awayGoals, awayGoals: slot.homeGoals };
-  }
-  return null;
 }

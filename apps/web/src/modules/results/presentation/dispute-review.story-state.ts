@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
-import type { DisputeReviewState } from "./dispute-review-section.tsx";
-import type { OperatorIntent } from "./dispute-review-draft.ts";
+import type { DisputeReviewState, ReviewIntent } from "./dispute-review-section.tsx";
 import {
   awayRematch,
   disputeCase,
@@ -9,6 +8,7 @@ import {
   m3Disconnected,
   resolvedByApproval,
   returnedToSelection,
+  administrativeApproval,
   reviewCase,
 } from "./official-selection.fixtures.ts";
 import type { Attempt, CommandOutcome } from "./selection-draft.ts";
@@ -49,7 +49,7 @@ const FIRST_VIEW = {
 } satisfies Record<ReviewScenario, OfficialSelectionViewDto>;
 
 /** What the server would serve after accepting the decision. */
-function afterDecision({ intent }: Attempt<OperatorIntent>): OfficialSelectionViewDto {
+function afterDecision({ intent }: Attempt<ReviewIntent>): OfficialSelectionViewDto {
   switch (intent.kind) {
     case "review_dispute":
       return reviewCase({ integrityFlags: m3Disconnected });
@@ -57,6 +57,8 @@ function afterDecision({ intent }: Attempt<OperatorIntent>): OfficialSelectionVi
       return resolvedByApproval();
     case "return_to_selection":
       return returnedToSelection();
+    case "record_administrative_result":
+      return administrativeApproval();
     default: {
       const exhaustive: never = intent;
       return exhaustive;
@@ -100,5 +102,6 @@ export function useStoryDisputeReview(
         return settle({ ok: true }, () => setView(afterDecision(attempt)));
       },
     },
+    voidResult: () => settle({ ok: true }).then(noop),
   };
 }

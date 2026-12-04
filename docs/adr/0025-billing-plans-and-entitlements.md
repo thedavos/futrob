@@ -145,11 +145,11 @@ ninguna organización. Si su coste lo requiere, se limitará con el entitlement 
 
 ## Cuestiones pendientes
 
-- **Revisión manual de FR-09 (bloqueo):** la oficialización exige `ProviderMatch` asociados
-  como candidatos. `ManualGameDataAdapter.getRecentMatches` no está implementado y no existe
-  carga manual de resultados. Con el cupo agotado, un Encounter con candidatos ya
-  sincronizados se oficializa igual, pero uno sin datos de proveedor no tiene camino
-  manual. No se inventa un atajo; se resuelve en results/game-data.
+- **Revisión manual de FR-09:** resuelta en results por #356. Un Encounter sin datos de
+  proveedor se oficializa con un resultado administrativo (marcador manual, walkover o derrota
+  administrativa), en todos los planes y sin consumir cupo de sync.
+  `ManualGameDataAdapter.getRecentMatches` sigue sin implementar: no hay carga manual de
+  partidos observados ni estadísticas de jugadores para esos marcadores.
 - **Sync prioritario:** feature del catálogo (Liga) sin prioridad en la cola. Cambia el
   orden de atención entre organizaciones elegibles; queda para un cambio posterior.
 - **Notificaciones por email, anuncios y branding del portal:** entitlements modelados, sin consumidor.

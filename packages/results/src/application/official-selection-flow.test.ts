@@ -519,10 +519,11 @@ describe("alternative (CA-05, CA-06)", () => {
       }),
     );
     expect(reordered.selection.status).toBe("approved");
-    expect(reordered.approvedResult?.slots.map((s) => s.providerMatchRef.externalId)).toEqual([
-      "m-1",
-      "m-2",
-    ]);
+    expect(
+      reordered.approvedResult?.slots.map((s) =>
+        "providerMatchRef" in s ? s.providerMatchRef.externalId : null,
+      ),
+    ).toEqual(["m-1", "m-2"]);
     expect(reordered.actions.map((a) => a.type)).toEqual(["confirmed", "approved"]);
 
     const swapped = await setup({ officialMatchCount: 2 });
@@ -1331,7 +1332,7 @@ describe("operational view", () => {
       "propose_alternative",
       "open_dispute",
     ]);
-    expect(operator.allowedActions).toEqual([]);
+    expect(operator.allowedActions).toEqual(["record_administrative_result"]);
     expect(rival.proposals.map((p) => p.id)).toEqual([first.proposal!.id]);
     expect(JSON.stringify(rival)).not.toContain("players");
 
@@ -1353,7 +1354,7 @@ describe("operational view", () => {
     const operator = unwrap(
       await h.useCases.get.execute({ ...h.base(), actorId: ACTORS.operator }),
     );
-    expect(operator.allowedActions).toEqual(["review_dispute"]);
+    expect(operator.allowedActions).toEqual(["review_dispute", "record_administrative_result"]);
     expect(operator.activeDispute?.status).toBe("open");
     expect(operator.approvedResultId).toBeNull();
   });

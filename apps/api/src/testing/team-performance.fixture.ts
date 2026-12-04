@@ -74,14 +74,14 @@ export function officialPerformanceResult(
         homeGoals: row.goalsFor,
         awayGoals: row.goalsAgainst,
         occurredAt: row.occurredAt,
-        platform: row.platform,
-        gameEdition: row.gameEdition,
+        platform: row.platform ?? "common-gen5",
+        gameEdition: row.gameEdition ?? "fc-26",
         players: rows
           .filter((other) => other.officialSlot === row.officialSlot)
           .map((other) => ({
             externalPlayerId: other.side,
             displayName: other.side,
-            externalClubId: other.externalClubId,
+            externalClubId: other.externalClubId ?? other.side,
             position: null,
             minutesPlayed: 90,
             goals: other.goalsFor,

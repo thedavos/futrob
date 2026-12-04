@@ -30,7 +30,7 @@ describe("public portal SDK resource", () => {
         if (url.endsWith("/standings?include=tables")) {
           return Response.json({ standings: { rows: [], swiss: null, updatedAt: null } });
         }
-        if (url.endsWith("/calendar")) {
+        if (url.endsWith("/calendar?include=origin")) {
           return Response.json({ calendar: { timeZone: "America/Lima", entries: [] } });
         }
         if (url.endsWith("/teams")) return Response.json({ teams: [] });
@@ -62,13 +62,38 @@ describe("public portal SDK resource", () => {
       [
         "",
         "/standings?include=tables",
-        "/calendar",
+        "/calendar?include=origin",
         "/teams",
         "/rules",
         "/bracket",
         "/rankings/mvp",
       ].map((suffix) => ({ url: `${base}${suffix}`, authorization: null })),
     );
+  });
+
+  it("reads calendar entries with or without the administrative origin (#356)", async () => {
+    const entry = {
+      roundNumber: 1,
+      scheduledStartAt: "2026-11-08T20:00:00.000Z",
+      homeTeamName: "Barranco FC",
+      awayTeamName: "Surquillo United",
+      status: "official",
+      score: [{ homeGoals: 3, awayGoals: 0 }],
+    };
+    let entries: unknown[] = [entry];
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async () =>
+        Response.json({ calendar: { timeZone: "America/Lima", entries } }),
+      ),
+    });
+    const legacy = await client.publicPortal.getCalendar(REF);
+    expect(legacy.calendar.entries[0]?.resultOrigin).toBeUndefined();
+    entries = [{ ...entry, resultOrigin: "walkover" }];
+    const current = await client.publicPortal.getCalendar(REF);
+    expect(current.calendar.entries[0]?.resultOrigin).toBe("walkover");
+    entries = [{ ...entry, resultOrigin: "walkover", reason: "leaked" }];
+    await expect(client.publicPortal.getCalendar(REF)).rejects.toThrow();
   });
 
   it("reads standings and a bracket from an API with or without the fixture outcome fields", async () => {

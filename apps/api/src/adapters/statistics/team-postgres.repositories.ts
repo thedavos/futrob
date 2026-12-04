@@ -27,7 +27,7 @@ import {
 } from "@/adapters/statistics/team-postgres-rows.ts";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
-const TEAM_CONTRIBUTION_COLUMNS = 28;
+const TEAM_CONTRIBUTION_COLUMNS = 29;
 
 export class PostgresTeamMatchContributionRepository implements TeamMatchContributionRepository {
   constructor(
@@ -47,7 +47,7 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
       const contribution = contributions[index]!;
       const offset = index * TEAM_CONTRIBUTION_COLUMNS;
       placeholders.push(
-        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21}, $${offset + 22}, $${offset + 23}, $${offset + 24}, $${offset + 25}, $${offset + 26}, $${offset + 27}, $${offset + 28})`,
+        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21}, $${offset + 22}, $${offset + 23}, $${offset + 24}, $${offset + 25}, $${offset + 26}, $${offset + 27}, $${offset + 28}, $${offset + 29})`,
       );
       values.push(
         contribution.id,
@@ -78,6 +78,7 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
         contribution.redCards,
         contribution.isMvp,
         contribution.rating,
+        contribution.source ?? "provider",
       );
     }
 
@@ -87,7 +88,7 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
          official_slot, team_id, correlation_status, side, external_club_id, goals_for,
          goals_against, platform, game_edition, minutes_played, goals, assists, shots,
          pass_attempts, passes_made, tackle_attempts, tackles_made, saves, yellow_cards,
-         red_cards, is_mvp, rating
+         red_cards, is_mvp, rating, source
        ) VALUES ${placeholders.join(", ")}
        ON CONFLICT (official_result_id, revision, official_slot, side)
        DO UPDATE SET
@@ -114,7 +115,8 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
          yellow_cards = EXCLUDED.yellow_cards,
          red_cards = EXCLUDED.red_cards,
          is_mvp = EXCLUDED.is_mvp,
-         rating = EXCLUDED.rating`,
+         rating = EXCLUDED.rating,
+         source = EXCLUDED.source`,
       values,
     );
   }

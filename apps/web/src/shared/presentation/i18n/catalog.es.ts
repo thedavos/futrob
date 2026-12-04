@@ -55,6 +55,7 @@ export const es = {
   "audit.action.selectionRejected": "Selección rechazada",
   "audit.action.disputeOpened": "Disputa abierta",
   "audit.action.disputeResolved": "Disputa resuelta",
+  "audit.action.administrativeResultApproved": "Resultado administrativo aprobado",
   "audit.action.resultVoided": "Resultado anulado",
   "audit.action.planChanged": "Plan cambiado",
   "audit.action.sanctionImposed": "Sanción impuesta",
@@ -643,8 +644,9 @@ export const es = {
   "reschedule.keepHelp": "Conserva el horario actual y cierra la solicitud sin consumir cupo.",
   "reschedule.setHelp":
     "Aplica la nueva fecha al alcance solicitado y consume cupo del equipo que abrió la solicitud.",
+  "reschedule.recordWalkover": "Oficializar walkover",
   "reschedule.walkoverHelp":
-    "Solo registra una intención. No crea un resultado oficial ni cambia estadísticas, tabla o bracket.",
+    "Solo registra una intención. Estadísticas, tabla y bracket cambian cuando la organización oficializa el walkover.",
   "reschedule.reason": "Motivo de la resolución",
   "reschedule.reasonRequired": "Escribe un motivo para cerrar la solicitud.",
   "reschedule.newStart": "Nueva fecha y hora",
@@ -984,6 +986,7 @@ export const es = {
   "sanctions.impose.encounterOption": ({ round, home, away }) =>
     `Jornada ${round}: ${home} vs ${away}`,
   "sanctions.impose.confirm": "Registrar sanción",
+  "sanctions.officialize.trigger": "Oficializar derrota",
   "sanctions.revoke.trigger": "Revocar",
   "sanctions.revoke.title": "Revocar sanción",
   "sanctions.revoke.description": ({ type, target }) =>
@@ -3460,6 +3463,64 @@ export const es = {
   "encounter.selection.outcome.approved_proposal": "La organización aprobó una propuesta.",
   "encounter.selection.outcome.returned_to_selection":
     "La organización devolvió el caso a selección. Los equipos deben acordar una propuesta nueva.",
+  "encounter.selection.history.action.administrative_result_approved":
+    "Resultado administrativo aprobado",
+  "encounter.selection.history.winner": ({ team }) => `Ganador: ${team}`,
+  "encounter.selection.outcome.administrative_result":
+    "La organización registró un resultado administrativo.",
+  "encounter.selection.outcome.byAdministrative": "por decisión administrativa de la organización",
+  "encounter.administrative.kind.manual_result": "Resultado manual",
+  "encounter.administrative.kind.walkover": "Walkover",
+  "encounter.administrative.kind.administrative_defeat": "Derrota administrativa",
+  "encounter.administrative.kindHelp.manual_result":
+    "Marcador acordado fuera de EA o corregido por la organización.",
+  "encounter.administrative.kindHelp.walkover": "Un equipo no se presentó.",
+  "encounter.administrative.kindHelp.administrative_defeat":
+    "Una sanción da el enfrentamiento por perdido.",
+  "encounter.administrative.trigger": "Registrar resultado administrativo",
+  "encounter.administrative.title": "Oficializar sin acuerdo de los equipos",
+  "encounter.administrative.description":
+    "El resultado se aplica de inmediato a tablas, cuadro y notificaciones, y queda en la auditoría con tu motivo.",
+  "encounter.administrative.submit": "Oficializar resultado",
+  "encounter.administrative.success": "Resultado administrativo oficializado.",
+  "encounter.administrative.kind.label": "Tipo de decisión",
+  "encounter.administrative.kindRequired": "Elige el tipo de decisión.",
+  "encounter.administrative.winner.label": "Equipo ganador",
+  "encounter.administrative.winnerRequired": "Elige el equipo ganador.",
+  "encounter.administrative.slot.label": ({ slot }) => `Partido oficial ${slot}`,
+  "encounter.administrative.slot.source": "Origen del marcador",
+  "encounter.administrative.slot.source.administrative": "Marcador administrativo",
+  "encounter.administrative.slot.source.provider": "Partido EA",
+  "encounter.administrative.slot.goals": ({ team }) => `Goles de ${team}`,
+  "encounter.administrative.slot.match": "Partido EA asociado",
+  "encounter.administrative.slot.matchEmpty":
+    "Este enfrentamiento no tiene partidos EA asociados. Usa un marcador administrativo.",
+  "encounter.administrative.scoreRequired":
+    "Escribe un marcador entre 0 y 99 en cada partido administrativo.",
+  "encounter.administrative.matchRequired": "Elige un partido EA o usa un marcador administrativo.",
+  "encounter.administrative.administrativeSlotRequired":
+    "Un walkover o una derrota administrativa necesita al menos un marcador administrativo.",
+  "encounter.administrative.contradiction":
+    "Cada marcador administrativo debe dar la victoria al equipo ganador.",
+  "encounter.administrative.metricsNote":
+    "Los marcadores administrativos cuentan para tablas y cuadro, pero no suman estadísticas de jugadores ni del equipo.",
+  "encounter.administrative.origin.schedule_change_request":
+    "Origen: reprogramación resuelta como walkover",
+  "encounter.administrative.origin.sanction": "Origen: sanción de derrota administrativa",
+  "encounter.administrative.reasonHelp":
+    "Explica la decisión. Solo la ven quienes aprueban resultados.",
+  "encounter.administrative.confirm":
+    "Entiendo que se aplica de inmediato y que solo se deshace anulando el resultado.",
+  "encounter.administrative.confirmRequired": "Confirma la decisión para continuar.",
+  "encounter.administrative.badge": ({ kind }) => `Oficializado como ${kind}`,
+  "encounter.administrative.metricsExcluded": "Sin estadísticas de jugadores",
+  "encounter.void.trigger": "Anular resultado",
+  "encounter.void.title": "Anular el resultado oficial",
+  "encounter.void.description":
+    "Se retira de tablas, estadísticas y cuadro. El historial se conserva y podrás registrar otro resultado.",
+  "encounter.void.submit": "Anular resultado",
+  "encounter.void.success": "Resultado anulado. Puedes registrar otro resultado.",
+  "encounter.void.reasonHelp": "Explica por qué se anula. Queda en la auditoría.",
   "encounter.review.title": "Revisión de la organización",
   "encounter.review.description":
     "Revisa la disputa, toma el caso y decide. Solo lo ve quien aprueba resultados y no se publica.",
@@ -3516,6 +3577,11 @@ export const es = {
     "Un partido EA de esta propuesta ya no es candidato de este enfrentamiento.",
   "errors.results.provider_match_snapshot_missing":
     "Faltan los datos de un partido EA de esta propuesta. Inténtalo más tarde.",
+  "errors.results.administrative_result_invalid":
+    "El resultado administrativo no es válido. Revisa el tipo, el ganador y los marcadores.",
+  "errors.results.administrative_confirmation_required": "Confirma la decisión para aplicarla.",
+  "errors.results.administrative_origin_mismatch":
+    "La reprogramación o sanción ya no respalda esta decisión. Revísala antes de continuar.",
   "errors.results.proposal_not_found": "Esa propuesta ya no pertenece a la ronda actual.",
   "landing.footer.legal": "© 2026 Futrob",
   "shell.sidebar.label": "Navegación principal",
@@ -4138,6 +4204,9 @@ export const es = {
     "Prueba cambiando el equipo, la jornada o el estado seleccionado.",
   "portal.encounter.status.scheduled": "Programado",
   "portal.encounter.status.awaiting_result": "Pendiente de resultado",
+  "portal.encounter.origin.manual_result": "Resultado manual",
+  "portal.encounter.origin.walkover": "Walkover",
+  "portal.encounter.origin.administrative_defeat": "Derrota administrativa",
   "portal.encounter.status.official": "Oficial",
   "portal.encounter.status.closed": "Cerrado",
   "portal.encounter.versus": "vs",

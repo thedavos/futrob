@@ -48,6 +48,7 @@ const fixtureEncounters: ListCompetitionEncountersResponse = {
       home: { teamId: "team-pijadores", name: "Pijadores FC" },
       away: { teamId: "team-sobrenaturales", name: "Sobrenaturales" },
       status: "official",
+      administrativeKind: null,
       score: [
         { homeGoals: 2, awayGoals: 1 },
         { homeGoals: 1, awayGoals: 0 },
@@ -67,6 +68,7 @@ const fixtureEncounters: ListCompetitionEncountersResponse = {
       home: { teamId: "team-sobrenaturales", name: "Sobrenaturales" },
       away: { teamId: "team-condores", name: "Cóndores FC" },
       status: "awaiting_result",
+      administrativeKind: null,
       score: null,
     },
     {
@@ -83,6 +85,7 @@ const fixtureEncounters: ListCompetitionEncountersResponse = {
       home: { teamId: "team-condores", name: "Cóndores FC" },
       away: { teamId: "team-pijadores", name: "Pijadores FC" },
       status: "scheduled",
+      administrativeKind: null,
       score: null,
     },
   ],
@@ -191,6 +194,7 @@ describe("Competition encounters list", () => {
           home: { teamId: "team-a", name: "Cóndores FC" },
           away: { teamId: "team-b", name: "Sporting Quipu" },
           status: "official",
+          administrativeKind: null,
           score: [{ homeGoals: 3, awayGoals: 1 }],
         },
         {
@@ -207,6 +211,7 @@ describe("Competition encounters list", () => {
           home: { teamId: "team-c", name: "Inti United" },
           away: { teamId: "team-d", name: "Real Vicuña" },
           status: "official",
+          administrativeKind: null,
           score: [
             { homeGoals: 2, awayGoals: 0 },
             { homeGoals: 1, awayGoals: 1 },

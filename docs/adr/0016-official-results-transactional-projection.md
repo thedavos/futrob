@@ -178,6 +178,20 @@ Pendiente: un comando para que el organizador resuelva un empate, la visualizaci
 estado «pendiente de revisión» y el resto de criterios de DEC-014 (enfrentamiento directo,
 sanciones, sorteo auditado).
 
+### Resultados administrativos (#356, 2026-12-03)
+
+`RecordAdministrativeOfficialResultUseCase` crea un `OfficialResult` con base
+`administrative` por el mismo camino transaccional: lock de competición, lock de
+Encounter, comando, `projectOfficialResult`, `advanceFixtureFromOfficialResult` y actividad.
+La migración `0075_administrative_official_results.sql` guarda tipo y ganador. Cada slot guarda su origen (`provider` con la referencia EA, o `administrative` con el marcador).
+Los marcadores administrativos cuentan en tablas, desempates, avance del cuadro y partidos
+jugados del agregado de equipo, pero no generan contribuciones de jugador, métricas de equipo
+ni rendimiento de equipo, porque no hay partido observado. El ganador de una serie se valida con
+el modo de resolución que usa el cuadro. El avance orienta cada slot por Team (`encounterOrientedScore`), para que un partido
+EA con local y visitante invertidos no cambie el ganador. El detalle de reglas, origen y
+huella del comando está en
+[results-selection-disputes](/docs/architecture/results-selection-disputes.md#resultado-administrativo-356).
+
 ## Consecuencias
 
 - La API coordina atomicidad sin que results escriba tablas de statistics.

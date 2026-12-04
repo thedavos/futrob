@@ -19,6 +19,7 @@ const NOT_A_CONFLICT = new Set([
   "results.reference_already_claimed",
   "results.candidate_not_associated",
   "results.provider_match_snapshot_missing",
+  "results.administrative_origin_mismatch",
 ]);
 
 const isRefusal = (error: Error | null) =>

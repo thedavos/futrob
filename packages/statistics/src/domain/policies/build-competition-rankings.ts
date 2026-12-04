@@ -8,7 +8,10 @@ import {
   type RankingSnapshot,
 } from "../entities/ranking-snapshot.ts";
 import type { PlayerMatchContribution } from "../entities/player-match-contribution.ts";
-import type { TeamMatchContribution } from "../entities/team-match-contribution.ts";
+import {
+  isProviderContribution,
+  type TeamMatchContribution,
+} from "../entities/team-match-contribution.ts";
 import { isEligibleForRanking, resolveRankingEligibility } from "./ranking-eligibility.ts";
 
 export function buildCompetitionRankings(input: {
@@ -322,6 +325,8 @@ function sumTeamMatchClockMinutes(
 
   for (const contribution of teamContributions) {
     if (contribution.correlationStatus !== "matched" || contribution.teamId === null) continue;
+    // Nobody played an administrative slot: it adds no time to the team clock (#356).
+    if (!isProviderContribution(contribution)) continue;
     const key = slotTeamKey({
       encounterId: contribution.encounterId,
       officialSlot: contribution.officialSlot,

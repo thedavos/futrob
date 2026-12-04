@@ -240,6 +240,44 @@ describe("buildCompetitionRankings", () => {
     ]);
   });
 
+  it("does not add a walkover's administrative slot to the team match clock (#356)", () => {
+    const snapshots = buildCompetitionRankings({
+      competitionId: asCompetitionId("competition-1"),
+      organizationId: asOrganizationId("organization-1"),
+      playerContributions: [
+        player({
+          id: "short-1",
+          playerProfileId: "short-minutes",
+          goals: 2,
+          minutesPlayed: 54,
+        }),
+        player({
+          id: "starter-1",
+          playerProfileId: "starter",
+          goals: 0,
+          minutesPlayed: 90,
+        }),
+      ],
+      teamContributions: [
+        team({ encounterId: "encounter-1", minutesPlayed: 990 }),
+        {
+          ...team({ encounterId: "encounter-2", minutesPlayed: null, goalsFor: 3 }),
+          source: "administrative",
+          externalClubId: null,
+          platform: null,
+          gameEdition: null,
+        },
+      ],
+      updatedAt: new Date("2026-08-13T12:00:00.000Z"),
+    });
+
+    expect(
+      snapshots
+        .find((snapshot) => snapshot.kind === "scorer")
+        ?.rows.map((row) => row.playerProfileId),
+    ).toEqual(["short-minutes"]);
+  });
+
   it("excludes a two-match player under 60% of the team match clock", () => {
     const snapshots = buildCompetitionRankings({
       competitionId: asCompetitionId("competition-1"),

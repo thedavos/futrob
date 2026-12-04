@@ -1,6 +1,7 @@
 "use client";
 
 import { useScheduleChanges } from "@/modules/scheduling/presentation/schedule-change-queries.ts";
+import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { useDisputeReview } from "./dispute-review-queries.ts";
 import type { EncounterListReturn } from "./encounter-list-return.ts";
 import { EncounterPageView, type CandidatesState, type EncounterState } from "./encounter-page.tsx";
@@ -12,6 +13,8 @@ import {
 import { useTeamSelection } from "./team-selection-queries.ts";
 
 type EncounterRouteProps = {
+  /** Administrative result an entry point asked to open, already filled in (#356). */
+  readonly administrativeEntry?: AdministrativeEntry | null;
   readonly competitionId: string;
   readonly encounterId: string;
   /** The list the Match Center was opened from; null for a direct visit. */
@@ -31,6 +34,7 @@ export function EncounterRoute(props: EncounterRouteProps) {
 }
 
 function EncounterBody({
+  administrativeEntry = null,
   competitionId,
   encounterId,
   listReturn,
@@ -48,6 +52,7 @@ function EncounterBody({
   });
 
   const disputeReview = useDisputeReview({
+    administrativeEntry,
     encounter: belongsHere ? view : undefined,
     encounterId,
     organizationId,

@@ -11,7 +11,9 @@ it("calls the SDK endpoint with the trusted CLI actor and reason", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url, init) => {
-      expect(String(url)).toBe("https://api.test/api/v1/official-results/result-1/void");
+      expect(String(url)).toBe(
+        "https://api.test/api/v1/official-results/result-1/void?include=administrative",
+      );
       expect(new Headers(init.headers).get("X-Futrob-Actor-Id")).toBe("operator");
       expect(JSON.parse(init.body)).toEqual({ reason: "Correction" });
       return Response.json({

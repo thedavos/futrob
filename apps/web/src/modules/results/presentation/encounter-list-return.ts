@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { administrativeEntrySearchFields } from "./administrative-entry.ts";
 import {
   competitionEncountersSearchSchema,
   type CompetitionEncountersSearch,
@@ -13,9 +14,11 @@ export const encounterListOrigins = ["encounters", "matches", "player-matches"] 
 export type EncounterListOrigin = (typeof encounterListOrigins)[number];
 
 /** Match Center search: the list it was opened from and that list's filters. */
-export const encounterDetailSearchSchema = competitionEncountersSearchSchema.extend({
-  from: z.enum(encounterListOrigins).optional().catch(undefined),
-});
+export const encounterDetailSearchSchema = competitionEncountersSearchSchema
+  .extend({
+    from: z.enum(encounterListOrigins).optional().catch(undefined),
+  })
+  .extend(administrativeEntrySearchFields);
 
 export type EncounterDetailSearch = z.infer<typeof encounterDetailSearchSchema>;
 
@@ -26,6 +29,14 @@ export interface EncounterListReturn {
 
 /** Null for a direct visit, which goes back to the staff list without filters. */
 export function encounterListReturn(search: EncounterDetailSearch): EncounterListReturn | null {
-  const { from, ...filters } = search;
+  const {
+    from,
+    administrative: _administrative,
+    winner: _winner,
+    loser: _loser,
+    originType: _originType,
+    originId: _originId,
+    ...filters
+  } = search;
   return from ? { from, search: filters } : null;
 }

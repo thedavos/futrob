@@ -277,9 +277,38 @@ describe("calendar and cover", () => {
     );
     expect(official.getByLabelText("Resultado oficial 2–1")).toBeTruthy();
     expect(official.getByText("Oficial")).toBeTruthy();
+    expect(official.queryByText("Walkover")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Agenda" }));
     expect(screen.getByRole("tab", { name: "Agenda" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("says an official result was a walkover, and nothing for a pending one (#356)", async () => {
+    const [first, second] = publicCalendarFixture;
+    if (!first || !second) throw new Error("calendar fixture needs two entries");
+    await renderEs(
+      <PortalCalendarView
+        calendar={{
+          timeZone: "America/Lima",
+          entries: [
+            { ...first, status: "official", resultOrigin: "walkover" },
+            { ...second, status: "awaiting_result", score: null, resultOrigin: "walkover" },
+          ],
+        }}
+      />,
+    );
+    const decided = within(
+      screen.getByRole("article", {
+        name: `${first.homeTeamName} contra ${first.awayTeamName}`,
+      }),
+    );
+    expect(decided.getByText("Walkover")).toBeTruthy();
+    const pending = within(
+      screen.getByRole("article", {
+        name: `${second.homeTeamName} contra ${second.awayTeamName}`,
+      }),
+    );
+    expect(pending.queryByText("Walkover")).toBeNull();
   });
 
   it("applies an initial team filter when navigated from the teams directory", async () => {

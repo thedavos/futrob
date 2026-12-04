@@ -96,7 +96,7 @@ describe("official-selection SDK over HTTP", () => {
     );
     expect(requests).toEqual([
       {
-        path: "/api/v1/organizations/org%2F1/encounters/enc%2F1/official-selection?actingTeamId=away+%2B1",
+        path: "/api/v1/organizations/org%2F1/encounters/enc%2F1/official-selection?include=administrative&actingTeamId=away+%2B1",
         method: "GET",
         body: null,
         marker: "read",
@@ -359,7 +359,7 @@ describe("official-selection SDK over HTTP", () => {
   });
   it("reads and commands the operator with the exact proposal decision and flags", async () => {
     reply = (path, rawBody) => {
-      if (path.endsWith("/disputes"))
+      if (path.endsWith("/disputes?include=administrative"))
         return {
           status: 200,
           data: { ...view, allowedActions: ["review_dispute", "resolve_dispute"] },
@@ -446,7 +446,8 @@ describe("official-selection SDK over HTTP", () => {
         body,
       })),
     ).toEqual([
-      { path: "/disputes", method: "GET", body: null },
+      // Asks for the #356 vocabulary; without it the API answers in the older one.
+      { path: "/disputes?include=administrative", method: "GET", body: null },
       {
         path: "/disputes/review",
         method: "POST",
@@ -504,5 +505,62 @@ describe("official-selection SDK over HTTP", () => {
         reason: "Check",
       }),
     ).toMatchObject({ proposal: { id: "proposal/1" }, replayed: false });
+  });
+
+  it("records an administrative result and validates it before issuing HTTP (#356)", async () => {
+    reply = () => ({
+      status: 200,
+      data: {
+        ...outcome,
+        proposal: null,
+        selection: { ...selection, status: "approved", version: 1, currentProposalId: null },
+        approvedResult: {
+          id: "admin-result-1",
+          revision: 1,
+          status: "approved",
+          approvalBasis: "administrative",
+          proposalId: null,
+          approvedAt: "2026-10-06T14:00:00.000Z",
+          administrativeDecision: { kind: "walkover", winningTeamId: "home" },
+          slotSources: ["administrative"],
+        },
+      },
+    });
+    const client = createFutrobClient({ baseUrl });
+    const base = {
+      expectedVersion: 0,
+      commandKey: "walkover-1",
+      kind: "walkover" as const,
+      winningTeamId: "home",
+      slots: [
+        { officialSlot: 1 as const, source: "administrative" as const, homeGoals: 3, awayGoals: 0 },
+      ],
+      reason: "No se presentó",
+      confirmed: true as const,
+    };
+    await expect(
+      client.results.recordAdministrativeResult("org/1", "enc/1", { ...base, reason: "  " }),
+    ).rejects.toMatchObject({ name: "ZodError" });
+    await expect(
+      client.results.recordAdministrativeResult("org/1", "enc/1", {
+        ...base,
+        confirmed: false as never,
+      }),
+    ).rejects.toMatchObject({ name: "ZodError" });
+    expect(requests).toEqual([]);
+
+    const recorded = await client.results.recordAdministrativeResult("org/1", "enc/1", base);
+    expect(recorded.approvedResult).toMatchObject({
+      approvalBasis: "administrative",
+      administrativeDecision: { kind: "walkover", winningTeamId: "home" },
+      slotSources: ["administrative"],
+    });
+    expect(requests).toEqual([
+      {
+        path: "/api/v1/organizations/org%2F1/encounters/enc%2F1/official-selection/administrative-result",
+        method: "POST",
+        body: { ...base, reason: "No se presentó" },
+      },
+    ]);
   });
 });

@@ -10,13 +10,17 @@ import {
   OpenMatchDisputeRequest,
   ProposeAlternativeOfficialSelectionRequest,
   ProposeOfficialSelectionRequest,
+  RecordAdministrativeResultRequest,
   RejectOfficialSelectionRequest,
   ResolveMatchDisputeRequest,
   ReviewMatchDisputeRequest,
   RunCandidateRecalculationResponse,
   RunConfirmationExpiryResponse,
 } from "@/http/openapi/components.ts";
-import { getTeamOfficialSelectionQuerySchema } from "@futrob/api-contracts";
+import {
+  getTeamOfficialSelectionQuerySchema,
+  officialSelectionIncludeQuerySchema,
+} from "@futrob/api-contracts";
 
 export const runConfirmationExpiryRoute = defineRoute({
   method: "post",
@@ -61,7 +65,7 @@ export const getTeamOfficialSelectionRoute = defineRoute({
   tags: ["results"],
   summary: "Read an Encounter's official selection as one of its Teams",
   description:
-    "Proposals, redacted audit history, disputes and the commands the Team can issue. Command keys and request fingerprints are never exposed.",
+    "Proposals, redacted audit history, disputes and the commands the Team can issue. Command keys and request fingerprints are never exposed, nor the reason of an administrative result. Without `include=administrative`, administrative results (#356) read in the earlier vocabulary.",
   params: pathParams(["organizationId", "encounterId"]),
   query: getTeamOfficialSelectionQuerySchema,
   success: { status: 200, description: "Authorized selection view", schema: OfficialSelectionView },
@@ -147,8 +151,9 @@ export const getOperatorOfficialSelectionRoute = defineRoute({
   tags: ["results"],
   summary: "Read the operational selection and dispute history as an operator",
   description:
-    "Requires `encounters.results.approve` on the authenticated actor and Encounter scope. Returns the shared OfficialSelectionView, including redacted audit reasons, proposal deadlines and allowed operator actions. Command keys, fingerprints and raw provider payloads are never exposed. Reading does not process expiration.",
+    "Requires `encounters.results.approve` on the authenticated actor and Encounter scope. Returns the shared OfficialSelectionView, including redacted audit reasons, proposal deadlines and allowed operator actions. Command keys, fingerprints and raw provider payloads are never exposed. Reading does not process expiration. Without `include=administrative`, administrative results (#356) read in the earlier vocabulary.",
   params: pathParams(["organizationId", "encounterId"]),
+  query: officialSelectionIncludeQuerySchema,
   success: {
     status: 200,
     description: "Authorized operational selection view",
@@ -228,6 +233,24 @@ export const resolveMatchDisputeRoute = defineRoute({
   errors: [400, 401, 403, 404, 409],
 });
 
+export const recordAdministrativeResultRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/encounters/{encounterId}/official-selection/administrative-result",
+  operationId: "recordAdministrativeResult",
+  tags: ["results"],
+  summary: "Officialize a manual result, a walkover or an administrative defeat",
+  description:
+    "Requires `encounters.results.approve` on the authenticated actor and Encounter scope. Actor, role and permissions in the body grant no authority. A nonblank reason and `confirmed: true` are required. Each slot is either an associated EA match (`source: provider`) or a score oriented to the Encounter home Team (`source: administrative`). A walkover or an administrative defeat names the winning Team, needs at least one administrative slot, and every administrative slot and the series must favor that Team. An optional `origin` links a reschedule resolved as a walkover or an active administrative-defeat sanction on the same Encounter. Allowed in every selection state except confirmed and approved; after a void it opens a new round. Approval projects official statistics, advances the fixture and resolves an open dispute as `administrative_result`, in one transaction. Administrative slots count for tables and the fixture and never for player or team metrics. Repeating `commandKey` with the same payload returns the original outcome with `replayed: true`. Failures carry a stable `code`: 400 `api.validation_error`, `results.reason_required`, `results.administrative_result_invalid`, `results.administrative_confirmation_required`; 403 `results.official_result_forbidden`; 404 `results.encounter_not_found`; 409 `results.administrative_origin_mismatch`, `results.integrity_flags_not_acknowledged`, `results.candidate_not_associated`, `results.provider_match_snapshot_missing`, `results.reference_already_claimed`, `results.selection_version_conflict`, `results.selection_state_conflict`, `results.selection_already_approved`, `results.command_key_reused`.",
+  params: pathParams(["organizationId", "encounterId"]),
+  body: RecordAdministrativeResultRequest,
+  success: {
+    status: 200,
+    description: "Command outcome or its replay",
+    schema: OfficialSelectionCommandResponse,
+  },
+  errors: [400, 401, 403, 404, 409],
+});
+
 export const voidOfficialResultRoute = defineRoute({
   method: "post",
   path: "/official-results/{officialResultId}/void",
@@ -235,8 +258,9 @@ export const voidOfficialResultRoute = defineRoute({
   tags: ["results"],
   summary: "Void an approved result and remove its official statistics",
   description:
-    "Requires encounters.results.approve on the stored result scope. Uses the trusted service actor. Repeated calls converge without duplicate audit entries. Preserves approval history and releases provider references.",
+    "Requires encounters.results.approve on the stored result scope. Uses the trusted service actor. Repeated calls converge without duplicate audit entries. Preserves approval history and releases provider references. Without `include=administrative`, an administrative approval basis reads as `operator_resolution`.",
   params: pathParams(["officialResultId"]),
+  query: officialSelectionIncludeQuerySchema,
   body: VoidOfficialResultRequest,
   success: {
     status: 200,

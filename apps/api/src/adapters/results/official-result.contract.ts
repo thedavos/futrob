@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { asTeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  buildProviderSlot,
   buildResult,
   newActorId,
   newEncounterId,
@@ -35,14 +36,9 @@ export function defineOfficialResultContract(
       await expect(harness.results.listByEncounter(encounterId)).resolves.toEqual([original]);
 
       // A revision approved with frozen team attribution keeps it; `original` predates it.
-      const legacy = buildResult(tenant, encounterId, actorId);
       const next = buildResult(tenant, encounterId, actorId, {
         revision: 2,
-        slots: legacy.slots.map((slot) => ({
-          ...slot,
-          homeTeamId: asTeamId("team-home"),
-          awayTeamId: null,
-        })),
+        slots: [{ ...buildProviderSlot(), homeTeamId: asTeamId("team-home"), awayTeamId: null }],
       });
       await harness.results.append(next);
       await expect(harness.results.findLatestByEncounter(encounterId)).resolves.toEqual(next);
@@ -83,6 +79,7 @@ export function defineOfficialResultContract(
         selectionId: _s,
         proposalId: _p,
         approvalBasis: _a,
+        administrativeDecision: _d,
         ...legacy
       } = buildResult(tenant, encounterId, actorId);
       await harness.results.append(legacy);
@@ -91,7 +88,46 @@ export function defineOfficialResultContract(
         selectionId: null,
         proposalId: null,
         approvalBasis: null,
+        administrativeDecision: null,
       });
+    });
+
+    it("keeps an administrative result with its decision and the source of each slot", async () => {
+      const harness = await create();
+      const [tenant] = harness.tenants;
+      const encounterId = newEncounterId();
+      const actorId = newActorId();
+      await harness.seedActors(actorId);
+      const provider = buildProviderSlot();
+      const administrative = buildResult(tenant, encounterId, actorId, {
+        selectionId: "selection-1",
+        proposalId: null,
+        approvalBasis: "administrative",
+        administrativeDecision: { kind: "walkover", winningTeamId: asTeamId("team-home") },
+        slots: [
+          { ...provider, homeTeamId: asTeamId("team-home"), awayTeamId: asTeamId("team-away") },
+          {
+            officialSlot: 2,
+            source: "administrative",
+            homeTeamId: asTeamId("team-home"),
+            awayTeamId: asTeamId("team-away"),
+            homeGoals: 3,
+            awayGoals: 0,
+            occurredAt: provider.occurredAt,
+            players: [],
+          },
+        ],
+      });
+      await harness.results.append(administrative);
+
+      await expect(harness.results.findById(administrative.id)).resolves.toEqual(administrative);
+      const manual = buildResult(tenant, encounterId, actorId, {
+        revision: 2,
+        approvalBasis: "administrative",
+        administrativeDecision: { kind: "manual_result", winningTeamId: null },
+      });
+      await harness.results.append(manual);
+      await expect(harness.results.findById(manual.id)).resolves.toEqual(manual);
     });
   });
 }

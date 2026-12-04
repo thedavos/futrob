@@ -10,6 +10,8 @@ import type { Pool } from "pg";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import { CachedGameDataProviderAdapter } from "@/adapters/game-data/resilience/cached-game-data-provider.adapter.ts";
 import { EaClubsGameDataAdapter, ManualGameDataAdapter } from "@/adapters/game-data/internal.ts";
+import { AdministrativeOriginBridge } from "@/adapters/results/administrative-origin.bridge.ts";
+import { FixtureSeriesResolutionReader } from "@/adapters/results/series-resolution.bridge.ts";
 import {
   RepositoryProviderMatchReader,
   RosterTeamRepresentationReader,
@@ -185,6 +187,11 @@ export function createMatchOperations(input: MatchOperationsInput) {
       rosters: teams.repositories.rosters,
       entries: competitions.entryRepository,
     }),
+    administrativeOrigins: new AdministrativeOriginBridge({
+      scheduleChangeRequests: scheduling.scheduleChangeRequests,
+      sanctions: competitions.sanctionRepository,
+    }),
+    seriesResolution: new FixtureSeriesResolutionReader(scheduling.fixturePlans),
     results: officialResults,
     selections: officialSelections,
     clock,

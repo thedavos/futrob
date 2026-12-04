@@ -5,6 +5,7 @@ import {
   type FixtureAuditPort,
   type FixtureEncounter,
   type FixtureEncounterEditGuardPort,
+  type FixturePlanRepository,
   type FixtureOccupancyGuardPort,
   type FixtureSeries,
   type OfficialEncounterScore,
@@ -13,13 +14,18 @@ import {
   type OfficialMatchRepository,
   type ScheduleChangeRequestEditGuardPort,
 } from "@futrob/scheduling";
-import type { OfficialMatchSelectionRepository, OfficialResultRepository } from "@futrob/results";
+import {
+  encounterOrientedScore,
+  type OfficialMatchSelectionRepository,
+  type OfficialResultRepository,
+} from "@futrob/results";
 import { fixtureEncounterSchema, type FixtureEncounterDto } from "@futrob/api-contracts";
 import {
   asActorId,
   asCompetitionId,
   asEncounterId,
   type EncounterId,
+  type TeamId,
   asOfficialMatchSlotId,
   asOrganizationId,
 } from "@futrob/shared-kernel";
@@ -229,28 +235,66 @@ export class OfficialResultOccupancyGuard implements FixtureOccupancyGuardPort {
 }
 
 /** Bridges the latest approved revision of each Encounter's OfficialResult into scheduling. */
+/**
+ * Approved scores oriented to the Encounter's home Team, as the port promises. A provider
+ * match may list the Encounter's away club as its home side; the Teams frozen on each slot at
+ * approval say which way round it was. A slot that froze no Teams keeps the provider order.
+ */
 export class OfficialResultScoreReader implements OfficialEncounterScoreReaderPort {
-  constructor(private readonly results: Pick<OfficialResultRepository, "listByCompetition">) {}
+  constructor(
+    private readonly results: Pick<OfficialResultRepository, "listByCompetition">,
+    private readonly plans: Pick<FixturePlanRepository, "listActive">,
+  ) {}
 
   async listApproved(
     input: Parameters<OfficialEncounterScoreReaderPort["listApproved"]>[0],
   ): Promise<ReadonlyMap<EncounterId, OfficialEncounterScore>> {
+    const [results, plans] = await Promise.all([
+      this.results.listByCompetition(input.competitionId, input.organizationId),
+      this.plans.listActive(input.organizationId, input.competitionId),
+    ]);
+    const teams = encounterTeams(plans);
     const scores = new Map<EncounterId, OfficialEncounterScore>();
-    const results = await this.results.listByCompetition(input.competitionId, input.organizationId);
     for (const result of results) {
       if (result.status !== "approved") continue;
       const current = scores.get(result.encounterId);
       if (current && current.revision > result.revision) continue;
+      const encounter = teams.get(result.encounterId);
       scores.set(result.encounterId, {
         officialResultId: result.id,
         revision: result.revision,
-        slots: result.slots.map((slot) => ({
-          officialSlot: slot.officialSlot,
-          homeGoals: slot.homeGoals,
-          awayGoals: slot.awayGoals,
-        })),
+        slots: result.slots.map(
+          (slot) =>
+            (encounter && slot.homeTeamId && slot.awayTeamId
+              ? encounterOrientedScore(slot, encounter)
+              : null) ?? {
+              officialSlot: slot.officialSlot,
+              homeGoals: slot.homeGoals,
+              awayGoals: slot.awayGoals,
+            },
+        ),
       });
     }
     return scores;
   }
+}
+
+function encounterTeams(
+  plans: readonly Awaited<ReturnType<FixturePlanRepository["listActive"]>>[number][],
+): ReadonlyMap<EncounterId, { readonly homeTeamId: TeamId; readonly awayTeamId: TeamId }> {
+  const teams = new Map<
+    EncounterId,
+    { readonly homeTeamId: TeamId; readonly awayTeamId: TeamId }
+  >();
+  for (const encounter of plans.flatMap((plan) =>
+    plan.stages.flatMap((stage) => stage.rounds.flatMap((round) => round.encounters)),
+  )) {
+    if (encounter.home.kind === "team" && encounter.away.kind === "team") {
+      teams.set(encounter.id, {
+        homeTeamId: encounter.home.teamId,
+        awayTeamId: encounter.away.teamId,
+      });
+    }
+  }
+  return teams;
 }

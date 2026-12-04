@@ -59,7 +59,10 @@ export async function savePlayerAggregates(
   }
 }
 
-/** Stores a Team's competition aggregate, or removes it when no matched contribution is left. */
+/**
+ * Stores a Team's competition aggregate, or removes it when no matched contribution is left.
+ * An administrative slot counts as a match played without metrics (#356).
+ */
 export async function saveTeamAggregate(
   deps: { readonly teamCompetitionStats: TeamCompetitionStatsRepository },
   input: {

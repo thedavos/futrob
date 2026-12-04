@@ -9,6 +9,7 @@ import type {
 } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { encounterView } from "@/modules/results/presentation/encounter-page.fixtures.ts";
+import type { WalkoverToRecord } from "./schedule-change-history.tsx";
 import { ScheduleChangesSection } from "./schedule-changes-section.tsx";
 import { useScheduleChanges } from "./schedule-change-queries.ts";
 import { escalatedScheduleChange } from "./schedule-changes.fixtures.ts";
@@ -21,17 +22,24 @@ const view = encounterView({
   home: { ...encounterView().home, teamId: "team-home" },
   away: { ...encounterView().away, teamId: "team-away" },
 });
-function Harness() {
+function Harness({
+  onRecordWalkover,
+}: {
+  readonly onRecordWalkover?: (walkover: WalkoverToRecord) => void;
+}) {
   const state = useScheduleChanges("encounter-1", true);
-  return <ScheduleChangesSection state={state} view={view} />;
+  return <ScheduleChangesSection onRecordWalkover={onRecordWalkover} state={state} view={view} />;
 }
-function mount(locale: "es" | "en" = "es") {
+function mount(
+  locale: "es" | "en" = "es",
+  onRecordWalkover?: (walkover: WalkoverToRecord) => void,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale={locale}>
-        <Harness />
+        <Harness onRecordWalkover={onRecordWalkover} />
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -174,8 +182,8 @@ describe("organizer reschedule resolution", () => {
         }),
       );
       if (outcome === "walkover_intended") {
-        expect(screen.getByText(/It creates no official result/).textContent).toBe(
-          "Records an intention only. It creates no official result and changes no statistics, standings or bracket.",
+        expect(screen.getByText(/Records an intention only/).textContent).toBe(
+          "Records an intention only. Statistics, standings and the bracket change once the organization officializes the walkover.",
         );
         await user.type(
           screen.getByRole("textbox", { name: "Resolution reason" }),
@@ -209,6 +217,29 @@ describe("organizer reschedule resolution", () => {
       ]);
     },
   );
+  it("hands a walkover the organizer resolved to the official result where the page allows it (#356)", async () => {
+    const user = userEvent.setup();
+    service();
+    const onRecordWalkover = vi.fn<(walkover: WalkoverToRecord) => void>();
+    mount("en", onRecordWalkover);
+    await user.click(await screen.findByRole("radio", { name: "Record walkover intention" }));
+    await user.click(
+      within(screen.getByRole("radiogroup", { name: "Winning Team for the intention" })).getByRole(
+        "radio",
+        { name: "Maderas FC" },
+      ),
+    );
+    await user.type(screen.getByRole("textbox", { name: "Resolution reason" }), "No show");
+    await user.click(screen.getByRole("button", { name: "Save resolution" }));
+    await screen.findByText("Resolved by the organizer");
+
+    await user.click(screen.getByRole("button", { name: "Proposal and decision history" }));
+    await user.click(screen.getByRole("button", { name: "Officialize walkover" }));
+    expect(onRecordWalkover).toHaveBeenCalledWith({
+      requestId: "request-1",
+      winningTeamId: "team-away",
+    });
+  });
   it("does not allow resolution without server allowedActions; a permitted neighboring request does", async () => {
     service(escalatedScheduleChange({ allowedActions: [] }));
     const client = mount();

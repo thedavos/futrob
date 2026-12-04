@@ -1,4 +1,5 @@
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
+import type { OfficialSelectionIncludeQuery } from "@futrob/api-contracts";
 import type { OfficialSelectionCommandOutput } from "@futrob/results";
 import {
   asCompetitionId,
@@ -12,9 +13,11 @@ import type { AppDeps } from "@/app.ts";
 import {
   teamOfficialSelectionFailureToHttp,
   operatorOfficialSelectionFailureToHttp,
+  toApprovedResultDto,
   toCompetitionDisputesDto,
   toOfficialSelectionCommandResponse,
   toOfficialSelectionViewDto,
+  type AdministrativeVocabulary,
   type TeamOfficialSelectionError,
   type OperatorOfficialSelectionError,
 } from "@/http/mappers/official-selection.ts";
@@ -29,6 +32,7 @@ import {
   openMatchDisputeRoute,
   proposeAlternativeOfficialSelectionRoute,
   proposeOfficialSelectionRoute,
+  recordAdministrativeResultRoute,
   rejectOfficialSelectionRoute,
   resolveMatchDisputeRoute,
   reviewMatchDisputeRoute,
@@ -78,6 +82,11 @@ function operatorCommandResponse(
   return jsonResponse(toOfficialSelectionCommandResponse(outcome.value));
 }
 
+// Older clients validate closed enums: the #356 values are sent only when asked for.
+function vocabularyOf(query: OfficialSelectionIncludeQuery): AdministrativeVocabulary {
+  return { administrative: query.include === "administrative" };
+}
+
 /** Authorized reads and mutations over the composed official-selection commands. */
 export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void {
   const secured = createServiceOpenApiRouter(deps);
@@ -85,13 +94,14 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
 
   secured.openapi(getOperatorOfficialSelectionRoute, async (c) => {
     const params = c.req.valid("param");
+    const query = c.req.valid("query");
     const outcome = await commands.get.execute({
       actorId: c.get("actorId"),
       organizationId: asOrganizationId(params.organizationId),
       encounterId: asEncounterId(params.encounterId),
     });
     if (outcome.isErr()) return operatorOfficialSelectionFailureToHttp(outcome.error);
-    return jsonResponse(toOfficialSelectionViewDto(outcome.value));
+    return jsonResponse(toOfficialSelectionViewDto(outcome.value, vocabularyOf(query)));
   });
 
   secured.openapi(listCompetitionDisputesRoute, async (c) => {
@@ -133,6 +143,23 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
     );
   });
 
+  secured.openapi(recordAdministrativeResultRoute, async (c) => {
+    const body = c.req.valid("json");
+    const params = c.req.valid("param");
+    return operatorCommandResponse(
+      await commands.recordAdministrativeResult.execute({
+        ...operatorCommandScope(c, params.organizationId, params.encounterId, body),
+        kind: body.kind,
+        winningTeamId: body.winningTeamId === null ? null : asTeamId(body.winningTeamId),
+        slots: body.slots,
+        reason: body.reason,
+        confirmed: body.confirmed,
+        acknowledgeIntegrityFlags: body.acknowledgeIntegrityFlags,
+        origin: body.origin ?? null,
+      }),
+    );
+  });
+
   secured.openapi(getTeamOfficialSelectionRoute, async (c) => {
     const query = c.req.valid("query");
     const params = c.req.valid("param");
@@ -143,7 +170,7 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
       actingTeamId: asTeamId(query.actingTeamId),
     });
     if (outcome.isErr()) return teamOfficialSelectionFailureToHttp(outcome.error);
-    return jsonResponse(toOfficialSelectionViewDto(outcome.value));
+    return jsonResponse(toOfficialSelectionViewDto(outcome.value, vocabularyOf(query)));
   });
 
   secured.openapi(proposeOfficialSelectionRoute, async (c) => {
@@ -206,6 +233,7 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
 
   secured.openapi(voidOfficialResultRoute, async (c) => {
     const { officialResultId } = c.req.valid("param");
+    const query = c.req.valid("query");
     const body = c.req.valid("json");
     const outcome = await deps.modules.voidOfficialResultAndUnproject.execute({
       actorId: c.get("actorId"),
@@ -221,15 +249,7 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
             ? 409
             : 404,
       );
-    const result = outcome.value;
-    return jsonResponse({
-      id: result.id,
-      revision: result.revision,
-      status: result.status,
-      approvalBasis: result.approvalBasis ?? null,
-      proposalId: result.proposalId ?? null,
-      approvedAt: result.approvedAt.toISOString(),
-    });
+    return jsonResponse(toApprovedResultDto(outcome.value, vocabularyOf(query)));
   });
   app.route("/", secured);
 }

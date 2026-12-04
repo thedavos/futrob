@@ -352,6 +352,10 @@ export interface MessageParamsByKey {
   readonly "encounter.selection.conflict": { readonly from: number; readonly to: number };
   readonly "encounter.selection.conflictStale": { readonly from: number };
   readonly "encounter.selection.history.selected": { readonly proposal: string };
+  readonly "encounter.selection.history.winner": { readonly team: string };
+  readonly "encounter.administrative.slot.label": { readonly slot: number };
+  readonly "encounter.administrative.slot.goals": { readonly team: string };
+  readonly "encounter.administrative.badge": { readonly kind: string };
   readonly "encounter.selection.history.acknowledged": { readonly count: number };
   readonly "common.seconds": { readonly seconds: number };
   readonly "legal.updated": { readonly date: string };

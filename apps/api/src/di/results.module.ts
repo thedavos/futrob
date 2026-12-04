@@ -9,12 +9,15 @@ import {
   ProposeAlternativeOfficialSelectionUseCase,
   InvalidateEncounterCandidatesUseCase,
   RecalculateEncounterCandidatesUseCase,
+  RecordAdministrativeOfficialResultUseCase,
   RejectOfficialSelectionUseCase,
   ResolveMatchDisputeUseCase,
   ReviewMatchDisputeUseCase,
   SelectOfficialMatchesUseCase,
   VoidOfficialResultUseCase,
   CancelOpenSelectionUseCase,
+  type AdministrativeOriginReaderPort,
+  type SeriesResolutionReaderPort,
   type EncounterCandidateAssociationRepository,
   type EncounterReaderPort,
   type OfficialMatchSelectionRepository,
@@ -53,6 +56,10 @@ export function createResultsModule(input: {
   readonly encounterReader: EncounterReaderPort;
   readonly providerMatches: ProviderMatchReaderPort;
   readonly teamRepresentation: TeamRepresentationPort;
+  /** Reschedules and sanctions an administrative result may carry out (#356). */
+  readonly administrativeOrigins: AdministrativeOriginReaderPort;
+  /** Series rule the bracket advances an Encounter with, to judge an administrative winner. */
+  readonly seriesResolution: SeriesResolutionReaderPort;
   readonly results?: OfficialResultRepository;
   readonly selections?: OfficialMatchSelectionRepository & SelectionDisputeReaderPort;
   readonly associations?: EncounterCandidateAssociationRepository;
@@ -148,6 +155,12 @@ export function createResultsModule(input: {
     resolveMatchDispute: new ResolveMatchDisputeUseCase({
       ...selectionDeps,
       providerMatches: input.providerMatches,
+    }),
+    recordAdministrativeOfficialResult: new RecordAdministrativeOfficialResultUseCase({
+      ...selectionDeps,
+      providerMatches: input.providerMatches,
+      administrativeOrigins: input.administrativeOrigins,
+      seriesResolution: input.seriesResolution,
     }),
     getOfficialSelection: new GetOfficialSelectionUseCase({ ...selectionDeps, ...partyDeps }),
     listCompetitionDisputes: new ListCompetitionDisputesUseCase({

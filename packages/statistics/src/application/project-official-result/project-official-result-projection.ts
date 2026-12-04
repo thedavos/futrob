@@ -1,7 +1,8 @@
-import type {
-  EncounterReaderPort,
-  EncounterScheduleSnapshot,
-  OfficialResult,
+import {
+  isAdministrativeSlot,
+  type EncounterReaderPort,
+  type EncounterScheduleSnapshot,
+  type OfficialResult,
 } from "@futrob/results";
 import { assertNever, type TeamId } from "@futrob/shared-kernel";
 import type { PlayerMatchContribution } from "../../domain/entities/player-match-contribution.ts";
@@ -188,6 +189,8 @@ async function buildPlayerContributions(
 ): Promise<PlayerMatchContribution[]> {
   const contributions: PlayerMatchContribution[] = [];
   for (const slot of officialResult.slots) {
+    // An administrative slot has no player lines (#356).
+    if (isAdministrativeSlot(slot)) continue;
     // Identity lookups are independent per player; resolve them concurrently.
     const resolutions = await Promise.all(
       slot.players.map((player) =>
@@ -267,9 +270,43 @@ function buildTeamContributions(
   const contributions: TeamMatchContribution[] = [];
   for (const slot of officialResult.slots) {
     for (const side of ["home", "away"] as const) {
-      const externalClubId = side === "home" ? slot.homeExternalClubId : slot.awayExternalClubId;
       const goalsFor = side === "home" ? slot.homeGoals : slot.awayGoals;
       const goalsAgainst = side === "home" ? slot.awayGoals : slot.homeGoals;
+      const id = teamContributionId({
+        officialResultId: officialResult.id,
+        revision: officialResult.revision,
+        officialSlot: slot.officialSlot,
+        side,
+        resolutionMode,
+      });
+      const common = {
+        id,
+        officialResultId: officialResult.id,
+        revision: officialResult.revision,
+        encounterId: officialResult.encounterId,
+        competitionId: officialResult.competitionId,
+        organizationId: officialResult.organizationId,
+        officialSlot: slot.officialSlot,
+        resolutionMode,
+        side,
+        goalsFor,
+        goalsAgainst,
+      };
+      if (isAdministrativeSlot(slot)) {
+        // An administrative slot already names the Encounter's Teams and has no metrics (#356).
+        contributions.push({
+          ...common,
+          source: "administrative",
+          teamId: side === "home" ? slot.homeTeamId : slot.awayTeamId,
+          correlationStatus: "matched",
+          externalClubId: null,
+          platform: null,
+          gameEdition: null,
+          ...rollUpSlotPlayers([]),
+        });
+        continue;
+      }
+      const externalClubId = side === "home" ? slot.homeExternalClubId : slot.awayExternalClubId;
       // Slot home/away clubs map to encounter team IDs (same as player contributions).
       // Do not use live ExternalClubConnection IDs — re-links must not blank standings.
       const teamId = mapExternalClubToTeam({
@@ -279,31 +316,15 @@ function buildTeamContributions(
         homeTeamId: encounter?.homeTeamId ?? null,
         awayTeamId: encounter?.awayTeamId ?? null,
       });
-      const correlationStatus = teamId === null ? "unmatched" : "matched";
       const rolled = rollUpSlotPlayers(
         slot.players.filter((player) => player.externalClubId === externalClubId),
       );
       contributions.push({
-        id: teamContributionId({
-          officialResultId: officialResult.id,
-          revision: officialResult.revision,
-          officialSlot: slot.officialSlot,
-          side,
-          resolutionMode,
-        }),
-        officialResultId: officialResult.id,
-        revision: officialResult.revision,
-        encounterId: officialResult.encounterId,
-        competitionId: officialResult.competitionId,
-        organizationId: officialResult.organizationId,
-        officialSlot: slot.officialSlot,
-        resolutionMode,
+        ...common,
+        source: "provider",
         teamId,
-        correlationStatus,
-        side,
+        correlationStatus: teamId === null ? "unmatched" : "matched",
         externalClubId,
-        goalsFor,
-        goalsAgainst,
         platform: slot.platform,
         gameEdition: slot.gameEdition,
         ...rolled,

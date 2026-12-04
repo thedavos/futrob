@@ -72,17 +72,18 @@ npm run cli -- e2e-golden-path --actor <actorId>
 
 ### Base y dominio (offline)
 
-| Comando                                                           | Descripción                                                                                 |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `help`                                                            | Lista comandos                                                                              |
-| `ping`                                                            | Comprueba que el CLI arranca                                                                |
-| `domain-smoke`                                                    | Smoke de shared-kernel + tipos de scheduling/results                                        |
-| `domain-smoke-game-data`                                          | Helpers puros + `SearchExternalClubsUseCase` con provider fake                              |
-| `statistics-smoke`                                                | `GetMyPersonalStatisticsUseCase` con fakes en memoria                                       |
-| `result-void <officialResultId> [--reason <text>] [--actor <id>]` | Anula un resultado con permiso contextual de aprobación y retira sus estadísticas oficiales |
-| `results-smoke`                                                   | Propuesta → confirmación rival, y rechazo → revisión → resolución, con fakes + eventos      |
-| `swiss-smoke`                                                     | 8 y 7 equipos en 3 rondas con políticas puras: sin revanchas y un bye por ronda con impares |
-| `email-smoke`                                                     | Hecho repetido → una fila en el outbox; caída del proveedor → reintento; un solo email      |
+| Comando                                                                                                                 | Descripción                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `help`                                                                                                                  | Lista comandos                                                                                                                                                      |
+| `ping`                                                                                                                  | Comprueba que el CLI arranca                                                                                                                                        |
+| `domain-smoke`                                                                                                          | Smoke de shared-kernel + tipos de scheduling/results                                                                                                                |
+| `domain-smoke-game-data`                                                                                                | Helpers puros + `SearchExternalClubsUseCase` con provider fake                                                                                                      |
+| `statistics-smoke`                                                                                                      | `GetMyPersonalStatisticsUseCase` con fakes en memoria                                                                                                               |
+| `result-administrative <orgId> <encounterId> --kind … --slot1 <3-0\|ea:id> --reason … --expected-version <n> --confirm` | Oficializa un resultado manual, walkover o derrota administrativa (#356); `--winner`, `--slot2`, `--origin-type`/`--origin-id` y `--ack-integrity-flags` opcionales |
+| `result-void <officialResultId> [--reason <text>] [--actor <id>]`                                                       | Anula un resultado con permiso contextual de aprobación y retira sus estadísticas oficiales                                                                         |
+| `results-smoke`                                                                                                         | Propuesta → confirmación rival, y rechazo → revisión → resolución, con fakes + eventos                                                                              |
+| `swiss-smoke`                                                                                                           | 8 y 7 equipos en 3 rondas con políticas puras: sin revanchas y un bye por ronda con impares                                                                         |
+| `email-smoke`                                                                                                           | Hecho repetido → una fila en el outbox; caída del proveedor → reintento; un solo email                                                                              |
 
 ### Integración (requieren `npm run dev`)
 

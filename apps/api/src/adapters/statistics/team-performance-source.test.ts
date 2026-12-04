@@ -154,6 +154,66 @@ describe("official team performance source matching", () => {
     );
   });
 
+  describe("administrative slots (#356)", () => {
+    function mixedSeries(resolutionMode: TeamMatchContribution["resolutionMode"]) {
+      const ea = performancePair(1, { resolutionMode });
+      const administrative = performancePair(1, {
+        id: "walkover",
+        officialSlot: 2,
+        resolutionMode,
+        source: "administrative",
+        externalClubId: null,
+        platform: null,
+        gameEdition: null,
+        goalsFor: 0,
+        goalsAgainst: 3,
+        shots: null,
+      }).map((row) => (row.side === "away" ? { ...row, externalClubId: null } : row));
+      const base = officialPerformanceResult(ea);
+      const result: OfficialResult = {
+        ...base,
+        approvalBasis: "administrative",
+        administrativeDecision: { kind: "walkover", winningTeamId: asTeamId("team-b") },
+        slots: [
+          ...base.slots,
+          {
+            officialSlot: 2,
+            source: "administrative",
+            homeTeamId: asTeamId("team-a"),
+            awayTeamId: asTeamId("team-b"),
+            homeGoals: 0,
+            awayGoals: 3,
+            occurredAt: new Date("2026-08-02T19:00:00Z"),
+            players: [],
+          },
+        ],
+      };
+      return { ea, administrative, result };
+    }
+
+    it("keeps only the EA slot of independent matches", async () => {
+      const { ea, administrative, result } = mixedSeries("independent_matches");
+      const output = await readSources([result], [...ea, ...administrative]);
+      expect(output.projectionComplete).toBe(true);
+      expect(output.contributions.map((row) => row.id).sort()).toEqual(
+        ea.map((row) => row.id).sort(),
+      );
+    });
+
+    it("leaves out the whole Encounter of an aggregate-score series", async () => {
+      const { ea, administrative, result } = mixedSeries("aggregate_score");
+      const output = await readSources([result], [...ea, ...administrative]);
+      expect(output.projectionComplete).toBe(true);
+      expect(output.contributions).toEqual([]);
+    });
+
+    it("still reports a missing projection of an administrative slot", async () => {
+      const { ea, result } = mixedSeries("independent_matches");
+      const output = await readSources([result], ea);
+      expect(output.projectionComplete).toBe(false);
+    });
+  });
+
   it("keeps compound identities distinct when IDs contain separators and JSON characters", async () => {
     const pairs = [
       performancePair(1, { officialResultId: "r|1|1", encounterId: asEncounterId("e") }),

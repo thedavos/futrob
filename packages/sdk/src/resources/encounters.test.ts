@@ -269,6 +269,8 @@ describe("createFutrobClient encounters view", () => {
     await expect(client.encounters.getView("org-1", "encounter-1")).resolves.toEqual({
       ...view,
       score: null,
+      administrativeDecision: null,
+      officialSlotSources: [],
     });
   });
 
@@ -303,6 +305,7 @@ describe("createFutrobClient encounters view", () => {
         round: { id: null, number: 1, total: 3, stage: null },
         resolutionMode: null,
         score: null,
+        administrativeKind: null,
       },
     ]);
   });

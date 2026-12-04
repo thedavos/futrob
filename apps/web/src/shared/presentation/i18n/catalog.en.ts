@@ -55,6 +55,7 @@ export const en: Catalog = {
   "audit.action.selectionRejected": "Selection rejected",
   "audit.action.disputeOpened": "Dispute opened",
   "audit.action.disputeResolved": "Dispute resolved",
+  "audit.action.administrativeResultApproved": "Administrative result approved",
   "audit.action.resultVoided": "Result voided",
   "audit.action.planChanged": "Plan changed",
   "audit.action.sanctionImposed": "Sanction imposed",
@@ -643,8 +644,9 @@ export const en: Catalog = {
     "Keeps the current schedule and closes the request without consuming allowance.",
   "reschedule.setHelp":
     "Applies the new date to the requested scope and consumes allowance from the Team that opened the request.",
+  "reschedule.recordWalkover": "Officialize walkover",
   "reschedule.walkoverHelp":
-    "Records an intention only. It creates no official result and changes no statistics, standings or bracket.",
+    "Records an intention only. Statistics, standings and the bracket change once the organization officializes the walkover.",
   "reschedule.reason": "Resolution reason",
   "reschedule.reasonRequired": "Enter a reason to close the request.",
   "reschedule.newStart": "New date and time",
@@ -981,6 +983,7 @@ export const en: Catalog = {
   "sanctions.impose.encounterOption": ({ round, home, away }) =>
     `Round ${round}: ${home} vs ${away}`,
   "sanctions.impose.confirm": "Record sanction",
+  "sanctions.officialize.trigger": "Officialize defeat",
   "sanctions.revoke.trigger": "Revoke",
   "sanctions.revoke.title": "Revoke sanction",
   "sanctions.revoke.description": ({ type, target }) =>
@@ -3410,6 +3413,64 @@ export const en: Catalog = {
   "encounter.selection.outcome.approved_proposal": "The organization approved a proposal.",
   "encounter.selection.outcome.returned_to_selection":
     "The organization returned the case to selection. The teams have to agree on a new proposal.",
+  "encounter.selection.history.action.administrative_result_approved":
+    "Administrative result approved",
+  "encounter.selection.history.winner": ({ team }) => `Winner: ${team}`,
+  "encounter.selection.outcome.administrative_result":
+    "The organization recorded an administrative result.",
+  "encounter.selection.outcome.byAdministrative":
+    "by an administrative decision of the organization",
+  "encounter.administrative.kind.manual_result": "Manual result",
+  "encounter.administrative.kind.walkover": "Walkover",
+  "encounter.administrative.kind.administrative_defeat": "Administrative defeat",
+  "encounter.administrative.kindHelp.manual_result":
+    "A score agreed outside EA or corrected by the organization.",
+  "encounter.administrative.kindHelp.walkover": "A team did not show up.",
+  "encounter.administrative.kindHelp.administrative_defeat": "A sanction forfeits the encounter.",
+  "encounter.administrative.trigger": "Record administrative result",
+  "encounter.administrative.title": "Officialize without the teams' agreement",
+  "encounter.administrative.description":
+    "The result applies at once to tables, the bracket and notifications, and is audited with your reason.",
+  "encounter.administrative.submit": "Officialize result",
+  "encounter.administrative.success": "Administrative result officialized.",
+  "encounter.administrative.kind.label": "Decision type",
+  "encounter.administrative.kindRequired": "Choose the decision type.",
+  "encounter.administrative.winner.label": "Winning team",
+  "encounter.administrative.winnerRequired": "Choose the winning team.",
+  "encounter.administrative.slot.label": ({ slot }) => `Official match ${slot}`,
+  "encounter.administrative.slot.source": "Score source",
+  "encounter.administrative.slot.source.administrative": "Administrative score",
+  "encounter.administrative.slot.source.provider": "EA match",
+  "encounter.administrative.slot.goals": ({ team }) => `${team} goals`,
+  "encounter.administrative.slot.match": "Associated EA match",
+  "encounter.administrative.slot.matchEmpty":
+    "This encounter has no associated EA matches. Use an administrative score.",
+  "encounter.administrative.scoreRequired":
+    "Enter a score from 0 to 99 in every administrative match.",
+  "encounter.administrative.matchRequired": "Choose an EA match or use an administrative score.",
+  "encounter.administrative.administrativeSlotRequired":
+    "A walkover or an administrative defeat needs at least one administrative score.",
+  "encounter.administrative.contradiction":
+    "Every administrative score must give the win to the winning team.",
+  "encounter.administrative.metricsNote":
+    "Administrative scores count for tables and the bracket, but add no player or team statistics.",
+  "encounter.administrative.origin.schedule_change_request":
+    "Origin: reschedule resolved as a walkover",
+  "encounter.administrative.origin.sanction": "Origin: administrative defeat sanction",
+  "encounter.administrative.reasonHelp":
+    "Explain the decision. Only people who approve results see it.",
+  "encounter.administrative.confirm":
+    "I understand it applies at once and can only be undone by voiding the result.",
+  "encounter.administrative.confirmRequired": "Confirm the decision to continue.",
+  "encounter.administrative.badge": ({ kind }) => `Officialized as ${kind}`,
+  "encounter.administrative.metricsExcluded": "No player statistics",
+  "encounter.void.trigger": "Void result",
+  "encounter.void.title": "Void the official result",
+  "encounter.void.description":
+    "It is removed from tables, statistics and the bracket. History is kept and you can record another result.",
+  "encounter.void.submit": "Void result",
+  "encounter.void.success": "Result voided. You can record another result.",
+  "encounter.void.reasonHelp": "Explain why it is voided. It is audited.",
   "encounter.review.title": "Organization review",
   "encounter.review.description":
     "Review the dispute, take the case and decide. Only people who approve results see this, and it's never published.",
@@ -3465,6 +3526,11 @@ export const en: Catalog = {
     "An EA match in this proposal is no longer a candidate for this encounter.",
   "errors.results.provider_match_snapshot_missing":
     "Data for an EA match in this proposal is missing. Try again later.",
+  "errors.results.administrative_result_invalid":
+    "The administrative result is not valid. Check the type, the winner and the scores.",
+  "errors.results.administrative_confirmation_required": "Confirm the decision to apply it.",
+  "errors.results.administrative_origin_mismatch":
+    "The reschedule or sanction no longer backs this decision. Review it before continuing.",
   "errors.results.proposal_not_found": "That proposal no longer belongs to the current round.",
   "landing.footer.legal": "© 2026 Futrob",
   "shell.sidebar.label": "Primary navigation",
@@ -4074,6 +4140,9 @@ export const en: Catalog = {
   "portal.calendar.filteredEmpty.description": "Try changing the selected team, round, or status.",
   "portal.encounter.status.scheduled": "Scheduled",
   "portal.encounter.status.awaiting_result": "Awaiting result",
+  "portal.encounter.origin.manual_result": "Manual result",
+  "portal.encounter.origin.walkover": "Walkover",
+  "portal.encounter.origin.administrative_defeat": "Administrative defeat",
   "portal.encounter.status.official": "Official",
   "portal.encounter.status.closed": "Closed",
   "portal.encounter.versus": "vs",
