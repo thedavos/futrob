@@ -22,7 +22,9 @@ import {
   openScheduleChange,
 } from "@/modules/scheduling/presentation/schedule-changes.fixtures.ts";
 import { encounterView, m1, m2, m3, m4, m5, readyCandidates } from "./encounter-page.fixtures.ts";
-import { EncounterPageView, type CandidatesState, type EncounterState } from "./encounter-page.tsx";
+import type { CandidatesState } from "./encounter-candidates.tsx";
+import { EncounterPageView, type EncounterState } from "./encounter-page.tsx";
+import type { ProviderSyncState } from "./encounter-provider-sync-queries.ts";
 import {
   REVIEW_SCENARIOS,
   useStoryDisputeReview,
@@ -71,6 +73,17 @@ type Scenario =
 
 type ScheduleScenario = "empty" | "locked" | "open";
 
+const SYNC_SCENARIOS = [
+  "idle",
+  "syncing",
+  "retrying",
+  "cooldown",
+  "failed",
+  "quotaExhausted",
+  "refused",
+] as const;
+type SyncScenario = (typeof SYNC_SCENARIOS)[number];
+
 type StoryArgs = {
   readonly scenario: Scenario;
   readonly locale: Locale;
@@ -81,6 +94,8 @@ type StoryArgs = {
   readonly review?: ReviewScenario;
   /** Rescheduling tab state; omitted when testing isolated selection/review views. */
   readonly schedule?: ScheduleScenario;
+  /** «Sincronizar con EA» of an actor who may sync; omitted for everyone else. */
+  readonly sync?: SyncScenario;
 };
 
 const noop = () => undefined;
@@ -140,6 +155,69 @@ function scheduleStateFor(
   }
 }
 const updatedAt = Date.parse("2026-09-17T03:00:00.000Z");
+
+function syncStateFor(scenario: SyncScenario | undefined): ProviderSyncState | undefined {
+  if (!scenario) return undefined;
+  const base = { requesting: false, failure: null, organizationId: "org-1", request: noop };
+  switch (scenario) {
+    case "idle":
+      return { ...base, status: { state: "idle" } };
+    case "syncing":
+      return {
+        ...base,
+        status: { state: "syncing", lastCompletedAt: null, nextRetryAt: null, lastErrorCode: null },
+      };
+    case "retrying":
+      return {
+        ...base,
+        status: {
+          state: "syncing",
+          lastCompletedAt: null,
+          nextRetryAt: "2026-09-17T03:02:00.000Z",
+          lastErrorCode: "game_data.ea_clubs_http_error",
+        },
+      };
+    case "cooldown":
+      return {
+        ...base,
+        status: {
+          state: "succeeded",
+          lastCompletedAt: "2026-09-17T03:00:00.000Z",
+          cooldownUntil: "2026-09-17T03:05:00.000Z",
+        },
+      };
+    case "failed":
+      return {
+        ...base,
+        status: {
+          state: "failed",
+          lastCompletedAt: "2026-09-17T03:00:00.000Z",
+          lastErrorCode: "game_data.provider_unavailable",
+          cooldownUntil: null,
+        },
+      };
+    case "quotaExhausted":
+      return {
+        ...base,
+        status: { state: "idle" },
+        failure: { upsell: "game_data.sync_quota_exhausted" },
+      };
+    case "refused":
+      return {
+        ...base,
+        status: { state: "idle" },
+        failure: { code: "game_data.encounter_sync_forbidden" },
+      };
+    default: {
+      const exhaustive: never = scenario;
+      return exhaustive;
+    }
+  }
+}
+
+function withSync(candidates: CandidatesState, sync: SyncScenario | undefined): CandidatesState {
+  return candidates.kind === "ready" ? { ...candidates, sync: syncStateFor(sync) } : candidates;
+}
 
 const candidatesReady = (
   data: Extract<CandidatesState, { kind: "ready" }>["data"],
@@ -218,12 +296,15 @@ function ScenarioPage({
   scenario,
   schedule,
   selection,
+  sync,
 }: {
   readonly review?: ReviewScenario;
   readonly scenario: Scenario;
   readonly schedule?: ScheduleScenario;
   readonly selection?: SelectionScenario;
+  readonly sync?: SyncScenario;
 }) {
+  const { candidates, encounter } = stateFor(scenario);
   return (
     <EncounterPageView
       competitionId="competition-1"
@@ -231,7 +312,8 @@ function ScenarioPage({
       organizationId="org-1"
       scheduleChanges={scheduleStateFor(schedule)}
       teamSelection={useStoryTeamSelection(selection)}
-      {...stateFor(scenario)}
+      encounter={encounter}
+      candidates={withSync(candidates, sync)}
     />
   );
 }
@@ -243,6 +325,7 @@ function EncounterStory({
   scenario,
   schedule,
   selection,
+  sync,
 }: StoryArgs) {
   const router = useMemo(() => {
     const rootRoute = createRootRoute({ component: Outlet });
@@ -255,6 +338,7 @@ function EncounterStory({
           scenario={scenario}
           schedule={schedule}
           selection={selection}
+          sync={sync}
         />
       ),
     });
@@ -269,7 +353,7 @@ function EncounterStory({
         initialEntries: ["/orgs/org-1/competitions/competition-1/encounters/encounter-1"],
       }),
     });
-  }, [review, scenario, schedule, selection]);
+  }, [review, scenario, schedule, selection, sync]);
   return (
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
@@ -306,10 +390,11 @@ const meta = {
     selection: { control: "select", options: [undefined, ...SELECTION_SCENARIOS] },
     review: { control: "select", options: [undefined, ...REVIEW_SCENARIOS] },
     schedule: { control: "select", options: [undefined, "empty", "locked", "open"] },
+    sync: { control: "select", options: [undefined, ...SYNC_SCENARIOS] },
   },
   render: (args) => (
     <EncounterStory
-      key={`${args.scenario}-${args.locale}-${args.selection}-${args.review}-${args.schedule}`}
+      key={`${args.scenario}-${args.locale}-${args.selection}-${args.review}-${args.schedule}-${args.sync}`}
       {...args}
     />
   ),
@@ -350,13 +435,71 @@ export const ResolutionUnknown: Story = { args: { scenario: "modeUnknown" } };
 export const NoCandidates: Story = { args: { scenario: "noCandidates" } };
 
 export const AwayClubNotConnected: Story = {
-  args: { scenario: "awayNotConnected" },
+  args: { scenario: "awayNotConnected", sync: "idle" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
       await canvas.findByText("Maderas FC no tiene un club EA conectado."),
     ).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Sincronizar con EA" })).toBeNull();
   },
+};
+
+export const SyncAvailable: Story = {
+  name: "Sincronizar con EA, sin candidatos",
+  args: { scenario: "noCandidates", sync: "idle" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("button", { name: "Sincronizar con EA" })).toBeEnabled();
+    await expect(canvas.getByRole("button", { name: "Actualizar candidatos" })).toBeEnabled();
+    await expect(canvas.getByText(/Sincroniza con EA después de jugar/)).toBeVisible();
+  },
+};
+
+export const SyncInProgress: Story = {
+  args: { scenario: "noCandidates", sync: "syncing" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("button", { name: "Sincronizando con EA" }),
+    ).toBeDisabled();
+  },
+};
+
+export const SyncRetryingAfterEaFailure: Story = {
+  args: { scenario: "aggregate", sync: "retrying" },
+};
+
+export const SyncCooldown: Story = {
+  args: { scenario: "aggregate", sync: "cooldown" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("button", { name: "Sincronizar con EA" })).toBeDisabled();
+  },
+};
+
+export const SyncFailedKeepsCandidates: Story = {
+  args: { scenario: "aggregate", sync: "failed" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Los candidatos guardados se mantienen/)).toBeVisible();
+    await expect(canvas.getByRole("list", { name: "Partidos EA candidatos" })).toBeVisible();
+  },
+};
+
+export const SyncQuotaExhausted: Story = {
+  args: { scenario: "noCandidates", sync: "quotaExhausted" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("link", { name: /plan/i })).toBeVisible();
+  },
+};
+
+export const SyncRefused: Story = { args: { scenario: "aggregate", sync: "refused" } };
+
+export const SyncEnglish: Story = {
+  args: { scenario: "aggregate", sync: "failed", locale: "en" },
 };
 
 export const ProviderMismatch: Story = { args: { scenario: "providerMismatch" } };

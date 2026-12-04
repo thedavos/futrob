@@ -1,36 +1,29 @@
 import type { ReactNode } from "react";
 import type {
-  EncounterCandidateDto,
   EncounterCandidateWindowDto,
   EncounterViewDto,
+  ListEncounterCandidatesResponse,
 } from "@futrob/api-contracts";
 import {
   Alert,
   AlertDescription,
   applyStyles,
-  Badge,
   Button,
   Caption,
   Card,
-  elevation,
   Heading,
-  Score,
   SectionTitle,
   Text,
-  vis,
 } from "@futrob/ui";
 import {
   ArrowsClockwiseIcon,
-  CheckIcon,
-  InfoIcon,
   LinkBreakIcon,
   LockIcon,
-  SealCheckIcon,
   SoccerBallIcon,
-  WarningIcon,
 } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import type { CandidatesState } from "./encounter-page.tsx";
+import type { ProviderSyncState } from "./encounter-provider-sync-queries.ts";
+import { CandidateRow } from "./encounter-candidate-row.tsx";
 import {
   candidateKey,
   slotOf,
@@ -41,6 +34,22 @@ import { EncounterCandidateRowsSkeleton } from "./encounter-page-skeleton.tsx";
 import { styles } from "./encounter-page.styles.ts";
 import { type Formats } from "./encounter-parts.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { ProviderSyncButton, ProviderSyncNotice } from "./encounter-provider-sync.tsx";
+
+export type CandidatesState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "error"; readonly retry: () => void }
+  | {
+      readonly kind: "ready";
+      readonly data: ListEncounterCandidatesResponse;
+      readonly updatedAt: number;
+      readonly refreshing: boolean;
+      readonly refreshFailed: boolean;
+      readonly refresh: () => void;
+      /** «Sincronizar con EA», for those who may sync; absent otherwise. */
+      readonly sync?: ProviderSyncState;
+    };
 
 export function CandidatesSection({
   approvedAssignments,
@@ -61,6 +70,12 @@ export function CandidatesSection({
   readonly t: Translator;
   readonly view: EncounterViewDto;
 }) {
+  // Syncing needs both EA clubs, and an official result closes the selection: past that,
+  // a sync would only spend quota.
+  const sync =
+    state.kind === "ready" && state.data.status === "ready" && !selectionLocked
+      ? state.sync
+      : undefined;
   return (
     <Card aria-labelledby="encounter-candidates" className={styles.panelCard}>
       <div {...applyStyles(styles.sectionHead)}>
@@ -76,14 +91,18 @@ export function CandidatesSection({
           ) : null}
         </div>
         {state.kind === "ready" ? (
-          <Button disabled={state.refreshing} onClick={state.refresh} variant="ghost">
-            <ArrowsClockwiseIcon aria-hidden="true" />
-            {state.refreshing
-              ? t("encounter.candidates.refreshing")
-              : t("encounter.candidates.refresh")}
-          </Button>
+          <div {...applyStyles(styles.actions)}>
+            {sync ? <ProviderSyncButton state={sync} t={t} /> : null}
+            <Button disabled={state.refreshing} onClick={state.refresh} variant="ghost">
+              <ArrowsClockwiseIcon aria-hidden="true" />
+              {state.refreshing
+                ? t("encounter.candidates.refreshing")
+                : t("encounter.candidates.refresh")}
+            </Button>
+          </div>
         ) : null}
       </div>
+      {sync ? <ProviderSyncNotice clock={formats.clock} state={sync} t={t} /> : null}
       {state.kind === "ready" && state.refreshFailed ? (
         <Alert variant="warning">
           <AlertDescription>{t("encounter.candidates.refreshFailed")}</AlertDescription>
@@ -211,142 +230,6 @@ function CandidatesBody({
       return exhaustive;
     }
   }
-}
-
-function CandidateRow({
-  approvedSlot,
-  assignedSlot,
-  candidate,
-  first,
-  formats,
-  onAssign,
-  selectionLocked,
-  slots,
-  t,
-}: {
-  readonly approvedSlot: OfficialSlot | null;
-  readonly assignedSlot: OfficialSlot | null;
-  readonly candidate: EncounterCandidateDto;
-  readonly first: boolean;
-  readonly formats: Formats;
-  readonly onAssign: (slot: OfficialSlot) => void;
-  readonly selectionLocked: boolean;
-  readonly slots: readonly OfficialSlot[];
-  readonly t: Translator;
-}) {
-  const playedAt = formats.kickoff.format(new Date(candidate.occurredAt));
-  const { metadata } = candidate;
-  const homeLeads = candidate.home.goals > candidate.away.goals;
-  const awayLeads = candidate.away.goals > candidate.home.goals;
-  return (
-    <li
-      aria-label={t("encounter.candidate.label", {
-        home: candidate.home.name,
-        away: candidate.away.name,
-        time: playedAt,
-      })}
-      {...applyStyles(
-        styles.row,
-        first && styles.rowFirst,
-        !selectionLocked && assignedSlot !== null && styles.rowSelected,
-      )}
-    >
-      <div {...applyStyles(styles.rowTop)}>
-        <Caption as="span">
-          <time dateTime={candidate.occurredAt}>{playedAt}</time>
-        </Caption>
-        {approvedSlot !== null ? (
-          <Badge variant="approved">
-            <SealCheckIcon aria-hidden="true" />
-            {t("encounter.candidate.officialIn", { slot: approvedSlot })}
-          </Badge>
-        ) : (
-          <Text look="caption" weight="semibold" className={styles.status}>
-            {assignedSlot === null ? (
-              t("encounter.candidate.unused")
-            ) : (
-              <>
-                <CheckIcon aria-hidden="true" />
-                {t("encounter.candidate.usedIn", { slot: assignedSlot })}
-              </>
-            )}
-          </Text>
-        )}
-      </div>
-      <div {...applyStyles(styles.scoreLine)}>
-        <Text tone="default" weight="semibold" className={styles.scoreHome}>
-          {candidate.home.name}
-        </Text>
-        <span {...applyStyles(styles.scorePill, elevation.sm)}>
-          <Score as="span">
-            <span {...applyStyles(vis.srOnly)}>
-              {`${candidate.home.goals}–${candidate.away.goals}`}
-            </span>
-            <span aria-hidden="true">
-              <span {...applyStyles(homeLeads && styles.scoreLead)}>{candidate.home.goals}</span>
-              <span {...applyStyles(styles.scoreDash)}>–</span>
-              <span {...applyStyles(awayLeads && styles.scoreLead)}>{candidate.away.goals}</span>
-            </span>
-          </Score>
-        </span>
-        <Text tone="default" weight="semibold" className={styles.scoreAway}>
-          {candidate.away.name}
-        </Text>
-      </div>
-      <div {...applyStyles(styles.inline)}>
-        <Caption as="span">
-          {metadata.durationSeconds === null
-            ? t("encounter.candidate.durationUnknown")
-            : t("encounter.candidate.duration", {
-                minutes: Math.round(metadata.durationSeconds / 60),
-              })}
-        </Caption>
-        <Caption as="span">
-          {t("encounter.candidate.players", { count: candidate.playerObservationCount })}
-        </Caption>
-        {metadata.wasDisconnected ? (
-          <Badge variant="warning">
-            <WarningIcon aria-hidden="true" />
-            {t("encounter.candidate.disconnected")}
-          </Badge>
-        ) : null}
-        {metadata.winnerByForfeit ? (
-          <Badge variant="warning">
-            <WarningIcon aria-hidden="true" />
-            {t("encounter.candidate.forfeit")}
-          </Badge>
-        ) : null}
-        {metadata.completeness === "complete" ? null : (
-          <Badge variant="neutral">
-            <InfoIcon aria-hidden="true" />
-            {metadata.completeness === "partial"
-              ? t("encounter.candidate.partial")
-              : t("encounter.candidate.unverified")}
-          </Badge>
-        )}
-      </div>
-      {selectionLocked ? (
-        <Caption>{t("encounter.candidate.selectionClosed")}</Caption>
-      ) : (
-        <div {...applyStyles(styles.actions)}>
-          {slots.map((slot) => {
-            const pressed = assignedSlot === slot;
-            return (
-              <Button
-                aria-pressed={pressed}
-                key={slot}
-                onClick={() => onAssign(slot)}
-                variant={pressed ? "secondary" : "outline"}
-              >
-                {pressed ? <CheckIcon aria-hidden="true" /> : null}
-                {t("encounter.candidate.useIn", { slot })}
-              </Button>
-            );
-          })}
-        </div>
-      )}
-    </li>
-  );
 }
 
 function Notice({

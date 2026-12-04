@@ -52,13 +52,19 @@ export async function seedComposition(backend: {
   readonly matches: ProviderMatchRepository;
   readonly clock?: ClockPort;
   readonly resultsSystemActorId?: string;
+  /** EA Clubs as the provider sync sees it; it answers with no matches by default. */
+  readonly fetcher?: typeof fetch;
+  /** Matches already synced before the test; `m-1` and `m-2` by default. */
+  readonly priorMatches?: readonly ProviderMatch[];
 }) {
   if (backend.pool) {
     await seedActors(backend.pool, OPERATOR, HOME_CAPTAIN, AWAY_CAPTAIN, AWAY_PLAYER, STAFF);
   }
-  await backend.matches.upsertMany([providerMatch("m-1"), providerMatch("m-2")]);
+  await backend.matches.upsertMany(
+    backend.priorMatches ?? [providerMatch("m-1"), providerMatch("m-2")],
+  );
   const modules = createModules({
-    fetcher: stubFetch,
+    fetcher: backend.fetcher ?? stubFetch,
     eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
     pool: backend.pool,
     providerMatches: backend.matches,

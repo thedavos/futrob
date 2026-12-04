@@ -82,6 +82,7 @@ const httpMappableFailureSchema = z.object({
 const taggedErrorDetailsSchema = apiErrorDetailsSchema.partial();
 const rescheduleNoticeDetailsSchema = apiErrorDetailsSchema.pick({ anchor: true }).strip();
 const lifecycleTransitionDetailsSchema = apiErrorDetailsSchema.pick({ status: true }).strip();
+const encounterSyncSidesDetailsSchema = apiErrorDetailsSchema.pick({ sides: true }).strip();
 const finishConfirmationDetailsSchema = apiErrorDetailsSchema
   .pick({ unofficialEncounters: true })
   .strip();
@@ -131,6 +132,9 @@ function detailsFromTaggedProps(error: HttpMappableFailure): ApiErrorDetails | u
   }
   if (error.code === "competitions.finish_confirmation_required") {
     return finishConfirmationDetailsSchema.parse(error);
+  }
+  if (error.code === "game_data.encounter_clubs_not_connected") {
+    return encounterSyncSidesDetailsSchema.parse(error);
   }
   const parsed = taggedErrorDetailsSchema.safeParse(error);
   if (!parsed.success) return undefined;
@@ -202,6 +206,8 @@ function statusForFailureCode(code: string): number {
     code.includes("limit_reached") ||
     code.includes("rescheduling_disabled") ||
     code === "scheduling.reschedule_notice_not_met" ||
+    code === "game_data.encounter_clubs_not_connected" ||
+    code === "game_data.encounter_clubs_provider_mismatch" ||
     code === "scheduling.advancement_not_reversible" ||
     code === "scheduling.not_swiss_fixture" ||
     code === "scheduling.swiss_round_not_current" ||

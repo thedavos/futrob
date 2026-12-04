@@ -4,7 +4,9 @@ import { useScheduleChanges } from "@/modules/scheduling/presentation/schedule-c
 import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { useDisputeReview } from "./dispute-review-queries.ts";
 import type { EncounterListReturn } from "./encounter-list-return.ts";
-import { EncounterPageView, type CandidatesState, type EncounterState } from "./encounter-page.tsx";
+import type { CandidatesState } from "./encounter-candidates.tsx";
+import { EncounterPageView, type EncounterState } from "./encounter-page.tsx";
+import { useEncounterProviderSync } from "./encounter-provider-sync-queries.ts";
 import {
   isRefusal,
   useEncounterCandidatesQuery,
@@ -45,6 +47,11 @@ function EncounterBody({
   const belongsHere = view?.competition.id === competitionId;
   const scheduleChanges = useScheduleChanges(encounterId, belongsHere);
   const candidatesQuery = useEncounterCandidatesQuery(encounterId, belongsHere);
+  const providerSync = useEncounterProviderSync({
+    encounterId,
+    organizationId,
+    enabled: belongsHere && candidatesQuery.data?.status === "ready",
+  });
   const teamSelection = useTeamSelection({
     encounter: belongsHere ? view : undefined,
     encounterId,
@@ -88,6 +95,7 @@ function EncounterBody({
         refreshing: candidatesQuery.isFetching,
         refreshFailed: candidatesQuery.isRefetchError,
         refresh: () => void candidatesQuery.refetch(),
+        sync: providerSync,
       };
     }
     if (candidatesQuery.isError) {

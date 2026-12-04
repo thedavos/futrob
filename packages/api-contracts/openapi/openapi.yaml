@@ -723,6 +723,131 @@ paths:
       tags:
         - encounters
       summary: List authorized persisted provider-match candidates for an encounter
+  /encounters/{encounterId}/provider-sync:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+          required: true
+          name: encounterId
+          in: path
+      responses:
+        "200":
+          description: The latest sync of both clubs, and when a new one may start
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncounterProviderSync"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/ApiError"
+        "403":
+          description: The actor sees the Encounter or its organization but cannot propose
+            its official selection (`game_data.encounter_sync_forbidden`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "404":
+          description: Encounter not found, or not visible to the actor
+            (`scheduling.encounter_not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "409":
+          description: A Team has no connected EA club
+            (`game_data.encounter_clubs_not_connected`, `details.sides`) or not
+            an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: getEncounterProviderSync
+      tags:
+        - encounters
+      summary: Read the state of an Encounter's EA sync
+    post:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+          required: true
+          name: encounterId
+          in: path
+      responses:
+        "202":
+          description: The sync state and the jobs this request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestEncounterProviderSyncResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/ApiError"
+        "402":
+          description: The organization's plan does not include this action, or its
+            monthly quota is used (`game_data.sync_quota_exhausted`); no job was
+            created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "403":
+          description: The actor sees the Encounter or its organization but cannot propose
+            its official selection (`game_data.encounter_sync_forbidden`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "404":
+          description: Encounter not found, or not visible to the actor
+            (`scheduling.encounter_not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "409":
+          description: A Team has no connected EA club
+            (`game_data.encounter_clubs_not_connected`, `details.sides`) or not
+            an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: requestEncounterProviderSync
+      tags:
+        - encounters
+      summary: Sync both Teams' EA clubs for an Encounter's candidates
+      description: Persists one recent-matches job per club and EA mode that has no
+        active job and is past its cooldown, charging the monthly quota only for
+        those. A repeated request returns the current state and creates nothing.
   /encounters/{encounterId}/schedule-change-requests:
     post:
       parameters:
@@ -9151,6 +9276,15 @@ components:
             issues: {}
             externalClubId:
               type: string
+            sides:
+              type: array
+              items:
+                type: string
+                enum:
+                  - home
+                  - away
+              minItems: 1
+              maxItems: 2
             cause: {}
             completedPath:
               type: string
@@ -12451,6 +12585,82 @@ components:
         - name
         - goals
         - imageUrl
+    EncounterProviderSync:
+      oneOf:
+        - type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - idle
+          required:
+            - state
+        - type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - syncing
+            lastCompletedAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+            nextRetryAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+            lastErrorCode:
+              type:
+                - string
+                - "null"
+              minLength: 1
+          required:
+            - state
+            - lastCompletedAt
+            - nextRetryAt
+            - lastErrorCode
+        - type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - succeeded
+            lastCompletedAt:
+              type: string
+              format: date-time
+            cooldownUntil:
+              type:
+                - string
+                - "null"
+              format: date-time
+          required:
+            - state
+            - lastCompletedAt
+            - cooldownUntil
+        - type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - failed
+            lastCompletedAt:
+              type: string
+              format: date-time
+            lastErrorCode:
+              type: string
+              minLength: 1
+            cooldownUntil:
+              type:
+                - string
+                - "null"
+              format: date-time
+          required:
+            - state
+            - lastCompletedAt
+            - lastErrorCode
+            - cooldownUntil
     EncounterScheduleSnapshot:
       type: object
       properties:
@@ -26948,6 +27158,131 @@ components:
         - expectedVersion
         - commandKey
         - responder
+    RequestEncounterProviderSyncResponse:
+      type: object
+      properties:
+        sync:
+          oneOf:
+            - type: object
+              properties:
+                state:
+                  type: string
+                  enum:
+                    - idle
+              required:
+                - state
+            - type: object
+              properties:
+                state:
+                  type: string
+                  enum:
+                    - syncing
+                lastCompletedAt:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+                nextRetryAt:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+                lastErrorCode:
+                  type:
+                    - string
+                    - "null"
+                  minLength: 1
+              required:
+                - state
+                - lastCompletedAt
+                - nextRetryAt
+                - lastErrorCode
+            - type: object
+              properties:
+                state:
+                  type: string
+                  enum:
+                    - succeeded
+                lastCompletedAt:
+                  type: string
+                  format: date-time
+                cooldownUntil:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+              required:
+                - state
+                - lastCompletedAt
+                - cooldownUntil
+            - type: object
+              properties:
+                state:
+                  type: string
+                  enum:
+                    - failed
+                lastCompletedAt:
+                  type: string
+                  format: date-time
+                lastErrorCode:
+                  type: string
+                  minLength: 1
+                cooldownUntil:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+              required:
+                - state
+                - lastCompletedAt
+                - lastErrorCode
+                - cooldownUntil
+        jobs:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                minLength: 1
+              requestId:
+                type: string
+                minLength: 1
+            required:
+              - id
+              - requestId
+        quotaExhausted:
+          type:
+            - object
+            - "null"
+          properties:
+            code:
+              type: string
+              enum:
+                - game_data.sync_quota_exhausted
+            planLimit:
+              type: string
+              enum:
+                - provider_sync_jobs
+            max:
+              type: integer
+              minimum: 0
+            used:
+              type: integer
+              minimum: 0
+            resetsAt:
+              type: string
+              format: date-time
+          required:
+            - code
+            - planLimit
+            - max
+            - used
+            - resetsAt
+      required:
+        - sync
+        - jobs
+        - quotaExhausted
     RequestOrganizationPlanRequest:
       type: object
       properties:

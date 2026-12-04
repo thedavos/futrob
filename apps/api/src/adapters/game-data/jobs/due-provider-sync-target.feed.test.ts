@@ -2,13 +2,16 @@ import { ok } from "@futrob/shared-kernel";
 import { NoopTransactionPort } from "@/adapters/persistence/pg-transaction.ts";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  DUE_PROVIDER_SYNC_MATCH_TYPES,
   dueProviderSyncTargetsFromSlots,
   dueProviderSyncTargetFeedFromSlots,
   type DueProviderSyncSlot,
 } from "./due-provider-sync-target.feed.ts";
 
-import { EnqueueDueProviderSyncsUseCase, EnqueueProviderSyncJobUseCase } from "@futrob/game-data";
+import {
+  EnqueueDueProviderSyncsUseCase,
+  EnqueueProviderSyncJobUseCase,
+  PROVIDER_SYNC_MATCH_TYPES,
+} from "@futrob/game-data";
 import { InMemoryProviderSyncJobRepository } from "./in-memory-provider-sync-job.repository.ts";
 
 const now = new Date("2026-10-10T20:00:00.000Z");
@@ -45,11 +48,11 @@ describe("dueProviderSyncTargetsFromSlots", () => {
     });
 
     expect(targets.map((target) => target.externalClubId)).toEqual([
-      ...DUE_PROVIDER_SYNC_MATCH_TYPES.map(() => "club-away"),
-      ...DUE_PROVIDER_SYNC_MATCH_TYPES.map(() => "club-home"),
+      ...PROVIDER_SYNC_MATCH_TYPES.map(() => "club-away"),
+      ...PROVIDER_SYNC_MATCH_TYPES.map(() => "club-home"),
     ]);
     expect(new Set(targets.map((target) => target.matchType))).toEqual(
-      new Set(DUE_PROVIDER_SYNC_MATCH_TYPES),
+      new Set(PROVIDER_SYNC_MATCH_TYPES),
     );
     expect(targets.every((target) => target.maxResultCount === 50)).toBe(true);
   });

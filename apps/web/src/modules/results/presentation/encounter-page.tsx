@@ -1,7 +1,7 @@
 "use client";
 
 import { useReducer, useState } from "react";
-import type { EncounterViewDto, ListEncounterCandidatesResponse } from "@futrob/api-contracts";
+import type { EncounterViewDto } from "@futrob/api-contracts";
 import {
   Alert,
   AlertDescription,
@@ -29,6 +29,7 @@ import { approvedSourcesOf, loadedSelectionOf, officialStateOf } from "./encount
 import { EncounterHero, EncounterUnavailable, listLink } from "./encounter-hero.tsx";
 import type { EncounterListReturn } from "./encounter-list-return.ts";
 import { EncounterOverviewTab } from "./encounter-overview.tsx";
+import type { CandidatesState } from "./encounter-candidates.tsx";
 import {
   EncounterBreadcrumb,
   EncounterPageSkeleton,
@@ -52,17 +53,6 @@ export type EncounterState =
 
 type Refreshable = { readonly refreshing: boolean; readonly refresh: () => void };
 type ViewRefresh = Refreshable & { readonly refreshFailed: boolean };
-
-export type CandidatesState =
-  | { readonly kind: "loading" }
-  | { readonly kind: "forbidden" }
-  | { readonly kind: "error"; readonly retry: () => void }
-  | (Refreshable & {
-      readonly kind: "ready";
-      readonly data: ListEncounterCandidatesResponse;
-      readonly updatedAt: number;
-      readonly refreshFailed: boolean;
-    });
 
 type EncounterTab = "overview" | "selection" | "schedule" | "review";
 

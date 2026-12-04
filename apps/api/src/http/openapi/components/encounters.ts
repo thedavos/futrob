@@ -6,6 +6,8 @@ import {
   encounterCandidateTeamSchema,
   encounterCandidateSchema,
   listEncounterCandidatesResponseSchema,
+  encounterProviderSyncSchema,
+  requestEncounterProviderSyncResponseSchema,
   scheduleChangeRequestSchema,
   createScheduleChangeRequestSchema,
   listScheduleChangeRequestsResponseSchema,
@@ -36,6 +38,14 @@ export const EncounterCandidate = namedSchema("EncounterCandidate", encounterCan
 export const ListEncounterCandidatesResponse = namedSchema(
   "ListEncounterCandidatesResponse",
   listEncounterCandidatesResponseSchema,
+);
+export const EncounterProviderSync = namedSchema(
+  "EncounterProviderSync",
+  encounterProviderSyncSchema,
+);
+export const RequestEncounterProviderSyncResponse = namedSchema(
+  "RequestEncounterProviderSyncResponse",
+  requestEncounterProviderSyncResponseSchema,
 );
 export const ScheduleChangeRequest = namedSchema(
   "ScheduleChangeRequest",

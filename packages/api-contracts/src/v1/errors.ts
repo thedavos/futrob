@@ -21,6 +21,12 @@ export const apiErrorDetailsSchema = z
     body: z.unknown().optional(),
     issues: z.unknown().optional(),
     externalClubId: z.string().optional(),
+    /** An Encounter's EA sync (HTTP 409): the Teams without a connected EA club. */
+    sides: z
+      .array(z.enum(["home", "away"]))
+      .min(1)
+      .max(2)
+      .optional(),
     cause: z.unknown().optional(),
     completedPath: z.string().optional(),
     requestedPath: z.string().optional(),

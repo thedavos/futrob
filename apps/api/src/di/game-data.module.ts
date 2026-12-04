@@ -7,8 +7,10 @@ import {
   GetPlayerRecentProviderMatchUseCase,
   GetRecentProviderMatchesUseCase,
   GetProviderHealthUseCase,
+  GetProviderSyncStatusUseCase,
   ListMatchesBetweenClubsUseCase,
   ListPlayerRecentProviderMatchesUseCase,
+  RequestProviderSyncUseCase,
   SearchExternalClubsUseCase,
   SyncRecentProviderMatchesUseCase,
   providerRetryDelayMs,
@@ -22,13 +24,19 @@ import {
   type ProviderHealthPort,
   type AutomaticProviderSyncAccessPort,
 } from "@futrob/game-data";
-import type { ClockPort, IdGeneratorPort, TransactionPort } from "@futrob/shared-kernel";
+import type {
+  AuthorizationPort,
+  ClockPort,
+  IdGeneratorPort,
+  TransactionPort,
+} from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import type { SchedulingModule } from "./scheduling.module.ts";
 import type { TeamsModule } from "./teams.module.ts";
 import type { ResultsModule } from "./results.module.ts";
 import { createDueProviderSyncTargetFeed } from "./due-provider-sync-target.feed.ts";
 import { AssociateSyncedProviderMatches } from "@/application/game-data/associate-synced-provider-matches.ts";
+import { EncounterProviderSyncFlow } from "@/application/game-data/encounter-provider-sync.flow.ts";
 import { InMemoryGameDataProviderRegistry } from "@/adapters/game-data/internal.ts";
 import {
   createRequestCorrelation,
@@ -47,6 +55,8 @@ export interface GameDataModuleDependencies {
   readonly results: Pick<ResultsModule, "associateEncounterCandidates">;
   readonly syncQuota: ProviderSyncQuotaPort;
   readonly automaticSync: AutomaticProviderSyncAccessPort;
+  /** Decides who may sync an Encounter (captains, staff, organizers). */
+  readonly authorization: Pick<AuthorizationPort, "decide">;
   readonly ids: IdGeneratorPort;
   readonly clock: ClockPort;
   readonly maxJobAttempts: number;
@@ -87,6 +97,17 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     listMatchesBetweenClubs: new ListMatchesBetweenClubsUseCase(deps.providerMatches),
     syncRecentProviderMatches,
     enqueueProviderSyncJob,
+    encounterProviderSync: new EncounterProviderSyncFlow({
+      encounters: deps.scheduling.encounters,
+      connections: deps.teams.externalClubConnections,
+      authorization: deps.authorization,
+      requestSync: new RequestProviderSyncUseCase({
+        jobs: deps.jobs,
+        enqueue: enqueueProviderSyncJob,
+        clock: deps.clock,
+      }),
+      syncStatus: new GetProviderSyncStatusUseCase({ jobs: deps.jobs, clock: deps.clock }),
+    }),
     enqueueDueProviderSyncs: new EnqueueDueProviderSyncsUseCase({
       targets: createDueProviderSyncTargetFeed({
         pool: deps.pool,

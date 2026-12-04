@@ -3228,7 +3228,7 @@ export const en: Catalog = {
   "encounter.candidates.list": "Candidate EA matches",
   "encounter.candidates.empty.title": "No EA matches yet",
   "encounter.candidates.empty.description":
-    "There are no EA matches between both clubs around kickoff. Refresh after you play.",
+    "There are no EA matches between both clubs around kickoff. Sync with EA after you play.",
   "encounter.candidates.notConnected.title": "An EA club isn't connected",
   "encounter.candidates.notConnected.side": ({ team }) => `${team} has no EA club connected.`,
   "encounter.candidates.notConnected.description":
@@ -3240,6 +3240,21 @@ export const en: Catalog = {
   "encounter.candidates.forbidden.description":
     "Only the encounter's teams and the organization can see candidate EA matches.",
   "encounter.candidates.error": "We couldn't load candidate EA matches.",
+  "encounter.sync.action": "Sync with EA",
+  "encounter.sync.syncing": "Syncing with EA",
+  "encounter.sync.inProgress": "Checking EA. Candidates update on their own when it finishes.",
+  "encounter.sync.lastSynced": ({ time }) => `Last synced with EA at ${time}.`,
+  "encounter.sync.cooldown": ({ time }) => `You can sync again at ${time}.`,
+  "encounter.sync.retryNow": "You can sync again now.",
+  "encounter.sync.retrying": ({ time }) =>
+    `EA didn't respond. We'll retry at ${time}; stored candidates stay.`,
+  "encounter.sync.failed": "EA didn't respond and the sync didn't finish. Stored candidates stay.",
+  "errors.game_data.encounter_sync_forbidden":
+    "Only the encounter's captains and the organization can sync with EA.",
+  "errors.game_data.encounter_clubs_not_connected": "Both teams need a connected EA club to sync.",
+  "errors.game_data.encounter_clubs_provider_mismatch": "Both teams need an EA Clubs club to sync.",
+  "errors.game_data.sync_queue_unavailable":
+    "Syncing with EA isn't available right now. Try again in a few minutes.",
   "encounter.candidate.label": ({ home, away, time }) => `${home} against ${away}, ${time}`,
   "encounter.candidate.duration": ({ minutes }) => `${minutes} min`,
   "encounter.candidate.durationUnknown": "Duration unknown",

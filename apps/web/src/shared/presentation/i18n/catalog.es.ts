@@ -3309,7 +3309,7 @@ export const es = {
   "encounter.candidates.list": "Partidos EA candidatos",
   "encounter.candidates.empty.title": "Sin partidos EA todavía",
   "encounter.candidates.empty.description":
-    "No hay partidos EA entre ambos clubes cerca del horario. Actualiza después de jugar.",
+    "No hay partidos EA entre ambos clubes cerca del horario. Sincroniza con EA después de jugar.",
   "encounter.candidates.notConnected.title": "Falta conectar un club EA",
   "encounter.candidates.notConnected.side": ({ team }) => `${team} no tiene un club EA conectado.`,
   "encounter.candidates.notConnected.description":
@@ -3321,6 +3321,24 @@ export const es = {
   "encounter.candidates.forbidden.description":
     "Solo los equipos del enfrentamiento y la organización ven los partidos EA candidatos.",
   "encounter.candidates.error": "No pudimos cargar los partidos EA candidatos.",
+  "encounter.sync.action": "Sincronizar con EA",
+  "encounter.sync.syncing": "Sincronizando con EA",
+  "encounter.sync.inProgress": "Consultando EA. Los candidatos se actualizan solos al terminar.",
+  "encounter.sync.lastSynced": ({ time }) => `Última sincronización con EA a las ${time}.`,
+  "encounter.sync.cooldown": ({ time }) => `Podrás volver a sincronizar a las ${time}.`,
+  "encounter.sync.retryNow": "Ya puedes volver a sincronizar.",
+  "encounter.sync.retrying": ({ time }) =>
+    `EA no respondió. Reintentamos a las ${time}; los candidatos guardados se mantienen.`,
+  "encounter.sync.failed":
+    "EA no respondió y la sincronización no terminó. Los candidatos guardados se mantienen.",
+  "errors.game_data.encounter_sync_forbidden":
+    "Solo los capitanes del enfrentamiento y la organización pueden sincronizar con EA.",
+  "errors.game_data.encounter_clubs_not_connected":
+    "Ambos equipos necesitan un club EA conectado para sincronizar.",
+  "errors.game_data.encounter_clubs_provider_mismatch":
+    "Ambos equipos necesitan un club de EA Clubs para sincronizar.",
+  "errors.game_data.sync_queue_unavailable":
+    "La sincronización con EA no está disponible ahora. Inténtalo en unos minutos.",
   "encounter.candidate.label": ({ home, away, time }) => `${home} contra ${away}, ${time}`,
   "encounter.candidate.duration": ({ minutes }) => `${minutes} min`,
   "encounter.candidate.durationUnknown": "Duración desconocida",

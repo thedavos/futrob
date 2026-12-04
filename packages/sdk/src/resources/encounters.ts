@@ -13,6 +13,8 @@ import {
   type ResolveFixtureTieRequest,
   editFixtureEncounterRequestSchema,
   type EditFixtureEncounterRequest,
+  encounterProviderSyncSchema,
+  type EncounterProviderSyncDto,
   encounterScheduleSnapshotSchema,
   type EncounterScheduleSnapshotDto,
   encounterViewReadSchema,
@@ -35,6 +37,8 @@ import {
   type ScheduleChangeCommandResponse,
   scheduleChangeRequestSchema,
   type ScheduleChangeRequestDto,
+  requestEncounterProviderSyncResponseSchema,
+  type RequestEncounterProviderSyncResponse,
   upsertEncounterScheduleSnapshotRequestSchema,
   type UpsertEncounterScheduleSnapshotRequest,
 } from "@futrob/api-contracts";
@@ -246,6 +250,29 @@ export function createEncountersResource(http: HttpClient) {
         body: closeSwissRoundRequestSchema.parse({ ...input, requestId }),
         options,
         parse: (data) => fixturePlanSchema.parse(data),
+      });
+    },
+    /** Syncs both Teams' EA clubs; captains, vice-captains, staff and organizers only. */
+    async requestProviderSync(
+      encounterId: string,
+      options: RequestOptions = {},
+    ): Promise<RequestEncounterProviderSyncResponse> {
+      return http.request({
+        path: apiPath("encounters", encounterId, "provider-sync"),
+        method: "POST",
+        options,
+        parse: (data) => requestEncounterProviderSyncResponseSchema.parse(data),
+      });
+    },
+    async getProviderSync(
+      encounterId: string,
+      options: RequestOptions = {},
+    ): Promise<EncounterProviderSyncDto> {
+      return http.request({
+        path: apiPath("encounters", encounterId, "provider-sync"),
+        method: "GET",
+        options,
+        parse: (data) => encounterProviderSyncSchema.parse(data),
       });
     },
     async listScheduleChangeRequests(
