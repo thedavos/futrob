@@ -155,6 +155,16 @@ export async function applyScheduleChange(
     }
   }
 
+  if (application.slots.length > 0) {
+    // Withdraws every candidate, even when only slot 2 moved, so nobody officializes a match of
+    // the previous schedule while the durable recalculation waits.
+    await deps.starts.startChanged({
+      organizationId: encounter.organizationId,
+      competitionId: encounter.competitionId,
+      encounterId: encounter.encounterId,
+    });
+  }
+
   const event: EncounterRescheduledEvent = {
     eventName: "scheduling.encounter-rescheduled",
     occurredAt: application.appliedAt.toISOString(),

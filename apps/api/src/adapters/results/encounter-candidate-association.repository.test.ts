@@ -1,7 +1,8 @@
 import type { ExternalReference } from "@futrob/game-data";
-import type {
-  EncounterCandidateAssociation,
-  EncounterCandidateAssociationRepository,
+import {
+  InvalidateEncounterCandidatesUseCase,
+  type EncounterCandidateAssociation,
+  type EncounterCandidateAssociationRepository,
 } from "@futrob/results";
 import {
   asCompetitionId,
@@ -363,5 +364,59 @@ describe.skipIf(!databaseUrl)("postgres encounter candidate associations", () =>
     await expect(
       repository.writeIfEligible(orgA, encounterId, [ref], async () => "saved"),
     ).resolves.toEqual({ status: "ineligible", providerMatchRef: ref });
+  });
+
+  it("keeps a candidate that a concurrent sync commits while an invalidation reads the set", async () => {
+    const repository = new PostgresEncounterCandidateAssociationRepository(pool);
+    const encounterId = asEncounterId(`enc-${randomUUID()}`);
+    await repository.replaceForEncounter(
+      orgA,
+      encounterId,
+      [candidate(orgA, encounterId, "previous")],
+      0,
+    );
+    const read = repository.listByEncounter.bind(repository);
+    vi.spyOn(repository, "listByEncounter").mockImplementationOnce(async (organizationId, id) => {
+      const rows = await read(organizationId, id);
+      // Another session commits a sync's association between the invalidation's two reads.
+      const sync = await pool.connect();
+      try {
+        await sync.query("BEGIN");
+        await sync.query(
+          `UPDATE encounter_candidate_sets SET generation = generation + 1
+           WHERE organization_id = $1 AND encounter_id = $2`,
+          [orgA, encounterId],
+        );
+        await sync.query(
+          `INSERT INTO encounter_candidates (
+             id, organization_id, encounter_id, provider_key, external_match_id, eligible,
+             associated_at, last_evaluated_at
+           ) VALUES ($1, $2, $3, 'ea-clubs', 'synced', true, $4, $4)`,
+          [`${orgA}:${encounterId}:ea-clubs:synced`, orgA, encounterId, "2026-09-14T21:00:00.000Z"],
+        );
+        await sync.query("COMMIT");
+      } finally {
+        sync.release();
+      }
+      return rows;
+    });
+    const invalidate = new InvalidateEncounterCandidatesUseCase({
+      associations: repository,
+      clock: { now: () => new Date("2026-09-15T00:00:00.000Z") },
+    });
+
+    const result = await invalidate.execute({ organizationId: orgA, encounterId });
+
+    expect(result.isOk()).toBe(true);
+    expect(
+      (await repository.listByEncounter(orgA, encounterId)).map((row) => [
+        row.providerMatchRef.externalId,
+        row.eligible,
+        row.associatedAt.toISOString(),
+      ]),
+    ).toEqual([
+      ["previous", false, "2026-09-14T20:00:00.000Z"],
+      ["synced", false, "2026-09-14T21:00:00.000Z"],
+    ]);
   });
 });

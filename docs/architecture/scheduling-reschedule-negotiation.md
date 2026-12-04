@@ -93,7 +93,10 @@ Después del `commit` de la transición escribe, en este orden y en la misma tra
 1. `official_matches.scheduled_start_at` de cada slot del Encounter (crea el slot si no existía).
 2. `encounter_schedule_snapshots.scheduled_start_at`, si cambia el inicio del Encounter.
 3. El `scheduled_start_at` del Encounter en el fixture activo, con compare-and-set de `revision`.
-4. Evento `scheduling.encounter-rescheduled` (notificación; no es la entrega durable).
+4. Si la aplicación mueve algún slot (`application.slots`), aunque sea solo el slot 2 y el inicio
+   del Encounter no cambie, `EncounterStartChangePort.startChanged` retira la elegibilidad de
+   todos los candidatos del Encounter (#378). Results conserva las filas como evidencia (DEC-024).
+5. Evento `scheduling.encounter-rescheduled` (notificación; no es la entrega durable).
 
 La transición de la solicitud, el recibo y la fila de aplicación se escriben en el `commit`.
 
@@ -104,7 +107,9 @@ La transición de la solicitud, el recibo y la fila de aplicación se escriben e
 interna (`ScheduleChangeRollback`) que revierte la transacción y vuelve a ser `Result.err` fuera de
 ella. La prueba de Postgres provoca un conflicto real de revisión del fixture tras escribir slots,
 inicio, solicitud y aplicación; todas las tablas quedan como antes y el reintento aplica una vez.
-Una excepción (p. ej. del publicador de eventos) revierte igual.
+Una excepción (p. ej. del publicador de eventos o de la retirada de candidatos de Results) revierte
+igual: no cambia el horario, no queda fila de aplicación ni trabajo pendiente y no se consume cupo.
+El replay por recibo no vuelve a aplicar, así que no retira candidatos ni encola trabajo.
 
 ### Horario por slot
 
@@ -150,9 +155,12 @@ por el puerto `FixtureEncounterRescheduleLogPort`. El feed lista ambas fuentes c
 anteriores a `0074` no se reprocesan y no consumen cupo de reprogramación.
 
 En la misma transacción, la edición retira la elegibilidad de los candidatos del horario anterior
-(`EncounterStartChangePort.startChanged`, que invalida sin recalcular). Así nadie puede proponer ni
+(`EncounterStartChangePort.startChanged`, que invalida sin recalcular). La aplicación negociada
+(aceptar o resolver con `schedule_set`) hace lo mismo desde #378. Así nadie puede proponer ni
 confirmar un partido del horario anterior mientras el consumidor espera; los candidatos de la
-ventana nueva vuelven a ser elegibles cuando el consumidor recalcula. Cambiar los Teams usa
+ventana nueva vuelven a ser elegibles cuando el consumidor recalcula. Una propuesta de selección
+pendiente no puede confirmarse contra el horario nuevo: bloquea la aceptación (guard de selección)
+y la confirmación toma el mismo lock del Encounter. Cambiar los Teams usa
 `EncounterParticipantsChangePort`: retira la elegibilidad del cruce anterior y recalcula en la
 transacción de la edición, como el avance de llaves.
 
@@ -273,7 +281,8 @@ El organizador usa `POST /encounters/{encounterId}/schedule-change-requests/{req
 con `proposalId`, `expectedVersion`, `commandKey` y una resolución:
 
 - `schedule_set`: motivo e inicio UTC futuro/distinto. Usa el aplicador compartido con aceptar,
-  registra aplicación y handoff, consume cupo del Team solicitante y mantiene las guardas de
+  registra aplicación y handoff, retira la elegibilidad de los candidatos del horario anterior,
+  consume cupo del Team solicitante y mantiene las guardas de
   slots, selección y resultados. No requiere consentimientos antiguos ni aviso mínimo.
 - `schedule_kept`: motivo, sin aplicación ni cupo.
 - `walkover_intended`: motivo y `winningTeamId` participante; intención sobre el alcance de

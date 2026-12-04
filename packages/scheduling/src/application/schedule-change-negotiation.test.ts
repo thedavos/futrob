@@ -29,6 +29,7 @@ import {
   createInitialScheduleChangeRequest,
   type CompetitionRescheduleRules,
   type EncounterScheduleSnapshot,
+  type EncounterStartChangePort,
   type OfficialMatch,
   type RescheduleScope,
   type ScheduleChangeCommandOutput,
@@ -188,6 +189,8 @@ function negotiation(
     createdAt: new Date(D0),
   }));
   const events: DomainEvent[] = [];
+  const withdrawals: Parameters<EncounterStartChangePort["startChanged"]>[0][] = [];
+  let failWithdrawal: Error | null = null;
   const grants = new Grants();
   for (const [actor, team] of [
     [captainA, teamA],
@@ -253,8 +256,38 @@ function negotiation(
           (row) => row.application !== null && row.requestingTeamId === input.teamId,
         ).length,
     },
+    starts: {
+      startChanged: async (change: (typeof withdrawals)[number]) => {
+        if (failWithdrawal) throw failWithdrawal;
+        withdrawals.push({ ...change });
+      },
+    },
     timeZones: { getTimeZone: async () => "America/Lima" },
-    transaction: { runInTransaction: <T>(run: () => Promise<T>) => run() },
+    // Restores every store on a throw, as the Postgres transaction does.
+    transaction: {
+      runInTransaction: async <T>(run: () => Promise<T>) => {
+        const saved = {
+          snapshot,
+          slots,
+          rows: new Map(requests.rows),
+          receipts: requests.receipts.length,
+          events: events.length,
+          withdrawals: withdrawals.length,
+        };
+        try {
+          return await run();
+        } catch (error) {
+          snapshot = saved.snapshot;
+          slots = saved.slots;
+          requests.rows.clear();
+          for (const [id, row] of saved.rows) requests.rows.set(id, row);
+          requests.receipts.length = saved.receipts;
+          events.length = saved.events;
+          withdrawals.length = saved.withdrawals;
+          throw error;
+        }
+      },
+    },
   };
   const create = new CreateScheduleChangeRequestUseCase(deps);
   const accept = new AcceptScheduleChangeProposalUseCase(deps);
@@ -324,6 +357,26 @@ function negotiation(
         commandKey: `resolve-${actorId}`,
         resolution: { outcome: "schedule_kept", reason: "Keep the fixture" },
       });
+    },
+    setSchedule(actorId: ActorId, at: { proposalId: string; version: number }, startAt: string) {
+      return resolve.execute({
+        ...target,
+        actorId,
+        requestId: "id-1",
+        proposalId: at.proposalId,
+        expectedVersion: at.version,
+        commandKey: `resolve-${actorId}`,
+        resolution: {
+          outcome: "schedule_set",
+          reason: "Organizer decision",
+          proposedStartAt: new Date(startAt),
+        },
+      });
+    },
+    /** Candidate withdrawals Results received, in order. */
+    withdrawals: () => withdrawals,
+    failWithdrawals(error: Error | null) {
+      failWithdrawal = error;
     },
     setRescheduling(allowed: boolean) {
       allowRescheduling = allowed;
@@ -760,6 +813,7 @@ describe("schedule change negotiation", () => {
   describe("applying the accepted schedule", () => {
     const slot2At = "2026-10-10T21:00:00.000Z";
     const slot2Moved = "2026-10-11T21:00:00.000Z";
+    const withdrawn = { organizationId, competitionId, encounterId };
 
     it("moves D0 to D1 once with the consent that completes the approvals; replay keeps the counts", async () => {
       const flow = negotiation();
@@ -797,6 +851,7 @@ describe("schedule change negotiation", () => {
           approvedBy: captainB,
         },
       ]);
+      expect(flow.withdrawals()).toEqual([withdrawn]);
 
       flow.advanceClock(60_000);
       const replay = unwrap(
@@ -806,6 +861,7 @@ describe("schedule change negotiation", () => {
       expect(replay.request.application).toEqual(accepted.request.application);
       expect(flow.receipts()).toHaveLength(1);
       expect(flow.rescheduled()).toHaveLength(1);
+      expect(flow.withdrawals()).toEqual([withdrawn]);
       expect(await flow.encounterStart()).toBe(D1);
     });
 
@@ -831,6 +887,8 @@ describe("schedule change negotiation", () => {
       expect((await flow.stored()).application?.slots).toEqual([
         { slot: 2, previousStartAt: new Date(slot2At), appliedStartAt: new Date(slot2Moved) },
       ]);
+      // Slot 2's candidates belong to its previous start even though the Encounter start stays.
+      expect(flow.withdrawals()).toEqual([withdrawn]);
     });
 
     it("moves every slot by the same delta for an entire_encounter request", async () => {
@@ -867,10 +925,70 @@ describe("schedule change negotiation", () => {
       unwrap(await flow.accept(captainA, asRival(teamA), { proposalId: d2, version: 3 }));
       expect(await flow.encounterStart()).toBe(D0);
       expect((await flow.stored()).application).toBeNull();
+      expect(flow.withdrawals()).toEqual([]);
 
       unwrap(await flow.accept(organizer, asOrganizer, { proposalId: d2, version: 4 }));
       expect(await flow.encounterStart()).toBe(D2);
       expect((await flow.stored()).application?.proposalId).toBe(d2);
+      expect(flow.withdrawals()).toEqual([withdrawn]);
+    });
+
+    it("withdraws candidates when the organizer sets a schedule, not when it keeps it", async () => {
+      const deadline = "2026-10-02T00:00:00.000Z";
+      const kept = negotiation();
+      const keptRequest = await kept.propose(11);
+      kept.setClock(deadline);
+      unwrap(await kept.expire());
+      unwrap(
+        await kept.keepSchedule(organizer, { proposalId: keptRequest.proposals[0].id, version: 2 }),
+      );
+      expect(await kept.encounterStart()).toBe(D0);
+      expect(kept.withdrawals()).toEqual([]);
+
+      const set = negotiation();
+      const setRequest = await set.propose(11);
+      set.setClock(deadline);
+      unwrap(await set.expire());
+      const resolved = unwrap(
+        await set.setSchedule(
+          organizer,
+          { proposalId: setRequest.proposals[0].id, version: 2 },
+          D2,
+        ),
+      );
+      expect(resolved.request.status).toBe("resolved_by_organizer");
+      expect(await set.encounterStart()).toBe(D2);
+      expect(set.withdrawals()).toEqual([withdrawn]);
+    });
+
+    it("rolls the accept back when Results cannot withdraw candidates, and a retry applies it", async () => {
+      const flow = negotiation();
+      const created = await flow.propose(11);
+      const at = { proposalId: created.proposals[0].id, version: 1 };
+      flow.failWithdrawals(new Error("candidate store unavailable"));
+
+      await expect(flow.accept(captainB, asRival(teamB), at)).rejects.toThrow(
+        "candidate store unavailable",
+      );
+
+      expect(await flow.encounterStart()).toBe(D0);
+      expect(flow.slotStarts().map((row) => row.at)).toEqual([D0, D0]);
+      expect(history(await flow.stored())).toMatchObject({
+        status: "open",
+        version: 1,
+        decisions: [],
+      });
+      expect((await flow.stored()).application).toBeNull();
+      expect(await flow.appliedCount()).toBe(0);
+      expect(flow.receipts()).toEqual([]);
+      expect(flow.rescheduled()).toEqual([]);
+
+      flow.failWithdrawals(null);
+      const retried = unwrap(await flow.accept(captainB, asRival(teamB), at));
+      expect(retried.replayed).toBe(false);
+      expect(retried.request.status).toBe("accepted");
+      expect(await flow.encounterStart()).toBe(D1);
+      expect(flow.withdrawals()).toEqual([withdrawn]);
     });
 
     it("refuses the consent that would exceed the quota and leaves that request open", async () => {

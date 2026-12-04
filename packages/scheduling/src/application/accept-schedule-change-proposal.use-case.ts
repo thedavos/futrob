@@ -11,6 +11,7 @@ import {
 } from "../domain/errors/schedule-change-request.errors.ts";
 import type { CompetitionRescheduleRulesPort } from "../domain/ports/competition-reschedule-rules.port.ts";
 import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
+import type { EncounterStartChangePort } from "../domain/ports/encounter-start-change.port.ts";
 import type { FixturePlanRepository } from "../domain/ports/fixture-plan.repository.ts";
 import type { OfficialMatchRepository } from "../domain/ports/official-match.repository.ts";
 import { requiredScheduleChangeAuthorities } from "../domain/policies/schedule-change-approval.ts";
@@ -32,13 +33,14 @@ export interface AcceptScheduleChangeProposalDeps extends ScheduleChangeCommandD
   readonly fixtures: Pick<FixturePlanRepository, "listActive" | "updateEncounter">;
   readonly matches: Pick<OfficialMatchRepository, "listByEncounter" | "saveSchedules">;
   readonly rules: Pick<CompetitionRescheduleRulesPort, "getRules" | "countAppliedReschedules">;
+  readonly starts: EncounterStartChangePort;
 }
 
 /**
  * Records the responder's consent to the current proposal. The consent that completes
  * every approval the competition requires also applies the proposal: slot starts,
- * Encounter start, fixture, request status, consumed quota and the application record
- * commit together or not at all.
+ * Encounter start, fixture, request status, consumed quota, the application record and
+ * the withdrawal of the previous start's candidates commit together or not at all.
  */
 export class AcceptScheduleChangeProposalUseCase {
   constructor(private readonly deps: AcceptScheduleChangeProposalDeps) {}

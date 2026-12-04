@@ -191,6 +191,7 @@ export function createSchedulingModule(input: {
       ...negotiation,
       eventPublisher: input.eventPublisher,
       fixtures: fixturePlans,
+      starts: input.encounterChanges,
     }),
     generateFixture: new GenerateCompetitionFixtureUseCase({
       authorization: input.authorization,
@@ -238,6 +239,7 @@ export function createSchedulingModule(input: {
       ...negotiation,
       eventPublisher: input.eventPublisher,
       fixtures: fixturePlans,
+      starts: input.encounterChanges,
     }),
     rejectScheduleChangeProposal: new RejectScheduleChangeProposalUseCase(negotiation),
     counterScheduleChangeProposal: new CounterScheduleChangeProposalUseCase({
