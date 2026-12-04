@@ -2281,7 +2281,8 @@ export const en: Catalog = {
   "organizations.members.createLink": "Generate link",
   "organizations.members.creating": "Generating link…",
   "organizations.members.inviteFailed": "We couldn't create the invitation. Please try again.",
-  "organizations.members.inviteCreated": "Invitation created",
+  "organizations.members.inviteCreated":
+    "Invitation {reference} created. It appears with that reference under Invitations.",
   "organizations.members.inviteLink": "Invitation link",
   "organizations.members.inviteLinkHint":
     "Share this link with the person you want to invite. It can only be used once.",
@@ -2382,15 +2383,20 @@ export const en: Catalog = {
   "organizations.members.invitations.createdAt": "Created",
   "organizations.members.invitations.expiresAt": "Expires",
   "organizations.members.invitations.revoke": "Revoke",
-  "organizations.members.invitations.revokeFor": "Revoke the invitation for {recipient}",
+  "organizations.members.invitations.revokeFor": "Revoke invitation {reference} for {recipient}",
   "organizations.members.invitations.revokeTitle": "Revoke this invitation?",
   "organizations.members.invitations.revokeEmail":
-    "{email} will no longer be able to use it to join. Anyone who already joined stays a member.",
+    "{email} will no longer be able to use invitation {reference} to join. Anyone who already joined stays a member.",
   "organizations.members.invitations.revokeLink":
-    "No one else will be able to join with this link. Anyone who already joined stays a member.",
+    "No one else will be able to join with link {reference}. Anyone who already joined stays a member.",
   "organizations.members.invitations.revokeConfirm": "Revoke invitation",
   "organizations.members.invitations.revoking": "Revoking…",
   "organizations.members.invitations.revoked": "Invitation revoked.",
+  "organizations.members.invitations.reference": "Ref. {reference}",
+  "organizations.members.invitations.showMore": "Show more",
+  "organizations.members.invitations.loadingMore": "Loading…",
+  "organizations.members.invitations.moreFailed": "Couldn't load more invitations.",
+  "organizations.members.invitations.retryMore": "Try again",
   "pages.organization.settings.title": "Settings",
   "pages.organization.settings.subtitle": "Your organization's name and preferences.",
   "org.home.description": "Overview of your organization",

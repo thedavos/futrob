@@ -108,9 +108,10 @@ describe("organization invitations query", () => {
       ),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    expect(
-      await client.fetchQuery(organizationInvitationsQueryOptions("org-a", "pending")),
-    ).toEqual({ kind: "denied" });
+    const listed = await client.fetchInfiniteQuery(
+      organizationInvitationsQueryOptions("org-a", "pending"),
+    );
+    expect(listed.pages).toEqual([{ kind: "denied" }]);
     client.clear();
   });
 
@@ -120,14 +121,16 @@ describe("organization invitations query", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         requested.push(new URL(String(input), "https://web.test").search);
-        return Response.json({ invitations: [] });
+        return Response.json({ invitations: [], nextCursor: null });
       }),
     );
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     });
     const revoked = organizationInvitationsQueryOptions("org-a", "revoked");
-    expect(await client.fetchQuery(revoked)).toEqual({ kind: "data", invitations: [] });
+    expect((await client.fetchInfiniteQuery(revoked)).pages).toEqual([
+      { kind: "data", invitations: [], nextCursor: null },
+    ]);
     expect(requested).toEqual(["?status=revoked"]);
     expect(
       client.getQueryData(organizationInvitationsQueryOptions("org-a", "pending").queryKey),

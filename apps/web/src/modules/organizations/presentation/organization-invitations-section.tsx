@@ -42,7 +42,11 @@ import {
   MembersRefreshNotice,
   MembersSectionFeedback,
 } from "./organization-members-feedback.tsx";
-import { formatMemberDate, type MembersSectionState } from "./organization-members-model.ts";
+import {
+  formatMemberDate,
+  invitationReference,
+  type MembersSectionState,
+} from "./organization-members-model.ts";
 import { styles } from "./organization-members-sections.styles.ts";
 
 /** Anchor the retired `/orgs/:orgId/invitations` URL lands on. */
@@ -54,12 +58,21 @@ export type OrganizationInvitationsSectionProps = {
   readonly onStatusChange: (status: OrganizationInvitationStatusDto) => void;
   /** Rejects with the API error so the dialog can explain why the invitation stayed. */
   readonly onRevoke: (invitationId: string) => Promise<void>;
+  /** Older pages of the same status; omitted when everything is already listed. */
+  readonly more?: InvitationsMoreState;
 };
+
+export type InvitationsMoreState =
+  | { readonly kind: "none" }
+  | { readonly kind: "available"; readonly load: () => void }
+  | { readonly kind: "pending" }
+  | { readonly kind: "error"; readonly retry: () => void };
 
 const sectionStyles = stylex.create({
   filters: { display: "flex", flexWrap: "wrap", gap: "0.5rem" },
   actions: { width: "8rem", textAlign: "end" },
   dialogBody: { display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem" },
+  more: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem" },
 });
 
 function recipientText(invitation: OrganizationInvitationDto, t: Translator): string {
@@ -79,6 +92,7 @@ export function OrganizationInvitationsSection({
   status,
   onStatusChange,
   onRevoke,
+  more = { kind: "none" },
 }: OrganizationInvitationsSectionProps) {
   const { t, locale } = useI18n();
   const headingId = useId();
@@ -188,6 +202,11 @@ export function OrganizationInvitationsSection({
                             <span {...applyStyles(styles.name)}>
                               {recipientText(invitation, t)}
                             </span>
+                            <Caption {...applyStyles(styles.secondary)}>
+                              {t("organizations.members.invitations.reference", {
+                                reference: invitationReference(invitation.id),
+                              })}
+                            </Caption>
                             {usage ? (
                               <Caption {...applyStyles(styles.secondary)}>{usage}</Caption>
                             ) : null}
@@ -198,7 +217,7 @@ export function OrganizationInvitationsSection({
                         </TableCell>
                         <TableCell>
                           <time dateTime={invitation.createdAt} {...applyStyles(styles.date)}>
-                            {formatMemberDate(invitation.createdAt, locale)}
+                            {formatMemberDate(invitation.createdAt, locale, true)}
                           </time>
                         </TableCell>
                         <TableCell>
@@ -212,6 +231,7 @@ export function OrganizationInvitationsSection({
                               <Button
                                 aria-label={t("organizations.members.invitations.revokeFor", {
                                   recipient: recipientText(invitation, t),
+                                  reference: invitationReference(invitation.id),
                                 })}
                                 onClick={() => {
                                   setRevoked(false);
@@ -231,6 +251,7 @@ export function OrganizationInvitationsSection({
                 </TableBody>
               </Table>
             )}
+            <InvitationsMore more={more} />
           </>
         )}
       </CardContent>
@@ -257,6 +278,44 @@ export function OrganizationInvitationsSection({
       </AlertDialog>
     </Card>
   );
+}
+
+function InvitationsMore({ more }: { readonly more: InvitationsMoreState }) {
+  const { t } = useI18n();
+  switch (more.kind) {
+    case "none":
+      return null;
+    case "error":
+      return (
+        <div role="alert" {...applyStyles(sectionStyles.more)}>
+          <Caption>{t("organizations.members.invitations.moreFailed")}</Caption>
+          <Button onClick={more.retry} type="button" variant="outline">
+            {t("organizations.members.invitations.retryMore")}
+          </Button>
+        </div>
+      );
+    case "available":
+    case "pending":
+      return (
+        <div {...applyStyles(sectionStyles.more)}>
+          <Button
+            aria-busy={more.kind === "pending" || undefined}
+            disabled={more.kind === "pending"}
+            onClick={more.kind === "available" ? more.load : undefined}
+            type="button"
+            variant="outline"
+          >
+            {more.kind === "pending"
+              ? t("organizations.members.invitations.loadingMore")
+              : t("organizations.members.invitations.showMore")}
+          </Button>
+        </div>
+      );
+    default: {
+      const exhaustive: never = more;
+      return exhaustive;
+    }
+  }
 }
 
 function RevokeInvitationForm({
@@ -299,8 +358,13 @@ function RevokeInvitationForm({
         <AlertDialogTitle>{t("organizations.members.invitations.revokeTitle")}</AlertDialogTitle>
         <AlertDialogDescription>
           {invitation.email
-            ? t("organizations.members.invitations.revokeEmail", { email: invitation.email })
-            : t("organizations.members.invitations.revokeLink")}
+            ? t("organizations.members.invitations.revokeEmail", {
+                email: invitation.email,
+                reference: invitationReference(invitation.id),
+              })
+            : t("organizations.members.invitations.revokeLink", {
+                reference: invitationReference(invitation.id),
+              })}
         </AlertDialogDescription>
       </AlertDialogHeader>
       {failure ? (

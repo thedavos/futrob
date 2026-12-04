@@ -32,14 +32,29 @@ describe("organization invitations BFF", () => {
       {
         list: async (query) => {
           queries.push(query);
-          return { invitations: [invitation] };
+          return { invitations: [invitation], nextCursor: "page-2" };
         },
       },
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ invitations: [invitation] });
+    expect(await response.json()).toEqual({ invitations: [invitation], nextCursor: "page-2" });
     expect(queries).toEqual([{ status: "revoked" }]);
+  });
+
+  it("forwards the cursor of the next page", async () => {
+    const queries: ListOrganizationInvitationsQuery[] = [];
+    await handleListOrganizationInvitationsRequest(
+      new Request(`${URL}?status=pending&cursor=${encodeURIComponent("page+2/=")}`),
+      {
+        list: async (query) => {
+          queries.push(query);
+          return { invitations: [], nextCursor: null };
+        },
+      },
+    );
+
+    expect(queries).toEqual([{ status: "pending", cursor: "page+2/=" }]);
   });
 
   it.each(["", "?status=cancelled"])(
@@ -51,7 +66,7 @@ describe("organization invitations BFF", () => {
         {
           list: async () => {
             calls += 1;
-            return { invitations: [] };
+            return { invitations: [], nextCursor: null };
           },
         },
       );

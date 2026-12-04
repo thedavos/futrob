@@ -1,10 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type {
   ChangeOrganizationRoleRequest,
   AcceptInvitationRequest,
   CreateCompetitionInvitationRequest,
   CreateOrganizationInvitationRequest,
   CreateOrganizationRequest,
+  ListOrganizationInvitationsResponse,
   OrganizationInvitationStatusDto,
   OrganizationNameAvailabilityRequest,
   OrganizationSlugAvailabilityRequest,
@@ -113,30 +121,43 @@ export function useCreateOrganizationInvitationMutation(organizationId: string) 
   });
 }
 
+/** One page of a status; `denied` ends the list so the section shows the permission state. */
+export type OrganizationInvitationsPage =
+  | ({ readonly kind: "data" } & ListOrganizationInvitationsResponse)
+  | { readonly kind: "denied" };
+
 export function organizationInvitationsQueryOptions(
   organizationId: string,
   status: OrganizationInvitationStatusDto,
 ) {
-  return {
+  return infiniteQueryOptions<
+    OrganizationInvitationsPage,
+    Error,
+    InfiniteData<OrganizationInvitationsPage, string | undefined>,
+    ReturnType<typeof queryKeys.organizations.invitations>,
+    string | undefined
+  >({
     queryKey: queryKeys.organizations.invitations(organizationId, status),
-    queryFn: async ({ signal }: { readonly signal: AbortSignal }) => {
+    queryFn: async ({ pageParam, signal }) => {
       try {
         return {
-          kind: "data" as const,
+          kind: "data",
           ...(await organizationsBrowserClient.listInvitations(
             organizationId,
-            { status },
+            { status, cursor: pageParam },
             { signal },
           )),
         };
       } catch (error) {
         if (error instanceof FutrobApiError && [401, 403, 404].includes(error.status)) {
-          return { kind: "denied" as const };
+          return { kind: "denied" };
         }
         throw error;
       }
     },
-  };
+    initialPageParam: undefined,
+    getNextPageParam: (page) => (page.kind === "data" ? (page.nextCursor ?? undefined) : undefined),
+  });
 }
 
 export function useOrganizationInvitationsQuery(
@@ -144,7 +165,10 @@ export function useOrganizationInvitationsQuery(
   status: OrganizationInvitationStatusDto,
   enabled: boolean,
 ) {
-  return useQuery({ ...organizationInvitationsQueryOptions(organizationId, status), enabled });
+  return useInfiniteQuery({
+    ...organizationInvitationsQueryOptions(organizationId, status),
+    enabled,
+  });
 }
 
 export function useRevokeOrganizationInvitationMutation(organizationId: string) {

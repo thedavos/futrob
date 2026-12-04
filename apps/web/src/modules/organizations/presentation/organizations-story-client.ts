@@ -164,6 +164,7 @@ export const organizationsBrowserClient = {
   ): Promise<ListOrganizationInvitationsResponse> {
     return Promise.resolve({
       invitations: state.invitations.filter((invitation) => invitation.status === query.status),
+      nextCursor: null,
     });
   },
   revokeInvitation(_organizationId: string, invitationId: string): Promise<void> {
@@ -373,7 +374,7 @@ export const organizationsBrowserClient = {
         return Promise.reject(invitationError("organizations.client_error", 503));
       case "success":
         return Promise.resolve({
-          invitationId: "organization-invitation-story",
+          invitationId: "3f6b2a1c-9d4e-4c7a-8b21-5e0d7a2c9f41",
           competitionId: null,
           token: "organization-story-token",
           expiresAt: "2026-10-30T00:00:00.000Z",

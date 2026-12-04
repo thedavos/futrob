@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import type { OrganizationInvitationStatusDto } from "@futrob/api-contracts";
+import type {
+  OrganizationInvitationDto,
+  OrganizationInvitationStatusDto,
+} from "@futrob/api-contracts";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import {
   applyStyles,
@@ -15,7 +18,10 @@ import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import type { CanQuery } from "@/shared/presentation/permissions/use-can.ts";
-import type { OrganizationInvitationsSectionProps } from "./organization-invitations-section.tsx";
+import type {
+  InvitationsMoreState,
+  OrganizationInvitationsSectionProps,
+} from "./organization-invitations-section.tsx";
 import { OrganizationMemberInvitationDialog } from "./organization-member-invitation-dialog.tsx";
 import type {
   MemberAccessManagement,
@@ -23,6 +29,7 @@ import type {
   OrganizationMemberView,
 } from "./organization-members-model.ts";
 import {
+  type OrganizationInvitationsPage,
   useOrganizationInvitationsQuery,
   useOrganizationMembersQuery,
   useRevokeOrganizationInvitationMutation,
@@ -88,6 +95,32 @@ function sectionState<Item>(
   return { kind: "loading" };
 }
 
+function invitationSectionData(
+  pages: readonly OrganizationInvitationsPage[] | undefined,
+): SectionData<OrganizationInvitationDto> {
+  const first = pages?.[0];
+  if (!pages || !first) return undefined;
+  if (first.kind === "denied") return first;
+  return {
+    kind: "data",
+    items: pages.flatMap((page) => (page.kind === "data" ? page.invitations : [])),
+  };
+}
+
+function invitationsMore(
+  query: {
+    readonly hasNextPage: boolean;
+    readonly isFetchingNextPage: boolean;
+    readonly isFetchNextPageError: boolean;
+  },
+  load: () => void,
+): InvitationsMoreState {
+  if (query.isFetchingNextPage) return { kind: "pending" };
+  if (query.isFetchNextPageError) return { kind: "error", retry: load };
+  if (query.hasNextPage) return { kind: "available", load };
+  return { kind: "none" };
+}
+
 export function OrganizationMembersPage({ organizationId }: { readonly organizationId: string }) {
   const { t } = useI18n();
   const access = useCapabilities({ organizationId }, CAPABILITIES);
@@ -123,11 +156,17 @@ export function OrganizationMembersPage({ organizationId }: { readonly organizat
               state: sectionState(
                 access,
                 access.invite,
-                invitationsQuery,
-                invitationsQuery.data?.kind === "data"
-                  ? { kind: "data", items: invitationsQuery.data.invitations }
-                  : invitationsQuery.data,
+                {
+                  // A failed or running "show more" belongs to its button, not to the list.
+                  isError: invitationsQuery.isError && !invitationsQuery.isFetchNextPageError,
+                  isFetching: invitationsQuery.isFetching && !invitationsQuery.isFetchingNextPage,
+                  refetch: invitationsQuery.refetch,
+                },
+                invitationSectionData(invitationsQuery.data?.pages),
               ),
+              more: invitationsMore(invitationsQuery, () => {
+                void invitationsQuery.fetchNextPage();
+              }),
               status: invitationStatus,
               onStatusChange: setInvitationStatus,
               onRevoke: async (invitationId) => {

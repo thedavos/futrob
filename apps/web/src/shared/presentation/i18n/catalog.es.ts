@@ -2303,7 +2303,8 @@ export const es = {
   "organizations.members.createLink": "Generar enlace",
   "organizations.members.creating": "Generando enlace…",
   "organizations.members.inviteFailed": "No pudimos crear la invitación. Inténtalo nuevamente.",
-  "organizations.members.inviteCreated": "Invitación creada",
+  "organizations.members.inviteCreated":
+    "Invitación {reference} creada. La verás con esa referencia en Invitaciones.",
   "organizations.members.inviteLink": "Enlace de invitación",
   "organizations.members.inviteLinkHint":
     "Comparte este enlace con la persona que quieres invitar. Solo se puede usar una vez.",
@@ -2406,15 +2407,20 @@ export const es = {
   "organizations.members.invitations.createdAt": "Creada",
   "organizations.members.invitations.expiresAt": "Caduca",
   "organizations.members.invitations.revoke": "Revocar",
-  "organizations.members.invitations.revokeFor": "Revocar la invitación de {recipient}",
+  "organizations.members.invitations.revokeFor": "Revocar la invitación {reference} de {recipient}",
   "organizations.members.invitations.revokeTitle": "¿Revocar esta invitación?",
   "organizations.members.invitations.revokeEmail":
-    "{email} ya no podrá usarla para unirse. Quien ya se unió sigue siendo miembro.",
+    "{email} ya no podrá usar la invitación {reference} para unirse. Quien ya se unió sigue siendo miembro.",
   "organizations.members.invitations.revokeLink":
-    "Nadie más podrá unirse con este enlace. Quien ya se unió sigue siendo miembro.",
+    "Nadie más podrá unirse con el enlace {reference}. Quien ya se unió sigue siendo miembro.",
   "organizations.members.invitations.revokeConfirm": "Revocar invitación",
   "organizations.members.invitations.revoking": "Revocando…",
   "organizations.members.invitations.revoked": "Invitación revocada.",
+  "organizations.members.invitations.reference": "Ref. {reference}",
+  "organizations.members.invitations.showMore": "Ver más",
+  "organizations.members.invitations.loadingMore": "Cargando…",
+  "organizations.members.invitations.moreFailed": "No se pudieron cargar más invitaciones.",
+  "organizations.members.invitations.retryMore": "Reintentar",
   "pages.organization.settings.title": "Ajustes",
   "pages.organization.settings.subtitle": "Nombre y preferencias de tu organización.",
   "org.home.description": "Vista general de tu organización",

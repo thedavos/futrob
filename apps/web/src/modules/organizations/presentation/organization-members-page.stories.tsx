@@ -317,7 +317,11 @@ export const CreateInvitation: Story = {
       expect(dialog.getByRole("combobox", { name: "Rol en la organización" })).toBeVisible(),
     );
     await userEvent.click(dialog.getByRole("button", { name: "Generar enlace" }));
-    await expect(await dialog.findByText("Invitación creada")).toBeVisible();
+    await expect(
+      await dialog.findByText(
+        "Invitación #2C9F41 creada. La verás con esa referencia en Invitaciones.",
+      ),
+    ).toBeVisible();
     await expect(dialog.getByRole("textbox", { name: "Enlace de invitación" })).toHaveValue(
       `${window.location.origin}/invitations/accept/organization-story-token`,
     );
@@ -507,7 +511,9 @@ export const RevokeInvitation: Story = {
       await within(canvasElement).findByRole("region", { name: "Invitaciones" }),
     );
     await userEvent.click(
-      invitations.getByRole("button", { name: "Revocar la invitación de sofia@example.com" }),
+      invitations.getByRole("button", {
+        name: /^Revocar la invitación #\w+ de sofia@example.com$/,
+      }),
     );
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("alertdialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Revocar invitación" }));
@@ -525,7 +531,7 @@ export const RevokeAlreadyDecided: Story = {
       await within(canvasElement).findByRole("region", { name: "Invitaciones" }),
     );
     await userEvent.click(
-      invitations.getByRole("button", { name: "Revocar la invitación de Enlace" }),
+      invitations.getByRole("button", { name: /^Revocar la invitación #\w+ de Enlace$/ }),
     );
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("alertdialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Revocar invitación" }));

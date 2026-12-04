@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { OrganizationInvitationDto } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { InvitationsMoreState } from "./organization-invitations-section.tsx";
 import { OrganizationMembersSections } from "./organization-members-sections.tsx";
 import {
   INVITATIONS_FIXTURE,
@@ -79,10 +80,17 @@ describe("invitations section", () => {
   function invitations(
     state: MembersSectionState<OrganizationInvitationDto>,
     status: OrganizationInvitationDto["status"] = "pending",
+    more?: InvitationsMoreState,
   ) {
     const onStatusChange = vi.fn();
     render(
-      sections(ready, { state, status, onStatusChange, onRevoke: vi.fn(async () => undefined) }),
+      sections(ready, {
+        state,
+        status,
+        onStatusChange,
+        onRevoke: vi.fn(async () => undefined),
+        more,
+      }),
     );
     return {
       onStatusChange,
@@ -136,7 +144,9 @@ describe("invitations section", () => {
     });
     const email = within(section.getByRole("row", { name: /sofia@example.com/ }));
     expect(email.getByText("Staff")).toBeVisible();
-    expect(email.getByRole("button", { name: "Revocar la invitación de sofia@example.com" }));
+    expect(
+      email.getByRole("button", { name: /^Revocar la invitación #\w+ de sofia@example.com$/ }),
+    );
     const link = within(section.getByRole("row", { name: /Enlace/ }));
     expect(link.getByText("Usos: 3 de 20")).toBeVisible();
     expect(link.getByText("Miembro")).toBeVisible();
@@ -151,6 +161,26 @@ describe("invitations section", () => {
     });
     expect(section.getByRole("row", { name: /sofia@example.com/ })).toBeVisible();
     fireEvent.click(section.getByRole("button", { name: "Reintentar" }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("keeps «Ver más» busy while the next page loads and retries a failed one", () => {
+    const loaded = {
+      kind: "data" as const,
+      items: INVITATIONS_FIXTURE,
+      refresh: { kind: "idle" as const },
+    };
+    const { section } = invitations(loaded, "pending", { kind: "pending" });
+    expect(section.getByRole("button", { name: "Cargando…" })).toBeDisabled();
+    cleanup();
+
+    const retry = vi.fn();
+    const failed = invitations(loaded, "pending", { kind: "error", retry });
+    expect(failed.section.getByRole("alert")).toHaveTextContent(
+      "No se pudieron cargar más invitaciones.",
+    );
+    expect(failed.section.getByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+    fireEvent.click(failed.section.getByRole("button", { name: "Reintentar" }));
     expect(retry).toHaveBeenCalledOnce();
   });
 

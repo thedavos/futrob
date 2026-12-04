@@ -30,6 +30,7 @@ import {
 import { FutrobApiError } from "@futrob/sdk";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { buildInvitationShareUrl } from "./invitation-share-url.ts";
+import { invitationReference } from "./organization-members-model.ts";
 import { useCreateOrganizationInvitationMutation } from "./organization-queries.ts";
 import { styles as memberStyles } from "./organization-members-sections.styles.ts";
 import { PlanUpsellAlert } from "@/modules/billing/presentation/plan-upsell-alert.tsx";
@@ -75,11 +76,16 @@ function OrganizationMemberInvitationForm({ organizationId }: { readonly organiz
     { value: "member", label: t("shell.workspace.role.member") },
     { value: "staff", label: t("shell.workspace.role.staff") },
   ];
-  const url = invitation.data ? buildInvitationShareUrl(invitation.data.token) : null;
+  const created = invitation.data
+    ? {
+        url: buildInvitationShareUrl(invitation.data.token),
+        reference: invitationReference(invitation.data.invitationId),
+      }
+    : null;
   const medium = applyStyles(memberStyles.mediumText);
 
   async function copyInvitation() {
-    if (url) setCopyFailed(!(await copyToClipboard(url)));
+    if (created) setCopyFailed(!(await copyToClipboard(created.url)));
   }
 
   return (
@@ -96,14 +102,16 @@ function OrganizationMemberInvitationForm({ organizationId }: { readonly organiz
             <AlertDescription>{t("organizations.members.inviteFailed")}</AlertDescription>
           </Alert>
         ) : null}
-        {url ? (
+        {created ? (
           <>
             <Alert variant="success">
-              <AlertDescription>{t("organizations.members.inviteCreated")}</AlertDescription>
+              <AlertDescription>
+                {t("organizations.members.inviteCreated", { reference: created.reference })}
+              </AlertDescription>
             </Alert>
             <Field name="organization-invitation-link">
               <FieldLabel>{t("organizations.members.inviteLink")}</FieldLabel>
-              <Input readOnly value={url} />
+              <Input readOnly value={created.url} />
               <FieldDescription>{t("organizations.members.inviteLinkHint")}</FieldDescription>
             </Field>
             {copyFailed ? (
@@ -147,9 +155,9 @@ function OrganizationMemberInvitationForm({ organizationId }: { readonly organiz
       </div>
       <DialogFooter>
         <DialogClose render={<Button variant="ghost" />}>
-          {url ? t("organizations.members.done") : t("common.cancel")}
+          {created ? t("organizations.members.done") : t("common.cancel")}
         </DialogClose>
-        {url ? (
+        {created ? (
           <Button onClick={() => void copyInvitation()} type="button">
             {isCopied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
             {isCopied ? t("organizations.members.copied") : t("organizations.members.copy")}

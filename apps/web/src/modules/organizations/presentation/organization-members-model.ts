@@ -58,6 +58,17 @@ export function filterOrganizationMembers(
   );
 }
 
+/**
+ * A short, non-secret handle derived from the invitation id, so an organizer can tell
+ * same-day links apart when creating, listing and revoking them. Never the token.
+ */
+export function invitationReference(invitationId: string): string {
+  return `#${invitationId
+    .replace(/[^0-9a-z]/gi, "")
+    .slice(-6)
+    .toUpperCase()}`;
+}
+
 export function formatMemberDate(value: string, locale: string, withTime = false): string {
   return getDateTimeFormat(locale, {
     dateStyle: "medium",
