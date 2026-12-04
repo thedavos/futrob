@@ -116,21 +116,6 @@ function organizationGeneralNav(organizationId: string, t: Translator): readonly
       requiredPermission: TEAM_PERMISSION.read,
     },
     {
-      id: "players",
-      label: t("shell.nav.players"),
-      href: `${base}/players`,
-      icon: "players",
-      // The page lists who plays on each roster, so it follows roster access.
-      requiredPermission: TEAM_PERMISSION.rosterRead,
-    },
-    {
-      id: "invitations",
-      label: t("shell.nav.invitations"),
-      href: `${base}/invitations`,
-      icon: "invitations",
-      requiredPermission: ORGANIZATION_PERMISSION.invitationsManage,
-    },
-    {
       id: "organization",
       label: t("pages.organization.members.title"),
       href: `${base}/settings/members`,
@@ -383,12 +368,11 @@ export type AccountNavItem =
       readonly kind: "link";
       readonly href: (typeof LEGAL_HREFS)[LegalDocumentId];
     }
-  | { readonly id: "feedback" | "settings"; readonly label: string; readonly kind: "dialog" };
+  | { readonly id: "settings"; readonly label: string; readonly kind: "dialog" };
 
 export function accountNavItems(t: Translator = createTranslator("es")): readonly AccountNavItem[] {
   return [
     { id: "profile", label: t("shell.account.profile"), kind: "link", href: "/player/profile" },
-    { id: "feedback", label: t("shell.account.feedback"), kind: "dialog" },
     { id: "settings", label: t("shell.account.settings"), kind: "dialog" },
     ...legalNavItems(t).map((item) => ({ ...item, kind: "link" as const })),
   ];

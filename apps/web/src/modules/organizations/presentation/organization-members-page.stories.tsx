@@ -1,5 +1,14 @@
 import { useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { OrganizationInvitationStatusDto } from "@futrob/api-contracts";
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
@@ -8,11 +17,12 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { OrganizationMembersView } from "./organization-members-page.tsx";
+import { futrobApiError } from "@futrob/sdk/testing";
 import { configureOrganizationsStory } from "./organizations-story-client.ts";
 import {
+  INVITATIONS_FIXTURE,
   MEMBERS_FIXTURE,
   MEMBERS_ACCESS_FIXTURE,
-  memberChangesFixture,
 } from "./organization-members-page.fixtures.ts";
 import type { MembersSectionState } from "./organization-members-model.ts";
 
@@ -72,15 +82,64 @@ type StoryArgs = {
   readonly narrow: boolean;
   readonly restrictedAccess: boolean;
   readonly membersState: SectionScenario;
-  readonly changesState: SectionScenario;
+  readonly invitationsState: SectionScenario | "hidden";
+  readonly revoke: "success" | "alreadyDecided";
+  readonly canReadAudit: boolean;
   readonly canManageRoles: boolean;
   readonly canManageGrants: boolean;
   readonly roleChange: "success" | "pending" | "lastOrganizer";
 };
 
-function MembersStoryShell(args: StoryArgs) {
+function MembersStoryView(args: StoryArgs) {
   const [membersRecovered, setMembersRecovered] = useState(false);
-  const [changesRecovered, setChangesRecovered] = useState(false);
+  const [invitationsRecovered, setInvitationsRecovered] = useState(false);
+  const [status, setStatus] = useState<OrganizationInvitationStatusDto>("pending");
+  const [revokedIds, setRevokedIds] = useState<readonly string[]>([]);
+  const invitationItems = INVITATIONS_FIXTURE.map((invitation) =>
+    revokedIds.includes(invitation.id) ? { ...invitation, status: "revoked" as const } : invitation,
+  ).filter((invitation) => invitation.status === status);
+  return (
+    <OrganizationMembersView
+      auditAllowed={args.canReadAudit}
+      invitations={
+        args.invitationsState === "hidden"
+          ? undefined
+          : {
+              state: sectionState(
+                invitationsRecovered ? "data" : args.invitationsState,
+                invitationItems,
+                () => setInvitationsRecovered(true),
+              ),
+              status,
+              onStatusChange: setStatus,
+              onRevoke: async (invitationId) => {
+                if (args.revoke === "alreadyDecided")
+                  throw futrobApiError(409, "organizations.invitation_already_decided");
+                setRevokedIds((current) => [...current, invitationId]);
+              },
+            }
+      }
+      invite={{
+        allowed: args.canInvite && !args.accessLoading,
+        loading: args.accessLoading,
+        unavailable: false,
+      }}
+      manage={{
+        organizationId: ORG,
+        roles: args.canManageRoles,
+        grants: args.canManageGrants,
+      }}
+      organizationId={ORG}
+      members={sectionState(
+        membersRecovered ? "data" : args.membersState,
+        args.restrictedAccess ? MEMBERS_ACCESS_FIXTURE : MEMBERS_FIXTURE,
+        () => setMembersRecovered(true),
+      )}
+    />
+  );
+}
+
+function MembersStoryShell(args: StoryArgs) {
   const client = useMemo(() => {
     configureOrganizationsStory({
       createInvitation: args.creation,
@@ -98,33 +157,28 @@ function MembersStoryShell(args: StoryArgs) {
     });
     return queryClient;
   }, [args.accessLoading, args.canInvite, args.creation, args.roleChange]);
+  const router = useMemo(() => {
+    const rootRoute = createRootRoute({ component: Outlet });
+    const page = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/orgs/$orgId/settings/members",
+      component: () => <MembersStoryView {...args} />,
+    });
+    const audit = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/orgs/$orgId/settings/audit",
+      component: () => <p>Auditoría</p>,
+    });
+    return createRouter({
+      routeTree: rootRoute.addChildren([page, audit]),
+      history: createMemoryHistory({ initialEntries: [`/orgs/${ORG}/settings/members`] }),
+    });
+  }, [args]);
   return (
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale={args.locale} persistLocale={async () => undefined}>
         <div {...applyStyles(styles.frame, args.narrow && styles.narrow)}>
-          <OrganizationMembersView
-            changes={sectionState(
-              changesRecovered ? "data" : args.changesState,
-              memberChangesFixture(args.locale),
-              () => setChangesRecovered(true),
-            )}
-            invite={{
-              allowed: args.canInvite && !args.accessLoading,
-              loading: args.accessLoading,
-              unavailable: false,
-            }}
-            manage={{
-              organizationId: ORG,
-              roles: args.canManageRoles,
-              grants: args.canManageGrants,
-            }}
-            organizationId={ORG}
-            members={sectionState(
-              membersRecovered ? "data" : args.membersState,
-              args.restrictedAccess ? MEMBERS_ACCESS_FIXTURE : MEMBERS_FIXTURE,
-              () => setMembersRecovered(true),
-            )}
-          />
+          <RouterProvider router={router} />
         </div>
       </I18nProvider>
     </QueryClientProvider>
@@ -142,7 +196,9 @@ const meta = {
     narrow: false,
     restrictedAccess: false,
     membersState: "data",
-    changesState: "data",
+    invitationsState: "data",
+    revoke: "success",
+    canReadAudit: true,
     canManageRoles: false,
     canManageGrants: false,
     roleChange: "success",
@@ -180,8 +236,8 @@ export const Narrow: Story = {
   args: { narrow: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const members = canvas.getByRole("region", { name: "Miembros" });
-    const detail = canvas.getByRole("region", { name: "Detalle del miembro" });
+    const members = await canvas.findByRole("region", { name: "Miembros" });
+    const detail = await canvas.findByRole("region", { name: "Detalle del miembro" });
     await expect(detail.getBoundingClientRect().top).toBeGreaterThan(
       members.getBoundingClientRect().bottom,
     );
@@ -192,9 +248,9 @@ export const Narrow: Story = {
 
 async function selectMember(canvasElement: HTMLElement, name: RegExp) {
   const canvas = within(canvasElement);
-  const members = within(canvas.getByRole("region", { name: "Miembros" }));
+  const members = within(await canvas.findByRole("region", { name: "Miembros" }));
   await userEvent.click(await members.findByRole("row", { name }));
-  return within(canvas.getByRole("region", { name: "Detalle del miembro" }));
+  return within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
 }
 
 export const ManageRoles: Story = {
@@ -231,7 +287,7 @@ export const LoadingAccess: Story = {
   args: { accessLoading: true },
   play: async ({ canvasElement }) => {
     await expect(
-      within(canvasElement).getByRole("button", { name: "Invitar miembro" }),
+      await within(canvasElement).findByRole("button", { name: "Invitar miembro" }),
     ).toBeDisabled();
   },
 };
@@ -261,7 +317,11 @@ export const CreateInvitation: Story = {
       expect(dialog.getByRole("combobox", { name: "Rol en la organización" })).toBeVisible(),
     );
     await userEvent.click(dialog.getByRole("button", { name: "Generar enlace" }));
-    await expect(await dialog.findByText("Invitación creada")).toBeVisible();
+    await expect(
+      await dialog.findByText(
+        "Invitación #2C9F41 creada. La verás con esa referencia en Invitaciones.",
+      ),
+    ).toBeVisible();
     await expect(dialog.getByRole("textbox", { name: "Enlace de invitación" })).toHaveValue(
       `${window.location.origin}/invitations/accept/organization-story-token`,
     );
@@ -297,11 +357,14 @@ export const InvitationFailed: Story = {
 export const SelectMember: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const detail = within(canvas.getByRole("region", { name: "Detalle del miembro" }));
+    const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
     await expect(detail.getByRole("heading", { name: "Selecciona un miembro" })).toBeVisible();
-    const member = within(canvas.getByRole("region", { name: "Miembros" })).getByRole("row", {
-      name: /Lucía Pérez/,
-    });
+    const member = within(await canvas.findByRole("region", { name: "Miembros" })).getByRole(
+      "row",
+      {
+        name: /Lucía Pérez/,
+      },
+    );
     await userEvent.click(member);
     await expect(member).toHaveAttribute("aria-selected", "true");
     await expect(detail.getByRole("heading", { name: "Lucía Pérez" })).toBeVisible();
@@ -310,20 +373,18 @@ export const SelectMember: Story = {
     await expect(detail.getByText("Capitán")).toBeVisible();
     await expect(detail.getByText("Copa Futrob")).toBeVisible();
     await expect(detail.getByText("Jugador")).toBeVisible();
-    const history = within(canvas.getByRole("region", { name: "Cambios recientes" }));
-    await expect(history.queryByRole("button")).toBeNull();
   },
 };
 
 export const SelectWithKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const members = within(canvas.getByRole("region", { name: "Miembros" }));
+    const members = within(await canvas.findByRole("region", { name: "Miembros" }));
     const row = members.getByRole("row", { name: /Lucía Pérez/ });
     row.focus();
     await userEvent.keyboard("{Enter}");
     await expect(row).toHaveAttribute("aria-selected", "true");
-    const detail = within(canvas.getByRole("region", { name: "Detalle del miembro" }));
+    const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
     await expect(detail.getByRole("heading", { name: "Lucía Pérez" })).toBeVisible();
   },
 };
@@ -331,7 +392,7 @@ export const SelectWithKeyboard: Story = {
 export const SearchAndClear: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const members = within(canvas.getByRole("region", { name: "Miembros" }));
+    const members = within(await canvas.findByRole("region", { name: "Miembros" }));
     const search = members.getByRole("textbox", { name: "Buscar miembros" });
     await userEvent.type(search, "lucia");
     await expect(members.getByRole("row", { name: /Lucía Pérez/ })).toBeVisible();
@@ -350,7 +411,7 @@ export const SearchAndClear: Story = {
 export const FilterRoles: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const members = within(canvas.getByRole("region", { name: "Miembros" }));
+    const members = within(await canvas.findByRole("region", { name: "Miembros" }));
     await userEvent.click(members.getByRole("combobox", { name: "Rol" }));
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole("option", {
@@ -366,13 +427,13 @@ export const FilterRoles: Story = {
 export const ViewDetailsFromMenu: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Acciones de Diego Rojas" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Acciones de Diego Rojas" }));
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole("menuitem", {
         name: "Ver detalle",
       }),
     );
-    const detail = within(canvas.getByRole("region", { name: "Detalle del miembro" }));
+    const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
     await expect(detail.getByRole("heading", { name: "Diego Rojas" })).toBeVisible();
     await expect(detail.getByText("Sin accesos asignados")).toBeVisible();
     await expect(detail.getByText("Correo no disponible")).toBeVisible();
@@ -381,47 +442,111 @@ export const ViewDetailsFromMenu: Story = {
 };
 
 export const LoadingSections: Story = {
-  args: { membersState: "loading", changesState: "loading" },
+  args: { membersState: "loading", invitationsState: "loading" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Cargando miembros…")).toBeVisible();
-    await expect(canvas.getByText("Cargando cambios recientes…")).toBeVisible();
+    await expect(await canvas.findByText("Cargando miembros…")).toBeVisible();
+    await expect(canvas.getByText("Cargando invitaciones…")).toBeVisible();
     await expect(canvas.queryByText("No hay miembros para mostrar")).toBeNull();
   },
 };
 
-export const EmptySections: Story = { args: { membersState: "empty", changesState: "empty" } };
+export const EmptySections: Story = { args: { membersState: "empty", invitationsState: "empty" } };
 export const AccessDenied: Story = {
-  args: { canInvite: false, membersState: "denied", changesState: "denied" },
+  args: {
+    canInvite: false,
+    canReadAudit: false,
+    membersState: "denied",
+    invitationsState: "denied",
+  },
 };
 export const DataUnavailable: Story = {
-  args: { membersState: "unavailable", changesState: "unavailable" },
+  args: { membersState: "unavailable", invitationsState: "unavailable" },
 };
 
 export const MembersError: Story = {
   args: { membersState: "error" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const members = within(canvas.getByRole("region", { name: "Miembros" }));
+    const members = within(await canvas.findByRole("region", { name: "Miembros" }));
     await expect(members.getByText("No se pudo cargar el listado de miembros.")).toBeVisible();
-    await expect(canvas.getByText("Lucía Pérez recibió acceso a Liga Apertura.")).toBeVisible();
+    await expect(canvas.getByRole("cell", { name: /sofia@example.com/ })).toBeVisible();
     await userEvent.click(members.getByRole("button", { name: "Reintentar" }));
     await expect(members.getByRole("row", { name: /Ana Torres/ })).toBeVisible();
   },
 };
 
-export const ChangesError: Story = {
-  args: { changesState: "error" },
+export const InvitationsError: Story = {
+  args: { invitationsState: "error" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const history = within(canvas.getByRole("region", { name: "Cambios recientes" }));
+    const invitations = within(await canvas.findByRole("region", { name: "Invitaciones" }));
     await expect(
-      within(canvas.getByRole("region", { name: "Miembros" })).getByRole("row", {
+      within(await canvas.findByRole("region", { name: "Miembros" })).getByRole("row", {
         name: /Ana Torres/,
       }),
     ).toBeVisible();
-    await userEvent.click(history.getByRole("button", { name: "Reintentar" }));
-    await expect(history.getByText("Lucía Pérez recibió acceso a Liga Apertura.")).toBeVisible();
+    await userEvent.click(invitations.getByRole("button", { name: "Reintentar" }));
+    await expect(invitations.getByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+  },
+};
+
+export const InvitationsFilteredEmpty: Story = {
+  play: async ({ canvasElement }) => {
+    const invitations = within(
+      await within(canvasElement).findByRole("region", { name: "Invitaciones" }),
+    );
+    await userEvent.click(invitations.getByRole("radio", { name: "Aceptadas" }));
+    await expect(
+      invitations.getByRole("heading", { name: "No hay invitaciones en «Aceptadas»" }),
+    ).toBeVisible();
+    await userEvent.click(invitations.getByRole("button", { name: "Ver pendientes" }));
+    await expect(invitations.getByRole("radio", { name: "Pendientes" })).toBeChecked();
+  },
+};
+
+export const RevokeInvitation: Story = {
+  play: async ({ canvasElement }) => {
+    const invitations = within(
+      await within(canvasElement).findByRole("region", { name: "Invitaciones" }),
+    );
+    await userEvent.click(
+      invitations.getByRole("button", {
+        name: /^Revocar la invitación #\w+ de sofia@example.com$/,
+      }),
+    );
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("alertdialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+    await expect(await invitations.findByText("Invitación revocada.")).toBeVisible();
+    await expect(invitations.queryByRole("row", { name: /sofia@example.com/ })).toBeNull();
+    await userEvent.click(invitations.getByRole("radio", { name: "Revocadas" }));
+    await expect(invitations.getByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+  },
+};
+
+export const RevokeAlreadyDecided: Story = {
+  args: { revoke: "alreadyDecided" },
+  play: async ({ canvasElement }) => {
+    const invitations = within(
+      await within(canvasElement).findByRole("region", { name: "Invitaciones" }),
+    );
+    await userEvent.click(
+      invitations.getByRole("button", { name: /^Revocar la invitación #\w+ de Enlace$/ }),
+    );
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("alertdialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+    const failure = await dialog.findByText(/ya se aceptó o caducó/);
+    await waitFor(() => expect(failure).toBeVisible());
+  },
+};
+
+export const WithoutInvitationManagement: Story = {
+  args: { canInvite: false, invitationsState: "hidden", canReadAudit: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("region", { name: "Miembros" })).toBeVisible();
+    await expect(canvas.queryByRole("region", { name: "Invitaciones" })).toBeNull();
+    await expect(canvas.queryByText("Ver auditoría")).toBeNull();
   },
 };
 
@@ -429,7 +554,7 @@ export const RefreshErrorWithData: Story = {
   args: { membersState: "refreshError" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const members = within(canvas.getByRole("region", { name: "Miembros" }));
+    const members = within(await canvas.findByRole("region", { name: "Miembros" }));
     await expect(members.getByRole("row", { name: /Lucía Pérez/ })).toBeVisible();
     await userEvent.click(members.getByRole("button", { name: "Reintentar" }));
     await expect(
@@ -447,9 +572,9 @@ export const RestrictedAccess: Story = {
   args: { restrictedAccess: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const members = within(canvas.getByRole("region", { name: "Miembros" }));
+    const members = within(await canvas.findByRole("region", { name: "Miembros" }));
     await userEvent.click(members.getByRole("row", { name: /Marcos Díaz/ }));
-    const detail = within(canvas.getByRole("region", { name: "Detalle del miembro" }));
+    const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
     await expect(detail.getByText("Acceso heredado con restricciones")).toBeVisible();
     await expect(detail.getByText("Sin permiso de lectura")).toBeVisible();
     await expect(detail.getByText("Acceso autorizado")).toBeVisible();

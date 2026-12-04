@@ -32,7 +32,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/shared/presentation/permissions/index.ts", () => ({
   useCapabilities: (_scope: unknown, capabilities: Record<string, unknown>) => ({
-    ...Object.fromEntries(Object.keys(capabilities).map((key) => [key, key !== "grants"])),
+    // Audit and invitations have their own suites; these tests cover member access controls.
+    ...Object.fromEntries(
+      Object.keys(capabilities).map((key) => [key, !["grants", "audit", "invite"].includes(key)]),
+    ),
     loading: false,
     unavailable: false,
   }),
@@ -67,11 +70,7 @@ function renderSections(manage: MemberAccessManagement) {
   render(
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
-        <OrganizationMembersSections
-          changes={{ kind: "unavailable" }}
-          manage={manage}
-          members={ready}
-        />
+        <OrganizationMembersSections manage={manage} members={ready} />
       </QueryTestProvider>
     </I18nProvider>,
   );

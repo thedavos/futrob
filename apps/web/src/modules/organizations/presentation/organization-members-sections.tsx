@@ -1,6 +1,9 @@
 import { useId, useState } from "react";
 import { applyStyles } from "@futrob/ui";
-import { OrganizationMemberChanges } from "./organization-member-changes.tsx";
+import {
+  OrganizationInvitationsSection,
+  type OrganizationInvitationsSectionProps,
+} from "./organization-invitations-section.tsx";
 import { OrganizationMemberDetail } from "./organization-member-detail.tsx";
 import { OrganizationMembersList } from "./organization-members-list.tsx";
 import {
@@ -8,18 +11,18 @@ import {
   type MemberAccessManagement,
   type MemberRoleFilter,
   type MembersSectionState,
-  type OrganizationMemberChange,
   type OrganizationMemberView,
 } from "./organization-members-model.ts";
 import { styles } from "./organization-members-sections.styles.ts";
 
 export function OrganizationMembersSections({
   members,
-  changes,
+  invitations,
   manage,
 }: {
   readonly members: MembersSectionState<OrganizationMemberView>;
-  readonly changes: MembersSectionState<OrganizationMemberChange>;
+  /** Absent when the viewer cannot manage invitations. */
+  readonly invitations?: OrganizationInvitationsSectionProps;
   readonly manage?: MemberAccessManagement;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -56,7 +59,7 @@ export function OrganizationMembersSections({
         onFiltersChange={changeFilters}
       />
       <OrganizationMemberDetail id={detailId} manage={manage} member={selectedMember} />
-      <OrganizationMemberChanges state={changes} />
+      {invitations ? <OrganizationInvitationsSection {...invitations} /> : null}
     </div>
   );
 }

@@ -22,13 +22,6 @@ export type MemberAccessManagement = {
   readonly grants: boolean;
 };
 
-export type OrganizationMemberChange = {
-  readonly id: string;
-  readonly description: string;
-  readonly performedBy: string;
-  readonly occurredAt: string;
-};
-
 export type MembersSectionState<T> =
   | { readonly kind: "loading" }
   | { readonly kind: "error"; readonly retry: () => void }
@@ -63,6 +56,17 @@ export function filterOrganizationMembers(
       (role === "all" || member.role === role) &&
       [member.name, member.email ?? ""].some((value) => searchValue(value).includes(search)),
   );
+}
+
+/**
+ * A short, non-secret handle derived from the invitation id, so an organizer can tell
+ * same-day links apart when creating, listing and revoking them. Never the token.
+ */
+export function invitationReference(invitationId: string): string {
+  return `#${invitationId
+    .replace(/[^0-9a-z]/gi, "")
+    .slice(-6)
+    .toUpperCase()}`;
 }
 
 export function formatMemberDate(value: string, locale: string, withTime = false): string {

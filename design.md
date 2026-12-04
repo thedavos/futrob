@@ -877,17 +877,23 @@ El inicio de organización incluye la sección **Actividad reciente**: las últi
 - Inicio
 - Competiciones
 - Equipos
-- Jugadores
-- Invitaciones
 - Miembros y roles
 - Plan y uso
+- Auditoría
 - Ajustes
+
+No hay entrada de Jugadores: `/orgs/:orgId/players` redirige a Equipos hasta que exista un
+directorio que respete el acceso de cada plantilla. Las invitaciones de la organización viven
+en Miembros y roles; `/orgs/:orgId/invitations` lleva a esa sección a quien las gestiona y
+muestra acceso denegado al resto.
 
 #### Miembros y roles
 
-La página conserva la cabecera y el CTA «Invitar miembro», condicionado por permisos.
-Debajo compone tres secciones: listado a la izquierda, detalle del miembro seleccionado
-a la derecha y «Cambios recientes» a todo el ancho. En anchuras estrechas se apilan
+La página conserva la cabecera y el CTA «Invitar miembro», condicionado por permisos. Con
+`organizations.audit.read`, la cabecera añade «Ver auditoría» (botón `outline` con enlace) hacia
+el visor de Auditoría, que es donde se consultan los cambios de roles y permisos.
+Debajo compone hasta tres secciones: listado a la izquierda, detalle del miembro seleccionado
+a la derecha e «Invitaciones» a todo el ancho. En anchuras estrechas se apilan
 en ese orden, según el espacio disponible en el contenido.
 El gap entre secciones y la distancia de la cabecera de página al contenido son
 16 px (`1rem`), como en Inicio.
@@ -897,8 +903,14 @@ El gap entre secciones y la distancia de la cabecera de página al contenido son
   o «Ver detalle» actualiza el panel de detalle sin cambiar de ruta.
 - Sin selección, el detalle explica «Selecciona un miembro». Al seleccionar muestra
   identidad, rol de organización, incorporación y alcance de los accesos competitivos.
-- «Cambios recientes» muestra Cambio, Realizado por y Fecha; sus filas son de solo lectura.
-- Listado e historial tienen carga, vacío, permiso y error locales. Los filtros se
+- «Invitaciones» (ancla `#invitations`) solo aparece con `organizations.invitations.manage` y
+  pide sus datos por separado del listado. Un `ChoiceGroup` `pill` filtra por estado
+  (Pendientes por defecto, Aceptadas, Caducadas, Revocadas). La tabla muestra Destinatario
+  (correo, o «Enlace» con sus usos si admite varios), Rol, Creada y Caduca. Solo las
+  pendientes ofrecen «Revocar», que confirma en un `AlertDialog` con acción `destructive`.
+  Si otra persona aceptó la invitación antes, el diálogo lo explica y el listado se actualiza.
+  Sin pendientes, el vacío remite a «Invitar miembro»; en otro estado, ofrece «Ver pendientes».
+- Listado e invitaciones tienen carga, vacío, permiso y error locales. Los filtros se
   conservan sin coincidencias y pueden limpiarse. Un fallo de actualización conserva
   los datos anteriores. Si falta la integración de lectura, se explica la indisponibilidad;
   los datos de demostración se limitan a Storybook.
@@ -958,7 +970,7 @@ Web responsive: Sheet con la misma sidebar. App nativa: tabs + Más/Stack con la
 
 #### Menú de cuenta
 
-En el footer de la sidebar (diseño Navegación) o en su cabecera (diseño Con pendientes): Perfil · Enviar feedback · Configuración · Cerrar sesión.
+En el footer de la sidebar (diseño Navegación) o en su cabecera (diseño Con pendientes): Perfil · Configuración · Cerrar sesión.
 
 El trigger de cuenta ajusta su ancho al avatar, nombre y caret; el hover y el foco cubren ese
 control, sin extenderse al espacio libre de la fila.
@@ -968,17 +980,12 @@ control, sin extenderse al espacio libre de la fila.
   El correo se presenta como solo lectura. Incluye el resumen de cuentas de juego y
   enlaces a Datos de juego y Mis estadísticas. CTA principal: «Guardar perfil».
   No ofrece subida de avatar ni edición de campos sin soporte de backend.
-- **Enviar feedback** abre un diálogo sobre el contexto actual. Tipo problema/idea,
-  mensaje, expectativa opcional para problemas, permiso de contacto y ruta opcional
-  con vista previa, sin query ni sesión. CTA: «Enviar feedback». Mientras no exista
-  entrega real, el CTA permanece deshabilitado y un aviso explica que no se ha enviado.
-  El borrador se conserva al cerrar y reabrir dentro del shell actual.
 - **Configuración** abre un diálogo con idioma ES/EN persistido mediante cookie del
   navegador, diseño de la sidebar persistido en la cuenta y cambio opcional de contraseña con Better Auth. El cambio de contraseña
   revoca las otras sesiones. CTA: «Guardar cambios». Un fallo de idioma posterior a
   cambiar la contraseña informa de ese resultado parcial. Las preferencias de
   notificaciones requieren persistencia y entrega operativa antes de ofrecer controles.
-- Contáctanos se retira del menú. Feedback y Configuración no crean rutas de página.
+- Contáctanos y Enviar feedback se retiran del menú hasta que exista un canal operativo. Configuración no crea una ruta de página.
 
 La navegación y los diálogos usan destinos tipados. Abrirlos conserva el espacio activo,
 la URL y los filtros. Los overlays mantienen el contrato de foco de Base UI.

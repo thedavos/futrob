@@ -123,7 +123,10 @@ describe("AcceptInvitationUseCase", () => {
     if (!stored) {
       return;
     }
-    await harness.invitations.update({ ...stored, status: INVITATION_STATUS.revoked });
+    harness.invitations.byHash.set(stored.tokenHash, {
+      ...stored,
+      status: INVITATION_STATUS.revoked,
+    });
 
     const result = await acceptInvite.execute({
       token: invite.value.token,

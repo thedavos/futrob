@@ -44,6 +44,13 @@ export class InvitationExhausted extends TaggedError("InvitationExhausted")<{
   message: string;
 }> {}
 
+/** Revoking an invitation that was already accepted or expired. */
+export class InvitationAlreadyDecided extends TaggedError("InvitationAlreadyDecided")<{
+  code: "organizations.invitation_already_decided";
+  message: string;
+  status: "accepted" | "expired";
+}> {}
+
 export class InvalidInvitationRedeemPolicy extends TaggedError("InvalidInvitationRedeemPolicy")<{
   code: "organizations.invalid_redeem_policy";
   message: string;

@@ -137,3 +137,77 @@ describe("organizations SDK member directory", () => {
     await expect(client.organizations.listMembers("org-a")).rejects.toThrow();
   });
 });
+
+describe("organizations SDK issued invitations", () => {
+  const invitation = {
+    id: "inv-1",
+    role: "staff",
+    email: "staff@example.test",
+    status: "pending",
+    redeemPolicy: "multi",
+    maxRedemptions: 3,
+    redeemedCount: 1,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    expiresAt: "2026-01-08T00:00:00.000Z",
+  };
+
+  it("lists one status through the encoded organization path", async () => {
+    const { client, requests } = recordingClient({
+      invitations: [invitation],
+      nextCursor: "next+page/=",
+    });
+
+    const result = await client.organizations.listInvitations("org 1/x", { status: "pending" });
+
+    expect(requests).toEqual([
+      {
+        url: "https://app.example.com/api/v1/organizations/org%201%2Fx/invitations?status=pending",
+        method: "GET",
+        body: null,
+      },
+    ]);
+    expect(result).toEqual({ invitations: [invitation], nextCursor: "next+page/=" });
+  });
+
+  it("sends the cursor of the previous page encoded in the query string", async () => {
+    const { client, requests } = recordingClient({ invitations: [], nextCursor: null });
+
+    await client.organizations.listInvitations("org-1", {
+      status: "revoked",
+      cursor: "next+page/=",
+    });
+
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://app.example.com/api/v1/organizations/org-1/invitations?status=revoked&cursor=next%2Bpage%2F%3D",
+    ]);
+  });
+
+  it("refuses an unknown status before sending anything", async () => {
+    const { client, requests } = recordingClient({ invitations: [], nextCursor: null });
+
+    await expect(
+      // @ts-expect-error -- the wire only accepts the four invitation statuses
+      client.organizations.listInvitations("org-1", { status: "open" }),
+    ).rejects.toThrow();
+    expect(requests).toEqual([]);
+  });
+
+  it("revokes with DELETE and resolves on 204", async () => {
+    const requests: Array<{ url: string; method: string | undefined }> = [];
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        requests.push({ url: requestUrl(input), method: init?.method });
+        return new Response(null, { status: 204 });
+      }),
+    });
+
+    await expect(client.organizations.revokeInvitation("org-1", "inv 1")).resolves.toBeUndefined();
+    expect(requests).toEqual([
+      {
+        url: "https://app.example.com/api/v1/organizations/org-1/invitations/inv%201",
+        method: "DELETE",
+      },
+    ]);
+  });
+});

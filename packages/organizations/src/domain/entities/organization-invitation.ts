@@ -1,4 +1,9 @@
-import type { ActorId, CompetitionId, OrganizationId } from "@futrob/shared-kernel";
+import {
+  compareTime,
+  type ActorId,
+  type CompetitionId,
+  type OrganizationId,
+} from "@futrob/shared-kernel";
 import type { InviteRole } from "../value-objects/organization-membership-role.ts";
 
 export const INVITATION_STATUS = {
@@ -40,4 +45,51 @@ export interface OrganizationInvitation {
   readonly maxRedemptions: number | null;
   /** Count of distinct actors who have redeemed this invitation so far. */
   readonly redeemedCount: number;
+}
+
+/**
+ * The status an organizer sees at `now`. Stored `status` lags reality: expiry is only
+ * written back lazily, and a `multi` link stays `pending` after its last cupo is taken.
+ * Persistence adapters filter and revoke with the same rules.
+ */
+export function invitationStatusAt(
+  invitation: OrganizationInvitation,
+  now: Date,
+): InvitationStatus {
+  if (invitation.status === INVITATION_STATUS.revoked) return INVITATION_STATUS.revoked;
+  if (invitation.status === INVITATION_STATUS.accepted) return INVITATION_STATUS.accepted;
+  if (
+    invitation.redeemPolicy === REDEEM_POLICY.multi &&
+    invitation.maxRedemptions !== null &&
+    invitation.redeemedCount >= invitation.maxRedemptions
+  ) {
+    return INVITATION_STATUS.accepted;
+  }
+  if (
+    invitation.status === INVITATION_STATUS.expired ||
+    invitation.expiresAt.getTime() <= now.getTime()
+  ) {
+    return INVITATION_STATUS.expired;
+  }
+  return INVITATION_STATUS.pending;
+}
+
+/** Where an organizer stands in an invitation list: the last invitation they saw. */
+export interface InvitationListPosition {
+  readonly createdAt: Date;
+  readonly id: string;
+}
+
+/**
+ * Invitation list order: newest first, ties broken by id descending, so a page boundary
+ * between invitations created in the same instant is still exact.
+ */
+export function compareInvitationListOrder(
+  left: InvitationListPosition,
+  right: InvitationListPosition,
+): number {
+  const byTime = compareTime(right.createdAt, left.createdAt);
+  if (byTime !== 0) return byTime;
+  if (left.id === right.id) return 0;
+  return left.id > right.id ? -1 : 1;
 }

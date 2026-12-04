@@ -156,14 +156,11 @@ describe("account menu in mobile navigation", () => {
     expect(name).toHaveFocus();
   });
 
-  it.each([
-    ["Enviar feedback", "Enviar feedback"],
-    ["Configuración", "Cuenta"],
-  ])("preserves navigation and restores account focus after closing %s", async (item, title) => {
+  it("preserves navigation and restores account focus after closing settings", async () => {
     const router = renderMobileShell();
     const user = await openAccountMenu();
-    await user.click(await screen.findByRole("menuitem", { name: item }));
-    const dialog = await screen.findByRole("dialog", { name: title });
+    await user.click(await screen.findByRole("menuitem", { name: "Configuración" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
     expect(router.state.location.pathname).toBe("/player");
     await user.click(within(dialog).getAllByRole("button", { name: "Cerrar" })[0]);
     const sheet = await screen.findByRole("dialog", { name: "Navegación" });

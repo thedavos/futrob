@@ -89,13 +89,8 @@ export class AcceptInvitationUseCase {
       requireCompetition: input.requireCompetition ?? false,
     });
     if (!eligible.isOk()) {
-      if (invitation.status === INVITATION_STATUS.pending) {
-        if (InvitationExpired.is(eligible.error)) {
-          await this.deps.invitations.update({
-            ...invitation,
-            status: INVITATION_STATUS.expired,
-          });
-        }
+      if (InvitationExpired.is(eligible.error)) {
+        await this.deps.invitations.expirePending(invitation.organizationId, invitation.id, now);
       }
       return err(eligible.error);
     }

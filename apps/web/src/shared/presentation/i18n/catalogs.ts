@@ -621,6 +621,23 @@ export interface MessageParamsByKey {
   readonly "competition.teams.detail.stat.spotsLeft": { readonly count: number };
   readonly "competition.teams.detail.stat.captaincyMany": { readonly count: number };
   readonly "competition.teams.detail.rosterHeading": { readonly count: number };
+  readonly "organizations.members.invitations.uses": {
+    readonly used: number;
+    readonly max: number;
+  };
+  readonly "organizations.members.invitations.usesUnlimited": { readonly used: number };
+  readonly "organizations.members.invitations.noMatches": { readonly status: string };
+  readonly "organizations.members.inviteCreated": { readonly reference: string };
+  readonly "organizations.members.invitations.reference": { readonly reference: string };
+  readonly "organizations.members.invitations.revokeFor": {
+    readonly recipient: string;
+    readonly reference: string;
+  };
+  readonly "organizations.members.invitations.revokeEmail": {
+    readonly email: string;
+    readonly reference: string;
+  };
+  readonly "organizations.members.invitations.revokeLink": { readonly reference: string };
 }
 
 export type ParameterizedMessageKey = keyof MessageParamsByKey;

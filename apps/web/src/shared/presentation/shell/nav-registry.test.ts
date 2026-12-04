@@ -29,7 +29,6 @@ describe("generalNavFor", () => {
     ]);
     expect(accountNavItems(english).map((item) => item.label)).toEqual([
       "Profile",
-      "Send feedback",
       "Settings",
       "Terms of service",
       "Privacy policy",
@@ -62,20 +61,32 @@ describe("generalNavFor", () => {
   });
 });
 
-describe("organization players entry", () => {
-  const selection = {
-    kind: WORKSPACE_SELECTION_KIND.organization,
-    organizationId: "org-1",
-  } as const;
-
-  it("follows roster access, not organization membership access", () => {
-    const withMemberships = generalNavFor(
-      selection,
-      new Set([ORGANIZATION_PERMISSION.membershipsRead]),
+describe("organization navigation", () => {
+  it("never lists the retired players or invitations pages, even with every permission", () => {
+    const section = generalNavFor(
+      { kind: WORKSPACE_SELECTION_KIND.organization, organizationId: "org-1" },
+      new Set([
+        ORGANIZATION_PERMISSION.read,
+        ORGANIZATION_PERMISSION.membershipsRead,
+        ORGANIZATION_PERMISSION.invitationsManage,
+        TEAM_PERMISSION.read,
+        TEAM_PERMISSION.rosterRead,
+      ]),
     );
-    const withRosters = generalNavFor(selection, new Set([TEAM_PERMISSION.rosterRead]));
-    expect(withMemberships.items.map((item) => item.id)).not.toContain("players");
-    expect(withRosters.items.map((item) => item.id)).toContain("players");
+    const hrefs = section.items.map((item) => item.href);
+    expect(hrefs).toContain("/orgs/org-1/settings/members");
+    expect(hrefs).not.toContain("/orgs/org-1/players");
+    expect(hrefs).not.toContain("/orgs/org-1/invitations");
+  });
+
+  it("offers no feedback entry in the account menu", () => {
+    expect(accountNavItems(createTranslator("es")).map((item) => item.id)).toEqual([
+      "profile",
+      "settings",
+      "terms",
+      "privacy",
+      "refunds",
+    ]);
   });
 });
 

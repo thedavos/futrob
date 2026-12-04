@@ -1,0 +1,444 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { OrganizationInvitationDto } from "@futrob/api-contracts";
+import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { OrganizationInvitationsRedirect } from "./organization-invitations-redirect.tsx";
+import { OrganizationMembersPage } from "./organization-members-page.tsx";
+
+const ORG = "org-1";
+const pending: OrganizationInvitationDto = {
+  id: "invitation-sofia",
+  role: "staff",
+  email: "sofia@example.com",
+  status: "pending",
+  redeemPolicy: "single",
+  maxRedemptions: 1,
+  redeemedCount: 0,
+  createdAt: "2026-10-10T12:00:00.000Z",
+  expiresAt: "2026-10-24T12:00:00.000Z",
+};
+
+type InvitationsAnswer =
+  | readonly OrganizationInvitationDto[]
+  | { readonly invitations: readonly OrganizationInvitationDto[]; readonly nextCursor: string }
+  | Response;
+
+type RecordedRequest = { readonly method: string; readonly path: string; readonly search: string };
+
+/** Answers the web BFF the page talks to and records every request it makes. */
+function stubBff({
+  allowed,
+  invitations = () => [pending],
+  revoke = () => new Response(null, { status: 204 }),
+}: {
+  readonly allowed: readonly string[];
+  /** One page per status and cursor; return `nextCursor` to offer «Ver más». */
+  readonly invitations?: (
+    status: string,
+    cursor: string | null,
+  ) => InvitationsAnswer | Promise<InvitationsAnswer>;
+  readonly revoke?: () => Response;
+}) {
+  const requests: RecordedRequest[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), "https://web.test");
+      const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+      requests.push({ method, path: url.pathname, search: url.search });
+      if (url.pathname === "/api/v1/authorization/effective-access")
+        return Response.json({
+          actorId: "viewer",
+          scope: { organizationId: ORG },
+          roles: [],
+          permissions: Object.values(ORGANIZATION_PERMISSION).map((permission) => ({
+            permission,
+            allowed: allowed.includes(permission),
+            decidedAt: "organization",
+          })),
+        });
+      if (url.pathname === `/api/v1/organizations/${ORG}/members`)
+        return Response.json({ members: [] });
+      if (url.pathname === `/api/v1/organizations/${ORG}/invitations` && method === "GET") {
+        const page = await invitations(
+          url.searchParams.get("status") ?? "",
+          url.searchParams.get("cursor"),
+        );
+        if (page instanceof Response) return page;
+        return Response.json("nextCursor" in page ? page : { invitations: page, nextCursor: null });
+      }
+      if (url.pathname.startsWith(`/api/v1/organizations/${ORG}/invitations/`)) return revoke();
+      return Response.json(
+        { code: "api.not_found", messageKey: "errors.api.not_found" },
+        {
+          status: 404,
+        },
+      );
+    }),
+  );
+  return requests;
+}
+
+function renderAt(path: string) {
+  const root = createRootRoute({ component: Outlet });
+  const members = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/settings/members",
+    component: () => <OrganizationMembersPage organizationId={ORG} />,
+  });
+  const audit = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/settings/audit",
+    component: () => <p>Visor de auditoría</p>,
+  });
+  const oldInvitations = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/invitations",
+    component: () => <OrganizationInvitationsRedirect organizationId={ORG} />,
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([members, audit, oldInvitations]),
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
+  render(
+    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <QueryTestProvider>
+        <RouterProvider router={router} />
+      </QueryTestProvider>
+    </I18nProvider>,
+  );
+  return router;
+}
+
+const invitationRequests = (requests: readonly RecordedRequest[]) =>
+  requests.filter((request) => request.path.includes("/invitations"));
+
+beforeEach(() => {
+  vi.stubGlobal("PointerEvent", MouseEvent);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("invitations in members and roles", () => {
+  it("lists pending invitations first and requests the status the manager picks", async () => {
+    const user = userEvent.setup();
+    const requests = stubBff({
+      allowed: [ORGANIZATION_PERMISSION.membershipsRead, ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status) =>
+        status === "accepted" ? [{ ...pending, id: "accepted", status: "accepted" }] : [pending],
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    expect(await section.findByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+    await user.click(section.getByRole("radio", { name: "Aceptadas" }));
+
+    await waitFor(() =>
+      expect(invitationRequests(requests).map((request) => request.search)).toEqual([
+        "?status=pending",
+        "?status=accepted",
+      ]),
+    );
+    expect(await section.findByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+    expect(section.queryByRole("button", { name: /Revocar/ })).toBeNull();
+  });
+
+  it("revokes the confirmed invitation and shows the refreshed list", async () => {
+    const user = userEvent.setup();
+    let revoked = false;
+    const requests = stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status) => (status === "pending" && !revoked ? [pending] : []),
+      revoke: () => {
+        revoked = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    await user.click(
+      await section.findByRole("button", {
+        name: /^Revocar la invitación #\w+ de sofia@example.com$/,
+      }),
+    );
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+
+    expect(await section.findByText("Invitación revocada.")).toBeVisible();
+    expect(
+      await section.findByRole("heading", { name: "No hay invitaciones pendientes" }),
+    ).toBeVisible();
+    expect(
+      requests.filter((request) => request.method === "DELETE").map((request) => request.path),
+    ).toEqual([`/api/v1/organizations/${ORG}/invitations/invitation-sofia`]);
+  });
+
+  it("explains a conflict when the invitation was decided first and refreshes the list", async () => {
+    const user = userEvent.setup();
+    let decided = false;
+    stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status) => (status === "pending" && !decided ? [pending] : []),
+      revoke: () => {
+        decided = true;
+        return Response.json(
+          {
+            code: "organizations.invitation_already_decided",
+            messageKey: "errors.organizations.invitation_already_decided",
+          },
+          { status: 409 },
+        );
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    await user.click(
+      await section.findByRole("button", {
+        name: /^Revocar la invitación #\w+ de sofia@example.com$/,
+      }),
+    );
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+
+    expect(await dialog.findByText(/ya se aceptó o caducó/)).toBeVisible();
+    // The open dialog hides the page from the accessibility tree, so match the text.
+    expect(await section.findByText("No hay invitaciones pendientes")).toBeVisible();
+    expect(section.queryByText("Invitación revocada.")).toBeNull();
+  });
+
+  it("tells same-day links apart and revokes the one whose reference the dialog named", async () => {
+    const user = userEvent.setup();
+    const link = { ...pending, email: null, role: "member" as const };
+    const morning = { ...link, id: "invitation-a1b2c3", createdAt: "2026-10-10T09:15:00.000Z" };
+    const evening = { ...link, id: "invitation-d4e5f6", createdAt: "2026-10-10T17:40:00.000Z" };
+    const requests = stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status) => (status === "pending" ? [evening, morning] : []),
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    const morningRow = await section.findByRole("row", { name: /#A1B2C3/ });
+    const eveningRow = section.getByRole("row", { name: /#D4E5F6/ });
+    expect(morningRow).toHaveTextContent(/9:15/);
+    expect(eveningRow).toHaveTextContent(/17:40/);
+    await user.click(
+      within(eveningRow).getByRole("button", { name: "Revocar la invitación #D4E5F6 de Enlace" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("#D4E5F6");
+    expect(dialog).not.toHaveTextContent("#A1B2C3");
+    await user.click(within(dialog).getByRole("button", { name: "Revocar invitación" }));
+
+    await waitFor(() =>
+      expect(
+        requests.filter((request) => request.method === "DELETE").map((request) => request.path),
+      ).toEqual([`/api/v1/organizations/${ORG}/invitations/invitation-d4e5f6`]),
+    );
+  });
+
+  it("shows older invitations with «Ver más» and revokes one of them", async () => {
+    const user = userEvent.setup();
+    const older = { ...pending, id: "invitation-older", email: "older@example.com" };
+    const requests = stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status, cursor) => {
+        if (status !== "pending") return [];
+        return cursor === "page-2" ? [older] : { invitations: [pending], nextCursor: "page-2" };
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    expect(await section.findByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+    expect(section.queryByRole("row", { name: /older@example.com/ })).toBeNull();
+    await user.click(section.getByRole("button", { name: "Ver más" }));
+
+    const olderRow = await section.findByRole("row", { name: /older@example.com/ });
+    expect(section.getByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+    expect(section.queryByRole("button", { name: "Ver más" })).toBeNull();
+    expect(invitationRequests(requests).map((request) => request.search)).toEqual([
+      "?status=pending",
+      "?status=pending&cursor=page-2",
+    ]);
+    await user.click(within(olderRow).getByRole("button", { name: /^Revocar la invitación/ }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+
+    await waitFor(() =>
+      expect(
+        requests.filter((request) => request.method === "DELETE").map((request) => request.path),
+      ).toEqual([`/api/v1/organizations/${ORG}/invitations/invitation-older`]),
+    );
+  });
+
+  it("drops every loaded invitation when a later page is refused", async () => {
+    const user = userEvent.setup();
+    stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status, cursor) => {
+        if (status !== "pending") return [];
+        return cursor === "page-2"
+          ? Response.json(
+              { code: "authorization.forbidden", messageKey: "errors.authorization.forbidden" },
+              { status: 403 },
+            )
+          : { invitations: [pending], nextCursor: "page-2" };
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    expect(await section.findByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+    await user.click(section.getByRole("button", { name: "Ver más" }));
+
+    expect(
+      await section.findByText(
+        "No tienes permiso para gestionar las invitaciones de esta organización.",
+      ),
+    ).toBeVisible();
+    expect(section.queryByRole("row", { name: /sofia@example.com/ })).toBeNull();
+    expect(section.queryByRole("button", { name: /^Revocar/ })).toBeNull();
+  });
+
+  it("holds «Ver más» while the list is refreshing", async () => {
+    const user = userEvent.setup();
+    let refresh: ((answer: InvitationsAnswer) => void) | null = null;
+    let firstPages = 0;
+    stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status, cursor) => {
+        if (status !== "pending" || cursor !== null) return [];
+        firstPages += 1;
+        if (firstPages === 1) return { invitations: [pending], nextCursor: "page-2" };
+        return new Promise<InvitationsAnswer>((resolve) => {
+          refresh = resolve;
+        });
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    const row = await section.findByRole("row", { name: /sofia@example.com/ });
+    await user.click(within(row).getByRole("button", { name: /^Revocar la invitación/ }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+
+    await waitFor(() => expect(refresh).not.toBeNull());
+    // The confirm dialog stays open until the refresh lands and hides the page from the tree.
+    expect(section.getByRole("button", { name: "Cargando…", hidden: true })).toBeDisabled();
+    refresh!({ invitations: [], nextCursor: "page-2" });
+    await waitFor(() =>
+      expect(section.queryByRole("row", { name: /sofia@example.com/ })).toBeNull(),
+    );
+    expect(await section.findByRole("button", { name: "Ver más" })).toBeEnabled();
+  });
+
+  it("offers no paging control while a single-page list refreshes", async () => {
+    const user = userEvent.setup();
+    let refresh: ((answer: InvitationsAnswer) => void) | null = null;
+    let firstPages = 0;
+    stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status) => {
+        if (status !== "pending") return [];
+        firstPages += 1;
+        if (firstPages === 1) return [pending];
+        return new Promise<InvitationsAnswer>((resolve) => {
+          refresh = resolve;
+        });
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    const row = await section.findByRole("row", { name: /sofia@example.com/ });
+    await user.click(within(row).getByRole("button", { name: /^Revocar la invitación/ }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+
+    await waitFor(() => expect(refresh).not.toBeNull());
+    expect(section.queryByRole("button", { name: "Cargando…", hidden: true })).toBeNull();
+    refresh!([]);
+    await waitFor(() =>
+      expect(section.queryByRole("row", { name: /sofia@example.com/ })).toBeNull(),
+    );
+    expect(section.queryByRole("button", { name: /Ver más|Cargando…/ })).toBeNull();
+  });
+
+  it("never asks for invitations when the viewer cannot manage them", async () => {
+    const requests = stubBff({ allowed: [ORGANIZATION_PERMISSION.membershipsRead] });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    expect(
+      await screen.findByRole("heading", { name: "No hay miembros para mostrar" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Invitaciones" })).toBeNull();
+    expect(invitationRequests(requests)).toEqual([]);
+  });
+
+  it.each([
+    [[ORGANIZATION_PERMISSION.membershipsRead, ORGANIZATION_PERMISSION.auditTrailRead], true],
+    [[ORGANIZATION_PERMISSION.membershipsRead, ORGANIZATION_PERMISSION.auditRead], false],
+  ])(
+    "links to the audit viewer only with organizations.audit.read (%o)",
+    async (allowed, shown) => {
+      const user = userEvent.setup();
+      stubBff({ allowed });
+      const router = renderAt(`/orgs/${ORG}/settings/members`);
+
+      expect(
+        await screen.findByRole("heading", { name: "No hay miembros para mostrar" }),
+      ).toBeVisible();
+      const link = screen.queryByRole("link", { name: "Ver auditoría" });
+      expect(link !== null).toBe(shown);
+      if (!link) return;
+      await user.click(link);
+      expect(await screen.findByText("Visor de auditoría")).toBeVisible();
+      expect(router.state.location.pathname).toBe(`/orgs/${ORG}/settings/audit`);
+    },
+  );
+});
+
+describe("retired invitations URL", () => {
+  it("sends a manager to the invitations section of members and roles", async () => {
+    stubBff({ allowed: [ORGANIZATION_PERMISSION.invitationsManage] });
+    const router = renderAt(`/orgs/${ORG}/invitations`);
+
+    expect(await screen.findByRole("region", { name: "Invitaciones" })).toHaveAttribute(
+      "id",
+      "invitations",
+    );
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/settings/members`);
+    expect(router.state.location.hash).toBe("invitations");
+  });
+
+  it("refuses a viewer without the permission and fetches no invitation data", async () => {
+    const requests = stubBff({ allowed: [ORGANIZATION_PERMISSION.read] });
+    const router = renderAt(`/orgs/${ORG}/invitations`);
+
+    expect(
+      await screen.findByText(
+        "No tienes permiso para gestionar las invitaciones de esta organización.",
+      ),
+    ).toBeVisible();
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/invitations`);
+    expect(invitationRequests(requests)).toEqual([]);
+  });
+});

@@ -13,7 +13,6 @@ export const styles = stylex.create({
   row: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "1rem", minWidth: 0 },
   section: { display: "flex", flexDirection: "column", gap: "1rem" },
   actions: { display: "flex", flexWrap: "wrap", gap: "0.75rem" },
-  choice: { display: "flex", alignItems: "center", minHeight: 44, gap: "0.75rem" },
   avatar: { width: "4rem", height: "4rem" },
   dialog: {
     display: "flex",
@@ -23,7 +22,6 @@ export const styles = stylex.create({
     maxHeight: "calc(100dvh - 2rem)",
     overflowY: "auto",
   },
-  path: { overflowWrap: "anywhere" },
   skeleton: { height: "4rem", width: "100%" },
   footer: { marginTop: 0 },
 });

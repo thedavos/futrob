@@ -1,10 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type {
   ChangeOrganizationRoleRequest,
   AcceptInvitationRequest,
   CreateCompetitionInvitationRequest,
   CreateOrganizationInvitationRequest,
   CreateOrganizationRequest,
+  ListOrganizationInvitationsResponse,
+  OrganizationInvitationStatusDto,
   OrganizationNameAvailabilityRequest,
   OrganizationSlugAvailabilityRequest,
   UpdateOrganizationProfileRequest,
@@ -99,9 +108,80 @@ export function useAcceptInvitationMutation() {
 }
 
 export function useCreateOrganizationInvitationMutation(organizationId: string) {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: (input: CreateOrganizationInvitationRequest) =>
       organizationsBrowserClient.createOrganizationInvitation(organizationId, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations.invitationsAll(organizationId),
+      });
+    },
+  });
+}
+
+/** One page of a status; `denied` ends the list so the section shows the permission state. */
+export type OrganizationInvitationsPage =
+  | ({ readonly kind: "data" } & ListOrganizationInvitationsResponse)
+  | { readonly kind: "denied" };
+
+export function organizationInvitationsQueryOptions(
+  organizationId: string,
+  status: OrganizationInvitationStatusDto,
+) {
+  return infiniteQueryOptions<
+    OrganizationInvitationsPage,
+    Error,
+    InfiniteData<OrganizationInvitationsPage, string | undefined>,
+    ReturnType<typeof queryKeys.organizations.invitations>,
+    string | undefined
+  >({
+    queryKey: queryKeys.organizations.invitations(organizationId, status),
+    queryFn: async ({ pageParam, signal }) => {
+      try {
+        return {
+          kind: "data",
+          ...(await organizationsBrowserClient.listInvitations(
+            organizationId,
+            { status, cursor: pageParam },
+            { signal },
+          )),
+        };
+      } catch (error) {
+        if (error instanceof FutrobApiError && [401, 403, 404].includes(error.status)) {
+          return { kind: "denied" };
+        }
+        throw error;
+      }
+    },
+    initialPageParam: undefined,
+    getNextPageParam: (page) => (page.kind === "data" ? (page.nextCursor ?? undefined) : undefined),
+  });
+}
+
+export function useOrganizationInvitationsQuery(
+  organizationId: string,
+  status: OrganizationInvitationStatusDto,
+  enabled: boolean,
+) {
+  return useInfiniteQuery({
+    ...organizationInvitationsQueryOptions(organizationId, status),
+    enabled,
+  });
+}
+
+export function useRevokeOrganizationInvitationMutation(organizationId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      organizationsBrowserClient.revokeInvitation(organizationId, invitationId),
+    // A 409 means someone decided the invitation first; refresh either way to show its status.
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations.invitationsAll(organizationId),
+      }),
   });
 }
 

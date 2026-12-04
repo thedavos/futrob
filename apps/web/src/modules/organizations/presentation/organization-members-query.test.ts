@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { QueryClient } from "@tanstack/react-query";
-import { organizationMembersQueryOptions } from "./organization-queries.ts";
+import {
+  organizationInvitationsQueryOptions,
+  organizationMembersQueryOptions,
+} from "./organization-queries.ts";
 import { filterOrganizationMembers, organizationMemberView } from "./organization-members-model.ts";
 
 const member = {
@@ -87,5 +90,51 @@ describe("organization members query", () => {
     expect(filterOrganizationMembers([unnamed, named], "visible@", "staff")).toEqual([named]);
     expect(filterOrganizationMembers([unnamed, named], "null", "all")).toEqual([]);
     expect(filterOrganizationMembers([unnamed, named], "lucia visible", "all")).toEqual([]);
+  });
+});
+
+describe("organization invitations query", () => {
+  it.each([401, 403, 404])("maps a refusal %s to denied", async (status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            code: "organizations.authorization_forbidden",
+            messageKey: "errors.organizations.authorization_forbidden",
+          },
+          { status },
+        ),
+      ),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const listed = await client.fetchInfiniteQuery(
+      organizationInvitationsQueryOptions("org-a", "pending"),
+    );
+    expect(listed.pages).toEqual([{ kind: "denied" }]);
+    client.clear();
+  });
+
+  it("asks for the requested status and caches each status apart", async () => {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        requested.push(new URL(String(input), "https://web.test").search);
+        return Response.json({ invitations: [], nextCursor: null });
+      }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+    const revoked = organizationInvitationsQueryOptions("org-a", "revoked");
+    expect((await client.fetchInfiniteQuery(revoked)).pages).toEqual([
+      { kind: "data", invitations: [], nextCursor: null },
+    ]);
+    expect(requested).toEqual(["?status=revoked"]);
+    expect(
+      client.getQueryData(organizationInvitationsQueryOptions("org-a", "pending").queryKey),
+    ).toBeUndefined();
+    client.clear();
   });
 });

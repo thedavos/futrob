@@ -7,6 +7,7 @@ import type {
   Organization,
   OrganizationChanges,
   OrganizationInvitation,
+  OrganizationInvitationListQuery,
   OrganizationMembership,
   OrganizationRepository,
 } from "@futrob/organizations";
@@ -16,8 +17,10 @@ import {
   redeemPolicySchema,
 } from "@futrob/api-contracts";
 import {
+  compareInvitationListOrder,
   DEFAULT_ORGANIZATION_LOGO,
   INVITATION_STATUS,
+  invitationStatusAt,
   parseOrganizationLogo,
   parseOrganizationSlug,
   REDEEM_POLICY,
@@ -216,12 +219,64 @@ export class InMemoryInvitationRepository implements InvitationRepository {
     return this.findByTokenHash(tokenHash);
   }
 
+  async findById(
+    organizationId: OrganizationId,
+    id: string,
+  ): Promise<OrganizationInvitation | null> {
+    return this.rowById(organizationId, id);
+  }
+
+  private rowById(organizationId: OrganizationId, id: string): OrganizationInvitation | null {
+    return (
+      [...this.byHash.values()].find(
+        (row) => row.id === id && row.organizationId === organizationId,
+      ) ?? null
+    );
+  }
+
+  async listByOrganization(
+    query: OrganizationInvitationListQuery,
+  ): Promise<readonly OrganizationInvitation[]> {
+    return [...this.byHash.values()]
+      .filter(
+        (row) =>
+          row.organizationId === query.organizationId &&
+          !row.competitionId &&
+          invitationStatusAt(row, query.now) === query.status &&
+          (!query.after || compareInvitationListOrder(row, query.after) > 0),
+      )
+      .sort(compareInvitationListOrder)
+      .slice(0, query.limit);
+  }
+
+  async revokePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null> {
+    // No await between read and write: a concurrent claim cannot interleave.
+    const current = this.rowById(organizationId, id);
+    if (!current || invitationStatusAt(current, now) !== INVITATION_STATUS.pending) return null;
+    const revoked: OrganizationInvitation = { ...current, status: INVITATION_STATUS.revoked };
+    this.byHash.set(revoked.tokenHash, revoked);
+    return revoked;
+  }
+
   async hasRedemption(invitationId: string, actorId: ActorId): Promise<boolean> {
     return this.redemptionsByInvitationId.get(invitationId)?.has(actorId) ?? false;
   }
 
-  async update(invitation: OrganizationInvitation): Promise<void> {
-    this.byHash.set(invitation.tokenHash, invitation);
+  async expirePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null> {
+    const current = this.rowById(organizationId, id);
+    const lapsed = current?.status === INVITATION_STATUS.pending && current.expiresAt <= now;
+    if (!current || !lapsed) return null;
+    const expired: OrganizationInvitation = { ...current, status: INVITATION_STATUS.expired };
+    this.byHash.set(expired.tokenHash, expired);
+    return expired;
   }
 
   async claimPending(

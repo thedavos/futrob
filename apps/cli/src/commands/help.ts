@@ -34,6 +34,8 @@ Integración (requieren npm run dev; auth: FUTROB_INTERNAL_JOB_SECRET + --actor)
   org-profile <orgId>     Perfil: nombre, slug, zona horaria y escudo
   org-mine                Lista membresías del actor
   org-invite <orgId> <email> [--role role]
+  org-invitations <orgId> [--status pending|accepted|expired|revoked] [--cursor <c>]  Invitaciones emitidas por estado
+  org-invitation-revoke <orgId> <invitationId>  Revoca una invitación pendiente
   onboarding-status       Estado de onboarding del actor
   account-deletion-status   Estado de eliminación de la cuenta (fecha y bloqueos)
   account-deletion-request  Programa la eliminación (contraseña en FUTROB_ACCOUNT_PASSWORD)

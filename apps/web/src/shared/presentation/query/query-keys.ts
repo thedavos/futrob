@@ -1,6 +1,7 @@
 import type {
   ExploreCompetitionsQuery,
   ListOrganizationAuditQuery,
+  OrganizationInvitationStatusDto,
   GetMyGameProfileQuery,
   GetMyMatchesQuery,
   GetMyRecentMatchPath,
@@ -74,6 +75,11 @@ export const queryKeys = {
     mine: () => [...queryKeys.organizations.all, "mine"] as const,
     members: (organizationId: string) =>
       [...queryKeys.organizations.all, "members", organizationId] as const,
+    /** Prefix for every status of one organization's invitations. */
+    invitationsAll: (organizationId: string) =>
+      [...queryKeys.organizations.all, "invitations", organizationId] as const,
+    invitations: (organizationId: string, status: OrganizationInvitationStatusDto) =>
+      [...queryKeys.organizations.invitationsAll(organizationId), status] as const,
     memberGrants: (organizationId: string, actorId: string) =>
       [...queryKeys.organizations.all, "member-grants", organizationId, actorId] as const,
     profile: (organizationId: string) =>

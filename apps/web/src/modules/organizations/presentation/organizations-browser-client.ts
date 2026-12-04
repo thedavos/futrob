@@ -4,6 +4,7 @@ import type {
   CreateCompetitionInvitationRequest,
   CreateOrganizationInvitationRequest,
   CreateOrganizationRequest,
+  ListOrganizationInvitationsQuery,
   OrganizationNameAvailabilityRequest,
   OrganizationSlugAvailabilityRequest,
   PostAuthDestinationDto,
@@ -49,6 +50,13 @@ export const organizationsBrowserClient = {
     organizationId: string,
     input: CreateOrganizationInvitationRequest,
   ) => organizations().createInvitation(organizationId, input),
+  listInvitations: (
+    organizationId: string,
+    query: ListOrganizationInvitationsQuery,
+    options: { readonly signal?: AbortSignal } = {},
+  ) => organizations().listInvitations(organizationId, query, { signal: options.signal }),
+  revokeInvitation: (organizationId: string, invitationId: string) =>
+    organizations().revokeInvitation(organizationId, invitationId),
   listMine: () => organizations().listMine(),
   resolvePostAuthDestination: () => organizations().resolvePostAuthDestination(),
   create: (input: CreateOrganizationRequest) => organizations().create(input),

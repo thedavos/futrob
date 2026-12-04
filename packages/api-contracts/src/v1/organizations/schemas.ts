@@ -172,6 +172,47 @@ export const createInvitationResponseSchema = z.object({
 
 export type CreateInvitationResponse = z.infer<typeof createInvitationResponseSchema>;
 
+export const organizationInvitationStatusSchema = z.enum([
+  "pending",
+  "accepted",
+  "expired",
+  "revoked",
+]);
+export type OrganizationInvitationStatusDto = z.infer<typeof organizationInvitationStatusSchema>;
+
+/** An issued organization invitation; never carries its token or token hash. */
+export const organizationInvitationSchema = z.object({
+  id: z.string().min(1),
+  role: organizationInviteRoleSchema,
+  email: z.string().nullable(),
+  /** Status at read time: a fully used `multi` link is `accepted`, a lapsed one `expired`. */
+  status: organizationInvitationStatusSchema,
+  redeemPolicy: redeemPolicySchema,
+  maxRedemptions: z.number().int().positive().nullable(),
+  redeemedCount: z.number().int().nonnegative(),
+  createdAt: z.string().datetime(),
+  expiresAt: z.string().datetime(),
+});
+export type OrganizationInvitationDto = z.infer<typeof organizationInvitationSchema>;
+
+export const listOrganizationInvitationsQuerySchema = z.object({
+  status: organizationInvitationStatusSchema,
+  /** Opaque `nextCursor` from the previous page of the same status. */
+  cursor: z.string().min(1).max(2048).optional(),
+});
+export type ListOrganizationInvitationsQuery = z.infer<
+  typeof listOrganizationInvitationsQuerySchema
+>;
+
+export const listOrganizationInvitationsResponseSchema = z.object({
+  invitations: z.array(organizationInvitationSchema),
+  /** Pass as `cursor` to read the next page; `null` on the last page. */
+  nextCursor: z.string().nullable(),
+});
+export type ListOrganizationInvitationsResponse = z.infer<
+  typeof listOrganizationInvitationsResponseSchema
+>;
+
 export const acceptInvitationRequestSchema = z.object({
   token: z.string().min(1),
 });

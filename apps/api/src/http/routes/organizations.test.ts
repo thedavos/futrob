@@ -1,6 +1,7 @@
 import {
   createInvitationResponseSchema,
   createOrganizationResponseSchema,
+  listOrganizationInvitationsResponseSchema,
 } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
@@ -129,6 +130,164 @@ describe("apps/api http organizations", () => {
     const firstAgain = await acceptAs("actor-multi-staff-1");
     expect(firstAgain.status).toBe(200);
     expect(await firstAgain.json()).toMatchObject({ organizationId, role: "staff" });
+  });
+
+  it("organization invitations: organizers list them by status and revoke pending ones", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-invites-organizer";
+    const member = "actor-invites-member";
+    const createOrg = async (actorId: string, name: string) => {
+      const res = await app.request("/api/v1/organizations", {
+        method: "POST",
+        headers: serviceHeaders(actorId),
+        body: JSON.stringify({ name, timeZone: "UTC" }),
+      });
+      expect(res.status).toBe(201);
+      return (await parseResponse(createOrganizationResponseSchema, res)).organizationId;
+    };
+    const invite = async (actorId: string, orgId: string, body: object) => {
+      const res = await app.request(`/api/v1/organizations/${orgId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(actorId),
+        body: JSON.stringify({ role: "member", ...body }),
+      });
+      expect(res.status).toBe(201);
+      return parseResponse(createInvitationResponseSchema, res);
+    };
+    const accept = (actorId: string, token: string) =>
+      app.request("/api/v1/organizations/invitations/accept", {
+        method: "POST",
+        headers: serviceHeaders(actorId),
+        body: JSON.stringify({ token }),
+      });
+    const list = (actorId: string, orgId: string, status: string) =>
+      app.request(`/api/v1/organizations/${orgId}/invitations?status=${status}`, {
+        headers: serviceHeaders(actorId),
+      });
+    const listIds = async (status: string) => {
+      const res = await list(organizer, organizationId, status);
+      expect(res.status).toBe(200);
+      const body = await parseResponse(listOrganizationInvitationsResponseSchema, res);
+      // Same-millisecond `createdAt` leaves newest-first order undefined here.
+      return body.invitations.map((invitation) => invitation.id).sort();
+    };
+    const revoke = (actorId: string, orgId: string, invitationId: string) =>
+      app.request(`/api/v1/organizations/${orgId}/invitations/${invitationId}`, {
+        method: "DELETE",
+        headers: serviceHeaders(actorId),
+      });
+
+    const organizationId = await createOrg(organizer, "Liga Invitaciones");
+    const accepted = await invite(organizer, organizationId, { email: "member@example.test" });
+    const single = await invite(organizer, organizationId, {});
+    const multi = await invite(organizer, organizationId, {
+      redeemPolicy: "multi",
+      maxRedemptions: 2,
+    });
+    expect((await accept(member, accepted.token)).status).toBe(200);
+
+    const pending = await list(organizer, organizationId, "pending");
+    expect(pending.status).toBe(200);
+    const pendingBody = await pending.json();
+    expect(listOrganizationInvitationsResponseSchema.parse(pendingBody).invitations).toHaveLength(
+      2,
+    );
+    expect(pendingBody).toEqual({
+      nextCursor: null,
+      invitations: expect.arrayContaining([
+        expect.objectContaining({
+          id: multi.invitationId,
+          status: "pending",
+          redeemPolicy: "multi",
+          maxRedemptions: 2,
+          redeemedCount: 0,
+        }),
+        expect.objectContaining({ id: single.invitationId, status: "pending" }),
+      ]),
+    });
+    expect(JSON.stringify(pendingBody)).not.toMatch(/token/i);
+    expect(await listIds("accepted")).toEqual([accepted.invitationId]);
+
+    const memberList = await list(member, organizationId, "pending");
+    expect(memberList.status).toBe(403);
+    expect(await memberList.json()).not.toHaveProperty("invitations");
+    expect((await revoke(member, organizationId, single.invitationId)).status).toBe(403);
+    expect(await listIds("pending")).toContain(single.invitationId);
+
+    expect((await revoke(organizer, organizationId, single.invitationId)).status).toBe(204);
+    expect((await revoke(organizer, organizationId, single.invitationId)).status).toBe(204);
+    expect((await revoke(organizer, organizationId, multi.invitationId)).status).toBe(204);
+    expect(await listIds("revoked")).toEqual([multi.invitationId, single.invitationId].sort());
+    expect(await listIds("pending")).toEqual([]);
+    for (const token of [single.token, multi.token]) {
+      const late = await accept("actor-invites-late", token);
+      expect(late.status).toBe(400);
+      expect(await late.json()).toMatchObject({ code: "organizations.invitation_revoked" });
+    }
+
+    const decided = await revoke(organizer, organizationId, accepted.invitationId);
+    expect(decided.status).toBe(409);
+    expect(await decided.json()).toMatchObject({
+      code: "organizations.invitation_already_decided",
+    });
+
+    const otherOrganizationId = await createOrg("actor-invites-other", "Liga Ajena");
+    const foreign = await invite("actor-invites-other", otherOrganizationId, {});
+    for (const invitationId of ["missing-invitation", foreign.invitationId]) {
+      const missing = await revoke(organizer, organizationId, invitationId);
+      expect(missing.status).toBe(404);
+      expect(await missing.json()).toMatchObject({ code: "organizations.invitation_not_found" });
+    }
+    expect((await list(organizer, organizationId, "open")).status).toBe(400);
+  });
+
+  it("organization invitations: a cursor pages past the first 100 and malformed cursors are refused", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-invites-pager";
+    const created = await app.request("/api/v1/organizations", {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({ name: "Liga Paginada", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
+    const issued: string[] = [];
+    for (let index = 0; index < 101; index += 1) {
+      const res = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "member" }),
+      });
+      issued.push((await parseResponse(createInvitationResponseSchema, res)).invitationId);
+    }
+    const list = (query: string) =>
+      app.request(`/api/v1/organizations/${organizationId}/invitations?${query}`, {
+        headers: serviceHeaders(organizer),
+      });
+
+    const firstPage = await parseResponse(
+      listOrganizationInvitationsResponseSchema,
+      await list("status=pending"),
+    );
+    expect(firstPage.invitations).toHaveLength(100);
+    expect(firstPage.nextCursor).toEqual(expect.any(String));
+    const cursor = encodeURIComponent(firstPage.nextCursor ?? "");
+    const secondPage = await parseResponse(
+      listOrganizationInvitationsResponseSchema,
+      await list(`status=pending&cursor=${cursor}`),
+    );
+    expect(secondPage.invitations).toHaveLength(1);
+    expect(secondPage.nextCursor).toBeNull();
+    expect(
+      [...firstPage.invitations, ...secondPage.invitations]
+        .map((invitation) => invitation.id)
+        .sort(),
+    ).toEqual([...issued].sort());
+
+    for (const query of ["status=pending&cursor=not-a-cursor", `status=revoked&cursor=${cursor}`]) {
+      const refused = await list(query);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: "api.validation_error" });
+    }
   });
 
   it("organizations: checks and enforces globally unique normalized names", async () => {

@@ -1,8 +1,5 @@
-import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
-import type {
-  OrganizationMemberChange,
-  OrganizationMemberView,
-} from "./organization-members-model.ts";
+import type { OrganizationInvitationDto } from "@futrob/api-contracts";
+import type { OrganizationMemberView } from "./organization-members-model.ts";
 
 export const MEMBERS_FIXTURE: readonly OrganizationMemberView[] = [
   {
@@ -62,34 +59,27 @@ export const MEMBERS_ACCESS_FIXTURE: readonly OrganizationMemberView[] = MEMBERS
       : member,
 );
 
-export function memberChangesFixture(locale: Locale): readonly OrganizationMemberChange[] {
-  return [
-    {
-      id: "change-1",
-      description:
-        locale === "es"
-          ? "Lucía Pérez recibió acceso a Liga Apertura."
-          : "Lucía Pérez was granted access to Liga Apertura.",
-      performedBy: "Ana Torres",
-      occurredAt: "2026-10-15T18:40:00.000Z",
-    },
-    {
-      id: "change-2",
-      description:
-        locale === "es"
-          ? "Marcos Díaz cambió de miembro a staff."
-          : "Marcos Díaz changed from member to staff.",
-      performedBy: "Ana Torres",
-      occurredAt: "2026-10-15T17:25:00.000Z",
-    },
-    {
-      id: "change-3",
-      description:
-        locale === "es"
-          ? "Diego Rojas se incorporó a la organización."
-          : "Diego Rojas joined the organization.",
-      performedBy: "Diego Rojas",
-      occurredAt: "2026-10-14T20:15:00.000Z",
-    },
-  ];
-}
+export const INVITATIONS_FIXTURE: readonly OrganizationInvitationDto[] = [
+  {
+    id: "invitation-staff",
+    role: "staff",
+    email: "sofia@example.com",
+    status: "pending",
+    redeemPolicy: "single",
+    maxRedemptions: 1,
+    redeemedCount: 0,
+    createdAt: "2026-10-10T12:00:00.000Z",
+    expiresAt: "2026-10-24T12:00:00.000Z",
+  },
+  {
+    id: "invitation-link",
+    role: "member",
+    email: null,
+    status: "pending",
+    redeemPolicy: "multi",
+    maxRedemptions: 20,
+    redeemedCount: 3,
+    createdAt: "2026-10-12T12:00:00.000Z",
+    expiresAt: "2026-11-12T12:00:00.000Z",
+  },
+];
