@@ -9,7 +9,12 @@ import {
   type FixtureEncounter,
   type FixturePlan,
 } from "@futrob/scheduling";
-import { asOfficialMatchSlotId, asTeamId, type EncounterId } from "@futrob/shared-kernel";
+import {
+  asOfficialMatchSlotId,
+  asTeamId,
+  type ClockPort,
+  type EncounterId,
+} from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
@@ -22,6 +27,7 @@ import {
 } from "@/testing/isolated-schema.ts";
 import {
   AWAY,
+  AWAY_CAPTAIN,
   COMPETITION,
   ENCOUNTER,
   HOME,
@@ -33,7 +39,10 @@ import {
   seedComposition,
 } from "./official-selection.composition.fixture.ts";
 
-/** Issue #360: candidates follow every OfficialMatch slot and every direct fixture edit. */
+/**
+ * Issue #360: candidates follow every OfficialMatch slot and every direct fixture edit.
+ * Issue #378: an applied negotiated reschedule withdraws them as the fixture edit does.
+ */
 
 const NEWCOMER = asTeamId("team-newcomer");
 const STAGE = asFixtureStageId("league:stage:1");
@@ -123,9 +132,9 @@ function leaguePlan(): FixturePlan {
   };
 }
 
-async function seedLeague(backend: Backend, matches: readonly ProviderMatch[]) {
+async function seedLeague(backend: Backend, matches: readonly ProviderMatch[], clock?: ClockPort) {
   await backend.matches.upsertMany(matches);
-  const { modules } = await seedComposition(backend);
+  const { modules } = await seedComposition({ ...backend, clock });
   const draft = await modules.competitions.repository.findById(ORG, COMPETITION);
   if (!draft) throw new Error("competition draft missing");
   await modules.competitions.repository.saveDraft({
@@ -209,8 +218,39 @@ async function seedLeague(backend: Backend, matches: readonly ProviderMatch[]) {
       expectedVersion: 0,
       commandKey,
     });
-  return { modules, eligibility, edit, propose };
+  /** The home captain asks to play on 2026-09-15 at 18:00 Lima (23:00Z); returns the accept. */
+  const requestReschedule = async () => {
+    const created = await modules.scheduling.createScheduleChangeRequest.execute({
+      actorId: HOME_CAPTAIN,
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      encounterId: ENCOUNTER,
+      requestingTeamId: HOME,
+      scope: { type: "entire_encounter" },
+      timeZone: "America/Lima",
+      proposedWallTime: { year: 2026, month: 9, day: 15, hour: 18, minute: 0, second: 0 },
+      reason: "Travel conflict",
+      idempotencyKey: "reschedule-378",
+    });
+    if (created.isErr()) throw created.error;
+    return () =>
+      modules.scheduling.acceptScheduleChangeProposal.execute({
+        actorId: AWAY_CAPTAIN,
+        organizationId: ORG,
+        competitionId: COMPETITION,
+        encounterId: ENCOUNTER,
+        requestId: created.value.id,
+        proposalId: created.value.proposals[0]?.id ?? "missing",
+        expectedVersion: created.value.version,
+        commandKey: "accept-378",
+        responder: { authority: "rival_team", teamId: AWAY },
+      });
+  };
+  return { modules, eligibility, edit, propose, requestReschedule };
 }
+
+/** Before the kickoff, so the negotiated start is still in the future. */
+const BEFORE_KICKOFF: ClockPort = { now: () => new Date("2026-09-10T12:00:00.000Z") };
 
 function runningJob(): RunningProviderSyncJob {
   return {
@@ -364,6 +404,80 @@ function suite(backend: () => Promise<Backend>) {
     ).toBe(true);
     const again = await modules.recalculateRescheduledCandidates.execute();
     expect(again.isOk() && again.value).toEqual({ recalculated: 0 });
+  });
+
+  it("withdraws the previous start's candidates in the accepted reschedule, before the consumer runs", async () => {
+    const { modules, eligibility, propose, requestReschedule } = await seedLeague(
+      await backend(),
+      [playedAt("next-day-23-15", "2026-09-15T23:15:00.000Z")],
+      BEFORE_KICKOFF,
+    );
+    expect(await eligibility()).toEqual([
+      ["m-1", true],
+      ["m-2", true],
+    ]);
+
+    const accept = await requestReschedule();
+    const accepted = await accept();
+
+    expect(accepted.isOk() && accepted.value.request.status).toBe("accepted");
+    expect(await eligibility()).toEqual([
+      ["m-1", false],
+      ["m-2", false],
+    ]);
+    const stale = await propose(["m-1"], "propose-before-recalculation");
+    expect(stale.isErr() && stale.error.code).toBe("results.candidate_not_associated");
+
+    const recalculate = vi
+      .spyOn(modules.results.recalculateEncounterCandidates, "execute")
+      .mockRejectedValueOnce(new Error("simulated crash during recalculation"));
+    await expect(modules.recalculateRescheduledCandidates.execute()).rejects.toThrow(
+      "simulated crash during recalculation",
+    );
+    recalculate.mockRestore();
+    const retried = await modules.recalculateRescheduledCandidates.execute();
+
+    expect(retried.isOk() && retried.value).toEqual({ recalculated: 1 });
+    expect(await eligibility()).toEqual([
+      ["m-1", false],
+      ["m-2", false],
+      ["next-day-23-15", true],
+    ]);
+    const current = await propose(["next-day-23-15"], "propose-after-recalculation");
+    expect(current.isOk()).toBe(true);
+  });
+
+  it("never confirms a previous-start proposal against the new start", async () => {
+    const { modules, eligibility, propose, requestReschedule } = await seedLeague(
+      await backend(),
+      [],
+      BEFORE_KICKOFF,
+    );
+    const accept = await requestReschedule();
+    const pending = await propose(["m-1"], "propose-previous-start");
+    if (pending.isErr()) throw pending.error;
+
+    // A pending selection blocks the reschedule, so the proposal is confirmed against the start
+    // it was made for or not at all; the accept takes the same Encounter lock as the confirm.
+    const blocked = await accept();
+
+    expect(blocked.isErr() && blocked.error.code).toBe(
+      "scheduling.encounter_not_editable_for_schedule_change",
+    );
+    expect(await eligibility()).toEqual([
+      ["m-1", true],
+      ["m-2", true],
+    ]);
+    const confirmed = await modules.officialSelection.confirm.execute({
+      actorId: AWAY_CAPTAIN,
+      organizationId: ORG,
+      encounterId: ENCOUNTER,
+      actingTeamId: AWAY,
+      proposalId: pending.value.proposal?.id ?? "missing",
+      expectedVersion: 1,
+      commandKey: "confirm-previous-start",
+    });
+    expect(confirmed.isOk() && confirmed.value.selection.status).toBe("approved");
   });
 
   it("acknowledges a change whose Encounter was removed after it was listed", async () => {

@@ -46,6 +46,11 @@ const OPERATOR = asActorId("actor-reschedule-operator");
 const HOME_CAPTAIN = asActorId("actor-reschedule-home-captain");
 const AWAY_CAPTAIN = asActorId("actor-reschedule-away-captain");
 
+interface ProposalTarget {
+  readonly requestId: string;
+  readonly proposalId: string;
+}
+
 suite("candidate recalculation after an applied reschedule on Postgres", () => {
   let isolated: IsolatedSchema;
   const pools: Pool[] = [];
@@ -82,10 +87,14 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
     expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
     const untouchedBefore = await untouchedState();
 
-    await reschedule(modules, { type: "entire_encounter" }, { day: 21, hour: 15 });
+    const rescheduled = await reschedule(
+      modules,
+      { type: "entire_encounter" },
+      { day: 21, hour: 15 },
+    );
     expect(await encounterStart()).toBe(T_PLUS_24H);
-    // Applying the schedule alone leaves candidates for the consumer.
-    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+    // The accept withdraws the previous start's candidates; the consumer associates the new one.
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", false]]);
 
     vi.spyOn(modules.results.recalculateEncounterCandidates, "execute").mockRejectedValueOnce(
       new Error("simulated crash during recalculation"),
@@ -94,7 +103,7 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
       "simulated crash during recalculation",
     );
     expect(await acknowledgements()).toEqual([]);
-    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", false]]);
 
     const restarted = restartedModules();
     const app = createApp({
@@ -141,6 +150,42 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
     ).toEqual(converged.map(({ last_evaluated_at: _, ...row }) => row));
 
     expect(await untouchedState()).toEqual(untouchedBefore);
+
+    // Replaying the accept by its command key withdraws nothing and queues nothing.
+    const replayed = await accept(modules, rescheduled, `accept-${ENCOUNTER}`);
+    expect(replayed.isOk() && replayed.value.replayed).toBe(true);
+    expect(await candidateTable(ORG, ENCOUNTER)).toEqual(converged);
+    const afterReplay = await restarted.recalculateRescheduledCandidates.execute();
+    expect(afterReplay.isOk() && afterReplay.value).toEqual({ recalculated: 0 });
+  });
+
+  it("rolls the accept back when Results cannot withdraw the candidates", async () => {
+    const modules = await seed(isolated.pool, {
+      officialMatchCount: 1,
+      matches: [match("m-1", "2026-10-20T20:10:00.000Z"), match("m-3", "2026-10-21T20:10:00.000Z")],
+    });
+    const created = await request(modules, { type: "entire_encounter" }, { day: 21, hour: 15 });
+    const before = await negotiationRows();
+    const slotsBefore = await slotStarts();
+    vi.spyOn(modules.results.invalidateEncounterCandidates, "execute").mockRejectedValueOnce(
+      new Error("candidate store unavailable"),
+    );
+
+    await expect(accept(modules, created, "accept-during-outage")).rejects.toThrow(
+      "candidate store unavailable",
+    );
+
+    expect(await encounterStart()).toBe(T);
+    expect(await slotStarts()).toEqual(slotsBefore);
+    expect(await negotiationRows()).toEqual(before);
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", true]]);
+    const nothingPending = await modules.recalculateRescheduledCandidates.execute();
+    expect(nothingPending.isOk() && nothingPending.value).toEqual({ recalculated: 0 });
+
+    const retried = await accept(modules, created, "accept-during-outage");
+    expect(retried.isOk() && retried.value.request.status).toBe("accepted");
+    expect(await encounterStart()).toBe(T_PLUS_24H);
+    expect(await eligibility(ORG, ENCOUNTER)).toEqual([["m-1", false]]);
   });
 
   it("recalculates an application that commits an hour after a later one was consumed", async () => {
@@ -216,6 +261,8 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
     const untouchedBefore = await untouchedState();
 
     await reschedule(modules, { type: "official_match", officialSlot: 2 }, { day: 21, hour: 16 });
+    // Moving slot 2 alone keeps the Encounter start, yet slot 2's old candidates must not be used.
+    const withdrawnBeforeConsumer = await eligibility(ORG, ENCOUNTER);
     const recalculated = await modules.recalculateRescheduledCandidates.execute();
 
     expect(recalculated.isOk() && recalculated.value).toEqual({ recalculated: 1 });
@@ -224,6 +271,10 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
       { slot: 2, at: "2026-10-21T21:00:00.000Z" },
     ]);
     expect(await encounterStart()).toBe(T);
+    expect(withdrawnBeforeConsumer).toEqual([
+      ["slot-1-played", false],
+      ["slot-2-old", false],
+    ]);
     expect(await eligibility(ORG, ENCOUNTER)).toEqual([
       ["slot-1-played", true],
       ["slot-2-new", true],
@@ -247,7 +298,20 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
     scope: RescheduleScope,
     wall: { readonly day: number; readonly hour: number },
     encounterId: EncounterId = ENCOUNTER,
-  ): Promise<void> {
+  ): Promise<ProposalTarget> {
+    const target = await request(modules, scope, wall, encounterId);
+    const accepted = await accept(modules, target, `accept-${encounterId}`, encounterId);
+    if (accepted.isErr()) throw accepted.error;
+    expect(accepted.value.request.status).toBe("accepted");
+    return target;
+  }
+
+  async function request(
+    modules: AppModules,
+    scope: RescheduleScope,
+    wall: { readonly day: number; readonly hour: number },
+    encounterId: EncounterId = ENCOUNTER,
+  ): Promise<ProposalTarget> {
     const created = await modules.scheduling.createScheduleChangeRequest.execute({
       actorId: HOME_CAPTAIN,
       organizationId: ORG,
@@ -268,19 +332,38 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
       idempotencyKey: `reschedule-${encounterId}`,
     });
     if (created.isErr()) throw created.error;
-    const accepted = await modules.scheduling.acceptScheduleChangeProposal.execute({
+    return { requestId: created.value.id, proposalId: created.value.proposals[0].id };
+  }
+
+  function accept(
+    modules: AppModules,
+    target: ProposalTarget,
+    commandKey: string,
+    encounterId: EncounterId = ENCOUNTER,
+  ) {
+    return modules.scheduling.acceptScheduleChangeProposal.execute({
       actorId: AWAY_CAPTAIN,
       organizationId: ORG,
       competitionId: COMPETITION,
       encounterId,
-      requestId: created.value.id,
-      proposalId: created.value.proposals[0]?.id ?? "missing",
-      expectedVersion: created.value.version,
-      commandKey: `accept-${encounterId}`,
+      ...target,
+      expectedVersion: 1,
+      commandKey,
       responder: { authority: "rival_team", teamId: AWAY },
     });
-    if (accepted.isErr()) throw accepted.error;
-    expect(accepted.value.request.status).toBe("accepted");
+  }
+
+  /** Request status and version, receipts, applications and pending handoff rows. */
+  async function negotiationRows() {
+    const result = await isolated.pool.query(
+      `SELECT
+         (SELECT json_agg(json_build_object('status', status, 'version', version))
+            FROM schedule_change_requests) AS requests,
+         (SELECT COUNT(*)::int FROM schedule_change_command_receipts) AS receipts,
+         (SELECT COUNT(*)::int FROM schedule_change_decisions) AS decisions,
+         (SELECT COUNT(*)::int FROM schedule_change_applications) AS applications`,
+    );
+    return result.rows[0];
   }
 
   async function eligibility(organizationId: OrganizationId, encounterId: EncounterId) {
