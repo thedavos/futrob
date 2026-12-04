@@ -346,6 +346,132 @@ suite("PostgresInvitationRepository revocation", () => {
   });
 });
 
+suite("PostgresInvitationRepository expiry and paging", () => {
+  afterEach(async () => {
+    const pool = new Pool({ connectionString: databaseUrl });
+    try {
+      for (const schema of schemas.splice(0)) {
+        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      }
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it("expires a lapsed pending row but never overwrites a revocation", async () => {
+    await withSchema(async (pool) => {
+      await seedOrganization(pool);
+      const now = new Date("2026-06-01T12:00:00.000Z");
+      for (const [id, status] of [
+        ["lapsed-pending", "pending"],
+        ["lapsed-revoked", "revoked"],
+      ] as const) {
+        await pool.query(
+          `INSERT INTO organization_invitations (
+             id, organization_id, role, token_hash, status, invited_by_actor_id,
+             expires_at, created_at, redeem_policy, max_redemptions, redeemed_count
+           ) VALUES ($1, 'org-race', 'member', $2, $3, 'organizer', $4, $5, 'single', NULL, 0)`,
+          [id, `hash:${id}`, status, "2026-06-01T11:00:00.000Z", "2026-05-01T00:00:00.000Z"],
+        );
+      }
+      const invitations = new PostgresInvitationRepository(pool);
+      const organizationId = asOrganizationId("org-race");
+
+      expect(await invitations.expirePending(organizationId, "lapsed-revoked", now)).toBeNull();
+      expect((await invitations.expirePending(organizationId, "lapsed-pending", now))?.status).toBe(
+        "expired",
+      );
+      const stored = await pool.query(
+        `SELECT id, status FROM organization_invitations ORDER BY id`,
+      );
+      expect(stored.rows).toEqual([
+        { id: "lapsed-pending", status: "expired" },
+        { id: "lapsed-revoked", status: "revoked" },
+      ]);
+    });
+  });
+
+  it("pages through invitations created in the same instant without skipping or repeating", async () => {
+    await withSchema(async (pool) => {
+      await seedOrganization(pool);
+      const now = new Date("2026-06-01T12:00:00.000Z");
+      const ids = ["inv-a", "inv-b", "inv-c", "inv-d", "inv-e"];
+      for (const [index, id] of ids.entries()) {
+        await pool.query(
+          `INSERT INTO organization_invitations (
+             id, organization_id, role, token_hash, status, invited_by_actor_id,
+             expires_at, created_at, redeem_policy, max_redemptions, redeemed_count
+           ) VALUES ($1, 'org-race', 'member', $2, 'pending', 'organizer', $3, $4, 'single', NULL, 0)`,
+          [
+            id,
+            `hash:${id}`,
+            "2026-06-08T12:00:00.000Z",
+            // Two older rows, then three sharing one created_at.
+            index < 2 ? `2026-05-0${index + 1}T00:00:00.000Z` : "2026-05-20T00:00:00.000Z",
+          ],
+        );
+      }
+      const invitations = new PostgresInvitationRepository(pool);
+      const seen: string[] = [];
+      let after: { createdAt: Date; id: string } | undefined;
+      for (let page = 0; page < ids.length; page += 1) {
+        const rows = await invitations.listByOrganization({
+          organizationId: asOrganizationId("org-race"),
+          status: "pending",
+          now,
+          limit: 2,
+          ...(after ? { after } : {}),
+        });
+        if (rows.length === 0) break;
+        seen.push(...rows.map((row) => row.id));
+        const last = rows.at(-1)!;
+        after = { createdAt: last.createdAt, id: last.id };
+      }
+
+      expect(seen).toEqual(["inv-e", "inv-d", "inv-c", "inv-b", "inv-a"]);
+    });
+  });
+
+  it("pages through rows a cursor cannot tell apart below the millisecond", async () => {
+    await withSchema(async (pool) => {
+      await seedOrganization(pool);
+      const createdAt = {
+        "inv-late": "2026-05-25T00:00:00.123456Z",
+        "inv-early": "2026-05-25T00:00:00.123100Z",
+        "inv-older": "2026-05-24T00:00:00.000000Z",
+      };
+      for (const [id, created] of Object.entries(createdAt)) {
+        await pool.query(
+          `INSERT INTO organization_invitations (
+             id, organization_id, role, token_hash, status, invited_by_actor_id,
+             expires_at, created_at, redeem_policy, max_redemptions, redeemed_count
+           ) VALUES ($1, 'org-race', 'member', $2, 'pending', 'organizer',
+                     '2026-06-08T12:00:00Z', $3, 'single', NULL, 0)`,
+          [id, `hash:${id}`, created],
+        );
+      }
+      const invitations = new PostgresInvitationRepository(pool);
+      const seen: string[] = [];
+      let after: { createdAt: Date; id: string } | undefined;
+      for (let page = 0; page < 5; page += 1) {
+        const rows = await invitations.listByOrganization({
+          organizationId: asOrganizationId("org-race"),
+          status: "pending",
+          now: new Date("2026-06-01T12:00:00.000Z"),
+          limit: 1,
+          ...(after ? { after } : {}),
+        });
+        if (rows.length === 0) break;
+        seen.push(...rows.map((row) => row.id));
+        const last = rows.at(-1)!;
+        after = { createdAt: last.createdAt, id: last.id };
+      }
+
+      expect(seen).toEqual(["inv-late", "inv-early", "inv-older"]);
+    });
+  });
+});
+
 async function withSchema(
   run: (pool: Pool, applicationName: string) => Promise<void>,
 ): Promise<void> {

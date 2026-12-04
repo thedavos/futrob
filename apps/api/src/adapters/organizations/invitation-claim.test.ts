@@ -142,3 +142,45 @@ describe("InMemoryInvitationRepository.claimRedemption", () => {
     expect(claimed).toBeNull();
   });
 });
+
+describe("InMemoryInvitationRepository.revokePending racing a claim", () => {
+  const now = new Date("2026-06-01T00:00:00.000Z");
+
+  it("lets exactly one of a revoke and a single-use claim win", async () => {
+    const repo = new InMemoryInvitationRepository();
+    const invite = pendingInvite();
+    await repo.create(invite);
+
+    const [revoked, claimed] = await Promise.all([
+      repo.revokePending(invite.organizationId, invite.id, now),
+      repo.claimPending(invite.tokenHash, asActorId("claimer"), now),
+    ]);
+
+    expect([revoked, claimed].filter((winner) => winner !== null)).toHaveLength(1);
+    const stored = await repo.findByTokenHash(invite.tokenHash);
+    expect(stored?.status).toBe(revoked ? INVITATION_STATUS.revoked : INVITATION_STATUS.accepted);
+    expect(stored?.acceptedByActorId ?? null).toBe(revoked ? null : asActorId("claimer"));
+  });
+
+  it("lets exactly one of a revoke and the claim of the last multi cupo win", async () => {
+    const repo = new InMemoryInvitationRepository();
+    const invite = pendingInvite({
+      redeemPolicy: REDEEM_POLICY.multi,
+      maxRedemptions: 2,
+      redeemedCount: 0,
+    });
+    await repo.create(invite);
+    await repo.claimRedemption(invite.tokenHash, asActorId("first"), now);
+
+    const [revoked, claimed] = await Promise.all([
+      repo.revokePending(invite.organizationId, invite.id, now),
+      repo.claimRedemption(invite.tokenHash, asActorId("last"), now),
+    ]);
+
+    expect([revoked, claimed].filter((winner) => winner !== null)).toHaveLength(1);
+    const stored = await repo.findByTokenHash(invite.tokenHash);
+    expect(stored?.status).toBe(revoked ? INVITATION_STATUS.revoked : INVITATION_STATUS.pending);
+    expect(stored?.redeemedCount).toBe(revoked ? 1 : 2);
+    expect(await repo.hasRedemption(invite.id, asActorId("last"))).toBe(!revoked);
+  });
+});

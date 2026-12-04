@@ -14,7 +14,7 @@ import {
 import { resolvePostAuthDestination, type OrganizationInvitation } from "@futrob/organizations";
 import { asOrganizationId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
-import { failureToHttp } from "@/http/errors.ts";
+import { failureToHttp, validationErrorResponse } from "@/http/errors.ts";
 import { createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
   acceptOrganizationInvitationRoute,
@@ -32,6 +32,10 @@ import {
   updateOrganizationProfileRoute,
 } from "@/http/openapi/routes/organizations.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
+import {
+  decodeInvitationCursor,
+  encodeInvitationCursor,
+} from "./organization-invitation-cursor.ts";
 import { membershipDto, organizationProfileDto } from "./organization-dto.ts";
 
 export function registerOrganizationRoutes(app: Hono, deps: AppDeps): void {
@@ -202,15 +206,24 @@ export function registerOrganizationRoutes(app: Hono, deps: AppDeps): void {
   });
 
   secured.openapi(listOrganizationInvitationsRoute, async (c) => {
+    const { status, cursor } = c.req.valid("query");
+    const after = cursor === undefined ? undefined : decodeInvitationCursor(cursor, status);
+    if (after === null) {
+      return validationErrorResponse([
+        { code: "custom", path: ["cursor"], message: "cursor is not a cursor for this list" },
+      ]);
+    }
     const result = await organizations.listOrganizationInvitations.execute({
       organizationId: asOrganizationId(c.req.valid("param").organizationId),
       actorId: c.get("actorId"),
-      status: c.req.valid("query").status,
+      status,
+      after,
     });
     if (!result.isOk()) return failureToHttp(result.error);
     return jsonResponse(
       listOrganizationInvitationsResponseSchema.parse({
         invitations: result.value.invitations.map(organizationInvitationDto),
+        nextCursor: result.value.next ? encodeInvitationCursor(result.value.next, status) : null,
       }),
     );
   });

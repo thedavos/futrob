@@ -197,6 +197,8 @@ export type OrganizationInvitationDto = z.infer<typeof organizationInvitationSch
 
 export const listOrganizationInvitationsQuerySchema = z.object({
   status: organizationInvitationStatusSchema,
+  /** Opaque `nextCursor` from the previous page of the same status. */
+  cursor: z.string().min(1).max(2048).optional(),
 });
 export type ListOrganizationInvitationsQuery = z.infer<
   typeof listOrganizationInvitationsQuerySchema
@@ -204,6 +206,8 @@ export type ListOrganizationInvitationsQuery = z.infer<
 
 export const listOrganizationInvitationsResponseSchema = z.object({
   invitations: z.array(organizationInvitationSchema),
+  /** Pass as `cursor` to read the next page; `null` on the last page. */
+  nextCursor: z.string().nullable(),
 });
 export type ListOrganizationInvitationsResponse = z.infer<
   typeof listOrganizationInvitationsResponseSchema

@@ -272,6 +272,8 @@ export class PostgresInvitationRepository implements InvitationRepository {
     query: OrganizationInvitationListQuery,
   ): Promise<readonly OrganizationInvitation[]> {
     // `clock` references `$3` even for statuses whose predicate ignores the time.
+    // Cursors carry milliseconds, so order and compare at that precision or a row stored
+    // with microseconds just after the cursor's row would be skipped.
     const result = await getPgExecutor(this.pool).query(
       `SELECT ${INVITATION_COLUMNS}
        FROM organization_invitations
@@ -279,9 +281,17 @@ export class PostgresInvitationRepository implements InvitationRepository {
        WHERE organization_id = $1
          AND competition_id IS NULL
          AND ${statusAtSql(query.status, "clock.now")}
-       ORDER BY created_at DESC, id DESC
+         AND ($4::timestamptz IS NULL
+           OR (date_trunc('milliseconds', created_at), id) < ($4::timestamptz, $5::text))
+       ORDER BY date_trunc('milliseconds', created_at) DESC, id DESC
        LIMIT $2`,
-      [query.organizationId, query.limit, query.now.toISOString()],
+      [
+        query.organizationId,
+        query.limit,
+        query.now.toISOString(),
+        query.after?.createdAt.toISOString() ?? null,
+        query.after?.id ?? null,
+      ],
     );
     return result.rows.map((row) => rehydrateInvitation(invitationRowSchema.parse(row)));
   }
@@ -313,20 +323,20 @@ export class PostgresInvitationRepository implements InvitationRepository {
     return result.rowCount === 1;
   }
 
-  async update(invitation: OrganizationInvitation): Promise<void> {
-    await getPgExecutor(this.pool).query(
+  async expirePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null> {
+    const result = await getPgExecutor(this.pool).query(
       `UPDATE organization_invitations
-       SET status = $2,
-           accepted_by_actor_id = $3,
-           email = $4
-       WHERE id = $1`,
-      [
-        invitation.id,
-        invitation.status,
-        invitation.acceptedByActorId ?? null,
-        invitation.email ?? null,
-      ],
+       SET status = 'expired'
+       WHERE organization_id = $1 AND id = $2 AND status = 'pending' AND expires_at <= $3
+       RETURNING ${INVITATION_COLUMNS}`,
+      [organizationId, id, now.toISOString()],
     );
+    const row = result.rows[0];
+    return row ? rehydrateInvitation(invitationRowSchema.parse(row)) : null;
   }
 
   async claimPending(

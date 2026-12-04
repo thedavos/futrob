@@ -17,6 +17,7 @@ import {
   redeemPolicySchema,
 } from "@futrob/api-contracts";
 import {
+  compareInvitationListOrder,
   DEFAULT_ORGANIZATION_LOGO,
   INVITATION_STATUS,
   invitationStatusAt,
@@ -29,10 +30,8 @@ import {
   asActorId,
   asCompetitionId,
   asOrganizationId,
-  compareByTime,
   compareTime,
   Panic,
-  TIME_SORT_DIRECTION,
 } from "@futrob/shared-kernel";
 import { z } from "zod";
 import { pgTextSchema, pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
@@ -224,6 +223,10 @@ export class InMemoryInvitationRepository implements InvitationRepository {
     organizationId: OrganizationId,
     id: string,
   ): Promise<OrganizationInvitation | null> {
+    return this.rowById(organizationId, id);
+  }
+
+  private rowById(organizationId: OrganizationId, id: string): OrganizationInvitation | null {
     return (
       [...this.byHash.values()].find(
         (row) => row.id === id && row.organizationId === organizationId,
@@ -239,9 +242,10 @@ export class InMemoryInvitationRepository implements InvitationRepository {
         (row) =>
           row.organizationId === query.organizationId &&
           !row.competitionId &&
-          invitationStatusAt(row, query.now) === query.status,
+          invitationStatusAt(row, query.now) === query.status &&
+          (!query.after || compareInvitationListOrder(row, query.after) > 0),
       )
-      .sort(compareByTime((row) => row.createdAt, TIME_SORT_DIRECTION.desc))
+      .sort(compareInvitationListOrder)
       .slice(0, query.limit);
   }
 
@@ -250,7 +254,8 @@ export class InMemoryInvitationRepository implements InvitationRepository {
     id: string,
     now: Date,
   ): Promise<OrganizationInvitation | null> {
-    const current = await this.findById(organizationId, id);
+    // No await between read and write: a concurrent claim cannot interleave.
+    const current = this.rowById(organizationId, id);
     if (!current || invitationStatusAt(current, now) !== INVITATION_STATUS.pending) return null;
     const revoked: OrganizationInvitation = { ...current, status: INVITATION_STATUS.revoked };
     this.byHash.set(revoked.tokenHash, revoked);
@@ -261,8 +266,17 @@ export class InMemoryInvitationRepository implements InvitationRepository {
     return this.redemptionsByInvitationId.get(invitationId)?.has(actorId) ?? false;
   }
 
-  async update(invitation: OrganizationInvitation): Promise<void> {
-    this.byHash.set(invitation.tokenHash, invitation);
+  async expirePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null> {
+    const current = this.rowById(organizationId, id);
+    const lapsed = current?.status === INVITATION_STATUS.pending && current.expiresAt <= now;
+    if (!current || !lapsed) return null;
+    const expired: OrganizationInvitation = { ...current, status: INVITATION_STATUS.expired };
+    this.byHash.set(expired.tokenHash, expired);
+    return expired;
   }
 
   async claimPending(

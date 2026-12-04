@@ -6761,6 +6761,13 @@ paths:
           required: true
           name: status
           in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+          required: false
+          name: cursor
+          in: query
       responses:
         "200":
           description: Invitations in the requested status
@@ -6781,10 +6788,13 @@ paths:
         - organizations
       summary: List organization invitations by status (requires
         organizations.invitations.manage)
-      description: "Returns the newest 100 organization-scope invitations in the
-        requested status, newest first. Status is evaluated at read time: a
-        lapsed invitation is `expired` and a fully redeemed multi-use link is
-        `accepted`. Tokens are never returned."
+      description: "Returns organization-scope invitations in the requested status,
+        newest first, 100 per page. Pass the response `nextCursor` as `cursor`
+        to read the next page of the same status; it is `null` on the last page,
+        and a malformed cursor or one from another status is a 400 validation
+        error. Status is evaluated at read time: a lapsed invitation is
+        `expired` and a fully redeemed multi-use link is `accepted`. Tokens are
+        never returned."
   /organizations/{organizationId}/invitations/{invitationId}:
     delete:
       parameters:
@@ -21236,8 +21246,13 @@ components:
               - redeemedCount
               - createdAt
               - expiresAt
+        nextCursor:
+          type:
+            - string
+            - "null"
       required:
         - invitations
+        - nextCursor
     ListPlanRequestsResponse:
       type: object
       properties:

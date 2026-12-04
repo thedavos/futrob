@@ -1,4 +1,9 @@
-import type { ActorId, CompetitionId, OrganizationId } from "@futrob/shared-kernel";
+import {
+  compareTime,
+  type ActorId,
+  type CompetitionId,
+  type OrganizationId,
+} from "@futrob/shared-kernel";
 import type { InviteRole } from "../value-objects/organization-membership-role.ts";
 
 export const INVITATION_STATUS = {
@@ -67,4 +72,24 @@ export function invitationStatusAt(
     return INVITATION_STATUS.expired;
   }
   return INVITATION_STATUS.pending;
+}
+
+/** Where an organizer stands in an invitation list: the last invitation they saw. */
+export interface InvitationListPosition {
+  readonly createdAt: Date;
+  readonly id: string;
+}
+
+/**
+ * Invitation list order: newest first, ties broken by id descending, so a page boundary
+ * between invitations created in the same instant is still exact.
+ */
+export function compareInvitationListOrder(
+  left: InvitationListPosition,
+  right: InvitationListPosition,
+): number {
+  const byTime = compareTime(right.createdAt, left.createdAt);
+  if (byTime !== 0) return byTime;
+  if (left.id === right.id) return 0;
+  return left.id > right.id ? -1 : 1;
 }

@@ -152,7 +152,10 @@ describe("organizations SDK issued invitations", () => {
   };
 
   it("lists one status through the encoded organization path", async () => {
-    const { client, requests } = recordingClient({ invitations: [invitation] });
+    const { client, requests } = recordingClient({
+      invitations: [invitation],
+      nextCursor: "next+page/=",
+    });
 
     const result = await client.organizations.listInvitations("org 1/x", { status: "pending" });
 
@@ -163,11 +166,24 @@ describe("organizations SDK issued invitations", () => {
         body: null,
       },
     ]);
-    expect(result).toEqual({ invitations: [invitation] });
+    expect(result).toEqual({ invitations: [invitation], nextCursor: "next+page/=" });
+  });
+
+  it("sends the cursor of the previous page encoded in the query string", async () => {
+    const { client, requests } = recordingClient({ invitations: [], nextCursor: null });
+
+    await client.organizations.listInvitations("org-1", {
+      status: "revoked",
+      cursor: "next+page/=",
+    });
+
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://app.example.com/api/v1/organizations/org-1/invitations?status=revoked&cursor=next%2Bpage%2F%3D",
+    ]);
   });
 
   it("refuses an unknown status before sending anything", async () => {
-    const { client, requests } = recordingClient({ invitations: [] });
+    const { client, requests } = recordingClient({ invitations: [], nextCursor: null });
 
     await expect(
       // @ts-expect-error -- the wire only accepts the four invitation statuses

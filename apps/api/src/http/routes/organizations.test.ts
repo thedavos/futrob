@@ -193,6 +193,7 @@ describe("apps/api http organizations", () => {
       2,
     );
     expect(pendingBody).toEqual({
+      nextCursor: null,
       invitations: expect.arrayContaining([
         expect.objectContaining({
           id: multi.invitationId,
@@ -238,6 +239,55 @@ describe("apps/api http organizations", () => {
       expect(await missing.json()).toMatchObject({ code: "organizations.invitation_not_found" });
     }
     expect((await list(organizer, organizationId, "open")).status).toBe(400);
+  });
+
+  it("organization invitations: a cursor pages past the first 100 and malformed cursors are refused", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-invites-pager";
+    const created = await app.request("/api/v1/organizations", {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({ name: "Liga Paginada", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
+    const issued: string[] = [];
+    for (let index = 0; index < 101; index += 1) {
+      const res = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "member" }),
+      });
+      issued.push((await parseResponse(createInvitationResponseSchema, res)).invitationId);
+    }
+    const list = (query: string) =>
+      app.request(`/api/v1/organizations/${organizationId}/invitations?${query}`, {
+        headers: serviceHeaders(organizer),
+      });
+
+    const firstPage = await parseResponse(
+      listOrganizationInvitationsResponseSchema,
+      await list("status=pending"),
+    );
+    expect(firstPage.invitations).toHaveLength(100);
+    expect(firstPage.nextCursor).toEqual(expect.any(String));
+    const cursor = encodeURIComponent(firstPage.nextCursor ?? "");
+    const secondPage = await parseResponse(
+      listOrganizationInvitationsResponseSchema,
+      await list(`status=pending&cursor=${cursor}`),
+    );
+    expect(secondPage.invitations).toHaveLength(1);
+    expect(secondPage.nextCursor).toBeNull();
+    expect(
+      [...firstPage.invitations, ...secondPage.invitations]
+        .map((invitation) => invitation.id)
+        .sort(),
+    ).toEqual([...issued].sort());
+
+    for (const query of ["status=pending&cursor=not-a-cursor", `status=revoked&cursor=${cursor}`]) {
+      const refused = await list(query);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: "api.validation_error" });
+    }
   });
 
   it("organizations: checks and enforces globally unique normalized names", async () => {

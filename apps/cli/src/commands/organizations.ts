@@ -17,7 +17,7 @@ const ORG_USAGE = `Uso:
   npm run cli -- org-profile <organizationId>
   npm run cli -- org-mine
   npm run cli -- org-invite <organizationId> <email> [--role organizer|staff]
-  npm run cli -- org-invitations <organizationId> [--status pending|accepted|expired|revoked]
+  npm run cli -- org-invitations <organizationId> [--status pending|accepted|expired|revoked] [--cursor <nextCursor>]
   npm run cli -- org-invitation-revoke <organizationId> <invitationId>`;
 
 function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
@@ -142,7 +142,10 @@ export function orgInvitations(raw: string[]): Effect.Effect<number, CliError> {
       });
     }
     const result = yield* apiCall(configOf(common), (client) =>
-      client.organizations.listInvitations(organizationId, { status: status.data }),
+      client.organizations.listInvitations(organizationId, {
+        status: status.data,
+        cursor: flagString(common.flags, "cursor"),
+      }),
     );
     if (common.json) {
       printJson(result);
@@ -158,6 +161,7 @@ export function orgInvitations(raw: string[]): Effect.Effect<number, CliError> {
         `${invitation.id}\t${invitation.role}\t${invitation.email ?? "sin email"}\t${invitation.status}\t${uses}\tvence=${invitation.expiresAt}`,
       );
     }
+    if (result.nextCursor) print(`Más invitaciones: --cursor ${result.nextCursor}`);
     return 0;
   });
 }

@@ -195,7 +195,7 @@ export const listOrganizationInvitationsRoute = defineRoute({
   tags: ["organizations"],
   summary: "List organization invitations by status (requires organizations.invitations.manage)",
   description:
-    "Returns the newest 100 organization-scope invitations in the requested status, newest first. Status is evaluated at read time: a lapsed invitation is `expired` and a fully redeemed multi-use link is `accepted`. Tokens are never returned.",
+    "Returns organization-scope invitations in the requested status, newest first, 100 per page. Pass the response `nextCursor` as `cursor` to read the next page of the same status; it is `null` on the last page, and a malformed cursor or one from another status is a 400 validation error. Status is evaluated at read time: a lapsed invitation is `expired` and a fully redeemed multi-use link is `accepted`. Tokens are never returned.",
   params: pathParams(["organizationId"]),
   query: listOrganizationInvitationsQuerySchema,
   success: {

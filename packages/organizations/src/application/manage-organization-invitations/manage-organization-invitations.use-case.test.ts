@@ -159,6 +159,35 @@ describe("ListOrganizationInvitationsUseCase", () => {
     expect(everyId).not.toContain(foreign.invitationId);
   });
 
+  it("pages past the newest 100 so the oldest pending invitation can still be found and revoked", async () => {
+    const world = await setup();
+    const oldest = await world.invite();
+    const newer = [];
+    for (let index = 0; index < 100; index += 1) {
+      world.harness.clock.advanceMs(1);
+      newer.push(await world.invite());
+    }
+    const listPending = (after?: { createdAt: Date; id: string }) =>
+      world.list.execute({
+        actorId: world.organizer,
+        organizationId: world.organizationId,
+        status: "pending",
+        ...(after ? { after } : {}),
+      });
+
+    const first = unwrapOk(await listPending());
+    expect(first.invitations.map((invitation) => invitation.id)).toEqual(
+      newer.map((invitation) => invitation.invitationId).reverse(),
+    );
+    expect(first.next).not.toBeNull();
+    const second = unwrapOk(await listPending(first.next ?? undefined));
+    expect(second.invitations.map((invitation) => invitation.id)).toEqual([oldest.invitationId]);
+    expect(second.next).toBeNull();
+
+    unwrapOk(await world.revokeAs(oldest.invitationId));
+    expect(await world.idsWith("revoked")).toEqual([oldest.invitationId]);
+  });
+
   it("refuses a member without organizations.invitations.manage and returns no invitations", async () => {
     const world = await setup();
     await world.invite();
@@ -259,6 +288,25 @@ describe("RevokeOrganizationInvitationUseCase", () => {
       status: "accepted",
     });
     expect(await world.idsWith("accepted")).toEqual([invite.invitationId]);
+  });
+
+  it("keeps a revocation that commits while a late acceptance judges the invitation expired", async () => {
+    const world = await setup();
+    const invite = await world.invite({ expiresInMs: HOUR_MS });
+    world.harness.invitations.afterLock = async () => {
+      world.harness.invitations.afterLock = null;
+      unwrapOk(await world.revokeAs(invite.invitationId));
+      world.harness.clock.advanceMs(2 * HOUR_MS);
+    };
+
+    const late = await world.accept.execute({
+      token: invite.token,
+      actorId: world.harness.actor("late"),
+    });
+
+    expect(late.isOk()).toBe(false);
+    expect(await world.idsWith("revoked")).toEqual([invite.invitationId]);
+    expect(await world.idsWith("expired")).toEqual([]);
   });
 
   it("hides unknown, foreign and competition invitations as not found", async () => {

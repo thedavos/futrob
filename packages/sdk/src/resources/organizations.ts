@@ -179,9 +179,11 @@ export function createOrganizationsResource(http: HttpClient) {
       query: ListOrganizationInvitationsQuery,
       options: RequestOptions = {},
     ): Promise<ListOrganizationInvitationsResponse> {
-      const { status } = listOrganizationInvitationsQuerySchema.parse(query);
+      const { status, cursor } = listOrganizationInvitationsQuerySchema.parse(query);
+      const search = new URLSearchParams({ status });
+      if (cursor !== undefined) search.set("cursor", cursor);
       return http.request({
-        path: `${apiPath("organizations", organizationId, "invitations")}?${new URLSearchParams({ status })}`,
+        path: `${apiPath("organizations", organizationId, "invitations")}?${search}`,
         method: "GET",
         options,
         parse: (data) => listOrganizationInvitationsResponseSchema.parse(data),

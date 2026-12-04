@@ -11,6 +11,7 @@ import {
 import {
   INVITATION_STATUS,
   invitationStatusAt,
+  type InvitationListPosition,
   type InvitationStatus,
   type OrganizationInvitation,
 } from "../../domain/entities/organization-invitation.ts";
@@ -40,11 +41,15 @@ export interface ListOrganizationInvitationsInput {
   readonly actorId: ActorId;
   readonly organizationId: OrganizationId;
   readonly status: InvitationStatus;
+  /** Continue after this invitation; omit for the first page. */
+  readonly after?: InvitationListPosition;
 }
 
 export interface ListOrganizationInvitationsResult {
   /** `status` is the derived status at read time (see `invitationStatusAt`). */
   readonly invitations: readonly OrganizationInvitation[];
+  /** Position to pass as `after` for the next page, or `null` on the last page. */
+  readonly next: InvitationListPosition | null;
 }
 
 export class ListOrganizationInvitationsUseCase {
@@ -69,10 +74,17 @@ export class ListOrganizationInvitationsUseCase {
       organizationId: input.organizationId,
       status: input.status,
       now,
-      limit: ORGANIZATION_INVITATION_LIST_LIMIT,
+      limit: ORGANIZATION_INVITATION_LIST_LIMIT + 1,
+      after: input.after,
     });
+    const page = rows.slice(0, ORGANIZATION_INVITATION_LIST_LIMIT);
+    const last = page.at(-1);
     return ok({
-      invitations: rows.map((row) => ({ ...row, status: invitationStatusAt(row, now) })),
+      invitations: page.map((row) => ({ ...row, status: invitationStatusAt(row, now) })),
+      next:
+        rows.length > ORGANIZATION_INVITATION_LIST_LIMIT && last
+          ? { createdAt: last.createdAt, id: last.id }
+          : null,
     });
   }
 }

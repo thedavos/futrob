@@ -88,7 +88,7 @@ describe("InspectCompetitionInvitationUseCase", () => {
       const stored = await harness.invitations.findByTokenHash(tokenHash);
       expect(stored).not.toBeNull();
       if (!stored) return;
-      await harness.invitations.update({ ...stored, status });
+      harness.invitations.byHash.set(tokenHash, { ...stored, status });
 
       const result = await new InspectCompetitionInvitationUseCase(harness).execute({
         token: invitation.value.token,

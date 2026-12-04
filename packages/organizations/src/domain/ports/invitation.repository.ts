@@ -1,5 +1,6 @@
 import type { ActorId, OrganizationId } from "@futrob/shared-kernel";
 import type {
+  InvitationListPosition,
   InvitationStatus,
   OrganizationInvitation,
 } from "../entities/organization-invitation.ts";
@@ -10,6 +11,8 @@ export interface OrganizationInvitationListQuery {
   readonly status: InvitationStatus;
   readonly now: Date;
   readonly limit: number;
+  /** Only invitations strictly after this position in `compareInvitationListOrder`. */
+  readonly after?: InvitationListPosition;
 }
 
 /**
@@ -31,7 +34,7 @@ export interface InvitationRepository {
   create(invitation: OrganizationInvitation): Promise<void>;
   findByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null>;
   findById(organizationId: OrganizationId, id: string): Promise<OrganizationInvitation | null>;
-  /** Organization-scope invitations only (no competition), newest first. */
+  /** Organization-scope invitations only (no competition), in `compareInvitationListOrder`. */
   listByOrganization(
     query: OrganizationInvitationListQuery,
   ): Promise<readonly OrganizationInvitation[]>;
@@ -53,7 +56,17 @@ export interface InvitationRepository {
    */
   lockByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null>;
   hasRedemption(invitationId: string, actorId: ActorId): Promise<boolean>;
-  update(invitation: OrganizationInvitation): Promise<void>;
+  /**
+   * Write back a lapsed expiry: move the invitation from stored `pending` to `expired`
+   * only while it is still stored `pending` and `expiresAt` has passed at `now`, so a
+   * revocation or claim that committed after the caller read the row is kept.
+   * Returns the expired invitation, or `null` when nothing changed.
+   */
+  expirePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null>;
   /**
    * Atomically consume a pending, unexpired `single`-policy invitation for `actorId`.
    * Returns the accepted invitation, or `null` when no pending row matched.

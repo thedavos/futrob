@@ -1,10 +1,8 @@
 import type { OrgMembershipRole } from "../domain/value-objects/organization-membership-role.ts";
 import {
   asActorId,
-  compareByTime,
   compareTime,
   Panic,
-  TIME_SORT_DIRECTION,
   type ActorId,
   type ClockPort,
   type IdGeneratorPort,
@@ -25,6 +23,7 @@ import {
 } from "../domain/value-objects/organization-slug.ts";
 import { ORGANIZATION_ROLE_PERMISSIONS } from "../domain/policies/organization-permissions.ts";
 import {
+  compareInvitationListOrder,
   INVITATION_STATUS,
   invitationStatusAt,
   REDEEM_POLICY,
@@ -268,6 +267,8 @@ export class FakeInvitationRepository implements InvitationRepository {
   beforeRedeem: (() => Promise<void>) | null = null;
   /** Yields before the revoke CAS so tests can let a claim win the row first. */
   beforeRevoke: (() => Promise<void>) | null = null;
+  /** Runs after acceptance read its copy, so tests can commit a change it did not see. */
+  afterLock: (() => Promise<void>) | null = null;
 
   async create(invitation: OrganizationInvitation): Promise<void> {
     this.byHash.set(invitation.tokenHash, invitation);
@@ -277,14 +278,20 @@ export class FakeInvitationRepository implements InvitationRepository {
     return this.byHash.get(tokenHash) ?? null;
   }
 
-  lockByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null> {
-    return this.findByTokenHash(tokenHash);
+  async lockByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null> {
+    const invitation = this.byHash.get(tokenHash) ?? null;
+    if (this.afterLock) await this.afterLock();
+    return invitation;
   }
 
   async findById(
     organizationId: OrganizationId,
     id: string,
   ): Promise<OrganizationInvitation | null> {
+    return this.rowById(organizationId, id);
+  }
+
+  private rowById(organizationId: OrganizationId, id: string): OrganizationInvitation | null {
     return (
       [...this.byHash.values()].find(
         (row) => row.id === id && row.organizationId === organizationId,
@@ -300,9 +307,10 @@ export class FakeInvitationRepository implements InvitationRepository {
         (row) =>
           row.organizationId === query.organizationId &&
           !row.competitionId &&
-          invitationStatusAt(row, query.now) === query.status,
+          invitationStatusAt(row, query.now) === query.status &&
+          (!query.after || compareInvitationListOrder(row, query.after) > 0),
       )
-      .sort(compareByTime((row) => row.createdAt, TIME_SORT_DIRECTION.desc))
+      .sort(compareInvitationListOrder)
       .slice(0, query.limit);
   }
 
@@ -312,7 +320,8 @@ export class FakeInvitationRepository implements InvitationRepository {
     now: Date,
   ): Promise<OrganizationInvitation | null> {
     if (this.beforeRevoke) await this.beforeRevoke();
-    const current = await this.findById(organizationId, id);
+    // No await between read and write: a concurrent claim cannot interleave.
+    const current = this.rowById(organizationId, id);
     if (!current || invitationStatusAt(current, now) !== INVITATION_STATUS.pending) return null;
     const revoked: OrganizationInvitation = { ...current, status: INVITATION_STATUS.revoked };
     this.byHash.set(revoked.tokenHash, revoked);
@@ -323,8 +332,17 @@ export class FakeInvitationRepository implements InvitationRepository {
     return this.redemptionsByInvitationId.get(invitationId)?.has(actorId) ?? false;
   }
 
-  async update(invitation: OrganizationInvitation): Promise<void> {
-    this.byHash.set(invitation.tokenHash, invitation);
+  async expirePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null> {
+    const current = this.rowById(organizationId, id);
+    const lapsed = current?.status === INVITATION_STATUS.pending && current.expiresAt <= now;
+    if (!current || !lapsed) return null;
+    const expired: OrganizationInvitation = { ...current, status: INVITATION_STATUS.expired };
+    this.byHash.set(expired.tokenHash, expired);
+    return expired;
   }
 
   async claimPending(
