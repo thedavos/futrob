@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -44,6 +44,7 @@ function serve(routes: Record<string, (init?: RequestInit) => Response | Promise
 const VIEW_PATH = "/api/v1/organizations/org-1/encounters/encounter-1";
 const SCHEDULE_CHANGES_PATH = "/api/v1/encounters/encounter-1/schedule-change-requests";
 const CANDIDATES_PATH = "/api/v1/encounters/encounter-1/candidates";
+const SYNC_PATH = "/api/v1/encounters/encounter-1/provider-sync";
 const APPROVER_ACCESS_PATH =
   "/api/v1/authorization/effective-access?organizationId=org-1&competitionId=competition-1&encounterId=encounter-1&permissions=encounters.results.approve";
 const accessPath = (teamId: string) =>
@@ -88,6 +89,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("Encounter page", () => {
@@ -116,11 +118,12 @@ describe("Encounter page", () => {
     expect(within(aggregate).getByText("1–2")).toBeTruthy();
     expect(within(aggregate).getByText("Gana Maderas FC")).toBeTruthy();
     // Reads only, one of each; their order depends on query scheduling, not on the page.
-    expect(sent).toHaveLength(6);
+    expect(sent).toHaveLength(7);
     expect(sent).toEqual(
       expect.arrayContaining([
         { method: "GET", path: VIEW_PATH },
         { method: "GET", path: CANDIDATES_PATH },
+        { method: "GET", path: SYNC_PATH },
         { method: "GET", path: accessPath("team-home") },
         { method: "GET", path: accessPath("team-away") },
         { method: "GET", path: APPROVER_ACCESS_PATH },
@@ -310,9 +313,88 @@ describe("Encounter page", () => {
       `GET ${accessPath("team-away")}`,
       `GET ${accessPath("team-home")}`,
       `GET ${CANDIDATES_PATH}`,
+      `GET ${SYNC_PATH}`,
       `GET ${SCHEDULE_CHANGES_PATH}`,
       `GET ${VIEW_PATH}`,
     ]);
+  });
+
+  it("syncs with EA on request and lists the new match once the sync finishes, without a reload", async () => {
+    let requested = false;
+    let finished = false;
+    serve({
+      [VIEW_PATH]: () => Response.json(encounterView()),
+      [CANDIDATES_PATH]: () => Response.json(ready(finished ? [m1] : [])),
+      [SYNC_PATH]: (init) => {
+        const syncing = {
+          state: "syncing",
+          lastCompletedAt: null,
+          nextRetryAt: null,
+          lastErrorCode: null,
+        };
+        if (init?.method === "POST") {
+          requested = true;
+          return Response.json({ sync: syncing, jobs: [{ id: "job-1", requestId: "r-1" }] });
+        }
+        if (finished) {
+          return Response.json({
+            state: "succeeded",
+            lastCompletedAt: "2026-09-15T02:00:00.000Z",
+            cooldownUntil: null,
+          });
+        }
+        return Response.json(requested ? syncing : { state: "idle" });
+      },
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderEncounter();
+
+    await user.click(await screen.findByRole("button", { name: "Sincronizar con EA" }));
+    expect(await screen.findByRole("button", { name: "Sincronizando con EA" })).toBeDisabled();
+    expect(screen.getByText("Sin partidos EA todavía")).toBeTruthy();
+
+    finished = true;
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+    expect(
+      await screen.findByRole("listitem", { name: /^Cuervos EA contra Maderas EA/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sincronizar con EA" })).toBeEnabled();
+    expect(sent.filter((request) => request.method === "POST")).toEqual([
+      { method: "POST", path: SYNC_PATH },
+    ]);
+  });
+
+  it("points to Plan y uso when the quota is spent and keeps «Actualizar candidatos» a plain reread", async () => {
+    const user = userEvent.setup();
+    serve({
+      [VIEW_PATH]: () => Response.json(encounterView()),
+      [CANDIDATES_PATH]: () => Response.json(ready([m1])),
+      [SYNC_PATH]: (init) =>
+        init?.method === "POST"
+          ? Response.json(
+              {
+                code: "game_data.sync_quota_exhausted",
+                messageKey: "errors.game_data.sync_quota_exhausted",
+                details: { planLimit: "provider_sync_jobs", max: 60, used: 60 },
+              },
+              { status: 402 },
+            )
+          : Response.json({ state: "idle" }),
+    });
+    renderEncounter();
+
+    await user.click(await screen.findByRole("button", { name: "Sincronizar con EA" }));
+
+    expect(await screen.findByRole("link", { name: "Ver plan y uso" })).toBeTruthy();
+    expect(candidateRow(/^Cuervos EA contra Maderas EA/)).toBeTruthy();
+    const postsBefore = sent.filter((request) => request.method === "POST").length;
+    await user.click(screen.getByRole("button", { name: "Actualizar candidatos" }));
+    await waitFor(() =>
+      expect(sent.filter((request) => request.path === CANDIDATES_PATH)).toHaveLength(2),
+    );
+    expect(sent.filter((request) => request.method === "POST")).toHaveLength(postsBefore);
   });
   it("moves only slot 2 when the captain asks for Partido 2; slot 1 keeps its kickoff", async () => {
     const user = userEvent.setup();

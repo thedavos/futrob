@@ -1,9 +1,12 @@
 import {
+  encounterProviderSyncSchema,
   encounterScheduleSnapshotSchema,
   encounterViewSchema,
   listCompetitionEncountersResponseSchema,
   listEncounterCandidatesResponseSchema,
+  requestEncounterProviderSyncResponseSchema,
 } from "@futrob/api-contracts";
+import type { ProviderSyncSummary } from "@futrob/game-data";
 import { OfficialSelectionForbidden } from "@futrob/results";
 import {
   asFixtureStageId,
@@ -18,11 +21,14 @@ import type { AppDeps } from "@/app.ts";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
 import { competitionEncountersDto, encounterViewDto } from "@/http/mappers/next-encounter.ts";
 import { createServiceOpenApiRouter } from "@/http/openapi/router.ts";
+import { currentRequestCorrelation } from "@/context/request-correlation.ts";
 import {
+  getEncounterProviderSyncRoute,
   getEncounterScheduleSnapshotRoute,
   getEncounterViewRoute,
   listCompetitionEncountersRoute,
   listEncounterCandidatesRoute,
+  requestEncounterProviderSyncRoute,
   upsertEncounterScheduleSnapshotRoute,
 } from "@/http/openapi/routes/encounters.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
@@ -111,6 +117,31 @@ export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
         return exhaustive;
       }
     }
+  });
+
+  secured.openapi(requestEncounterProviderSyncRoute, async (c) => {
+    const requested = await deps.modules.gameData.encounterProviderSync.request({
+      actorId: c.get("actorId"),
+      encounterId: asEncounterId(c.req.valid("param").encounterId),
+      requestId: currentRequestCorrelation()?.requestId ?? crypto.randomUUID(),
+    });
+    if (!requested.isOk()) return failureToHttp(requested.error);
+    return jsonResponse(
+      requestEncounterProviderSyncResponseSchema.parse({
+        sync: providerSyncDto(requested.value.summary),
+        jobs: requested.value.jobs,
+      }),
+      202,
+    );
+  });
+
+  secured.openapi(getEncounterProviderSyncRoute, async (c) => {
+    const status = await deps.modules.gameData.encounterProviderSync.status({
+      actorId: c.get("actorId"),
+      encounterId: asEncounterId(c.req.valid("param").encounterId),
+    });
+    if (!status.isOk()) return failureToHttp(status.error);
+    return jsonResponse(encounterProviderSyncSchema.parse(providerSyncDto(status.value)));
   });
 
   secured.openapi(getEncounterViewRoute, async (c) => {
@@ -218,4 +249,28 @@ export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
   );
 
   app.route("/", secured);
+}
+
+function providerSyncDto(summary: ProviderSyncSummary) {
+  switch (summary.state) {
+    case "idle":
+      return summary;
+    case "syncing":
+      return {
+        ...summary,
+        lastCompletedAt: summary.lastCompletedAt?.toISOString() ?? null,
+        nextRetryAt: summary.nextRetryAt?.toISOString() ?? null,
+      };
+    case "succeeded":
+    case "failed":
+      return {
+        ...summary,
+        lastCompletedAt: summary.lastCompletedAt.toISOString(),
+        cooldownUntil: summary.cooldownUntil?.toISOString() ?? null,
+      };
+    default: {
+      const exhaustive: never = summary;
+      return exhaustive;
+    }
+  }
 }

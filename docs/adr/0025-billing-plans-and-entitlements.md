@@ -78,7 +78,9 @@ efectivo incluye `automaticProviderSync` (Pro y Liga). Consulta el plan una vez 
 organización y ejecución, salta los targets excluidos antes de reservar cupo y los
 cuenta en `skippedByPlan`; si llenan la página, la siguiente lectura los excluye. Un
 upgrade o downgrade aplica en la ejecución siguiente. El sync manual no consulta esta
-feature: solo el cupo mensual, hasta el `402 game_data.sync_quota_exhausted`.
+feature: solo el cupo mensual, hasta el `402 game_data.sync_quota_exhausted`. En Free es el
+único sync: «Sincronizar con EA» del Match Center (`POST /encounters/{encounterId}/provider-sync`,
+#365) cobra un job por club y modo EA nuevo, y nada por los que siguen activos o en cooldown.
 
 ### Política de downgrade y cupo agotado
 

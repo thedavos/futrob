@@ -455,3 +455,67 @@ describe("organizer resolution SDK", () => {
     );
   });
 });
+
+describe("encounter EA sync", () => {
+  it("requests a sync of the Encounter and reads its state on the same path", async () => {
+    const calls: string[] = [];
+    const client = createFutrobClient({
+      baseUrl: "https://api.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        calls.push(`${init?.method} ${requestUrl(input)}`);
+        return init?.method === "POST"
+          ? Response.json(
+              {
+                sync: {
+                  state: "syncing",
+                  lastCompletedAt: null,
+                  nextRetryAt: null,
+                  lastErrorCode: null,
+                },
+                jobs: [{ id: "job-1", requestId: "request-1" }],
+              },
+              { status: 202 },
+            )
+          : Response.json({
+              state: "failed",
+              lastCompletedAt: "2026-09-14T21:01:00.000Z",
+              lastErrorCode: "game_data.provider_unavailable",
+              cooldownUntil: "2026-09-14T21:06:00.000Z",
+            });
+      }),
+    });
+
+    await expect(client.encounters.requestProviderSync("encounter/1")).resolves.toEqual({
+      sync: { state: "syncing", lastCompletedAt: null, nextRetryAt: null, lastErrorCode: null },
+      jobs: [{ id: "job-1", requestId: "request-1" }],
+    });
+    await expect(client.encounters.getProviderSync("encounter/1")).resolves.toMatchObject({
+      state: "failed",
+      cooldownUntil: "2026-09-14T21:06:00.000Z",
+    });
+    expect(calls).toEqual([
+      "POST https://api.example.com/api/v1/encounters/encounter%2F1/provider-sync",
+      "GET https://api.example.com/api/v1/encounters/encounter%2F1/provider-sync",
+    ]);
+  });
+
+  it("surfaces the exhausted quota as a 402 with its plan limit", async () => {
+    const client = createFutrobClient({
+      baseUrl: "https://api.example.com/api/v1",
+      fetchImpl: mockFetch(async () =>
+        Response.json(
+          {
+            code: "game_data.sync_quota_exhausted",
+            messageKey: "errors.game_data.sync_quota_exhausted",
+            details: { planLimit: "provider_sync_jobs", max: 60, used: 60 },
+          },
+          { status: 402 },
+        ),
+      ),
+    });
+
+    const failure = await client.encounters.requestProviderSync("encounter-1").catch((e) => e);
+    expect(failure).toBeInstanceOf(FutrobApiError);
+    expect(failure).toMatchObject({ status: 402, code: "game_data.sync_quota_exhausted" });
+  });
+});

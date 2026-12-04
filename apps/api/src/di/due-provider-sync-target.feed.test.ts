@@ -1,3 +1,4 @@
+import { PROVIDER_SYNC_MATCH_TYPES } from "@futrob/game-data";
 import { asFixtureStageId } from "@futrob/scheduling";
 import {
   asCompetitionId,
@@ -8,7 +9,6 @@ import {
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { InMemoryProviderSyncJobRepository } from "@/adapters/game-data/jobs/in-memory-provider-sync-job.repository.ts";
-import { DUE_PROVIDER_SYNC_MATCH_TYPES } from "@/adapters/game-data/jobs/due-provider-sync-target.feed.ts";
 import { InMemoryEncounterScheduleRepository } from "@/adapters/scheduling/encounter-schedule.repository.ts";
 import { InMemoryOfficialMatchRepository } from "@/adapters/scheduling/official-match.repository.ts";
 import { InMemoryExternalClubConnectionRepository } from "@/adapters/teams/external-club-connection.repository.ts";
@@ -64,7 +64,7 @@ describe("createDueProviderSyncTargetFeed", () => {
       connections,
     }).list({ now, limit: 10, cooldownMs: 900_000, excludeOrganizationIds: [] });
 
-    expect(targets.map((target) => target.matchType)).toEqual([...DUE_PROVIDER_SYNC_MATCH_TYPES]);
+    expect(targets.map((target) => target.matchType)).toEqual([...PROVIDER_SYNC_MATCH_TYPES]);
     expect(targets.every((target) => target.externalClubId === "club-home")).toBe(true);
   });
 });

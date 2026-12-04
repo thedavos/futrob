@@ -1,14 +1,16 @@
-import { defineRoute } from "@/http/openapi/define-route.ts";
+import { defineRoute, PLAN_GATED_DESCRIPTION } from "@/http/openapi/define-route.ts";
 import { pathParams } from "@/http/openapi/path-params.ts";
 import {
   AcceptScheduleChangeProposalRequest,
   CounterScheduleChangeProposalRequest,
   CreateScheduleChangeRequest,
+  EncounterProviderSync,
   EncounterScheduleSnapshot,
   EncounterView,
   ListCompetitionEncountersResponse,
   ListEncounterCandidatesResponse,
   ListScheduleChangeRequestsResponse,
+  RequestEncounterProviderSyncResponse,
   RejectScheduleChangeProposalRequest,
   ResolveScheduleChangeRequest,
   RunScheduleChangeExpiryResponse,
@@ -30,6 +32,49 @@ export const listEncounterCandidatesRoute = defineRoute({
     schema: ListEncounterCandidatesResponse,
   },
   errors: [401, 404, 503],
+});
+
+const ENCOUNTER_SYNC_ERRORS = {
+  403: "The actor sees the Encounter or its organization but cannot propose its official selection (`game_data.encounter_sync_forbidden`)",
+  404: "Encounter not found, or not visible to the actor (`scheduling.encounter_not_found`)",
+  409: "A Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
+} as const;
+
+export const requestEncounterProviderSyncRoute = defineRoute({
+  method: "post",
+  path: "/encounters/{encounterId}/provider-sync",
+  operationId: "requestEncounterProviderSync",
+  tags: ["encounters"],
+  summary: "Sync both Teams' EA clubs for an Encounter's candidates",
+  description:
+    "Persists one recent-matches job per club and EA mode that has no active job and is past its cooldown, charging the monthly quota only for those. A repeated request returns the current state and creates nothing.",
+  params: pathParams(["encounterId"]),
+  success: {
+    status: 202,
+    description: "The sync state and the jobs this request created",
+    schema: RequestEncounterProviderSyncResponse,
+  },
+  errors: [401, 402, 403, 404, 409],
+  errorDescriptions: {
+    ...ENCOUNTER_SYNC_ERRORS,
+    402: `${PLAN_GATED_DESCRIPTION} (\`game_data.sync_quota_exhausted\`); no job was created`,
+  },
+});
+
+export const getEncounterProviderSyncRoute = defineRoute({
+  method: "get",
+  path: "/encounters/{encounterId}/provider-sync",
+  operationId: "getEncounterProviderSync",
+  tags: ["encounters"],
+  summary: "Read the state of an Encounter's EA sync",
+  params: pathParams(["encounterId"]),
+  success: {
+    status: 200,
+    description: "The latest sync of both clubs, and when a new one may start",
+    schema: EncounterProviderSync,
+  },
+  errors: [401, 403, 404, 409],
+  errorDescriptions: ENCOUNTER_SYNC_ERRORS,
 });
 
 export const getEncounterViewRoute = defineRoute({

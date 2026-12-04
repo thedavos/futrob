@@ -316,6 +316,9 @@ export interface MessageParamsByKey {
   readonly "encounter.candidates.window": { readonly ranges: string };
   readonly "encounter.candidates.windowRange": { readonly from: string; readonly to: string };
   readonly "encounter.candidates.updated": { readonly time: string };
+  readonly "encounter.sync.lastSynced": { readonly time: string };
+  readonly "encounter.sync.cooldown": { readonly time: string };
+  readonly "encounter.sync.retrying": { readonly time: string };
   readonly "encounter.candidates.notConnected.side": { readonly team: string };
   readonly "encounter.candidate.label": {
     readonly home: string;

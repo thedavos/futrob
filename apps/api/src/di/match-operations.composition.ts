@@ -211,6 +211,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     results,
     syncQuota: billing.planLimits.providerSyncQuota,
     automaticSync: billing.planLimits.automaticProviderSync,
+    authorization,
     ids,
     clock,
     maxJobAttempts: 4,

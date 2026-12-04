@@ -27,8 +27,15 @@ export {
   PROVIDER_SYNC_DUE_ENQUEUE_LIMIT,
   PROVIDER_SYNC_DUE_SCAN_LIMIT,
   PROVIDER_SYNC_ENQUEUE_COOLDOWN_MS,
+  PROVIDER_SYNC_MATCH_TYPES,
+  PROVIDER_SYNC_MAX_RESULT_COUNT,
   providerSyncStillCovered,
 } from "./domain/policies/provider-sync-enqueue-coverage.ts";
+export {
+  PROVIDER_SYNC_MANUAL_COOLDOWN_MS,
+  summarizeProviderSync,
+  type ProviderSyncSummary,
+} from "./domain/policies/provider-sync-summary.ts";
 
 export type { GameDataProviderKey } from "./domain/value-objects/provider-key.ts";
 export { isGameDataProviderKey } from "./domain/value-objects/provider-key.ts";
@@ -144,5 +151,11 @@ export {
   type EnqueueDueProviderSyncsResult,
   type EnqueuedProviderSyncJobRef,
 } from "./application/enqueue-due-provider-syncs/enqueue-due-provider-syncs.use-case.ts";
+export {
+  RequestProviderSyncUseCase,
+  type ProviderSyncTarget,
+  type RequestedProviderSync,
+} from "./application/request-provider-sync/request-provider-sync.use-case.ts";
+export { GetProviderSyncStatusUseCase } from "./application/get-provider-sync-status/get-provider-sync-status.use-case.ts";
 export { ExecuteProviderSyncJobUseCase } from "./application/execute-provider-sync-job/execute-provider-sync-job.use-case.ts";
 export { GetProviderHealthUseCase } from "./application/get-provider-health/get-provider-health.use-case.ts";

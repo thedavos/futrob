@@ -75,8 +75,26 @@ plan once per run through `AutomaticProviderSyncAccessPort` (wired to billing's
 `CheckOrganizationFeatureUseCase`), skips the rest before reserving quota and reports them
 as `skippedByPlan` (one per club and match type). When skipped organizations fill a page,
 the next read excludes them, so they never starve eligible ones. A plan change applies on
-the next run. Manual syncs (`POST /internal/game-data/sync-jobs`) are not gated by the
-feature, only by the monthly quota (`402 game_data.sync_quota_exhausted`).
+the next run. Manual syncs are not gated by the feature, only by the monthly quota
+(`402 game_data.sync_quota_exhausted`).
+
+A person syncs one Encounter from the Match Center («Sincronizar con EA», #365) through
+`POST /encounters/{encounterId}/provider-sync`, and follows it with `GET` on the same path.
+`EncounterProviderSyncFlow` (`apps/api/src/application/game-data/`) requires
+`encounters.official-selection.propose` on the Encounter (captains, vice-captains, staff,
+organizers). An actor who only reads the Encounter or its organization gets
+`403 game_data.encounter_sync_forbidden`; anyone else gets 404. It resolves both Teams' EA
+clubs on the server (`409 game_data.encounter_clubs_not_connected` with `details.sides`)
+and asks `RequestProviderSyncUseCase` for both clubs in every mode the cron syncs
+(`PROVIDER_SYNC_MATCH_TYPES`), so manual and automatic syncs share dedupe keys. A target
+with an active job, or one finished within `PROVIDER_SYNC_MANUAL_COOLDOWN_MS` (5 minutes),
+is left as is and charged nothing. A `402` means the quota stopped every new job; jobs it
+created before running out still run. The response summarizes the latest job of each target
+(`idle`, `syncing` with the next retry, `succeeded` or `failed` with `cooldownUntil`) and lists
+the jobs created, which the web Worker publishes to `JOB_QUEUE`. A failed sync never deletes
+stored candidates. The web polls the `GET` while `syncing` and refetches the candidates when
+it finishes. «Actualizar candidatos» only rereads stored candidates. The internal
+`POST /internal/game-data/sync-jobs` stays for operators (`npm run cli -- sync-job-enqueue`).
 The worker publishes only the ids created
 in that tick. After game-data commits the raw
 observations, normalized matches and the job's `ingested_matches_json` checkpoint

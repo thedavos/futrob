@@ -1,5 +1,7 @@
 import { CANDIDATE_WINDOW_HALF_HOURS } from "@futrob/results";
 import {
+  PROVIDER_SYNC_MATCH_TYPES,
+  PROVIDER_SYNC_MAX_RESULT_COUNT,
   providerSyncDedupeKey,
   providerSyncStillCovered,
   type DueProviderSyncTarget,
@@ -12,16 +14,6 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { pgTextSchema } from "@/adapters/persistence/pg-scalar.ts";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
-
-/** EA Clubs modes that can fill an official slot. The competition does not store the mode. */
-export const DUE_PROVIDER_SYNC_MATCH_TYPES = [
-  "leagueMatch",
-  "playoffMatch",
-  "friendlyMatch",
-] as const;
-
-/** Same page size as the recent-matches read, so a sync sees the list an organizer would. */
-export const DUE_PROVIDER_SYNC_MAX_RESULT_COUNT = 50;
 
 const HALF_WINDOW_MS = CANDIDATE_WINDOW_HALF_HOURS * 60 * 60 * 1000;
 
@@ -82,7 +74,7 @@ export function dueProviderSyncTargetsFromSlots(input: {
 
   const targets: DueProviderSyncTarget[] = [];
   for (const group of ordered) {
-    for (const matchType of DUE_PROVIDER_SYNC_MATCH_TYPES) {
+    for (const matchType of PROVIDER_SYNC_MATCH_TYPES) {
       targets.push({
         organizationId: group.slot.organizationId,
         providerKey: "ea-clubs",
@@ -90,7 +82,7 @@ export function dueProviderSyncTargetsFromSlots(input: {
         platform: group.slot.platform,
         gameEdition: group.slot.gameEdition,
         matchType,
-        maxResultCount: DUE_PROVIDER_SYNC_MAX_RESULT_COUNT,
+        maxResultCount: PROVIDER_SYNC_MAX_RESULT_COUNT,
       });
       if (targets.length >= input.limit) return targets;
     }
@@ -192,8 +184,8 @@ export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetF
         input.now.toISOString(),
         from.toISOString(),
         to.toISOString(),
-        [...DUE_PROVIDER_SYNC_MATCH_TYPES],
-        String(DUE_PROVIDER_SYNC_MAX_RESULT_COUNT),
+        [...PROVIDER_SYNC_MATCH_TYPES],
+        String(PROVIDER_SYNC_MAX_RESULT_COUNT),
         new Date(input.now.getTime() - input.cooldownMs).toISOString(),
         input.limit,
         [...input.excludeOrganizationIds],
@@ -208,7 +200,7 @@ export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetF
         platform: parsed.platform,
         gameEdition: parsed.game_edition,
         matchType: parsed.match_type,
-        maxResultCount: DUE_PROVIDER_SYNC_MAX_RESULT_COUNT,
+        maxResultCount: PROVIDER_SYNC_MAX_RESULT_COUNT,
       };
     });
   }
