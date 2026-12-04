@@ -30,6 +30,11 @@ const pending: OrganizationInvitationDto = {
   expiresAt: "2026-10-24T12:00:00.000Z",
 };
 
+type InvitationsAnswer =
+  | readonly OrganizationInvitationDto[]
+  | { readonly invitations: readonly OrganizationInvitationDto[]; readonly nextCursor: string }
+  | Response;
+
 type RecordedRequest = { readonly method: string; readonly path: string; readonly search: string };
 
 /** Answers the web BFF the page talks to and records every request it makes. */
@@ -43,12 +48,7 @@ function stubBff({
   readonly invitations?: (
     status: string,
     cursor: string | null,
-  ) =>
-    | readonly OrganizationInvitationDto[]
-    | {
-        readonly invitations: readonly OrganizationInvitationDto[];
-        readonly nextCursor: string;
-      };
+  ) => InvitationsAnswer | Promise<InvitationsAnswer>;
   readonly revoke?: () => Response;
 }) {
   const requests: RecordedRequest[] = [];
@@ -72,10 +72,11 @@ function stubBff({
       if (url.pathname === `/api/v1/organizations/${ORG}/members`)
         return Response.json({ members: [] });
       if (url.pathname === `/api/v1/organizations/${ORG}/invitations` && method === "GET") {
-        const page = invitations(
+        const page = await invitations(
           url.searchParams.get("status") ?? "",
           url.searchParams.get("cursor"),
         );
+        if (page instanceof Response) return page;
         return Response.json("nextCursor" in page ? page : { invitations: page, nextCursor: null });
       }
       if (url.pathname.startsWith(`/api/v1/organizations/${ORG}/invitations/`)) return revoke();
@@ -285,6 +286,68 @@ describe("invitations in members and roles", () => {
         requests.filter((request) => request.method === "DELETE").map((request) => request.path),
       ).toEqual([`/api/v1/organizations/${ORG}/invitations/invitation-older`]),
     );
+  });
+
+  it("drops every loaded invitation when a later page is refused", async () => {
+    const user = userEvent.setup();
+    stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status, cursor) => {
+        if (status !== "pending") return [];
+        return cursor === "page-2"
+          ? Response.json(
+              { code: "authorization.forbidden", messageKey: "errors.authorization.forbidden" },
+              { status: 403 },
+            )
+          : { invitations: [pending], nextCursor: "page-2" };
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    expect(await section.findByRole("row", { name: /sofia@example.com/ })).toBeVisible();
+    await user.click(section.getByRole("button", { name: "Ver más" }));
+
+    expect(
+      await section.findByText(
+        "No tienes permiso para gestionar las invitaciones de esta organización.",
+      ),
+    ).toBeVisible();
+    expect(section.queryByRole("row", { name: /sofia@example.com/ })).toBeNull();
+    expect(section.queryByRole("button", { name: /^Revocar/ })).toBeNull();
+  });
+
+  it("holds «Ver más» while the list is refreshing", async () => {
+    const user = userEvent.setup();
+    let refresh: ((answer: InvitationsAnswer) => void) | null = null;
+    let firstPages = 0;
+    stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status, cursor) => {
+        if (status !== "pending" || cursor !== null) return [];
+        firstPages += 1;
+        if (firstPages === 1) return { invitations: [pending], nextCursor: "page-2" };
+        return new Promise<InvitationsAnswer>((resolve) => {
+          refresh = resolve;
+        });
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    const row = await section.findByRole("row", { name: /sofia@example.com/ });
+    await user.click(within(row).getByRole("button", { name: /^Revocar la invitación/ }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+
+    await waitFor(() => expect(refresh).not.toBeNull());
+    // The confirm dialog stays open until the refresh lands and hides the page from the tree.
+    expect(section.getByRole("button", { name: "Cargando…", hidden: true })).toBeDisabled();
+    refresh!({ invitations: [], nextCursor: "page-2" });
+    await waitFor(() =>
+      expect(section.queryByRole("row", { name: /sofia@example.com/ })).toBeNull(),
+    );
+    expect(await section.findByRole("button", { name: "Ver más" })).toBeEnabled();
   });
 
   it("never asks for invitations when the viewer cannot manage them", async () => {

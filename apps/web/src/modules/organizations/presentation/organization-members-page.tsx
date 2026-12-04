@@ -98,9 +98,9 @@ function sectionState<Item>(
 function invitationSectionData(
   pages: readonly OrganizationInvitationsPage[] | undefined,
 ): SectionData<OrganizationInvitationDto> {
-  const first = pages?.[0];
-  if (!pages || !first) return undefined;
-  if (first.kind === "denied") return first;
+  if (!pages || pages.length === 0) return undefined;
+  // A refusal on any page means the viewer lost access; keep none of the earlier rows.
+  if (pages.some((page) => page.kind === "denied")) return { kind: "denied" };
   return {
     kind: "data",
     items: pages.flatMap((page) => (page.kind === "data" ? page.invitations : [])),
@@ -110,12 +110,14 @@ function invitationSectionData(
 function invitationsMore(
   query: {
     readonly hasNextPage: boolean;
+    readonly isFetching: boolean;
     readonly isFetchingNextPage: boolean;
     readonly isFetchNextPageError: boolean;
   },
   load: () => void,
 ): InvitationsMoreState {
-  if (query.isFetchingNextPage) return { kind: "pending" };
+  // Fetching the next page during a refresh would cancel the refresh and keep stale rows.
+  if (query.isFetching) return { kind: "pending" };
   if (query.isFetchNextPageError) return { kind: "error", retry: load };
   if (query.hasNextPage) return { kind: "available", load };
   return { kind: "none" };
