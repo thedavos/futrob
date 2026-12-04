@@ -255,6 +255,9 @@ suite("operator disputes over live HTTP and Postgres", () => {
       activeDispute: { openedReason: "Marcador incorrecto; [REDACTED]" },
       allowedActions: ["review_dispute"],
     });
+    // A client that reads the #356 vocabulary is also offered the administrative result.
+    const current = await viewOf(await send(ctx, STAFF, `${DISPUTES}?include=administrative`));
+    expect(current.allowedActions).toEqual(["review_dispute", "record_administrative_result"]);
     const otherEncounter = await send(ctx, STAFF, DISPUTES.replace(ENCOUNTER, SECOND_ENCOUNTER));
     expect(otherEncounter.status).toBe(403);
     const otherTenant = await send(ctx, STAFF, DISPUTES.replace(ORG, "org-other"));

@@ -974,7 +974,7 @@ describe("ProjectOfficialResultUseCase", () => {
     });
   });
 
-  it("projects a walkover into the table without player lines or team metrics (#356)", async () => {
+  it("counts a walkover as a match played without player lines or team metrics (#356)", async () => {
     const result = administrativeResult({ homeGoals: 3, awayGoals: 0 });
     const harness = makeHarness({
       results: [result],
@@ -1008,16 +1008,30 @@ describe("ProjectOfficialResultUseCase", () => {
         goalsAgainst: 3,
       }),
     ]);
-    // Only the EA matches feed team metrics: a Team with walkovers only has no metrics row.
-    expect(await harness.teamCompetitionStats.listByCompetition(result.competitionId)).toEqual([]);
+    // The walkover counts as an official match; its metrics stay unobserved, never zero.
+    for (const teamId of [asTeamId("home-team"), asTeamId("away-team")]) {
+      expect(
+        await harness.teamCompetitionStats.findByTeamAndCompetition(teamId, result.competitionId),
+      ).toMatchObject({
+        matchesPlayed: 1,
+        minutes: 0,
+        averages: { goals: null, shots: null },
+        per90: { goals: null },
+        partial: { minutes: true, goals: true, shots: true },
+      });
+    }
     const table = flatStandings(await harness.standings.findByCompetition(result.competitionId));
     expect(table?.rows.map((row) => [row.teamId, row.points, row.goalsFor])).toEqual([
       [asTeamId("home-team"), 3, 3],
       [asTeamId("away-team"), 0, 0],
     ]);
+
+    harness.byId.set(result.id, { ...result, status: "voided" });
+    expect((await harness.project.execute({ officialResultId: result.id })).isOk()).toBe(true);
+    expect(await harness.teamCompetitionStats.listByCompetition(result.competitionId)).toEqual([]);
   });
 
-  it("keeps EA metrics of a mixed series and ignores its administrative slot (#356)", async () => {
+  it("counts both matches of a mixed series and keeps only EA metrics (#356)", async () => {
     const ea = officialResult({
       players: [
         player({ externalPlayerId: "home-1", externalClubId: "club-1", goals: 1 }),
@@ -1048,7 +1062,14 @@ describe("ProjectOfficialResultUseCase", () => {
         asTeamId("home-team"),
         mixed.competitionId,
       ),
-    ).toMatchObject({ matchesPlayed: 1, totals: { goals: 1 }, minutes: 90 });
+    ).toMatchObject({
+      matchesPlayed: 2,
+      totals: { goals: 1 },
+      // Averages and rates stay on the EA match, where the metric was observed.
+      averages: { goals: 1 },
+      minutes: 90,
+      partial: { goals: true, minutes: true },
+    });
   });
 
   it("marks team sides unmatched when no encounter snapshot is available", async () => {

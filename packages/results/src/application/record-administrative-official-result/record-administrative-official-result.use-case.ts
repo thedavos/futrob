@@ -33,6 +33,7 @@ import {
   EncounterNotFound,
 } from "../../domain/errors/select-official-matches.errors.ts";
 import type { AdministrativeOriginReaderPort } from "../../domain/ports/administrative-origin-reader.port.ts";
+import type { SeriesResolutionReaderPort } from "../../domain/ports/series-resolution-reader.port.ts";
 import type { EncounterCandidateAssociationRepository } from "../../domain/ports/encounter-candidate-association.repository.ts";
 import type { EncounterReaderPort } from "../../domain/ports/encounter-reader.port.ts";
 import type {
@@ -92,6 +93,7 @@ export class RecordAdministrativeOfficialResultUseCase {
       readonly associations: EncounterCandidateAssociationRepository;
       readonly providerMatches: ProviderMatchReaderPort;
       readonly administrativeOrigins: AdministrativeOriginReaderPort;
+      readonly seriesResolution: SeriesResolutionReaderPort;
       readonly eventPublisher: EventPublisherPort;
       readonly authorization: AuthorizationPort;
       readonly ids: IdGeneratorPort;
@@ -230,10 +232,16 @@ export class RecordAdministrativeOfficialResultUseCase {
       basis: "administrative",
       administrativeDecision: decision,
     });
+    const resolutionMode = await this.deps.seriesResolution.find({
+      organizationId: encounter.organizationId,
+      competitionId: encounter.competitionId,
+      encounterId: encounter.encounterId,
+    });
     const series = administrativeSeriesIssue(
       decision,
       result.slots.map((slot) => encounterOrientedScore(slot, encounter)),
       encounter.homeTeamId,
+      resolutionMode ?? "aggregate_score",
     );
     if (series) return err(invalid(series));
 

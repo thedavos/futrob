@@ -181,8 +181,37 @@ function toDisputeDto(dispute: MatchDispute): MatchDisputeDto {
   };
 }
 
-export function toOfficialSelectionViewDto(view: OfficialSelectionView): OfficialSelectionViewDto {
-  return officialSelectionViewSchema.parse({
+/**
+ * Whether the client asked for the #356 vocabulary (`include=administrative`). Without it a
+ * read keeps the values older clients validate against closed enums.
+ */
+export interface AdministrativeVocabulary {
+  readonly administrative: boolean;
+}
+
+const ADMINISTRATIVE: AdministrativeVocabulary = { administrative: true };
+
+// An administrative approval reads as the approval older clients know, without its decision.
+function toLegacyActionDto(action: OfficialSelectionActionDto): OfficialSelectionActionDto {
+  if (action.type !== "administrative_result_approved") return action;
+  return {
+    ...action,
+    type: action.details?.disputeId ? "dispute_resolved_approved" : "approved",
+    details: action.details && { ...action.details, administrative: undefined },
+  };
+}
+
+function toLegacyDisputeDto(dispute: MatchDisputeDto): MatchDisputeDto {
+  return dispute.resolution === "administrative_result"
+    ? { ...dispute, resolution: null }
+    : dispute;
+}
+
+export function toOfficialSelectionViewDto(
+  view: OfficialSelectionView,
+  vocabulary: AdministrativeVocabulary,
+): OfficialSelectionViewDto {
+  const dto = officialSelectionViewSchema.parse({
     encounterId: view.encounterId,
     selection: view.selection ? toSelectionDto(view.selection) : null,
     proposals: view.proposals.map(toProposalDto),
@@ -193,15 +222,32 @@ export function toOfficialSelectionViewDto(view: OfficialSelectionView): Officia
     integrityFlags: view.integrityFlags,
     allowedActions: view.allowedActions,
   });
+  if (vocabulary.administrative) return dto;
+  return {
+    ...dto,
+    actions: dto.actions.map(toLegacyActionDto),
+    disputes: dto.disputes.map(toLegacyDisputeDto),
+    activeDispute: dto.activeDispute && toLegacyDisputeDto(dto.activeDispute),
+    allowedActions: dto.allowedActions.filter(
+      (action) => action !== "record_administrative_result",
+    ),
+  };
 }
 
 /** The result a command approved or a void closed; never its slots' provider data. */
-export function toApprovedResultDto(result: OfficialResult): VoidOfficialResultResponse {
+export function toApprovedResultDto(
+  result: OfficialResult,
+  vocabulary: AdministrativeVocabulary = ADMINISTRATIVE,
+): VoidOfficialResultResponse {
+  const basis =
+    !vocabulary.administrative && result.approvalBasis === "administrative"
+      ? "operator_resolution"
+      : result.approvalBasis;
   return approvedOfficialResultSchema.parse({
     id: result.id,
     revision: result.revision,
     status: result.status,
-    approvalBasis: result.approvalBasis ?? null,
+    approvalBasis: basis ?? null,
     proposalId: result.proposalId ?? null,
     approvedAt: result.approvedAt.toISOString(),
     administrativeDecision: result.administrativeDecision ?? null,

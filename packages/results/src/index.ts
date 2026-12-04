@@ -48,12 +48,14 @@ export {
   type AdministrativeOriginFacts,
   type AdministrativeResultIssue,
   type AdministrativeSlotInput,
+  type SeriesResolutionMode,
 } from "./domain/policies/administrative-result.ts";
 export {
   encounterOrientedScore,
   type EncounterOrientedSlotScore,
 } from "./domain/policies/slot-orientation.ts";
 export type { AdministrativeOriginReaderPort } from "./domain/ports/administrative-origin-reader.port.ts";
+export type { SeriesResolutionReaderPort } from "./domain/ports/series-resolution-reader.port.ts";
 export {
   AdministrativeConfirmationRequired,
   AdministrativeOriginMismatch,

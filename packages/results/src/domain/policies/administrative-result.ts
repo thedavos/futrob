@@ -47,7 +47,7 @@ export type AdministrativeResultIssue =
   | { readonly kind: "winner_not_allowed" }
   | { readonly kind: "administrative_slot_required" }
   | { readonly kind: "score_contradicts_winner"; readonly officialSlot: number }
-  | { readonly kind: "aggregate_contradicts_winner" }
+  | { readonly kind: "series_contradicts_winner" }
   | { readonly kind: "provider_slot_unattributable"; readonly officialSlot: number };
 
 export interface AdministrativeEncounter {
@@ -155,27 +155,41 @@ export function normalizeAdministrativeResult(
 }
 
 /**
+ * How a two-match series is decided, as scheduling stores it on the Encounter's series:
+ * aggregate goals, or matches won. Results reads it through a port and never imports
+ * scheduling.
+ */
+export type SeriesResolutionMode = "aggregate_score" | "independent_matches";
+
+/**
  * Once EA slots are read, a walkover or an administrative defeat must still give the series
- * to the declared winner on aggregate goals. `null` marks an EA slot whose clubs are not the
- * Encounter's Teams, so its goals cannot be attributed.
+ * to the declared winner under the rule the bracket applies (`resolutionMode`), or the bracket
+ * would advance someone else or wait for a tiebreak. `null` marks an EA slot whose clubs are
+ * not the Encounter's Teams, so its goals cannot be attributed.
  */
 export function administrativeSeriesIssue(
   decision: AdministrativeDecision,
   slots: readonly (EncounterOrientedSlotScore | null)[],
   homeTeamId: TeamId,
+  resolutionMode: SeriesResolutionMode,
 ): AdministrativeResultIssue | null {
   if (decision.kind === "manual_result" || decision.winningTeamId === null) return null;
   let home = 0;
   let away = 0;
   for (const [index, slot] of slots.entries()) {
     if (slot === null) return { kind: "provider_slot_unattributable", officialSlot: index + 1 };
-    home += slot.homeGoals;
-    away += slot.awayGoals;
+    if (resolutionMode === "aggregate_score") {
+      home += slot.homeGoals;
+      away += slot.awayGoals;
+    } else {
+      home += Number(slot.homeGoals > slot.awayGoals);
+      away += Number(slot.awayGoals > slot.homeGoals);
+    }
   }
   const winnerIsHome = decision.winningTeamId === homeTeamId;
-  const winnerGoals = winnerIsHome ? home : away;
-  const loserGoals = winnerIsHome ? away : home;
-  return winnerGoals > loserGoals ? null : { kind: "aggregate_contradicts_winner" };
+  const winnerValue = winnerIsHome ? home : away;
+  const loserValue = winnerIsHome ? away : home;
+  return winnerValue > loserValue ? null : { kind: "series_contradicts_winner" };
 }
 
 /** What the decision referenced by an origin established, as read from its owner. */

@@ -240,7 +240,17 @@ export const officialSelectionCommandResponseSchema = z.object({
   replayed: z.boolean(),
 });
 
-export const getTeamOfficialSelectionQuerySchema = z.object({
+/**
+ * Opt-in to the administrative-result vocabulary (#356). Older clients validate closed enums,
+ * so without it a read keeps the earlier shape: an administrative approval reads as
+ * `approved` or `dispute_resolved_approved`, its dispute resolution as null, its approval
+ * basis as `operator_resolution`, and `record_administrative_result` is not offered.
+ */
+export const officialSelectionIncludeQuerySchema = z.object({
+  include: z.literal("administrative").optional(),
+});
+
+export const getTeamOfficialSelectionQuerySchema = officialSelectionIncludeQuerySchema.extend({
   actingTeamId: z.string().min(1),
 });
 
@@ -344,6 +354,7 @@ export type MatchDisputeDto = z.infer<typeof matchDisputeSchema>;
 export type CompetitionDisputeDto = z.infer<typeof competitionDisputeSchema>;
 export type ListCompetitionDisputesResponse = z.infer<typeof listCompetitionDisputesResponseSchema>;
 export type GetTeamOfficialSelectionQuery = z.infer<typeof getTeamOfficialSelectionQuerySchema>;
+export type OfficialSelectionIncludeQuery = z.infer<typeof officialSelectionIncludeQuerySchema>;
 export type ProposeOfficialSelectionRequest = z.infer<typeof proposeOfficialSelectionRequestSchema>;
 export type ConfirmOfficialSelectionRequest = z.infer<typeof confirmOfficialSelectionRequestSchema>;
 export type RejectOfficialSelectionRequest = z.infer<typeof rejectOfficialSelectionRequestSchema>;

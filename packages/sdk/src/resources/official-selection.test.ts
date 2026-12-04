@@ -96,7 +96,7 @@ describe("official-selection SDK over HTTP", () => {
     );
     expect(requests).toEqual([
       {
-        path: "/api/v1/organizations/org%2F1/encounters/enc%2F1/official-selection?actingTeamId=away+%2B1",
+        path: "/api/v1/organizations/org%2F1/encounters/enc%2F1/official-selection?include=administrative&actingTeamId=away+%2B1",
         method: "GET",
         body: null,
         marker: "read",
@@ -359,7 +359,7 @@ describe("official-selection SDK over HTTP", () => {
   });
   it("reads and commands the operator with the exact proposal decision and flags", async () => {
     reply = (path, rawBody) => {
-      if (path.endsWith("/disputes"))
+      if (path.endsWith("/disputes?include=administrative"))
         return {
           status: 200,
           data: { ...view, allowedActions: ["review_dispute", "resolve_dispute"] },
@@ -446,7 +446,8 @@ describe("official-selection SDK over HTTP", () => {
         body,
       })),
     ).toEqual([
-      { path: "/disputes", method: "GET", body: null },
+      // Asks for the #356 vocabulary; without it the API answers in the older one.
+      { path: "/disputes?include=administrative", method: "GET", body: null },
       {
         path: "/disputes/review",
         method: "POST",

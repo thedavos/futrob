@@ -8,7 +8,8 @@ export type TeamMatchSide = "home" | "away";
 
 /**
  * `administrative`: the slot's score was decided by an operator (#356). It counts for the
- * table and the fixture, never for team metrics, the DEC-043 clock or team performance.
+ * table, the fixture and the Team's matches played, never for team metrics, the DEC-043 clock
+ * or team performance.
  */
 export type TeamContributionSource = "provider" | "administrative";
 

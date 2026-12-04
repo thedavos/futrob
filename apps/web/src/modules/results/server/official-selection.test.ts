@@ -105,6 +105,8 @@ describe("authenticated official-selection BFF over HTTP", () => {
       const text = Buffer.concat(chunks).toString();
       const body = text ? JSON.parse(text) : null;
       const actor = String(req.headers["x-futrob-actor-id"]);
+      // Routes match on the path; the recorded URL keeps the query the SDK sent.
+      const route = new URL(req.url ?? "/", "http://api.test").pathname;
       received.push({
         path: req.url ?? "",
         actor,
@@ -125,17 +127,17 @@ describe("authenticated official-selection BFF over HTTP", () => {
       if (req.headers.authorization !== "Bearer service-secret")
         return failure(401, "api.unauthorized");
       if (actor === "foreign-captain") return failure(403, "results.official_selection_forbidden");
-      if (req.url?.includes("/disputes") && req.method === "GET" && actor !== "actor-operator")
+      if (route.includes("/disputes") && req.method === "GET" && actor !== "actor-operator")
         return failure(403, "results.official_selection_forbidden");
       if (
-        (req.url?.endsWith("/review") ||
-          req.url?.endsWith("/resolve") ||
-          req.url?.endsWith("/administrative-result") ||
-          req.url?.endsWith("/void")) &&
+        (route.endsWith("/review") ||
+          route.endsWith("/resolve") ||
+          route.endsWith("/administrative-result") ||
+          route.endsWith("/void")) &&
         actor !== "actor-operator"
       )
         return failure(403, "results.official_result_forbidden");
-      if (req.url?.endsWith("/void")) {
+      if (route.endsWith("/void")) {
         state = "voided";
         return reply(200, {
           id: "result-1",
@@ -159,7 +161,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
           activeDispute: null,
           approvedResultId: state === "approved" ? "result-1" : null,
           integrityFlags: [],
-          allowedActions: req.url?.endsWith("/disputes")
+          allowedActions: route.endsWith("/disputes")
             ? ["review_dispute", "resolve_dispute"]
             : state === "approved"
               ? []
@@ -173,16 +175,16 @@ describe("authenticated official-selection BFF over HTTP", () => {
       if (body.expectedVersion !== version)
         return failure(409, "results.selection_version_conflict");
       version += 1;
-      const administrative = req.url?.endsWith("/administrative-result") ?? false;
+      const administrative = route.endsWith("/administrative-result");
       state = administrative
         ? "approved"
-        : req.url?.endsWith("/review")
+        : route.endsWith("/review")
           ? "organizer_review"
-          : req.url?.endsWith("/resolve")
+          : route.endsWith("/resolve")
             ? body.decision.type === "return_to_selection"
               ? "selection_in_progress"
               : "approved"
-            : req.url?.endsWith("/confirm")
+            : route.endsWith("/confirm")
               ? "approved"
               : "disputed";
       const result = {
@@ -196,7 +198,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
                 status: "approved",
                 approvalBasis: administrative
                   ? "administrative"
-                  : req.url?.endsWith("/resolve")
+                  : route.endsWith("/resolve")
                     ? "operator_resolution"
                     : "team_agreement",
                 proposalId: administrative ? null : "proposal-1",
@@ -262,11 +264,11 @@ describe("authenticated official-selection BFF over HTTP", () => {
     expect(received.map(({ actor, path }) => ({ actor, path }))).toEqual([
       {
         actor: "foreign-captain",
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection?actingTeamId=away",
+        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection?include=administrative&actingTeamId=away",
       },
       {
         actor: "captain-away",
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection?actingTeamId=away",
+        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection?include=administrative&actingTeamId=away",
       },
     ]);
   });
@@ -541,7 +543,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
     });
     expect(received.slice(2)).toEqual([
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes",
+        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes?include=administrative",
         actor: "actor-operator",
         body: null,
         requestId,
@@ -693,7 +695,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
     expect(voidBody).toMatchObject({ id: "result-1", status: "voided" });
     expect(JSON.stringify(voidBody)).not.toContain("private");
     expect(received.at(-1)).toEqual({
-      path: "/api/v1/official-results/result-1/void",
+      path: "/api/v1/official-results/result-1/void?include=administrative",
       actor: "actor-operator",
       body: { reason: "Error" },
       requestId,

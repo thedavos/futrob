@@ -14,7 +14,9 @@ it("voids the encoded result with a validated reason and response", async () => 
   const client = createFutrobClient({
     baseUrl: "https://api.test/api/v1",
     fetchImpl: mockFetch((input, init) => {
-      expect(requestUrl(input)).toBe("https://api.test/api/v1/official-results/result%2F1/void");
+      expect(requestUrl(input)).toBe(
+        "https://api.test/api/v1/official-results/result%2F1/void?include=administrative",
+      );
       expect(init?.method).toBe("POST");
       expect(parseMockJsonBody(init)).toEqual({ reason: "Correction" });
       return Response.json(result);

@@ -33,6 +33,9 @@ import {
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
 
+/** This SDK reads administrative results (#356); without it the API keeps the older values. */
+const ADMINISTRATIVE_INCLUDE = "include=administrative";
+
 export function createResultsResource(http: HttpClient) {
   return {
     async voidOfficialResult(
@@ -41,7 +44,7 @@ export function createResultsResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<VoidOfficialResultResponse> {
       return http.request({
-        path: apiPath("official-results", officialResultId, "void"),
+        path: `${apiPath("official-results", officialResultId, "void")}?${ADMINISTRATIVE_INCLUDE}`,
         method: "POST",
         body: voidOfficialResultRequestSchema.parse(input),
         options,
@@ -67,14 +70,14 @@ export function createResultsResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<OfficialSelectionViewDto> {
       return http.request({
-        path: apiPath(
+        path: `${apiPath(
           "organizations",
           organizationId,
           "encounters",
           encounterId,
           "official-selection",
           "disputes",
-        ),
+        )}?${ADMINISTRATIVE_INCLUDE}`,
         method: "GET",
         options,
         parse: (data) => officialSelectionViewSchema.parse(data),
@@ -157,7 +160,9 @@ export function createResultsResource(http: HttpClient) {
       query: GetTeamOfficialSelectionQuery,
       options: RequestOptions = {},
     ): Promise<OfficialSelectionViewDto> {
-      const search = new URLSearchParams(getTeamOfficialSelectionQuerySchema.parse(query));
+      const search = new URLSearchParams(
+        getTeamOfficialSelectionQuerySchema.parse({ ...query, include: "administrative" }),
+      );
       return http.request({
         path: `${apiPath("organizations", organizationId, "encounters", encounterId, "official-selection")}?${search}`,
         method: "GET",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { asTeamId, type Result } from "@futrob/shared-kernel";
+import type { OfficialSelectionView } from "../official-selection-output.ts";
 import type { RecordAdministrativeOfficialResultInput } from "./record-administrative-official-result.use-case.ts";
 import {
   ACTORS,
@@ -279,6 +280,41 @@ describe("RecordAdministrativeOfficialResultUseCase", () => {
     });
   });
 
+  it("keeps the reason for the organizer and out of the Teams' read", async () => {
+    const h = await setup();
+    const review = await toReview(h);
+    unwrap(
+      await h.useCases.administrative.execute(
+        input(h, { expectedVersion: review.selection.version, reason: "Alineación indebida" }),
+      ),
+    );
+    const decision = (view: OfficialSelectionView) => ({
+      action: view.actions.find((action) => action.type === "administrative_result_approved"),
+      dispute: view.disputes.find((dispute) => dispute.resolution === "administrative_result"),
+    });
+
+    const captain = decision(
+      unwrap(
+        await h.useCases.get.execute({
+          ...h.base(),
+          actorId: ACTORS.homeCaptain,
+          actingTeamId: HOME,
+        }),
+      ),
+    );
+    expect(captain.action).toMatchObject({
+      reason: null,
+      details: { administrative: { kind: "walkover", winningTeamId: HOME } },
+    });
+    expect(captain.dispute).toMatchObject({ status: "resolved", resolutionReason: null });
+
+    const organizer = decision(
+      unwrap(await h.useCases.get.execute({ ...h.base(), actorId: ACTORS.operator })),
+    );
+    expect(organizer.action?.reason).toBe("Alineación indebida");
+    expect(organizer.dispute?.resolutionReason).toBe("Alineación indebida");
+  });
+
   it("replaces a proposal awaiting confirmation and releases its references", async () => {
     const h = await setup();
     const proposed = unwrap(await h.propose(["m-1"]));
@@ -430,9 +466,38 @@ describe("RecordAdministrativeOfficialResultUseCase", () => {
     );
     expect(out.isErr() && out.error).toMatchObject({
       code: "results.administrative_result_invalid",
-      issue: { kind: "aggregate_contradicts_winner" },
+      issue: { kind: "series_contradicts_winner" },
     });
   });
+
+  it.each([
+    ["aggregate_score", null],
+    ["independent_matches", "series_contradicts_winner"],
+  ] as const)(
+    "judges the declared winner of a mixed series by the bracket rule (%s)",
+    async (mode, issue) => {
+      const h = await setup({ officialMatchCount: 2 });
+      h.seriesResolution.modes.set(ENCOUNTER, mode);
+      // m-1 ends 2-1 for the home club; a 0-5 slot gives the away Team 6-2 on aggregate,
+      // but only one match of two, which the bracket sends to a tiebreak.
+      const out = await h.useCases.administrative.execute(
+        input(h, {
+          winningTeamId: AWAY,
+          slots: [
+            {
+              officialSlot: 1,
+              source: "provider",
+              providerMatchRef: { providerKey: "ea-clubs", externalId: "m-1" },
+            },
+            { officialSlot: 2, source: "administrative", homeGoals: 0, awayGoals: 5 },
+          ],
+        }),
+      );
+      expect(out.isErr() ? out.error : null).toEqual(
+        issue === null ? null : expect.objectContaining({ issue: { kind: issue } }),
+      );
+    },
+  );
 
   it("officializes a walkover when the Encounter has no EA clubs connected", async () => {
     const h = await setup();

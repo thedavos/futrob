@@ -267,7 +267,11 @@ El operador con `encounters.results.approve` oficializa sin acuerdo de los Teams
 `administrative_defeat`. Cada slot es un marcador administrativo (0–99 por lado) o un
 `ProviderMatch` asociado al Encounter. Un walkover o una derrota administrativa exige ganador,
 al menos un slot administrativo y que cada marcador administrativo dé la victoria al ganador;
-el resultado manual no lleva ganador. Siempre exige `confirmed: true` y motivo; los flags de un
+el resultado manual no lleva ganador. En una serie de dos partidos, el ganador debe ganarla con
+la misma regla que usa el cuadro (`SeriesResolutionReaderPort`, leído del plan de fixture): goles
+agregados en `aggregate_score`, partidos ganados en `independent_matches`; si no, 400
+`results.administrative_result_invalid` con `series_contradicts_winner`. Siempre exige
+`confirmed: true` y motivo; los flags de un
 partido EA elegido exigen `acknowledgeIntegrityFlags`. Sirve sobre una selección sin propuesta,
 pendiente, disputada o en revisión, y tras anular un resultado. Nunca sobre una ya aprobada:
 para corregirla se anula y se registra otra.
@@ -283,10 +287,21 @@ El comando sigue el camino de aprobación de ADR-0016: lock de competición y de
 `OfficialResult` con base `administrative`, proyección de tablas, avance del cuadro y
 actividad en la misma transacción. Resuelve la disputa abierta con `administrative_result` y
 audita `administrative_result_approved` con tipo, ganador, origen de cada slot y motivo. Los
-slots administrativos cuentan para tablas y cuadro, pero no aportan estadísticas de jugadores
-ni de equipo. El portal público solo dice el tipo (`resultOrigin` con `?include=origin` en el
-calendario): nunca el motivo, el actor ni las referencias EA. Anular (`POST
-/official-results/{id}/void`) es idempotente y deja registrar otro resultado.
+slots administrativos cuentan para tablas, cuadro y partidos jugados del agregado de equipo,
+pero sus métricas (tiempo, tiros, pases…) quedan sin observar (`partial`), nunca en cero; no
+aportan estadísticas de jugadores ni rendimiento de equipo. El motivo solo lo ven el operador y
+la auditoría: la lectura de un Team (`actingTeamId`) recibe el tipo y el ganador, con `reason`
+de la acción y `resolutionReason` de la disputa en null. El portal público solo dice el tipo
+(`resultOrigin` con `?include=origin` en el calendario): nunca el motivo, el actor ni las
+referencias EA. Anular (`POST /official-results/{id}/void`) es idempotente y deja registrar
+otro resultado.
+
+Compatibilidad: un SDK anterior valida enums cerrados. Sin `?include=administrative`, las
+lecturas `GET /official-selection`, `GET /official-selection/disputes` y la respuesta de `void`
+mantienen el vocabulario previo: la acción se lee como `dispute_resolved_approved` (o
+`approved` sin disputa) sin `details.administrative`, la resolución de la disputa como null, la
+base de aprobación como `operator_resolution` y no se ofrece `record_administrative_result`.
+`@futrob/sdk` siempre pide el vocabulario nuevo.
 
 Entradas: Match Center (`Registrar resultado administrativo`), historial de una reprogramación
 cerrada como walkover (`Oficializar walkover`), la página de sanciones (`Oficializar derrota`),

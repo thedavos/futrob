@@ -184,9 +184,10 @@ sanciones, sorteo auditado).
 `administrative` por el mismo camino transaccional: lock de competición, lock de
 Encounter, comando, `projectOfficialResult`, `advanceFixtureFromOfficialResult` y actividad.
 La migración `0075_administrative_official_results.sql` guarda tipo y ganador. Cada slot guarda su origen (`provider` con la referencia EA, o `administrative` con el marcador).
-Los marcadores administrativos cuentan en tablas, desempates y avance del cuadro, pero no
-generan contribuciones de jugador ni de rendimiento de equipo, porque no hay partido
-observado. El avance orienta cada slot por Team (`encounterOrientedScore`), para que un partido
+Los marcadores administrativos cuentan en tablas, desempates, avance del cuadro y partidos
+jugados del agregado de equipo, pero no generan contribuciones de jugador, métricas de equipo
+ni rendimiento de equipo, porque no hay partido observado. El ganador de una serie se valida con
+el modo de resolución que usa el cuadro. El avance orienta cada slot por Team (`encounterOrientedScore`), para que un partido
 EA con local y visitante invertidos no cambie el ganador. El detalle de reglas, origen y
 huella del comando está en
 [results-selection-disputes](/docs/architecture/results-selection-disputes.md#resultado-administrativo-356).

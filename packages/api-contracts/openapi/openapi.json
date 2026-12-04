@@ -4274,6 +4274,17 @@
             "required": true,
             "name": "officialResultId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "administrative"
+              ]
+            },
+            "required": false,
+            "name": "include",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4313,7 +4324,7 @@
           "results"
         ],
         "summary": "Void an approved result and remove its official statistics",
-        "description": "Requires encounters.results.approve on the stored result scope. Uses the trusted service actor. Repeated calls converge without duplicate audit entries. Preserves approval history and releases provider references.",
+        "description": "Requires encounters.results.approve on the stored result scope. Uses the trusted service actor. Repeated calls converge without duplicate audit entries. Preserves approval history and releases provider references. Without `include=administrative`, an administrative approval basis reads as `operator_resolution`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9559,6 +9570,17 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "administrative"
+              ]
+            },
+            "required": false,
+            "name": "include",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1
             },
             "required": true,
@@ -9600,7 +9622,7 @@
           "results"
         ],
         "summary": "Read an Encounter's official selection as one of its Teams",
-        "description": "Proposals, redacted audit history, disputes and the commands the Team can issue. Command keys and request fingerprints are never exposed."
+        "description": "Proposals, redacted audit history, disputes and the commands the Team can issue. Command keys and request fingerprints are never exposed, nor the reason of an administrative result. Without `include=administrative`, administrative results (#356) read in the earlier vocabulary."
       }
     },
     "/organizations/{organizationId}/encounters/{encounterId}/official-selection/administrative-result": {
@@ -9697,6 +9719,17 @@
             "required": true,
             "name": "encounterId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "administrative"
+              ]
+            },
+            "required": false,
+            "name": "include",
+            "in": "query"
           }
         ],
         "responses": {
@@ -9730,7 +9763,7 @@
           "results"
         ],
         "summary": "Read the operational selection and dispute history as an operator",
-        "description": "Requires `encounters.results.approve` on the authenticated actor and Encounter scope. Returns the shared OfficialSelectionView, including redacted audit reasons, proposal deadlines and allowed operator actions. Command keys, fingerprints and raw provider payloads are never exposed. Reading does not process expiration."
+        "description": "Requires `encounters.results.approve` on the authenticated actor and Encounter scope. Returns the shared OfficialSelectionView, including redacted audit reasons, proposal deadlines and allowed operator actions. Command keys, fingerprints and raw provider payloads are never exposed. Reading does not process expiration. Without `include=administrative`, administrative results (#356) read in the earlier vocabulary."
       },
       "post": {
         "parameters": [

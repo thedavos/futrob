@@ -141,6 +141,7 @@ describe("administrativeSeriesIssue", () => {
           { officialSlot: 2, homeGoals: 3, awayGoals: 0 },
         ],
         HOME,
+        "aggregate_score",
       ),
     ).toBeNull();
   });
@@ -154,8 +155,31 @@ describe("administrativeSeriesIssue", () => {
           { officialSlot: 2, homeGoals: 3, awayGoals: 0 },
         ],
         HOME,
+        "aggregate_score",
       ),
-    ).toEqual({ kind: "aggregate_contradicts_winner" });
+    ).toEqual({ kind: "series_contradicts_winner" });
+  });
+
+  it("counts matches won in an independent-matches series, as the bracket does", () => {
+    const slots = [
+      { officialSlot: 1, homeGoals: 0, awayGoals: 1 },
+      { officialSlot: 2, homeGoals: 3, awayGoals: 0 },
+    ] as const;
+    // 3–1 on aggregate, but one match each: the bracket sends this series to a tiebreak.
+    expect(administrativeSeriesIssue(decision, slots, HOME, "independent_matches")).toEqual({
+      kind: "series_contradicts_winner",
+    });
+    expect(
+      administrativeSeriesIssue(
+        decision,
+        [
+          { officialSlot: 1, homeGoals: 1, awayGoals: 0 },
+          { officialSlot: 2, homeGoals: 3, awayGoals: 0 },
+        ],
+        HOME,
+        "independent_matches",
+      ),
+    ).toBeNull();
   });
 
   it("rejects an EA slot that cannot be attributed to the Encounter teams", () => {
@@ -164,6 +188,7 @@ describe("administrativeSeriesIssue", () => {
         decision,
         [null, { officialSlot: 2, homeGoals: 3, awayGoals: 0 }],
         HOME,
+        "aggregate_score",
       ),
     ).toEqual({ kind: "provider_slot_unattributable", officialSlot: 1 });
   });
@@ -174,6 +199,7 @@ describe("administrativeSeriesIssue", () => {
         { kind: "manual_result", winningTeamId: null },
         [{ officialSlot: 1, homeGoals: 0, awayGoals: 4 }],
         HOME,
+        "aggregate_score",
       ),
     ).toBeNull();
   });

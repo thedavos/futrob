@@ -1,5 +1,6 @@
 import type { ExternalReference, ProviderMatch } from "@futrob/game-data";
 import type { SelectionCommandDigestPort } from "../domain/ports/selection-command-digest.port.ts";
+import type { SeriesResolutionReaderPort } from "../domain/ports/series-resolution-reader.port.ts";
 import {
   asActorId,
   asCompetitionId,
@@ -43,7 +44,10 @@ import { SelectOfficialMatchesUseCase } from "./select-official-matches/select-o
 import { VoidOfficialResultUseCase } from "./void-official-result/void-official-result.use-case.ts";
 import { RecordAdministrativeOfficialResultUseCase } from "./record-administrative-official-result/record-administrative-official-result.use-case.ts";
 import type { AdministrativeOriginReaderPort } from "../domain/ports/administrative-origin-reader.port.ts";
-import type { AdministrativeOriginFacts } from "../domain/policies/administrative-result.ts";
+import type {
+  AdministrativeOriginFacts,
+  SeriesResolutionMode,
+} from "../domain/policies/administrative-result.ts";
 import {
   MemoryEncounterCandidateAssociations,
   WindowedProviderMatchReader,
@@ -136,6 +140,15 @@ export class ScriptedAdministrativeOrigins implements AdministrativeOriginReader
       return null;
     }
     return row.facts;
+  }
+}
+
+/** Series rules per Encounter, as scheduling stores them; unknown Encounters have no series. */
+export class ScriptedSeriesResolution implements SeriesResolutionReaderPort {
+  readonly modes = new Map<string, SeriesResolutionMode>();
+
+  async find(input: Parameters<SeriesResolutionReaderPort["find"]>[0]) {
+    return this.modes.get(input.encounterId) ?? null;
   }
 }
 
@@ -284,8 +297,10 @@ export function createSelectionHarness(options: HarnessOptions = {}) {
   }
 
   const administrativeOrigins = new ScriptedAdministrativeOrigins();
+  const seriesResolution = new ScriptedSeriesResolution();
   const common = {
     administrativeOrigins,
+    seriesResolution,
     commandDigest: createTestCommandDigest(),
     encounterReader: reader,
     selections,
