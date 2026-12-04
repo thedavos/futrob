@@ -1,8 +1,10 @@
 import type { OrgMembershipRole } from "../domain/value-objects/organization-membership-role.ts";
 import {
   asActorId,
+  compareByTime,
   compareTime,
   Panic,
+  TIME_SORT_DIRECTION,
   type ActorId,
   type ClockPort,
   type IdGeneratorPort,
@@ -24,6 +26,7 @@ import {
 import { ORGANIZATION_ROLE_PERMISSIONS } from "../domain/policies/organization-permissions.ts";
 import {
   INVITATION_STATUS,
+  invitationStatusAt,
   REDEEM_POLICY,
   type OrganizationInvitation,
 } from "../domain/entities/organization-invitation.ts";
@@ -31,6 +34,7 @@ import type { OrganizationMembership } from "../domain/entities/organization-mem
 import type {
   InvitationRepository,
   MultiRedemptionClaim,
+  OrganizationInvitationListQuery,
 } from "../domain/ports/invitation.repository.ts";
 import type { InvitationTokenPort } from "../domain/ports/invitation-token.port.ts";
 import type { MembershipRepository } from "../domain/ports/membership.repository.ts";
@@ -262,6 +266,8 @@ export class FakeInvitationRepository implements InvitationRepository {
   beforeClaim: (() => Promise<void>) | null = null;
   /** Yields before the multi CAS so tests can overlap concurrent redemptions. */
   beforeRedeem: (() => Promise<void>) | null = null;
+  /** Yields before the revoke CAS so tests can let a claim win the row first. */
+  beforeRevoke: (() => Promise<void>) | null = null;
 
   async create(invitation: OrganizationInvitation): Promise<void> {
     this.byHash.set(invitation.tokenHash, invitation);
@@ -273,6 +279,44 @@ export class FakeInvitationRepository implements InvitationRepository {
 
   lockByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null> {
     return this.findByTokenHash(tokenHash);
+  }
+
+  async findById(
+    organizationId: OrganizationId,
+    id: string,
+  ): Promise<OrganizationInvitation | null> {
+    return (
+      [...this.byHash.values()].find(
+        (row) => row.id === id && row.organizationId === organizationId,
+      ) ?? null
+    );
+  }
+
+  async listByOrganization(
+    query: OrganizationInvitationListQuery,
+  ): Promise<readonly OrganizationInvitation[]> {
+    return [...this.byHash.values()]
+      .filter(
+        (row) =>
+          row.organizationId === query.organizationId &&
+          !row.competitionId &&
+          invitationStatusAt(row, query.now) === query.status,
+      )
+      .sort(compareByTime((row) => row.createdAt, TIME_SORT_DIRECTION.desc))
+      .slice(0, query.limit);
+  }
+
+  async revokePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null> {
+    if (this.beforeRevoke) await this.beforeRevoke();
+    const current = await this.findById(organizationId, id);
+    if (!current || invitationStatusAt(current, now) !== INVITATION_STATUS.pending) return null;
+    const revoked: OrganizationInvitation = { ...current, status: INVITATION_STATUS.revoked };
+    this.byHash.set(revoked.tokenHash, revoked);
+    return revoked;
   }
 
   async hasRedemption(invitationId: string, actorId: ActorId): Promise<boolean> {

@@ -102,6 +102,8 @@ comprueba páginas, filtros, aislamiento y denegación 403 sin modificar datos.
 | `org-profile <orgId>`                                                                  | Perfil: nombre, slug, zona horaria y escudo                                                                  |
 | `org-mine`                                                                             | Membresías del actor                                                                                         |
 | `org-invite <orgId> <email> [--role role]`                                             | Invitación staff de organización                                                                             |
+| `org-invitations <orgId> [--status pending\|accepted\|expired\|revoked]`               | Invitaciones emitidas por estado (por defecto `pending`), las 100 más recientes                              |
+| `org-invitation-revoke <orgId> <invitationId>`                                         | Revoca una invitación pendiente; repetirla no falla                                                          |
 | `onboarding-status`                                                                    | Estado de onboarding del actor                                                                               |
 | `account-deletion-status`                                                              | Estado de eliminación de la cuenta: fecha y bloqueos                                                         |
 | `account-deletion-request`                                                             | Programa la eliminación; contraseña en `FUTROB_ACCOUNT_PASSWORD`                                             |

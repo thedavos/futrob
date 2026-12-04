@@ -14,6 +14,8 @@ import { run as apiHealth } from "./commands/api-health.ts";
 import { run as clubSearch } from "./commands/search-clubs.ts";
 import {
   orgCreate,
+  orgInvitationRevoke,
+  orgInvitations,
   orgInvite,
   orgMine,
   orgNameCheck,
@@ -115,6 +117,8 @@ const commands = {
   "org-profile": (args) => orgProfile(args),
   "org-mine": (args) => orgMine(args),
   "org-invite": (args) => orgInvite(args),
+  "org-invitations": (args) => orgInvitations(args),
+  "org-invitation-revoke": (args) => orgInvitationRevoke(args),
 
   "onboarding-status": (args) => onboardingStatus(args),
   "account-deletion-status": (args) => accountDeletionStatus(args),

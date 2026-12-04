@@ -3,8 +3,10 @@ import type {
   InvitationRepository,
   MembershipRepository,
   MembershipSummary,
+  InvitationStatus,
   MultiRedemptionClaim,
   OrganizationInvitation,
+  OrganizationInvitationListQuery,
   OrganizationLogo,
   OrganizationMembership,
 } from "@futrob/organizations";
@@ -41,6 +43,35 @@ const membershipRowSchema = z.object({
 const invitationClaimRowSchema = invitationRowSchema.extend({
   newly_claimed: z.boolean(),
 });
+
+/*
+ * SQL mirror of `invitationStatusAt`. `max_redemptions` is non-null for every `multi`
+ * row (check constraint), and the IS NOT NULL keeps the predicate two-valued anyway.
+ */
+const EXHAUSTED_SQL = `(redeem_policy = 'multi' AND max_redemptions IS NOT NULL
+  AND redeemed_count >= max_redemptions)`;
+
+function pendingAtSql(nowParam: string): string {
+  return `(status = 'pending' AND expires_at > ${nowParam} AND NOT ${EXHAUSTED_SQL})`;
+}
+
+function statusAtSql(status: InvitationStatus, nowParam: string): string {
+  switch (status) {
+    case INVITATION_STATUS.revoked:
+      return `(status = 'revoked')`;
+    case INVITATION_STATUS.accepted:
+      return `(status = 'accepted' OR (status <> 'revoked' AND ${EXHAUSTED_SQL}))`;
+    case INVITATION_STATUS.expired:
+      return `(status IN ('pending', 'expired') AND NOT ${EXHAUSTED_SQL}
+        AND (status = 'expired' OR expires_at <= ${nowParam}))`;
+    case INVITATION_STATUS.pending:
+      return pendingAtSql(nowParam);
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
+  }
+}
 
 function logoFromColumns(
   organizationId: OrganizationId,
@@ -219,6 +250,53 @@ export class PostgresInvitationRepository implements InvitationRepository {
        FROM organization_invitations WHERE token_hash = $1
        FOR UPDATE`,
       [tokenHash],
+    );
+    const row = result.rows[0];
+    return row ? rehydrateInvitation(invitationRowSchema.parse(row)) : null;
+  }
+
+  async findById(
+    organizationId: OrganizationId,
+    id: string,
+  ): Promise<OrganizationInvitation | null> {
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT ${INVITATION_COLUMNS}
+       FROM organization_invitations WHERE organization_id = $1 AND id = $2`,
+      [organizationId, id],
+    );
+    const row = result.rows[0];
+    return row ? rehydrateInvitation(invitationRowSchema.parse(row)) : null;
+  }
+
+  async listByOrganization(
+    query: OrganizationInvitationListQuery,
+  ): Promise<readonly OrganizationInvitation[]> {
+    // `clock` references `$3` even for statuses whose predicate ignores the time.
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT ${INVITATION_COLUMNS}
+       FROM organization_invitations
+       CROSS JOIN (SELECT $3::timestamptz AS now) AS clock
+       WHERE organization_id = $1
+         AND competition_id IS NULL
+         AND ${statusAtSql(query.status, "clock.now")}
+       ORDER BY created_at DESC, id DESC
+       LIMIT $2`,
+      [query.organizationId, query.limit, query.now.toISOString()],
+    );
+    return result.rows.map((row) => rehydrateInvitation(invitationRowSchema.parse(row)));
+  }
+
+  async revokePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null> {
+    const result = await getPgExecutor(this.pool).query(
+      `UPDATE organization_invitations
+       SET status = 'revoked'
+       WHERE organization_id = $1 AND id = $2 AND ${pendingAtSql("$3")}
+       RETURNING ${INVITATION_COLUMNS}`,
+      [organizationId, id, now.toISOString()],
     );
     const row = result.rows[0];
     return row ? rehydrateInvitation(invitationRowSchema.parse(row)) : null;

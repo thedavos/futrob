@@ -10376,6 +10376,123 @@
             }
           }
         }
+      },
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "accepted",
+                "expired",
+                "revoked"
+              ]
+            },
+            "required": true,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invitations in the requested status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOrganizationInvitationsResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "listOrganizationInvitations",
+        "tags": [
+          "organizations"
+        ],
+        "summary": "List organization invitations by status (requires organizations.invitations.manage)",
+        "description": "Returns the newest 100 organization-scope invitations in the requested status, newest first. Status is evaluated at read time: a lapsed invitation is `expired` and a fully redeemed multi-use link is `accepted`. Tokens are never returned."
+      }
+    },
+    "/organizations/{organizationId}/invitations/{invitationId}": {
+      "delete": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "invitationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "revokeOrganizationInvitation",
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Revoke a pending organization invitation (requires organizations.invitations.manage)",
+        "description": "Idempotent: revoking an already revoked invitation succeeds. An accepted or expired invitation answers 409 `organizations.invitation_already_decided`."
       }
     },
     "/organizations/{organizationId}/logo": {
@@ -30902,6 +31019,85 @@
         "required": [
           "entries",
           "nextCursor"
+        ]
+      },
+      "ListOrganizationInvitationsResponse": {
+        "type": "object",
+        "properties": {
+          "invitations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "staff",
+                    "member"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "accepted",
+                    "expired",
+                    "revoked"
+                  ]
+                },
+                "redeemPolicy": {
+                  "type": "string",
+                  "enum": [
+                    "single",
+                    "multi"
+                  ]
+                },
+                "maxRedemptions": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "exclusiveMinimum": 0
+                },
+                "redeemedCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "role",
+                "email",
+                "status",
+                "redeemPolicy",
+                "maxRedemptions",
+                "redeemedCount",
+                "createdAt",
+                "expiresAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "invitations"
         ]
       },
       "ListPlanRequestsResponse": {

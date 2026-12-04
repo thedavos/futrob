@@ -6,7 +6,9 @@ import {
   CreateOrganizationUseCase,
   GetOrganizationProfileUseCase,
   ListMembershipsForActorUseCase,
+  ListOrganizationInvitationsUseCase,
   InspectCompetitionInvitationUseCase,
+  RevokeOrganizationInvitationUseCase,
   SetOrganizationLogoUseCase,
   UpdateOrganizationProfileUseCase,
   type InvitationRepository,
@@ -92,6 +94,8 @@ export function createOrganizationsModule(deps: OrganizationsModuleDependencies)
     listMembershipsForActor: new ListMembershipsForActorUseCase(memberships),
     createInvitation: new CreateInvitationUseCase(ports),
     acceptInvitation: new AcceptInvitationUseCase(ports),
+    listOrganizationInvitations: new ListOrganizationInvitationsUseCase(ports),
+    revokeOrganizationInvitation: new RevokeOrganizationInvitationUseCase(ports),
     inspectCompetitionInvitation: new InspectCompetitionInvitationUseCase(ports),
     repositories: {
       organizations,

@@ -3,10 +3,12 @@ import { pathParams } from "@/http/openapi/path-params.ts";
 import {
   CreateInvitationResponse,
   CreateOrganizationInvitationRequest,
+  ListOrganizationInvitationsResponse,
   OrganizationProfile,
   ResolvePostAuthDestinationResponse,
 } from "@/http/openapi/components.ts";
 import {
+  listOrganizationInvitationsQuerySchema,
   listOrganizationMembersQuerySchema,
   listOrganizationMembersResponseSchema,
   acceptInvitationRequestSchema,
@@ -184,4 +186,35 @@ export const listOrganizationMembersRoute = defineRoute({
     schema: listOrganizationMembersResponseSchema,
   },
   errors: [400, 401, 403, 404, 409],
+});
+
+export const listOrganizationInvitationsRoute = defineRoute({
+  method: "get",
+  path: "/organizations/{organizationId}/invitations",
+  operationId: "listOrganizationInvitations",
+  tags: ["organizations"],
+  summary: "List organization invitations by status (requires organizations.invitations.manage)",
+  description:
+    "Returns the newest 100 organization-scope invitations in the requested status, newest first. Status is evaluated at read time: a lapsed invitation is `expired` and a fully redeemed multi-use link is `accepted`. Tokens are never returned.",
+  params: pathParams(["organizationId"]),
+  query: listOrganizationInvitationsQuerySchema,
+  success: {
+    status: 200,
+    description: "Invitations in the requested status",
+    schema: ListOrganizationInvitationsResponse,
+  },
+  errors: [400, 401, 403, 404],
+});
+
+export const revokeOrganizationInvitationRoute = defineRoute({
+  method: "delete",
+  path: "/organizations/{organizationId}/invitations/{invitationId}",
+  operationId: "revokeOrganizationInvitation",
+  tags: ["organizations"],
+  summary: "Revoke a pending organization invitation (requires organizations.invitations.manage)",
+  description:
+    "Idempotent: revoking an already revoked invitation succeeds. An accepted or expired invitation answers 409 `organizations.invitation_already_decided`.",
+  params: pathParams(["organizationId", "invitationId"]),
+  success: { status: 204, description: "Revoked" },
+  errors: [401, 403, 404, 409],
 });

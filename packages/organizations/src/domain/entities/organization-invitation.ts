@@ -41,3 +41,30 @@ export interface OrganizationInvitation {
   /** Count of distinct actors who have redeemed this invitation so far. */
   readonly redeemedCount: number;
 }
+
+/**
+ * The status an organizer sees at `now`. Stored `status` lags reality: expiry is only
+ * written back lazily, and a `multi` link stays `pending` after its last cupo is taken.
+ * Persistence adapters filter and revoke with the same rules.
+ */
+export function invitationStatusAt(
+  invitation: OrganizationInvitation,
+  now: Date,
+): InvitationStatus {
+  if (invitation.status === INVITATION_STATUS.revoked) return INVITATION_STATUS.revoked;
+  if (invitation.status === INVITATION_STATUS.accepted) return INVITATION_STATUS.accepted;
+  if (
+    invitation.redeemPolicy === REDEEM_POLICY.multi &&
+    invitation.maxRedemptions !== null &&
+    invitation.redeemedCount >= invitation.maxRedemptions
+  ) {
+    return INVITATION_STATUS.accepted;
+  }
+  if (
+    invitation.status === INVITATION_STATUS.expired ||
+    invitation.expiresAt.getTime() <= now.getTime()
+  ) {
+    return INVITATION_STATUS.expired;
+  }
+  return INVITATION_STATUS.pending;
+}

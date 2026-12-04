@@ -1,4 +1,8 @@
 import {
+  listOrganizationInvitationsQuerySchema,
+  listOrganizationInvitationsResponseSchema,
+  type ListOrganizationInvitationsQuery,
+  type ListOrganizationInvitationsResponse,
   listOrganizationMembersResponseSchema,
   type ListOrganizationMembersResponse,
   acceptInvitationRequestSchema,
@@ -167,6 +171,33 @@ export function createOrganizationsResource(http: HttpClient) {
         body,
         options,
         parse: (data) => createInvitationResponseSchema.parse(data),
+      });
+    },
+
+    async listInvitations(
+      organizationId: string,
+      query: ListOrganizationInvitationsQuery,
+      options: RequestOptions = {},
+    ): Promise<ListOrganizationInvitationsResponse> {
+      const { status } = listOrganizationInvitationsQuerySchema.parse(query);
+      return http.request({
+        path: `${apiPath("organizations", organizationId, "invitations")}?${new URLSearchParams({ status })}`,
+        method: "GET",
+        options,
+        parse: (data) => listOrganizationInvitationsResponseSchema.parse(data),
+      });
+    },
+
+    async revokeInvitation(
+      organizationId: string,
+      invitationId: string,
+      options: RequestOptions = {},
+    ): Promise<void> {
+      return http.request({
+        path: apiPath("organizations", organizationId, "invitations", invitationId),
+        method: "DELETE",
+        options,
+        parse: () => undefined,
       });
     },
 

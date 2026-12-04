@@ -1,5 +1,16 @@
-import type { ActorId } from "@futrob/shared-kernel";
-import type { OrganizationInvitation } from "../entities/organization-invitation.ts";
+import type { ActorId, OrganizationId } from "@futrob/shared-kernel";
+import type {
+  InvitationStatus,
+  OrganizationInvitation,
+} from "../entities/organization-invitation.ts";
+
+export interface OrganizationInvitationListQuery {
+  readonly organizationId: OrganizationId;
+  /** Matched against `invitationStatusAt(invitation, now)`, not the stored status. */
+  readonly status: InvitationStatus;
+  readonly now: Date;
+  readonly limit: number;
+}
 
 /**
  * Outcome of an atomic `multi` redemption attempt via `claimRedemption`.
@@ -19,6 +30,22 @@ export interface MultiRedemptionClaim {
 export interface InvitationRepository {
   create(invitation: OrganizationInvitation): Promise<void>;
   findByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null>;
+  findById(organizationId: OrganizationId, id: string): Promise<OrganizationInvitation | null>;
+  /** Organization-scope invitations only (no competition), newest first. */
+  listByOrganization(
+    query: OrganizationInvitationListQuery,
+  ): Promise<readonly OrganizationInvitation[]>;
+  /**
+   * Atomically revoke the invitation only while it is still pending at `now`
+   * (stored pending, unexpired, cupo not exhausted). Serializes with `claimPending`
+   * and `claimRedemption`, so exactly one of a revoke and a concurrent claim wins.
+   * Returns the revoked invitation, or `null` when it no longer was pending.
+   */
+  revokePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null>;
   /**
    * `findByTokenHash` that, inside a transaction, holds the invitation row until commit.
    * Acceptance reads it before the clock, so a claim that waited for a concurrent claimer

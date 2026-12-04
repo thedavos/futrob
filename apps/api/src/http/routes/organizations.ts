@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import {
+  listOrganizationInvitationsResponseSchema,
   listOrganizationMembersResponseSchema,
   acceptInvitationResponseSchema,
   createInvitationResponseSchema,
@@ -10,7 +11,7 @@ import {
   organizationSlugAvailabilityResponseSchema,
   resolvePostAuthDestinationResponseSchema,
 } from "@futrob/api-contracts";
-import { resolvePostAuthDestination } from "@futrob/organizations";
+import { resolvePostAuthDestination, type OrganizationInvitation } from "@futrob/organizations";
 import { asOrganizationId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { failureToHttp } from "@/http/errors.ts";
@@ -22,9 +23,11 @@ import {
   createOrganizationInvitationRoute,
   createOrganizationRoute,
   getOrganizationProfileRoute,
+  listOrganizationInvitationsRoute,
   listOrganizationMembersRoute,
   listMyOrganizationsRoute,
   resolvePostAuthDestinationRoute,
+  revokeOrganizationInvitationRoute,
   setOrganizationLogoRoute,
   updateOrganizationProfileRoute,
 } from "@/http/openapi/routes/organizations.ts";
@@ -198,6 +201,31 @@ export function registerOrganizationRoutes(app: Hono, deps: AppDeps): void {
     );
   });
 
+  secured.openapi(listOrganizationInvitationsRoute, async (c) => {
+    const result = await organizations.listOrganizationInvitations.execute({
+      organizationId: asOrganizationId(c.req.valid("param").organizationId),
+      actorId: c.get("actorId"),
+      status: c.req.valid("query").status,
+    });
+    if (!result.isOk()) return failureToHttp(result.error);
+    return jsonResponse(
+      listOrganizationInvitationsResponseSchema.parse({
+        invitations: result.value.invitations.map(organizationInvitationDto),
+      }),
+    );
+  });
+
+  secured.openapi(revokeOrganizationInvitationRoute, async (c) => {
+    const params = c.req.valid("param");
+    const result = await organizations.revokeOrganizationInvitation.execute({
+      organizationId: asOrganizationId(params.organizationId),
+      actorId: c.get("actorId"),
+      invitationId: params.invitationId,
+    });
+    if (!result.isOk()) return failureToHttp(result.error);
+    return new Response(null, { status: 204 });
+  });
+
   secured.openapi(acceptOrganizationInvitationRoute, async (c) => {
     const actorId = c.get("actorId");
     const body = c.req.valid("json");
@@ -222,4 +250,18 @@ export function registerOrganizationRoutes(app: Hono, deps: AppDeps): void {
   });
 
   app.route("/", secured);
+}
+
+function organizationInvitationDto(invitation: OrganizationInvitation) {
+  return {
+    id: invitation.id,
+    role: invitation.role,
+    email: invitation.email ?? null,
+    status: invitation.status,
+    redeemPolicy: invitation.redeemPolicy,
+    maxRedemptions: invitation.maxRedemptions,
+    redeemedCount: invitation.redeemedCount,
+    createdAt: invitation.createdAt.toISOString(),
+    expiresAt: invitation.expiresAt.toISOString(),
+  };
 }

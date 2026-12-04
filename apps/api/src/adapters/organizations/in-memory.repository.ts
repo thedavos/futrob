@@ -7,6 +7,7 @@ import type {
   Organization,
   OrganizationChanges,
   OrganizationInvitation,
+  OrganizationInvitationListQuery,
   OrganizationMembership,
   OrganizationRepository,
 } from "@futrob/organizations";
@@ -18,6 +19,7 @@ import {
 import {
   DEFAULT_ORGANIZATION_LOGO,
   INVITATION_STATUS,
+  invitationStatusAt,
   parseOrganizationLogo,
   parseOrganizationSlug,
   REDEEM_POLICY,
@@ -27,8 +29,10 @@ import {
   asActorId,
   asCompetitionId,
   asOrganizationId,
+  compareByTime,
   compareTime,
   Panic,
+  TIME_SORT_DIRECTION,
 } from "@futrob/shared-kernel";
 import { z } from "zod";
 import { pgTextSchema, pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
@@ -214,6 +218,43 @@ export class InMemoryInvitationRepository implements InvitationRepository {
   /** One process, no concurrent claimers to wait for. */
   lockByTokenHash(tokenHash: string): Promise<OrganizationInvitation | null> {
     return this.findByTokenHash(tokenHash);
+  }
+
+  async findById(
+    organizationId: OrganizationId,
+    id: string,
+  ): Promise<OrganizationInvitation | null> {
+    return (
+      [...this.byHash.values()].find(
+        (row) => row.id === id && row.organizationId === organizationId,
+      ) ?? null
+    );
+  }
+
+  async listByOrganization(
+    query: OrganizationInvitationListQuery,
+  ): Promise<readonly OrganizationInvitation[]> {
+    return [...this.byHash.values()]
+      .filter(
+        (row) =>
+          row.organizationId === query.organizationId &&
+          !row.competitionId &&
+          invitationStatusAt(row, query.now) === query.status,
+      )
+      .sort(compareByTime((row) => row.createdAt, TIME_SORT_DIRECTION.desc))
+      .slice(0, query.limit);
+  }
+
+  async revokePending(
+    organizationId: OrganizationId,
+    id: string,
+    now: Date,
+  ): Promise<OrganizationInvitation | null> {
+    const current = await this.findById(organizationId, id);
+    if (!current || invitationStatusAt(current, now) !== INVITATION_STATUS.pending) return null;
+    const revoked: OrganizationInvitation = { ...current, status: INVITATION_STATUS.revoked };
+    this.byHash.set(revoked.tokenHash, revoked);
+    return revoked;
   }
 
   async hasRedemption(invitationId: string, actorId: ActorId): Promise<boolean> {
