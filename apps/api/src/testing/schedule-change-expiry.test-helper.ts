@@ -208,6 +208,7 @@ export function expiryFlow(
         });
       },
     },
+    starts: { startChanged: async () => undefined },
     transaction: new PostgresTransactionPort(pool),
     requests:
       faults.beforeCommit || faults.afterCommit

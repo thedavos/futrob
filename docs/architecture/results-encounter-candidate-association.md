@@ -46,7 +46,7 @@ Do not copy score, clubs, players, or raw payload into this table. Join `provide
 
 - `AssociateEncounterCandidatesUseCase` upserts the current window. Idempotent.
 - `RecalculateEncounterCandidatesUseCase` is the same reconcile keyed by `encounterId`. The schedule change handoff (negotiated changes and direct fixture edits) and `EncounterParticipantsChangePort` (advancement, Swiss rounds and fixture pairing edits) call it.
-- `InvalidateEncounterCandidatesUseCase` withdraws every candidate's eligibility and keeps the rows. `EncounterParticipantsChangePort` calls it before recalculating, and `EncounterStartChangePort` calls it alone when a direct fixture edit moves the start, so a match of the previous start cannot be officialized before the handoff recalculates the new window.
+- `InvalidateEncounterCandidatesUseCase` withdraws every candidate's eligibility and keeps the rows. `EncounterParticipantsChangePort` calls it before recalculating. `EncounterStartChangePort` calls it alone when a direct fixture edit moves the start (#360) and when an accepted or organizer-resolved reschedule moves any slot, slot 2 alone included (#378). It runs in the same transaction and Encounter lock as the new schedule, so a match of the previous start cannot be officialized before the handoff recalculates the new window, and a failure rolls the schedule change back.
 - `SelectOfficialMatchesUseCase` requires an associated row with `eligible = true`. Code `results.candidate_not_associated` otherwise. Failed select does not overwrite the previous selection.
 
 `ListEncounterCandidatesUseCase` stays a live window read. It searches `candidateSearchWindowsFor`, the slot windows with overlapping ones merged, lists a match found by two windows once (by provider reference) and returns `windows`. `window` is the span from the first to the last window, kept for older clients. The SDK and the web BFF parse with `listEncounterCandidatesReadSchema`, which reads a response from an API that predates `windows` as its one `window`, because the web Worker can deploy first. Persist is for history and select integrity.
@@ -108,4 +108,5 @@ Not covered here:
 Applied reschedules are consumed from Scheduling's durable application handoff by
 `RecalculateRescheduledCandidates`, which calls
 `recalculateEncounterCandidates.execute({ organizationId, encounterId })` after the new slot starts
-are committed. See [scheduling-reschedule-negotiation.md](./scheduling-reschedule-negotiation.md).
+are committed. By then the application already withdrew every candidate (#378); the recalculation
+makes the in-window ones eligible again and leaves the rest as ineligible evidence. See [scheduling-reschedule-negotiation.md](./scheduling-reschedule-negotiation.md).

@@ -808,6 +808,7 @@ async function applicationFlow(
       fixtures: realFixtures,
       requests,
     }),
+    starts: { startChanged: async () => undefined },
     transaction: new PostgresTransactionPort(pool),
   };
   const timeZones = new CompetitionTimeZoneAdapter(competitions);
