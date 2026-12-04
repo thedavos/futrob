@@ -140,10 +140,15 @@ export class PostgresEncounterCandidateAssociationRepository implements Encounte
   constructor(private readonly pool: Pool) {}
 
   async loadForEncounter(organizationId: OrganizationId, encounterId: EncounterId) {
-    return runInPgAtomicScope(this.pool, async () => ({
-      associations: await this.listByEncounter(organizationId, encounterId),
-      generation: await this.currentGeneration(organizationId, encounterId),
-    }));
+    // Each statement sees its own snapshot. Reading the generation first makes a set committed
+    // between the two reads lose the caller's compare-and-swap instead of being deleted by it.
+    return runInPgAtomicScope(this.pool, async () => {
+      const generation = await this.currentGeneration(organizationId, encounterId);
+      return {
+        associations: await this.listByEncounter(organizationId, encounterId),
+        generation,
+      };
+    });
   }
 
   async replaceForEncounter(

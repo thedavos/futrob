@@ -38,7 +38,7 @@ Do not copy score, clubs, players, or raw payload into this table. Join `provide
 
 `id` is deterministic: `{organizationId}:{encounterId}:{providerKey}:{externalId}`. Upsert keeps that primary key. `replaceForEncounter` upserts the new set and deletes only the rows that left it, so a concurrent `writeIfEligible` never sees a row vanish and reappear.
 
-`encounter_candidate_sets.generation` is the compare-and-swap token for a full-set reconcile. `replaceForEncounter` must no-op and return `conflict` when `expectedGeneration` does not match. Associate and recalc re-read the Encounter and retry, so a stale window cannot overwrite a newer recalc.
+`encounter_candidate_sets.generation` is the compare-and-swap token for a full-set reconcile. `replaceForEncounter` must no-op and return `conflict` when `expectedGeneration` does not match. Associate and recalc re-read the Encounter and retry, so a stale window cannot overwrite a newer recalc. `loadForEncounter` reads the generation before the rows: under `READ COMMITTED` each statement has its own snapshot, so a set committed between the two reads makes the caller's swap conflict and retry instead of deleting the new rows.
 
 `writeIfEligible` is the select conditional write. Adapters must re-read eligibility and persist the selection in one Encounter-scoped critical section (in-memory mutex; Postgres runs one transaction that takes `SELECT ... FOR SHARE` on the required rows, so a concurrent replace waits until it ends). Recalc that marks a row ineligible before that write makes select fail with `results.candidate_not_associated`.
 
