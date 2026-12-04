@@ -22,13 +22,6 @@ export type MemberAccessManagement = {
   readonly grants: boolean;
 };
 
-export type OrganizationMemberChange = {
-  readonly id: string;
-  readonly description: string;
-  readonly performedBy: string;
-  readonly occurredAt: string;
-};
-
 export type MembersSectionState<T> =
   | { readonly kind: "loading" }
   | { readonly kind: "error"; readonly retry: () => void }

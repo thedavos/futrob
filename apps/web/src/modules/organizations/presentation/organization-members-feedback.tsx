@@ -49,7 +49,7 @@ export function MembersSectionFeedback({
   area,
 }: {
   readonly state: Exclude<MembersSectionState<never>, { kind: "data" }>;
-  readonly area: "list" | "changes";
+  readonly area: "list" | "invitations";
 }) {
   const { t } = useI18n();
   switch (state.kind) {

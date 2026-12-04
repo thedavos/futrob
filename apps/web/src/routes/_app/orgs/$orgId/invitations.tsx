@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
+import { OrganizationInvitationsRedirect } from "@/modules/organizations/presentation/organization-invitations-redirect.tsx";
 
 export const Route = createFileRoute("/_app/orgs/$orgId/invitations")({
   head: () => ({ meta: [{ title: "Invitaciones | Futrob" }] }),
-  component: () => <PageScaffold page="organization.invitations" />,
+  component: InvitationsRoute,
 });
+
+function InvitationsRoute() {
+  const { orgId } = Route.useParams();
+  return <OrganizationInvitationsRedirect organizationId={orgId} />;
+}

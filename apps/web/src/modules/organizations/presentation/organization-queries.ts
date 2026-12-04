@@ -5,6 +5,7 @@ import type {
   CreateCompetitionInvitationRequest,
   CreateOrganizationInvitationRequest,
   CreateOrganizationRequest,
+  OrganizationInvitationStatusDto,
   OrganizationNameAvailabilityRequest,
   OrganizationSlugAvailabilityRequest,
   UpdateOrganizationProfileRequest,
@@ -99,9 +100,64 @@ export function useAcceptInvitationMutation() {
 }
 
 export function useCreateOrganizationInvitationMutation(organizationId: string) {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: (input: CreateOrganizationInvitationRequest) =>
       organizationsBrowserClient.createOrganizationInvitation(organizationId, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations.invitationsAll(organizationId),
+      });
+    },
+  });
+}
+
+export function organizationInvitationsQueryOptions(
+  organizationId: string,
+  status: OrganizationInvitationStatusDto,
+) {
+  return {
+    queryKey: queryKeys.organizations.invitations(organizationId, status),
+    queryFn: async ({ signal }: { readonly signal: AbortSignal }) => {
+      try {
+        return {
+          kind: "data" as const,
+          ...(await organizationsBrowserClient.listInvitations(
+            organizationId,
+            { status },
+            { signal },
+          )),
+        };
+      } catch (error) {
+        if (error instanceof FutrobApiError && [401, 403, 404].includes(error.status)) {
+          return { kind: "denied" as const };
+        }
+        throw error;
+      }
+    },
+  };
+}
+
+export function useOrganizationInvitationsQuery(
+  organizationId: string,
+  status: OrganizationInvitationStatusDto,
+  enabled: boolean,
+) {
+  return useQuery({ ...organizationInvitationsQueryOptions(organizationId, status), enabled });
+}
+
+export function useRevokeOrganizationInvitationMutation(organizationId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      organizationsBrowserClient.revokeInvitation(organizationId, invitationId),
+    // A 409 means someone decided the invitation first; refresh either way to show its status.
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations.invitationsAll(organizationId),
+      }),
   });
 }
 

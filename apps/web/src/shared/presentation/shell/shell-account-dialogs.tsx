@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouterState } from "@tanstack/react-router";
 import {
   createContext,
   useCallback,
@@ -9,12 +8,10 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type RefObject,
 } from "react";
-import { FeedbackDialog } from "@/modules/identity/presentation/account/feedback-dialog.tsx";
 import { SettingsDialog } from "@/modules/identity/presentation/account/settings-dialog.tsx";
 
-export type ShellAccountDialog = "feedback" | "settings";
+export type ShellAccountDialog = "settings";
 
 /** Where an account menu lives: the sidebar, or the navigation sheet on mobile. */
 export type ShellAccountMenuSurface = "sidebar" | "sheet";
@@ -66,37 +63,12 @@ export function ShellAccountDialogsProvider({ children }: { readonly children: R
   return (
     <ShellAccountDialogsContext value={value}>
       {children}
-      <ShellFeedbackDialog
-        onOpenChange={onOpenChange}
-        open={dialog === "feedback"}
-        returnFocus={returnFocus}
-      />
       <SettingsDialog
         onOpenChange={onOpenChange}
         open={dialog === "settings"}
         returnFocus={returnFocus}
       />
     </ShellAccountDialogsContext>
-  );
-}
-
-function ShellFeedbackDialog({
-  open,
-  onOpenChange,
-  returnFocus,
-}: {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly returnFocus: RefObject<HTMLElement | null>;
-}) {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return (
-    <FeedbackDialog
-      onOpenChange={onOpenChange}
-      open={open}
-      pathname={pathname}
-      returnFocus={returnFocus}
-    />
   );
 }
 

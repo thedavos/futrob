@@ -7,7 +7,6 @@ import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { ProfileEditor } from "./profile-editor.tsx";
-import { FeedbackDialog } from "./feedback-dialog.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 import { PlayerProfilePageView } from "./player-profile-page.tsx";
 import { readyPlayerProfileFixture } from "@/modules/teams/presentation/player-story-fixtures.ts";
@@ -104,16 +103,6 @@ function Frame({
   );
 }
 
-function FeedbackExample({ locale = "es" }: { locale?: Locale }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <Frame locale={locale}>
-      <Button onClick={() => setOpen(true)}>Feedback</Button>
-      <FeedbackDialog onOpenChange={setOpen} open={open} pathname="/player/matches" />
-    </Frame>
-  );
-}
-
 function SettingsExample({
   locale = "es",
   deletion,
@@ -166,8 +155,6 @@ export const SaveError: Story = {
     </Frame>
   ),
 };
-export const Feedback: Story = { render: () => <FeedbackExample /> };
-export const FeedbackEnglish: Story = { render: () => <FeedbackExample locale="en" /> };
 export const Settings: Story = { render: () => <SettingsExample /> };
 export const SettingsEnglish: Story = { render: () => <SettingsExample locale="en" /> };
 export const SettingsDeletionBlocked: Story = {

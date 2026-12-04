@@ -11,7 +11,6 @@ import {
 } from "@/shared/presentation/live-status-region.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
-import { FeedbackDialog } from "./feedback-dialog.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 import {
   PlayerProfileAccountsSkeleton,
@@ -65,29 +64,6 @@ describe("personal account", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Perfil guardado");
     expect(save.mock.calls.at(-1)?.[0]).toBe("Alex García");
     expect(screen.getByLabelText("Correo de la cuenta")).toHaveAttribute("readonly");
-  });
-
-  it("shows a disabled feedback send action and preserves the draft across close", () => {
-    const change = vi.fn();
-    const view = frame(<FeedbackDialog onOpenChange={change} open pathname="/player" />);
-    fireEvent.change(screen.getByLabelText("Tu mensaje"), { target: { value: "Missing match" } });
-    expect(screen.getByRole("button", { name: "Enviar feedback" })).toBeDisabled();
-    expect(screen.getByText(/Tu mensaje no se ha enviado/)).toBeVisible();
-    view.rerender(
-      <I18nProvider initialLocale="es">
-        <QueryTestProvider>
-          <FeedbackDialog onOpenChange={change} open={false} pathname="/player" />
-        </QueryTestProvider>
-      </I18nProvider>,
-    );
-    view.rerender(
-      <I18nProvider initialLocale="es">
-        <QueryTestProvider>
-          <FeedbackDialog onOpenChange={change} open pathname="/player" />
-        </QueryTestProvider>
-      </I18nProvider>,
-    );
-    expect(screen.getByLabelText("Tu mensaje")).toHaveValue("Missing match");
   });
 });
 

@@ -12,7 +12,10 @@ import type {
   CreateOrganizationRequest,
   CreateOrganizationResponse,
   ListMyMembershipsResponse,
+  ListOrganizationInvitationsQuery,
+  ListOrganizationInvitationsResponse,
   ListOrganizationMembersResponse,
+  OrganizationInvitationDto,
   OrganizationNameAvailabilityRequest,
   OrganizationNameAvailabilityResponse,
   OrganizationProfileDto,
@@ -72,6 +75,8 @@ export type OrganizationsStoryState = {
   readonly memberships: ListMyMembershipsResponse;
   readonly changeRole: "success" | "pending" | "lastOrganizer";
   readonly grants: ListAccessGrantsResponse["grants"];
+  readonly invitations: readonly OrganizationInvitationDto[];
+  readonly revokeInvitation: "success" | "pending" | "alreadyDecided";
 };
 
 const hang = <T>(): Promise<T> => new Promise(() => undefined);
@@ -101,6 +106,8 @@ let state: OrganizationsStoryState = {
   memberships: { memberships: [] },
   changeRole: "success",
   grants: [],
+  invitations: [],
+  revokeInvitation: "success",
 };
 
 export function configureOrganizationsStory(next: Partial<OrganizationsStoryState>): void {
@@ -116,6 +123,8 @@ export function configureOrganizationsStory(next: Partial<OrganizationsStoryStat
     memberships: { memberships: [] },
     changeRole: "success",
     grants: [],
+    invitations: [],
+    revokeInvitation: "success",
     ...next,
   };
 }
@@ -148,6 +157,36 @@ export const organizationsBrowserClient = {
   },
   listMemberGrants(_organizationId: string, _actorId: string): Promise<ListAccessGrantsResponse> {
     return Promise.resolve({ grants: state.grants });
+  },
+  listInvitations(
+    _organizationId: string,
+    query: ListOrganizationInvitationsQuery,
+  ): Promise<ListOrganizationInvitationsResponse> {
+    return Promise.resolve({
+      invitations: state.invitations.filter((invitation) => invitation.status === query.status),
+    });
+  },
+  revokeInvitation(_organizationId: string, invitationId: string): Promise<void> {
+    switch (state.revokeInvitation) {
+      case "pending":
+        return hang();
+      case "alreadyDecided":
+        return Promise.reject(invitationError("organizations.invitation_already_decided", 409));
+      case "success":
+        state = {
+          ...state,
+          invitations: state.invitations.map((invitation) =>
+            invitation.id === invitationId && invitation.status === "pending"
+              ? { ...invitation, status: "revoked" }
+              : invitation,
+          ),
+        };
+        return Promise.resolve();
+      default: {
+        const _exhaustive: never = state.revokeInvitation;
+        return _exhaustive;
+      }
+    }
   },
   listMine(): Promise<ListMyMembershipsResponse> {
     return Promise.resolve(state.memberships);

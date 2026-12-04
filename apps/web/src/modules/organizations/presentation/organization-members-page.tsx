@@ -1,6 +1,11 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
+import type { OrganizationInvitationStatusDto } from "@futrob/api-contracts";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import {
   applyStyles,
+  Button,
   PageHeader,
   PageHeaderActions,
   PageHeaderDescription,
@@ -10,14 +15,18 @@ import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import type { CanQuery } from "@/shared/presentation/permissions/use-can.ts";
+import type { OrganizationInvitationsSectionProps } from "./organization-invitations-section.tsx";
 import { OrganizationMemberInvitationDialog } from "./organization-member-invitation-dialog.tsx";
 import type {
   MemberAccessManagement,
   MembersSectionState,
-  OrganizationMemberChange,
   OrganizationMemberView,
 } from "./organization-members-model.ts";
-import { useOrganizationMembersQuery } from "./organization-queries.ts";
+import {
+  useOrganizationInvitationsQuery,
+  useOrganizationMembersQuery,
+  useRevokeOrganizationInvitationMutation,
+} from "./organization-queries.ts";
 import { organizationMemberView } from "./organization-members-model.ts";
 import { OrganizationMembersSections } from "./organization-members-sections.tsx";
 import { styles as memberStyles } from "./organization-members-sections.styles.ts";
@@ -25,7 +34,7 @@ import { styles as memberStyles } from "./organization-members-sections.styles.t
 const CAPABILITIES = {
   invite: ORGANIZATION_PERMISSION.invitationsManage,
   members: ORGANIZATION_PERMISSION.membershipsRead,
-  changes: ORGANIZATION_PERMISSION.auditRead,
+  audit: ORGANIZATION_PERMISSION.auditTrailRead,
   roles: ORGANIZATION_PERMISSION.rolesManage,
   grants: ORGANIZATION_PERMISSION.grantsManage,
 };
@@ -41,43 +50,92 @@ const styles = stylex.create({
   },
 });
 
-export function OrganizationMembersPage({ organizationId }: { readonly organizationId: string }) {
-  const { t } = useI18n();
-  const access = useCapabilities({ organizationId }, CAPABILITIES);
-  const query = useOrganizationMembersQuery(
-    organizationId,
-    !access.loading && !access.unavailable && access.members,
-  );
+type SectionQuery = {
+  readonly isError: boolean;
+  readonly isFetching: boolean;
+  readonly refetch: () => Promise<object>;
+};
+
+type SectionData<Item> =
+  | { readonly kind: "denied" }
+  | { readonly kind: "data"; readonly items: readonly Item[] }
+  | undefined;
+
+/** Folds capability and query state into one section state; each section passes its own gate. */
+function sectionState<Item>(
+  access: { readonly loading: boolean; readonly unavailable: boolean },
+  allowed: boolean,
+  query: SectionQuery,
+  data: SectionData<Item>,
+): MembersSectionState<Item> {
   const retry = () => {
     void query.refetch();
   };
-  let members: MembersSectionState<OrganizationMemberView>;
-  if (access.loading) members = { kind: "loading" };
-  else if (access.unavailable) members = { kind: "unavailable" };
-  else if (!access.members || query.data?.kind === "denied") members = { kind: "denied" };
-  else if (query.data?.kind === "data")
-    members = {
+  if (access.loading) return { kind: "loading" };
+  if (access.unavailable) return { kind: "unavailable" };
+  if (!allowed || data?.kind === "denied") return { kind: "denied" };
+  if (data?.kind === "data")
+    return {
       kind: "data",
-      items: query.data.members.map((member) =>
-        organizationMemberView(member, t("organizations.members.unknownName")),
-      ),
+      items: data.items,
       refresh: query.isError
         ? { kind: "error", retry }
         : query.isFetching
           ? { kind: "pending" }
           : { kind: "idle" },
     };
-  else if (query.isError) members = { kind: "error", retry };
-  else members = { kind: "loading" };
+  if (query.isError) return { kind: "error", retry };
+  return { kind: "loading" };
+}
+
+export function OrganizationMembersPage({ organizationId }: { readonly organizationId: string }) {
+  const { t } = useI18n();
+  const access = useCapabilities({ organizationId }, CAPABILITIES);
+  const ready = !access.loading && !access.unavailable;
+  const [invitationStatus, setInvitationStatus] =
+    useState<OrganizationInvitationStatusDto>("pending");
+  const membersQuery = useOrganizationMembersQuery(organizationId, ready && access.members);
+  const invitationsQuery = useOrganizationInvitationsQuery(
+    organizationId,
+    invitationStatus,
+    ready && access.invite,
+  );
+  const revoke = useRevokeOrganizationInvitationMutation(organizationId);
+  const members = sectionState(
+    access,
+    access.members,
+    membersQuery,
+    membersQuery.data?.kind === "data"
+      ? {
+          kind: "data",
+          items: membersQuery.data.members.map((member) =>
+            organizationMemberView(member, t("organizations.members.unknownName")),
+          ),
+        }
+      : membersQuery.data,
+  );
   return (
     <OrganizationMembersView
-      changes={{
-        kind: access.loading
-          ? "loading"
-          : access.unavailable || access.changes
-            ? "unavailable"
-            : "denied",
-      }}
+      auditAllowed={ready && access.audit}
+      invitations={
+        access.loading || access.unavailable || access.invite
+          ? {
+              state: sectionState(
+                access,
+                access.invite,
+                invitationsQuery,
+                invitationsQuery.data?.kind === "data"
+                  ? { kind: "data", items: invitationsQuery.data.invitations }
+                  : invitationsQuery.data,
+              ),
+              status: invitationStatus,
+              onStatusChange: setInvitationStatus,
+              onRevoke: async (invitationId) => {
+                await revoke.mutateAsync(invitationId);
+              },
+            }
+          : undefined
+      }
       invite={{
         allowed: !access.unavailable && access.invite,
         loading: access.loading,
@@ -85,8 +143,8 @@ export function OrganizationMembersPage({ organizationId }: { readonly organizat
       }}
       manage={{
         organizationId,
-        roles: !access.loading && !access.unavailable && access.roles,
-        grants: !access.loading && !access.unavailable && access.grants,
+        roles: ready && access.roles,
+        grants: ready && access.grants,
       }}
       members={members}
       organizationId={organizationId}
@@ -97,34 +155,52 @@ export function OrganizationMembersPage({ organizationId }: { readonly organizat
 export function OrganizationMembersView({
   organizationId,
   invite,
+  auditAllowed = false,
   members = { kind: "unavailable" },
-  changes = { kind: "unavailable" },
+  invitations,
   manage,
 }: {
   readonly organizationId: string;
   readonly invite: CanQuery;
+  readonly auditAllowed?: boolean;
   readonly manage?: MemberAccessManagement;
   readonly members?: MembersSectionState<OrganizationMemberView>;
-  readonly changes?: MembersSectionState<OrganizationMemberChange>;
+  readonly invitations?: OrganizationInvitationsSectionProps;
 }) {
   const { t } = useI18n();
+  const showInvite = invite.loading || invite.allowed;
   return (
     <main {...applyStyles(styles.main, memberStyles.mediumText)}>
       <PageHeader className={styles.header}>
         <PageHeaderTitle>{t("pages.organization.members.title")}</PageHeaderTitle>
         <PageHeaderDescription>{t("pages.organization.members.subtitle")}</PageHeaderDescription>
-        {invite.loading || invite.allowed ? (
+        {showInvite || auditAllowed ? (
           <PageHeaderActions className={styles.actions}>
-            <OrganizationMemberInvitationDialog
-              disabled={invite.loading}
-              organizationId={organizationId}
-            />
+            {auditAllowed ? (
+              <Button
+                nativeButton={false}
+                render={
+                  <Link params={{ orgId: organizationId }} to="/orgs/$orgId/settings/audit" />
+                }
+                role="link"
+                variant="outline"
+              >
+                <ClockCounterClockwiseIcon aria-hidden="true" />
+                {t("organizations.members.auditLink")}
+              </Button>
+            ) : null}
+            {showInvite ? (
+              <OrganizationMemberInvitationDialog
+                disabled={invite.loading}
+                organizationId={organizationId}
+              />
+            ) : null}
           </PageHeaderActions>
         ) : null}
       </PageHeader>
       <OrganizationMembersSections
         key={organizationId}
-        changes={changes}
+        invitations={invitations}
         manage={manage}
         members={members}
       />
