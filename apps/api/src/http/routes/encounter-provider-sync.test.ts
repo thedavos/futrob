@@ -232,7 +232,15 @@ function encounterSyncBehavior(backend: () => Promise<Backend>) {
 
     const partial = await as(HOME_CAPTAIN, "POST");
     expect(partial.status).toBe(202);
-    expect((await requestedOf(partial)).jobs).toHaveLength(3);
+    const started = await requestedOf(partial);
+    expect(started.jobs).toHaveLength(3);
+    expect(started.sync.state).toBe("syncing");
+    expect(started.quotaExhausted).toMatchObject({
+      code: "game_data.sync_quota_exhausted",
+      planLimit: "provider_sync_jobs",
+      max: 60,
+      used: 60,
+    });
 
     const exhausted = await as(HOME_CAPTAIN, "POST");
     expect(exhausted.status).toBe(402);

@@ -32,6 +32,16 @@ export const requestEncounterProviderSyncResponseSchema = z.object({
   sync: encounterProviderSyncSchema,
   /** Jobs this request created, for the web Worker to publish; empty when all were covered. */
   jobs: z.array(z.object({ id: z.string().min(1), requestId: z.string().min(1) })),
+  /** The quota ran out after the listed jobs; the remaining clubs and modes were not synced. */
+  quotaExhausted: z
+    .object({
+      code: z.literal("game_data.sync_quota_exhausted"),
+      planLimit: z.literal("provider_sync_jobs"),
+      max: z.number().int().nonnegative(),
+      used: z.number().int().nonnegative(),
+      resetsAt: z.string().datetime(),
+    })
+    .nullable(),
 });
 
 export type RequestEncounterProviderSyncResponse = z.infer<

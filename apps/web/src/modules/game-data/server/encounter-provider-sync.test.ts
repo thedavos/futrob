@@ -5,10 +5,15 @@ import { handleRequestEncounterProviderSync } from "./encounter-provider-sync.ts
 const requestId = "032141c9-0574-4129-86d4-7192bdbbcadd";
 const syncing = { state: "syncing", lastCompletedAt: null, nextRetryAt: null, lastErrorCode: null };
 
-function setup(answer: () => Promise<unknown>, queueAvailable = true) {
+function setup(
+  answer: () => Promise<unknown>,
+  queueAvailable = true,
+  send: (message: unknown) => Promise<void> = async () => {},
+) {
   const sent: unknown[] = [];
+  const reported: unknown[] = [];
   let requested = 0;
-  const send = (encounterId: string) =>
+  const request = (encounterId: string) =>
     handleRequestEncounterProviderSync(
       new Request(`https://app.futrob.test/api/v1/encounters/${encounterId}/provider-sync`, {
         method: "POST",
@@ -28,10 +33,18 @@ function setup(answer: () => Promise<unknown>, queueAvailable = true) {
           },
         }),
         getQueue: async () =>
-          queueAvailable ? { send: async (message) => void sent.push(message) } : undefined,
+          queueAvailable
+            ? {
+                send: async (message) => {
+                  sent.push(message);
+                  await send(message);
+                },
+              }
+            : undefined,
+        report: (cause) => void reported.push(cause),
       },
     );
-  return { send, sent, requested: () => requested };
+  return { send: request, sent, reported, requested: () => requested };
 }
 
 describe("an Encounter's EA sync through the web Worker", () => {
@@ -39,17 +52,49 @@ describe("an Encounter's EA sync through the web Worker", () => {
     const { send, sent } = setup(async () => ({
       sync: syncing,
       jobs: [{ id: "job-1", requestId }],
+      quotaExhausted: null,
     }));
 
     const response = await send("encounter-1");
 
     expect(response.status).toBe(202);
-    expect(await response.json()).toEqual({ sync: syncing, jobs: [{ id: "job-1", requestId }] });
+    expect(await response.json()).toEqual({
+      sync: syncing,
+      jobs: [{ id: "job-1", requestId }],
+      quotaExhausted: null,
+    });
     expect(sent).toEqual([{ jobId: "job-1", requestId }]);
   });
 
+  it("still publishes the other jobs and answers with the sync when one send fails", async () => {
+    const jobs = ["job-1", "job-2", "job-3"].map((id) => ({ id, requestId }));
+    const outage = new Error("queue unavailable");
+    const { send, sent, reported } = setup(
+      async () => ({ sync: syncing, jobs, quotaExhausted: null }),
+      true,
+      async (message) => {
+        if ((message as { jobId: string }).jobId === "job-2") throw outage;
+      },
+    );
+
+    const response = await send("encounter-1");
+
+    // The jobs are persisted; the recovery cron runs the one the queue missed.
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ sync: syncing });
+    expect(sent.map((message) => (message as { jobId: string }).jobId)).toEqual([
+      "job-1",
+      "job-2",
+      "job-3",
+    ]);
+    expect(reported).toEqual([outage]);
+  });
+
   it("asks the API for nothing while no queue could run the jobs", async () => {
-    const { send, requested } = setup(async () => ({ sync: syncing, jobs: [] }), false);
+    const { send, requested } = setup(
+      async () => ({ sync: syncing, jobs: [], quotaExhausted: null }),
+      false,
+    );
 
     const response = await send("encounter-1");
 

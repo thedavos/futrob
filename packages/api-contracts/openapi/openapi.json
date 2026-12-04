@@ -39359,11 +39359,51 @@
                 "requestId"
               ]
             }
+          },
+          "quotaExhausted": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "game_data.sync_quota_exhausted"
+                ]
+              },
+              "planLimit": {
+                "type": "string",
+                "enum": [
+                  "provider_sync_jobs"
+                ]
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "used": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "resetsAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "code",
+              "planLimit",
+              "max",
+              "used",
+              "resetsAt"
+            ]
           }
         },
         "required": [
           "sync",
-          "jobs"
+          "jobs",
+          "quotaExhausted"
         ]
       },
       "RequestOrganizationPlanRequest": {

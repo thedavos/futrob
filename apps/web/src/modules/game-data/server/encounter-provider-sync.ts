@@ -28,6 +28,8 @@ type EncounterParams = Readonly<{ encounterId: string }>;
 /**
  * The API decides who may sync and what it costs; this Worker publishes the jobs it created.
  * Without a queue nothing is requested, so no quota is spent on jobs nobody would run soon.
+ * Once the API created the jobs the sync is accepted, even if a send fails, so the person
+ * follows it while the recovery cron runs what the queue missed.
  */
 export async function handleRequestEncounterProviderSync(
   request: Request,
@@ -35,6 +37,7 @@ export async function handleRequestEncounterProviderSync(
   deps: {
     readonly connect: ConnectEncounterSyncApi;
     readonly getQueue: () => Promise<ProviderSyncJobQueue | undefined>;
+    readonly report: (cause: unknown) => void;
   },
 ): Promise<Response> {
   return respond(async () => {
@@ -51,7 +54,7 @@ export async function handleRequestEncounterProviderSync(
       );
     }
     const requested = await client.encounters.requestProviderSync(params.encounterId);
-    await publishProviderSyncJobs(queue, requested.jobs);
+    for (const cause of await publishProviderSyncJobs(queue, requested.jobs)) deps.report(cause);
     return jsonResponse(requestEncounterProviderSyncResponseSchema.parse(requested), 202);
   });
 }

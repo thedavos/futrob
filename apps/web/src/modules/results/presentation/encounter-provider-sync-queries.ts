@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { EncounterProviderSyncDto } from "@futrob/api-contracts";
+import type {
+  EncounterProviderSyncDto,
+  RequestEncounterProviderSyncResponse,
+} from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
@@ -54,7 +57,11 @@ export function useEncounterProviderSync(input: {
 
   const sync = useMutation({
     mutationFn: () => browserSdkClient().encounters.requestProviderSync(input.encounterId),
-    onSuccess: (requested) => queryClient.setQueryData(statusKey, requested.sync),
+    onSuccess: async (requested) => {
+      // A read sent before this request would land after it and stop the polling.
+      await queryClient.cancelQueries({ queryKey: statusKey });
+      queryClient.setQueryData(statusKey, requested.sync);
+    },
     onError: (error) => {
       // A club was unlinked meanwhile: the candidate list explains which Team lacks one.
       if (error instanceof FutrobApiError && error.status === 409) {
@@ -67,7 +74,7 @@ export function useEncounterProviderSync(input: {
   return {
     status: status.data,
     requesting: sync.isPending,
-    failure: sync.error ? failureOf(sync.error) : null,
+    failure: sync.error ? failureOf(sync.error) : partialFailureOf(sync.data),
     organizationId: input.organizationId,
     request: () => sync.mutate(),
   };
@@ -85,6 +92,13 @@ function pollDelay(status: EncounterProviderSyncDto | undefined): number | false
 /** Who cannot sync, or an Encounter that cannot be synced, gets no action at all. */
 function isRefusal(error: Error | null): boolean {
   return error instanceof FutrobApiError && [401, 403, 404, 409].includes(error.status);
+}
+
+/** Jobs started, but the quota ran out before every club and mode. */
+function partialFailureOf(
+  requested: RequestEncounterProviderSyncResponse | undefined,
+): ProviderSyncFailure | null {
+  return requested?.quotaExhausted ? { upsell: requested.quotaExhausted.code } : null;
 }
 
 function failureOf(error: Error): ProviderSyncFailure {

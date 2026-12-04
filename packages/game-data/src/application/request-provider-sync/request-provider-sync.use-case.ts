@@ -24,6 +24,8 @@ export interface RequestedProviderSync {
   /** Jobs this request created; the caller publishes them to the queue. */
   readonly jobs: readonly EnqueuedProviderSyncJobRef[];
   readonly summary: ProviderSyncSummary;
+  /** Set when the quota ran out after some jobs, so the rest of the targets were not synced. */
+  readonly quotaExhausted: ProviderSyncQuotaExhausted | null;
 }
 
 /**
@@ -80,6 +82,10 @@ export class RequestProviderSyncUseCase {
     }
 
     if (refusal && jobs.length === 0) return err(refusal);
-    return ok({ jobs, summary: summarizeProviderSync(latest, now, cooldownMs) });
+    return ok({
+      jobs,
+      summary: summarizeProviderSync(latest, now, cooldownMs),
+      quotaExhausted: refusal,
+    });
   }
 }

@@ -334,7 +334,11 @@ describe("Encounter page", () => {
         };
         if (init?.method === "POST") {
           requested = true;
-          return Response.json({ sync: syncing, jobs: [{ id: "job-1", requestId: "r-1" }] });
+          return Response.json({
+            sync: syncing,
+            jobs: [{ id: "job-1", requestId: "r-1" }],
+            quotaExhausted: null,
+          });
         }
         if (finished) {
           return Response.json({
@@ -364,6 +368,94 @@ describe("Encounter page", () => {
     expect(sent.filter((request) => request.method === "POST")).toEqual([
       { method: "POST", path: SYNC_PATH },
     ]);
+  });
+
+  it("keeps following a sync accepted while an older status read was still on its way", async () => {
+    let releaseStaleRead = () => {};
+    const staleRead = new Promise<void>((resolve) => {
+      releaseStaleRead = resolve;
+    });
+    let reads = 0;
+    let finished = false;
+    const syncing = {
+      state: "syncing",
+      lastCompletedAt: null,
+      nextRetryAt: null,
+      lastErrorCode: null,
+    };
+    serve({
+      [VIEW_PATH]: () => Response.json(encounterView()),
+      [CANDIDATES_PATH]: () => Response.json(ready(finished ? [m1] : [])),
+      [SYNC_PATH]: async (init) => {
+        if (init?.method === "POST") {
+          return Response.json({
+            sync: syncing,
+            jobs: [{ id: "job-1", requestId: "r-1" }],
+            quotaExhausted: null,
+          });
+        }
+        reads += 1;
+        if (reads === 1) {
+          await staleRead;
+          return Response.json({ state: "idle" });
+        }
+        return Response.json(
+          finished
+            ? {
+                state: "succeeded",
+                lastCompletedAt: "2026-09-15T02:00:00.000Z",
+                cooldownUntil: null,
+              }
+            : syncing,
+        );
+      },
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderEncounter();
+
+    await user.click(await screen.findByRole("button", { name: "Sincronizar con EA" }));
+    expect(await screen.findByRole("button", { name: "Sincronizando con EA" })).toBeDisabled();
+    releaseStaleRead();
+    finished = true;
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+    expect(
+      await screen.findByRole("listitem", { name: /^Cuervos EA contra Maderas EA/ }),
+    ).toBeTruthy();
+  });
+
+  it("points to Plan y uso when the quota ran out partway, while following the jobs it did start", async () => {
+    const user = userEvent.setup();
+    serve({
+      [VIEW_PATH]: () => Response.json(encounterView()),
+      [CANDIDATES_PATH]: () => Response.json(ready([m1])),
+      [SYNC_PATH]: (init) =>
+        init?.method === "POST"
+          ? Response.json({
+              sync: {
+                state: "syncing",
+                lastCompletedAt: null,
+                nextRetryAt: null,
+                lastErrorCode: null,
+              },
+              jobs: [{ id: "job-1", requestId: "r-1" }],
+              quotaExhausted: {
+                code: "game_data.sync_quota_exhausted",
+                planLimit: "provider_sync_jobs",
+                max: 60,
+                used: 60,
+                resetsAt: "2026-10-01T00:00:00.000Z",
+              },
+            })
+          : Response.json({ state: "idle" }),
+    });
+    renderEncounter();
+
+    await user.click(await screen.findByRole("button", { name: "Sincronizar con EA" }));
+
+    expect(await screen.findByRole("button", { name: "Sincronizando con EA" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Ver plan y uso" })).toBeTruthy();
   });
 
   it("points to Plan y uso when the quota is spent and keeps «Actualizar candidatos» a plain reread", async () => {

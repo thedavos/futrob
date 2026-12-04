@@ -473,6 +473,7 @@ describe("encounter EA sync", () => {
                   lastErrorCode: null,
                 },
                 jobs: [{ id: "job-1", requestId: "request-1" }],
+                quotaExhausted: null,
               },
               { status: 202 },
             )
@@ -488,6 +489,7 @@ describe("encounter EA sync", () => {
     await expect(client.encounters.requestProviderSync("encounter/1")).resolves.toEqual({
       sync: { state: "syncing", lastCompletedAt: null, nextRetryAt: null, lastErrorCode: null },
       jobs: [{ id: "job-1", requestId: "request-1" }],
+      quotaExhausted: null,
     });
     await expect(client.encounters.getProviderSync("encounter/1")).resolves.toMatchObject({
       state: "failed",

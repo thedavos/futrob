@@ -130,6 +130,13 @@ export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
       requestEncounterProviderSyncResponseSchema.parse({
         sync: providerSyncDto(requested.value.summary),
         jobs: requested.value.jobs,
+        quotaExhausted: requested.value.quotaExhausted && {
+          code: requested.value.quotaExhausted.code,
+          planLimit: "provider_sync_jobs",
+          max: requested.value.quotaExhausted.max,
+          used: requested.value.quotaExhausted.used,
+          resetsAt: requested.value.quotaExhausted.resetsAt.toISOString(),
+        },
       }),
       202,
     );
