@@ -350,6 +350,38 @@ describe("invitations in members and roles", () => {
     expect(await section.findByRole("button", { name: "Ver más" })).toBeEnabled();
   });
 
+  it("offers no paging control while a single-page list refreshes", async () => {
+    const user = userEvent.setup();
+    let refresh: ((answer: InvitationsAnswer) => void) | null = null;
+    let firstPages = 0;
+    stubBff({
+      allowed: [ORGANIZATION_PERMISSION.invitationsManage],
+      invitations: (status) => {
+        if (status !== "pending") return [];
+        firstPages += 1;
+        if (firstPages === 1) return [pending];
+        return new Promise<InvitationsAnswer>((resolve) => {
+          refresh = resolve;
+        });
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+
+    const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
+    const row = await section.findByRole("row", { name: /sofia@example.com/ });
+    await user.click(within(row).getByRole("button", { name: /^Revocar la invitación/ }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Revocar invitación" }));
+
+    await waitFor(() => expect(refresh).not.toBeNull());
+    expect(section.queryByRole("button", { name: "Cargando…", hidden: true })).toBeNull();
+    refresh!([]);
+    await waitFor(() =>
+      expect(section.queryByRole("row", { name: /sofia@example.com/ })).toBeNull(),
+    );
+    expect(section.queryByRole("button", { name: /Ver más|Cargando…/ })).toBeNull();
+  });
+
   it("never asks for invitations when the viewer cannot manage them", async () => {
     const requests = stubBff({ allowed: [ORGANIZATION_PERMISSION.membershipsRead] });
     renderAt(`/orgs/${ORG}/settings/members`);

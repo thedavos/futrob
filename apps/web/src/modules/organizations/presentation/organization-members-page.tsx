@@ -116,8 +116,9 @@ function invitationsMore(
   },
   load: () => void,
 ): InvitationsMoreState {
+  if (query.isFetchingNextPage) return { kind: "pending" };
   // Fetching the next page during a refresh would cancel the refresh and keep stale rows.
-  if (query.isFetching) return { kind: "pending" };
+  if (query.isFetching) return query.hasNextPage ? { kind: "pending" } : { kind: "none" };
   if (query.isFetchNextPageError) return { kind: "error", retry: load };
   if (query.hasNextPage) return { kind: "available", load };
   return { kind: "none" };
