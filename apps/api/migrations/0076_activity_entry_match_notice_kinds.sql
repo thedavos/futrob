@@ -26,3 +26,13 @@ CREATE INDEX IF NOT EXISTS encounter_schedule_snapshots_start_index
   ON encounter_schedule_snapshots (scheduled_start_at);
 CREATE INDEX IF NOT EXISTS official_matches_start_index
   ON official_matches (scheduled_start_at);
+
+-- EA candidate associations both Teams were already told of (#367): a later sync tells them only
+-- of the ones they have not heard of, whatever else joined or left the candidate set.
+CREATE TABLE IF NOT EXISTS ea_candidate_announcements (
+  organization_id TEXT NOT NULL REFERENCES organizations (id) ON DELETE CASCADE,
+  encounter_id TEXT NOT NULL,
+  association_id TEXT NOT NULL,
+  announced_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (organization_id, encounter_id, association_id)
+);

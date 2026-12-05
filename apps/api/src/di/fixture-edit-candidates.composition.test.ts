@@ -370,7 +370,7 @@ function suite(backend: () => Promise<Backend>) {
     expect(proposed.isOk()).toBe(true);
   });
 
-  it("tells both Teams of each sync that brings EA matches, slot 1 on Tuesday and a moved slot 2 on Thursday", async () => {
+  it("tells both Teams of each EA match once, slot 1 on Tuesday and a moved slot 2 on Thursday", async () => {
     const tuesday = new Date("2026-09-15T20:00:00.000Z");
     const thursday = new Date("2026-09-17T20:00:00.000Z");
     const tuesdayMatch = playedAt("tuesday-20-10", "2026-09-15T20:10:00.000Z");
@@ -427,6 +427,12 @@ function suite(backend: () => Promise<Backend>) {
     await store.matches.upsertMany([thursdayMatch]);
     await sync([thursdayMatch]);
     await sync([tuesdayMatch, thursdayMatch]);
+    // Slot 1 moves to Wednesday: Tuesday's match drops out, Thursday's was already told.
+    await modules.scheduling.officialMatches.saveSchedules([
+      slot(1, new Date("2026-09-16T20:00:00.000Z")),
+      slot(2, thursday),
+    ]);
+    await sync([thursdayMatch]);
     for (const [teamId, captain] of [
       [HOME, HOME_CAPTAIN],
       [AWAY, AWAY_CAPTAIN],

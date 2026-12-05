@@ -32,6 +32,10 @@ import { ResultsCandidateEligibilityAdapter } from "@/adapters/scheduling/result
 import { ResultsOpenSelectionAdapter } from "@/adapters/scheduling/results-open-selection.adapter.ts";
 import { ListCompetitionDisputesQuery } from "@/application/results/list-competition-disputes.query.ts";
 import { RecalculateRescheduledCandidates } from "@/application/results/recalculate-rescheduled-candidates.ts";
+import {
+  InMemoryCandidateAnnouncements,
+  PostgresCandidateAnnouncements,
+} from "@/adapters/notifications/ea-candidate-announcements.ts";
 import { RunConfirmationExpiry } from "@/application/results/run-confirmation-expiry.ts";
 import {
   DEFAULT_UPCOMING_MATCH_WINDOW_MINUTES,
@@ -227,6 +231,10 @@ export function createMatchOperations(input: MatchOperationsInput) {
     encounterReader,
     readers: { competitions: competitions.repository, teams: teams.repositories.teams },
     transaction,
+    announcements: pool
+      ? new PostgresCandidateAnnouncements(pool)
+      : new InMemoryCandidateAnnouncements(),
+    clock,
     resolveSystemActor: () => findProvisionedSystemActor(pool, input.resultsSystemActorId),
   });
 

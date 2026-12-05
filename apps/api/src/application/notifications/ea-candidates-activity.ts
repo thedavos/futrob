@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import type { AssociateEncounterCandidatesOutput, EncounterReaderPort } from "@futrob/results";
-import type { ActorId, EncounterId, OrganizationId, TransactionPort } from "@futrob/shared-kernel";
+import type {
+  ActorId,
+  ClockPort,
+  EncounterId,
+  OrganizationId,
+  TransactionPort,
+} from "@futrob/shared-kernel";
 import type { ActivityWriter } from "@/di/notifications.module.ts";
 import { encounterSubject, type ActivitySubjectReaders } from "./activity-subjects.ts";
 
@@ -12,13 +18,24 @@ export interface CandidateNotices {
   ): Promise<void>;
 }
 
+/** The candidate associations both Teams of an Encounter were already told of. */
+export interface CandidateAnnouncements {
+  /** Marks the associations as told and returns those nobody had told before. */
+  markAnnounced(input: {
+    readonly organizationId: OrganizationId;
+    readonly encounterId: EncounterId;
+    readonly associationIds: readonly string[];
+    readonly at: Date;
+  }): Promise<readonly string[]>;
+}
+
 /**
- * One `ea_candidates` fact per set of eligible candidates of an Encounter (FTR-NTF-001). A re-sync
- * or recalculation that finds the same matches records nothing new; a sync that adds a match,
- * such as the one of a slot 2 played two days later or moved by a reschedule (#360, #378), tells
- * both Teams again with the new count. The slot windows overlap, so the set, not a window, is
- * what was told. It runs after the associations are stored: a failure here fails the sync or the
- * recalculation, whose retry associates the same set again and records the fact then.
+ * One `ea_candidates` fact each time an Encounter gains eligible candidates nobody was told of
+ * (FTR-NTF-001), such as the match of a slot 2 played two days later or moved by a reschedule
+ * (#360, #378). A replay, or a set that only lost matches, records nothing. The slot windows
+ * overlap, so each match, not a window, is what was told. It runs after the associations are
+ * stored, marking and recording in one transaction: a failure here fails the sync or the
+ * recalculation, whose retry finds the same matches untold and records the fact then.
  */
 export class EaCandidatesActivity implements CandidateNotices {
   constructor(
@@ -27,6 +44,8 @@ export class EaCandidatesActivity implements CandidateNotices {
       readonly encounterReader: EncounterReaderPort;
       readonly readers: ActivitySubjectReaders;
       readonly transaction: TransactionPort;
+      readonly announcements: CandidateAnnouncements;
+      readonly clock: ClockPort;
       /** Nobody caused a sync's candidates: the results system actor records them. */
       readonly resolveSystemActor: () => Promise<ActorId | null>;
     },
@@ -47,14 +66,23 @@ export class EaCandidatesActivity implements CandidateNotices {
     if (!actorId) return;
     const encounter = await this.deps.encounterReader.getById(input.encounterId);
     if (!encounter || encounter.organizationId !== input.organizationId) return;
-    const candidateSet = createHash("sha256").update(eligibleIds.join("\n")).digest("hex");
     const subject = await encounterSubject(this.deps.readers, encounter);
-    await this.deps.transaction.runInTransaction(() =>
-      this.deps.writer.record({
+    await this.deps.transaction.runInTransaction(async () => {
+      const fresh = await this.deps.announcements.markAnnounced({
+        organizationId: encounter.organizationId,
+        encounterId: encounter.encounterId,
+        associationIds: eligibleIds,
+        at: this.deps.clock.now(),
+      });
+      if (fresh.length === 0) return;
+      const told = createHash("sha256")
+        .update([...fresh].sort().join("\n"))
+        .digest("hex");
+      await this.deps.writer.record({
         organizationId: encounter.organizationId,
         competitionId: encounter.competitionId,
         kind: "ea_candidates",
-        source: { name: "ea_candidates", id: `${encounter.encounterId}:${candidateSet}` },
+        source: { name: "ea_candidates", id: `${encounter.encounterId}:${told}` },
         resource: { type: "encounter", id: encounter.encounterId },
         subject,
         actorId,
@@ -65,7 +93,7 @@ export class EaCandidatesActivity implements CandidateNotices {
           requiresAction: false,
         })),
         emailDetails: { candidateCount: eligible },
-      }),
-    );
+      });
+    });
   }
 }
