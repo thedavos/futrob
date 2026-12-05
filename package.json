@@ -55,7 +55,7 @@
     "@storybook/addon-a11y": "10.6.9",
     "@storybook/addon-docs": "10.6.9",
     "@storybook/addon-vitest": "10.6.9",
-    "@storybook/react-vite": "10.6.9",
+    "@storybook/react-vite": "11.0.0",
     "@stylexjs/unplugin": "^0.19.2",
     "@tanstack/devtools-vite": "^0.8.7",
     "@testing-library/jest-dom": "^8.0.0",
