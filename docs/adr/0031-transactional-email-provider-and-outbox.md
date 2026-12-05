@@ -104,9 +104,7 @@ Configuración humana antes de enviar en producción:
 2. Definir en Railway `RESEND_API_KEY`, `EMAIL_FROM` (p. ej. `Futrob <avisos@futrob.app>`) y
    `WEB_BASE_URL`. Nunca en el repositorio.
 3. Webhook de rebotes y quejas de Resend hacia la API, y supresión local: no implementado.
-4. Disparadores de «próximo partido», «candidatos EA» y «sanción»: las plantillas existen,
-   pero esos hechos aún no producen una fila de actividad ni un intent.
-5. En el servidor de auth: `AUTH_EMAIL_DELIVERY=resend`, `EMAIL_FROM` y el secreto
+4. En el servidor de auth: `AUTH_EMAIL_DELIVERY=resend`, `EMAIL_FROM` y el secreto
    `RESEND_API_KEY` (cableado en AUTH-01; sin configurar en producción).
 
 ## Estado de implementación y evidencia
@@ -122,4 +120,13 @@ Configuración humana antes de enviar en producción:
   `apps/api/src/http/routes/email.test.ts` (deduplicación, reintento tras caída, plan Free,
   baja y reactivación).
 - Web: página `/email/unsubscribe` y ajuste «Avisos por email» en Configuración.
+- Disparadores (#367): la sanción llega al jugador sancionado y a su equipo con la plantilla
+  `sanction`; los candidatos EA, una vez por partido: solo avisa el sync que añade uno aún no anunciado (el
+  de otro slot, también reprogramado), registrado en `ea_candidate_announcements`;
+  «próximo partido», una vez por encuentro, slot e inicio vigente en las 2 h previas, desde
+  `POST /api/v1/internal/notifications/upcoming-matches/run`, que el Cron por minuto llama
+  con `SCHEDULING_SYSTEM_ACTOR_ID`. Expirar la confirmación o escalar por integridad avisa al
+  organizador y al staff de la competición, salvo `deny` explícito. Pruebas en
+  `upcoming-match-reminders.composition.test.ts`, `fixture-edit-candidates.composition.test.ts`
+  y `official-selection.activity.composition.test.ts`.
 - No se probó un envío real con Resend: no había credenciales.

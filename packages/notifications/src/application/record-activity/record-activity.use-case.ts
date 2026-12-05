@@ -59,6 +59,19 @@ export class RecordActivityUseCase {
   async execute(
     input: RecordActivityInput,
   ): Promise<Result<readonly ActivityEntry[], RecordActivityError>> {
+    const recorded = await this.record(input);
+    return recorded.isOk() ? ok(recorded.value.entries) : err(recorded.error);
+  }
+
+  /** As `execute`, and how many rows this call created: 0 when the fact was already recorded. */
+  async record(
+    input: RecordActivityInput,
+  ): Promise<
+    Result<
+      { readonly entries: readonly ActivityEntry[]; readonly created: number },
+      RecordActivityError
+    >
+  > {
     const invalid = validate(input);
     if (invalid)
       return err(new InvalidActivity({ code: "notifications.invalid_activity", message: invalid }));
@@ -92,7 +105,9 @@ export class RecordActivityUseCase {
       sourceName: input.source.name,
       sourceId: input.source.id,
     }));
-    return ok(await this.deps.activities.insertIfAbsent(entries));
+    const stored = await this.deps.activities.insertIfAbsent(entries);
+    const created = stored.filter((row, index) => row.id === entries[index]?.id).length;
+    return ok({ entries: stored, created });
   }
 }
 

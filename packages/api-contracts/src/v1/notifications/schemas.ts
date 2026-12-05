@@ -11,6 +11,10 @@ export const activityKindSchema = z.enum([
   "schedule_change",
   "organizer_decision",
   "competition_entry",
+  "selection_review",
+  "official_result",
+  "ea_candidates",
+  "upcoming_match",
 ]);
 export type ActivityKindDto = z.infer<typeof activityKindSchema>;
 
@@ -22,6 +26,8 @@ export const activityOutcomeSchema = z.enum([
   "walkover_intended",
   "sanction_imposed",
   "sanction_revoked",
+  "result_voided",
+  "selection_reopened",
 ]);
 export type ActivityOutcomeDto = z.infer<typeof activityOutcomeSchema>;
 

@@ -6,6 +6,7 @@ import { captureWorkerError, withWorkerSentry } from "@/observability/sentry.ts"
 import { createConsoleLogger } from "@futrob/logger";
 import { recoverCandidateRecalculation } from "@/workers/results-candidate-recalculation.worker.ts";
 import { recoverConfirmationExpiry } from "@/workers/results-confirmation-expiry.worker.ts";
+import { remindUpcomingMatches } from "@/workers/notifications-upcoming-match.worker.ts";
 import { dispatchDueEmails } from "@/workers/notifications-email-dispatch.worker.ts";
 import { runDueAccountDeletions } from "@/workers/identity-account-deletion.worker.ts";
 import {
@@ -100,6 +101,15 @@ const worker = {
         captureWorkerError(cause, {
           handler: "scheduled",
           job: "candidate_recalculation",
+          cron: controller.cron,
+        });
+      }),
+    );
+    context.waitUntil(
+      remindUpcomingMatches(deps).catch((cause) => {
+        captureWorkerError(cause, {
+          handler: "scheduled",
+          job: "upcoming_match_reminders",
           cron: controller.cron,
         });
       }),

@@ -161,6 +161,7 @@ export function createModules(input: CreateModulesInput): AppModules {
     swissRoundCommands: matchOps.swissRoundCommands,
     fixtureTieCommands: matchOps.fixtureTieCommands,
     runScheduleChangeExpiry: matchOps.runScheduleChangeExpiry,
+    runUpcomingMatchReminders: matchOps.runUpcomingMatchReminders,
     runConfirmationExpiry: matchOps.runConfirmationExpiry,
     recalculateRescheduledCandidates: matchOps.recalculateRescheduledCandidates,
     gameData: matchOps.gameData,

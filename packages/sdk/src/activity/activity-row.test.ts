@@ -83,6 +83,59 @@ describe("activityRow", () => {
     expect(row.tone).toBe("resolved");
   });
 
+  it("names the match facts a Team hears of and leads to its Team space", () => {
+    const fact = (kind: ActivityEntryDto["kind"]) =>
+      activityRow(entry({ kind, status: "closed", requiresAction: false }), now);
+    expect(fact("official_result")).toMatchObject({
+      title: "officialResult",
+      subtitle: "Cuervos FC vs Tigres FC · Liga Futrob",
+      tone: "resolved",
+      destination: { kind: "team", competitionId: "competition-1" },
+    });
+    expect(fact("ea_candidates").title).toBe("eaCandidates");
+    expect(fact("upcoming_match").title).toBe("upcomingMatch");
+    const decision = (outcome: "result_voided" | "selection_reopened") =>
+      activityRow(
+        entry({
+          kind: "organizer_decision",
+          status: "closed",
+          subject: { ...entry().subject, outcome },
+        }),
+        now,
+      );
+    expect(decision("result_voided").title).toBe("decision.resultVoided");
+    expect(decision("selection_reopened")).toMatchObject({
+      title: "decision.selectionReopened",
+      subtitle: "Cuervos FC vs Tigres FC · Liga Futrob",
+    });
+  });
+
+  it("asks operators to review a selection nobody settled", () => {
+    const review = entry({ kind: "selection_review", audience: "organization" });
+    expect(activityRow(review, now)).toMatchObject({
+      title: "selectionReview.open",
+      tone: "urgent",
+      destination: { kind: "competition", competitionId: "competition-1" },
+    });
+    expect(activityRow({ ...review, status: "closed" }, now).title).toBe("selectionReview.closed");
+  });
+
+  it("sends a sanctioned player to their Team space", () => {
+    const sanction = entry({
+      kind: "organizer_decision",
+      audience: "actor",
+      status: "closed",
+      requiresAction: false,
+      resourceType: "competition",
+      subject: { ...entry().subject, outcome: "sanction_imposed" },
+    });
+    expect(activityRow(sanction, now).destination).toEqual({
+      kind: "team",
+      organizationId: "org-1",
+      competitionId: "competition-1",
+    });
+  });
+
   it("sends the actor's invitations to where they answer them", () => {
     const invitation = entry({
       kind: "roster_invitation",

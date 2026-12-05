@@ -159,8 +159,13 @@ describe.skipIf(!databaseUrl)("0051 deadline upgrade retains immutable legacy hi
     expect(recovered.isOk() ? recovered.value : recovered.error.code).toEqual({
       expired: 1,
       skipped: 0,
+      conflicts: 0,
     });
-    expect(replay.isOk() ? replay.value : replay.error.code).toEqual({ expired: 0, skipped: 0 });
+    expect(replay.isOk() ? replay.value : replay.error.code).toEqual({
+      expired: 0,
+      skipped: 0,
+      conflicts: 0,
+    });
     expect((await modules.results.selections.findLatestByEncounter(ENCOUNTER))?.status).toBe(
       "organizer_review",
     );

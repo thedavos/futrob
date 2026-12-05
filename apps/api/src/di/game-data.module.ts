@@ -37,6 +37,7 @@ import type { ResultsModule } from "./results.module.ts";
 import { createDueProviderSyncTargetFeed } from "./due-provider-sync-target.feed.ts";
 import { AssociateSyncedProviderMatches } from "@/application/game-data/associate-synced-provider-matches.ts";
 import { EncounterProviderSyncFlow } from "@/application/game-data/encounter-provider-sync.flow.ts";
+import type { CandidateNotices } from "@/application/notifications/ea-candidates-activity.ts";
 import { InMemoryGameDataProviderRegistry } from "@/adapters/game-data/internal.ts";
 import {
   createRequestCorrelation,
@@ -53,6 +54,8 @@ export interface GameDataModuleDependencies {
   readonly scheduling: Pick<SchedulingModule, "encounters" | "officialMatches" | "encounterWindow">;
   readonly teams: Pick<TeamsModule, "externalClubConnections" | "externalClubTeams">;
   readonly results: Pick<ResultsModule, "associateEncounterCandidates">;
+  /** Tells both Teams when a sync first finds EA matches for their Encounter. */
+  readonly candidates: CandidateNotices;
   readonly syncQuota: ProviderSyncQuotaPort;
   readonly automaticSync: AutomaticProviderSyncAccessPort;
   /** Decides who may sync an Encounter (captains, staff, organizers). */
@@ -77,6 +80,13 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     transaction: deps.transaction,
   });
 
+  const syncCompletion = new AssociateSyncedProviderMatches({
+    externalClubTeams: deps.teams.externalClubTeams,
+    encounterWindow: deps.scheduling.encounterWindow,
+    associateEncounterCandidates: deps.results.associateEncounterCandidates,
+    candidates: deps.candidates,
+  });
+
   const enqueueProviderSyncJob = new EnqueueProviderSyncJobUseCase({
     transaction: deps.transaction,
     quota: deps.syncQuota,
@@ -96,6 +106,8 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     getProviderHealth: new GetProviderHealthUseCase(deps.health),
     listMatchesBetweenClubs: new ListMatchesBetweenClubsUseCase(deps.providerMatches),
     syncRecentProviderMatches,
+    /** Associates a completed sync's matches with Encounters, as each sync job does. */
+    syncCompletion,
     enqueueProviderSyncJob,
     encounterProviderSync: new EncounterProviderSyncFlow({
       encounters: deps.scheduling.encounters,
@@ -124,11 +136,7 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     }),
     executeProviderSyncJob: new ExecuteProviderSyncJobUseCase({
       jobs: deps.jobs,
-      completion: new AssociateSyncedProviderMatches({
-        externalClubTeams: deps.teams.externalClubTeams,
-        encounterWindow: deps.scheduling.encounterWindow,
-        associateEncounterCandidates: deps.results.associateEncounterCandidates,
-      }),
+      completion: syncCompletion,
       sync: {
         execute: (providerKey, input, afterPersist) =>
           syncRecentProviderMatches.execute(providerKey, input, afterPersist),

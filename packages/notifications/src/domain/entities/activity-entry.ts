@@ -18,6 +18,11 @@ export const ACTIVITY_KIND = {
   scheduleChange: "schedule_change",
   organizerDecision: "organizer_decision",
   competitionEntry: "competition_entry",
+  /** A selection nobody can settle any more: the confirmation expired or an integrity flag. */
+  selectionReview: "selection_review",
+  officialResult: "official_result",
+  eaCandidates: "ea_candidates",
+  upcomingMatch: "upcoming_match",
 } as const;
 
 export type ActivityKind = (typeof ACTIVITY_KIND)[keyof typeof ACTIVITY_KIND];
@@ -39,6 +44,14 @@ export const ACTIVITY_SOURCE = {
   scheduleChangeEscalation: "schedule_change_escalation",
   organizerDecision: "organizer_decision",
   competitionEntry: "competition_entry",
+  /** One review per selection round: `<selectionId>:<round>`. */
+  selectionReview: "selection_review",
+  /** One fact per approved revision: `<officialResultId>:<revision>`. */
+  officialResult: "official_result",
+  /** One fact per Encounter and candidate windows, so a reschedule tells it again. */
+  eaCandidates: "ea_candidates",
+  /** One fact per Encounter, slot and start: `<encounterId>:<slot>:<startIso>`. */
+  upcomingMatch: "upcoming_match",
 } as const;
 
 export type ActivitySourceName = (typeof ACTIVITY_SOURCE)[keyof typeof ACTIVITY_SOURCE];
@@ -80,6 +93,8 @@ export const ACTIVITY_OUTCOME = {
   walkoverIntended: "walkover_intended",
   sanctionImposed: "sanction_imposed",
   sanctionRevoked: "sanction_revoked",
+  resultVoided: "result_voided",
+  selectionReopened: "selection_reopened",
 } as const;
 
 export type ActivityOutcome = (typeof ACTIVITY_OUTCOME)[keyof typeof ACTIVITY_OUTCOME];

@@ -32,10 +32,11 @@ export const runConfirmationExpiryRoute = defineRoute({
     "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock and configured provisioned RESULTS_SYSTEM_ACTOR_ID; accepts no actor or timestamp from callers. Silence moves the selection to organizer_review and never approves a result. Retry discovers durable pending work.",
   success: {
     status: 200,
-    description: "Expired and concurrently skipped selections in this batch",
+    description:
+      "Expired, already settled and concurrently changed selections in this batch; a changed one is retried by the next run",
     schema: RunConfirmationExpiryResponse,
   },
-  errors: [401, 409, 503],
+  errors: [401, 503],
   errorDescriptions: {
     503: "Service authentication or the provisioned system actor is unavailable",
   },

@@ -562,12 +562,19 @@ suite("official selection composition on Postgres", () => {
     expect(retried.isOk() && retried.value.approvedResult?.revision).toBe(1);
     expect(await count("official_results")).toBe(1);
     expect(await count("official_selection_actions", "action_type = 'approved'")).toBe(1);
-    expect(await count("activity_entries", "status = 'closed'")).toBe(2);
-    expect(await count("activity_entries")).toBe(2);
+    expect(
+      await count("activity_entries", "kind = 'selection_confirmation' AND status = 'closed'"),
+    ).toBe(2);
+    // Approval tells both Teams and the organization, once (#367).
+    expect(await count("activity_entries", "kind = 'official_result' AND status = 'closed'")).toBe(
+      3,
+    );
+    expect(await count("activity_entries")).toBe(5);
 
     const replay = await modules.officialSelection.confirm.execute(confirm);
     expect(replay.isOk() && replay.value.replayed).toBe(true);
     expect(await count("official_results")).toBe(1);
+    expect(await count("activity_entries")).toBe(5);
     expect(project).toHaveBeenCalledTimes(2);
   });
 
