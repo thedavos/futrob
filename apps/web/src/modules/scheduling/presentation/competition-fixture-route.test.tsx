@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { leagueDraft } from "@/modules/competitions/presentation/competition-rules-fixtures.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { swissFixture } from "./competition-fixture.fixtures.ts";
 import { CompetitionFixtureRoute } from "./competition-fixture-page.tsx";
 
@@ -79,15 +80,15 @@ const draftOf = (format: string, status: string) => ({
 });
 
 function renderRoute() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <CompetitionFixtureRoute competitionId="competition-1" organizationId="org-1" />
       </QueryClientProvider>
     </I18nProvider>,
   );
+  return client;
 }
 
 beforeEach(() => {
@@ -116,7 +117,10 @@ describe("CompetitionFixtureRoute", () => {
       approved: 5,
       standings: null,
     });
-    renderRoute();
+    const client = renderRoute();
+    // A pending task the sidebar cached; generating can void the selection behind it.
+    const pending = queryKeys.activities.organization("org-1", { status: "open" });
+    client.setQueryData(pending, { items: [] });
 
     fireEvent.change(await screen.findByLabelText("Inicio de la ronda 1"), {
       target: { value: "2030-01-15T20:00" },
@@ -140,6 +144,7 @@ describe("CompetitionFixtureRoute", () => {
       body: { ...body, seed: swissFixture.fixture!.seed },
     });
     expect(await screen.findByRole("heading", { name: "Fase suiza" })).toBeTruthy();
+    expect(client.getQueryState(pending)?.isInvalidated).toBe(true);
     expect(screen.getByText("Calendario generado.")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Regenerar calendario" })).toBeTruthy();
   });

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
+import type { EditFixtureEncounterRequest } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import {
   Alert,
@@ -147,10 +148,11 @@ function EncounterEditForm({
   const { t } = useI18n();
   const id = useId();
   const { view } = editor;
-  // A retry of what was sent replays instead of applying twice. Once a field changes after a
-  // send, the form holds a different edit, which takes its own id.
+  // A retry resends exactly what was sent, with its id, so it replays instead of applying twice
+  // even once the calendar rereads the saved kickoff. A field changed after a send is a
+  // different edit, which takes its own id.
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const sent = useRef(false);
+  const sent = useRef<EditFixtureEncounterRequest | null>(null);
   const [values, setValues] = useState(() => encounterEditDefaults(encounter, view.timeZone));
   const [invalid, setInvalid] = useState<readonly EncounterEditField[]>([]);
   const [failure, setFailure] = useState<SwissCommandRecovery | null>(null);
@@ -163,7 +165,7 @@ function EncounterEditForm({
 
   const field = (name: keyof EncounterEditValues, value: string) => {
     if (sent.current) {
-      sent.current = false;
+      sent.current = null;
       setRequestId(crypto.randomUUID());
     }
     setValues((current) => ({ ...current, [name]: value }));
@@ -175,23 +177,27 @@ function EncounterEditForm({
   async function submit() {
     if (busy.current) return;
     setFailure(null);
-    const validation = validateEncounterEdit({
-      values,
-      encounter,
-      timeZone: view.timeZone,
-      pairing,
-      requestId,
-    });
-    if (!validation.ok) {
-      setInvalid(validation.invalid);
-      return;
+    let request = sent.current;
+    if (!request) {
+      const validation = validateEncounterEdit({
+        values,
+        encounter,
+        timeZone: view.timeZone,
+        pairing,
+        requestId,
+      });
+      if (!validation.ok) {
+        setInvalid(validation.invalid);
+        return;
+      }
+      request = validation.request;
     }
     setInvalid([]);
     busy.current = true;
-    sent.current = true;
+    sent.current = request;
     setPending(true);
     try {
-      await editor.commands.editEncounter(view.fixturePlanId, encounter.id, validation.request);
+      await editor.commands.editEncounter(view.fixturePlanId, encounter.id, request);
       busy.current = false;
       editor.onNotice({ tone: "success", text: t("fixture.edit.done") });
       onClose();

@@ -2,10 +2,12 @@
 
 import type {
   CompetitionFormatDto,
+  GetCurrentCompetitionFixtureResponse,
   PreviewCompetitionFixtureResponse,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   Outlet,
   RouterProvider,
@@ -85,28 +87,38 @@ function renderLeague(commands: FixtureCommands, manages: boolean) {
       removeEventListener: () => undefined,
     })),
   );
-  const state = competitionFixturePageState({
-    data: leagueFixture,
-    failed: false,
-    refused: false,
-    retry,
-    generate: manages ? { ...source("league"), timeZone: "Europe/Madrid" } : null,
-    canEdit: manages,
-  });
+  const stateOf = (data: GetCurrentCompetitionFixtureResponse) =>
+    competitionFixturePageState({
+      data,
+      failed: false,
+      refused: false,
+      retry,
+      generate: manages ? { ...source("league"), timeZone: "Europe/Madrid" } : null,
+      canEdit: manages,
+    });
+  // Stands in for the query cache: a reread swaps the data under the mounted page.
+  let state = stateOf(leagueFixture);
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
   const root = createRootRoute({ component: Outlet });
   const fixture = createRoute({
     getParentRoute: () => root,
     path: "/orgs/$orgId/competitions/$competitionId/fixture",
     validateSearch: fixtureCalendarSearchSchema,
-    component: () => (
-      <CompetitionFixturePageView
-        commands={commands}
-        competitionId="competition-1"
-        now={FIXTURE_CALENDAR_NOW}
-        organizationId="org-1"
-        state={state}
-      />
-    ),
+    component: function Page() {
+      return (
+        <CompetitionFixturePageView
+          commands={commands}
+          competitionId="competition-1"
+          now={FIXTURE_CALENDAR_NOW}
+          organizationId="org-1"
+          state={useSyncExternalStore(subscribe, () => state)}
+        />
+      );
+    },
   });
   const history = createMemoryHistory({
     initialEntries: ["/orgs/org-1/competitions/competition-1/fixture"],
@@ -116,6 +128,37 @@ function renderLeague(commands: FixtureCommands, manages: boolean) {
       <RouterProvider router={createRouter({ routeTree: root.addChildren([fixture]), history })} />
     </I18nProvider>,
   );
+  return {
+    reread: (data: GetCurrentCompetitionFixtureResponse) =>
+      act(() => {
+        state = stateOf(data);
+        for (const listener of listeners) listener();
+      }),
+  };
+}
+
+/** The league as reread after its first Encounter moved. */
+function editedLeague(scheduledStartAt: string): GetCurrentCompetitionFixtureResponse {
+  const fixture = leagueFixture.fixture!;
+  const [stage] = fixture.stages;
+  const [round, ...rounds] = stage!.rounds;
+  const [moved, ...rest] = round!.encounters;
+  return {
+    ...leagueFixture,
+    fixture: {
+      ...fixture,
+      stages: [
+        {
+          ...stage!,
+          rounds: [
+            { ...round!, encounters: [{ ...moved!, scheduledStartAt }, ...rest] },
+            ...rounds,
+          ],
+        },
+        ...fixture.stages.slice(1),
+      ],
+    },
+  };
 }
 
 afterEach(() => {
@@ -387,6 +430,29 @@ describe("replacing and editing a generated calendar", () => {
     expect(retry).toEqual(first);
     expect(changed!.requestId).not.toBe(first!.requestId);
     expect(changed!.scheduledStartAt).toBe("2026-11-09T22:00:00.000Z");
+  });
+
+  it("resends what was sent after a lost response, even once the calendar rereads it saved", async () => {
+    const commands = fakeCommands();
+    commands.editEncounter.mockRejectedValueOnce(new TypeError("Network interrupted"));
+    const page = renderLeague(commands, true);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Editar Atlas FC contra Norte United" }),
+    );
+    await screen.findByRole("dialog");
+    type("Fecha y hora", "2026-11-09T22:30");
+    type("Motivo", "Cancha ocupada");
+    click("Guardar cambios");
+    expect(await screen.findByText(/No sabemos si se aplicó/)).toBeTruthy();
+    // The first save did land: the reread calendar already shows the new kickoff.
+    const first = commands.editEncounter.mock.calls[0]![2];
+    page.reread(editedLeague(first!.scheduledStartAt!));
+    click("Guardar cambios");
+
+    await waitFor(() => expect(commands.editEncounter).toHaveBeenCalledTimes(2));
+    expect(commands.editEncounter.mock.calls[1]![2]).toEqual(first);
+    expect(screen.queryByText("Cambia la fecha, la hora o el cruce antes de guardar.")).toBeNull();
   });
 
   it("closes the dialog and says why an Encounter with a selection cannot change", async () => {

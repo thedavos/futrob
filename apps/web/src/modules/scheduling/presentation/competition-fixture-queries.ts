@@ -31,9 +31,11 @@ export function useCurrentCompetitionFixture(organizationId: string, competition
  */
 export function useFixtureCommands(organizationId: string, competitionId: string): FixtureCommands {
   const client = useQueryClient();
+  // Replacing, closing or withdrawing voids open selections, which closes their pending tasks.
   const reread = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: queryKeys.scheduling.all }),
+      client.invalidateQueries({ queryKey: queryKeys.activities.all }),
       client.invalidateQueries({ queryKey: queryKeys.encounters.all }),
       client.invalidateQueries({ queryKey: queryKeys.statistics.all }),
       client.invalidateQueries({ queryKey: queryKeys.players.meNextEncounter() }),
