@@ -4,12 +4,14 @@ import type { EncounterScheduleSnapshot } from "../entities/encounter-schedule-s
 export interface EncounterWindowReaderPort {
   /**
    * Encounters of every organization whose start or any OfficialMatch slot start falls in
-   * `[from, to]`, earliest Encounter start first. Placeholder Encounters are left out.
+   * `[from, to]`, by Encounter start and id. Placeholder Encounters are left out. `after` is the
+   * last Encounter of the previous page.
    */
   listStartingBetween(input: {
     readonly from: Date;
     readonly to: Date;
     readonly limit: number;
+    readonly after?: Pick<EncounterScheduleSnapshot, "scheduledStartAt" | "encounterId">;
   }): Promise<readonly EncounterScheduleSnapshot[]>;
   listByOrganizationTeamsAndWindow(input: {
     readonly organizationId: OrganizationId;

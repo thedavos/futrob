@@ -91,17 +91,20 @@ export class InMemoryEncounterScheduleRepository
   async listStartingBetween(
     input: Parameters<EncounterWindowReaderPort["listStartingBetween"]>[0],
   ): Promise<readonly EncounterScheduleSnapshot[]> {
+    const order = (
+      left: Pick<EncounterScheduleSnapshot, "scheduledStartAt" | "encounterId">,
+      right: Pick<EncounterScheduleSnapshot, "scheduledStartAt" | "encounterId">,
+    ) => {
+      const byTime = compareByTime<typeof left>((row) => row.scheduledStartAt)(left, right);
+      return byTime !== 0 ? byTime : left.encounterId.localeCompare(right.encounterId);
+    };
+    const after = input.after;
     return [...this.rows.values()]
       .filter((row) =>
         this.slotStarts(row).some((start) => start >= input.from && start <= input.to),
       )
-      .sort((left, right) => {
-        const byTime = compareByTime<EncounterScheduleSnapshot>((row) => row.scheduledStartAt)(
-          left,
-          right,
-        );
-        return byTime !== 0 ? byTime : left.encounterId.localeCompare(right.encounterId);
-      })
+      .filter((row) => after === undefined || order(row, after) > 0)
+      .sort(order)
       .slice(0, input.limit);
   }
 
@@ -244,9 +247,19 @@ export class PostgresEncounterScheduleRepository
                AND slot.scheduled_start_at <= $2
            )
          )
+         AND (
+           $4::timestamptz IS NULL
+           OR (encounter.scheduled_start_at, encounter.encounter_id) > ($4::timestamptz, $5::text)
+         )
        ORDER BY encounter.scheduled_start_at ASC, encounter.encounter_id ASC
        LIMIT $3`,
-      [input.from.toISOString(), input.to.toISOString(), input.limit],
+      [
+        input.from.toISOString(),
+        input.to.toISOString(),
+        input.limit,
+        input.after?.scheduledStartAt.toISOString() ?? null,
+        input.after?.encounterId ?? null,
+      ],
     );
     return result.rows
       .map((row) => rehydrateEncounterScheduleSnapshot(encounterScheduleRowSchema.parse(row)))

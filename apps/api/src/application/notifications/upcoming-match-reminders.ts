@@ -1,5 +1,6 @@
 import {
   officialMatchSchedules,
+  type EncounterScheduleSnapshot,
   type EncounterWindowReaderPort,
   type OfficialMatchRepository,
 } from "@futrob/scheduling";
@@ -56,13 +57,8 @@ export class RunUpcomingMatchReminders {
     }
     const now = this.deps.clock.now();
     const until = new Date(now.getTime() + this.deps.windowMinutes * 60_000);
-    const encounters = await this.deps.encounters.listStartingBetween({
-      from: now,
-      to: until,
-      limit: PAGE_SIZE,
-    });
     let reminded = 0;
-    for (const encounter of encounters) {
+    for await (const encounter of this.encountersStartingBetween(now, until)) {
       const slots = officialMatchSchedules(
         encounter,
         await this.deps.officialMatches.listByEncounter(encounter.encounterId),
@@ -101,5 +97,22 @@ export class RunUpcomingMatchReminders {
       }
     }
     return ok({ reminded });
+  }
+
+  /** Every page of the window: a crowded kickoff must not hide the Encounters past the first. */
+  private async *encountersStartingBetween(from: Date, to: Date) {
+    let after: Pick<EncounterScheduleSnapshot, "scheduledStartAt" | "encounterId"> | undefined;
+    for (;;) {
+      const page = await this.deps.encounters.listStartingBetween({
+        from,
+        to,
+        limit: PAGE_SIZE,
+        after,
+      });
+      yield* page;
+      const last = page.at(-1);
+      if (page.length < PAGE_SIZE || !last) return;
+      after = last;
+    }
   }
 }

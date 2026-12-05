@@ -1,7 +1,7 @@
 import { runUpcomingMatchRemindersResponseSchema } from "@futrob/api-contracts";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import { asFixtureStageId } from "@futrob/scheduling";
-import { asOfficialMatchSlotId, type TeamId } from "@futrob/shared-kernel";
+import { asEncounterId, asOfficialMatchSlotId, type TeamId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
@@ -93,7 +93,7 @@ async function seed(backend: Backend) {
   };
   const moveSlot2 = (scheduledStartAt: Date) =>
     modules.scheduling.officialMatches.saveSchedules([slot(1, KICKOFF), slot(2, scheduledStartAt)]);
-  return { modules, run, reminders, moveSlot2 };
+  return { modules, clock, run, reminders, moveSlot2 };
 }
 
 function suite(backend: () => Promise<Backend>) {
@@ -116,6 +116,27 @@ function suite(backend: () => Promise<Backend>) {
     expect(runUpcomingMatchRemindersResponseSchema.parse(await ran.json())).toEqual({
       reminded: 0,
     });
+  });
+
+  it("reminds every Encounter of a crowded kickoff once, past one page of the window", async () => {
+    const { modules, run } = await seed(await backend());
+    // 201 more single-match Encounters start with the first one: more than a page.
+    for (let index = 0; index < 201; index++) {
+      await modules.scheduling.encounters.upsert({
+        encounterId: asEncounterId(`enc-crowded-${String(index).padStart(3, "0")}`),
+        organizationId: ORG,
+        competitionId: COMPETITION,
+        homeTeamId: HOME,
+        awayTeamId: AWAY,
+        scheduledStartAt: KICKOFF,
+        officialMatchCount: 1,
+        stageId: asFixtureStageId("stage-1"),
+      });
+    }
+    const inWindow = new Date(KICKOFF.getTime() - 90 * MINUTE);
+
+    expect(await run(inWindow)).toEqual({ reminded: 202 });
+    expect(await run(inWindow)).toEqual({ reminded: 0 });
   });
 
   it("reminds both Teams of each slot once, inside the 2 h before its current start", async () => {
