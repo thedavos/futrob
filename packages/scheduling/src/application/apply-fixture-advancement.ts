@@ -61,7 +61,8 @@ export function applyFixtureAdvancement(
   return withLocks(deps.mutationLock, locked, () => write(deps, input));
 }
 
-function withLocks<T>(
+/** Holds every Encounter's lock in id order, so two writers never wait on each other. */
+export function withLocks<T>(
   lock: EncounterMutationLockPort,
   encounterIds: readonly EncounterId[],
   run: () => Promise<T>,

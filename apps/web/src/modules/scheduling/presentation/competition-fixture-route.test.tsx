@@ -135,7 +135,10 @@ describe("CompetitionFixtureRoute", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generar calendario" }));
 
     await waitFor(() => expect(server.posts).toHaveLength(2));
-    expect(server.posts[1]).toEqual({ path: `${API}/fixture`, body });
+    expect(server.posts[1]).toEqual({
+      path: `${API}/fixture`,
+      body: { ...body, seed: swissFixture.fixture!.seed },
+    });
     expect(await screen.findByRole("heading", { name: "Fase suiza" })).toBeTruthy();
     expect(screen.getByText("Calendario generado.")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Regenerar calendario" })).toBeTruthy();

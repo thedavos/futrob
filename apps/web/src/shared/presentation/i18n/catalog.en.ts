@@ -4002,7 +4002,8 @@ export const en: Catalog = {
   "fixture.edit.unchanged": "Change the date, time or pairing before saving.",
   "fixture.edit.confirm": "Save changes",
   "fixture.edit.done": "Encounter updated.",
-  "fixture.generate.needTeams": "Generating the schedule takes at least 2 approved teams.",
+  "fixture.generate.needTeams": ({ count }) =>
+    `Generating this schedule takes at least ${count} approved teams.`,
   "fixture.action.reason": "Reason",
   "fixture.action.reasonRequired": "Enter the reason.",
   "fixture.close.trigger": "Close round without result",
@@ -4064,6 +4065,8 @@ export const en: Catalog = {
     "We couldn't save this change: a team may already play at that time, or that pairing may already exist. Check the details.",
   "fixture.recovery.notEditable":
     "This encounter already has a selection or an official result, so it can't be edited.",
+  "fixture.recovery.previewStale":
+    "The approved teams changed since this preview. Check the new preview before generating.",
   "fixture.recovery.supersedeConflict":
     "This schedule already has approved official results, so it can't be replaced.",
   "fixture.recovery.invalidCommand":

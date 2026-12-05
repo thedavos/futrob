@@ -4060,8 +4060,8 @@ export const es = {
   "fixture.edit.unchanged": "Cambia la fecha, la hora o el cruce antes de guardar.",
   "fixture.edit.confirm": "Guardar cambios",
   "fixture.edit.done": "Enfrentamiento actualizado.",
-  "fixture.generate.needTeams":
-    "Para generar el calendario hacen falta al menos 2 equipos aprobados.",
+  "fixture.generate.needTeams": ({ count }) =>
+    `Para generar este calendario hacen falta al menos ${count} equipos aprobados.`,
   "fixture.action.reason": "Motivo",
   "fixture.action.reasonRequired": "Escribe el motivo.",
   "fixture.close.trigger": "Cerrar ronda sin resultado",
@@ -4124,6 +4124,8 @@ export const es = {
     "No pudimos guardar este cambio: puede que un equipo ya juegue a esa hora o que ese cruce ya exista. Revisa los datos.",
   "fixture.recovery.notEditable":
     "Este enfrentamiento ya tiene una selección o un resultado oficial, así que no se puede editar.",
+  "fixture.recovery.previewStale":
+    "Los equipos aprobados cambiaron desde esta vista previa. Revisa la nueva antes de generar.",
   "fixture.recovery.supersedeConflict":
     "Este calendario ya tiene resultados oficiales aprobados, así que no se puede reemplazar.",
   "fixture.recovery.invalidCommand":

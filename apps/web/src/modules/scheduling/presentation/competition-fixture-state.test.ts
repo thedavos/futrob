@@ -54,7 +54,11 @@ describe("competitionFixturePageState", () => {
     });
     expect(empty({ ...source, status: "draft" })).toEqual({ kind: "unpublished" });
     expect(empty({ ...source, status: "paused" })).toEqual({ kind: "closed" });
-    expect(empty({ ...source, teamCount: 1 })).toEqual({ kind: "needTeams" });
+    expect(empty({ ...source, teamCount: 1 })).toEqual({ kind: "needTeams", minimum: 2 });
+    // Two groups of two is the smallest groups-and-knockout fixture.
+    const groups = { ...source, format: "groups-knockout" } as const;
+    expect(empty({ ...groups, teamCount: 3 })).toEqual({ kind: "needTeams", minimum: 4 });
+    expect(empty({ ...groups, teamCount: 4 })).toMatchObject({ kind: "ready" });
     expect(empty(null)).toBeNull();
   });
 

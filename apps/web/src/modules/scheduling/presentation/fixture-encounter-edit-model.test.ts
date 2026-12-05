@@ -68,6 +68,32 @@ describe("validateEncounterEdit", () => {
     });
   });
 
+  it("keeps the stored seconds of a kickoff when only the pairing changes", () => {
+    const precise = { ...groupA, scheduledStartAt: "2026-10-12T01:00:37.000Z" };
+    expect(
+      validateEncounterEdit({
+        values: {
+          ...encounterEditDefaults(precise, groups.timeZone),
+          homeTeamId: "team-maderas",
+          awayTeamId: "team-cuervos",
+          reason: "Localía",
+        },
+        encounter: precise,
+        timeZone: groups.timeZone,
+        pairing: encounterPairingTeams(groups, groupA.id),
+        requestId,
+      }),
+    ).toEqual({
+      ok: true,
+      request: {
+        homeTeamId: "team-maderas",
+        awayTeamId: "team-cuervos",
+        reason: "Localía",
+        requestId,
+      },
+    });
+  });
+
   it("refuses a missing reason, a Team against itself or from another group, and an edit that changes nothing", () => {
     expect(edit({ startsAt: "2026-10-11T21:30", reason: "  " })).toEqual({
       ok: false,

@@ -77,6 +77,7 @@ const rules = new Map<string, SwissCommandRecovery>([
   ["scheduling.fixture_plan_not_found", closing("fixture.recovery.planGone")],
   ["scheduling.fixture_generation_conflict", closing("fixture.recovery.generationConflict")],
   ["scheduling.fixture_supersede_conflict", keeping("fixture.recovery.supersedeConflict")],
+  ["scheduling.fixture_seed_conflict", keeping("fixture.recovery.previewStale")],
   ["scheduling.fixture_encounter_not_editable", closing("fixture.recovery.notEditable")],
   ["scheduling.fixture_encounter_not_found", closing("fixture.recovery.planGone")],
   ["scheduling.fixture_source_not_published", closing("fixture.recovery.notPublished")],

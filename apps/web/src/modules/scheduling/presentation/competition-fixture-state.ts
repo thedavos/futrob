@@ -20,7 +20,7 @@ export type FixtureGenerateAvailability =
   | { readonly kind: "unpublished" }
   /** Paused, finished or archived: the server refuses to generate. */
   | { readonly kind: "closed" }
-  | { readonly kind: "needTeams" }
+  | { readonly kind: "needTeams"; readonly minimum: number }
   | { readonly kind: "ready"; readonly context: FixtureGenerateContext };
 
 /** What the calendar can show. A missing fixture is not a failed read, and a refusal is not empty. */
@@ -88,7 +88,9 @@ function availability(
 ): FixtureGenerateAvailability {
   if (source.status === "draft") return { kind: "unpublished" };
   if (source.status !== "published") return { kind: "closed" };
-  if (source.teamCount < 2) return { kind: "needTeams" };
+  // Groups and knockout needs two groups of two; every other format plays from two Teams.
+  const minimum = source.format === "groups-knockout" ? 4 : 2;
+  if (source.teamCount < minimum) return { kind: "needTeams", minimum };
   return {
     kind: "ready",
     context: {

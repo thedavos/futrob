@@ -1,4 +1,4 @@
-import { asTeamId } from "@futrob/shared-kernel";
+import { asTeamId, type EncounterId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import {
   authorization,
@@ -161,8 +161,11 @@ describe("GenerateCompetitionFixtureUseCase", () => {
   });
 
   it("supersedes the previous version and voids its official occupancy", async () => {
-    const harness = useCase();
+    const cancelled: { encounterId: EncounterId; projected: boolean }[] = [];
+    const locks: EncounterId[] = [];
+    const harness = useCase({ cancelled, locks });
     const first = await harness.useCase.execute(input());
+    expect(cancelled).toEqual([]);
     const next = await harness.useCase.execute({ ...input(), generationVersion: 2 });
 
     expect(first.isOk()).toBe(true);
@@ -175,6 +178,30 @@ describe("GenerateCompetitionFixtureUseCase", () => {
     ).toBeNull();
     expect(harness.matches.rows.some((match) => match.status === "voided")).toBe(true);
     expect(harness.snapshots.rows.size).toBe(1);
+    // The replaced Encounter's open selection is voided under its lock, before its snapshot goes.
+    const replaced = first.value.stages[0]!.rounds[0]!.encounters[0]!.id;
+    expect(cancelled).toEqual([{ encounterId: replaced, projected: true }]);
+    expect(locks).toEqual([replaced]);
+  });
+
+  it("refuses a seed taken before another Team was approved, and saves nothing", async () => {
+    const teams = [...sourceSnapshot.approvedParticipants];
+    let approved = teams;
+    const harness = useCase({
+      source: { load: async () => ({ ...sourceSnapshot, approvedParticipants: approved }) },
+    });
+    const preview = await harness.useCase.preview(input());
+    if (preview.isErr()) throw new Error("expected a preview");
+    approved = [...teams, asTeamId("late-team")];
+
+    const result = await harness.useCase.execute({ ...input(), seed: preview.value.seed });
+
+    expect(result.isErr() && result.error.code).toBe("scheduling.fixture_seed_conflict");
+    expect(harness.fixtures.saves).toBe(0);
+    approved = teams;
+    const confirmed = await harness.useCase.execute({ ...input(), seed: preview.value.seed });
+    if (confirmed.isErr()) throw new Error("expected the previewed fixture");
+    expect(confirmed.value.stages).toEqual(preview.value.stages);
   });
 
   it("refuses to supersede a fixture that already has approved official results", async () => {

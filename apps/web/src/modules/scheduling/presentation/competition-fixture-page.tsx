@@ -239,7 +239,7 @@ function emptyDescription(generate: FixtureGenerateAvailability | null, t: Trans
     case "closed":
       return t("fixture.generate.closed");
     case "needTeams":
-      return t("fixture.generate.needTeams");
+      return t("fixture.generate.needTeams", { count: generate.minimum });
     // A ready competition shows the form instead; a reader learns only that none exists yet.
     case "ready":
     case undefined:

@@ -105,6 +105,10 @@ export function FixtureGenerateForm({
     try {
       await step();
     } catch (cause) {
+      // Approvals since the preview made it stale: a new one must be seen before generating.
+      if (cause instanceof FutrobApiError && cause.code === "scheduling.fixture_seed_conflict") {
+        setPreviewed(null);
+      }
       const recovery = swissCommandRecovery(
         cause instanceof FutrobApiError ? cause : null,
         "generate",
@@ -133,10 +137,11 @@ export function FixtureGenerateForm({
     });
   }
 
-  function generate(request: Previewed["request"]) {
+  /** Generates the previewed fixture: its seed pins the Teams, so new approvals are refused. */
+  function generate({ request, response }: Previewed) {
     setConfirming(false);
     void run(async () => {
-      await commands.generate(request);
+      await commands.generate({ ...request, seed: [...response.fixture.seed] });
       onNotice({
         tone: "success",
         text: t(replacing ? "fixture.regenerate.done" : "fixture.generate.done"),
@@ -308,7 +313,7 @@ export function FixtureGenerateForm({
             <div {...applyStyles(styles.generateActions)}>
               <Button
                 disabled={pending}
-                onClick={() => (replacing ? setConfirming(true) : generate(previewed.request))}
+                onClick={() => (replacing ? setConfirming(true) : generate(previewed))}
                 type="button"
               >
                 {t(replacing ? "fixture.regenerate.submit" : "fixture.generate.submit")}
@@ -339,11 +344,7 @@ export function FixtureGenerateForm({
                   <AlertDialogCancel render={<Button variant="ghost" />}>
                     {t("common.cancel")}
                   </AlertDialogCancel>
-                  <Button
-                    onClick={() => generate(previewed.request)}
-                    type="button"
-                    variant="destructive"
-                  >
+                  <Button onClick={() => generate(previewed)} type="button" variant="destructive">
                     {t("fixture.regenerate.submit")}
                   </Button>
                 </AlertDialogFooter>

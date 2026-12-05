@@ -89,7 +89,9 @@ export function validateEncounterEdit(input: {
     (values.homeTeamId !== values.awayTeamId &&
       allowed.has(values.homeTeamId) &&
       allowed.has(values.awayTeamId));
-  const moved = startsAt !== null && startsAt !== encounter.scheduledStartAt;
+  // The field shows minutes; only a change to what it shows moves the kickoff, so a pairing edit
+  // keeps any seconds the stored kickoff has.
+  const moved = startsAt !== null && values.startsAt !== before.startsAt;
 
   const invalid: EncounterEditField[] = [];
   if (startsAt === null) invalid.push("startsAt");

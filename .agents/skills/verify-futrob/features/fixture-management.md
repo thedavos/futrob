@@ -6,8 +6,8 @@ An organizer generates, previews, replaces and edits a competition's calendar fr
 
 - `fixture-generate` is the form `Genera el calendario` on the calendar of a published competition without a fixture, for actors with `encounters.schedule.manage`. It asks only for what the format reads: `Inicio de la ronda 1` and `Días entre rondas` always, `Ida y vuelta` for league, groups and league-playoffs, `Número de grupos` and `Clasificados por grupo` for groups, `Equipos en playoffs` for league-playoffs, `Número de rondas` for Swiss.
 - `fixture-preview` is `Ver vista previa`: a summary `N rondas y M enfrentamientos, del … al …. Aún no se guardó nada.` and a scrollable region `Calendario de la vista previa`, with no links. Changing any field drops the preview. `Generar calendario` saves exactly what was previewed.
-- `fixture-unavailable` is the empty state with the reason: `Publica la competición para generar su calendario.` (draft), `La competición no admite generar un calendario en su estado actual.` (paused, finished, archived) or `… al menos 2 equipos aprobados.`.
-- `fixture-regenerate` is `Regenerar calendario` above a generated calendar: the same form with a warning, then `Reemplazar calendario` opens an alert dialog `¿Reemplazar el calendario?`. Approved official results refuse it with `Este calendario ya tiene resultados oficiales aprobados…`.
+- `fixture-unavailable` is the empty state with the reason: `Publica la competición para generar su calendario.` (draft), `La competición no admite generar un calendario en su estado actual.` (paused, finished, archived) or `… al menos N equipos aprobados.` (4 for groups and knockout, 2 otherwise).
+- `fixture-regenerate` is `Regenerar calendario` above a generated calendar: the same form with a warning, then `Reemplazar calendario` opens an alert dialog `¿Reemplazar el calendario?`. Replacing voids the open selections (and their disputes) of the replaced Encounters. Approved official results refuse it with `Este calendario ya tiene resultados oficiales aprobados…`.
 - `fixture-edit` is `Editar` beside each match row (`aria-label` `Editar {local} contra {visitante}`): `Fecha y hora` in the competition time zone, `Local` / `Visitante` for seeded matches of the same stage and group, `Motivo`, `Guardar cambios`. A place earned in an earlier round, and every Swiss pairing, only moves its date (`El cruce sale de una ronda anterior…`). An Encounter with a selection or official result refuses with `Este enfrentamiento ya tiene una selección o un resultado oficial…`.
 
 ## How to get to it (user POV)
@@ -35,5 +35,5 @@ Proof: ARIA snapshot and screenshot per step, the `fixture-current` transcript f
 
 ## Known limits
 
-- The preview is computed by the server from the same inputs and saved nothing; a later generate with other teams approved in between can differ.
+- The preview saves nothing. Confirming sends its seed, so a Team approved in between refuses the generation with `Los equipos aprobados cambiaron desde esta vista previa…` and the form asks for a new preview.
 - Generating fixes `generationVersion` per attempt, so a double click replays. Different values against an existing plan read `Ya existe un calendario generado con otros datos`.

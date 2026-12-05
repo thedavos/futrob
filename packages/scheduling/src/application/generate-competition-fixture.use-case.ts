@@ -15,12 +15,15 @@ import type { FixtureGenerationSpec, FixturePlan } from "../domain/entities/fixt
 import {
   FixtureAuthorizationForbidden,
   FixtureGenerationConflict,
+  FixtureSeedConflict,
   FixtureSourceNotFound,
   FixtureSourceNotPublished,
   FixtureSupersedeConflict,
   InvalidFixtureConfiguration,
   type GenerateCompetitionFixtureError,
 } from "../domain/errors/fixture.errors.ts";
+import type { EncounterMutationLockPort } from "../domain/ports/encounter-mutation-lock.port.ts";
+import type { EncounterOpenSelectionPort } from "../domain/ports/encounter-open-selection.port.ts";
 import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
 import type { FixtureOccupancyGuardPort } from "../domain/ports/fixture-editing.ports.ts";
 import type {
@@ -34,6 +37,7 @@ import { generateFixturePlan } from "../domain/policies/generate-fixture-plan.ts
 import { defaultSwissRoundCount, maxSwissRoundCount } from "../domain/policies/pair-swiss-round.ts";
 import { withOpeningAdvancement } from "../domain/policies/reconcile-fixture-advancement.ts";
 import { ENCOUNTER_PERMISSION } from "../domain/policies/encounter-permissions.ts";
+import { withLocks } from "./apply-fixture-advancement.ts";
 import { encounterCreatedEvents } from "./encounter-created-events.ts";
 import { projectFixturePlan, unprojectFixturePlan } from "./project-fixture-encounters.ts";
 
@@ -68,7 +72,9 @@ export class GenerateCompetitionFixtureUseCase {
       readonly eventPublisher: EventPublisherPort;
       readonly fixtures: FixturePlanRepository;
       readonly matches: OfficialMatchRepository;
+      readonly mutationLock: EncounterMutationLockPort;
       readonly occupancy: FixtureOccupancyGuardPort;
+      readonly openSelections: EncounterOpenSelectionPort;
       readonly source: CompetitionFixtureSourcePort;
       readonly transaction: TransactionPort;
     },
@@ -108,43 +114,65 @@ export class GenerateCompetitionFixtureUseCase {
         input.organizationId,
         input.competitionId,
       );
-      const previousEncounterIds = previous.flatMap((plan) =>
-        [...planEncounters(plan)].map((encounter) => encounter.id),
-      );
-      if (
-        previousEncounterIds.length > 0 &&
-        (await this.deps.occupancy.hasApprovedOfficialResult(previousEncounterIds))
-      ) {
-        return err(
-          new FixtureSupersedeConflict({
-            code: "scheduling.fixture_supersede_conflict",
-            message: "A fixture with approved official results cannot be replaced",
-          }),
-        );
-      }
+      // Only a team-vs-team Encounter can hold a selection; its lock keeps one from being
+      // approved between the check below and the cancellation.
+      const previousEncounters = previous.flatMap((plan) => [...planEncounters(plan)]);
+      const negotiable = previousEncounters
+        .filter((encounter) => encounter.series)
+        .map((encounter) => encounter.id)
+        .sort();
+      return withLocks(this.deps.mutationLock, negotiable, async () => {
+        if (
+          previousEncounters.length > 0 &&
+          (await this.deps.occupancy.hasApprovedOfficialResult(
+            previousEncounters.map((encounter) => encounter.id),
+          ))
+        ) {
+          return err(
+            new FixtureSupersedeConflict({
+              code: "scheduling.fixture_supersede_conflict",
+              message: "A fixture with approved official results cannot be replaced",
+            }),
+          );
+        }
 
-      const saved = await this.deps.fixtures.save(candidate);
-      if (!saved.created && saved.plan.generationFingerprint !== candidate.generationFingerprint) {
-        return generationConflict();
-      }
-      if (saved.created) {
-        await this.deps.fixtures.markSuperseded(
-          input.organizationId,
-          input.competitionId,
-          saved.plan.id,
-        );
-        await Promise.all(previous.map((plan) => unprojectFixturePlan(this.deps, plan)));
-        await projectFixturePlan(this.deps, saved.plan);
-        await this.deps.eventPublisher.publishMany(
-          encounterCreatedEvents(
-            saved.plan,
-            [...planEncounters(saved.plan)],
-            this.deps.clock.now(),
-            input.requestId,
-          ),
-        );
-      }
-      return ok(saved.plan);
+        const saved = await this.deps.fixtures.save(candidate);
+        if (
+          !saved.created &&
+          saved.plan.generationFingerprint !== candidate.generationFingerprint
+        ) {
+          return generationConflict();
+        }
+        if (saved.created) {
+          await this.deps.fixtures.markSuperseded(
+            input.organizationId,
+            input.competitionId,
+            saved.plan.id,
+          );
+          // A replaced Encounter is never played: its open selection is voided while its
+          // snapshot still exists, so Results closes the negotiation and any dispute with it.
+          for (const encounterId of negotiable) {
+            await this.deps.openSelections.cancelOpen({
+              organizationId: input.organizationId,
+              competitionId: input.competitionId,
+              encounterId,
+              actorId: input.actorId,
+              reason: `Fixture replaced by generation ${input.generationVersion}`,
+            });
+          }
+          await Promise.all(previous.map((plan) => unprojectFixturePlan(this.deps, plan)));
+          await projectFixturePlan(this.deps, saved.plan);
+          await this.deps.eventPublisher.publishMany(
+            encounterCreatedEvents(
+              saved.plan,
+              [...planEncounters(saved.plan)],
+              this.deps.clock.now(),
+              input.requestId,
+            ),
+          );
+        }
+        return ok(saved.plan);
+      });
     });
   }
 
@@ -193,7 +221,9 @@ export class GenerateCompetitionFixtureUseCase {
     }
 
     const spec = buildSpec(input, source);
-    if (spec instanceof InvalidFixtureConfiguration) return err(spec);
+    if (spec instanceof InvalidFixtureConfiguration || spec instanceof FixtureSeedConflict) {
+      return err(spec);
+    }
     return ok(
       withOpeningAdvancement(generateFixturePlan(spec), {
         standingPoints: source.standingPoints,
@@ -215,14 +245,21 @@ function generationConflict(): Result<never, FixtureGenerationConflict> {
 function buildSpec(
   input: GenerateCompetitionFixtureInput,
   source: CompetitionFixtureSourceSnapshot,
-): FixtureGenerationSpec | InvalidFixtureConfiguration {
+): FixtureGenerationSpec | InvalidFixtureConfiguration | FixtureSeedConflict {
   const participants = source.approvedParticipants;
   const participantSet = new Set(participants);
   const seed = input.seed ? [...input.seed] : [...participants];
-  const validSeed =
-    seed.length === participants.length &&
-    new Set(seed).size === seed.length &&
-    seed.every((teamId) => participantSet.has(teamId));
+  const validSeed = new Set(seed).size === seed.length;
+  // A seed names the Teams its sender saw, e.g. in a preview; approvals since then make it stale.
+  if (
+    validSeed &&
+    (seed.length !== participants.length || !seed.every((teamId) => participantSet.has(teamId)))
+  ) {
+    return new FixtureSeedConflict({
+      code: "scheduling.fixture_seed_conflict",
+      message: "The approved Teams changed since this seed was taken",
+    });
+  }
   const commonIsValid =
     participants.length >= 2 &&
     participantSet.size === participants.length &&

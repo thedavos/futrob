@@ -553,6 +553,7 @@ export interface MessageParamsByKey {
   readonly "fixture.generate.description.swiss": { readonly count: number };
   readonly "fixture.generate.groupCountHint": { readonly max: number };
   readonly "fixture.generate.groupCountInvalid": { readonly max: number };
+  readonly "fixture.generate.needTeams": { readonly count: number };
   readonly "fixture.generate.qualifiersHint": { readonly max: number };
   readonly "fixture.generate.qualifiersInvalid": { readonly max: number };
   readonly "fixture.generate.playoffTeamsHint": { readonly max: number };

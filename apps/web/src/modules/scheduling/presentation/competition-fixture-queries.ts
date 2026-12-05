@@ -46,10 +46,21 @@ export function useFixtureCommands(organizationId: string, competitionId: string
       void reread();
     },
   };
+  // A refused seed means the approved Teams changed; the form needs the new count either way.
+  const rereadTeams = () =>
+    client.invalidateQueries({
+      queryKey: queryKeys.competitions.participants(organizationId, competitionId),
+    });
   const generate = useMutation({
     mutationFn: (body: GenerateCompetitionFixtureRequest) =>
       scheduleChangeBrowserClient().generateFixture(organizationId, competitionId, body),
-    ...callbacks,
+    onSuccess: async () => {
+      await Promise.all([reread(), rereadTeams()]);
+    },
+    onError: () => {
+      void reread();
+      void rereadTeams();
+    },
   });
   const withdraw = useMutation({
     mutationFn: ({

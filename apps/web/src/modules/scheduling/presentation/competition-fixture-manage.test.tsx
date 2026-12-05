@@ -154,7 +154,13 @@ describe("generating a calendar", () => {
     expect(commands.generate).not.toHaveBeenCalled();
 
     click("Generar calendario");
-    await waitFor(() => expect(commands.generate).toHaveBeenCalledWith(request));
+    // The previewed seed pins the Teams it was made with.
+    await waitFor(() =>
+      expect(commands.generate).toHaveBeenCalledWith({
+        ...request,
+        seed: previewResponse.fixture.seed,
+      }),
+    );
     expect(await screen.findByText("Calendario generado.")).toBeTruthy();
   });
 
@@ -247,6 +253,21 @@ describe("generating a calendar", () => {
     ).toBeTruthy();
   });
 
+  it("drops a preview the approved Teams outdated and asks for a new one", async () => {
+    const commands = fakeCommands();
+    commands.generate.mockRejectedValue(apiError(409, "scheduling.fixture_seed_conflict"));
+    renderEmpty(commands, source("league"));
+
+    type("Inicio de la ronda 1", "2030-01-15T20:00");
+    click("Ver vista previa");
+    await screen.findByRole("region", { name: "Calendario de la vista previa" });
+    click("Generar calendario");
+
+    expect(await screen.findByText(/Los equipos aprobados cambiaron/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Calendario de la vista previa" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ver vista previa" })).toBeTruthy();
+  });
+
   it.each([
     [
       { ...source("league"), status: "draft" },
@@ -254,6 +275,7 @@ describe("generating a calendar", () => {
     ],
     [{ ...source("league"), status: "finished" }, /no admite generar un calendario/],
     [source("league", 1), /al menos 2 equipos aprobados/],
+    [source("groups-knockout", 3), /al menos 4 equipos aprobados/],
   ] as const)("says why it cannot generate instead of offering the form", (generate, copy) => {
     renderEmpty(fakeCommands(), generate);
 
@@ -339,6 +361,32 @@ describe("replacing and editing a generated calendar", () => {
     });
     expect(await screen.findByText("Enfrentamiento actualizado.")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("replays an uncertain save as sent, and gives a changed edit its own request id", async () => {
+    const commands = fakeCommands();
+    commands.editEncounter.mockRejectedValueOnce(new TypeError("Network interrupted"));
+    commands.editEncounter.mockRejectedValueOnce(new TypeError("Network interrupted"));
+    renderLeague(commands, true);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Editar Atlas FC contra Norte United" }),
+    );
+    await screen.findByRole("dialog");
+    type("Fecha y hora", "2026-11-09T22:30");
+    type("Motivo", "Cancha ocupada");
+    click("Guardar cambios");
+    expect(await screen.findByText(/No sabemos si se aplicó/)).toBeTruthy();
+    click("Guardar cambios");
+    await waitFor(() => expect(commands.editEncounter).toHaveBeenCalledTimes(2));
+    type("Fecha y hora", "2026-11-09T23:00");
+    click("Guardar cambios");
+
+    await waitFor(() => expect(commands.editEncounter).toHaveBeenCalledTimes(3));
+    const [first, retry, changed] = commands.editEncounter.mock.calls.map((call) => call[2]);
+    expect(retry).toEqual(first);
+    expect(changed!.requestId).not.toBe(first!.requestId);
+    expect(changed!.scheduledStartAt).toBe("2026-11-09T22:00:00.000Z");
   });
 
   it("closes the dialog and says why an Encounter with a selection cannot change", async () => {

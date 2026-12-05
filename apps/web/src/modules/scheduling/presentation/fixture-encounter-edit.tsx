@@ -147,8 +147,10 @@ function EncounterEditForm({
   const { t } = useI18n();
   const id = useId();
   const { view } = editor;
-  // One id per dialog open: a retry of this form replays instead of applying twice.
-  const [requestId] = useState(() => crypto.randomUUID());
+  // A retry of what was sent replays instead of applying twice. Once a field changes after a
+  // send, the form holds a different edit, which takes its own id.
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const sent = useRef(false);
   const [values, setValues] = useState(() => encounterEditDefaults(encounter, view.timeZone));
   const [invalid, setInvalid] = useState<readonly EncounterEditField[]>([]);
   const [failure, setFailure] = useState<SwissCommandRecovery | null>(null);
@@ -160,6 +162,10 @@ function EncounterEditForm({
   }));
 
   const field = (name: keyof EncounterEditValues, value: string) => {
+    if (sent.current) {
+      sent.current = false;
+      setRequestId(crypto.randomUUID());
+    }
     setValues((current) => ({ ...current, [name]: value }));
     const cleared: EncounterEditField =
       name === "homeTeamId" || name === "awayTeamId" ? "pairing" : name;
@@ -182,6 +188,7 @@ function EncounterEditForm({
     }
     setInvalid([]);
     busy.current = true;
+    sent.current = true;
     setPending(true);
     try {
       await editor.commands.editEncounter(view.fixturePlanId, encounter.id, validation.request);
