@@ -62,12 +62,19 @@ export class FixtureSupersedeConflict extends TaggedError("FixtureSupersedeConfl
   message: string;
 }> {}
 
+/** The seed sent does not name the competition's approved Teams any more. */
+export class FixtureSeedConflict extends TaggedError("FixtureSeedConflict")<{
+  code: "scheduling.fixture_seed_conflict";
+  message: string;
+}> {}
+
 export type GenerateCompetitionFixtureError =
   | FixtureAuthorizationForbidden
   | FixtureSourceNotFound
   | FixtureSourceNotPublished
   | InvalidFixtureConfiguration
   | FixtureGenerationConflict
+  | FixtureSeedConflict
   | FixtureSupersedeConflict;
 
 export type EditFixtureEncounterError =

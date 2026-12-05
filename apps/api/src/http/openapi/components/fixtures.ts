@@ -11,6 +11,7 @@ import {
   resolveFixtureTieRequestSchema,
   withdrawSwissTeamRequestSchema,
   getCurrentCompetitionFixtureResponseSchema,
+  previewCompetitionFixtureResponseSchema,
 } from "@futrob/api-contracts";
 import { namedSchema } from "@/http/openapi/named-schema.ts";
 
@@ -46,4 +47,8 @@ export const EditFixtureEncounterRequest = namedSchema(
 export const GetCurrentCompetitionFixtureResponse = namedSchema(
   "GetCurrentCompetitionFixtureResponse",
   getCurrentCompetitionFixtureResponseSchema,
+);
+export const PreviewCompetitionFixtureResponse = namedSchema(
+  "PreviewCompetitionFixtureResponse",
+  previewCompetitionFixtureResponseSchema,
 );

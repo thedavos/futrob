@@ -506,6 +506,59 @@ describe.skipIf(!databaseUrl)("Swiss format on Postgres", () => {
     expect(trail.rows).toEqual([{ kind: "close_round", round_number: 1 }]);
   });
 
+  const replace = (modules: Awaited<ReturnType<typeof setup>>["modules"]) =>
+    modules.audit.commands.generateFixture.execute({
+      actorId: OPERATOR,
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      generationVersion: 2,
+      startsAt: new Date("2031-02-02T20:00:00.000Z"),
+      roundIntervalDays: 7,
+      homeAndAway: false,
+      seed: [HOME, AWAY, THIRD, FOURTH],
+      swiss: { rounds: 2 },
+    });
+  const encountersOf = (plan: FixturePlan) =>
+    plan.stages.flatMap((stage) => stage.rounds.flatMap((item) => [...item.encounters]));
+
+  it("replaces the calendar voiding the open selection of a replaced Encounter", async () => {
+    const { count, modules, plan, propose, round } = await setup();
+    const [open] = (await round(1)) as [FixtureEncounter, FixtureEncounter];
+    await propose(open);
+
+    const replaced = await replace(modules);
+
+    if (replaced.isErr()) throw replaced.error;
+    expect((await plan()).status).toBe("superseded");
+    expect(await count("encounter_schedule_snapshots", open.id)).toBe(0);
+    expect((await modules.results.selections.findLatestByEncounter(open.id))?.status).toBe(
+      "voided",
+    );
+  });
+
+  it("leaves no playable Encounter in a replaced plan while a round close overlaps", async () => {
+    const { count, modules, plan, planId } = await setup();
+
+    await Promise.all([
+      modules.swissRoundCommands.closeRound.execute({
+        actorId: OPERATOR,
+        organizationId: ORG,
+        competitionId: COMPETITION,
+        fixturePlanId: planId,
+        roundNumber: 1,
+        reason: "Deadline passed",
+        requestId: "close-overlap",
+      }),
+      replace(modules),
+    ]);
+
+    const old = await plan();
+    expect(old.status).toBe("superseded");
+    for (const encounter of encountersOf(old)) {
+      expect(await count("encounter_schedule_snapshots", encounter.id)).toBe(0);
+    }
+  });
+
   it("rolls the whole command back when the reconciliation fails after writing", async () => {
     const { modules, plan, planId, round } = await setup();
     const before = await plan();

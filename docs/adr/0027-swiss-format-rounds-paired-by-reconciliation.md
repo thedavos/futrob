@@ -199,8 +199,9 @@ cuando todas las rondas restantes están liquidadas.
 
 La evidencia de ejecución está en la descripción del PR que introduce este registro.
 
-Construido en API, SDK, CLI, web y copy móvil. La web genera el calendario solo para suizo; los demás
-formatos siguen sin flujo web de generación. La lectura pública devuelve los campos suizos, pero
+Construido en API, SDK, CLI, web y copy móvil. La web genera, previsualiza y reemplaza el calendario
+de todos los formatos, suizo incluido; en suizo solo se edita la fecha de un enfrentamiento, nunca su
+cruce. La lectura pública devuelve los campos suizos, pero
 `apps/web` aún no tiene rutas de portal público que los muestren.
 
 Brechas: el aviso a capitanes al emparejar (cuestión pendiente arriba) y el paso automático a

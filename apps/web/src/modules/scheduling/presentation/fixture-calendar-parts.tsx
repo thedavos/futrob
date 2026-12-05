@@ -13,6 +13,7 @@ import type { FixtureCalendarEntry, FixtureDayUniformContext } from "./fixture-c
 import { roundStyles } from "./fixture-calendar-rounds.styles.ts";
 import { styles } from "./fixture-calendar.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+import { EditableEncounter } from "./fixture-encounter-edit.tsx";
 
 export type FixtureCalendarScope = {
   readonly organizationId: string;
@@ -145,87 +146,91 @@ export function FixtureEncounterRow({
 
   if (compact) {
     return (
+      <EditableEncounter encounter={props.entry.encounter}>
+        <Link
+          aria-label={label}
+          params={params}
+          to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
+          {...applyStyles(styles.row, styles.rowCompact)}
+        >
+          <span {...applyStyles(styles.rowMain)}>
+            <span {...applyStyles(styles.compactMeta)}>
+              <Caption as="span" tone="default">
+                <time dateTime={props.entry.encounter.scheduledStartAt}>{time}</time>
+              </Caption>
+              {meta ? <Caption as="span">· {meta}</Caption> : null}
+            </span>
+            <span {...applyStyles(styles.matchupCompact)}>
+              <Text
+                className={styles.side}
+                tone={homeOpen ? "muted" : "default"}
+                weight={homeOpen ? "medium" : "semibold"}
+              >
+                {home}
+              </Text>
+              <Caption as="span" className={styles.versusInline}>
+                {t("encounter.vs")}
+              </Caption>
+              <Text
+                className={styles.side}
+                tone={awayOpen ? "muted" : "default"}
+                weight={awayOpen ? "medium" : "semibold"}
+              >
+                {away}
+              </Text>
+            </span>
+          </span>
+          <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
+        </Link>
+      </EditableEncounter>
+    );
+  }
+
+  return (
+    <EditableEncounter encounter={props.entry.encounter}>
       <Link
         aria-label={label}
         params={params}
         to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-        {...applyStyles(styles.row, styles.rowCompact)}
+        {...applyStyles(styles.row, showMetaColumn && styles.rowWithMeta)}
       >
+        <Text className={styles.rowTime} weight="semibold">
+          <time dateTime={props.entry.encounter.scheduledStartAt}>{time}</time>
+        </Text>
         <span {...applyStyles(styles.rowMain)}>
-          <span {...applyStyles(styles.compactMeta)}>
-            <Caption as="span" tone="default">
-              <time dateTime={props.entry.encounter.scheduledStartAt}>{time}</time>
-            </Caption>
-            {meta ? <Caption as="span">· {meta}</Caption> : null}
-          </span>
-          <span {...applyStyles(styles.matchupCompact)}>
+          <span {...applyStyles(styles.matchup)}>
             <Text
-              className={styles.side}
+              className={styles.sideHome}
               tone={homeOpen ? "muted" : "default"}
               weight={homeOpen ? "medium" : "semibold"}
             >
               {home}
             </Text>
-            <Caption as="span" className={styles.versusInline}>
+            <span aria-hidden="true" {...applyStyles(styles.versusPill)}>
               {t("encounter.vs")}
-            </Caption>
+            </span>
             <Text
-              className={styles.side}
+              className={styles.sideAway}
               tone={awayOpen ? "muted" : "default"}
               weight={awayOpen ? "medium" : "semibold"}
             >
               {away}
             </Text>
           </span>
+          {meta ? (
+            <Caption as="span" className={styles.rowMetaMobile}>
+              {meta}
+            </Caption>
+          ) : null}
         </span>
+        {showMetaColumn ? (
+          <span {...applyStyles(styles.rowMetaDesktop)}>
+            {meta ? <Badge variant="neutral">{meta}</Badge> : null}
+          </span>
+        ) : null}
         <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
       </Link>
-    );
-  }
-
-  return (
-    <Link
-      aria-label={label}
-      params={params}
-      to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-      {...applyStyles(styles.row, showMetaColumn && styles.rowWithMeta)}
-    >
-      <Text className={styles.rowTime} weight="semibold">
-        <time dateTime={props.entry.encounter.scheduledStartAt}>{time}</time>
-      </Text>
-      <span {...applyStyles(styles.rowMain)}>
-        <span {...applyStyles(styles.matchup)}>
-          <Text
-            className={styles.sideHome}
-            tone={homeOpen ? "muted" : "default"}
-            weight={homeOpen ? "medium" : "semibold"}
-          >
-            {home}
-          </Text>
-          <span aria-hidden="true" {...applyStyles(styles.versusPill)}>
-            {t("encounter.vs")}
-          </span>
-          <Text
-            className={styles.sideAway}
-            tone={awayOpen ? "muted" : "default"}
-            weight={awayOpen ? "medium" : "semibold"}
-          >
-            {away}
-          </Text>
-        </span>
-        {meta ? (
-          <Caption as="span" className={styles.rowMetaMobile}>
-            {meta}
-          </Caption>
-        ) : null}
-      </span>
-      {showMetaColumn ? (
-        <span {...applyStyles(styles.rowMetaDesktop)}>
-          {meta ? <Badge variant="neutral">{meta}</Badge> : null}
-        </span>
-      ) : null}
-      <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
-    </Link>
+    </EditableEncounter>
   );
 }
 
@@ -248,44 +253,46 @@ export function FixtureBoardMatch({
     .join(" · ");
 
   return (
-    <Link
-      aria-label={label}
-      params={params}
-      to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-      {...applyStyles(roundStyles.boardMatch)}
-    >
-      <span {...applyStyles(roundStyles.boardMatchMain)}>
-        <span {...applyStyles(roundStyles.boardMeta)}>
-          <Caption as="span">
-            {singleDay ? (
-              <time dateTime={entry.encounter.scheduledStartAt}>{time}</time>
-            ) : (
-              <>
-                {format.shortDate(entry.date)} ·{" "}
+    <EditableEncounter encounter={entry.encounter}>
+      <Link
+        aria-label={label}
+        params={params}
+        to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
+        {...applyStyles(roundStyles.boardMatch)}
+      >
+        <span {...applyStyles(roundStyles.boardMatchMain)}>
+          <span {...applyStyles(roundStyles.boardMeta)}>
+            <Caption as="span">
+              {singleDay ? (
                 <time dateTime={entry.encounter.scheduledStartAt}>{time}</time>
-              </>
-            )}
-          </Caption>
-          <Caption as="span">{detail}</Caption>
+              ) : (
+                <>
+                  {format.shortDate(entry.date)} ·{" "}
+                  <time dateTime={entry.encounter.scheduledStartAt}>{time}</time>
+                </>
+              )}
+            </Caption>
+            <Caption as="span">{detail}</Caption>
+          </span>
+          <span {...applyStyles(roundStyles.boardSides)}>
+            <Text
+              className={styles.side}
+              tone={homeOpen ? "muted" : "default"}
+              weight={homeOpen ? "medium" : "semibold"}
+            >
+              {home}
+            </Text>
+            <Text
+              className={styles.side}
+              tone={awayOpen ? "muted" : "default"}
+              weight={awayOpen ? "medium" : "semibold"}
+            >
+              {away}
+            </Text>
+          </span>
         </span>
-        <span {...applyStyles(roundStyles.boardSides)}>
-          <Text
-            className={styles.side}
-            tone={homeOpen ? "muted" : "default"}
-            weight={homeOpen ? "medium" : "semibold"}
-          >
-            {home}
-          </Text>
-          <Text
-            className={styles.side}
-            tone={awayOpen ? "muted" : "default"}
-            weight={awayOpen ? "medium" : "semibold"}
-          >
-            {away}
-          </Text>
-        </span>
-      </span>
-      <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
-    </Link>
+        <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
+      </Link>
+    </EditableEncounter>
   );
 }

@@ -188,6 +188,7 @@ export {
   FixtureEncounterNotEditable,
   FixtureUpdateConflict,
   FixtureGenerationConflict,
+  FixtureSeedConflict,
   FixtureSupersedeConflict,
   InvalidFixtureConfiguration,
   type EditFixtureEncounterError,

@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { CompetitionFormatDto } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
 import {
   Outlet,
   RouterProvider,
@@ -8,7 +10,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -20,6 +22,7 @@ import { CompetitionFixturePageView } from "./competition-fixture-page.tsx";
 import {
   competitionFixturePageState,
   type CompetitionFixturePageState,
+  type FixtureGenerateSource,
 } from "./competition-fixture-state.ts";
 import {
   FIXTURE_CALENDAR_NOW,
@@ -30,7 +33,7 @@ import {
   longLeagueFixture,
 } from "./fixture-calendar.fixtures.ts";
 import type { FixtureCalendarViewKind } from "./fixture-calendar.tsx";
-import type { SwissFixtureCommands } from "./swiss-fixture-commands.ts";
+import type { FixtureCommands } from "./swiss-fixture-commands.ts";
 import { fixtureCalendarSearchSchema } from "./fixture-calendar-search.ts";
 
 const styles = stylex.create({
@@ -81,22 +84,75 @@ type Scenario =
   | "error"
   | "swiss"
   | "swissManage"
-  | "swissGenerate"
-  | "swissNeedsTeams";
+  | "manage"
+  | "manageLocked"
+  | "generateLeague"
+  | "generateKnockout"
+  | "generateGroups"
+  | "generateLeaguePlayoffs"
+  | "generateSwiss"
+  | "unpublished"
+  | "needsTeams";
 
-const generateState = (teamCount: number) =>
+const source = (
+  format: CompetitionFormatDto,
+  overrides: Partial<FixtureGenerateSource> = {},
+): FixtureGenerateSource => ({
+  status: "published",
+  format,
+  timeZone: "America/Lima",
+  teamCount: 8,
+  ...overrides,
+});
+
+const generateState = (generate: FixtureGenerateSource) =>
   competitionFixturePageState({
     data: noFixture,
     failed: false,
     refused: false,
     retry,
-    generate: { timeZone: "America/Lima", teamCount },
+    generate,
   });
 
-const swissCommands: SwissFixtureCommands = {
+/** An organizer on a generated league: «Regenerar calendario» and «Editar» on every row. */
+const manageState = competitionFixturePageState({
+  data: leagueFixture,
+  failed: false,
+  refused: false,
+  retry,
+  generate: source("league", { timeZone: "Europe/Madrid" }),
+  canEdit: true,
+});
+
+/** Previews answer with a fixture of the requested shape; nothing is saved. */
+const commands: FixtureCommands = {
   generate: async () => undefined,
+  preview: async (body) => {
+    const shown = body.groups
+      ? groupsKnockoutFixture
+      : body.playoffs
+        ? leaguePlayoffsFixture
+        : body.swiss
+          ? swissFixture
+          : leagueFixture;
+    return { fixture: shown.fixture!, teams: shown.teams };
+  },
+  editEncounter: async () => undefined,
   withdraw: async () => undefined,
   closeRound: async () => undefined,
+};
+
+const lockedCommands: FixtureCommands = {
+  ...commands,
+  editEncounter: async () => {
+    throw new FutrobApiError({
+      status: 409,
+      body: {
+        code: "scheduling.fixture_encounter_not_editable",
+        messageKey: "errors.scheduling.fixture_encounter_not_editable",
+      },
+    });
+  },
 };
 
 const STATES: Record<Scenario, CompetitionFixturePageState> = {
@@ -142,8 +198,15 @@ const STATES: Record<Scenario, CompetitionFixturePageState> = {
     retry,
     canManageSwiss: true,
   }),
-  swissGenerate: generateState(8),
-  swissNeedsTeams: generateState(1),
+  manage: manageState,
+  manageLocked: manageState,
+  generateLeague: generateState(source("league", { teamCount: 4 })),
+  generateKnockout: generateState(source("knockout", { teamCount: 6 })),
+  generateGroups: generateState(source("groups-knockout")),
+  generateLeaguePlayoffs: generateState(source("league-playoffs")),
+  generateSwiss: generateState(source("swiss")),
+  unpublished: generateState(source("league", { status: "draft" })),
+  needsTeams: generateState(source("league", { teamCount: 1 })),
 };
 
 const NOW: Partial<Record<Scenario, Date>> = {
@@ -168,7 +231,7 @@ function FixtureStory({ initialView, inShell = false, locale, scenario }: StoryA
       validateSearch: fixtureCalendarSearchSchema,
       component: () => (
         <CompetitionFixturePageView
-          commands={swissCommands}
+          commands={scenario === "manageLocked" ? lockedCommands : commands}
           competitionId="competition-1"
           initialView={initialView}
           now={NOW[scenario] ?? FIXTURE_CALENDAR_NOW}
@@ -219,8 +282,15 @@ const SCENARIOS = [
   "error",
   "swiss",
   "swissManage",
-  "swissGenerate",
-  "swissNeedsTeams",
+  "manage",
+  "manageLocked",
+  "generateLeague",
+  "generateKnockout",
+  "generateGroups",
+  "generateLeaguePlayoffs",
+  "generateSwiss",
+  "unpublished",
+  "needsTeams",
 ] satisfies Scenario[];
 
 const meta = {
@@ -679,24 +749,161 @@ export const SwissCloseDialog: Story = {
   },
 };
 
-export const SwissGenerate: Story = {
-  name: "Suizo · generar calendario",
-  args: { scenario: "swissGenerate" },
+const page = (canvasElement: HTMLElement) => within(canvasElement.ownerDocument.body);
+const setStart = (canvas: ReturnType<typeof within>, label: string, value: string) =>
+  fireEvent.change(canvas.getByLabelText(label), { target: { value } });
+
+export const GenerateLeaguePreview: Story = {
+  name: "Generar · liga con vista previa",
+  args: { scenario: "generateLeague" },
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { name: "Genera el calendario" })).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Generar calendario" }));
-    await expect(await canvas.findByText("Indica una fecha y hora futuras.")).toBeVisible();
+    await expect(canvas.getByRole("checkbox", { name: "Ida y vuelta" })).toBeVisible();
+    setStart(canvas, "Inicio de la ronda 1", "2030-01-15T20:00");
+    await userEvent.click(canvas.getByRole("button", { name: "Ver vista previa" }));
+    const preview = await canvas.findByRole("region", { name: "Calendario de la vista previa" });
+    await expect(preview).toBeVisible();
+    await expect(canvas.getByText(/Aún no se guardó nada/)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Generar calendario" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Cambiar datos" }));
+    await expect(
+      canvas.queryByRole("region", { name: "Calendario de la vista previa" }),
+    ).toBeNull();
   },
 };
 
-export const SwissNeedsTeams: Story = {
-  name: "Suizo · faltan equipos",
-  args: { scenario: "swissNeedsTeams" },
+export const GenerateGroupsKnockout: Story = {
+  name: "Generar · grupos y eliminación",
+  args: { scenario: "generateGroups" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText("Número de grupos")).toHaveValue(2);
+    await expect(canvas.getByLabelText("Clasificados por grupo")).toHaveValue(2);
+    await expect(canvas.getByText("Entre 2 y 4, con al menos 2 equipos por grupo.")).toBeVisible();
+    setStart(canvas, "Inicio de la ronda 1", "2030-01-15T20:00");
+    await userEvent.click(canvas.getByRole("button", { name: "Ver vista previa" }));
+    await expect(await canvas.findByRole("heading", { level: 4, name: "Grupos" })).toBeVisible();
+  },
+};
+
+export const GenerateLeaguePlayoffs: Story = {
+  name: "Generar · liga y playoffs",
+  args: { scenario: "generateLeaguePlayoffs" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText("Equipos en playoffs")).toHaveValue(4);
+    await expect(canvas.queryByLabelText("Número de grupos")).toBeNull();
+  },
+};
+
+export const GenerateKnockout: Story = {
+  name: "Generar · eliminación directa · 320",
+  args: { scenario: "generateKnockout" },
+  parameters: { ...narrow, a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/algunos pasan la primera ronda con descanso/)).toBeVisible();
+    await expect(canvas.queryByRole("checkbox", { name: "Ida y vuelta" })).toBeNull();
+    const submit = canvas.getByRole("button", { name: "Ver vista previa" });
+    await expect(submit.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  },
+};
+
+export const GenerateSwiss: Story = {
+  name: "Generar · suizo",
+  args: { scenario: "generateSwiss", locale: "en" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("checkbox")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Preview" }));
+    await expect(await canvas.findByText("Enter a future date and time.")).toBeVisible();
+  },
+};
+
+export const Unpublished: Story = {
+  name: "Generar · competición sin publicar",
+  args: { scenario: "unpublished" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText("Publica la competición para generar su calendario."),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Ver vista previa" })).toBeNull();
+  },
+};
+
+export const NeedsTeams: Story = {
+  name: "Generar · faltan equipos",
+  args: { scenario: "needsTeams" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { name: "Aún no hay calendario" })).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Generar calendario" })).toBeNull();
+    await expect(canvas.getByText(/al menos 2 equipos aprobados/)).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Ver vista previa" })).toBeNull();
+  },
+};
+
+export const Regenerate: Story = {
+  name: "Organizador · regenerar calendario",
+  args: { scenario: "manage" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Regenerar calendario" }));
+    await expect(canvas.getByText(/reemplaza al actual con sus fechas y cruces/)).toBeVisible();
+    setStart(canvas, "Inicio de la ronda 1", "2030-01-15T20:00");
+    await userEvent.click(canvas.getByRole("button", { name: "Ver vista previa" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Reemplazar calendario" }));
+    const dialog = await page(canvasElement).findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+    await expect(within(dialog).getByText(/No se puede deshacer/)).toBeVisible();
+  },
+};
+
+export const EditEncounter: Story = {
+  name: "Organizador · editar enfrentamiento",
+  args: { scenario: "manage" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole("button", { name: "Editar Atlas FC contra Norte United" });
+    await expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await userEvent.click(trigger);
+    const popup = await page(canvasElement).findByRole("dialog");
+    await waitFor(() => expect(popup).toBeVisible());
+    const dialog = within(popup);
+    await expect(dialog.getByLabelText("Fecha y hora")).toHaveValue("2026-11-09T21:00");
+    await expect(dialog.getByRole("combobox", { name: "Local" })).toBeVisible();
+    fireEvent.change(dialog.getByLabelText("Fecha y hora"), {
+      target: { value: "2026-11-09T22:30" },
+    });
+    await userEvent.type(dialog.getByRole("textbox", { name: "Motivo" }), "Cancha ocupada");
+    await userEvent.click(dialog.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(canvas.getByText("Enfrentamiento actualizado.")).toBeVisible());
+  },
+};
+
+export const EditLocked: Story = {
+  name: "Organizador · enfrentamiento no editable",
+  args: { scenario: "manageLocked" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Editar Atlas FC contra Norte United" }),
+    );
+    const dialog = within(await page(canvasElement).findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Fecha y hora"), {
+      target: { value: "2026-11-09T22:30" },
+    });
+    await userEvent.type(dialog.getByRole("textbox", { name: "Motivo" }), "Cancha ocupada");
+    await userEvent.click(dialog.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() =>
+      expect(canvas.getByText(/ya tiene una selección o un resultado oficial/)).toBeVisible(),
+    );
   },
 };

@@ -50,6 +50,7 @@ import type { BillingModule } from "./billing.module.ts";
 import type { ActivityCommands, NotificationsModule } from "./notifications.module.ts";
 import { createAuditCommands } from "./organization-audit.commands.ts";
 import type { GameDataModule } from "./game-data.module.ts";
+import type { StatisticsModule } from "./statistics.module.ts";
 
 type AuditModules = {
   readonly identity: IdentityModule;
@@ -57,6 +58,7 @@ type AuditModules = {
   readonly competitions: CompetitionsModule;
   readonly teams: TeamsModule;
   readonly scheduling: SchedulingModule;
+  readonly statistics: Pick<StatisticsModule, "ports">;
   readonly results: ResultsModule;
   readonly billing: BillingModule;
   readonly notifications: NotificationsModule;

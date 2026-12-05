@@ -165,6 +165,16 @@ export type GetCurrentCompetitionFixtureResponse = z.infer<
   typeof getCurrentCompetitionFixtureResponseSchema
 >;
 
+/** What generating with the same request would save, named, before anything is saved. */
+export const previewCompetitionFixtureResponseSchema = z.object({
+  fixture: fixturePlanSchema,
+  teams: z.array(z.object({ teamId: z.string().min(1), name: z.string().min(1) })),
+});
+
+export type PreviewCompetitionFixtureResponse = z.infer<
+  typeof previewCompetitionFixtureResponseSchema
+>;
+
 export const generateCompetitionFixtureRequestSchema = z.object({
   generationVersion: z.number().int().positive(),
   startsAt: z.string().datetime(),

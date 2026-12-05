@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { leagueDraft } from "@/modules/competitions/presentation/competition-rules-fixtures.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { swissFixture } from "./competition-fixture.fixtures.ts";
 import { CompetitionFixtureRoute } from "./competition-fixture-page.tsx";
 
@@ -37,6 +38,10 @@ function serve(server: Server) {
       const method = init?.method ?? "GET";
       if (method === "POST") {
         posts.push({ path, body: await new Response(init?.body).json() });
+        // A preview answers what would be saved and saves nothing.
+        if (path.endsWith("/preview")) {
+          return Response.json({ fixture: swissFixture.fixture, teams: swissFixture.teams });
+        }
         server.fixture = swissFixture.fixture;
         return Response.json(swissFixture.fixture);
       }
@@ -75,15 +80,15 @@ const draftOf = (format: string, status: string) => ({
 });
 
 function renderRoute() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <CompetitionFixtureRoute competitionId="competition-1" organizationId="org-1" />
       </QueryClientProvider>
     </I18nProvider>,
   );
+  return client;
 }
 
 beforeEach(() => {
@@ -96,59 +101,73 @@ afterEach(() => {
 });
 
 describe("CompetitionFixtureRoute", () => {
-  it("offers generation for a published Swiss competition, sized by its approved Teams", async () => {
-    serve({ fixture: null, draft: draftOf("swiss", "published"), approved: 5, standings: null });
+  it("offers generation for any published competition, sized by its approved Teams", async () => {
+    serve({ fixture: null, draft: draftOf("league", "published"), approved: 4, standings: null });
     renderRoute();
 
-    expect(await screen.findByRole("button", { name: "Generar calendario" })).toBeTruthy();
-    expect(screen.getByText("Recomendadas: 3. Máximo: 3.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Ver vista previa" })).toBeTruthy();
+    expect(screen.getByText("Todos contra todos entre los 4 equipos aprobados.")).toBeTruthy();
     expect(screen.getByText("Horarios en America/Lima")).toBeTruthy();
   });
 
-  it("posts the generation to the BFF and shows the fixture it reads back", async () => {
+  it("previews through the BFF, then posts the generation and shows the fixture it reads back", async () => {
     const server = serve({
       fixture: null,
       draft: draftOf("swiss", "published"),
       approved: 5,
       standings: null,
     });
-    renderRoute();
+    const client = renderRoute();
+    // A pending task the sidebar cached; generating can void the selection behind it.
+    const pending = queryKeys.activities.organization("org-1", { status: "open" });
+    client.setQueryData(pending, { items: [] });
 
     fireEvent.change(await screen.findByLabelText("Inicio de la ronda 1"), {
       target: { value: "2030-01-15T20:00" },
     });
+    fireEvent.click(screen.getByRole("button", { name: "Ver vista previa" }));
+    const body = {
+      generationVersion: 1,
+      startsAt: "2030-01-16T01:00:00.000Z",
+      roundIntervalDays: 7,
+      homeAndAway: false,
+      swiss: { rounds: 3 },
+    };
+    await screen.findByRole("region", { name: "Calendario de la vista previa" });
+    expect(server.posts).toEqual([{ path: `${API}/fixture/preview`, body }]);
+
     fireEvent.click(screen.getByRole("button", { name: "Generar calendario" }));
 
-    await waitFor(() => expect(server.posts).toHaveLength(1));
-    expect(server.posts[0]).toEqual({
+    await waitFor(() => expect(server.posts).toHaveLength(2));
+    expect(server.posts[1]).toEqual({
       path: `${API}/fixture`,
-      body: {
-        generationVersion: 1,
-        startsAt: "2030-01-16T01:00:00.000Z",
-        roundIntervalDays: 7,
-        homeAndAway: false,
-        swiss: { rounds: 3 },
-      },
+      body: { ...body, seed: swissFixture.fixture!.seed },
     });
     expect(await screen.findByRole("heading", { name: "Fase suiza" })).toBeTruthy();
+    expect(client.getQueryState(pending)?.isInvalidated).toBe(true);
     expect(screen.getByText("Calendario generado.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Regenerar calendario" })).toBeTruthy();
   });
 
   it.each([
-    ["a league", "league", "published"],
-    ["an unpublished Swiss competition", "swiss", "draft"],
-  ])("keeps the empty state for %s", async (_name, format, status) => {
+    ["an unpublished competition", "draft", "Publica la competición para generar su calendario."],
+    [
+      "a finished competition",
+      "finished",
+      "La competición no admite generar un calendario en su estado actual.",
+    ],
+  ])("explains why %s cannot generate", async (_name, status, copy) => {
     const server = serve({
       fixture: null,
-      draft: draftOf(format, status),
+      draft: draftOf("league", status),
       approved: 5,
       standings: null,
     });
     renderRoute();
 
-    expect(await screen.findByText("Aún no hay calendario")).toBeTruthy();
+    expect(await screen.findByText(copy)).toBeTruthy();
     await waitFor(() => expect(server.reads).toContain(`${API}/participants`));
-    expect(screen.queryByRole("button", { name: "Generar calendario" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ver vista previa" })).toBeNull();
   });
 
   it("does not read the draft for an actor who cannot manage the schedule", async () => {
@@ -175,6 +194,10 @@ describe("CompetitionFixtureRoute", () => {
     renderRoute();
 
     expect(await screen.findByRole("button", { name: "Retirar equipo" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Regenerar calendario" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Editar Cuervos FC contra Sur United" }),
+    ).toBeTruthy();
   });
 
   it("hides the organizer actions once the Swiss table is final", async () => {
@@ -214,6 +237,8 @@ describe("CompetitionFixtureRoute", () => {
 
     expect(await screen.findByRole("heading", { name: "Fase suiza" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Retirar equipo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Regenerar calendario" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
     expect(server.reads).toEqual([`${API}/fixture`]);
   });
 });

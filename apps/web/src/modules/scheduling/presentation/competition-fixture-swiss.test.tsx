@@ -6,9 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { CompetitionFixturePageView } from "./competition-fixture-page.tsx";
-import { noFixture, swissFixture } from "./competition-fixture.fixtures.ts";
+import { swissFixture } from "./competition-fixture.fixtures.ts";
 import { competitionFixturePageState } from "./competition-fixture-state.ts";
-import type { SwissFixtureCommands } from "./swiss-fixture-commands.ts";
+import type { FixtureCommands } from "./swiss-fixture-commands.ts";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -37,14 +37,16 @@ const apiError = (status: number, code: string) =>
 
 function fakeCommands() {
   return {
-    generate: vi.fn<SwissFixtureCommands["generate"]>(async () => undefined),
-    withdraw: vi.fn<SwissFixtureCommands["withdraw"]>(async () => undefined),
-    closeRound: vi.fn<SwissFixtureCommands["closeRound"]>(async () => undefined),
+    generate: vi.fn<FixtureCommands["generate"]>(async () => undefined),
+    preview: vi.fn<FixtureCommands["preview"]>(),
+    editEncounter: vi.fn<FixtureCommands["editEncounter"]>(async () => undefined),
+    withdraw: vi.fn<FixtureCommands["withdraw"]>(async () => undefined),
+    closeRound: vi.fn<FixtureCommands["closeRound"]>(async () => undefined),
   };
 }
 
 function renderSwiss(options: {
-  readonly commands?: SwissFixtureCommands;
+  readonly commands?: FixtureCommands;
   readonly canManageSwiss?: boolean;
   readonly locale?: "es" | "en";
 }) {
@@ -59,26 +61,6 @@ function renderSwiss(options: {
     <I18nProvider initialLocale={options.locale ?? "es"} persistLocale={async () => undefined}>
       <CompetitionFixturePageView
         {...(options.commands ? { commands: options.commands } : {})}
-        competitionId="competition-1"
-        organizationId="org-1"
-        state={state}
-      />
-    </I18nProvider>,
-  );
-}
-
-function renderGenerate(commands: SwissFixtureCommands, teamCount = 8) {
-  const state = competitionFixturePageState({
-    data: noFixture,
-    failed: false,
-    refused: false,
-    retry,
-    generate: { timeZone: "America/Lima", teamCount },
-  });
-  render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
-      <CompetitionFixturePageView
-        commands={commands}
         competitionId="competition-1"
         organizationId="org-1"
         state={state}
@@ -246,81 +228,5 @@ describe("Swiss organizer actions", () => {
     expect(await screen.findByText("Selecciona el equipo.")).toBeTruthy();
     expect(screen.getByText("Escribe el motivo.")).toBeTruthy();
     expect(commands.withdraw).not.toHaveBeenCalled();
-  });
-});
-
-describe("Swiss fixture generation", () => {
-  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Generar calendario" }));
-  const start = (value: string) =>
-    fireEvent.change(screen.getByLabelText("Inicio de la ronda 1"), { target: { value } });
-
-  it("defaults to seven days and ⌈log₂ n⌉ rounds, with the range in the hint", () => {
-    renderGenerate(fakeCommands());
-
-    expect(screen.getByLabelText<HTMLInputElement>("Días entre rondas").value).toBe("7");
-    expect(screen.getByLabelText<HTMLInputElement>("Número de rondas").value).toBe("3");
-    expect(screen.getByText("Recomendadas: 3. Máximo: 4.")).toBeTruthy();
-    expect(screen.getByText("Horarios en America/Lima")).toBeTruthy();
-  });
-
-  it("explains invalid values beside their field without calling the API", async () => {
-    const commands = fakeCommands();
-    renderGenerate(commands);
-
-    fireEvent.change(screen.getByLabelText("Número de rondas"), { target: { value: "9" } });
-    submit();
-
-    expect(await screen.findByText("Indica una fecha y hora futuras.")).toBeTruthy();
-    expect(screen.getByText("Indica entre 1 y 4 rondas.")).toBeTruthy();
-    expect(commands.generate).not.toHaveBeenCalled();
-  });
-
-  it("generates once per click with a fixed first version", async () => {
-    const commands = fakeCommands();
-    renderGenerate(commands);
-
-    start("2030-01-15T20:00");
-    submit();
-
-    await waitFor(() => expect(commands.generate).toHaveBeenCalledTimes(1));
-    expect(commands.generate.mock.calls[0]![0]).toEqual({
-      generationVersion: 1,
-      startsAt: "2030-01-16T01:00:00.000Z",
-      roundIntervalDays: 7,
-      homeAndAway: false,
-      swiss: { rounds: 3 },
-    });
-    expect(await screen.findByText("Calendario generado.")).toBeTruthy();
-  });
-
-  it("names a generation conflict instead of a generic failure", async () => {
-    const commands = fakeCommands();
-    commands.generate.mockRejectedValue(apiError(409, "scheduling.fixture_generation_conflict"));
-    renderGenerate(commands);
-
-    start("2030-01-15T20:00");
-    submit();
-
-    expect(
-      await screen.findByText(/Ya existe un calendario generado con otros datos/),
-    ).toBeTruthy();
-  });
-
-  it("shows the plan upsell for a plan refusal", async () => {
-    const commands = fakeCommands();
-    commands.generate.mockRejectedValue(apiError(402, "competitions.format_not_in_plan"));
-    renderGenerate(commands);
-
-    start("2030-01-15T20:00");
-    submit();
-
-    expect(await screen.findByText("upsell competitions.format_not_in_plan")).toBeTruthy();
-  });
-
-  it("explains that it needs two approved Teams instead of offering the form", () => {
-    renderGenerate(fakeCommands(), 1);
-
-    expect(screen.queryByRole("button", { name: "Generar calendario" })).toBeNull();
-    expect(screen.getByText(/al menos 2 equipos aprobados/)).toBeTruthy();
   });
 });

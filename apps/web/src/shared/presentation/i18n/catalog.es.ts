@@ -3998,7 +3998,15 @@ export const es = {
   "fixture.swiss.progress": ({ paired, total }) => `Rondas emparejadas: ${paired} de ${total}`,
   "fixture.swiss.withdrawn": ({ teams }) => `Retirados: ${teams}`,
   "fixture.generate.title": "Genera el calendario",
-  "fixture.generate.description": ({ count }) =>
+  "fixture.generate.description.league": ({ count }) =>
+    `Todos contra todos entre los ${count} equipos aprobados.`,
+  "fixture.generate.description.knockout": ({ count }) =>
+    `Eliminación directa entre los ${count} equipos aprobados. Si no son potencia de 2, algunos pasan la primera ronda con descanso.`,
+  "fixture.generate.description.groups-knockout": ({ count }) =>
+    `Fase de grupos entre los ${count} equipos aprobados y después eliminación directa con los clasificados de cada grupo.`,
+  "fixture.generate.description.league-playoffs": ({ count }) =>
+    `Liga entre los ${count} equipos aprobados y después playoffs con los mejores de la tabla.`,
+  "fixture.generate.description.swiss": ({ count }) =>
     `La ronda 1 se empareja ahora con los ${count} equipos aprobados. Las siguientes se emparejan solas cuando se oficializa la anterior.`,
   "fixture.generate.start": "Inicio de la ronda 1",
   "fixture.generate.startInvalid": "Indica una fecha y hora futuras.",
@@ -4008,10 +4016,52 @@ export const es = {
   "fixture.generate.roundsHint": ({ recommended, max }) =>
     `Recomendadas: ${recommended}. Máximo: ${max}.`,
   "fixture.generate.roundsInvalid": ({ max }) => `Indica entre 1 y ${max} rondas.`,
+  "fixture.generate.homeAndAway": "Ida y vuelta",
+  "fixture.generate.homeAndAwayHint": "Cada pareja juega dos veces, una como local.",
+  "fixture.generate.groupCount": "Número de grupos",
+  "fixture.generate.groupCountHint": ({ max }) =>
+    `Entre 2 y ${max}, con al menos 2 equipos por grupo.`,
+  "fixture.generate.groupCountInvalid": ({ max }) => `Indica entre 2 y ${max} grupos.`,
+  "fixture.generate.qualifiers": "Clasificados por grupo",
+  "fixture.generate.qualifiersHint": ({ max }) => `Entre 1 y ${max}.`,
+  "fixture.generate.qualifiersInvalid": ({ max }) => `Indica entre 1 y ${max} clasificados.`,
+  "fixture.generate.playoffTeams": "Equipos en playoffs",
+  "fixture.generate.playoffTeamsHint": ({ max }) => `Los mejores de la tabla, entre 2 y ${max}.`,
+  "fixture.generate.playoffTeamsInvalid": ({ max }) => `Indica entre 2 y ${max} equipos.`,
+  "fixture.generate.previewAction": "Ver vista previa",
   "fixture.generate.submit": "Generar calendario",
   "fixture.generate.done": "Calendario generado.",
-  "fixture.generate.needTeams":
-    "Para generar el calendario hacen falta al menos 2 equipos aprobados.",
+  "fixture.generate.notPublished": "Publica la competición para generar su calendario.",
+  "fixture.generate.closed": "La competición no admite generar un calendario en su estado actual.",
+  "fixture.preview.title": "Vista previa",
+  "fixture.preview.summary": ({ rounds, encounters, first, last }) =>
+    `${rounds} ${rounds === 1 ? "ronda" : "rondas"} y ${encounters} ${encounters === 1 ? "enfrentamiento" : "enfrentamientos"}, del ${first} al ${last}. Aún no se guardó nada.`,
+  "fixture.preview.change": "Cambiar datos",
+  "fixture.preview.label": "Calendario de la vista previa",
+  "fixture.regenerate.trigger": "Regenerar calendario",
+  "fixture.regenerate.title": "Regenera el calendario",
+  "fixture.regenerate.warning":
+    "El calendario nuevo reemplaza al actual con sus fechas y cruces. No se puede reemplazar si ya hay resultados oficiales aprobados.",
+  "fixture.regenerate.submit": "Reemplazar calendario",
+  "fixture.regenerate.confirmTitle": "¿Reemplazar el calendario?",
+  "fixture.regenerate.confirmDescription":
+    "Todas las fechas y cruces actuales pasan a ser los de la vista previa, y se cancelan las selecciones abiertas. No se puede deshacer.",
+  "fixture.regenerate.done": "Calendario reemplazado.",
+  "fixture.edit.action": "Editar",
+  "fixture.edit.trigger": ({ home, away }) => `Editar ${home} contra ${away}`,
+  "fixture.edit.title": "Editar enfrentamiento",
+  "fixture.edit.description": ({ home, away }) =>
+    `${home} contra ${away}. El cambio queda registrado con su motivo.`,
+  "fixture.edit.start": "Fecha y hora",
+  "fixture.edit.startInvalid": "Indica una fecha y hora válidas.",
+  "fixture.edit.pairingInvalid": "Elige dos equipos distintos de este grupo.",
+  "fixture.edit.pairingLocked":
+    "El cruce sale de una ronda anterior o del sistema suizo: aquí solo cambia la fecha y hora.",
+  "fixture.edit.unchanged": "Cambia la fecha, la hora o el cruce antes de guardar.",
+  "fixture.edit.confirm": "Guardar cambios",
+  "fixture.edit.done": "Enfrentamiento actualizado.",
+  "fixture.generate.needTeams": ({ count }) =>
+    `Para generar este calendario hacen falta al menos ${count} equipos aprobados.`,
   "fixture.action.reason": "Motivo",
   "fixture.action.reasonRequired": "Escribe el motivo.",
   "fixture.close.trigger": "Cerrar ronda sin resultado",
@@ -4069,7 +4119,15 @@ export const es = {
   "fixture.recovery.notPublished": "Publica la competición para generar su calendario.",
   "fixture.recovery.permission": "Ya no tienes permiso para gestionar este calendario.",
   "fixture.recovery.invalidGenerate":
-    "El servidor rechazó estos datos. Revisa el número de rondas y que haya al menos 2 equipos aprobados.",
+    "El servidor rechazó estos datos. Revisa los campos y que haya al menos 2 equipos aprobados.",
+  "fixture.recovery.invalidEdit":
+    "No pudimos guardar este cambio: puede que un equipo ya juegue a esa hora o que ese cruce ya exista. Revisa los datos.",
+  "fixture.recovery.notEditable":
+    "Este enfrentamiento ya tiene una selección o un resultado oficial, así que no se puede editar.",
+  "fixture.recovery.previewStale":
+    "Los equipos aprobados cambiaron desde esta vista previa. Revisa la nueva antes de generar.",
+  "fixture.recovery.supersedeConflict":
+    "Este calendario ya tiene resultados oficiales aprobados, así que no se puede reemplazar.",
   "fixture.recovery.invalidCommand":
     "No pudimos aceptar esta acción. Ciérrala, abre de nuevo el diálogo y vuelve a intentarlo.",
   "errors.scheduling.advancement_not_reversible":
