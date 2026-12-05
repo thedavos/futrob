@@ -147,34 +147,6 @@ describe("member role management", () => {
     expect(detail.getByRole("button", { name: "Guardar rol" })).toBeEnabled();
   });
 
-  it("lists the member's organization-scoped grants", async () => {
-    const user = userEvent.setup();
-    mocks.listMemberGrants.mockResolvedValue({
-      grants: [
-        {
-          id: "grant-1",
-          organizationId: "org-1",
-          actorId: "member-lucia",
-          permission: "organizations.update",
-          effect: "allow",
-          scopeType: "organization",
-          scopeId: "org-1",
-          grantedByActorId: "member-ana",
-          reason: "Cubre la edición del perfil",
-          createdAt: "2026-09-18T12:00:00.000Z",
-          updatedAt: "2026-09-18T12:00:00.000Z",
-        },
-      ],
-    });
-    renderSections({ organizationId: "org-1", roles: false, grants: true });
-    const detail = await selectLucia(user);
-
-    expect(await detail.findByText("organizations.update")).toBeVisible();
-    expect(detail.getByText("Permitido")).toBeVisible();
-    expect(detail.getByText("Cubre la edición del perfil")).toBeVisible();
-    expect(mocks.listMemberGrants).toHaveBeenCalledWith("org-1", "member-lucia");
-  });
-
   it("keeps the confirmed role as reference when the members refresh fails", async () => {
     const user = userEvent.setup();
     mocks.listMembers.mockResolvedValueOnce({

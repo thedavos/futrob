@@ -9,7 +9,16 @@ import {
   DeferredRosterEntryGate,
 } from "@/adapters/teams/roster-entry-gate.port.ts";
 import { NoopEventPublisher } from "@/adapters/events/noop-event-publisher.ts";
-import { InMemoryCompetitionRepository } from "@/adapters/competitions/in-memory.repository.ts";
+import {
+  InMemoryCompetitionMembershipRepository,
+  InMemoryCompetitionRepository,
+} from "@/adapters/competitions/in-memory.repository.ts";
+import { PostgresCompetitionMembershipRepository } from "@/adapters/competitions/postgres-membership.repository.ts";
+import {
+  PostgresStaffSeatAdmissionLock,
+  StaffSeatHoldersBridge,
+  UNSERIALIZED_STAFF_SEAT_ADMISSIONS,
+} from "@/adapters/organizations/staff-seat-holders.bridge.ts";
 import { PostgresCompetitionRepository } from "@/adapters/competitions/postgres.repository.ts";
 import { CryptoIdGenerator, SystemClock } from "@/adapters/organizations/crypto-ports.ts";
 import { createBillingModule, withPlanUsage } from "./billing.module.ts";
@@ -43,10 +52,22 @@ export function createModules(input: CreateModulesInput): AppModules {
   const eventPublisher = new NoopEventPublisher();
 
   const billing = createBillingModule(pool, deferredAuthorization, { transaction, clock, ids });
+  const competitionMemberships = pool
+    ? new PostgresCompetitionMembershipRepository(pool)
+    : new InMemoryCompetitionMembershipRepository();
   const organizations = createOrganizationsModule({
     pool,
     authorization: deferredAuthorization,
     staffSeats: billing.planLimits.staffSeats,
+    staffSeatHolders: (organizationMemberships) =>
+      new StaffSeatHoldersBridge({
+        admissions: pool
+          ? new PostgresStaffSeatAdmissionLock(pool)
+          : UNSERIALIZED_STAFF_SEAT_ADMISSIONS,
+        organizationMemberships,
+        competitionMemberships,
+      }),
+    transaction,
     clock,
   });
   const identity = createIdentityModule({ pool });
@@ -63,6 +84,7 @@ export function createModules(input: CreateModulesInput): AppModules {
   const competitions = createCompetitionsModule({
     pool,
     competitions: competitionRepository,
+    memberships: competitionMemberships,
     authorization: deferredAuthorization,
     organizationMemberships: organizations.repositories.memberships,
     audit: organizations.repositories.audit,
@@ -70,6 +92,17 @@ export function createModules(input: CreateModulesInput): AppModules {
     mutationLock: organizations.repositories.mutationLock,
     organizations: organizations.repositories.organizations,
     planLimits: billing.planLimits.competitions,
+    staffSeats: {
+      lockForAdmission: (organizationId) =>
+        organizations.repositories.staffSeatHolders.lockForAdmission(organizationId),
+      refusal: async (organizationId, actorId) => {
+        const seat = await organizations.checkStaffSeat.execute({
+          organizationId,
+          candidateActorId: actorId,
+        });
+        return seat.isOk() ? null : seat.error;
+      },
+    },
   });
   entryGate.bind(new CompetitionRosterEntryGate(competitions.entryRepository));
 

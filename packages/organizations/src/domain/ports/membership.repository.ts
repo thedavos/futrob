@@ -18,5 +18,8 @@ export interface MembershipRepository {
   updateRoleProtectingLastOrganizer(
     membership: OrganizationMembership,
   ): Promise<OrganizationMembership | null>;
-  countByRole(organizationId: OrganizationId, role: OrgMembershipRole): Promise<number>;
+  listActorIdsByRole(
+    organizationId: OrganizationId,
+    role: OrgMembershipRole,
+  ): Promise<readonly ActorId[]>;
 }

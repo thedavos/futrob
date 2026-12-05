@@ -18,10 +18,8 @@ import {
 } from "@futrob/ui";
 import memberAccessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import {
-  OrganizationMemberGrants,
-  OrganizationMemberRoleEditor,
-} from "./organization-member-access-controls.tsx";
+import { OrganizationMemberRoleEditor } from "./organization-member-access-controls.tsx";
+import { OrganizationMemberGrants } from "./organization-member-grants.tsx";
 import { MembersEmptyState } from "./organization-members-feedback.tsx";
 import {
   formatMemberDate,
@@ -106,6 +104,7 @@ export function OrganizationMemberDetail({
             {manage?.grants ? (
               <OrganizationMemberGrants
                 actorId={member.id}
+                key={member.id}
                 organizationId={manage.organizationId}
               />
             ) : null}

@@ -29,8 +29,7 @@ import type {
 import type { MembershipRepository } from "../../domain/ports/membership.repository.ts";
 import { ORGANIZATION_PERMISSION } from "../../domain/policies/organization-permissions.ts";
 import type { OrgMembershipRole } from "../../domain/value-objects/organization-membership-role.ts";
-import type { StaffSeatLimitPort } from "../../domain/ports/staff-seat-limit.port.ts";
-import { occupiesStaffSeat, staffSeatError } from "../staff-seats.ts";
+import { occupiesStaffSeat, staffSeatError, type StaffSeatDependencies } from "../staff-seats.ts";
 
 interface SharedDependencies {
   readonly authorization: AuthorizationPort;
@@ -48,11 +47,11 @@ export interface OrganizationRoleCapabilityPort {
 
 export class ChangeOrganizationRoleUseCase {
   constructor(
-    private readonly deps: SharedDependencies & {
-      readonly memberships: MembershipRepository;
-      readonly staffSeats: StaffSeatLimitPort;
-      readonly roleCapabilities: OrganizationRoleCapabilityPort;
-    },
+    private readonly deps: SharedDependencies &
+      StaffSeatDependencies & {
+        readonly memberships: MembershipRepository;
+        readonly roleCapabilities: OrganizationRoleCapabilityPort;
+      },
   ) {}
 
   async execute(input: {
@@ -62,13 +61,17 @@ export class ChangeOrganizationRoleUseCase {
     readonly role: OrgMembershipRole;
     readonly reason?: string;
   }): Promise<Result<OrganizationMembership, ManageOrganizationRoleError>> {
-    return this.deps.transaction.runInTransaction(() =>
-      this.deps.mutationLock.runWithActors(
+    return this.deps.transaction.runInTransaction(async () => {
+      // Every admission path takes the seat lock before any actor lock, so none deadlock.
+      if (occupiesStaffSeat(input.role)) {
+        await this.deps.staffSeatHolders.lockForAdmission(input.organizationId);
+      }
+      return this.deps.mutationLock.runWithActors(
         input.organizationId,
         [input.actorId, input.targetActorId],
         () => this.executeLocked(input),
-      ),
-    );
+      );
+    });
   }
 
   private async executeLocked(input: {
@@ -126,8 +129,8 @@ export class ChangeOrganizationRoleUseCase {
         );
       }
     }
-    if (occupiesStaffSeat(input.role) && !occupiesStaffSeat(current.role)) {
-      const seats = await staffSeatError(this.deps, input.organizationId);
+    if (occupiesStaffSeat(input.role)) {
+      const seats = await staffSeatError(this.deps, input.organizationId, input.targetActorId);
       if (seats) return err(seats);
     }
     const updated = await this.deps.memberships.updateRoleProtectingLastOrganizer({

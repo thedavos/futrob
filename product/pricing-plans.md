@@ -64,6 +64,6 @@ su entitlement (`playerPremiumInsights`), sin superficie de compra ni features c
   El cupo se libera al finalizar una competición o al eliminar un borrador nunca publicado; la
   pausa lo conserva para poder reanudar. La creación y esas transiciones se serializan por
   organización, así que dos creaciones simultáneas no superan el límite.
-- **Staff:** membresías de organización con rol `organizer` o `staff`.
+- **Staff:** personas con rol `organizer` o `staff` en la organización, o `staff` en cualquiera de sus competiciones; cada persona cuenta una vez.
 - **Periodo de cupo:** mes calendario UTC.
 - **Equipos por competición:** inscripciones aprobadas; el cupo efectivo es el menor entre el límite del plan y el `max` de la competición.

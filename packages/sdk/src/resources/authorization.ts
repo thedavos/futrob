@@ -75,6 +75,19 @@ export function createAuthorizationResource(http: HttpClient) {
       });
     },
 
+    async listMemberGrants(
+      organizationId: string,
+      actorId: string,
+      options: RequestOptions = {},
+    ): Promise<ListAccessGrantsResponse> {
+      return http.request({
+        path: apiPath("organizations", organizationId, "members", actorId, "grants"),
+        method: "GET",
+        options,
+        parse: (data) => listAccessGrantsResponseSchema.parse(data),
+      });
+    },
+
     async deleteGrant(
       grantId: string,
       scope: AuthorizationScopeDto,

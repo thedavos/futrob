@@ -1,5 +1,6 @@
 import {
   AcceptInvitationUseCase,
+  CheckStaffSeatUseCase,
   CheckOrganizationNameUseCase,
   CheckOrganizationSlugUseCase,
   CreateInvitationUseCase,
@@ -14,9 +15,10 @@ import {
   type InvitationRepository,
   type MembershipRepository,
   type OrganizationRepository,
+  type StaffSeatHoldersPort,
   type StaffSeatLimitPort,
 } from "@futrob/organizations";
-import type { AuthorizationPort, ClockPort } from "@futrob/shared-kernel";
+import type { AuthorizationPort, ClockPort, TransactionPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import {
   CryptoIdGenerator,
@@ -41,6 +43,9 @@ export interface OrganizationsModuleDependencies {
   readonly pool: Pool | undefined;
   readonly authorization: AuthorizationPort;
   readonly staffSeats: StaffSeatLimitPort;
+  /** Built from this module's memberships because seat holders also include competition staff. */
+  readonly staffSeatHolders: (memberships: MembershipRepository) => StaffSeatHoldersPort;
+  readonly transaction: TransactionPort;
   /** The composition clock, so invitation expiry follows the same "now" as other contexts. */
   readonly clock?: ClockPort;
 }
@@ -73,12 +78,15 @@ export function createOrganizationsModule(deps: OrganizationsModuleDependencies)
     invitations = store.invitations;
   }
 
+  const staffSeatHolders = deps.staffSeatHolders(memberships);
   const ports = {
     organizations,
     memberships,
     invitations,
     authorization: deps.authorization,
     staffSeats: deps.staffSeats,
+    staffSeatHolders,
+    transaction: deps.transaction,
     clock,
     ids,
     tokens,
@@ -97,7 +105,9 @@ export function createOrganizationsModule(deps: OrganizationsModuleDependencies)
     listOrganizationInvitations: new ListOrganizationInvitationsUseCase(ports),
     revokeOrganizationInvitation: new RevokeOrganizationInvitationUseCase(ports),
     inspectCompetitionInvitation: new InspectCompetitionInvitationUseCase(ports),
+    checkStaffSeat: new CheckStaffSeatUseCase(ports),
     repositories: {
+      staffSeatHolders,
       organizations,
       memberships,
       invitations,

@@ -103,6 +103,45 @@ describe("ChangeCompetitionMembershipRoleUseCase", () => {
     expect(error.code).toBe("authorization.forbidden");
     expect("permission" in error ? error.permission : undefined).toBe("teams.update");
   });
+
+  it("keeps the role when the organization has no staff seat, after checking authority", async () => {
+    const membership: CompetitionMembership = {
+      organizationId,
+      competitionId,
+      actorId: memberId,
+      role: "player",
+      createdAt: new Date("2026-08-07T00:00:00.000Z"),
+    };
+    const memberships = membershipRepository(membership);
+    const noSeat = {
+      lockForAdmission: async () => undefined,
+      refusal: async () => ({
+        _tag: "OrganizationStaffLimitReached",
+        code: "organizations.staff_limit_reached",
+        message: "No seat",
+      }),
+    };
+    const promote = (allowed: boolean) =>
+      new ChangeCompetitionMembershipRoleUseCase({
+        authorization: authorization(allowed),
+        competitions: competitionRepository(true),
+        memberships,
+        ...managementDependencies(),
+        staffSeats: noSeat,
+      }).execute({
+        actorId: managerId,
+        organizationId,
+        competitionId,
+        targetActorId: memberId,
+        role: "staff",
+      });
+
+    expect(unwrapErr(await promote(false)).code).toBe("authorization.forbidden");
+    expect(unwrapErr(await promote(true)).code).toBe("organizations.staff_limit_reached");
+    expect((await memberships.findByCompetitionAndActor(competitionId, memberId))?.role).toBe(
+      "player",
+    );
+  });
 });
 
 function authorization(allowed: boolean): AuthorizationPort {
@@ -162,6 +201,10 @@ function membershipRepository(
       current && current.organizationId === organizationId && actorIds.includes(current.actorId)
         ? [current]
         : [],
+    listActorIdsByRole: async (organizationId, role) =>
+      current && current.organizationId === organizationId && current.role === role
+        ? [current.actorId]
+        : [],
   };
 }
 
@@ -187,5 +230,6 @@ function managementDependencies() {
         operation: () => Promise<T>,
       ) => operation(),
     },
+    staffSeats: { lockForAdmission: async () => undefined, refusal: async () => null },
   };
 }

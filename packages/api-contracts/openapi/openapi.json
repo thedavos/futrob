@@ -370,6 +370,21 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "description": "The deny would leave no organizer able to manage roles and grants (`authorization.last_organizer`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
           }
         },
         "operationId": "upsertAccessGrant",
@@ -1048,6 +1063,21 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiError"
+          },
+          "402": {
+            "description": "The organization's plan does not include this action, or its monthly quota is used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/ApiError"
@@ -7650,6 +7680,21 @@
           "401": {
             "$ref": "#/components/responses/ApiError"
           },
+          "402": {
+            "description": "The organization's plan does not include this action, or its monthly quota is used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
           "403": {
             "$ref": "#/components/responses/ApiError"
           },
@@ -7745,6 +7790,21 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CompetitionRoleAssignment"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "402": {
+            "description": "The organization's plan does not include this action, or its monthly quota is used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             },
@@ -11046,6 +11106,146 @@
         ],
         "summary": "Read the complete organization member directory (requires organizations.memberships.read)",
         "description": "Returns at most 500 members. Rejects directories above 500 members or 100 competitions. Query parameters are not supported."
+      }
+    },
+    "/organizations/{organizationId}/members/{actorId}/grants": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "actorId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member's grants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "organizationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1
+                          },
+                          "actorId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "permission": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "allow",
+                              "deny"
+                            ]
+                          },
+                          "scopeType": {
+                            "type": "string",
+                            "enum": [
+                              "platform",
+                              "organization",
+                              "competition",
+                              "team",
+                              "encounter"
+                            ]
+                          },
+                          "scopeId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "grantedByActorId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "organizationId",
+                          "actorId",
+                          "permission",
+                          "effect",
+                          "scopeType",
+                          "scopeId",
+                          "grantedByActorId",
+                          "reason",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "grants"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "listMemberAccessGrants",
+        "tags": [
+          "authorization"
+        ],
+        "summary": "List one member's contextual grants at every scope of the organization"
       }
     },
     "/organizations/{organizationId}/members/{actorId}/role": {

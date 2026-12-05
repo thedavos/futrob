@@ -49,6 +49,18 @@ class FakeMembershipRepository implements CompetitionMembershipRepository {
         membership.organizationId === requestedOrganizationId && wanted.has(membership.actorId),
     );
   }
+
+  async listActorIdsByRole(
+    requestedOrganizationId: typeof organizationId,
+    role: CompetitionMembership["role"],
+  ) {
+    return [...this.rows.values()]
+      .filter(
+        (membership) =>
+          membership.organizationId === requestedOrganizationId && membership.role === role,
+      )
+      .map((membership) => membership.actorId);
+  }
 }
 
 const competitionDraft: CompetitionDraft = {

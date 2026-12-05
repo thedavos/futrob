@@ -214,7 +214,11 @@ export {
 } from "./application/close-competition-registration/close-competition-registration.use-case.ts";
 export { ListCompetitionParticipantsUseCase } from "./application/list-competition-participants/list-competition-participants.use-case.ts";
 export { RemoveCompetitionParticipantUseCase } from "./application/remove-competition-participant/remove-competition-participant.use-case.ts";
-export { ChangeCompetitionMembershipRoleUseCase } from "./application/change-competition-membership-role/change-competition-membership-role.use-case.ts";
+export {
+  ChangeCompetitionMembershipRoleUseCase,
+  type CompetitionStaffSeatPort,
+  type CompetitionStaffSeatRefusal,
+} from "./application/change-competition-membership-role/change-competition-membership-role.use-case.ts";
 export {
   ListAccessibleCompetitionsUseCase,
   type AccessibleCompetition,

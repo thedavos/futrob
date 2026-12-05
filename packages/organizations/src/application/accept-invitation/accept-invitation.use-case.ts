@@ -5,13 +5,13 @@ import {
   type ActorId,
   type ClockPort,
   type CompetitionId,
+  type TransactionPort,
 } from "@futrob/shared-kernel";
 import type { InvitationRepository } from "../../domain/ports/invitation.repository.ts";
 import type { InvitationTokenPort } from "../../domain/ports/invitation-token.port.ts";
 import type { MembershipRepository } from "../../domain/ports/membership.repository.ts";
 import type { OrganizationRepository } from "../../domain/ports/organization.repository.ts";
-import type { StaffSeatLimitPort } from "../../domain/ports/staff-seat-limit.port.ts";
-import { staffSeatError } from "../staff-seats.ts";
+import { staffSeatError, type StaffSeatDependencies } from "../staff-seats.ts";
 import type { MembershipSummary } from "../../domain/value-objects/post-auth-destination.ts";
 import type {
   CompetitionInviteRole,
@@ -51,17 +51,24 @@ export interface AcceptInvitationInput {
 
 export class AcceptInvitationUseCase {
   constructor(
-    private readonly deps: {
+    private readonly deps: StaffSeatDependencies & {
       readonly organizations: OrganizationRepository;
       readonly memberships: MembershipRepository;
-      readonly staffSeats: StaffSeatLimitPort;
       readonly invitations: InvitationRepository;
       readonly clock: ClockPort;
       readonly tokens: InvitationTokenPort;
+      readonly transaction: TransactionPort;
     },
   ) {}
 
-  async execute(
+  /** One transaction holds the invitation row and the staff-seat lock until the membership is written. */
+  execute(
+    input: AcceptInvitationInput,
+  ): Promise<Result<AcceptedInvitation, AcceptInvitationError>> {
+    return this.deps.transaction.runInTransaction(() => this.executeInTransaction(input));
+  }
+
+  private async executeInTransaction(
     input: AcceptInvitationInput,
   ): Promise<Result<AcceptedInvitation, AcceptInvitationError>> {
     const tokenHash = this.deps.tokens.hashToken(input.token.trim());
@@ -126,12 +133,16 @@ export class AcceptInvitationUseCase {
 
   /** Checked before the claim so a full plan leaves the invitation redeemable later. */
   private async staffSeatErrorFor(invitation: OrganizationInvitation, actorId: ActorId) {
+    if (competitionRoleForInvitation(invitation) === "staff") {
+      return staffSeatError(this.deps, invitation.organizationId, actorId);
+    }
     if (membershipRoleForInvitation(invitation) !== "staff") return null;
+    // An existing member keeps their role on acceptance, so they take no seat.
     const existing = await this.deps.memberships.findByOrgAndActor(
       invitation.organizationId,
       actorId,
     );
-    return existing ? null : staffSeatError(this.deps, invitation.organizationId);
+    return existing ? null : staffSeatError(this.deps, invitation.organizationId, actorId);
   }
 
   private async claimSingle(
