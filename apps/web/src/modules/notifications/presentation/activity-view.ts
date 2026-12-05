@@ -1,13 +1,17 @@
 import type { ActivityEntryDto } from "@futrob/api-contracts";
 import type { Icon } from "@futrob/ui";
 import {
+  AlarmIcon,
   CalendarDotsIcon,
   CheckSquareIcon,
   ClipboardTextIcon,
+  ListMagnifyingGlassIcon,
   EnvelopeSimpleIcon,
   GavelIcon,
   MegaphoneSimpleIcon,
+  SealCheckIcon,
   ShieldPlusIcon,
+  SoccerBallIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
@@ -68,6 +72,14 @@ function titleKey(entry: ActivityEntryDto, now: Date): ParameterlessMessageKey {
       if (!open) return "activity.selection.closed";
       if (isExpired(entry, now)) return "activity.selection.expired";
       return entry.requiresAction ? "activity.selection.pending" : "activity.selection.watching";
+    case "selection_review":
+      return open ? "activity.selectionReview.open" : "activity.selectionReview.closed";
+    case "official_result":
+      return "activity.officialResult";
+    case "ea_candidates":
+      return "activity.eaCandidates";
+    case "upcoming_match":
+      return "activity.upcomingMatch";
     case "roster_invitation":
       if (!open) return "activity.invitation.closed";
       if (isExpired(entry, now)) return "activity.invitation.expired";
@@ -117,6 +129,10 @@ function decisionTitleKey(
       return "activity.decision.sanctionImposed";
     case "sanction_revoked":
       return "activity.decision.sanctionRevoked";
+    case "result_voided":
+      return "activity.decision.resultVoided";
+    case "selection_reopened":
+      return "activity.decision.selectionReopened";
     case null:
       return "activity.decision.generic";
   }
@@ -128,6 +144,14 @@ function icon(entry: ActivityEntryDto): Icon {
       return WarningCircleIcon;
     case "selection_confirmation":
       return CheckSquareIcon;
+    case "selection_review":
+      return ListMagnifyingGlassIcon;
+    case "official_result":
+      return SealCheckIcon;
+    case "ea_candidates":
+      return SoccerBallIcon;
+    case "upcoming_match":
+      return AlarmIcon;
     case "roster_invitation":
       return EnvelopeSimpleIcon;
     case "competition_published":
@@ -145,7 +169,7 @@ function icon(entry: ActivityEntryDto): Icon {
 
 function tone(entry: ActivityEntryDto, now: Date): ActivityTone {
   if (entry.status === "closed" || isExpired(entry, now)) return "resolved";
-  if (entry.kind === "match_dispute") return "urgent";
+  if (entry.kind === "match_dispute" || entry.kind === "selection_review") return "urgent";
   return entry.requiresAction ? "default" : "waiting";
 }
 
@@ -156,8 +180,12 @@ function aboutOf(
 ): string | null {
   switch (kind) {
     case "selection_confirmation":
+    case "selection_review":
     case "match_dispute":
     case "schedule_change":
+    case "official_result":
+    case "ea_candidates":
+    case "upcoming_match":
       return subject.encounterLabel;
     case "organizer_decision":
       return subject.encounterLabel ?? subject.teamName;
@@ -179,16 +207,20 @@ function subtitle(entry: ActivityEntryDto): string | null {
 
 function destination(entry: ActivityEntryDto): ActivityDestination | null {
   const competitionId = entry.competitionId;
+  const isSanction =
+    entry.kind === "organizer_decision" &&
+    (entry.subject.outcome === "sanction_imposed" || entry.subject.outcome === "sanction_revoked");
   if (entry.audience === "actor") {
     if (entry.kind === "entry_invitation") {
       return { to: "/entry-invitations/$invitationId", params: { invitationId: entry.resourceId } };
     }
+    // A sanctioned player reads it on the Team page that lists the competition's sanctions.
+    if (isSanction && competitionId) {
+      return { to: "/player/competitions/$competitionId/team", params: { competitionId } };
+    }
     return entry.kind === "roster_invitation" ? { to: "/invitations" } : null;
   }
   if (!competitionId) return null;
-  const isSanction =
-    entry.kind === "organizer_decision" &&
-    (entry.subject.outcome === "sanction_imposed" || entry.subject.outcome === "sanction_revoked");
   if (entry.audience === "team") {
     if (isSanction) {
       return { to: "/player/competitions/$competitionId/team", params: { competitionId } };
@@ -202,9 +234,13 @@ function destination(entry: ActivityEntryDto): ActivityDestination | null {
   if (isSanction) return { to: "/orgs/$orgId/competitions/$competitionId/sanctions", params };
   switch (entry.kind) {
     case "match_dispute":
+    case "selection_review":
       return { to: "/orgs/$orgId/competitions/$competitionId/disputes", params };
     case "selection_confirmation":
     case "schedule_change":
+    case "official_result":
+    case "ea_candidates":
+    case "upcoming_match":
       return { to: "/orgs/$orgId/competitions/$competitionId/encounters", params };
     case "organizer_decision":
       return entry.resourceType === "encounter"

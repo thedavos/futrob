@@ -139,6 +139,68 @@ describe("activity row view", () => {
     expect(decision(null, "encounter").titleKey).toBe("activity.decision.generic");
   });
 
+  it("names the match facts both Teams hear of and opens their matches", () => {
+    const team = (kind: ActivityEntryDto["kind"]) =>
+      activityRowView(
+        entry({ kind, audience: "team", status: "closed", requiresAction: false }),
+        NOW,
+      );
+    expect(team("official_result")).toMatchObject({
+      titleKey: "activity.officialResult",
+      tone: "resolved",
+      subtitle: "Cuervos vs Halcones · Liga A",
+      destination: { to: "/player/competitions/$competitionId/matches" },
+    });
+    expect(team("ea_candidates").titleKey).toBe("activity.eaCandidates");
+    expect(team("upcoming_match").titleKey).toBe("activity.upcomingMatch");
+    const decision = (outcome: "result_voided" | "selection_reopened") =>
+      activityRowView(
+        entry({
+          kind: "organizer_decision",
+          audience: "team",
+          status: "closed",
+          requiresAction: false,
+          subject: { ...entry({}).subject, outcome },
+        }),
+        NOW,
+      );
+    expect(decision("result_voided")).toMatchObject({
+      titleKey: "activity.decision.resultVoided",
+      destination: { to: "/player/competitions/$competitionId/matches" },
+    });
+    expect(decision("selection_reopened").titleKey).toBe("activity.decision.selectionReopened");
+  });
+
+  it("asks operators to review a selection nobody settled, in the disputes queue", () => {
+    expect(activityRowView(entry({ kind: "selection_review" }), NOW)).toMatchObject({
+      titleKey: "activity.selectionReview.open",
+      tone: "urgent",
+      destination: { to: "/orgs/$orgId/competitions/$competitionId/disputes" },
+    });
+    expect(
+      activityRowView(entry({ kind: "selection_review", status: "closed" }), NOW).titleKey,
+    ).toBe("activity.selectionReview.closed");
+  });
+
+  it("sends a sanctioned player to the Team page that lists their sanctions", () => {
+    expect(
+      activityRowView(
+        entry({
+          kind: "organizer_decision",
+          audience: "actor",
+          status: "closed",
+          requiresAction: false,
+          resourceType: "competition",
+          subject: { ...entry({}).subject, outcome: "sanction_imposed" },
+        }),
+        NOW,
+      ).destination,
+    ).toEqual({
+      to: "/player/competitions/$competitionId/team",
+      params: { competitionId: "cmp-a" },
+    });
+  });
+
   it("opens the readable competition detail for a rejected applicant instead of its matches", () => {
     const rejected = entry({
       audience: "team",

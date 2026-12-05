@@ -15,6 +15,11 @@ export type ActivityTitle =
   | "selection.expired"
   | "selection.pending"
   | "selection.watching"
+  | "selectionReview.open"
+  | "selectionReview.closed"
+  | "officialResult"
+  | "eaCandidates"
+  | "upcomingMatch"
   | "invitation.closed"
   | "invitation.expired"
   | "invitation.pending"
@@ -36,6 +41,8 @@ export type ActivityTitle =
   | "decision.walkoverIntended"
   | "decision.sanctionImposed"
   | "decision.sanctionRevoked"
+  | "decision.resultVoided"
+  | "decision.selectionReopened"
   | "decision.generic"
   | "competitionEntry.closed"
   | "competitionEntry.pending"
@@ -43,7 +50,8 @@ export type ActivityTitle =
 
 /**
  * Where a row leads, by the space it belongs to. Organization rows go to the competition the
- * operators run; Team rows to the actor's Team space; actor rows to their invitations.
+ * operators run; Team rows to the actor's Team space; actor rows to their invitations, or to
+ * the Team space of the competition where a sanction reached them.
  */
 export type ActivityDestination =
   | {
@@ -90,6 +98,8 @@ const DECISIONS = {
   walkover_intended: "decision.walkoverIntended",
   sanction_imposed: "decision.sanctionImposed",
   sanction_revoked: "decision.sanctionRevoked",
+  result_voided: "decision.resultVoided",
+  selection_reopened: "decision.selectionReopened",
 } as const satisfies Record<NonNullable<ActivityEntryDto["subject"]["outcome"]>, ActivityTitle>;
 
 function title(entry: ActivityEntryDto, now: Date): ActivityTitle {
@@ -99,6 +109,14 @@ function title(entry: ActivityEntryDto, now: Date): ActivityTitle {
       return open ? "matchDispute.open" : "matchDispute.closed";
     case "selection_confirmation":
       return openTitle("selection", entry, now);
+    case "selection_review":
+      return open ? "selectionReview.open" : "selectionReview.closed";
+    case "official_result":
+      return "officialResult";
+    case "ea_candidates":
+      return "eaCandidates";
+    case "upcoming_match":
+      return "upcomingMatch";
     case "roster_invitation":
       return openTitle("invitation", entry, now);
     case "competition_published":
@@ -122,7 +140,7 @@ function title(entry: ActivityEntryDto, now: Date): ActivityTitle {
 
 function tone(entry: ActivityEntryDto, now: Date): ActivityTone {
   if (entry.status === "closed" || isExpired(entry, now)) return "resolved";
-  if (entry.kind === "match_dispute") return "urgent";
+  if (entry.kind === "match_dispute" || entry.kind === "selection_review") return "urgent";
   return entry.requiresAction ? "default" : "waiting";
 }
 
@@ -131,8 +149,12 @@ function about(entry: ActivityEntryDto): string | null {
   const { encounterLabel, teamName } = entry.subject;
   switch (entry.kind) {
     case "selection_confirmation":
+    case "selection_review":
     case "match_dispute":
     case "schedule_change":
+    case "official_result":
+    case "ea_candidates":
+    case "upcoming_match":
       return encounterLabel;
     case "organizer_decision":
       return encounterLabel ?? teamName;
@@ -157,7 +179,15 @@ function destination(entry: ActivityEntryDto): ActivityDestination | null {
     if (entry.kind === "entry_invitation") {
       return { kind: "entry_invitation", invitationId: entry.resourceId };
     }
-    return entry.kind === "roster_invitation" ? { kind: "roster_invitations" } : null;
+    if (entry.kind === "roster_invitation") return { kind: "roster_invitations" };
+    if (entry.kind === "organizer_decision" && entry.competitionId) {
+      return {
+        kind: "team",
+        organizationId: entry.organizationId,
+        competitionId: entry.competitionId,
+      };
+    }
+    return null;
   }
   if (!entry.competitionId) return null;
   return {
