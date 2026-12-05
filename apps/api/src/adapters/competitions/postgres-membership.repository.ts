@@ -1,4 +1,8 @@
-import type { CompetitionMembership, CompetitionMembershipRepository } from "@futrob/competitions";
+import type {
+  CompetitionMembership,
+  CompetitionMembershipRepository,
+  CompetitionMembershipRole,
+} from "@futrob/competitions";
 import {
   asActorId,
   asCompetitionId,
@@ -80,6 +84,18 @@ export class PostgresCompetitionMembershipRepository implements CompetitionMembe
       [organizationId, [...actorIds]],
     );
     return result.rows.map(rehydrateCompetitionMembership);
+  }
+
+  async listActorIdsByRole(
+    organizationId: OrganizationId,
+    role: CompetitionMembershipRole,
+  ): Promise<readonly ActorId[]> {
+    const result = await getPgExecutor(this.pool).query<{ actor_id: string }>(
+      `SELECT DISTINCT actor_id FROM competition_memberships
+       WHERE organization_id = $1 AND role = $2`,
+      [organizationId, role],
+    );
+    return result.rows.map((row) => asActorId(row.actor_id));
   }
 }
 

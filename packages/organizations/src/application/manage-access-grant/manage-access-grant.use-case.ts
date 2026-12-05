@@ -18,6 +18,7 @@ import {
   AccessGrantNotFound,
   AuthorizationForbidden,
   AuthorizationScopeNotFound,
+  LastOrganizerProtected,
   OrganizationMembershipNotFound,
   type ManageAccessGrantError,
 } from "../../domain/errors/authorization.errors.ts";
@@ -97,13 +98,40 @@ export class UpsertAccessGrantUseCase {
   async execute(
     input: UpsertAccessGrantInput,
   ): Promise<Result<AccessGrant, ManageAccessGrantError>> {
-    return this.deps.transaction.runInTransaction(() =>
-      this.deps.mutationLock.runWithActors(
+    return this.deps.transaction.runInTransaction(async () => {
+      // Locking every organizer serializes two denies that would each leave the other last.
+      const organizers =
+        removesAdministrativeAccess(input) && input.organizationId
+          ? await this.deps.memberships.listActorIdsByRole(input.organizationId, "organizer")
+          : [];
+      return this.deps.mutationLock.runWithActors(
         input.organizationId,
-        [input.actorId, input.targetActorId],
+        [input.actorId, input.targetActorId, ...organizers],
         () => this.executeLocked(input),
-      ),
-    );
+      );
+    });
+  }
+
+  /** True when no organizer other than the target would keep both administrative permissions. */
+  private async leavesNoAdministrator(organizationId: OrganizationId, targetActorId: ActorId) {
+    const organizers = await this.deps.memberships.listActorIdsByRole(organizationId, "organizer");
+    for (const organizer of organizers) {
+      if (organizer === targetActorId) continue;
+      if (await this.holdsAdministrativeAccess(organizer, organizationId)) return false;
+    }
+    return true;
+  }
+
+  private async holdsAdministrativeAccess(actorId: ActorId, organizationId: OrganizationId) {
+    for (const permission of ADMINISTRATIVE_PERMISSIONS) {
+      const decision = await this.deps.authorization.decide({
+        actorId,
+        permission,
+        scope: { organizationId },
+      });
+      if (!decision.allowed) return false;
+    }
+    return true;
   }
 
   private async executeLocked(
@@ -161,6 +189,19 @@ export class UpsertAccessGrantUseCase {
         new OrganizationMembershipNotFound({
           code: "authorization.membership_not_found",
           message: "The grant target is not a member of this organization",
+        }),
+      );
+    }
+
+    if (
+      removesAdministrativeAccess(input) &&
+      input.organizationId &&
+      (await this.leavesNoAdministrator(input.organizationId, input.targetActorId))
+    ) {
+      return err(
+        new LastOrganizerProtected({
+          code: "authorization.last_organizer",
+          message: "The organization must keep an organizer who can manage roles and grants",
         }),
       );
     }
@@ -294,6 +335,19 @@ export class DeleteAccessGrantUseCase {
     });
     return ok(undefined);
   }
+}
+
+const ADMINISTRATIVE_PERMISSIONS: readonly Permission[] = [
+  ORGANIZATION_PERMISSION.rolesManage,
+  ORGANIZATION_PERMISSION.grantsManage,
+];
+
+function removesAdministrativeAccess(input: UpsertAccessGrantInput): boolean {
+  return (
+    input.effect === "deny" &&
+    input.scopeType === "organization" &&
+    ADMINISTRATIVE_PERMISSIONS.includes(input.permission)
+  );
 }
 
 function scopeMatchesGrant(

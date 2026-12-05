@@ -597,3 +597,113 @@ describe("staff seats on invitations", () => {
     expect(accepted.isOk() && accepted.value.role).toBe("staff");
   });
 });
+
+describe("staff seats held by competition staff", () => {
+  async function freePlanWithCompetitionOnlyStaff() {
+    const harness = createOrgTestHarness();
+    const organizer = harness.actor("org-owner");
+    const org = await new CreateOrganizationUseCase(harness).execute({
+      timeZone: "UTC",
+      name: "Club",
+      actorId: organizer,
+    });
+    if (!org.isOk()) throw org.error;
+    const organizationId = org.value.organization.id;
+    const createInvite = new CreateInvitationUseCase(harness);
+    const invite = async (role: string, competitionId?: string) => {
+      const created = await createInvite.execute({
+        organizationId,
+        competitionId: competitionId ? asCompetitionId(competitionId) : undefined,
+        role,
+        invitedByActorId: organizer,
+      });
+      if (!created.isOk()) throw created.error;
+      return created.value.token;
+    };
+    const pending = {
+      organizationStaff: await invite("staff"),
+      competitionStaff: await invite("staff", "competition-b"),
+    };
+    harness.addCompetitionStaff(organizationId, harness.actor("referee-a"));
+    harness.setStaffSeatLimit(2);
+    return {
+      harness,
+      organizer,
+      organizationId,
+      pending,
+      createInvite,
+      acceptInvite: new AcceptInvitationUseCase(harness),
+    };
+  }
+
+  it("refuses a third person through every invitation path on a two-seat plan", async () => {
+    const { harness, organizer, organizationId, pending, createInvite, acceptInvite } =
+      await freePlanWithCompetitionOnlyStaff();
+
+    const organizationInvite = await createInvite.execute({
+      organizationId,
+      role: "staff",
+      invitedByActorId: organizer,
+    });
+    const competitionInvite = await createInvite.execute({
+      organizationId,
+      competitionId: asCompetitionId("competition-b"),
+      role: "staff",
+      invitedByActorId: organizer,
+    });
+    const organizationAccept = await acceptInvite.execute({
+      token: pending.organizationStaff,
+      actorId: harness.actor("newcomer-1"),
+    });
+    const competitionAccept = await acceptInvite.execute({
+      token: pending.competitionStaff,
+      actorId: harness.actor("newcomer-2"),
+      requireCompetition: true,
+    });
+
+    for (const refused of [
+      unwrapErr(organizationInvite),
+      unwrapErr(competitionInvite),
+      unwrapErr(organizationAccept),
+      unwrapErr(competitionAccept),
+    ]) {
+      expect(refused).toMatchObject({
+        code: "organizations.staff_limit_reached",
+        max: 2,
+      });
+    }
+    expect(await harness.memberships.findByActor(harness.actor("newcomer-1"))).toEqual([]);
+  });
+
+  it("lets a current seat holder become staff of another competition", async () => {
+    const { harness, pending, acceptInvite } = await freePlanWithCompetitionOnlyStaff();
+
+    const accepted = await acceptInvite.execute({
+      token: pending.competitionStaff,
+      actorId: harness.actor("referee-a"),
+      requireCompetition: true,
+    });
+
+    expect(accepted.isOk() && accepted.value.competitionRole).toBe("staff");
+  });
+
+  it("counts a person who is organization staff and competition staff once", async () => {
+    const { harness, organizer, organizationId, createInvite } =
+      await freePlanWithCompetitionOnlyStaff();
+    await harness.memberships.add({
+      organizationId,
+      actorId: harness.actor("referee-a"),
+      role: "staff",
+      createdAt: harness.clock.now(),
+    });
+    harness.setStaffSeatLimit(3);
+
+    const invited = await createInvite.execute({
+      organizationId,
+      role: "staff",
+      invitedByActorId: organizer,
+    });
+
+    expect(invited.isOk()).toBe(true);
+  });
+});

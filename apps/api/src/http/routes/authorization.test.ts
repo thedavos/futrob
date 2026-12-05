@@ -1,7 +1,10 @@
 import {
   accessGrantSchema,
+  competitionDraftSchema,
   createInvitationResponseSchema,
   createOrganizationResponseSchema,
+  listAccessGrantsResponseSchema,
+  listOrganizationAuditResponseSchema,
   organizationRoleAssignmentSchema,
 } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -9,6 +12,7 @@ import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import {
   buildApp,
   buildAppWithModules,
+  onboardingCompetition,
   serviceHeaders,
   stubFetch,
 } from "@/http/http-app.harness.ts";
@@ -163,6 +167,261 @@ describe("apps/api http authorization", () => {
     });
   });
 });
+
+describe("apps/api http competition-scoped delegation", () => {
+  it("grants dispute review in one competition, lists it, revokes it and audits both", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizer = "actor-delegation-organizer";
+    const member = "actor-delegation-member";
+    const organizationId = await createOrganization(app, organizer, "Delegation Org");
+    // Two active competitions need a paid plan (ADR-0025).
+    await assignOrganizationPlanForTest(modules, {
+      organizationId: asOrganizationId(organizationId),
+      actorId: asActorId(organizer),
+    });
+    const competitionA = await createCompetition(app, organizer, organizationId, "Copa A");
+    const competitionB = await createCompetition(app, organizer, organizationId, "Copa B");
+    await joinOrganization(app, organizationId, organizer, member, "member");
+    // The queue answers 404 to an actor without the capability anywhere in the competition.
+    const reviewDisputes = async (competitionId: string) =>
+      (
+        await app.request(
+          `/api/v1/organizations/${organizationId}/competitions/${competitionId}/disputes`,
+          { headers: serviceHeaders(member) },
+        )
+      ).status;
+    const memberGrants = async () =>
+      parseResponse(
+        listAccessGrantsResponseSchema,
+        await app.request(`/api/v1/organizations/${organizationId}/members/${member}/grants`, {
+          headers: serviceHeaders(organizer),
+        }),
+      );
+
+    expect(await reviewDisputes(competitionA)).toBe(404);
+
+    const granted = await app.request("/api/v1/authorization/grants", {
+      method: "PUT",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        targetActorId: member,
+        organizationId,
+        competitionId: competitionA,
+        permission: "encounters.results.approve",
+        effect: "allow",
+        scopeType: "competition",
+        scopeId: competitionA,
+      }),
+    });
+    expect(granted.status).toBe(200);
+    const grant = await parseResponse(accessGrantSchema, granted);
+
+    expect(await reviewDisputes(competitionA)).toBe(200);
+    expect(await reviewDisputes(competitionB)).toBe(404);
+    expect((await memberGrants()).grants).toMatchObject([
+      {
+        id: grant.id,
+        permission: "encounters.results.approve",
+        scopeType: "competition",
+        scopeId: competitionA,
+      },
+    ]);
+
+    const revoked = await app.request(
+      `/api/v1/authorization/grants/${grant.id}?organizationId=${organizationId}&competitionId=${competitionA}`,
+      { method: "DELETE", headers: serviceHeaders(organizer) },
+    );
+    expect(revoked.status).toBe(204);
+    expect(await reviewDisputes(competitionA)).toBe(404);
+    expect((await memberGrants()).grants).toEqual([]);
+
+    const audit = await parseResponse(
+      listOrganizationAuditResponseSchema,
+      await app.request(`/api/v1/organizations/${organizationId}/audit`, {
+        headers: serviceHeaders(organizer),
+      }),
+    );
+    expect(
+      audit.entries
+        .filter((entry) => entry.action.startsWith("authorization.grant."))
+        .map((entry) => [entry.action, entry.actorId, entry.competitionId]),
+    ).toEqual([
+      ["authorization.grant.deleted", organizer, competitionA],
+      ["authorization.grant.created", organizer, competitionA],
+    ]);
+  });
+
+  it("refuses grant reads and changes from a captain", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-delegation-organizer-2";
+    const captain = "actor-delegation-captain";
+    const organizationId = await createOrganization(app, organizer, "Captain Org");
+    const competitionId = await createCompetition(app, organizer, organizationId, "Copa C");
+    await joinCompetition(app, organizationId, competitionId, organizer, captain, "captain");
+    const grantBody = (actorId: string) =>
+      JSON.stringify({
+        targetActorId: actorId,
+        organizationId,
+        competitionId,
+        permission: "encounters.results.approve",
+        effect: "allow",
+        scopeType: "competition",
+        scopeId: competitionId,
+      });
+    const existing = await parseResponse(
+      accessGrantSchema,
+      await app.request("/api/v1/authorization/grants", {
+        method: "PUT",
+        headers: serviceHeaders(organizer),
+        body: grantBody(captain),
+      }),
+    );
+
+    const put = await app.request("/api/v1/authorization/grants", {
+      method: "PUT",
+      headers: serviceHeaders(captain),
+      body: grantBody(organizer),
+    });
+    const remove = await app.request(
+      `/api/v1/authorization/grants/${existing.id}?organizationId=${organizationId}&competitionId=${competitionId}`,
+      { method: "DELETE", headers: serviceHeaders(captain) },
+    );
+    const list = await app.request(
+      `/api/v1/organizations/${organizationId}/members/${captain}/grants`,
+      { headers: serviceHeaders(captain) },
+    );
+
+    expect([put.status, remove.status, list.status]).toEqual([403, 403, 403]);
+    expect(
+      (
+        await app.request(`/api/v1/organizations/${organizationId}/members/${captain}/grants`, {
+          headers: serviceHeaders(organizer),
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it("refuses the deny that would remove the last organizer's administration", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-delegation-sole-organizer";
+    const organizationId = await createOrganization(app, organizer, "Sole Organizer Org");
+
+    const denied = await app.request("/api/v1/authorization/grants", {
+      method: "PUT",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        targetActorId: organizer,
+        organizationId,
+        permission: "authorization.grants.manage",
+        effect: "deny",
+        scopeType: "organization",
+        scopeId: organizationId,
+      }),
+    });
+
+    expect(denied.status).toBe(409);
+    expect(await denied.json()).toMatchObject({ code: "authorization.last_organizer" });
+  });
+});
+
+describe("apps/api http staff seats", () => {
+  it("counts competition-only staff once on the free plan and refuses a third person", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizer = "actor-seats-organizer";
+    const referee = "actor-seats-referee";
+    const player = "actor-seats-player";
+    const newcomer = "actor-seats-newcomer";
+    const organizationId = await createOrganization(app, organizer, "Seats Org");
+    const assignPlan = (planKey: "league" | "free") =>
+      assignOrganizationPlanForTest(modules, {
+        organizationId: asOrganizationId(organizationId),
+        actorId: asActorId(organizer),
+        planKey,
+      });
+    // A downgraded organization keeps both competitions and the free plan's two seats.
+    await assignPlan("league");
+    const competitionA = await createCompetition(app, organizer, organizationId, "Copa A");
+    const competitionB = await createCompetition(app, organizer, organizationId, "Copa B");
+    await assignPlan("free");
+    const invite = (path: string, role: string) =>
+      app.request(`/api/v1/organizations/${organizationId}${path}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role }),
+      });
+    const pendingStaffInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await invite(`/competitions/${competitionB}`, "staff"),
+    );
+    await joinCompetition(app, organizationId, competitionA, organizer, referee, "staff");
+    await joinCompetition(app, organizationId, competitionB, organizer, referee, "player");
+    await joinCompetition(app, organizationId, competitionB, organizer, player, "player");
+    const changeCompetitionRole = (actorId: string) =>
+      app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionB}/members/${actorId}/role`,
+        {
+          method: "PATCH",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ role: "staff" }),
+        },
+      );
+    const staffMembers = async () => {
+      const plan = await app.request(`/api/v1/organizations/${organizationId}/billing/plan`, {
+        headers: serviceHeaders(organizer),
+      });
+      return ((await plan.json()) as { usage: { staffMembers: number } }).usage.staffMembers;
+    };
+
+    expect(await staffMembers()).toBe(2);
+    expect((await invite("", "staff")).status).toBe(402);
+    expect((await invite(`/competitions/${competitionB}`, "staff")).status).toBe(402);
+    const accepted = await app.request("/api/v1/competitions/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(newcomer),
+      body: JSON.stringify({ token: pendingStaffInvite.token }),
+    });
+    expect(accepted.status).toBe(402);
+    expect(await accepted.json()).toMatchObject({ code: "organizations.staff_limit_reached" });
+    expect((await changeCompetitionRole(player)).status).toBe(402);
+    expect((await changeCompetitionRole(referee)).status).toBe(200);
+    expect(await staffMembers()).toBe(2);
+  });
+});
+
+async function createCompetition(
+  app: ReturnType<typeof buildApp>,
+  actorId: string,
+  organizationId: string,
+  name: string,
+): Promise<string> {
+  const created = await app.request(`/api/v1/organizations/${organizationId}/competitions`, {
+    method: "POST",
+    headers: serviceHeaders(actorId),
+    body: JSON.stringify({ ...onboardingCompetition, name }),
+  });
+  return (await parseResponse(competitionDraftSchema, created)).competition.id;
+}
+
+async function joinCompetition(
+  app: ReturnType<typeof buildApp>,
+  organizationId: string,
+  competitionId: string,
+  organizer: string,
+  actorId: string,
+  role: "staff" | "captain" | "player",
+): Promise<void> {
+  const invitation = await app.request(
+    `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+    { method: "POST", headers: serviceHeaders(organizer), body: JSON.stringify({ role }) },
+  );
+  const { token } = await parseResponse(createInvitationResponseSchema, invitation);
+  const accepted = await app.request("/api/v1/competitions/invitations/accept", {
+    method: "POST",
+    headers: serviceHeaders(actorId),
+    body: JSON.stringify({ token }),
+  });
+  expect(accepted.ok).toBe(true);
+}
 
 async function createOrganization(
   app: ReturnType<typeof buildApp>,

@@ -50,6 +50,25 @@ interface CompetitionRoleAuditPort {
   }): Promise<void>;
 }
 
+/** A refusal the owning organization reports, such as its plan being out of staff seats. */
+export interface CompetitionStaffSeatRefusal {
+  readonly _tag: string;
+  readonly code: string;
+  readonly message: string;
+}
+
+/**
+ * Competition staff hold one of the owning organization's staff seats, which this context
+ * cannot count. The lock is taken before the actor locks, as on every admission path.
+ */
+export interface CompetitionStaffSeatPort {
+  lockForAdmission(organizationId: OrganizationId): Promise<void>;
+  refusal(
+    organizationId: OrganizationId,
+    actorId: ActorId,
+  ): Promise<CompetitionStaffSeatRefusal | null>;
+}
+
 /** Supplied by the deployable because staff capabilities span bounded contexts. */
 export interface CompetitionRoleCapabilityPort {
   permissionsForRole(role: CompetitionMembershipRole): readonly Permission[];
@@ -68,6 +87,7 @@ export class ChangeCompetitionMembershipRoleUseCase {
       readonly transaction: TransactionPort;
       readonly roleCapabilities: CompetitionRoleCapabilityPort;
       readonly mutationLock: AuthorizationMutationLockPort;
+      readonly staffSeats: CompetitionStaffSeatPort;
     },
   ) {}
 
@@ -78,14 +98,22 @@ export class ChangeCompetitionMembershipRoleUseCase {
     readonly targetActorId: ActorId;
     readonly role: CompetitionMembershipRole;
     readonly reason?: string;
-  }): Promise<Result<CompetitionMembership, ChangeCompetitionMembershipRoleError>> {
-    return this.deps.transaction.runInTransaction(() =>
-      this.deps.mutationLock.runWithActors(
+  }): Promise<
+    Result<
+      CompetitionMembership,
+      ChangeCompetitionMembershipRoleError | CompetitionStaffSeatRefusal
+    >
+  > {
+    return this.deps.transaction.runInTransaction(async () => {
+      if (input.role === "staff") {
+        await this.deps.staffSeats.lockForAdmission(input.organizationId);
+      }
+      return this.deps.mutationLock.runWithActors(
         input.organizationId,
         [input.actorId, input.targetActorId],
         () => this.executeLocked(input),
-      ),
-    );
+      );
+    });
   }
 
   private async executeLocked(input: {
@@ -95,7 +123,12 @@ export class ChangeCompetitionMembershipRoleUseCase {
     readonly targetActorId: ActorId;
     readonly role: CompetitionMembershipRole;
     readonly reason?: string;
-  }): Promise<Result<CompetitionMembership, ChangeCompetitionMembershipRoleError>> {
+  }): Promise<
+    Result<
+      CompetitionMembership,
+      ChangeCompetitionMembershipRoleError | CompetitionStaffSeatRefusal
+    >
+  > {
     const scope = {
       organizationId: input.organizationId,
       competitionId: input.competitionId,
@@ -162,6 +195,10 @@ export class ChangeCompetitionMembershipRoleUseCase {
           message: "Competition member is not a member of the owning organization",
         }),
       );
+    }
+    if (input.role === "staff") {
+      const refusal = await this.deps.staffSeats.refusal(input.organizationId, input.targetActorId);
+      if (refusal) return err(refusal);
     }
     const updated = await this.deps.memberships.updateRole({
       ...membership,

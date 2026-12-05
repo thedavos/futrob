@@ -1,5 +1,8 @@
 import type { ActorId, CompetitionId, OrganizationId } from "@futrob/shared-kernel";
-import type { CompetitionMembership } from "../entities/competition-membership.ts";
+import type {
+  CompetitionMembership,
+  CompetitionMembershipRole,
+} from "../entities/competition-membership.ts";
 
 export interface CompetitionMembershipRepository {
   add(membership: CompetitionMembership): Promise<CompetitionMembership>;
@@ -13,4 +16,9 @@ export interface CompetitionMembershipRepository {
     organizationId: OrganizationId,
     actorIds: readonly ActorId[],
   ): Promise<readonly CompetitionMembership[]>;
+  /** Distinct actors holding `role` in any of the organization's competitions. */
+  listActorIdsByRole(
+    organizationId: OrganizationId,
+    role: CompetitionMembershipRole,
+  ): Promise<readonly ActorId[]>;
 }

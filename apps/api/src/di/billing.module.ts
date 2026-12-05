@@ -20,7 +20,7 @@ import type {
   TransactionPort,
 } from "@futrob/shared-kernel";
 import type { CompetitionRepository } from "@futrob/competitions";
-import type { MembershipRepository, OrganizationRepository } from "@futrob/organizations";
+import type { OrganizationRepository, StaffSeatHoldersPort } from "@futrob/organizations";
 import type { Pool } from "pg";
 import { PendingPlanRequestsQuery } from "@/application/billing/pending-plan-requests.query.ts";
 import { OrganizationPlanUsageQuery } from "@/application/billing/organization-plan-usage.query.ts";
@@ -161,10 +161,10 @@ export function withPlanUsage(
   billing: BillingModule,
   competitions: Pick<CompetitionRepository, "listByOrganization">,
   {
-    memberships,
+    staffSeatHolders,
     organizations,
   }: {
-    readonly memberships: Pick<MembershipRepository, "countByRole">;
+    readonly staffSeatHolders: Pick<StaffSeatHoldersPort, "listHolders">;
     readonly organizations: Pick<OrganizationRepository, "getByIds">;
   },
 ) {
@@ -173,7 +173,7 @@ export function withPlanUsage(
     planUsage: new OrganizationPlanUsageQuery({
       plan: billing.useCases.getOrganizationPlan,
       competitions,
-      memberships,
+      staffSeatHolders,
     }),
     pendingPlanRequests: new PendingPlanRequestsQuery({
       pending: billing.useCases.listPendingPlanRequests,

@@ -3,6 +3,7 @@ import {
   DeleteAccessGrantUseCase,
   GetEffectiveAccessUseCase,
   ListAccessGrantsUseCase,
+  ListMemberAccessGrantsUseCase,
   RequirePermissionUseCase,
   UpsertAccessGrantUseCase,
   AssignSuperuserUseCase,
@@ -66,12 +67,14 @@ export function createAuthorizationModule(input: {
       entries: input.competitions.entryRepository,
     }),
     listGrants: new ListAccessGrantsUseCase(shared),
+    listMemberGrants: new ListMemberAccessGrantsUseCase(shared),
     upsertGrant: new UpsertAccessGrantUseCase(shared),
     deleteGrant: new DeleteAccessGrantUseCase(shared),
     changeOrganizationRole: new ChangeOrganizationRoleUseCase({
       ...shared,
       memberships: input.organizations.repositories.memberships,
       staffSeats: input.staffSeats,
+      staffSeatHolders: input.organizations.repositories.staffSeatHolders,
       roleCapabilities: { permissionsForRole: contextualOrganizationRolePermissions },
     }),
     assignSuperuser: new AssignSuperuserUseCase({

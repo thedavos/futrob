@@ -28,6 +28,7 @@ import {
   deleteAccessGrantRoute,
   getEffectiveAccessRoute,
   listAccessGrantsRoute,
+  listMemberAccessGrantsRoute,
   revokeSuperuserRoute,
   upsertAccessGrantRoute,
 } from "@/http/openapi/routes/authorization.ts";
@@ -73,6 +74,19 @@ export function registerAuthorizationRoutes(app: Hono, deps: AppDeps): void {
       scopeType: parsed.scopeType,
       scopeId: parsed.scopeId,
       scope: toScope(parsed),
+    });
+    if (!result.isOk()) return failureToHttp(result.error);
+    return jsonResponse(
+      listAccessGrantsResponseSchema.parse({ grants: result.value.map(grantDto) }),
+    );
+  });
+
+  secured.openapi(listMemberAccessGrantsRoute, async (c) => {
+    const params = c.req.valid("param");
+    const result = await deps.modules.authorization.listMemberGrants.execute({
+      actorId: c.get("actorId"),
+      organizationId: asOrganizationId(params.organizationId),
+      targetActorId: asActorId(params.actorId),
     });
     if (!result.isOk()) return failureToHttp(result.error);
     return jsonResponse(
