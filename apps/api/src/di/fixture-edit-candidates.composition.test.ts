@@ -370,14 +370,13 @@ function suite(backend: () => Promise<Backend>) {
     expect(proposed.isOk()).toBe(true);
   });
 
-  it("tells both Teams once that EA matches near a moved slot 2 are ready, through a re-sync", async () => {
+  it("tells both Teams of each sync that brings EA matches, slot 1 on Tuesday and a moved slot 2 on Thursday", async () => {
     const tuesday = new Date("2026-09-15T20:00:00.000Z");
     const thursday = new Date("2026-09-17T20:00:00.000Z");
-    const synced = [
-      playedAt("tuesday-20-10", "2026-09-15T20:10:00.000Z"),
-      playedAt("thursday-20-15", "2026-09-17T20:15:00.000Z"),
-    ];
-    const { modules, candidateNotices } = await seedLeague(await backend(), synced);
+    const tuesdayMatch = playedAt("tuesday-20-10", "2026-09-15T20:10:00.000Z");
+    const thursdayMatch = playedAt("thursday-20-15", "2026-09-17T20:15:00.000Z");
+    const store = await backend();
+    const { modules, candidateNotices } = await seedLeague(store, [tuesdayMatch]);
     await modules.scheduling.encounters.upsert({
       encounterId: ENCOUNTER,
       organizationId: ORG,
@@ -400,35 +399,49 @@ function suite(backend: () => Promise<Backend>) {
     });
     await modules.scheduling.officialMatches.saveSchedules([slot(1, tuesday)]);
     await modules.scheduling.officialMatches.upsertMany([slot(2, thursday)]);
+    const sync = async (matches: readonly ProviderMatch[]) => {
+      const completed = await modules.gameData.syncCompletion.complete({
+        job: runningJob(),
+        matches,
+      });
+      if (!completed.isOk()) throw completed.error;
+    };
+    /** The candidate count each captain was emailed, one entry per notice. */
+    const emailedCounts = async (teamId: ReturnType<typeof asTeamId>, captain: string) => {
+      const { rows, emails } = await candidateNotices(teamId);
+      expect(rows.every((row) => row.status === "closed" && !row.requiresAction)).toBe(true);
+      return emails
+        .filter((email) => email.recipientActorId === captain)
+        .map((email) => email.intent)
+        .map((intent) => ("candidateCount" in intent ? intent.candidateCount : null))
+        .sort();
+    };
 
-    const first = await modules.gameData.syncCompletion.complete({
-      job: runningJob(),
-      matches: synced,
-    });
-    const replay = await modules.gameData.syncCompletion.complete({
-      job: runningJob(),
-      matches: synced,
-    });
+    // Tuesday's sync finds slot 1's match; its replay adds nothing.
+    await sync([tuesdayMatch]);
+    await sync([tuesdayMatch]);
+    expect(await emailedCounts(HOME, HOME_CAPTAIN)).toEqual([1]);
+    expect(await emailedCounts(AWAY, AWAY_CAPTAIN)).toEqual([1]);
 
-    expect(first.isOk() && replay.isOk()).toBe(true);
+    // Thursday's sync finds slot 2's match: a second notice, then nothing on replay.
+    await store.matches.upsertMany([thursdayMatch]);
+    await sync([thursdayMatch]);
+    await sync([tuesdayMatch, thursdayMatch]);
     for (const [teamId, captain] of [
       [HOME, HOME_CAPTAIN],
       [AWAY, AWAY_CAPTAIN],
     ] as const) {
-      const notices = await candidateNotices(teamId);
-      expect(notices.rows).toMatchObject([
-        {
-          kind: "ea_candidates",
-          status: "closed",
-          requiresAction: false,
-          resourceId: ENCOUNTER,
-          subject: { encounterLabel: "Home vs Away" },
-        },
-      ]);
-      expect(notices.emails.find((email) => email.recipientActorId === captain)?.intent).toEqual(
+      expect(await emailedCounts(teamId, captain)).toEqual([1, 2]);
+      const { rows, emails } = await candidateNotices(teamId);
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatchObject({
+        kind: "ea_candidates",
+        resourceId: ENCOUNTER,
+        subject: { encounterLabel: "Home vs Away" },
+      });
+      expect(emails[0]?.intent).toEqual(
         expect.objectContaining({
           template: "ea_candidates",
-          candidateCount: 2,
           path: `/player/competitions/${COMPETITION}/matches`,
         }),
       );

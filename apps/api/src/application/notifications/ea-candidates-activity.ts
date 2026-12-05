@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AssociateEncounterCandidatesOutput, EncounterReaderPort } from "@futrob/results";
 import type { ActorId, EncounterId, OrganizationId, TransactionPort } from "@futrob/shared-kernel";
 import type { ActivityWriter } from "@/di/notifications.module.ts";
@@ -12,11 +13,12 @@ export interface CandidateNotices {
 }
 
 /**
- * One `ea_candidates` fact per Encounter and candidate windows (FTR-NTF-001). A re-sync of the
- * same matches, or more matches in the same windows, records nothing new. A reschedule moves
- * a window (#360, #378), so the matches of the new start are told once more. It runs after the
- * associations are stored: a failure here fails the sync or the recalculation, whose retry
- * associates the same set again and records the fact then.
+ * One `ea_candidates` fact per set of eligible candidates of an Encounter (FTR-NTF-001). A re-sync
+ * or recalculation that finds the same matches records nothing new; a sync that adds a match,
+ * such as the one of a slot 2 played two days later or moved by a reschedule (#360, #378), tells
+ * both Teams again with the new count. The slot windows overlap, so the set, not a window, is
+ * what was told. It runs after the associations are stored: a failure here fails the sync or the
+ * recalculation, whose retry associates the same set again and records the fact then.
  */
 export class EaCandidatesActivity implements CandidateNotices {
   constructor(
@@ -35,20 +37,24 @@ export class EaCandidatesActivity implements CandidateNotices {
     output: AssociateEncounterCandidatesOutput,
   ): Promise<void> {
     if (output.status !== "associated") return;
-    const eligible = output.associations.filter((association) => association.eligible).length;
+    const eligibleIds = output.associations
+      .filter((association) => association.eligible)
+      .map((association) => association.id)
+      .sort();
+    const eligible = eligibleIds.length;
     if (eligible === 0) return;
     const actorId = await this.deps.resolveSystemActor();
     if (!actorId) return;
     const encounter = await this.deps.encounterReader.getById(input.encounterId);
     if (!encounter || encounter.organizationId !== input.organizationId) return;
-    const windows = output.windows.map((window) => window.from.toISOString()).join(",");
+    const candidateSet = createHash("sha256").update(eligibleIds.join("\n")).digest("hex");
     const subject = await encounterSubject(this.deps.readers, encounter);
     await this.deps.transaction.runInTransaction(() =>
       this.deps.writer.record({
         organizationId: encounter.organizationId,
         competitionId: encounter.competitionId,
         kind: "ea_candidates",
-        source: { name: "ea_candidates", id: `${encounter.encounterId}:${windows}` },
+        source: { name: "ea_candidates", id: `${encounter.encounterId}:${candidateSet}` },
         resource: { type: "encounter", id: encounter.encounterId },
         subject,
         actorId,
