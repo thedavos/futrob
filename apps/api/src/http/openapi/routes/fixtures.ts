@@ -7,6 +7,7 @@ import {
   FixturePlan,
   GenerateCompetitionFixtureRequest,
   GetCurrentCompetitionFixtureResponse,
+  PreviewCompetitionFixtureResponse,
   ResolveFixtureTieRequest,
 } from "@/http/openapi/components.ts";
 
@@ -22,6 +23,22 @@ export const generateCompetitionFixtureRoute = defineRoute({
     status: 200,
     description: "Generated fixture or existing fixture for the same generation version",
     schema: FixturePlan,
+  },
+  errors: [400, 401, 403, 409],
+});
+
+export const previewCompetitionFixtureRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/competitions/{competitionId}/fixture/preview",
+  operationId: "previewCompetitionFixture",
+  tags: ["fixtures"],
+  summary: "Preview the fixture a generation would save, without saving it",
+  params: pathParams(["organizationId", "competitionId"]),
+  body: GenerateCompetitionFixtureRequest,
+  success: {
+    status: 200,
+    description: "The fixture and the names of its Teams; nothing is saved or replaced",
+    schema: PreviewCompetitionFixtureResponse,
   },
   errors: [400, 401, 403, 409],
 });

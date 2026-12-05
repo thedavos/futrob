@@ -1,6 +1,8 @@
 import type {
   CloseSwissRoundRequest,
+  EditFixtureEncounterRequest,
   GenerateCompetitionFixtureRequest,
+  PreviewCompetitionFixtureResponse,
   WithdrawSwissTeamRequest,
 } from "@futrob/api-contracts";
 import type { FutrobApiError } from "@futrob/sdk";
@@ -17,7 +19,20 @@ export type SwissFixtureCommands = {
   ) => Promise<void>;
 };
 
-export type SwissFixtureCommand = "generate" | "withdraw" | "close";
+/** Every organizer command on the calendar; the server checks each one again. */
+export type FixtureCommands = SwissFixtureCommands & {
+  /** What `generate` would save for the same body; nothing is saved. */
+  readonly preview: (
+    body: GenerateCompetitionFixtureRequest,
+  ) => Promise<PreviewCompetitionFixtureResponse>;
+  readonly editEncounter: (
+    fixturePlanId: string,
+    encounterId: string,
+    body: EditFixtureEncounterRequest,
+  ) => Promise<void>;
+};
+
+export type SwissFixtureCommand = "generate" | "withdraw" | "close" | "edit";
 
 /**
  * What a form does after a command fails. The fixture is reread either way: `close` drops the
@@ -61,7 +76,9 @@ const rules = new Map<string, SwissCommandRecovery>([
   ["scheduling.fixture_update_conflict", keeping("fixture.recovery.conflict")],
   ["scheduling.fixture_plan_not_found", closing("fixture.recovery.planGone")],
   ["scheduling.fixture_generation_conflict", closing("fixture.recovery.generationConflict")],
-  ["scheduling.fixture_supersede_conflict", closing("fixture.recovery.generationConflict")],
+  ["scheduling.fixture_supersede_conflict", keeping("fixture.recovery.supersedeConflict")],
+  ["scheduling.fixture_encounter_not_editable", closing("fixture.recovery.notEditable")],
+  ["scheduling.fixture_encounter_not_found", closing("fixture.recovery.planGone")],
   ["scheduling.fixture_source_not_published", closing("fixture.recovery.notPublished")],
   ["scheduling.fixture_source_not_found", closing("fixture.recovery.planGone")],
   ["authorization.forbidden", closing("fixture.recovery.permission")],
@@ -79,9 +96,9 @@ export function swissCommandRecovery(
   const rule = rules.get(error.code);
   if (rule) return rule;
   if (error.code === "scheduling.invalid_fixture_configuration") {
-    return command === "generate"
-      ? keeping("fixture.recovery.invalidGenerate", "rounds")
-      : keeping("fixture.recovery.invalidCommand");
+    if (command === "generate") return keeping("fixture.recovery.invalidGenerate");
+    if (command === "edit") return keeping("fixture.recovery.invalidEdit");
+    return keeping("fixture.recovery.invalidCommand");
   }
   return { draft: "keep", uncertain: false, field: null, message: { code: error.code } };
 }

@@ -36,7 +36,7 @@ import {
   type SwissFixtureCommand,
   type SwissFixtureCommands,
 } from "./swiss-fixture-commands.ts";
-import type { FixtureNotice } from "./swiss-fixture-generate-form.tsx";
+import type { FixtureNotice } from "./fixture-generate-form.tsx";
 
 /** Organizer commands on the round being played. The server re-checks permission and round. */
 export function SwissRoundActions({

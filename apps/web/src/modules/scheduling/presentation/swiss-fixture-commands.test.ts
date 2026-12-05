@@ -19,6 +19,7 @@ describe("swissCommandRecovery", () => {
     ["scheduling.fixture_source_not_published", 409, "generate", "Publica la competición"],
     ["scheduling.fixture_plan_not_found", 404, "close", "ya no está vigente"],
     ["authorization.forbidden", 403, "withdraw", "Ya no tienes permiso"],
+    ["scheduling.fixture_encounter_not_editable", 409, "edit", "ya tiene una selección"],
   ] as const)("drops the form and explains %s", (code, status, command, text) => {
     const recovery = swissCommandRecovery(apiError(status, code), command);
     expect(recovery.draft).toBe("close");
@@ -31,7 +32,26 @@ describe("swissCommandRecovery", () => {
     ).toMatchObject({ draft: "keep", field: "team", uncertain: false });
     expect(
       swissCommandRecovery(apiError(400, "scheduling.invalid_fixture_configuration"), "generate"),
-    ).toMatchObject({ draft: "keep", field: "rounds" });
+    ).toMatchObject({ draft: "keep", field: null });
+  });
+
+  it("keeps a replaced calendar's form when approved results protect the current one", () => {
+    const recovery = swissCommandRecovery(
+      apiError(409, "scheduling.fixture_supersede_conflict"),
+      "generate",
+    );
+    expect(recovery).toMatchObject({ draft: "keep", uncertain: false });
+    expect(swissRecoveryText(recovery, es)).toContain("resultados oficiales aprobados");
+    expect(swissRecoveryText(recovery, en)).toContain("approved official results");
+  });
+
+  it("explains an edit the fixture rules refuse, keeping the dialog", () => {
+    const recovery = swissCommandRecovery(
+      apiError(400, "scheduling.invalid_fixture_configuration"),
+      "edit",
+    );
+    expect(recovery).toMatchObject({ draft: "keep", field: null });
+    expect(swissRecoveryText(recovery, es)).toContain("ya juegue a esa hora");
   });
 
   it("keeps the form after a concurrent change, which rolled the command back", () => {

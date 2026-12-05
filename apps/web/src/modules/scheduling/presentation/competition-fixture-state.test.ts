@@ -31,16 +31,55 @@ describe("competitionFixturePageState", () => {
     expect(stale.kind === "empty" && stale.refreshFailed).toBe(true);
   });
 
-  it("offers generation only when asked and Swiss commands only on a Swiss plan", () => {
-    const generate = { timeZone: "America/Lima", teamCount: 6 };
-    const empty = competitionFixturePageState({
-      data: noFixture,
+  it("says why a calendar cannot be generated yet, and what generating starts from", () => {
+    const source = {
+      status: "published",
+      format: "league",
+      timeZone: "America/Lima",
+      teamCount: 6,
+    } as const;
+    const empty = (generate: Parameters<typeof competitionFixturePageState>[0]["generate"]) => {
+      const state = competitionFixturePageState({
+        data: noFixture,
+        failed: false,
+        refused: false,
+        retry,
+        generate,
+      });
+      return state.kind === "empty" ? state.generate : "not empty";
+    };
+    expect(empty(source)).toEqual({
+      kind: "ready",
+      context: { format: "league", timeZone: "America/Lima", teamCount: 6, generationVersion: 1 },
+    });
+    expect(empty({ ...source, status: "draft" })).toEqual({ kind: "unpublished" });
+    expect(empty({ ...source, status: "paused" })).toEqual({ kind: "closed" });
+    expect(empty({ ...source, teamCount: 1 })).toEqual({ kind: "needTeams" });
+    expect(empty(null)).toBeNull();
+  });
+
+  it("offers replacing a calendar as its next generation, and Swiss commands only on a Swiss plan", () => {
+    const league = competitionFixturePageState({
+      data: groupsKnockoutFixture,
       failed: false,
       refused: false,
       retry,
-      generate,
+      generate: { status: "published", format: "groups-knockout", timeZone: "UTC", teamCount: 4 },
+      canManageSwiss: true,
+      canEdit: true,
     });
-    expect(empty.kind === "empty" && empty.generate).toEqual(generate);
+    expect(league.kind === "ready" && league.regenerate?.generationVersion).toBe(
+      groupsKnockoutFixture.fixture!.generationVersion + 1,
+    );
+    expect(league.kind === "ready" && league.canManageSwiss).toBe(false);
+    expect(league.kind === "ready" && league.canEdit).toBe(true);
+    const reader = competitionFixturePageState({
+      data: swissFixture,
+      failed: false,
+      refused: false,
+      retry,
+    });
+    expect(reader.kind === "ready" && (reader.regenerate ?? reader.canEdit)).toBe(false);
     const swiss = competitionFixturePageState({
       data: swissFixture,
       failed: false,
@@ -49,14 +88,6 @@ describe("competitionFixturePageState", () => {
       canManageSwiss: true,
     });
     expect(swiss.kind === "ready" && swiss.canManageSwiss).toBe(true);
-    const league = competitionFixturePageState({
-      data: groupsKnockoutFixture,
-      failed: false,
-      refused: false,
-      retry,
-      canManageSwiss: true,
-    });
-    expect(league.kind === "ready" && league.canManageSwiss).toBe(false);
   });
 
   it("keeps the last fixture when a refresh fails", () => {

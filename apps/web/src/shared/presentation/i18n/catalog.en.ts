@@ -3940,7 +3940,15 @@ export const en: Catalog = {
   "fixture.swiss.progress": ({ paired, total }) => `Rounds paired: ${paired} of ${total}`,
   "fixture.swiss.withdrawn": ({ teams }) => `Withdrawn: ${teams}`,
   "fixture.generate.title": "Generate the schedule",
-  "fixture.generate.description": ({ count }) =>
+  "fixture.generate.description.league": ({ count }) =>
+    `Round robin between the ${count} approved teams.`,
+  "fixture.generate.description.knockout": ({ count }) =>
+    `Single elimination between the ${count} approved teams. If they are not a power of 2, some get a first-round bye.`,
+  "fixture.generate.description.groups-knockout": ({ count }) =>
+    `A group stage between the ${count} approved teams, then single elimination with each group's qualifiers.`,
+  "fixture.generate.description.league-playoffs": ({ count }) =>
+    `A league between the ${count} approved teams, then playoffs with the top of the table.`,
+  "fixture.generate.description.swiss": ({ count }) =>
     `Round 1 is paired now with the ${count} approved teams. Later rounds pair themselves once the previous one is official.`,
   "fixture.generate.start": "Round 1 start",
   "fixture.generate.startInvalid": "Enter a future date and time.",
@@ -3950,8 +3958,50 @@ export const en: Catalog = {
   "fixture.generate.roundsHint": ({ recommended, max }) =>
     `Recommended: ${recommended}. Maximum: ${max}.`,
   "fixture.generate.roundsInvalid": ({ max }) => `Enter between 1 and ${max} rounds.`,
+  "fixture.generate.homeAndAway": "Home and away",
+  "fixture.generate.homeAndAwayHint": "Each pair plays twice, once at home.",
+  "fixture.generate.groupCount": "Number of groups",
+  "fixture.generate.groupCountHint": ({ max }) =>
+    `Between 2 and ${max}, with at least 2 teams per group.`,
+  "fixture.generate.groupCountInvalid": ({ max }) => `Enter between 2 and ${max} groups.`,
+  "fixture.generate.qualifiers": "Qualifiers per group",
+  "fixture.generate.qualifiersHint": ({ max }) => `Between 1 and ${max}.`,
+  "fixture.generate.qualifiersInvalid": ({ max }) => `Enter between 1 and ${max} qualifiers.`,
+  "fixture.generate.playoffTeams": "Playoff teams",
+  "fixture.generate.playoffTeamsHint": ({ max }) => `The top of the table, between 2 and ${max}.`,
+  "fixture.generate.playoffTeamsInvalid": ({ max }) => `Enter between 2 and ${max} teams.`,
+  "fixture.generate.previewAction": "Preview",
   "fixture.generate.submit": "Generate schedule",
   "fixture.generate.done": "Schedule generated.",
+  "fixture.generate.notPublished": "Publish the competition to generate its schedule.",
+  "fixture.generate.closed": "The competition can't generate a schedule in its current state.",
+  "fixture.preview.title": "Preview",
+  "fixture.preview.summary": ({ rounds, encounters, first, last }) =>
+    `${rounds} ${rounds === 1 ? "round" : "rounds"} and ${encounters} ${encounters === 1 ? "encounter" : "encounters"}, from ${first} to ${last}. Nothing is saved yet.`,
+  "fixture.preview.change": "Change details",
+  "fixture.preview.label": "Preview schedule",
+  "fixture.regenerate.trigger": "Regenerate schedule",
+  "fixture.regenerate.title": "Regenerate the schedule",
+  "fixture.regenerate.warning":
+    "The new schedule replaces the current one, with its dates and pairings. It can't be replaced once there are approved official results.",
+  "fixture.regenerate.submit": "Replace schedule",
+  "fixture.regenerate.confirmTitle": "Replace the schedule?",
+  "fixture.regenerate.confirmDescription":
+    "Every current date and pairing becomes the preview's, and open selections are canceled. This can't be undone.",
+  "fixture.regenerate.done": "Schedule replaced.",
+  "fixture.edit.action": "Edit",
+  "fixture.edit.trigger": ({ home, away }) => `Edit ${home} vs ${away}`,
+  "fixture.edit.title": "Edit encounter",
+  "fixture.edit.description": ({ home, away }) =>
+    `${home} vs ${away}. The change is logged with its reason.`,
+  "fixture.edit.start": "Date and time",
+  "fixture.edit.startInvalid": "Enter a valid date and time.",
+  "fixture.edit.pairingInvalid": "Pick two different teams from this group.",
+  "fixture.edit.pairingLocked":
+    "This pairing comes from an earlier round or the Swiss system: only the date and time change here.",
+  "fixture.edit.unchanged": "Change the date, time or pairing before saving.",
+  "fixture.edit.confirm": "Save changes",
+  "fixture.edit.done": "Encounter updated.",
   "fixture.generate.needTeams": "Generating the schedule takes at least 2 approved teams.",
   "fixture.action.reason": "Reason",
   "fixture.action.reasonRequired": "Enter the reason.",
@@ -4009,7 +4059,13 @@ export const en: Catalog = {
   "fixture.recovery.notPublished": "Publish the competition to generate its schedule.",
   "fixture.recovery.permission": "You no longer have permission to manage this schedule.",
   "fixture.recovery.invalidGenerate":
-    "The server rejected this data. Check the number of rounds and that at least 2 teams are approved.",
+    "The server rejected this data. Check the fields and that at least 2 teams are approved.",
+  "fixture.recovery.invalidEdit":
+    "We couldn't save this change: a team may already play at that time, or that pairing may already exist. Check the details.",
+  "fixture.recovery.notEditable":
+    "This encounter already has a selection or an official result, so it can't be edited.",
+  "fixture.recovery.supersedeConflict":
+    "This schedule already has approved official results, so it can't be replaced.",
   "fixture.recovery.invalidCommand":
     "We couldn't accept this action. Close it, open the dialog again and retry.",
   "errors.scheduling.advancement_not_reversible":

@@ -2,6 +2,7 @@ import { createOrganizationCompetitionFixture } from "@/http/organization-compet
 import {
   fixturePlanSchema,
   getCurrentCompetitionFixtureResponseSchema,
+  previewCompetitionFixtureResponseSchema,
 } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -93,12 +94,36 @@ describe("apps/api http fixtures", () => {
         },
         body: JSON.stringify(generationBody),
       });
+    const preview = (actor: string) =>
+      app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixture/preview`,
+        {
+          method: "POST",
+          headers: serviceHeaders(actor),
+          body: JSON.stringify(generationBody),
+        },
+      );
+    const previewed = await parseResponse(
+      previewCompetitionFixtureResponseSchema,
+      await preview(organizer),
+    );
+    expect(previewed.teams.map((team) => team.name).sort()).toEqual([
+      "Alpha Fixture",
+      "Beta Fixture",
+      "Gamma Fixture",
+    ]);
+    expect((await preview("actor-fixture-outsider")).status).toBe(403);
+    expect(
+      await parseResponse(getCurrentCompetitionFixtureResponseSchema, await readCurrent(organizer)),
+    ).toEqual({ fixture: null, teams: [] });
+
     const first = await generate();
     const replay = await generate();
     expect(first.status).toBe(200);
     expect(replay.status).toBe(200);
     const fixture = await parseResponse(fixturePlanSchema, first);
     expect(await replay.json()).toEqual(fixture);
+    expect(fixture.stages).toEqual(previewed.fixture.stages);
     expect(
       fixture.stages[0]?.rounds.every((round) =>
         round.encounters.some(

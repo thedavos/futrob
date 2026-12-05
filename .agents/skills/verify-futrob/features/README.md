@@ -42,7 +42,8 @@ Each feature file starts with an H1 and one paragraph. Then exactly four H2s: `S
 - [Onboarding (player)](./onboarding-player.md) covers intention → optional account/club → `/player`, and the landing club handoff.
 - [Player matches](./player-matches.md) covers personal matches, empty club state, and official stats separation.
 - [Competition setup](./competition-setup.md) covers org + draft + setup in the UI, with the CLI golden path as the API twin.
-- [Swiss format](./swiss-format.md) covers the Swiss setup, plan upsell, web fixture generation, rows, withdrawal, round closing and the standings.
+- [Fixture management](./fixture-management.md) covers generating every format with a preview, replacing a calendar, editing an Encounter's date or pairing, and the denied paths.
+- [Swiss format](./swiss-format.md) covers the Swiss setup, plan upsell, Swiss fixture generation, rows, withdrawal, round closing and the standings.
 - [Explore competitions](./explore-competitions.md) covers the authenticated catalog, URL filters, detail and share.
 - [Results / Match Center](./results-match-center.md) covers the encounters lists, preview, Team negotiation, organizer review, conflicts, recovery and permissions.
 - [Competition lifecycle](./competition-lifecycle.md) covers pause, resume, finish, archive and delete-draft from the overview, the freed plan slot, the portal visibility, the server gates and the audit rows.

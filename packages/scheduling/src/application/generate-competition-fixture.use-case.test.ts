@@ -26,6 +26,28 @@ describe("GenerateCompetitionFixtureUseCase", () => {
     expect(harness.matches.rows).toHaveLength(1);
   });
 
+  it("previews the fixture it would generate without saving or announcing it", async () => {
+    const harness = useCase();
+    const preview = await harness.useCase.preview(input());
+
+    expect(harness.fixtures.saves).toBe(0);
+    expect(harness.events).toEqual([]);
+    expect(harness.snapshots.rows.size).toBe(0);
+    const generated = await harness.useCase.execute(input());
+    if (preview.isErr() || generated.isErr()) throw new Error("expected a fixture");
+    expect(preview.value.stages).toEqual(generated.value.stages);
+  });
+
+  it("refuses a preview to anyone who cannot manage the schedule, or before publishing", async () => {
+    const forbidden = await useCase({ authorization: authorization(false) }).useCase.preview(
+      input(),
+    );
+    const draft = await useCase({ source: source({ status: "draft" }) }).useCase.preview(input());
+
+    expect(forbidden.isErr() && forbidden.error.code).toBe("authorization.forbidden");
+    expect(draft.isErr() && draft.error.code).toBe("scheduling.fixture_source_not_published");
+  });
+
   it("places knockout bye winners in their next encounter when generating", async () => {
     const seeds = ["T1", "T2", "T3", "T4", "T5", "T6"].map(asTeamId);
     const harness = useCase({

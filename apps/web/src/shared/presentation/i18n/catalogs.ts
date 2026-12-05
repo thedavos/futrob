@@ -546,7 +546,25 @@ export interface MessageParamsByKey {
   readonly "fixture.bye": { readonly team: string };
   readonly "fixture.swiss.progress": { readonly paired: number; readonly total: number };
   readonly "fixture.swiss.withdrawn": { readonly teams: string };
-  readonly "fixture.generate.description": { readonly count: number };
+  readonly "fixture.generate.description.league": { readonly count: number };
+  readonly "fixture.generate.description.knockout": { readonly count: number };
+  readonly "fixture.generate.description.groups-knockout": { readonly count: number };
+  readonly "fixture.generate.description.league-playoffs": { readonly count: number };
+  readonly "fixture.generate.description.swiss": { readonly count: number };
+  readonly "fixture.generate.groupCountHint": { readonly max: number };
+  readonly "fixture.generate.groupCountInvalid": { readonly max: number };
+  readonly "fixture.generate.qualifiersHint": { readonly max: number };
+  readonly "fixture.generate.qualifiersInvalid": { readonly max: number };
+  readonly "fixture.generate.playoffTeamsHint": { readonly max: number };
+  readonly "fixture.generate.playoffTeamsInvalid": { readonly max: number };
+  readonly "fixture.preview.summary": {
+    readonly rounds: number;
+    readonly encounters: number;
+    readonly first: string;
+    readonly last: string;
+  };
+  readonly "fixture.edit.trigger": { readonly home: string; readonly away: string };
+  readonly "fixture.edit.description": { readonly home: string; readonly away: string };
   readonly "fixture.generate.roundsHint": { readonly recommended: number; readonly max: number };
   readonly "fixture.generate.roundsInvalid": { readonly max: number };
   readonly "fixture.close.title": { readonly number: number };

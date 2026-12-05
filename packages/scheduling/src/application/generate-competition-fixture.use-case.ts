@@ -74,56 +74,23 @@ export class GenerateCompetitionFixtureUseCase {
     },
   ) {}
 
+  /**
+   * The fixture `execute` would save for the same input, under the same checks, without saving,
+   * replacing or announcing anything. Whether an existing fixture may be replaced is only known
+   * when generating.
+   */
+  preview(
+    input: GenerateCompetitionFixtureInput,
+  ): Promise<Result<FixturePlan, GenerateCompetitionFixtureError>> {
+    return this.candidate(input);
+  }
+
   async execute(
     input: GenerateCompetitionFixtureInput,
   ): Promise<Result<FixturePlan, GenerateCompetitionFixtureError>> {
-    const decision = await this.deps.authorization.decide({
-      actorId: input.actorId,
-      permission: ENCOUNTER_PERMISSION.scheduleManage,
-      scope: {
-        organizationId: input.organizationId,
-        competitionId: input.competitionId,
-      },
-    });
-    if (!decision.allowed) {
-      return err(
-        new FixtureAuthorizationForbidden({
-          code: "authorization.forbidden",
-          message: "Cannot generate this competition fixture",
-          permission: ENCOUNTER_PERMISSION.scheduleManage,
-        }),
-      );
-    }
-    const source = await this.deps.source.load(input);
-    if (
-      !source ||
-      source.organizationId !== input.organizationId ||
-      source.competitionId !== input.competitionId
-    ) {
-      return err(
-        new FixtureSourceNotFound({
-          code: "scheduling.fixture_source_not_found",
-          message: "Competition fixture source not found",
-          competitionId: input.competitionId,
-        }),
-      );
-    }
-    if (source.status !== "published") {
-      return err(
-        new FixtureSourceNotPublished({
-          code: "scheduling.fixture_source_not_published",
-          message: "Only a published competition can generate a fixture",
-          competitionId: input.competitionId,
-        }),
-      );
-    }
-
-    const spec = buildSpec(input, source);
-    if (spec instanceof InvalidFixtureConfiguration) return err(spec);
-    const candidate = withOpeningAdvancement(generateFixturePlan(spec), {
-      standingPoints: source.standingPoints,
-      advancedResolutionMode: source.resolutionModes.knockout,
-    });
+    const prepared = await this.candidate(input);
+    if (prepared.isErr()) return err(prepared.error);
+    const candidate = prepared.value;
 
     return this.deps.transaction.runInTransaction(async () => {
       const existing = await this.deps.fixtures.findByGenerationVersion(
@@ -179,6 +146,60 @@ export class GenerateCompetitionFixtureUseCase {
       }
       return ok(saved.plan);
     });
+  }
+
+  private async candidate(
+    input: GenerateCompetitionFixtureInput,
+  ): Promise<Result<FixturePlan, GenerateCompetitionFixtureError>> {
+    const decision = await this.deps.authorization.decide({
+      actorId: input.actorId,
+      permission: ENCOUNTER_PERMISSION.scheduleManage,
+      scope: {
+        organizationId: input.organizationId,
+        competitionId: input.competitionId,
+      },
+    });
+    if (!decision.allowed) {
+      return err(
+        new FixtureAuthorizationForbidden({
+          code: "authorization.forbidden",
+          message: "Cannot generate this competition fixture",
+          permission: ENCOUNTER_PERMISSION.scheduleManage,
+        }),
+      );
+    }
+    const source = await this.deps.source.load(input);
+    if (
+      !source ||
+      source.organizationId !== input.organizationId ||
+      source.competitionId !== input.competitionId
+    ) {
+      return err(
+        new FixtureSourceNotFound({
+          code: "scheduling.fixture_source_not_found",
+          message: "Competition fixture source not found",
+          competitionId: input.competitionId,
+        }),
+      );
+    }
+    if (source.status !== "published") {
+      return err(
+        new FixtureSourceNotPublished({
+          code: "scheduling.fixture_source_not_published",
+          message: "Only a published competition can generate a fixture",
+          competitionId: input.competitionId,
+        }),
+      );
+    }
+
+    const spec = buildSpec(input, source);
+    if (spec instanceof InvalidFixtureConfiguration) return err(spec);
+    return ok(
+      withOpeningAdvancement(generateFixturePlan(spec), {
+        standingPoints: source.standingPoints,
+        advancedResolutionMode: source.resolutionModes.knockout,
+      }),
+    );
   }
 }
 
