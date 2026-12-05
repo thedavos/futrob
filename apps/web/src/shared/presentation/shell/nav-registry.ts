@@ -280,6 +280,14 @@ function organizationCompetitionContext(
       requiredPermission: RESULT_PERMISSION.resultApprove,
     },
     {
+      // The organization feed, which lists only the competitions where the actor reviews results.
+      id: "activity",
+      label: t("shell.nav.activity"),
+      href: `/orgs/${organizationId}/activity`,
+      icon: "activity",
+      requiredPermission: RESULT_PERMISSION.resultApprove,
+    },
+    {
       id: "audit",
       label: t("audit.title"),
       href: `${base}/audit`,

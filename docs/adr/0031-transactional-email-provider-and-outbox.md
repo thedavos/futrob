@@ -121,7 +121,8 @@ Configuración humana antes de enviar en producción:
   baja y reactivación).
 - Web: página `/email/unsubscribe` y ajuste «Avisos por email» en Configuración.
 - Disparadores (#367): la sanción llega al jugador sancionado y a su equipo con la plantilla
-  `sanction`; los candidatos EA, una vez por asociación (también tras reprogramar);
+  `sanction`; los candidatos EA, una vez por conjunto de candidatos elegibles (un sync que añade el partido
+  de otro slot, también reprogramado, avisa de nuevo);
   «próximo partido», una vez por encuentro, slot e inicio vigente en las 2 h previas, desde
   `POST /api/v1/internal/notifications/upcoming-matches/run`, que el Cron por minuto llama
   con `SCHEDULING_SYSTEM_ACTOR_ID`. Expirar la confirmación o escalar por integridad avisa al
