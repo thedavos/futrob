@@ -25,6 +25,7 @@ import {
   migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
+import { seedActors } from "@/testing/seed-actors.ts";
 import {
   AWAY,
   AWAY_CAPTAIN,
@@ -45,6 +46,8 @@ import {
  */
 
 const NEWCOMER = asTeamId("team-newcomer");
+/** Writes the facts nobody caused, such as candidates found by a sync (#367). */
+const RESULTS_SYSTEM = "actor-results-system";
 const STAGE = asFixtureStageId("league:stage:1");
 const KICKOFF = new Date("2026-09-14T20:00:00.000Z");
 
@@ -134,7 +137,12 @@ function leaguePlan(): FixturePlan {
 
 async function seedLeague(backend: Backend, matches: readonly ProviderMatch[], clock?: ClockPort) {
   await backend.matches.upsertMany(matches);
-  const { modules } = await seedComposition({ ...backend, clock });
+  const { modules } = await seedComposition({
+    ...backend,
+    clock,
+    resultsSystemActorId: RESULTS_SYSTEM,
+  });
+  if (backend.pool) await seedActors(backend.pool, RESULTS_SYSTEM);
   const draft = await modules.competitions.repository.findById(ORG, COMPETITION);
   if (!draft) throw new Error("competition draft missing");
   await modules.competitions.repository.saveDraft({
@@ -246,7 +254,21 @@ async function seedLeague(backend: Backend, matches: readonly ProviderMatch[], c
         responder: { authority: "rival_team", teamId: AWAY },
       });
   };
-  return { modules, eligibility, edit, propose, requestReschedule };
+  /** `ea_candidates` rows of a Team, and every email of those facts. */
+  const candidateNotices = async (teamId: ReturnType<typeof asTeamId>) => {
+    const listed = await modules.notifications.listActivities.execute({
+      audiences: [{ audience: "team", audienceId: teamId }],
+    });
+    if (!listed.isOk()) throw listed.error;
+    const rows = listed.value.items.filter((row) => row.kind === "ea_candidates");
+    const emails = await Promise.all(
+      rows.map((row) =>
+        modules.notifications.email.outbox.listByEvent(`activity:ea_candidates:${row.sourceId}`),
+      ),
+    );
+    return { rows, emails: emails.flat() };
+  };
+  return { modules, eligibility, edit, propose, requestReschedule, candidateNotices };
 }
 
 /** Before the kickoff, so the negotiated start is still in the future. */
@@ -348,10 +370,76 @@ function suite(backend: () => Promise<Backend>) {
     expect(proposed.isOk()).toBe(true);
   });
 
+  it("tells both Teams once that EA matches near a moved slot 2 are ready, through a re-sync", async () => {
+    const tuesday = new Date("2026-09-15T20:00:00.000Z");
+    const thursday = new Date("2026-09-17T20:00:00.000Z");
+    const synced = [
+      playedAt("tuesday-20-10", "2026-09-15T20:10:00.000Z"),
+      playedAt("thursday-20-15", "2026-09-17T20:15:00.000Z"),
+    ];
+    const { modules, candidateNotices } = await seedLeague(await backend(), synced);
+    await modules.scheduling.encounters.upsert({
+      encounterId: ENCOUNTER,
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      homeTeamId: HOME,
+      awayTeamId: AWAY,
+      scheduledStartAt: tuesday,
+      officialMatchCount: 2,
+      stageId: STAGE,
+    });
+    const slot = (number: 1 | 2, scheduledStartAt: Date) => ({
+      id: asOfficialMatchSlotId(`${ENCOUNTER}:official-match:${number}`),
+      encounterId: ENCOUNTER,
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      slot: number,
+      status: "scheduled" as const,
+      scheduledStartAt,
+      createdAt: NOW,
+    });
+    await modules.scheduling.officialMatches.saveSchedules([slot(1, tuesday)]);
+    await modules.scheduling.officialMatches.upsertMany([slot(2, thursday)]);
+
+    const first = await modules.gameData.syncCompletion.complete({
+      job: runningJob(),
+      matches: synced,
+    });
+    const replay = await modules.gameData.syncCompletion.complete({
+      job: runningJob(),
+      matches: synced,
+    });
+
+    expect(first.isOk() && replay.isOk()).toBe(true);
+    for (const [teamId, captain] of [
+      [HOME, HOME_CAPTAIN],
+      [AWAY, AWAY_CAPTAIN],
+    ] as const) {
+      const notices = await candidateNotices(teamId);
+      expect(notices.rows).toMatchObject([
+        {
+          kind: "ea_candidates",
+          status: "closed",
+          requiresAction: false,
+          resourceId: ENCOUNTER,
+          subject: { encounterLabel: "Home vs Away" },
+        },
+      ]);
+      expect(notices.emails.find((email) => email.recipientActorId === captain)?.intent).toEqual(
+        expect.objectContaining({
+          template: "ea_candidates",
+          candidateCount: 2,
+          path: `/player/competitions/${COMPETITION}/matches`,
+        }),
+      );
+    }
+  });
+
   it("recalculates after a direct reschedule, through a crash, keeping old matches as evidence", async () => {
-    const { modules, eligibility, edit, propose } = await seedLeague(await backend(), [
-      playedAt("next-day-23-15", "2026-09-15T23:15:00.000Z"),
-    ]);
+    const { modules, eligibility, edit, propose, candidateNotices } = await seedLeague(
+      await backend(),
+      [playedAt("next-day-23-15", "2026-09-15T23:15:00.000Z")],
+    );
     expect(await eligibility()).toEqual([
       ["m-1", true],
       ["m-2", true],
@@ -390,9 +478,17 @@ function suite(backend: () => Promise<Backend>) {
       ["m-2", false],
       ["next-day-23-15", true],
     ]);
+    // The new start's match is a new candidate: both Teams hear of it once (#367).
+    expect((await candidateNotices(HOME)).rows).toHaveLength(1);
+    const { emails } = await candidateNotices(AWAY);
+    expect(emails.map((email) => email.recipientActorId).sort()).toEqual(
+      [AWAY_CAPTAIN, HOME_CAPTAIN].sort(),
+    );
+    expect(emails[0]?.intent).toMatchObject({ template: "ea_candidates", candidateCount: 1 });
 
     const replay = await modules.recalculateRescheduledCandidates.execute();
     expect(replay.isOk() && replay.value).toEqual({ recalculated: 0 });
+    expect((await candidateNotices(HOME)).rows).toHaveLength(1);
     // The same request again changes nothing and queues nothing.
     expect(
       (

@@ -30,6 +30,7 @@ import type {
 import { AdvancementNotReversible, type EncounterMutationLockPort } from "@futrob/scheduling";
 import {
   err,
+  Panic,
   type ActorId,
   type ClockPort,
   type EncounterId,
@@ -155,7 +156,9 @@ export function createOfficialSelectionCommands(deps: {
           deps.encounterLock.runExclusive(input.encounterId, async () => {
             const outcome = await results.expireConfirmationWindow.execute(input);
             if (outcome.isOk() && outcome.value.status === "expired") {
-              await deps.activity.expired(input, deps.clock.now());
+              const selection = await results.selections.findLatestByEncounter(input.encounterId);
+              if (!selection) throw new Panic("An expired confirmation keeps its selection");
+              await deps.activity.expired(input, selection, deps.clock.now());
             }
             return outcome;
           }),
@@ -186,8 +189,9 @@ export interface VoidOfficialResultAndUnproject {
 }
 
 /**
- * Voids an official result, removes it from statistics and reverts the fixture advance in
- * one transaction. A later Encounter that already has a selection or result blocks the void.
+ * Voids an official result, removes it from statistics, reverts the fixture advance and tells
+ * both Teams in one transaction. A later Encounter that already has a selection or result
+ * blocks the void.
  */
 export function createVoidOfficialResultAndUnproject(deps: {
   readonly results: ResultsModule;
@@ -195,6 +199,7 @@ export function createVoidOfficialResultAndUnproject(deps: {
   readonly statistics: StatisticsModule;
   readonly transaction: TransactionPort;
   readonly encounterLock: EncounterMutationLockPort;
+  readonly activity: Pick<SelectionActivityProjector, "voided">;
 }): VoidOfficialResultAndUnproject {
   const { results, statistics } = deps;
   return {
@@ -216,6 +221,7 @@ export function createVoidOfficialResultAndUnproject(deps: {
               });
               if (!projected.isOk()) throw projected.error;
               await advanceFixture(deps.scheduling, voided.value);
+              await deps.activity.voided(voided.value, input.actorId);
               return voided;
             });
           }),

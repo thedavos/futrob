@@ -88,6 +88,23 @@ export class InMemoryEncounterScheduleRepository
     );
   }
 
+  async listStartingBetween(
+    input: Parameters<EncounterWindowReaderPort["listStartingBetween"]>[0],
+  ): Promise<readonly EncounterScheduleSnapshot[]> {
+    return [...this.rows.values()]
+      .filter((row) =>
+        this.slotStarts(row).some((start) => start >= input.from && start <= input.to),
+      )
+      .sort((left, right) => {
+        const byTime = compareByTime<EncounterScheduleSnapshot>((row) => row.scheduledStartAt)(
+          left,
+          right,
+        );
+        return byTime !== 0 ? byTime : left.encounterId.localeCompare(right.encounterId);
+      })
+      .slice(0, input.limit);
+  }
+
   async listByOrganizationTeamsAndWindow(
     input: Parameters<EncounterWindowReaderPort["listByOrganizationTeamsAndWindow"]>[0],
   ): Promise<readonly EncounterScheduleSnapshot[]> {
@@ -207,6 +224,33 @@ export class PostgresEncounterScheduleRepository
     );
     const row = result.rows[0];
     return row ? rehydrateEncounterScheduleSnapshot(encounterScheduleRowSchema.parse(row)) : null;
+  }
+
+  async listStartingBetween(
+    input: Parameters<EncounterWindowReaderPort["listStartingBetween"]>[0],
+  ): Promise<readonly EncounterScheduleSnapshot[]> {
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT encounter_id, organization_id, competition_id, stage_id, home_team_id, away_team_id,
+              scheduled_start_at, official_match_count
+       FROM encounter_schedule_snapshots AS encounter
+       WHERE encounter.stage_id IS NOT NULL
+         AND (
+           (encounter.scheduled_start_at >= $1 AND encounter.scheduled_start_at <= $2)
+           OR EXISTS (
+             SELECT 1 FROM official_matches AS slot
+             WHERE slot.encounter_id = encounter.encounter_id
+               AND slot.organization_id = encounter.organization_id
+               AND slot.scheduled_start_at >= $1
+               AND slot.scheduled_start_at <= $2
+           )
+         )
+       ORDER BY encounter.scheduled_start_at ASC, encounter.encounter_id ASC
+       LIMIT $3`,
+      [input.from.toISOString(), input.to.toISOString(), input.limit],
+    );
+    return result.rows
+      .map((row) => rehydrateEncounterScheduleSnapshot(encounterScheduleRowSchema.parse(row)))
+      .filter((row): row is EncounterScheduleSnapshot => row !== null);
   }
 
   async listByOrganizationTeamsAndWindow(

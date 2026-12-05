@@ -2,6 +2,7 @@ import {
   emailPreferencesSchema,
   listActivitiesResponseSchema,
   runEmailDispatchResponseSchema,
+  runUpcomingMatchRemindersResponseSchema,
   unsubscribeEmailResponseSchema,
 } from "@futrob/api-contracts";
 import { namedSchema } from "@/http/openapi/named-schema.ts";
@@ -21,4 +22,9 @@ export const UnsubscribeEmailResponse = namedSchema(
 export const RunEmailDispatchResponse = namedSchema(
   "RunEmailDispatchResponse",
   runEmailDispatchResponseSchema,
+);
+
+export const RunUpcomingMatchRemindersResponse = namedSchema(
+  "RunUpcomingMatchRemindersResponse",
+  runUpcomingMatchRemindersResponseSchema,
 );

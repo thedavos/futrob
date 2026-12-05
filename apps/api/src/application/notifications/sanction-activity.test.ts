@@ -57,12 +57,14 @@ function setup(tableResult: "ok" | "not_reversible") {
       writer: {
         record: async () => {
           steps.push("activity");
+          return true;
         },
       } as unknown as ConstructorParameters<typeof SanctionActivity>[0]["writer"],
       readers: {
         competitions: { findById: async () => null },
         teams: { findById: async () => null },
       } as unknown as ConstructorParameters<typeof SanctionActivity>[0]["readers"],
+      profiles: { findById: async () => null },
     }),
     table: {
       apply: async () => {

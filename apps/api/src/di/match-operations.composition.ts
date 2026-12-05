@@ -33,7 +33,12 @@ import { ResultsOpenSelectionAdapter } from "@/adapters/scheduling/results-open-
 import { ListCompetitionDisputesQuery } from "@/application/results/list-competition-disputes.query.ts";
 import { RecalculateRescheduledCandidates } from "@/application/results/recalculate-rescheduled-candidates.ts";
 import { RunConfirmationExpiry } from "@/application/results/run-confirmation-expiry.ts";
+import {
+  DEFAULT_UPCOMING_MATCH_WINDOW_MINUTES,
+  RunUpcomingMatchReminders,
+} from "@/application/notifications/upcoming-match-reminders.ts";
 import { RunScheduleChangeExpiry } from "@/application/scheduling/run-schedule-change-expiry.ts";
+import { EaCandidatesActivity } from "@/application/notifications/ea-candidates-activity.ts";
 import { findProvisionedSystemActor } from "@/adapters/identity/configured-system-actor.ts";
 import type { BillingModule } from "./billing.module.ts";
 import type { CompetitionsModule } from "./competitions.module.ts";
@@ -199,6 +204,32 @@ export function createMatchOperations(input: MatchOperationsInput) {
   });
   encounterParticipants.bind(new ResultsCandidateEligibilityAdapter(results));
 
+  const activityFeed = createActivityFeed({
+    pool,
+    clock,
+    ids,
+    email: input.email,
+    sources: activityEmailSources({
+      organizations,
+      identity,
+      billing,
+      authorization: { port: boundAuthorization },
+    }),
+    transaction,
+    authorization: boundAuthorization,
+    encounterReader,
+    competitions,
+    teams,
+    scheduling,
+  });
+  const candidateNotices = new EaCandidatesActivity({
+    writer: activityFeed.notifications.writer,
+    encounterReader,
+    readers: { competitions: competitions.repository, teams: teams.repositories.teams },
+    transaction,
+    resolveSystemActor: () => findProvisionedSystemActor(pool, input.resultsSystemActorId),
+  });
+
   const gameData = createGameDataModule({
     providers: [eaProvider, new ManualGameDataAdapter()],
     ingestion: eaProvider,
@@ -209,6 +240,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     scheduling,
     teams,
     results,
+    candidates: candidateNotices,
     syncQuota: billing.planLimits.providerSyncQuota,
     automaticSync: billing.planLimits.automaticProviderSync,
     authorization,
@@ -253,24 +285,6 @@ export function createMatchOperations(input: MatchOperationsInput) {
     accounts: teams.repositories.accounts,
   });
 
-  const activityFeed = createActivityFeed({
-    pool,
-    clock,
-    ids,
-    email: input.email,
-    sources: activityEmailSources({
-      organizations,
-      identity,
-      billing,
-      authorization: { port: boundAuthorization },
-    }),
-    transaction,
-    authorization: boundAuthorization,
-    encounterReader,
-    competitions,
-    teams,
-    scheduling,
-  });
   encounterOpenSelection.bind(new ResultsOpenSelectionAdapter(results, activityFeed.selection));
 
   const officialSelection = createOfficialSelectionCommands({
@@ -303,6 +317,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     statistics,
     transaction,
     encounterLock: encounterMutationLock,
+    activity: activityFeed.selection,
   });
   const swissRoundCommands = createSwissRoundCommands({
     scheduling,
@@ -328,6 +343,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     recalculateRescheduledCandidates: new RecalculateRescheduledCandidates({
       feed: scheduling.scheduleChangeApplications,
       recalculate: results.recalculateEncounterCandidates,
+      candidates: candidateNotices,
       clock,
     }),
     results,
@@ -336,6 +352,16 @@ export function createMatchOperations(input: MatchOperationsInput) {
       expire: officialSelection.expire,
       clock,
       resolveSystemActor: () => findProvisionedSystemActor(pool, input.resultsSystemActorId),
+    }),
+    runUpcomingMatchReminders: new RunUpcomingMatchReminders({
+      encounters: scheduling.encounterWindow,
+      officialMatches: scheduling.officialMatches,
+      writer: activityFeed.notifications.writer,
+      readers: { competitions: competitions.repository, teams: teams.repositories.teams },
+      transaction,
+      clock,
+      windowMinutes: DEFAULT_UPCOMING_MATCH_WINDOW_MINUTES,
+      resolveSystemActor: () => findProvisionedSystemActor(pool, input.schedulingSystemActorId),
     }),
     runScheduleChangeExpiry: new RunScheduleChangeExpiry({
       feed: scheduling.scheduleChangeExpiryFeed,

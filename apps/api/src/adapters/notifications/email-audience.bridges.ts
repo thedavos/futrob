@@ -24,8 +24,9 @@ const MEMBERSHIP_PAGE = 500;
 
 /**
  * Who reads email for an activity audience, matching who reads that row on the web: members
- * allowed to read the organization feed, captain and vice-captain of a Team within its competition (ADR-0017),
- * and the actor for a directed row.
+ * allowed to read the organization feed in the fact's competition (its staff included, a deny
+ * there excluded), captain and vice-captain of a Team within its competition (ADR-0017), and
+ * the actor for a directed row.
  */
 export class ActivityAudienceEmailRecipients implements EmailRecipientsPort {
   constructor(
@@ -46,7 +47,11 @@ export class ActivityAudienceEmailRecipients implements EmailRecipientsPort {
           audience.organizationId,
           MEMBERSHIP_PAGE,
         );
-        const scope = { organizationId: audience.organizationId };
+        // Decided in the fact's competition, so its own staff are included and a deny there
+        // excludes an operator the organization would otherwise admit.
+        const scope = audience.competitionId
+          ? { organizationId: audience.organizationId, competitionId: audience.competitionId }
+          : { organizationId: audience.organizationId };
         const decisions = await Promise.all(
           members.map((member) =>
             this.deps.authorization.decide({

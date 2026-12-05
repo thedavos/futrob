@@ -137,6 +137,66 @@ describe("apps/api http competition sanctions", () => {
     },
   );
 
+  it("tells a sanctioned player, by the sanction email, where their Team's sanctions are", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizer = "actor-sanction-player-organizer";
+    const player = asActorId("actor-sanctioned-player");
+    const { base, organizationId, competitionId, condor, condorTeamId } =
+      await sanctionableCompetition(app, organizer);
+    const createdAt = new Date("2026-11-10T12:00:00Z");
+    const profile = await modules.teams.repositories.profiles.saveIfAbsent({
+      id: "profile-sanctioned-player",
+      actorId: player,
+      createdAt,
+    });
+    await modules.teams.repositories.rosters.add({
+      id: "roster-sanctioned-player",
+      organizationId: asOrganizationId(organizationId),
+      competitionId: asCompetitionId(competitionId),
+      teamId: asTeamId(condorTeamId),
+      playerProfileId: profile.id,
+      gameAccountId: null,
+      role: "player",
+      createdAt,
+    });
+
+    const sanction = await parseResponse(
+      competitionSanctionSchema,
+      await post(app, `${base}/sanctions`, organizer, {
+        target: { type: "player", playerProfileId: profile.id },
+        type: "match_suspension",
+        suspensionMatches: 1,
+        reason: "Expulsión en la fecha 3",
+      }),
+    );
+
+    const feed = await app.request("/api/v1/players/me/activities", {
+      headers: serviceHeaders(player),
+    });
+    expect((await parseResponse(listActivitiesResponseSchema, feed)).activities).toEqual([
+      expect.objectContaining({
+        audience: "actor",
+        kind: "organizer_decision",
+        subject: expect.objectContaining({ outcome: "sanction_imposed", teamName: "Cóndor FC" }),
+      }),
+    ]);
+    const emails = await modules.notifications.email.outbox.listByEvent(
+      `activity:organizer_decision:sanction:${sanction.id}`,
+    );
+    const byRecipient = new Map(emails.map((email) => [email.recipientActorId, email.intent]));
+    const teamPath = `/player/competitions/${competitionId}/team`;
+    expect(byRecipient.get(player)).toMatchObject({ template: "sanction", path: teamPath });
+    expect(byRecipient.get(asActorId(condor))).toMatchObject({
+      template: "sanction",
+      path: teamPath,
+    });
+    // The link opens the Team page, whose sanctions the player may read.
+    const view = await app.request(`${base}/teams/${condorTeamId}/sanctions`, {
+      headers: serviceHeaders(player),
+    });
+    expect(view.status).toBe(200);
+  });
+
   it.each(["organization", "competition"] as const)(
     "allows %s staff to impose and revoke, then honors a granular deny",
     async (staffScope) => {

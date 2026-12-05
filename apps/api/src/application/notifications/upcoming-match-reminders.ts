@@ -1,0 +1,105 @@
+import {
+  officialMatchSchedules,
+  type EncounterWindowReaderPort,
+  type OfficialMatchRepository,
+} from "@futrob/scheduling";
+import {
+  err,
+  ok,
+  TaggedError,
+  type ActorId,
+  type ClockPort,
+  type Result,
+  type TransactionPort,
+} from "@futrob/shared-kernel";
+import type { ActivityWriter } from "@/di/notifications.module.ts";
+import { encounterSubject, type ActivitySubjectReaders } from "./activity-subjects.ts";
+
+export class UpcomingMatchActorUnavailable extends TaggedError("UpcomingMatchActorUnavailable")<{
+  code: "notifications.upcoming_match_actor_unavailable";
+  message: string;
+}> {}
+
+/** FTR-NTF-001 default: participants hear of a match 2 h before it starts. */
+export const DEFAULT_UPCOMING_MATCH_WINDOW_MINUTES = 120;
+const PAGE_SIZE = 200;
+
+/**
+ * Reminds both Teams of each OfficialMatch slot starting within the window. The reminder is
+ * keyed by Encounter, slot and current start: every run inside the window finds it recorded,
+ * so it is told once; a slot moved to another start is told again with its new start. A slot
+ * that already started is never reminded. Runs every minute from the web Worker Cron.
+ */
+export class RunUpcomingMatchReminders {
+  constructor(
+    private readonly deps: {
+      readonly encounters: Pick<EncounterWindowReaderPort, "listStartingBetween">;
+      readonly officialMatches: Pick<OfficialMatchRepository, "listByEncounter">;
+      readonly writer: ActivityWriter;
+      readonly readers: ActivitySubjectReaders;
+      readonly transaction: TransactionPort;
+      readonly clock: ClockPort;
+      readonly windowMinutes: number;
+      readonly resolveSystemActor: () => Promise<ActorId | null>;
+    },
+  ) {}
+
+  async execute(): Promise<Result<{ readonly reminded: number }, UpcomingMatchActorUnavailable>> {
+    const actorId = await this.deps.resolveSystemActor();
+    if (!actorId) {
+      return err(
+        new UpcomingMatchActorUnavailable({
+          code: "notifications.upcoming_match_actor_unavailable",
+          message: "SCHEDULING_SYSTEM_ACTOR_ID must reference an actor provisioned by identity",
+        }),
+      );
+    }
+    const now = this.deps.clock.now();
+    const until = new Date(now.getTime() + this.deps.windowMinutes * 60_000);
+    const encounters = await this.deps.encounters.listStartingBetween({
+      from: now,
+      to: until,
+      limit: PAGE_SIZE,
+    });
+    let reminded = 0;
+    for (const encounter of encounters) {
+      const slots = officialMatchSchedules(
+        encounter,
+        await this.deps.officialMatches.listByEncounter(encounter.encounterId),
+      ).filter(
+        (slot) =>
+          slot.scheduledStartAt.getTime() > now.getTime() &&
+          slot.scheduledStartAt.getTime() <= until.getTime(),
+      );
+      if (slots.length === 0) continue;
+      const subject = await encounterSubject(this.deps.readers, encounter);
+      for (const slot of slots) {
+        const startsAt = slot.scheduledStartAt;
+        const recorded = await this.deps.transaction.runInTransaction(() =>
+          this.deps.writer.record({
+            organizationId: encounter.organizationId,
+            competitionId: encounter.competitionId,
+            kind: "upcoming_match",
+            source: {
+              name: "upcoming_match",
+              id: `${encounter.encounterId}:${slot.slot}:${startsAt.toISOString()}`,
+            },
+            resource: { type: "encounter", id: encounter.encounterId },
+            subject,
+            actorId,
+            occurredAt: now,
+            bornClosed: true,
+            recipients: [encounter.homeTeamId, encounter.awayTeamId].map((teamId) => ({
+              audience: "team" as const,
+              audienceId: teamId,
+              requiresAction: false,
+            })),
+            emailDetails: { startsAt },
+          }),
+        );
+        if (recorded) reminded += 1;
+      }
+    }
+    return ok({ reminded });
+  }
+}

@@ -7,7 +7,8 @@ import {
 } from "@futrob/api-contracts";
 import { createApp } from "@/app.ts";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
-import { asCompetitionId } from "@futrob/shared-kernel";
+import { RESULT_PERMISSION } from "@futrob/results";
+import { asActorId, asCompetitionId } from "@futrob/shared-kernel";
 import {
   AWAY,
   AWAY_CAPTAIN,
@@ -275,6 +276,89 @@ describe("apps/api http activities", () => {
     expect(
       (await activities(app, `/organizations/${ORG}/activities`, OPERATOR)).activities,
     ).toMatchObject([{ kind: "selection_confirmation", requiresAction: false }]);
+  });
+
+  it("opens the organization feed to a competition's staff, for that competition only", async () => {
+    const { modules } = await seedComposition({
+      pool: undefined,
+      matches: new InMemoryProviderMatchRepository(),
+    });
+    const app = createApp({
+      modules,
+      checkDbHealth: () => Promise.resolve("skipped"),
+      internalJobSecret: INTERNAL_JOB_SECRET,
+      correlationLogger: { info: () => {}, error: () => {} },
+    });
+    const joinedAt = new Date("2026-09-14T21:00:00.000Z");
+    const otherLeague = asCompetitionId("comp-feed-other-league");
+    const [staff, denied] = [asActorId("actor-feed-staff"), asActorId("actor-feed-denied")];
+    await modules.organizations.repositories.memberships.add({
+      organizationId: ORG,
+      actorId: staff,
+      role: "member",
+      createdAt: joinedAt,
+    });
+    await modules.competitions.membershipRepository.add({
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      actorId: staff,
+      role: "staff",
+      createdAt: joinedAt,
+    });
+    await modules.organizations.repositories.memberships.add({
+      organizationId: ORG,
+      actorId: denied,
+      role: "staff",
+      createdAt: joinedAt,
+    });
+    await modules.organizations.repositories.grants.upsert({
+      id: "deny-feed-in-competition",
+      organizationId: ORG,
+      actorId: denied,
+      permission: RESULT_PERMISSION.resultApprove,
+      effect: "deny",
+      scopeType: "competition",
+      scopeId: COMPETITION,
+      grantedByActorId: OPERATOR,
+      reason: null,
+      createdAt: joinedAt,
+      updatedAt: joinedAt,
+    });
+    await modules.competitions.repository.saveDraft({
+      ...(await modules.competitions.repository.findById(ORG, COMPETITION))!,
+      competition: {
+        ...(await modules.competitions.repository.findById(ORG, COMPETITION))!.competition,
+        id: otherLeague,
+        name: "Otra liga",
+      },
+    });
+    for (const competitionId of [COMPETITION, otherLeague]) {
+      const recorded = await modules.notifications.recordActivity.execute({
+        organizationId: ORG,
+        competitionId,
+        kind: "match_dispute",
+        source: { name: "match_dispute", id: `dispute-${competitionId}` },
+        resource: { type: "encounter", id: `enc-${competitionId}` },
+        actorId: HOME_CAPTAIN,
+        recipients: [{ audience: "organization", audienceId: ORG, requiresAction: true }],
+      });
+      expect(recorded.isOk()).toBe(true);
+    }
+    const feed = `/organizations/${ORG}/activities`;
+
+    expect((await activities(app, feed, staff)).activities.map((row) => row.resourceId)).toEqual([
+      `enc-${COMPETITION}`,
+    ]);
+    expect((await activities(app, feed, denied)).activities.map((row) => row.resourceId)).toEqual([
+      `enc-${otherLeague}`,
+    ]);
+    expect(
+      (await activities(app, feed, OPERATOR)).activities.map((row) => row.resourceId).sort(),
+    ).toEqual([`enc-${COMPETITION}`, `enc-${otherLeague}`].sort());
+    const outsider = await app.request(`/api/v1${feed}`, {
+      headers: serviceHeaders(AWAY_CAPTAIN),
+    });
+    expect(outsider.status).toBe(403);
   });
 
   it("lists a Team's proposal only in the competition where the actor captains that Team", async () => {
