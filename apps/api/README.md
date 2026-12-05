@@ -197,8 +197,10 @@ Imports use the `@/` alias → `src/*` (no `../` parent paths). Configure in
 
 The web Cron calls `POST /api/v1/internal/results/confirmation-expiry/run` each minute with the
 internal bearer secret. The endpoint processes up to 50 due proposals and returns
-`{ "expired": 1, "skipped": 0 }`. Retry polls the same durable pending rows; silence never approves.
-It accepts no caller-supplied actor or timestamp.
+`{ "expired": 1, "skipped": 0, "conflicts": 0 }`. A proposal that changed while the batch ran
+counts as a conflict and does not stop the rest; the next run sees its new state. Retry polls the
+same durable pending rows; silence never approves. It accepts no caller-supplied actor or timestamp.
+Each expiry asks the competition's operators to review the selection (activity and email).
 
 Provision a dedicated actor through apps/auth and set its existing ActorId as
 `RESULTS_SYSTEM_ACTOR_ID`. No Team/operator grants are needed. Without a configured, existing actor,
@@ -206,3 +208,12 @@ the runner returns 503 `results.confirmation_expiry_actor_unavailable` and chang
 Apply `0051_official_selection_confirmation_deadlines.sql` while old API writers are stopped, then
 start this version. Legacy deadlines use the original proposal creation plus 24 hours, as validated
 for #130; proposals and prior audit remain intact.
+
+### Upcoming match reminders
+
+The web Cron also calls `POST /api/v1/internal/notifications/upcoming-matches/run` each minute.
+It reminds both Teams of each OfficialMatch slot whose current start falls in the next 2 hours and
+returns `{ "reminded": 1 }`. A reminder is keyed by Encounter, slot and start, so every later run
+in the window finds it recorded; a slot moved to a new start is reminded again. It records as
+`SCHEDULING_SYSTEM_ACTOR_ID`; without that existing actor it returns 503
+`notifications.upcoming_match_actor_unavailable`.
