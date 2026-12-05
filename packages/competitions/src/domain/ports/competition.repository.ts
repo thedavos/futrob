@@ -40,8 +40,10 @@ export interface CompetitionRepository {
   findByCreationKey(creationKey: string): Promise<CompetitionDraft | null>;
   findRulesByCompetitionId(competitionId: CompetitionId): Promise<CompetitionRules | null>;
   listByOrganization(organizationId: OrganizationId): Promise<Competition[]>;
+  /** Ordered by id; `after` continues past the last id of the previous page. */
   listNamesByOrganization(
     organizationId: OrganizationId,
     limit: number,
+    after?: CompetitionId,
   ): Promise<readonly { readonly id: CompetitionId; readonly name: string }[]>;
 }

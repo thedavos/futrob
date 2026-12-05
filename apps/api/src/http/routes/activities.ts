@@ -2,7 +2,12 @@ import type { Hono } from "hono";
 import { listActivitiesResponseSchema, type ActivityEntryDto } from "@futrob/api-contracts";
 import type { ActivityAudienceScope, ActivityEntry } from "@futrob/notifications";
 import { RESULT_PERMISSION } from "@futrob/results";
-import { asOrganizationId, type ActorId, type OrganizationId } from "@futrob/shared-kernel";
+import {
+  asOrganizationId,
+  type ActorId,
+  type CompetitionId,
+  type OrganizationId,
+} from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { failureToHttp } from "@/http/errors.ts";
 import { createServiceOpenApiRouter } from "@/http/openapi/router.ts";
@@ -32,8 +37,8 @@ function activityDto(entry: ActivityEntry): ActivityEntryDto {
   };
 }
 
-/** Competitions an organization feed authorizes one by one; past it, the organization decides. */
-const FEED_COMPETITION_LIMIT = 500;
+/** Competitions the organization feed authorizes per batch while it walks the catalog. */
+const FEED_COMPETITION_PAGE = 500;
 
 /**
  * Activity feeds. The organization feed is for operators: it lists what they can act on,
@@ -72,26 +77,40 @@ export function registerActivityRoutes(app: Hono, deps: AppDeps): void {
   ): Promise<readonly ActivityAudienceScope[]> {
     const permission = RESULT_PERMISSION.resultApprove;
     const authorization = deps.modules.authorization.port;
-    const [organization, catalog] = await Promise.all([
-      authorization.decide({ actorId, permission, scope: { organizationId } }),
-      deps.modules.competitions.repository.listNamesByOrganization(
-        organizationId,
-        FEED_COMPETITION_LIMIT + 1,
-      ),
-    ]);
-    const everyRow = [{ audience: "organization" as const, audienceId: organizationId }];
-    if (catalog.length > FEED_COMPETITION_LIMIT) return organization.allowed ? everyRow : [];
-    const decisions = await authorization.decideEach({
+    const organization = await authorization.decide({
       actorId,
       permission,
-      scopes: catalog.map((competition) => ({ organizationId, competitionId: competition.id })),
+      scope: { organizationId },
     });
-    const allowed = catalog.filter((_, index) => decisions[index]?.allowed);
-    if (organization.allowed && allowed.length === catalog.length) return everyRow;
-    return allowed.map((competition) => ({
+    // Every competition is decided: a deny or a competition-only grant can sit anywhere in it.
+    const allowed: CompetitionId[] = [];
+    let denied = false;
+    let after: CompetitionId | undefined;
+    for (;;) {
+      const page = await deps.modules.competitions.repository.listNamesByOrganization(
+        organizationId,
+        FEED_COMPETITION_PAGE,
+        after,
+      );
+      const decisions = await authorization.decideEach({
+        actorId,
+        permission,
+        scopes: page.map((competition) => ({ organizationId, competitionId: competition.id })),
+      });
+      page.forEach((competition, index) => {
+        if (decisions[index]?.allowed) allowed.push(competition.id);
+        else denied = true;
+      });
+      if (page.length < FEED_COMPETITION_PAGE) break;
+      after = page[page.length - 1]?.id;
+    }
+    if (organization.allowed && !denied) {
+      return [{ audience: "organization" as const, audienceId: organizationId }];
+    }
+    return allowed.map((competitionId) => ({
       audience: "organization" as const,
       audienceId: organizationId,
-      competitionId: competition.id,
+      competitionId,
     }));
   }
 
