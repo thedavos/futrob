@@ -10,8 +10,15 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { OrganizationInvitationDto } from "@futrob/api-contracts";
+import type {
+  AccessGrantDto,
+  CompetitionDto,
+  OrganizationInvitationDto,
+  OrganizationMemberDto,
+} from "@futrob/api-contracts";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { overviewCompetition } from "@/modules/competitions/presentation/overview/competition-overview.fixtures.ts";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { OrganizationInvitationsRedirect } from "./organization-invitations-redirect.tsx";
@@ -35,15 +42,30 @@ type InvitationsAnswer =
   | { readonly invitations: readonly OrganizationInvitationDto[]; readonly nextCursor: string }
   | Response;
 
-type RecordedRequest = { readonly method: string; readonly path: string; readonly search: string };
+type RecordedRequest = {
+  readonly method: string;
+  readonly path: string;
+  readonly search: string;
+  readonly body: unknown;
+};
 
 /** Answers the web BFF the page talks to and records every request it makes. */
 function stubBff({
   allowed,
   invitations = () => [pending],
   revoke = () => new Response(null, { status: 204 }),
+  members = [],
+  competitions = [],
+  grants = () => [],
+  writeGrant = () => new Response(null, { status: 204 }),
 }: {
   readonly allowed: readonly string[];
+  readonly members?: readonly OrganizationMemberDto[];
+  readonly competitions?: readonly CompetitionDto[];
+  /** The member's grants at every scope, read on each request so writes can change them. */
+  readonly grants?: () => readonly AccessGrantDto[];
+  /** Answers `PUT /authorization/grants` and `DELETE /authorization/grants/:id`. */
+  readonly writeGrant?: (request: RecordedRequest) => Response;
   /** One page per status and cursor; return `nextCursor` to offer «Ver más». */
   readonly invitations?: (
     status: string,
@@ -57,7 +79,9 @@ function stubBff({
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), "https://web.test");
       const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-      requests.push({ method, path: url.pathname, search: url.search });
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      const request = { method, path: url.pathname, search: url.search, body };
+      requests.push(request);
       if (url.pathname === "/api/v1/authorization/effective-access")
         return Response.json({
           actorId: "viewer",
@@ -70,7 +94,12 @@ function stubBff({
           })),
         });
       if (url.pathname === `/api/v1/organizations/${ORG}/members`)
-        return Response.json({ members: [] });
+        return Response.json({ members });
+      if (url.pathname === `/api/v1/organizations/${ORG}/competitions`)
+        return Response.json({ competitions });
+      if (/^\/api\/v1\/organizations\/[^/]+\/members\/[^/]+\/grants$/.test(url.pathname))
+        return Response.json({ grants: grants() });
+      if (url.pathname.startsWith("/api/v1/authorization/grants")) return writeGrant(request);
       if (url.pathname === `/api/v1/organizations/${ORG}/invitations` && method === "GET") {
         const page = await invitations(
           url.searchParams.get("status") ?? "",
@@ -91,7 +120,7 @@ function stubBff({
   return requests;
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, locale: Locale = "es") {
   const root = createRootRoute({ component: Outlet });
   const members = createRoute({
     getParentRoute: () => root,
@@ -113,7 +142,7 @@ function renderAt(path: string) {
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+    <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <QueryTestProvider>
         <RouterProvider router={router} />
       </QueryTestProvider>
@@ -414,6 +443,219 @@ describe("invitations in members and roles", () => {
       expect(router.state.location.pathname).toBe(`/orgs/${ORG}/settings/audit`);
     },
   );
+});
+
+const STAFF: OrganizationMemberDto = {
+  actorId: "member-marcos",
+  displayName: "Marcos Díaz",
+  email: "marcos@example.com",
+  role: "staff",
+  joinedAt: "2026-09-12T12:00:00.000Z",
+  access: { kind: "inherited" },
+};
+const LEAGUE: CompetitionDto = { ...overviewCompetition, id: "comp-a", name: "Liga Apertura" };
+const CUP: CompetitionDto = { ...overviewCompetition, id: "comp-b", name: "Copa Futrob" };
+const MANAGER = [ORGANIZATION_PERMISSION.membershipsRead, ORGANIZATION_PERMISSION.grantsManage];
+
+function grant(
+  id: string,
+  permission: string,
+  scopeType: AccessGrantDto["scopeType"],
+  scopeId: string,
+): AccessGrantDto {
+  return {
+    id,
+    organizationId: ORG,
+    actorId: STAFF.actorId,
+    permission,
+    effect: "allow",
+    scopeType,
+    scopeId,
+    grantedByActorId: "viewer",
+    reason: null,
+    createdAt: "2026-10-01T12:00:00.000Z",
+    updatedAt: "2026-10-01T12:00:00.000Z",
+  };
+}
+
+const DOTTED_KEY = /[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*/;
+
+async function openGrants(name = "Permisos específicos") {
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("row", { name: /Marcos Díaz/ }));
+  return { user, section: within(await screen.findByRole("region", { name })) };
+}
+
+const grantRequests = (requests: readonly RecordedRequest[]) =>
+  requests.filter((request) => request.path.includes("/grants"));
+
+describe("delegated permissions in member detail", () => {
+  it.each([
+    [
+      "es" as const,
+      "Permisos específicos",
+      ["Organización", "Liga Apertura", "Competición sin nombre", "Otro ámbito"],
+      ["Gestionar el calendario", "Aprobar resultados", "Gestionar sanciones", "Permiso avanzado"],
+    ],
+    [
+      "en" as const,
+      "Specific permissions",
+      ["Organization", "Liga Apertura", "Unnamed competition", "Other scope"],
+      ["Manage the schedule", "Approve results", "Manage sanctions", "Advanced permission"],
+    ],
+  ])(
+    "groups the member's grants by scope with readable names (%s)",
+    async (locale, title, scopes, labels) => {
+      stubBff({
+        allowed: MANAGER,
+        members: [STAFF],
+        competitions: [LEAGUE, CUP],
+        grants: () => [
+          grant("g-team", "teams.roster.manage", "team", "team-1"),
+          grant("g-a", "encounters.results.approve", "competition", "comp-a"),
+          grant("g-org", "encounters.schedule.manage", "organization", ORG),
+          grant("g-gone", "competitions.sanctions.manage", "competition", "comp-archived"),
+          grant("g-new", "tournaments.brackets.reseed", "organization", ORG),
+        ],
+      });
+      renderAt(`/orgs/${ORG}/settings/members`, locale);
+      const { section } = await openGrants(title);
+
+      await section.findByText(labels[1]!);
+      expect(section.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
+        ...scopes,
+        locale === "es" ? "Otorgar permiso" : "Grant a permission",
+      ]);
+      const league = section.getByRole("heading", { name: "Liga Apertura" }).parentElement!;
+      expect(within(league).getByText(labels[1]!)).toBeVisible();
+      for (const label of labels) expect(section.getByText(label)).toBeVisible();
+      const listed = section
+        .getAllByRole("listitem")
+        .map((item) => item.textContent ?? "")
+        .join(" ");
+      expect(listed).not.toMatch(DOTTED_KEY);
+    },
+  );
+
+  it("offers a competition first and grants there, then shows the refreshed list", async () => {
+    let grants: AccessGrantDto[] = [];
+    const requests = stubBff({
+      allowed: MANAGER,
+      members: [STAFF],
+      competitions: [LEAGUE, CUP],
+      grants: () => grants,
+      writeGrant: () => {
+        const created = grant("g-a", "encounters.results.approve", "competition", "comp-a");
+        grants = [created];
+        return Response.json(created);
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+    const { user, section } = await openGrants();
+
+    expect(await section.findByText("Sin permisos delegados")).toBeVisible();
+    expect(section.getByRole("combobox", { name: "Ámbito" })).toHaveTextContent("Liga Apertura");
+    await user.click(section.getByRole("combobox", { name: "Permiso" }));
+    await user.click(await screen.findByRole("option", { name: "Aprobar resultados" }));
+    await user.click(section.getByRole("button", { name: "Otorgar permiso" }));
+
+    expect(await section.findByText("Permiso otorgado")).toBeVisible();
+    expect(requests.filter((request) => request.method === "PUT")).toEqual([
+      {
+        method: "PUT",
+        path: "/api/v1/authorization/grants",
+        search: "",
+        body: {
+          organizationId: ORG,
+          competitionId: "comp-a",
+          targetActorId: STAFF.actorId,
+          permission: "encounters.results.approve",
+          effect: "allow",
+          scopeType: "competition",
+          scopeId: "comp-a",
+        },
+      },
+    ]);
+    const league = (await section.findByRole("heading", { name: "Liga Apertura" })).parentElement!;
+    expect(within(league).getByText("Aprobar resultados")).toBeVisible();
+  });
+
+  it("revokes a competition grant after confirming, with that competition's scope", async () => {
+    let grants = [grant("g-a", "encounters.results.approve", "competition", "comp-a")];
+    const requests = stubBff({
+      allowed: MANAGER,
+      members: [STAFF],
+      competitions: [LEAGUE, CUP],
+      grants: () => grants,
+      writeGrant: () => {
+        grants = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+    const { user, section } = await openGrants();
+
+    await user.click(
+      await section.findByRole("button", { name: "Revocar «Aprobar resultados» en Liga Apertura" }),
+    );
+    const dialog = within(await screen.findByRole("alertdialog"));
+    expect(requests.some((request) => request.method === "DELETE")).toBe(false);
+    await user.click(dialog.getByRole("button", { name: "Revocar permiso" }));
+
+    expect(await section.findByText("Permiso revocado")).toBeVisible();
+    expect(await section.findByText("Sin permisos delegados")).toBeVisible();
+    const deletes = requests.filter((request) => request.method === "DELETE");
+    expect(deletes.map((request) => request.path)).toEqual(["/api/v1/authorization/grants/g-a"]);
+    expect(Object.fromEntries(new URLSearchParams(deletes[0]!.search))).toEqual({
+      organizationId: ORG,
+      competitionId: "comp-a",
+    });
+  });
+
+  it.each([
+    [
+      403,
+      "authorization.forbidden",
+      "No tienes autoridad para delegar este permiso en este ámbito.",
+    ],
+    [402, "organizations.staff_limit_reached", "Tu plan no admite más staff."],
+    [409, "authorization.last_organizer", "La organización necesita al menos un organizador"],
+  ])("explains a %i answer when granting", async (status, code, message) => {
+    stubBff({
+      allowed: MANAGER,
+      members: [STAFF],
+      competitions: [LEAGUE],
+      writeGrant: () => Response.json({ code, messageKey: `errors.${code}` }, { status }),
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+    const { user, section } = await openGrants();
+
+    await user.click(await section.findByRole("combobox", { name: "Permiso" }));
+    await user.click(await screen.findByRole("option", { name: "Gestionar sanciones" }));
+    await user.click(section.getByRole("button", { name: "Otorgar permiso" }));
+
+    expect(await section.findByText(new RegExp(message))).toBeVisible();
+    expect(section.queryByText("Permiso otorgado")).toBeNull();
+    expect(section.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
+
+  it("shows neither grants nor their controls without authorization.grants.manage", async () => {
+    const requests = stubBff({
+      allowed: [ORGANIZATION_PERMISSION.membershipsRead, ORGANIZATION_PERMISSION.rolesManage],
+      members: [STAFF],
+      competitions: [LEAGUE],
+      grants: () => [grant("g-a", "encounters.results.approve", "competition", "comp-a")],
+    });
+    renderAt(`/orgs/${ORG}/settings/members`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("row", { name: /Marcos Díaz/ }));
+
+    const detail = within(screen.getByRole("region", { name: "Detalle del miembro" }));
+    expect(await detail.findByRole("combobox", { name: "Cambiar rol" })).toBeVisible();
+    expect(detail.queryByRole("region", { name: "Permisos específicos" })).toBeNull();
+    expect(detail.queryByRole("button", { name: /Revocar|Otorgar permiso/ })).toBeNull();
+    expect(grantRequests(requests)).toEqual([]);
+  });
 });
 
 describe("retired invitations URL", () => {

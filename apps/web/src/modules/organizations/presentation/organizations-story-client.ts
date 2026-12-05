@@ -1,6 +1,8 @@
 import type { FutrobApiError } from "@futrob/sdk";
 import { futrobApiError } from "@futrob/sdk/testing";
 import type {
+  AccessGrantDto,
+  AuthorizationScopeDto,
   ChangeOrganizationRoleRequest,
   ListAccessGrantsResponse,
   OrganizationRoleAssignmentDto,
@@ -21,11 +23,12 @@ import type {
   OrganizationProfileDto,
   OrganizationSlugAvailabilityRequest,
   OrganizationSlugAvailabilityResponse,
-  PostAuthDestinationDto,
   ResolvePostAuthDestinationResponse,
   SetOrganizationLogoRequest,
   UpdateOrganizationProfileRequest,
+  UpsertAccessGrantRequest,
 } from "@futrob/api-contracts";
+import * as grantStory from "./organization-grants-story.ts";
 
 /** Storybook-only client. Production code keeps `organizations-browser-client.ts`. */
 export type OrganizationsInvitationStoryState =
@@ -75,6 +78,8 @@ export type OrganizationsStoryState = {
   readonly memberships: ListMyMembershipsResponse;
   readonly changeRole: "success" | "pending" | "lastOrganizer";
   readonly grants: ListAccessGrantsResponse["grants"];
+  readonly grantsLoad: "success" | "pending" | "error";
+  readonly grantWrite: grantStory.GrantWriteStory;
   readonly invitations: readonly OrganizationInvitationDto[];
   readonly revokeInvitation: "success" | "pending" | "alreadyDecided";
 };
@@ -94,7 +99,7 @@ const ACCEPTED_INVITATION: AcceptCompetitionInvitationResponse = {
   },
 };
 
-let state: OrganizationsStoryState = {
+const DEFAULT_STATE: OrganizationsStoryState = {
   createInvitation: "success",
   slugCheck: "free",
   profile: STORY_ORGANIZATION_PROFILE,
@@ -106,27 +111,16 @@ let state: OrganizationsStoryState = {
   memberships: { memberships: [] },
   changeRole: "success",
   grants: [],
+  grantsLoad: "success",
+  grantWrite: "success",
   invitations: [],
   revokeInvitation: "success",
 };
 
+let state = DEFAULT_STATE;
+
 export function configureOrganizationsStory(next: Partial<OrganizationsStoryState>): void {
-  state = {
-    createInvitation: "success",
-    slugCheck: "free",
-    profile: STORY_ORGANIZATION_PROFILE,
-    profileLoad: "success",
-    profileSave: "success",
-    logo: "success",
-    acceptInvitation: "success",
-    createOrganization: "success",
-    memberships: { memberships: [] },
-    changeRole: "success",
-    grants: [],
-    invitations: [],
-    revokeInvitation: "success",
-    ...next,
-  };
+  state = { ...DEFAULT_STATE, ...next };
 }
 
 function invitationError(code: string, status = 400, retryAfterSeconds?: number): FutrobApiError {
@@ -156,7 +150,24 @@ export const organizationsBrowserClient = {
     });
   },
   listMemberGrants(_organizationId: string, _actorId: string): Promise<ListAccessGrantsResponse> {
+    if (state.grantsLoad === "pending") return hang();
+    if (state.grantsLoad === "error") return Promise.reject(grantStory.loadFailure());
     return Promise.resolve({ grants: state.grants });
+  },
+  upsertGrant(input: UpsertAccessGrantRequest): Promise<AccessGrantDto> {
+    if (state.grantWrite === "pending") return hang();
+    if (state.grantWrite !== "success")
+      return Promise.reject(grantStory.writeFailure(state.grantWrite));
+    const grant = grantStory.grant(input, `grant-${state.grants.length + 1}`);
+    state = { ...state, grants: [...state.grants, grant] };
+    return Promise.resolve(grant);
+  },
+  revokeGrant(grantId: string, _scope: AuthorizationScopeDto): Promise<void> {
+    if (state.grantWrite === "pending") return hang();
+    if (state.grantWrite === "forbidden")
+      return Promise.reject(grantStory.writeFailure("forbidden"));
+    state = { ...state, grants: state.grants.filter((grant) => grant.id !== grantId) };
+    return Promise.resolve();
   },
   listInvitations(
     _organizationId: string,
@@ -400,19 +411,4 @@ export const organizationsBrowserClient = {
   },
 };
 
-export function pathForPostAuthDestination(destination: PostAuthDestinationDto): string {
-  switch (destination.kind) {
-    case "onboarding":
-      return "/onboarding";
-    case "personal":
-      return "/player";
-    case "organization":
-      return `/orgs/${destination.organizationId}`;
-    case "organizationPicker":
-      return "/orgs";
-    default: {
-      const _exhaustive: never = destination;
-      return _exhaustive;
-    }
-  }
-}
+export { pathForPostAuthDestination } from "./post-auth-destination-path.ts";

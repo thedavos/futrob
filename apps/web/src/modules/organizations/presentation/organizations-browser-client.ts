@@ -1,5 +1,6 @@
 import type {
   AcceptInvitationRequest,
+  AuthorizationScopeDto,
   ChangeOrganizationRoleRequest,
   CreateCompetitionInvitationRequest,
   CreateOrganizationInvitationRequest,
@@ -7,9 +8,9 @@ import type {
   ListOrganizationInvitationsQuery,
   OrganizationNameAvailabilityRequest,
   OrganizationSlugAvailabilityRequest,
-  PostAuthDestinationDto,
   SetOrganizationLogoRequest,
   UpdateOrganizationProfileRequest,
+  UpsertAccessGrantRequest,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import { z } from "zod";
@@ -32,20 +33,19 @@ export const organizationsBrowserClient = {
     actorId: string,
     input: ChangeOrganizationRoleRequest,
   ) => browserSdkClient().authorization.changeOrganizationRole(organizationId, actorId, input),
+  /** Every grant the member holds in the organization, at any scope. */
   listMemberGrants: (
     organizationId: string,
     actorId: string,
     options: { readonly signal?: AbortSignal } = {},
   ) =>
-    browserSdkClient().authorization.listGrants(
-      {
-        organizationId,
-        scopeType: "organization",
-        scopeId: organizationId,
-        targetActorId: actorId,
-      },
-      { signal: options.signal },
-    ),
+    browserSdkClient().authorization.listMemberGrants(organizationId, actorId, {
+      signal: options.signal,
+    }),
+  upsertGrant: (input: UpsertAccessGrantRequest) =>
+    browserSdkClient().authorization.upsertGrant(input),
+  revokeGrant: (grantId: string, scope: AuthorizationScopeDto) =>
+    browserSdkClient().authorization.deleteGrant(grantId, scope),
   createOrganizationInvitation: (
     organizationId: string,
     input: CreateOrganizationInvitationRequest,
@@ -108,15 +108,4 @@ export const organizationsBrowserClient = {
   ) => organizations().createCompetitionInvitation(organizationId, competitionId, input),
 };
 
-export function pathForPostAuthDestination(destination: PostAuthDestinationDto): string {
-  switch (destination.kind) {
-    case "onboarding":
-      return "/onboarding";
-    case "personal":
-      return "/player";
-    case "organization":
-      return `/orgs/${destination.organizationId}`;
-    case "organizationPicker":
-      return "/orgs";
-  }
-}
+export { pathForPostAuthDestination } from "./post-auth-destination-path.ts";
