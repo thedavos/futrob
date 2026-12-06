@@ -20,6 +20,7 @@ import type { CompetitionsModule } from "./competitions.module.ts";
 import type { OrganizationsModule } from "./organizations.module.ts";
 import type { TeamsModule } from "./teams.module.ts";
 import type { SchedulingModule } from "./scheduling.module.ts";
+import { ListMemberGrantsQuery } from "@/application/authorization/list-member-grants.query.ts";
 import { ListActorAccessibleCompetitionsUseCase } from "@/application/authorization/list-actor-accessible-competitions.use-case.ts";
 
 export function createAuthorizationModule(input: {
@@ -67,7 +68,10 @@ export function createAuthorizationModule(input: {
       entries: input.competitions.entryRepository,
     }),
     listGrants: new ListAccessGrantsUseCase(shared),
-    listMemberGrants: new ListMemberAccessGrantsUseCase(shared),
+    listMemberGrants: new ListMemberGrantsQuery({
+      grants: new ListMemberAccessGrantsUseCase(shared),
+      encounters: input.scheduling.encounterAuthorization,
+    }),
     upsertGrant: new UpsertAccessGrantUseCase(shared),
     deleteGrant: new DeleteAccessGrantUseCase(shared),
     changeOrganizationRole: new ChangeOrganizationRoleUseCase({

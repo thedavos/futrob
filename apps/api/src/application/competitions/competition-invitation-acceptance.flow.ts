@@ -9,7 +9,9 @@ import {
   type AcceptedInvitation,
   type AcceptInvitationError,
   type AcceptInvitationUseCase,
+  type CheckStaffSeatUseCase,
   type InspectCompetitionInvitationError,
+  type OrganizationStaffLimitReached,
   type InspectCompetitionInvitationUseCase,
 } from "@futrob/organizations";
 import {
@@ -31,6 +33,7 @@ export interface AcceptedCompetitionInvitation {
 export type AcceptCompetitionInvitationError =
   | InspectCompetitionInvitationError
   | AcceptInvitationError
+  | OrganizationStaffLimitReached
   | JoinCompetitionError;
 
 /**
@@ -41,7 +44,8 @@ export type AcceptCompetitionInvitationError =
  *   3. claim: the invitation row is locked before the clock is read and held until commit,
  *      so a concurrent claimer waits, then sees it consumed or expired by a fresh "now";
  *      the organization membership is written with it;
- *   4. join the competition with the role the claim returned.
+ *   4. join the competition with the role the claim returned, checking a staff seat first:
+ *      an invitation redeemed earlier without a competition seat reaches here unchecked.
  * A retry by the actor that already redeemed the invitation converges on the same memberships.
  */
 export class CompetitionInvitationAcceptanceFlow {
@@ -52,6 +56,7 @@ export class CompetitionInvitationAcceptanceFlow {
       readonly organizations: {
         readonly inspectCompetitionInvitation: InspectCompetitionInvitationUseCase;
         readonly acceptInvitation: AcceptInvitationUseCase;
+        readonly checkStaffSeat: CheckStaffSeatUseCase;
       };
       readonly competitions: {
         readonly getDraft: GetCompetitionDraftUseCase;
@@ -102,6 +107,14 @@ export class CompetitionInvitationAcceptanceFlow {
           message: "Invitation does not target a competition",
         }),
       );
+    }
+
+    if (role === "staff") {
+      const seat = await organizations.checkStaffSeat.execute({
+        organizationId,
+        candidateActorId: input.actorId,
+      });
+      if (!seat.isOk()) return err(seat.error);
     }
 
     const joined = await competitions.join.execute({

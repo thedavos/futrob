@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { AccessGrantDto } from "@futrob/api-contracts";
+import type { MemberAccessGrantDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
 import {
   Alert,
@@ -147,7 +147,7 @@ function GrantGroup({
   onRevoke,
 }: {
   readonly group: MemberGrantGroup;
-  readonly onRevoke: (grant: AccessGrantDto) => Promise<void>;
+  readonly onRevoke: (grant: MemberAccessGrantDto) => Promise<void>;
 }) {
   const { t } = useI18n();
   const scope = groupLabel(group, t);

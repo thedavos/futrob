@@ -4959,16 +4959,6 @@ paths:
         "400": &a86
           $ref: "#/components/responses/ApiError"
         "401": *a86
-        "402":
-          description: The organization's plan does not include this action, or its
-            monthly quota is used
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
         "403": *a86
         "404": *a86
       operationId: createCompetitionInvitation
@@ -7236,7 +7226,7 @@ paths:
           in: path
       responses:
         "200":
-          description: The member's grants
+          description: The member's grants, each with the competition it applies within
           content:
             application/json:
               schema:
@@ -7290,6 +7280,11 @@ paths:
                         updatedAt:
                           type: string
                           format: date-time
+                        competitionId:
+                          type:
+                            - string
+                            - "null"
+                          minLength: 1
                       required:
                         - id
                         - organizationId
@@ -7302,6 +7297,7 @@ paths:
                         - reason
                         - createdAt
                         - updatedAt
+                        - competitionId
                 required:
                   - grants
           headers:

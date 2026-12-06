@@ -1,4 +1,4 @@
-import { listAccessGrantsResponseSchema } from "@futrob/api-contracts";
+import { listMemberAccessGrantsResponseSchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -16,7 +16,7 @@ export const Route = createFileRoute(
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            listAccessGrantsResponseSchema.parse(
+            listMemberAccessGrantsResponseSchema.parse(
               await client.authorization.listMemberGrants(params.organizationId, params.actorId, {
                 signal: request.signal,
               }),

@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
-  AccessGrantDto,
+  MemberAccessGrantDto,
   CompetitionDto,
   OrganizationInvitationDto,
   OrganizationMemberDto,
@@ -63,7 +63,7 @@ function stubBff({
   readonly members?: readonly OrganizationMemberDto[];
   readonly competitions?: readonly CompetitionDto[];
   /** The member's grants at every scope, read on each request so writes can change them. */
-  readonly grants?: () => readonly AccessGrantDto[];
+  readonly grants?: () => readonly MemberAccessGrantDto[];
   /** Answers `PUT /authorization/grants` and `DELETE /authorization/grants/:id`. */
   readonly writeGrant?: (request: RecordedRequest) => Response;
   /** One page per status and cursor; return `nextCursor` to offer «Ver más». */
@@ -460,11 +460,13 @@ const MANAGER = [ORGANIZATION_PERMISSION.membershipsRead, ORGANIZATION_PERMISSIO
 function grant(
   id: string,
   permission: string,
-  scopeType: AccessGrantDto["scopeType"],
+  scopeType: MemberAccessGrantDto["scopeType"],
   scopeId: string,
-): AccessGrantDto {
+  competitionId: string | null = scopeType === "competition" ? scopeId : null,
+): MemberAccessGrantDto {
   return {
     id,
+    competitionId,
     organizationId: ORG,
     actorId: STAFF.actorId,
     permission,
@@ -495,13 +497,23 @@ describe("delegated permissions in member detail", () => {
       "es" as const,
       "Permisos específicos",
       ["Organización", "Liga Apertura", "Competición sin nombre", "Otro ámbito"],
-      ["Gestionar el calendario", "Aprobar resultados", "Gestionar sanciones", "Permiso avanzado"],
+      [
+        "Gestionar el calendario",
+        "Aprobar resultados y resolver disputas",
+        "Gestionar sanciones",
+        "Permiso avanzado",
+      ],
     ],
     [
       "en" as const,
       "Specific permissions",
       ["Organization", "Liga Apertura", "Unnamed competition", "Other scope"],
-      ["Manage the schedule", "Approve results", "Manage sanctions", "Advanced permission"],
+      [
+        "Manage the schedule",
+        "Approve results and resolve disputes",
+        "Manage sanctions",
+        "Advanced permission",
+      ],
     ],
   ])(
     "groups the member's grants by scope with readable names (%s)",
@@ -538,7 +550,7 @@ describe("delegated permissions in member detail", () => {
   );
 
   it("offers a competition first and grants there, then shows the refreshed list", async () => {
-    let grants: AccessGrantDto[] = [];
+    let grants: MemberAccessGrantDto[] = [];
     const requests = stubBff({
       allowed: MANAGER,
       members: [STAFF],
@@ -556,7 +568,11 @@ describe("delegated permissions in member detail", () => {
     expect(await section.findByText("Sin permisos delegados")).toBeVisible();
     expect(section.getByRole("combobox", { name: "Ámbito" })).toHaveTextContent("Liga Apertura");
     await user.click(section.getByRole("combobox", { name: "Permiso" }));
-    await user.click(await screen.findByRole("option", { name: "Aprobar resultados" }));
+    // Answering for a team belongs to its representatives, never to delegated staff.
+    expect(screen.queryByRole("option", { name: "Responder por el equipo" })).toBeNull();
+    await user.click(
+      await screen.findByRole("option", { name: "Aprobar resultados y resolver disputas" }),
+    );
     await user.click(section.getByRole("button", { name: "Otorgar permiso" }));
 
     expect(await section.findByText("Permiso otorgado")).toBeVisible();
@@ -577,40 +593,51 @@ describe("delegated permissions in member detail", () => {
       },
     ]);
     const league = (await section.findByRole("heading", { name: "Liga Apertura" })).parentElement!;
-    expect(within(league).getByText("Aprobar resultados")).toBeVisible();
+    expect(within(league).getByText("Aprobar resultados y resolver disputas")).toBeVisible();
   });
 
-  it("revokes a competition grant after confirming, with that competition's scope", async () => {
-    let grants = [grant("g-a", "encounters.results.approve", "competition", "comp-a")];
-    const requests = stubBff({
-      allowed: MANAGER,
-      members: [STAFF],
-      competitions: [LEAGUE, CUP],
-      grants: () => grants,
-      writeGrant: () => {
-        grants = [];
-        return new Response(null, { status: 204 });
-      },
-    });
-    renderAt(`/orgs/${ORG}/settings/members`);
-    const { user, section } = await openGrants();
+  it.each([
+    {
+      kind: "competition",
+      granted: grant("g-a", "encounters.results.approve", "competition", "comp-a"),
+      revoke: "Revocar «Aprobar resultados y resolver disputas» en Liga Apertura",
+      scope: { organizationId: ORG, competitionId: "comp-a" },
+    },
+    {
+      kind: "encounter",
+      granted: grant("g-a", "encounters.schedule.manage", "encounter", "enc-1", "comp-a"),
+      revoke: "Revocar «Gestionar el calendario» en Otro ámbito",
+      scope: { organizationId: ORG, competitionId: "comp-a", encounterId: "enc-1" },
+    },
+  ])(
+    "revokes $kind grant after confirming, with the scope the API resolves",
+    async ({ granted, revoke, scope }) => {
+      let grants = [granted];
+      const requests = stubBff({
+        allowed: MANAGER,
+        members: [STAFF],
+        competitions: [LEAGUE, CUP],
+        grants: () => grants,
+        writeGrant: () => {
+          grants = [];
+          return new Response(null, { status: 204 });
+        },
+      });
+      renderAt(`/orgs/${ORG}/settings/members`);
+      const { user, section } = await openGrants();
 
-    await user.click(
-      await section.findByRole("button", { name: "Revocar «Aprobar resultados» en Liga Apertura" }),
-    );
-    const dialog = within(await screen.findByRole("alertdialog"));
-    expect(requests.some((request) => request.method === "DELETE")).toBe(false);
-    await user.click(dialog.getByRole("button", { name: "Revocar permiso" }));
+      await user.click(await section.findByRole("button", { name: revoke }));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(requests.some((request) => request.method === "DELETE")).toBe(false);
+      await user.click(dialog.getByRole("button", { name: "Revocar permiso" }));
 
-    expect(await section.findByText("Permiso revocado")).toBeVisible();
-    expect(await section.findByText("Sin permisos delegados")).toBeVisible();
-    const deletes = requests.filter((request) => request.method === "DELETE");
-    expect(deletes.map((request) => request.path)).toEqual(["/api/v1/authorization/grants/g-a"]);
-    expect(Object.fromEntries(new URLSearchParams(deletes[0]!.search))).toEqual({
-      organizationId: ORG,
-      competitionId: "comp-a",
-    });
-  });
+      expect(await section.findByText("Permiso revocado")).toBeVisible();
+      expect(await section.findByText("Sin permisos delegados")).toBeVisible();
+      const deletes = requests.filter((request) => request.method === "DELETE");
+      expect(deletes.map((request) => request.path)).toEqual(["/api/v1/authorization/grants/g-a"]);
+      expect(Object.fromEntries(new URLSearchParams(deletes[0]!.search))).toEqual(scope);
+    },
+  );
 
   it.each([
     [

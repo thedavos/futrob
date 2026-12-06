@@ -398,6 +398,5 @@ export const createCompetitionInvitationRoute = defineRoute({
     description: "Competition invitation created",
     schema: CreateInvitationResponse,
   },
-  errors: [400, 401, 402, 403, 404],
-  errorDescriptions: { 402: PLAN_GATED_DESCRIPTION },
+  errors: [400, 401, 403, 404],
 });

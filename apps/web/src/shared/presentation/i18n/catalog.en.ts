@@ -2437,12 +2437,12 @@ export const en: Catalog = {
   "permissions.encounters.official-selection.propose.label": "Propose results",
   "permissions.encounters.official-selection.propose.description":
     "Choose and confirm the matches that count for an encounter.",
-  "permissions.encounters.official-selection.resolve.label": "Resolve disputes",
+  "permissions.encounters.official-selection.resolve.label": "Respond for the team",
   "permissions.encounters.official-selection.resolve.description":
-    "Decide the official selection when the teams disagree.",
-  "permissions.encounters.results.approve.label": "Approve results",
+    "Accept or dispute, on the team's behalf, the selection the opponent proposed.",
+  "permissions.encounters.results.approve.label": "Approve results and resolve disputes",
   "permissions.encounters.results.approve.description":
-    "Make results official, including manual results, walkovers and administrative defeats.",
+    "Make results official, including manual results, walkovers and administrative defeats, and settle disputes between teams.",
   "permissions.teams.read.label": "View teams",
   "permissions.teams.read.description": "See teams and their basic details.",
   "permissions.teams.create.label": "Create teams",

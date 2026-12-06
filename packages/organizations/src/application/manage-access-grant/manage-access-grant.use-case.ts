@@ -28,6 +28,11 @@ import type {
 } from "../../domain/ports/access-grant.repository.ts";
 import type { MembershipRepository } from "../../domain/ports/membership.repository.ts";
 import { ORGANIZATION_PERMISSION } from "../../domain/policies/organization-permissions.ts";
+import {
+  ADMINISTRATIVE_PERMISSIONS,
+  anotherAdministratorRemains,
+  organizersOf,
+} from "../administrative-access.ts";
 
 export interface UpsertAccessGrantInput {
   readonly id?: string;
@@ -99,10 +104,9 @@ export class UpsertAccessGrantUseCase {
     input: UpsertAccessGrantInput,
   ): Promise<Result<AccessGrant, ManageAccessGrantError>> {
     return this.deps.transaction.runInTransaction(async () => {
-      // Locking every organizer serializes two denies that would each leave the other last.
       const organizers =
         removesAdministrativeAccess(input) && input.organizationId
-          ? await this.deps.memberships.listActorIdsByRole(input.organizationId, "organizer")
+          ? await organizersOf(this.deps, input.organizationId)
           : [];
       return this.deps.mutationLock.runWithActors(
         input.organizationId,
@@ -110,28 +114,6 @@ export class UpsertAccessGrantUseCase {
         () => this.executeLocked(input),
       );
     });
-  }
-
-  /** True when no organizer other than the target would keep both administrative permissions. */
-  private async leavesNoAdministrator(organizationId: OrganizationId, targetActorId: ActorId) {
-    const organizers = await this.deps.memberships.listActorIdsByRole(organizationId, "organizer");
-    for (const organizer of organizers) {
-      if (organizer === targetActorId) continue;
-      if (await this.holdsAdministrativeAccess(organizer, organizationId)) return false;
-    }
-    return true;
-  }
-
-  private async holdsAdministrativeAccess(actorId: ActorId, organizationId: OrganizationId) {
-    for (const permission of ADMINISTRATIVE_PERMISSIONS) {
-      const decision = await this.deps.authorization.decide({
-        actorId,
-        permission,
-        scope: { organizationId },
-      });
-      if (!decision.allowed) return false;
-    }
-    return true;
   }
 
   private async executeLocked(
@@ -196,7 +178,7 @@ export class UpsertAccessGrantUseCase {
     if (
       removesAdministrativeAccess(input) &&
       input.organizationId &&
-      (await this.leavesNoAdministrator(input.organizationId, input.targetActorId))
+      !(await anotherAdministratorRemains(this.deps, input.organizationId, input.targetActorId))
     ) {
       return err(
         new LastOrganizerProtected({
@@ -336,11 +318,6 @@ export class DeleteAccessGrantUseCase {
     return ok(undefined);
   }
 }
-
-const ADMINISTRATIVE_PERMISSIONS: readonly Permission[] = [
-  ORGANIZATION_PERMISSION.rolesManage,
-  ORGANIZATION_PERMISSION.grantsManage,
-];
 
 function removesAdministrativeAccess(input: UpsertAccessGrantInput): boolean {
   return (

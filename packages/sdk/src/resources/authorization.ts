@@ -6,6 +6,7 @@ import {
   effectiveAccessSchema,
   listAccessGrantsQuerySchema,
   listAccessGrantsResponseSchema,
+  listMemberAccessGrantsResponseSchema,
   manageSuperuserRequestSchema,
   organizationRoleAssignmentSchema,
   platformRoleAssignmentSchema,
@@ -18,6 +19,7 @@ import {
   type EffectiveAccessDto,
   type ListAccessGrantsQuery,
   type ListAccessGrantsResponse,
+  type ListMemberAccessGrantsResponse,
   type ManageSuperuserRequest,
   type OrganizationRoleAssignmentDto,
   type PermissionDto,
@@ -79,12 +81,12 @@ export function createAuthorizationResource(http: HttpClient) {
       organizationId: string,
       actorId: string,
       options: RequestOptions = {},
-    ): Promise<ListAccessGrantsResponse> {
+    ): Promise<ListMemberAccessGrantsResponse> {
       return http.request({
         path: apiPath("organizations", organizationId, "members", actorId, "grants"),
         method: "GET",
         options,
-        parse: (data) => listAccessGrantsResponseSchema.parse(data),
+        parse: (data) => listMemberAccessGrantsResponseSchema.parse(data),
       });
     },
 

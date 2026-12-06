@@ -29,6 +29,7 @@ import type {
 import type { MembershipRepository } from "../../domain/ports/membership.repository.ts";
 import { ORGANIZATION_PERMISSION } from "../../domain/policies/organization-permissions.ts";
 import type { OrgMembershipRole } from "../../domain/value-objects/organization-membership-role.ts";
+import { anotherAdministratorRemains, organizersOf } from "../administrative-access.ts";
 import { occupiesStaffSeat, staffSeatError, type StaffSeatDependencies } from "../staff-seats.ts";
 
 interface SharedDependencies {
@@ -66,9 +67,12 @@ export class ChangeOrganizationRoleUseCase {
       if (occupiesStaffSeat(input.role)) {
         await this.deps.staffSeatHolders.lockForAdmission(input.organizationId);
       }
+      // A demotion locks every organizer, as a deny of administrative access does.
+      const organizers =
+        input.role === "organizer" ? [] : await organizersOf(this.deps, input.organizationId);
       return this.deps.mutationLock.runWithActors(
         input.organizationId,
-        [input.actorId, input.targetActorId],
+        [input.actorId, input.targetActorId, ...organizers],
         () => this.executeLocked(input),
       );
     });
@@ -128,6 +132,18 @@ export class ChangeOrganizationRoleUseCase {
           }),
         );
       }
+    }
+    if (
+      current.role === "organizer" &&
+      input.role !== "organizer" &&
+      !(await anotherAdministratorRemains(this.deps, input.organizationId, input.targetActorId))
+    ) {
+      return err(
+        new LastOrganizerProtected({
+          code: "authorization.last_organizer",
+          message: "The organization must keep an organizer who can manage roles and grants",
+        }),
+      );
     }
     if (occupiesStaffSeat(input.role)) {
       const seats = await staffSeatError(this.deps, input.organizationId, input.targetActorId);

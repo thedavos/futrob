@@ -71,6 +71,7 @@ function storyGrant(
 ) {
   return {
     id,
+    competitionId: scopeType === "competition" ? scopeId : null,
     organizationId: ORG,
     actorId: "member-lucia",
     permission,
@@ -323,7 +324,7 @@ async function grantDisputeResolution(canvasElement: HTMLElement) {
   await userEvent.click(await grants.findByRole("combobox", { name: "Permiso" }));
   await userEvent.click(
     await within(canvasElement.ownerDocument.body).findByRole("option", {
-      name: "Resolver disputas",
+      name: "Aprobar resultados y resolver disputas",
     }),
   );
   await userEvent.click(grants.getByRole("button", { name: "Otorgar permiso" }));
@@ -336,7 +337,7 @@ export const GrantsByScope: Story = {
     const grants = await openGrants(canvasElement);
     await expect(await grants.findByRole("heading", { name: "Liga Apertura" })).toBeVisible();
     await expect(grants.getByRole("heading", { name: "Organización" })).toBeVisible();
-    await expect(grants.getByText("Aprobar resultados")).toBeVisible();
+    await expect(grants.getByText("Aprobar resultados y resolver disputas")).toBeVisible();
     await expect(grants.getByRole("combobox", { name: "Ámbito" })).toHaveTextContent(
       "Liga Apertura",
     );
@@ -349,7 +350,7 @@ export const GrantsByScopeEnglish: Story = {
     const canvas = within(canvasElement);
     const members = within(await canvas.findByRole("region", { name: "Members" }));
     await userEvent.click(await members.findByRole("row", { name: /Lucía Pérez/ }));
-    await expect(await canvas.findByText("Approve results")).toBeVisible();
+    await expect(await canvas.findByText("Approve results and resolve disputes")).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Organization" })).toBeVisible();
   },
 };
@@ -362,7 +363,9 @@ export const GrantPermission: Story = {
     await grantDisputeResolution(canvasElement);
     await expect(await grants.findByText("Permiso otorgado")).toBeVisible();
     await expect(
-      await grants.findByRole("button", { name: "Revocar «Resolver disputas» en Liga Apertura" }),
+      await grants.findByRole("button", {
+        name: "Revocar «Aprobar resultados y resolver disputas» en Liga Apertura",
+      }),
     ).toBeVisible();
   },
 };
@@ -398,7 +401,9 @@ export const RevokeGrant: Story = {
   play: async ({ canvasElement }) => {
     const grants = await openGrants(canvasElement);
     await userEvent.click(
-      await grants.findByRole("button", { name: "Revocar «Aprobar resultados» en Liga Apertura" }),
+      await grants.findByRole("button", {
+        name: "Revocar «Aprobar resultados y resolver disputas» en Liga Apertura",
+      }),
     );
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("alertdialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Revocar permiso" }));

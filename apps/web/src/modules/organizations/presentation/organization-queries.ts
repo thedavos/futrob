@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type {
-  AccessGrantDto,
+  MemberAccessGrantDto,
   ChangeOrganizationRoleRequest,
   AcceptInvitationRequest,
   CreateCompetitionInvitationRequest,
@@ -291,7 +291,7 @@ export function useGrantMemberPermissionMutation(organizationId: string, actorId
 export function useRevokeMemberGrantMutation(organizationId: string, actorId: string) {
   const invalidate = useInvalidateMemberGrants(organizationId, actorId);
   return useMutation({
-    mutationFn: (grant: AccessGrantDto) =>
+    mutationFn: (grant: MemberAccessGrantDto) =>
       organizationsBrowserClient.revokeGrant(grant.id, grantScopeQuery(grant)),
     // A 404 means the grant is already gone; refresh either way to show the current list.
     onSettled: invalidate,

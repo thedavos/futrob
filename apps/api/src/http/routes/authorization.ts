@@ -3,6 +3,7 @@ import {
   competitionRoleAssignmentSchema,
   effectiveAccessSchema,
   listAccessGrantsResponseSchema,
+  listMemberAccessGrantsResponseSchema,
   organizationRoleAssignmentSchema,
   permissionSchema,
   platformRoleAssignmentSchema,
@@ -90,7 +91,7 @@ export function registerAuthorizationRoutes(app: Hono, deps: AppDeps): void {
     });
     if (!result.isOk()) return failureToHttp(result.error);
     return jsonResponse(
-      listAccessGrantsResponseSchema.parse({ grants: result.value.map(grantDto) }),
+      listMemberAccessGrantsResponseSchema.parse({ grants: result.value.map(grantDto) }),
     );
   });
 
@@ -189,7 +190,7 @@ function toScope(input: {
   };
 }
 
-function grantDto(grant: AccessGrant) {
+function grantDto<Grant extends AccessGrant>(grant: Grant) {
   return {
     ...grant,
     createdAt: grant.createdAt.toISOString(),

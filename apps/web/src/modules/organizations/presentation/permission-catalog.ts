@@ -56,7 +56,8 @@ export const DELEGABLE_PERMISSION_GROUPS = [
   },
   {
     label: "permissions.group.results",
-    permissions: [RESULT_PERMISSION.resultApprove, RESULT_PERMISSION.officialSelectionResolve],
+    // Team representatives propose and answer selections; operators approve and settle disputes.
+    permissions: [RESULT_PERMISSION.resultApprove],
   },
   {
     label: "permissions.group.entries",

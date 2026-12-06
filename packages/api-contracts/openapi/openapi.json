@@ -7680,21 +7680,6 @@
           "401": {
             "$ref": "#/components/responses/ApiError"
           },
-          "402": {
-            "description": "The organization's plan does not include this action, or its monthly quota is used",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "headers": {
-              "X-Request-ID": {
-                "$ref": "#/components/headers/RequestId"
-              }
-            }
-          },
           "403": {
             "$ref": "#/components/responses/ApiError"
           },
@@ -11133,7 +11118,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The member's grants",
+            "description": "The member's grants, each with the competition it applies within",
             "content": {
               "application/json": {
                 "schema": {
@@ -11201,6 +11186,13 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "competitionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1
                           }
                         },
                         "required": [
@@ -11214,7 +11206,8 @@
                           "grantedByActorId",
                           "reason",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "competitionId"
                         ]
                       }
                     }

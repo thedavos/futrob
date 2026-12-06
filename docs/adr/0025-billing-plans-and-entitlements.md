@@ -73,11 +73,13 @@ Fase 0.
 
 Cada persona ocupa una plaza de staff por organización (#366): `organizer` o `staff` de la
 organización, o `staff` de cualquiera de sus competiciones, contada una vez aunque reúna
-varios roles. Toda admisión (invitación de staff, su aceptación, cambio de rol de
-organización o de competición a staff) toma un advisory lock por organización antes de los
-locks de actor y cuenta dentro de su transacción, así que dos altas concurrentes no superan
-el límite. `StaffSeatHoldersPort` lo resuelve en `apps/api` uniendo las membresías de
-organizations y competitions.
+varios roles. Toda admisión (aceptar una invitación de staff, cambiar el rol de organización
+o de competición a staff) toma un advisory lock por organización antes de los locks de actor
+y cuenta dentro de su transacción, así que dos altas concurrentes no superan el límite. Una
+invitación de staff de organización se rechaza ya al emitirla si no queda plaza; la de
+competición no, porque puede usarla quien ya ocupa una plaza, y solo su aceptación lo sabe.
+`StaffSeatHoldersPort` lo resuelve en `apps/api` uniendo las membresías de organizations y
+competitions.
 
 ### Sync automático
 

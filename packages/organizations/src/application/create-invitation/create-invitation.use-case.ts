@@ -141,7 +141,9 @@ export class CreateInvitationUseCase {
         }),
       );
     }
-    if (inviteRole === "staff") {
+    // A competition staff link may reach someone who already holds a seat, so only its
+    // acceptance can tell; that check runs in the transaction that admits them.
+    if (!input.competitionId && inviteRole === "staff") {
       const seats = await staffSeatError(this.deps, input.organizationId);
       if (seats) return err(seats);
     }

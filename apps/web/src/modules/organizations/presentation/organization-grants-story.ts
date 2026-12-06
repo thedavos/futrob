@@ -1,4 +1,4 @@
-import type { AccessGrantDto, UpsertAccessGrantRequest } from "@futrob/api-contracts";
+import type { MemberAccessGrantDto, UpsertAccessGrantRequest } from "@futrob/api-contracts";
 import type { FutrobApiError } from "@futrob/sdk";
 import { futrobApiError } from "@futrob/sdk/testing";
 
@@ -24,9 +24,10 @@ export function loadFailure(): FutrobApiError {
   return futrobApiError(503, "api.unavailable", { requestId: STORY_REQUEST_ID });
 }
 
-export function grant(input: UpsertAccessGrantRequest, id: string): AccessGrantDto {
+export function grant(input: UpsertAccessGrantRequest, id: string): MemberAccessGrantDto {
   return {
     id,
+    competitionId: input.scopeType === "competition" ? input.scopeId : null,
     organizationId: input.organizationId,
     actorId: input.targetActorId,
     permission: input.permission,

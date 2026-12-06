@@ -645,12 +645,6 @@ describe("staff seats held by competition staff", () => {
       role: "staff",
       invitedByActorId: organizer,
     });
-    const competitionInvite = await createInvite.execute({
-      organizationId,
-      competitionId: asCompetitionId("competition-b"),
-      role: "staff",
-      invitedByActorId: organizer,
-    });
     const organizationAccept = await acceptInvite.execute({
       token: pending.organizationStaff,
       actorId: harness.actor("newcomer-1"),
@@ -663,7 +657,6 @@ describe("staff seats held by competition staff", () => {
 
     for (const refused of [
       unwrapErr(organizationInvite),
-      unwrapErr(competitionInvite),
       unwrapErr(organizationAccept),
       unwrapErr(competitionAccept),
     ]) {
@@ -675,16 +668,34 @@ describe("staff seats held by competition staff", () => {
     expect(await harness.memberships.findByActor(harness.actor("newcomer-1"))).toEqual([]);
   });
 
-  it("lets a current seat holder become staff of another competition", async () => {
-    const { harness, pending, acceptInvite } = await freePlanWithCompetitionOnlyStaff();
+  it("issues a competition staff link on a full plan that only a seat holder can use", async () => {
+    const { harness, organizer, organizationId, createInvite, acceptInvite } =
+      await freePlanWithCompetitionOnlyStaff();
+    // The link names no one, so whether it takes a seat is known only on acceptance.
+    const issue = async () => {
+      const created = await createInvite.execute({
+        organizationId,
+        competitionId: asCompetitionId("competition-c"),
+        role: "staff",
+        invitedByActorId: organizer,
+      });
+      if (!created.isOk()) throw created.error;
+      return created.value.token;
+    };
 
-    const accepted = await acceptInvite.execute({
-      token: pending.competitionStaff,
+    const holder = await acceptInvite.execute({
+      token: await issue(),
       actorId: harness.actor("referee-a"),
       requireCompetition: true,
     });
+    const newcomer = await acceptInvite.execute({
+      token: await issue(),
+      actorId: harness.actor("newcomer-3"),
+      requireCompetition: true,
+    });
 
-    expect(accepted.isOk() && accepted.value.competitionRole).toBe("staff");
+    expect(holder.isOk() && holder.value.competitionRole).toBe("staff");
+    expect(unwrapErr(newcomer).code).toBe("organizations.staff_limit_reached");
   });
 
   it("counts a person who is organization staff and competition staff once", async () => {

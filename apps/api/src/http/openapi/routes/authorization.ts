@@ -15,6 +15,7 @@ import {
   getEffectiveAccessQuerySchema,
   listAccessGrantsQuerySchema,
   listAccessGrantsResponseSchema,
+  listMemberAccessGrantsResponseSchema,
   manageSuperuserRequestSchema,
 } from "@futrob/api-contracts";
 
@@ -67,8 +68,8 @@ export const listMemberAccessGrantsRoute = defineRoute({
   params: pathParams(["organizationId", "actorId"]),
   success: {
     status: 200,
-    description: "The member's grants",
-    schema: listAccessGrantsResponseSchema,
+    description: "The member's grants, each with the competition it applies within",
+    schema: listMemberAccessGrantsResponseSchema,
   },
   errors: [401, 403, 404],
 });

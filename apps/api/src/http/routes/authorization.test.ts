@@ -241,13 +241,15 @@ describe("apps/api http competition-scoped delegation", () => {
         headers: serviceHeaders(organizer),
       }),
     );
+    // Both entries can share a timestamp, so their order is not asserted.
     expect(
       audit.entries
         .filter((entry) => entry.action.startsWith("authorization.grant."))
-        .map((entry) => [entry.action, entry.actorId, entry.competitionId]),
+        .map((entry) => [entry.action, entry.actorId, entry.competitionId])
+        .sort(([left], [right]) => String(left).localeCompare(String(right))),
     ).toEqual([
-      ["authorization.grant.deleted", organizer, competitionA],
       ["authorization.grant.created", organizer, competitionA],
+      ["authorization.grant.deleted", organizer, competitionA],
     ]);
   });
 
@@ -321,6 +323,42 @@ describe("apps/api http competition-scoped delegation", () => {
 
     expect(denied.status).toBe(409);
     expect(await denied.json()).toMatchObject({ code: "authorization.last_organizer" });
+
+    // With a second organizer denied grant management, the first may not step down.
+    const second = "actor-delegation-second-organizer";
+    await joinOrganization(app, organizationId, organizer, second, "staff");
+    const promoted = await app.request(
+      `/api/v1/organizations/${organizationId}/members/${second}/role`,
+      {
+        method: "PATCH",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "organizer" }),
+      },
+    );
+    expect(promoted.status).toBe(200);
+    const denySecond = await app.request("/api/v1/authorization/grants", {
+      method: "PUT",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        targetActorId: second,
+        organizationId,
+        permission: "authorization.grants.manage",
+        effect: "deny",
+        scopeType: "organization",
+        scopeId: organizationId,
+      }),
+    });
+    expect(denySecond.status).toBe(200);
+    const stepDown = await app.request(
+      `/api/v1/organizations/${organizationId}/members/${organizer}/role`,
+      {
+        method: "PATCH",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "member" }),
+      },
+    );
+    expect(stepDown.status).toBe(409);
+    expect(await stepDown.json()).toMatchObject({ code: "authorization.last_organizer" });
   });
 });
 
@@ -342,6 +380,7 @@ describe("apps/api http staff seats", () => {
     await assignPlan("league");
     const competitionA = await createCompetition(app, organizer, organizationId, "Copa A");
     const competitionB = await createCompetition(app, organizer, organizationId, "Copa B");
+    const competitionC = await createCompetition(app, organizer, organizationId, "Copa C");
     await assignPlan("free");
     const invite = (path: string, role: string) =>
       app.request(`/api/v1/organizations/${organizationId}${path}/invitations`, {
@@ -374,7 +413,17 @@ describe("apps/api http staff seats", () => {
 
     expect(await staffMembers()).toBe(2);
     expect((await invite("", "staff")).status).toBe(402);
-    expect((await invite(`/competitions/${competitionB}`, "staff")).status).toBe(402);
+    // A competition staff link names no one; a seat holder may still use it on a full plan.
+    const linkC = await invite(`/competitions/${competitionC}`, "staff");
+    expect(linkC.status).toBe(201);
+    const refereeInC = await app.request("/api/v1/competitions/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(referee),
+      body: JSON.stringify({
+        token: (await parseResponse(createInvitationResponseSchema, linkC)).token,
+      }),
+    });
+    expect(refereeInC.status).toBe(200);
     const accepted = await app.request("/api/v1/competitions/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(newcomer),
@@ -385,6 +434,49 @@ describe("apps/api http staff seats", () => {
     expect((await changeCompetitionRole(player)).status).toBe(402);
     expect((await changeCompetitionRole(referee)).status).toBe(200);
     expect(await staffMembers()).toBe(2);
+  });
+});
+
+describe("apps/api http staff seats after an earlier redemption", () => {
+  it("checks the seat when an already redeemed competition staff link joins the competition", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-late-seat-organizer";
+    const referee = "actor-late-seat-referee";
+    const latecomer = "actor-late-seat-latecomer";
+    const organizationId = await createOrganization(app, organizer, "Late Seat Org");
+    const competitionId = await createCompetition(app, organizer, organizationId, "Copa L");
+    const link = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+        {
+          method: "POST",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ role: "staff" }),
+        },
+      ),
+    );
+    // Redeemed through the organization endpoint: a membership, but no competition seat yet.
+    const redeemed = await app.request("/api/v1/organizations/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(latecomer),
+      body: JSON.stringify({ token: link.token }),
+    });
+    expect(redeemed.status).toBe(200);
+    await joinCompetition(app, organizationId, competitionId, organizer, referee, "staff");
+
+    const joined = await app.request("/api/v1/competitions/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(latecomer),
+      body: JSON.stringify({ token: link.token }),
+    });
+
+    expect(joined.status).toBe(402);
+    expect(await joined.json()).toMatchObject({ code: "organizations.staff_limit_reached" });
+    const plan = await app.request(`/api/v1/organizations/${organizationId}/billing/plan`, {
+      headers: serviceHeaders(organizer),
+    });
+    expect(await plan.json()).toMatchObject({ usage: { staffMembers: 2 } });
   });
 });
 

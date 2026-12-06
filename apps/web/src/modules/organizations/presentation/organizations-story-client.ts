@@ -4,7 +4,7 @@ import type {
   AccessGrantDto,
   AuthorizationScopeDto,
   ChangeOrganizationRoleRequest,
-  ListAccessGrantsResponse,
+  ListMemberAccessGrantsResponse,
   OrganizationRoleAssignmentDto,
   AcceptCompetitionInvitationResponse,
   AcceptInvitationRequest,
@@ -77,7 +77,7 @@ export type OrganizationsStoryState = {
   readonly createOrganization: OrganizationsCreateStoryState;
   readonly memberships: ListMyMembershipsResponse;
   readonly changeRole: "success" | "pending" | "lastOrganizer";
-  readonly grants: ListAccessGrantsResponse["grants"];
+  readonly grants: ListMemberAccessGrantsResponse["grants"];
   readonly grantsLoad: "success" | "pending" | "error";
   readonly grantWrite: grantStory.GrantWriteStory;
   readonly invitations: readonly OrganizationInvitationDto[];
@@ -149,7 +149,10 @@ export const organizationsBrowserClient = {
       createdAt: "2026-08-01T12:00:00.000Z",
     });
   },
-  listMemberGrants(_organizationId: string, _actorId: string): Promise<ListAccessGrantsResponse> {
+  listMemberGrants(
+    _organizationId: string,
+    _actorId: string,
+  ): Promise<ListMemberAccessGrantsResponse> {
     if (state.grantsLoad === "pending") return hang();
     if (state.grantsLoad === "error") return Promise.reject(grantStory.loadFailure());
     return Promise.resolve({ grants: state.grants });

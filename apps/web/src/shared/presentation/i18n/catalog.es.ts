@@ -2462,12 +2462,12 @@ export const es = {
   "permissions.encounters.official-selection.propose.label": "Proponer resultados",
   "permissions.encounters.official-selection.propose.description":
     "Elige y confirma los partidos que cuentan para un encuentro.",
-  "permissions.encounters.official-selection.resolve.label": "Resolver disputas",
+  "permissions.encounters.official-selection.resolve.label": "Responder por el equipo",
   "permissions.encounters.official-selection.resolve.description":
-    "Decide la selección oficial cuando los equipos no coinciden.",
-  "permissions.encounters.results.approve.label": "Aprobar resultados",
+    "Acepta o disputa, en nombre de su equipo, la selección que propuso el rival.",
+  "permissions.encounters.results.approve.label": "Aprobar resultados y resolver disputas",
   "permissions.encounters.results.approve.description":
-    "Oficializa resultados, incluidos manuales, walkovers y derrotas administrativas.",
+    "Oficializa resultados, incluidos manuales, walkovers y derrotas administrativas, y decide las disputas entre equipos.",
   "permissions.teams.read.label": "Ver equipos",
   "permissions.teams.read.description": "Consulta los equipos y su información básica.",
   "permissions.teams.create.label": "Crear equipos",

@@ -1,6 +1,6 @@
 import type {
-  AccessGrantDto,
   AuthorizationScopeDto,
+  MemberAccessGrantDto,
   UpsertAccessGrantRequest,
 } from "@futrob/api-contracts";
 
@@ -11,28 +11,28 @@ export type GrantScopeChoice =
 
 /** One heading of the member's grant list. */
 export type MemberGrantGroup =
-  | { readonly kind: "organization"; readonly grants: readonly AccessGrantDto[] }
+  | { readonly kind: "organization"; readonly grants: readonly MemberAccessGrantDto[] }
   | {
       readonly kind: "competition";
       readonly competitionId: string;
       readonly name: string | null;
-      readonly grants: readonly AccessGrantDto[];
+      readonly grants: readonly MemberAccessGrantDto[];
     }
-  | { readonly kind: "other"; readonly grants: readonly AccessGrantDto[] };
+  | { readonly kind: "other"; readonly grants: readonly MemberAccessGrantDto[] };
 
 /**
  * Organization first, then each competition in the organization's own order (unknown ones
  * last), then team and encounter scopes, whose competition the grant does not carry.
  */
 export function groupMemberGrants(
-  grants: readonly AccessGrantDto[],
+  grants: readonly MemberAccessGrantDto[],
   competitions: readonly { readonly id: string; readonly name: string }[],
 ): readonly MemberGrantGroup[] {
   const organization = grants.filter((grant) => grant.scopeType === "organization");
   const other = grants.filter(
     (grant) => grant.scopeType !== "organization" && grant.scopeType !== "competition",
   );
-  const byCompetition = new Map<string, AccessGrantDto[]>();
+  const byCompetition = new Map<string, MemberAccessGrantDto[]>();
   for (const grant of grants) {
     if (grant.scopeType !== "competition") continue;
     byCompetition.set(grant.scopeId, [...(byCompetition.get(grant.scopeId) ?? []), grant]);
@@ -63,8 +63,9 @@ export function groupMemberGrants(
 }
 
 /** The scope query the API needs to find a grant again when revoking it. */
-export function grantScopeQuery(grant: AccessGrantDto): AuthorizationScopeDto {
+export function grantScopeQuery(grant: MemberAccessGrantDto): AuthorizationScopeDto {
   const organizationId = grant.organizationId ?? undefined;
+  const competitionId = grant.competitionId ?? undefined;
   switch (grant.scopeType) {
     case "platform":
       return {};
@@ -75,7 +76,7 @@ export function grantScopeQuery(grant: AccessGrantDto): AuthorizationScopeDto {
     case "team":
       return { organizationId, teamId: grant.scopeId };
     case "encounter":
-      return { organizationId, encounterId: grant.scopeId };
+      return { organizationId, competitionId, encounterId: grant.scopeId };
   }
 }
 
