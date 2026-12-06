@@ -172,7 +172,7 @@ describe("apps/api http competition-scoped delegation", () => {
   it("grants dispute review in one competition, lists it, revokes it and audits both", async () => {
     const { app, modules } = buildAppWithModules(stubFetch);
     const organizer = "actor-delegation-organizer";
-    const member = "actor-delegation-member";
+    const staff = "actor-delegation-staff";
     const organizationId = await createOrganization(app, organizer, "Delegation Org");
     // Two active competitions need a paid plan (ADR-0025).
     await assignOrganizationPlanForTest(modules, {
@@ -181,19 +181,21 @@ describe("apps/api http competition-scoped delegation", () => {
     });
     const competitionA = await createCompetition(app, organizer, organizationId, "Copa A");
     const competitionB = await createCompetition(app, organizer, organizationId, "Copa B");
-    await joinOrganization(app, organizationId, organizer, member, "member");
+    // Competition staff of both, without results.approve until an organizer delegates it.
+    await joinCompetition(app, organizationId, competitionA, organizer, staff, "staff");
+    await joinCompetition(app, organizationId, competitionB, organizer, staff, "staff");
     // The queue answers 404 to an actor without the capability anywhere in the competition.
     const reviewDisputes = async (competitionId: string) =>
       (
         await app.request(
           `/api/v1/organizations/${organizationId}/competitions/${competitionId}/disputes`,
-          { headers: serviceHeaders(member) },
+          { headers: serviceHeaders(staff) },
         )
       ).status;
-    const memberGrants = async () =>
+    const staffGrants = async () =>
       parseResponse(
         listAccessGrantsResponseSchema,
-        await app.request(`/api/v1/organizations/${organizationId}/members/${member}/grants`, {
+        await app.request(`/api/v1/organizations/${organizationId}/members/${staff}/grants`, {
           headers: serviceHeaders(organizer),
         }),
       );
@@ -204,7 +206,7 @@ describe("apps/api http competition-scoped delegation", () => {
       method: "PUT",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
-        targetActorId: member,
+        targetActorId: staff,
         organizationId,
         competitionId: competitionA,
         permission: "encounters.results.approve",
@@ -218,7 +220,7 @@ describe("apps/api http competition-scoped delegation", () => {
 
     expect(await reviewDisputes(competitionA)).toBe(200);
     expect(await reviewDisputes(competitionB)).toBe(404);
-    expect((await memberGrants()).grants).toMatchObject([
+    expect((await staffGrants()).grants).toMatchObject([
       {
         id: grant.id,
         permission: "encounters.results.approve",
@@ -233,7 +235,7 @@ describe("apps/api http competition-scoped delegation", () => {
     );
     expect(revoked.status).toBe(204);
     expect(await reviewDisputes(competitionA)).toBe(404);
-    expect((await memberGrants()).grants).toEqual([]);
+    expect((await staffGrants()).grants).toEqual([]);
 
     const audit = await parseResponse(
       listOrganizationAuditResponseSchema,

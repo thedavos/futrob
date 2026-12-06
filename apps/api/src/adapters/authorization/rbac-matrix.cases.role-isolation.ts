@@ -1,11 +1,13 @@
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { RESULT_PERMISSION } from "@futrob/results";
 import type { Permission } from "@futrob/shared-kernel";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import type { RbacActorKey, RbacScopeKey } from "./rbac-matrix.fixture.ts";
 import {
   expectedBundleDecision,
   RBAC_PROBE_PERMISSIONS,
+  type RbacGrantSeed,
   type RbacMatrixCase,
 } from "./rbac-matrix.oracle.ts";
 
@@ -146,4 +148,53 @@ export function buildIsolationCases(): RbacMatrixCase[] {
   );
 
   return cases;
+}
+
+/**
+ * Competition staff approve results only where an organizer delegated it (#366): no
+ * approval by default, a competition grant opens it there and nowhere else.
+ */
+export function buildCompetitionStaffDelegationCases(): RbacMatrixCase[] {
+  const approve = RESULT_PERMISSION.resultApprove;
+  const delegatedInA: RbacGrantSeed = {
+    id: "allow-staff-approve-in-comp-a",
+    actor: "competitionStaff",
+    permission: approve,
+    effect: "allow",
+    scopeType: "competition",
+    scopeIdFrom: "orgA.compA",
+  };
+  const noAssignment = { allowed: false, reason: "no-assignment" } as const;
+  return [
+    {
+      id: "encounter/competition-staff/no-result-approve-by-default",
+      actor: "competitionStaff",
+      permission: approve,
+      scope: "orgA.compA.encounter",
+      expected: noAssignment,
+    },
+    {
+      id: "encounter/competition-staff/sibling-result-approve",
+      actor: "competitionStaff",
+      permission: approve,
+      scope: "orgA.compSibling.encounter",
+      expected: noAssignment,
+    },
+    {
+      id: "encounter/competition-staff/result-approve-delegated-in-competition",
+      actor: "competitionStaff",
+      permission: approve,
+      scope: "orgA.compA.encounter",
+      grants: [delegatedInA],
+      expected: { allowed: true, reason: "allowed" },
+    },
+    {
+      id: "encounter/competition-staff/delegated-approve-stays-in-its-competition",
+      actor: "competitionStaff",
+      permission: approve,
+      scope: "orgA.compSibling.encounter",
+      grants: [delegatedInA],
+      expected: noAssignment,
+    },
+  ];
 }

@@ -20,15 +20,15 @@ An organizer delegates single permissions to a staff member on one competition o
 Preconditions:
 
 - `helpers/verify-futrob doctor` exits 0, on Postgres (`DATABASE_URL`).
-- A signed-in organizer, a `member` without grants, and two competitions A and B in the organization.
+- A signed-in organizer, two competitions A and B in the organization, and a person who is competition staff of both, without grants.
 
 Steps:
 
-1. **Empty.** Select the member: `Sin permisos delegados`. `Ámbito` shows competition A.
+1. **Empty.** Select the staff member: `Sin permisos delegados`. `Ámbito` shows competition A.
 2. **Grant on A.** `Permiso` = `Aprobar resultados y resolver disputas`, `Otorgar permiso`. Read `Permiso otorgado`; the row appears under A's heading.
-3. **Scope check.** As the member, resolve a dispute in A (allowed) and in B (403).
-4. **Revoke.** As the organizer, `Revocar «Aprobar resultados y resolver disputas» en <A>`, confirm `Revocar permiso`. Read `Permiso revocado`. As the member, A answers 403 again.
-5. **Audit.** Open `Ver auditoría`: `Permiso concedido` and `Permiso revocado` rows for that member.
+3. **Scope check.** As the staff member, resolve a dispute in A (allowed) and in B (403).
+4. **Revoke.** As the organizer, `Revocar «Aprobar resultados y resolver disputas» en <A>`, confirm `Revocar permiso`. Read `Permiso revocado`. As the staff member, A answers 403 again.
+5. **Audit.** Open `Ver auditoría`: `Permiso concedido` and `Permiso revocado` rows for that staff member.
 6. **Locale.** Switch to English: headings read `Organization` / competition names, rows read `Approve results and resolve disputes`, no dotted key anywhere in the section.
 7. **Denied.** As a captain, `PUT`/`DELETE` on the BFF answer 403; the members page shows no grants section.
 
@@ -38,6 +38,6 @@ Proof: ARIA snapshot and screenshot per step, the audit rows, and the actor used
 
 - `PUT` upserts: granting the same permission on the same scope again updates the row instead of adding one.
 - A grant on a team or encounter scope lists under `Otro ámbito`. The member grants API returns an encounter grant's competition, which its revocation needs.
-- The `staff` role already includes result approval in every competition, so delegating it changes nothing for staff; use a `member` to see the scope check.
+- Competition staff do not approve results by default (ADR-0017); organization `staff` do in every competition, so delegating it to them changes nothing. Use competition staff for the scope check.
 - A 404 `authorization.grant_not_found` on revoke means someone revoked it first; the list refreshes and reads `Este permiso ya no existía. Actualizamos la lista.`
 - Staff seats count each person once per organization, including competition-only staff (#366); exceeding the plan answers 402.
