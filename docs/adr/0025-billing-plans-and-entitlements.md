@@ -78,6 +78,9 @@ o de competición a staff) toma un advisory lock por organización antes de los 
 y cuenta dentro de su transacción, así que dos altas concurrentes no superan el límite. Una
 invitación de staff de organización se rechaza ya al emitirla si no queda plaza; la de
 competición no, porque puede usarla quien ya ocupa una plaza, y solo su aceptación lo sabe.
+`JoinCompetitionUseCase` comprueba la plaza solo al crear una membresía de staff nueva, así
+que la aceptación por competición y el onboarding la exigen aunque el enlace se canjeara
+antes, y un reintento devuelve la membresía existente sin pedir plaza.
 `StaffSeatHoldersPort` lo resuelve en `apps/api` uniendo las membresías de organizations y
 competitions.
 

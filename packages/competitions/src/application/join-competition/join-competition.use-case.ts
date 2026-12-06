@@ -16,6 +16,10 @@ import {
   type JoinCompetitionError,
 } from "../../domain/errors/competition.errors.ts";
 import type { CompetitionMembershipRepository } from "../../domain/ports/competition-membership.repository.ts";
+import type {
+  CompetitionStaffSeatPort,
+  CompetitionStaffSeatRefusal,
+} from "../../domain/ports/competition-staff-seat.port.ts";
 import type { CompetitionRepository } from "../../domain/ports/competition.repository.ts";
 
 export interface JoinCompetitionInput {
@@ -25,18 +29,23 @@ export interface JoinCompetitionInput {
   readonly role: CompetitionMembershipRole;
 }
 
+/**
+ * Idempotent: an actor already in the competition gets their membership back as it is now,
+ * whatever role the caller asks for. Only a new staff membership takes a staff seat.
+ */
 export class JoinCompetitionUseCase {
   constructor(
     private readonly deps: {
       readonly competitions: CompetitionRepository;
       readonly memberships: CompetitionMembershipRepository;
       readonly clock: ClockPort;
+      readonly staffSeats: Pick<CompetitionStaffSeatPort, "refusal">;
     },
   ) {}
 
   async execute(
     input: JoinCompetitionInput,
-  ): Promise<Result<CompetitionMembership, JoinCompetitionError>> {
+  ): Promise<Result<CompetitionMembership, JoinCompetitionError | CompetitionStaffSeatRefusal>> {
     const competition = await this.deps.competitions.findById(
       input.organizationId,
       input.competitionId,
@@ -54,6 +63,10 @@ export class JoinCompetitionUseCase {
       input.actorId,
     );
     if (existing) return ok(existing);
+    if (input.role === "staff") {
+      const refusal = await this.deps.staffSeats.refusal(input.organizationId, input.actorId);
+      if (refusal) return err(refusal);
+    }
     return ok(
       await this.deps.memberships.add({
         ...input,

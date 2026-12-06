@@ -165,7 +165,12 @@ export function createCompetitionsModule(input: {
     getDraft: new GetCompetitionDraftUseCase(competitions),
     listByOrganization: new ListOrganizationCompetitionsUseCase(competitions),
     listAccessible: new ListAccessibleCompetitionsUseCase({ competitions, memberships }),
-    join: new JoinCompetitionUseCase({ competitions, memberships, clock: shared.clock }),
+    join: new JoinCompetitionUseCase({
+      competitions,
+      memberships,
+      clock: shared.clock,
+      staffSeats: input.staffSeats,
+    }),
     changeMembershipRole: new ChangeCompetitionMembershipRoleUseCase({
       authorization: input.authorization,
       competitions,

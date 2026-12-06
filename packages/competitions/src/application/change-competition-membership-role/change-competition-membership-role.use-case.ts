@@ -23,6 +23,10 @@ import {
   type ChangeCompetitionMembershipRoleError,
 } from "../../domain/errors/competition.errors.ts";
 import type { CompetitionMembershipRepository } from "../../domain/ports/competition-membership.repository.ts";
+import type {
+  CompetitionStaffSeatPort,
+  CompetitionStaffSeatRefusal,
+} from "../../domain/ports/competition-staff-seat.port.ts";
 import type { CompetitionRepository } from "../../domain/ports/competition.repository.ts";
 import { COMPETITION_PERMISSION } from "../../domain/policies/competition-permissions.ts";
 
@@ -48,25 +52,6 @@ interface CompetitionRoleAuditPort {
     readonly reason: string | null;
     readonly createdAt: Date;
   }): Promise<void>;
-}
-
-/** A refusal the owning organization reports, such as its plan being out of staff seats. */
-export interface CompetitionStaffSeatRefusal {
-  readonly _tag: string;
-  readonly code: string;
-  readonly message: string;
-}
-
-/**
- * Competition staff hold one of the owning organization's staff seats, which this context
- * cannot count. The lock is taken before the actor locks, as on every admission path.
- */
-export interface CompetitionStaffSeatPort {
-  lockForAdmission(organizationId: OrganizationId): Promise<void>;
-  refusal(
-    organizationId: OrganizationId,
-    actorId: ActorId,
-  ): Promise<CompetitionStaffSeatRefusal | null>;
 }
 
 /** Supplied by the deployable because staff capabilities span bounded contexts. */

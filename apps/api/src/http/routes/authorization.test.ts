@@ -478,7 +478,81 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     });
     expect(await plan.json()).toMatchObject({ usage: { staffMembers: 2 } });
   });
+
+  it("checks the seat when onboarding completes with an already redeemed staff link", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-onboarding-seat-organizer";
+    const referee = "actor-onboarding-seat-referee";
+    const latecomer = "actor-onboarding-seat-latecomer";
+    const organizationId = await createOrganization(app, organizer, "Onboarding Seat Org");
+    const competitionId = await createCompetition(app, organizer, organizationId, "Copa O");
+    const link = await staffLink(app, organizationId, competitionId, organizer);
+    const redeemed = await app.request("/api/v1/organizations/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(latecomer),
+      body: JSON.stringify({ token: link }),
+    });
+    expect(redeemed.status).toBe(200);
+    await joinCompetition(app, organizationId, competitionId, organizer, referee, "staff");
+
+    const completed = await app.request("/api/v1/identity/onboarding/invitation", {
+      method: "POST",
+      headers: serviceHeaders(latecomer),
+      body: JSON.stringify({ token: link }),
+    });
+
+    expect(completed.status).toBe(402);
+    expect(await completed.json()).toMatchObject({ code: "organizations.staff_limit_reached" });
+  });
+
+  it("returns the membership when a staff link is retried after its holder left staff", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-retry-seat-organizer";
+    const referee = "actor-retry-seat-referee";
+    const other = "actor-retry-seat-other";
+    const organizationId = await createOrganization(app, organizer, "Retry Seat Org");
+    const competitionId = await createCompetition(app, organizer, organizationId, "Copa R");
+    const link = await staffLink(app, organizationId, competitionId, organizer);
+    const accept = () =>
+      app.request("/api/v1/competitions/invitations/accept", {
+        method: "POST",
+        headers: serviceHeaders(referee),
+        body: JSON.stringify({ token: link }),
+      });
+    expect((await accept()).status).toBe(200);
+    const demoted = await app.request(
+      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/members/${referee}/role`,
+      {
+        method: "PATCH",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "player" }),
+      },
+    );
+    expect(demoted.status).toBe(200);
+    await joinCompetition(app, organizationId, competitionId, organizer, other, "staff");
+
+    const retried = await accept();
+
+    expect(retried.status).toBe(200);
+    const plan = await app.request(`/api/v1/organizations/${organizationId}/billing/plan`, {
+      headers: serviceHeaders(organizer),
+    });
+    expect(await plan.json()).toMatchObject({ usage: { staffMembers: 2 } });
+  });
 });
+
+async function staffLink(
+  app: ReturnType<typeof buildApp>,
+  organizationId: string,
+  competitionId: string,
+  organizer: string,
+): Promise<string> {
+  const created = await app.request(
+    `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+    { method: "POST", headers: serviceHeaders(organizer), body: JSON.stringify({ role: "staff" }) },
+  );
+  return (await parseResponse(createInvitationResponseSchema, created)).token;
+}
 
 async function createCompetition(
   app: ReturnType<typeof buildApp>,

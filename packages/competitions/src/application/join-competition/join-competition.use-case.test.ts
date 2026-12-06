@@ -7,6 +7,28 @@ import type { CompetitionMembershipRepository } from "../../domain/ports/competi
 import type { CompetitionDraft } from "../../domain/ports/competition.repository.ts";
 import { JoinCompetitionUseCase } from "./join-competition.use-case.ts";
 
+const seatRefusal = {
+  _tag: "OrganizationStaffLimitReached",
+  code: "organizations.staff_limit_reached",
+  message: "The organization's plan allows 2 staff members",
+};
+
+/** A plan with every staff seat taken by someone other than the joining actor. */
+function fullPlan() {
+  const asked: string[] = [];
+  return {
+    asked,
+    staffSeats: {
+      refusal: async (_organizationId: typeof organizationId, candidate: typeof actorId) => {
+        asked.push(candidate);
+        return seatRefusal;
+      },
+    },
+  };
+}
+
+const openPlan = { refusal: async () => null };
+
 const organizationId = asOrganizationId("org-1");
 const competitionId = asCompetitionId("competition-1");
 const actorId = asActorId("actor-1");
@@ -102,6 +124,7 @@ describe("JoinCompetitionUseCase", () => {
       competitions: new FakeCompetitionRepository([competitionDraft]),
       memberships,
       clock: { now: () => createdAt },
+      staffSeats: openPlan,
     });
 
     const input = { organizationId, competitionId, actorId, role: "player" as const };
@@ -118,6 +141,7 @@ describe("JoinCompetitionUseCase", () => {
       competitions: new FakeCompetitionRepository([competitionDraft]),
       memberships: new FakeMembershipRepository(),
       clock: { now: () => createdAt },
+      staffSeats: openPlan,
     });
 
     const result = await useCase.execute({
@@ -129,5 +153,65 @@ describe("JoinCompetitionUseCase", () => {
 
     expect(result.isOk()).toBe(false);
     expect(!result.isOk() && CompetitionNotFound.is(result.error)).toBe(true);
+  });
+
+  it("refuses a staff seat to a newcomer on a full plan without joining them", async () => {
+    const memberships = new FakeMembershipRepository();
+    const plan = fullPlan();
+    const useCase = new JoinCompetitionUseCase({
+      competitions: new FakeCompetitionRepository([competitionDraft]),
+      memberships,
+      clock: { now: () => createdAt },
+      staffSeats: plan.staffSeats,
+    });
+
+    const result = await useCase.execute({ organizationId, competitionId, actorId, role: "staff" });
+
+    expect(result.isOk() ? null : result.error).toEqual(seatRefusal);
+    expect(plan.asked).toEqual([actorId]);
+    expect(memberships.rows.size).toBe(0);
+  });
+
+  it("returns an existing membership on a full plan, even one since moved off staff", async () => {
+    const memberships = new FakeMembershipRepository();
+    const joined = await new JoinCompetitionUseCase({
+      competitions: new FakeCompetitionRepository([competitionDraft]),
+      memberships,
+      clock: { now: () => createdAt },
+      staffSeats: openPlan,
+    }).execute({ organizationId, competitionId, actorId, role: "staff" });
+    if (!joined.isOk()) throw joined.error;
+    await memberships.updateRole({ ...joined.value, role: "player" });
+    const plan = fullPlan();
+
+    const retried = await new JoinCompetitionUseCase({
+      competitions: new FakeCompetitionRepository([competitionDraft]),
+      memberships,
+      clock: { now: () => createdAt },
+      staffSeats: plan.staffSeats,
+    }).execute({ organizationId, competitionId, actorId, role: "staff" });
+
+    expect(retried.isOk() && retried.value.role).toBe("player");
+    expect(plan.asked).toEqual([]);
+  });
+
+  it("joins a newcomer as a player on a full plan without asking for a seat", async () => {
+    const plan = fullPlan();
+    const useCase = new JoinCompetitionUseCase({
+      competitions: new FakeCompetitionRepository([competitionDraft]),
+      memberships: new FakeMembershipRepository(),
+      clock: { now: () => createdAt },
+      staffSeats: plan.staffSeats,
+    });
+
+    const result = await useCase.execute({
+      organizationId,
+      competitionId,
+      actorId,
+      role: "player",
+    });
+
+    expect(result.isOk()).toBe(true);
+    expect(plan.asked).toEqual([]);
   });
 });
