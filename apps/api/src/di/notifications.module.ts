@@ -13,8 +13,6 @@ import {
   type EmailContactsPort,
   type EmailOutboxRepository,
   type EmailSenderPort,
-  type EnqueueEmailsInput,
-  type RecordActivityInput,
 } from "@futrob/notifications";
 import type { MembershipRepository } from "@futrob/organizations";
 import type { EncounterReaderPort } from "@futrob/results";
@@ -39,7 +37,7 @@ import {
   PostgresEmailPreferencesRepository,
 } from "@/adapters/notifications/email-preferences.repository.ts";
 import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
-import { activityEmail } from "@/application/notifications/activity-email.ts";
+import { activityEmail, type ActivityFact } from "@/application/notifications/activity-email.ts";
 import {
   createActivityCommands,
   type ActivityCommands as BaseActivityCommands,
@@ -73,11 +71,12 @@ export interface NotificationsModule {
 }
 
 export interface ActivityWriter {
-  /** Records the fact in the feed and queues its email in the same transaction. */
-  record(input: RecordActivityInput): Promise<void>;
+  /**
+   * Records the fact in the feed and queues its email in the same transaction. `false` when
+   * the fact was already recorded: nothing changes and no email is queued again.
+   */
+  record(input: ActivityFact): Promise<boolean>;
   close(input: CloseActivityInput): Promise<void>;
-  /** Queues the email of a fact that has no feed row, such as an official result. */
-  email(input: EnqueueEmailsInput): Promise<void>;
 }
 
 /** Email channel (ADR-0008, ADR-0031): queued by commands, sent by the dispatch runner. */
@@ -178,16 +177,16 @@ export function createNotificationsModule(input: {
     email,
     writer: {
       async record(activity) {
-        const recorded = await recordActivity.execute(activity);
+        const recorded = await recordActivity.record(activity);
         if (!recorded.isOk()) throw recorded.error;
+        // A fact recorded before queued its email in that same transaction.
+        if (recorded.value.created === 0) return false;
         const queued = activityEmail(activity);
         if (queued) await enqueueEmails.execute(queued);
+        return true;
       },
       async close(activity) {
         await closeActivity.execute(activity);
-      },
-      async email(fact) {
-        await enqueueEmails.execute(fact);
       },
     },
   };

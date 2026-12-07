@@ -200,7 +200,7 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
       headers: { Authorization: `Bearer ${SECRET}` },
     });
     expect(run.status).toBe(200);
-    expect(await run.json()).toEqual({ expired: 1, skipped: 0 });
+    expect(await run.json()).toEqual({ expired: 1, skipped: 0, conflicts: 0 });
     const response = await app.request(
       `/api/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection?actingTeamId=${AWAY}`,
       { headers: { Authorization: `Bearer ${SECRET}`, "X-Futrob-Actor-Id": AWAY_CAPTAIN } },
@@ -370,6 +370,7 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
         expect(expired.isOk() ? expired.value : expired.error.code).toEqual({
           expired: 1,
           skipped: 0,
+          conflicts: 0,
         });
       }
       expect(await officialEffects()).toEqual({
@@ -431,7 +432,7 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
       body: JSON.stringify({ actorId: "unprovisioned", now: "2026-01-01T00:00:00Z" }),
     });
     expect(result.status).toBe(200);
-    expect(await result.json()).toEqual({ expired: 1, skipped: 0 });
+    expect(await result.json()).toEqual({ expired: 1, skipped: 0, conflicts: 0 });
     expect((await view(modules)).actions.at(-1)).toMatchObject({
       type: "confirmation_expired",
       actorId: SYSTEM,
@@ -482,6 +483,7 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
       expect(recovered.isOk() ? recovered.value : recovered.error.code).toEqual({
         expired: 1,
         skipped: 0,
+        conflicts: 0,
       });
       expect((await view(restarted)).actions.at(-1)).toMatchObject({
         actorId: actor,
@@ -535,8 +537,13 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
     expect(recovered.isOk() ? recovered.value : recovered.error.code).toEqual({
       expired: 1,
       skipped: 0,
+      conflicts: 0,
     });
-    expect(replay.isOk() ? replay.value : replay.error.code).toEqual({ expired: 0, skipped: 0 });
+    expect(replay.isOk() ? replay.value : replay.error.code).toEqual({
+      expired: 0,
+      skipped: 0,
+      conflicts: 0,
+    });
     expect((await view(restarted)).actions.map((a) => a.type)).toEqual([
       "proposed",
       "confirmation_expired",
@@ -704,7 +711,11 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
       approvedBy: OPERATOR,
     });
     const replay = await modules.runConfirmationExpiry.execute();
-    expect(replay.isOk() ? replay.value : replay.error.code).toEqual({ expired: 0, skipped: 0 });
+    expect(replay.isOk() ? replay.value : replay.error.code).toEqual({
+      expired: 0,
+      skipped: 0,
+      conflicts: 0,
+    });
     expect((await view(modules)).actions.map((a) => a.type)).toEqual([
       "proposed",
       "confirmation_expired",

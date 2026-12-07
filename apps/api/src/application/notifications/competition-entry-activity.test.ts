@@ -87,9 +87,8 @@ function setup(options: { readonly allowed: readonly boolean[] }) {
     transaction,
     activity: new CompetitionEntryActivity({
       writer: {
-        record: async () => undefined,
+        record: async () => true,
         close: async () => undefined,
-        email: async () => undefined,
       },
       readers: {
         competitions: { findById: async () => null },

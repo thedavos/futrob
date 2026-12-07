@@ -1,4 +1,5 @@
 import {
+  ACTIVITY_OUTCOME,
   EMAIL_DELIVERY_STATUS,
   type EmailDelivery,
   type EmailDeliveryOutcome,
@@ -41,22 +42,18 @@ const intentSchema: z.ZodType<EmailIntent> = z.discriminatedUnion("template", [
   z.object({
     ...names,
     template: z.literal("result_or_dispute"),
-    result: z.enum(["official", "disputed"]),
+    result: z.enum(["official", "disputed", "review"]),
   }),
   z.object({
     ...names,
     template: z.literal("organizer_decision"),
-    outcome: z
-      .enum([
-        "entry_approved",
-        "entry_rejected",
-        "schedule_set",
-        "schedule_kept",
-        "walkover_intended",
-      ])
-      .nullable(),
+    outcome: z.enum(ACTIVITY_OUTCOME).nullable(),
   }),
-  z.object({ ...names, template: z.literal("sanction") }),
+  z.object({
+    ...names,
+    template: z.literal("sanction"),
+    target: z.enum(["team", "player"]).optional(),
+  }),
 ]);
 
 const messageSchema: z.ZodType<EmailMessage> = z.object({

@@ -13,25 +13,24 @@ import {
   type Result,
   type TransactionPort,
 } from "@futrob/shared-kernel";
+import type { PlayerProfileRepository } from "@futrob/teams";
 import type { ActivityWriter } from "@/di/notifications.module.ts";
 import type { CompetitionTableRefreshError } from "@/application/competitions/competition-table-refresh.ts";
 import { runAtomically } from "./run-atomically.ts";
 import { competitionName, teamName, type ActivitySubjectReaders } from "./activity-subjects.ts";
 
 /**
- * Activity of a sanction for the affected Team and the organization (ADR-0028). The reason
- * stays in the sanction; the feed only names the decision.
- *
- * Extension point for MAIL-01: when email exists, `imposed` and `revoked` are where the
- * sanctioned Team's captain is mailed. Both receive the stored sanction inside the command
- * transaction, so a mail outbox write commits or rolls back with it. The use cases do not
- * change.
+ * Activity of a sanction for the affected Team, the sanctioned player and the organization
+ * (ADR-0028). The reason stays in the sanction; the feed only names the decision. Both
+ * methods run inside the command transaction, so the feed rows and the email commit or roll
+ * back with the sanction.
  */
 export class SanctionActivity {
   constructor(
     private readonly deps: {
       readonly writer: ActivityWriter;
       readonly readers: ActivitySubjectReaders;
+      readonly profiles: Pick<PlayerProfileRepository, "findById">;
     },
   ) {}
 
@@ -63,9 +62,10 @@ export class SanctionActivity {
       readonly occurredAt: Date;
     },
   ): Promise<void> {
-    const [competition, team] = await Promise.all([
+    const [competition, team, player] = await Promise.all([
       competitionName(this.deps.readers, sanction.organizationId, sanction.competitionId),
       teamName(this.deps.readers, sanction.organizationId, sanction.teamId),
+      sanction.playerProfileId ? this.deps.profiles.findById(sanction.playerProfileId) : null,
     ]);
     await this.deps.writer.record({
       organizationId: sanction.organizationId,
@@ -78,13 +78,11 @@ export class SanctionActivity {
       occurredAt: fact.occurredAt,
       bornClosed: true,
       recipients: [
-        { audience: "team", audienceId: sanction.teamId, requiresAction: false },
-        {
-          audience: "organization",
-          audienceId: sanction.organizationId,
-          requiresAction: false,
-        },
-      ],
+        // The sanctioned player reads it in their own feed, even without Team authority.
+        ...(player ? [{ audience: "actor" as const, audienceId: player.actorId }] : []),
+        { audience: "team" as const, audienceId: sanction.teamId },
+        { audience: "organization" as const, audienceId: sanction.organizationId },
+      ].map((recipient) => ({ ...recipient, requiresAction: false })),
     });
   }
 }

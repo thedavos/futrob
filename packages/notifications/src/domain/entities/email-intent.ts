@@ -59,7 +59,15 @@ export type EmailIntent = EmailIntentBase &
       }
     | { readonly template: "ea_candidates"; readonly candidateCount: number }
     | { readonly template: "proposed_selection"; readonly requiresAction: boolean }
-    | { readonly template: "result_or_dispute"; readonly result: "official" | "disputed" }
+    | {
+        readonly template: "result_or_dispute";
+        /** `review`: nobody settled the selection, so an operator must decide it. */
+        readonly result: "official" | "disputed" | "review";
+      }
     | { readonly template: "organizer_decision"; readonly outcome: ActivityOutcome | null }
-    | { readonly template: "sanction" }
+    | {
+        readonly template: "sanction";
+        /** `player`: the recipient is the sanctioned player. Absent in emails queued before. */
+        readonly target?: "team" | "player";
+      }
   );

@@ -5,6 +5,7 @@ import type { AuthInternalAdapters } from "@/adapters/identity/http-auth-interna
 import type { RateLimitCheck, RateLimitSettings } from "./rate-limits.composition.ts";
 import type { EncounterOpenSelectionPort } from "@futrob/scheduling";
 import type { RunConfirmationExpiry } from "@/application/results/run-confirmation-expiry.ts";
+import type { RunUpcomingMatchReminders } from "@/application/notifications/upcoming-match-reminders.ts";
 import type { RunScheduleChangeExpiry } from "@/application/scheduling/run-schedule-change-expiry.ts";
 import type { RecalculateRescheduledCandidates } from "@/application/results/recalculate-rescheduled-candidates.ts";
 import type { GetEncounterViewUseCase } from "@/application/scheduling/get-encounter-view.use-case.ts";
@@ -74,6 +75,7 @@ export interface AppModules {
   readonly fixtureTieCommands: FixtureTieCommands;
   readonly runConfirmationExpiry: RunConfirmationExpiry;
   readonly runScheduleChangeExpiry: RunScheduleChangeExpiry;
+  readonly runUpcomingMatchReminders: RunUpcomingMatchReminders;
   /** Consumes applied schedule changes; recovery is the Cron calling it again. */
   readonly recalculateRescheduledCandidates: RecalculateRescheduledCandidates;
   readonly voidOfficialResultAndUnproject: VoidOfficialResultAndUnproject;

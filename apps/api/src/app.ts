@@ -50,6 +50,7 @@ import { registerFixtureRoutes } from "@/http/routes/fixtures.ts";
 import { registerProviderSyncJobRoutes } from "@/http/routes/provider-sync-jobs.ts";
 import { registerCandidateRecalculationRoutes } from "@/http/routes/candidate-recalculation.ts";
 import { registerConfirmationExpiryRoutes } from "@/http/routes/confirmation-expiry.ts";
+import { registerUpcomingMatchReminderRoutes } from "@/http/routes/upcoming-match-reminders.ts";
 import { registerProviderHealthRoutes } from "@/http/routes/provider-health.ts";
 import { registerActivityRoutes } from "@/http/routes/activities.ts";
 import {
@@ -133,6 +134,7 @@ export function createApp(deps: AppDeps): Hono {
   registerProviderSyncJobRoutes(v1, deps);
   registerConfirmationExpiryRoutes(v1, deps);
   registerEmailDispatchRoutes(v1, deps);
+  registerUpcomingMatchReminderRoutes(v1, deps);
   registerAccountDeletionJobRoutes(v1, deps);
   registerScheduleChangeExpiryRoutes(v1, deps);
   registerCandidateRecalculationRoutes(v1, deps);

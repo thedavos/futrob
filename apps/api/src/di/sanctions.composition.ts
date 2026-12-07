@@ -95,6 +95,7 @@ export function createSanctions(
       activity: new SanctionActivity({
         writer: input.writer,
         readers: { competitions, teams: input.teams.repositories.teams },
+        profiles: input.teams.repositories.profiles,
       }),
       impose: new ImposeSanctionUseCase({
         authorization: input.authorization,
