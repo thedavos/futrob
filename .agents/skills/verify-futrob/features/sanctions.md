@@ -24,7 +24,7 @@ Preconditions:
 
 - `helpers/verify-futrob doctor` exits 0, on Postgres (`DATABASE_URL`).
 - A signed-in organizer whose actor id is known, a published competition with at least two approved Teams, and a second actor outside the organization.
-- `FUTROB_INTERNAL_JOB_SECRET` equal to `apps/api/.env`.
+- `FUTROB_INTERNAL_JOB_SECRET` set to `BFF_SERVICE_SECRET` from `apps/api/.env` (actor-scoped CLI; not `INTERNAL_JOB_SECRET`).
 
 Steps:
 

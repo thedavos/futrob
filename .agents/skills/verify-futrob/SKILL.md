@@ -13,7 +13,7 @@ Spanish (`es`) is the default product locale. Use the Spanish accessible names i
 
 ## Launch
 
-From the repo root. Env files must already exist (they are gitignored): `apps/web/.dev.vars`, `apps/api/.env`, and `apps/auth/.env` (auth's `DATABASE_URL` and secrets), see the `.env.example` files. `INTERNAL_JOB_SECRET` must match web ↔ API, `AUTH_PROXY_SECRET` must match web ↔ auth, and `BETTER_AUTH_SECRET` lives only in `apps/auth/.env`. In web, `FUTROB_API_BASE_URL` must be `http://localhost:8787/api/v1` and `FUTROB_AUTH_BASE_URL` must be `http://localhost:8788`.
+From the repo root. Env files must already exist (they are gitignored): `apps/web/.dev.vars`, `apps/api/.env`, and `apps/auth/.env` (auth's `DATABASE_URL` and secrets), see the `.env.example` files. `INTERNAL_JOB_SECRET` and `BFF_SERVICE_SECRET` must each match web ↔ API (they are distinct secrets), `AUTH_PROXY_SECRET` must match web ↔ auth, and `BETTER_AUTH_SECRET` lives only in `apps/auth/.env`. In web, `FUTROB_API_BASE_URL` must be `http://localhost:8787/api/v1` and `FUTROB_AUTH_BASE_URL` must be `http://localhost:8788`.
 
 ```bash
 .agents/skills/verify-futrob/helpers/verify-futrob launch
@@ -60,20 +60,20 @@ Use the session browser (navigate, snapshot, click, fill, screenshot). Stable ha
 | --- | --- |
 | Brand home | link `Futrob` on landing only (auth tunnel logo is not a link) |
 | Landing login | button `Iniciar sesión` (header `Acceso` only — the final CTA no longer has login) |
-| Landing signup | button `Crear competición` in the header `Acceso`, the hero and the final CTA. `Crear cuenta con este club` in `#demo` opens signup with the selected club |
+| Landing signup | button `Crear competición` in the header `Acceso`, the hero and the final CTA. Each `#demo` club row is a link `Crear cuenta con <club>` and opens signup with that club |
 | Landing pricing | header `Precios` jumps to `/#precios`; final-CTA `Ver precios` and footer `Precios` → `/pricing` |
 | Hero primary CTA | `Crear competición` → `/signup` |
 | Hero secondary CTA | button `Ver ejemplo de portal` → `#portal` |
 | Landing nav landmark | `Acceso` |
 | Login heading | `Inicia sesión` |
 | Login email | textbox `Correo electrónico` (placeholder `ejemplo@correo.com`) |
-| Login password | textbox `Contraseña` (placeholder `Ingresa tu contraseña`) |
+| Login password | labelled `Contraseña` (placeholder `Ingresa tu contraseña`; `type=password`. Chrome a11y snapshots may still show `textbox`; Playwright `getByRole('textbox')` can miss it — use `getByLabel('Contraseña', { exact: true })`) |
 | Login submit | button `Iniciar sesión` |
 | Signup heading | `Crea tu cuenta` |
 | Signup name | textbox `Nombre completo` (placeholder `Ingresa tu nombre completo`) |
 | Signup email | textbox `Correo electrónico` (placeholder `ejemplo@correo.com`) |
-| Signup password | textbox `Contraseña` (placeholder `Crea una contraseña`; hint requires letters and numbers) |
-| Signup confirm password | textbox `Repetir contraseña` (placeholder `Repite tu contraseña`) |
+| Signup password | labelled `Contraseña` (placeholder `Crea una contraseña`; hint requires letters and numbers; same password-field caveat as login) |
+| Signup confirm password | labelled `Repetir contraseña` (placeholder `Repite tu contraseña`; same caveat) |
 | Signup submit | button `Crear cuenta` |
 | Onboarding intention | radiogroup `Intención del onboarding` |
 | Player path | radio `Empezar como jugador` |
@@ -105,7 +105,10 @@ Do not drive by coordinates or tab order. After each mutation, snapshot the resu
 Service auth, not browser cookies:
 
 ```bash
-export FUTROB_INTERNAL_JOB_SECRET="$(grep '^INTERNAL_JOB_SECRET=' apps/api/.env | cut -d= -f2)"
+# Actor-scoped /api/v1 (org, competition, golden path) authenticates as the web BFF.
+# The CLI still reads FUTROB_INTERNAL_JOB_SECRET; the value must be BFF_SERVICE_SECRET.
+# INTERNAL_JOB_SECRET is for cron/internal jobs only — using it here is 401 api.unauthorized.
+export FUTROB_INTERNAL_JOB_SECRET="$(grep '^BFF_SERVICE_SECRET=' apps/api/.env | cut -d= -f2)"
 npm run cli -- <command> --actor <actorId> [--json]
 ```
 
