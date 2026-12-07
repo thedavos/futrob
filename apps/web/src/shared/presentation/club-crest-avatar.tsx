@@ -62,7 +62,8 @@ export function ClubCrestAvatar({
   readonly fallbackClassName?: HostClassName;
   readonly framed?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = imageUrl !== null && failedUrl === imageUrl;
   const showImage = Boolean(imageUrl) && !failed;
 
   return (
@@ -82,7 +83,7 @@ export function ClubCrestAvatar({
           alt=""
           data-outline={framed ? undefined : "none"}
           data-slot="club-crest-image"
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(imageUrl)}
           referrerPolicy="no-referrer"
           src={imageUrl}
           {...applyStyles(styles.image, !framed && styles.imageUnframed)}

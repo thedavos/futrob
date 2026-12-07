@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
+import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { GetMyPlayerProfileResponse } from "@futrob/api-contracts";
@@ -74,6 +75,60 @@ describe("PlayerEaClubsPage", () => {
       "/player/game-accounts",
     );
     expect(document.querySelector('[data-slot="club-crest-image"]')).toBeTruthy();
+  });
+
+  it("renders the new crest image when imageUrl changes after an earlier load error", async () => {
+    const baseClub = {
+      playerProfileId: "p1",
+      providerKey: "ea-clubs" as const,
+      externalClubId: "10754",
+      externalClubName: "Night Owls",
+      platform: "common-gen5",
+      gameEdition: "fc26",
+      associatedAt: "2026-08-01T12:00:00.000Z",
+    };
+    getMyProfile
+      .mockResolvedValueOnce({
+        profile: { id: "p1", createdAt: "2026-08-01T00:00:00.000Z" },
+        gameAccounts: [],
+        externalClubs: [{ ...baseClub, imageUrl: "https://example.com/broken-crest.png" }],
+      })
+      .mockResolvedValueOnce({
+        profile: { id: "p1", createdAt: "2026-08-01T00:00:00.000Z" },
+        gameAccounts: [],
+        externalClubs: [{ ...baseClub, imageUrl: "https://example.com/updated-crest.png" }],
+      });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <QueryTestProvider client={queryClient}>
+          <PlayerEaClubsPage />
+        </QueryTestProvider>
+      </I18nProvider>,
+    );
+
+    const firstImg = await waitFor(() => {
+      const el = document.querySelector<HTMLImageElement>('[data-slot="club-crest-image"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(firstImg.getAttribute("src")).toBe("https://example.com/broken-crest.png");
+
+    fireEvent.error(firstImg);
+    expect(document.querySelector('[data-slot="club-crest-image"]')).toBeNull();
+    expect(screen.getByText("NO")).toBeVisible();
+
+    await queryClient.refetchQueries();
+
+    const updatedImg = await waitFor(() => {
+      const el = document.querySelector<HTMLImageElement>('[data-slot="club-crest-image"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(updatedImg.getAttribute("src")).toBe("https://example.com/updated-crest.png");
   });
 
   it("localizes copy and dates in English without Spanish leakage", async () => {
