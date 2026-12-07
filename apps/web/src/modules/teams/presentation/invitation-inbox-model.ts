@@ -4,6 +4,8 @@ import type {
   RosterMembershipRoleDto,
 } from "@futrob/api-contracts";
 import { calendarDaysBetween } from "@futrob/shared-kernel";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
@@ -34,18 +36,25 @@ export type InvitationInboxViewItem = {
 export function toInvitationViewItem(
   dto: RosterInvitationInboxItemDto,
   now: Date,
+  locale: Locale,
+  t: Translator,
 ): InvitationInboxViewItem {
+  const longDateFormatter = getDateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
   return {
     invitationId: dto.invitationId,
     clubName: dto.clubName,
     crestUrl: dto.crestUrl,
-    offeredRoleLabel: rosterRoleLabel(dto.role),
+    offeredRoleLabel: rosterRoleLabel(dto.role, t),
     displayStatus: displayStatusFor(dto.status, dto.expiresAt, now),
     invitedByName: dto.invitedBy.displayName,
-    invitedByRoleLabel: dto.invitedBy.role === null ? null : rosterRoleLabel(dto.invitedBy.role),
-    recipientLabel: dto.recipientIdentifier ?? "Tu cuenta",
+    invitedByRoleLabel: dto.invitedBy.role === null ? null : rosterRoleLabel(dto.invitedBy.role, t),
+    recipientLabel: dto.recipientIdentifier ?? t("player.invitations.detail.recipientFallback"),
     message: dto.message,
-    receivedLabel: receivedLabel(dto.createdAt, now),
+    receivedLabel: receivedLabel(dto.createdAt, now, locale, t),
     expiresLabel: longDateFormatter.format(new Date(dto.expiresAt)),
   };
 }
@@ -73,18 +82,21 @@ export function displayStatusFor(
   }
 }
 
-export function statusBadgeFor(status: InvitationDisplayStatus): InvitationStatusBadge {
+export function statusBadgeFor(
+  status: InvitationDisplayStatus,
+  t: Translator,
+): InvitationStatusBadge {
   switch (status) {
     case "pending":
-      return { label: "Pendiente", variant: "warning" };
+      return { label: t("player.invitations.status.pending"), variant: "warning" };
     case "accepted":
-      return { label: "Aceptada", variant: "primary" };
+      return { label: t("player.invitations.status.accepted"), variant: "primary" };
     case "declined":
-      return { label: "Rechazada", variant: "destructive" };
+      return { label: t("player.invitations.status.declined"), variant: "destructive" };
     case "expired":
-      return { label: "Vencida", variant: "neutral" };
+      return { label: t("player.invitations.status.expired"), variant: "neutral" };
     case "revoked":
-      return { label: "Anulada", variant: "neutral" };
+      return { label: t("player.invitations.status.revoked"), variant: "neutral" };
     default: {
       const _exhaustive: never = status;
       return _exhaustive;
@@ -92,14 +104,14 @@ export function statusBadgeFor(status: InvitationDisplayStatus): InvitationStatu
   }
 }
 
-export function rosterRoleLabel(role: RosterMembershipRoleDto): string {
+export function rosterRoleLabel(role: RosterMembershipRoleDto, t: Translator): string {
   switch (role) {
     case "player":
-      return "Jugador";
+      return t("player.invitations.role.player");
     case "captain":
-      return "Capitán";
+      return t("player.invitations.role.captain");
     case "vice_captain":
-      return "Subcapitán";
+      return t("player.invitations.role.viceCaptain");
     default: {
       const _exhaustive: never = role;
       return _exhaustive;
@@ -110,34 +122,33 @@ export function rosterRoleLabel(role: RosterMembershipRoleDto): string {
 export function filterInvitations(
   items: readonly InvitationInboxViewItem[],
   search: string,
+  locale: Locale,
 ): readonly InvitationInboxViewItem[] {
-  const query = search.trim().toLocaleLowerCase("es");
+  const query = search.trim().toLocaleLowerCase(locale);
   if (query.length === 0) return items;
   return items.filter(
     (item) =>
-      item.clubName.toLocaleLowerCase("es").includes(query) ||
-      item.invitedByName.toLocaleLowerCase("es").includes(query),
+      item.clubName.toLocaleLowerCase(locale).includes(query) ||
+      item.invitedByName.toLocaleLowerCase(locale).includes(query),
   );
 }
 
-const shortDateFormatter = getDateTimeFormat("es", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "2-digit",
-});
-
-const longDateFormatter = getDateTimeFormat("es", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-/** "Recibida hoy" / "ayer" / "hace N días" hasta 7; después `dd/mm/yy`. */
-export function receivedLabel(createdAtIso: string, now: Date): string {
+/** "Recibida hoy" / "ayer" / "hace N días" hasta 7; después fecha corta localizada. */
+export function receivedLabel(
+  createdAtIso: string,
+  now: Date,
+  locale: Locale,
+  t: Translator,
+): string {
   const created = new Date(createdAtIso);
   const days = calendarDaysBetween(created, now);
-  if (days <= 0) return "Recibida hoy";
-  if (days === 1) return "Recibida ayer";
-  if (days <= 7) return `Recibida hace ${days} días`;
-  return `Recibida el ${shortDateFormatter.format(created)}`;
+  if (days <= 0) return t("player.invitations.received.today");
+  if (days === 1) return t("player.invitations.received.yesterday");
+  if (days <= 7) return t("player.invitations.received.daysAgo", { days });
+  const shortDateFormatter = getDateTimeFormat(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+  });
+  return t("player.invitations.received.onDate", { date: shortDateFormatter.format(created) });
 }

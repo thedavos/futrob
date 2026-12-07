@@ -5,7 +5,7 @@ import { createRunOnceByKey } from "@/shared/presentation/run-once-by-key.ts";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type { SupportError } from "@/shared/presentation/support-error-alert.tsx";
-import { invitationAcceptErrorMessage } from "./invitation-accept-errors.ts";
+import { invitationAcceptErrorKey } from "./invitation-accept-errors.ts";
 import { organizationsBrowserClient } from "./organizations-browser-client.ts";
 
 const once = createRunOnceByKey<AcceptCompetitionInvitationResponse>();
@@ -50,11 +50,15 @@ export type InvitationAcceptFailure = Omit<SupportError, "message"> &
 export function invitationAcceptFailure(error: Error | null): InvitationAcceptFailure {
   if (error instanceof FutrobApiError) {
     const support = { requestId: error.requestId, retryAfterSeconds: error.retryAfterSeconds };
-    return error.retryAfterSeconds
-      ? { kind: "catalog", messageKey: "invitations.accept.rateLimited", ...support }
-      : { kind: "text", message: invitationAcceptErrorMessage(error), ...support };
+    return {
+      kind: "catalog",
+      messageKey: error.retryAfterSeconds
+        ? "invitations.accept.rateLimited"
+        : invitationAcceptErrorKey(error),
+      ...support,
+    };
   }
-  return { kind: "text", message: invitationAcceptErrorMessage(null) };
+  return { kind: "catalog", messageKey: invitationAcceptErrorKey(null) };
 }
 
 export function localizeInvitationAcceptFailure(

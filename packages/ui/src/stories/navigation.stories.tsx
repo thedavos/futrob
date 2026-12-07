@@ -44,7 +44,7 @@ type Story = StoryObj<typeof meta>;
 export const CompetitionNavigation: Story = {
   render: () => (
     <div {...applyProps(undefined, undefined, styles.panel)}>
-      <Breadcrumb>
+      <Breadcrumb aria-label="Migas de pan">
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink href="#">Organizaciones</BreadcrumbLink>

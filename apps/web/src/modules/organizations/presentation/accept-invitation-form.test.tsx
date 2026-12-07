@@ -7,6 +7,7 @@ import type {
   AcceptInvitationRequest,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { AcceptInvitationForm } from "./accept-invitation-form.tsx";
 
@@ -46,9 +47,11 @@ describe("AcceptInvitationForm", () => {
       futrobApiError(429, "api.rate_limited", { retryAfterSeconds: 2 }),
     );
     render(
-      <QueryTestProvider>
-        <AcceptInvitationForm />
-      </QueryTestProvider>,
+      <I18nProvider initialLocale="es">
+        <QueryTestProvider>
+          <AcceptInvitationForm />
+        </QueryTestProvider>
+      </I18nProvider>,
     );
 
     const input = screen.getByRole("textbox", { name: "Código de invitación" });
@@ -62,5 +65,30 @@ describe("AcceptInvitationForm", () => {
 
     void act(() => vi.advanceTimersByTime(2_000));
     expect(screen.getByRole("button", { name: "Unirme a la competición" })).not.toBeDisabled();
+  });
+
+  it("renders English labels, validation, and rate limit copy when locale is en", async () => {
+    mocks.accept.mockRejectedValueOnce(
+      futrobApiError(429, "api.rate_limited", { retryAfterSeconds: 3 }),
+    );
+    render(
+      <I18nProvider initialLocale="en">
+        <QueryTestProvider>
+          <AcceptInvitationForm />
+        </QueryTestProvider>
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Join competition" }));
+    expect(await screen.findByText("Enter the invitation code.")).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Invitation code" }), {
+      target: { value: "competition-token" },
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByRole("button", { name: "Join competition" }));
+
+    expect(await screen.findByText("You've reached the temporary invitation limit.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry in 3s" })).toBeDisabled();
   });
 });

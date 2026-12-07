@@ -22,7 +22,11 @@ import { CheckCircleIcon } from "@phosphor-icons/react";
 import { FutrobApiError } from "@futrob/sdk";
 import { resolveSafeRedirect } from "@/modules/identity/presentation/safe-redirect.ts";
 import { useAcceptRosterInvitationMutation } from "@/modules/teams/presentation/player-queries.ts";
-import { rosterInvitationAcceptFailure } from "@/modules/teams/presentation/accept-roster-invitation-once.ts";
+import {
+  localizeRosterInvitationAcceptFailure,
+  rosterInvitationAcceptFailure,
+} from "@/modules/teams/presentation/accept-roster-invitation-once.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useFormValidation } from "@/shared/presentation/forms/use-form-validation.ts";
 import {
   SupportErrorAlert,
@@ -60,6 +64,7 @@ type AcceptRosterInvitationValues = {
 type AcceptRosterInvitationField = keyof AcceptRosterInvitationValues;
 
 export function AcceptRosterInvitationForm() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [error, setError] = useState<SupportError | null>(null);
   const [accepted, setAccepted] = useState(false);
@@ -84,7 +89,7 @@ export function AcceptRosterInvitationForm() {
       if (caught instanceof FutrobApiError) {
         retry.start(caught.retryAfterSeconds);
       }
-      setError(failure);
+      setError(localizeRosterInvitationAcceptFailure(failure, t));
     }
   }
 
@@ -92,7 +97,7 @@ export function AcceptRosterInvitationForm() {
     return (
       <Alert>
         <CheckCircleIcon aria-hidden="true" />
-        <AlertDescription>Te uniste a la plantilla. Redirigiendo…</AlertDescription>
+        <AlertDescription>{t("rosterInvitations.accept.accepted")}</AlertDescription>
       </Alert>
     );
   }
@@ -117,32 +122,34 @@ export function AcceptRosterInvitationForm() {
         name="token"
         validate={(value) =>
           readFormString(value).trim().length === 0
-            ? "Escribe el enlace o código de invitación."
+            ? t("rosterInvitations.accept.tokenRequired")
             : null
         }
       >
-        <FieldLabel htmlFor="roster-invitation-token">Código de invitación</FieldLabel>
+        <FieldLabel htmlFor="roster-invitation-token">
+          {t("invitations.accept.tokenLabel")}
+        </FieldLabel>
         <Input autoComplete="off" disabled={submitting} id="roster-invitation-token" name="token" />
         <FieldError />
       </Field>
 
       <Button disabled={submitting || retry.blocked} type="submit">
         {submitting
-          ? "Procesando…"
+          ? t("invitations.accept.submitting")
           : retry.blocked
-            ? `Reintentar en ${retry.remainingSeconds} s`
-            : "Unirme a la plantilla"}
+            ? t("invitations.accept.retryIn", { seconds: retry.remainingSeconds })
+            : t("rosterInvitations.accept.submit")}
       </Button>
 
       <p {...applyStyles(typography.caption, styles.hint)}>
-        ¿No tienes cuenta?{" "}
+        {t("rosterInvitations.accept.noAccount")}{" "}
         <Link
           className={signup.className}
           search={signupSearchWithCurrentPath()}
           style={signup.style}
           to="/signup"
         >
-          Crear una cuenta
+          {t("auth.login.createAccount")}
         </Link>
       </p>
     </Form>

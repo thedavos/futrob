@@ -1,3 +1,5 @@
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+
 export type AuthFormField = "name" | "email" | "password";
 
 export type AuthFormState =
@@ -6,6 +8,6 @@ export type AuthFormState =
   | {
       status: "error";
       /** Form-level error only; field errors are owned by Base UI Form. */
-      message?: string;
+      messageKey?: ParameterlessMessageKey;
     }
   | { status: "success" };

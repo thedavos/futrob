@@ -63,13 +63,17 @@ const styles = stylex.create({
 });
 
 function Breadcrumb({
+  "aria-label": ariaLabel,
   className,
   style,
   ...props
-}: Omit<React.ComponentProps<"nav">, "className"> & { className?: HostClassName }) {
+}: Omit<React.ComponentProps<"nav">, "className" | "aria-label"> & {
+  "aria-label": string;
+  className?: HostClassName;
+}) {
   return (
     <nav
-      aria-label="Migas de pan"
+      aria-label={ariaLabel}
       data-slot="breadcrumb"
       {...applyProps(className, style)}
       {...props}

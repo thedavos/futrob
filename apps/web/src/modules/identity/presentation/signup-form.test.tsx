@@ -97,3 +97,17 @@ it("revalidates confirmation when either password changes and blocks mismatched 
   fireEvent.change(password, { target: { value: "clave1234" } });
   await waitFor(() => expect(screen.queryByText("Las contraseñas no coinciden.")).toBeNull());
 });
+
+it("renders English labels, accessible controls, and validation messages when locale is en", async () => {
+  render(<AuthRouterDecorator initialPath="/signup" locale="en" />);
+
+  expect(await screen.findByRole("heading", { name: "Create your account" })).toBeTruthy();
+  expect(screen.getByLabelText("Full name")).toBeTruthy();
+  expect(screen.getByLabelText("Email")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Show password" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Show repeated password" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+  expect(await screen.findAllByText("This field is required.")).toHaveLength(4);
+});

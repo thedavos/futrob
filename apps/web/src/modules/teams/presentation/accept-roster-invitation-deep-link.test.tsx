@@ -17,11 +17,14 @@ import type {
   AcceptRosterInvitationResponse,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { AcceptRosterInvitationDeepLink } from "./accept-roster-invitation-deep-link.tsx";
 import {
   forgetRosterInvitationAccept,
   loadRosterInvitationAccept,
   resetRosterInvitationAcceptOnceForTests,
+  rosterInvitationAcceptFailure,
   type RosterInvitationAcceptLoaderResult,
 } from "./accept-roster-invitation-once.ts";
 
@@ -130,9 +133,48 @@ describe("AcceptRosterInvitationDeepLink", () => {
     expect(await screen.findByText("Jugador (destino)")).toBeTruthy();
     expect(mocks.accept).toHaveBeenCalledTimes(1);
   });
+
+  it("localizes roster deep-link errors in English when locale is en", async () => {
+    mocks.accept.mockRejectedValueOnce(futrobApiError(400, "teams.roster_full"));
+    render(<RosterAcceptHarness locale="en" token="full-token" />);
+
+    expect(await screen.findByRole("heading", { name: "Join a roster" })).toBeTruthy();
+    expect(screen.getByText("The roster is already full.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry invitation" })).toBeTruthy();
+  });
+
+  it("preserves the remaining retry countdown when re-rendered with the same loader error", () => {
+    vi.useFakeTimers();
+    const loaderError = rosterInvitationAcceptFailure(
+      futrobApiError(429, "api.rate_limited", { retryAfterSeconds: 5 }),
+    );
+    const onRetry = vi.fn();
+
+    const { rerender } = render(
+      <I18nProvider initialLocale="en">
+        <AcceptRosterInvitationDeepLink error={loaderError} onRetry={onRetry} />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Retry in 5s" })).toBeDisabled();
+
+    void act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.getByRole("button", { name: "Retry in 3s" })).toBeDisabled();
+
+    rerender(
+      <I18nProvider initialLocale="en">
+        <AcceptRosterInvitationDeepLink error={loaderError} onRetry={onRetry} retrying={false} />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Retry in 3s" })).toBeDisabled();
+  });
 });
 
-function RosterAcceptHarness({ token }: Readonly<{ token: string }>) {
+function RosterAcceptHarness({
+  locale = "es",
+  token,
+}: Readonly<{ locale?: Locale; token: string }>) {
   const [router] = useState(() => {
     const rootRoute = createRootRoute({ component: Outlet });
     const acceptRoute = createRoute({
@@ -171,5 +213,9 @@ function RosterAcceptHarness({ token }: Readonly<{ token: string }>) {
       defaultPreload: false,
     });
   });
-  return <RouterProvider router={router} />;
+  return (
+    <I18nProvider initialLocale={locale}>
+      <RouterProvider router={router} />
+    </I18nProvider>
+  );
 }

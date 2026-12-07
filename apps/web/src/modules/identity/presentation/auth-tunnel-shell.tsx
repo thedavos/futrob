@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Logo, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 const styles = stylex.create({
   main: {
     display: "grid",
@@ -115,6 +116,7 @@ const styles = stylex.create({
 });
 
 export function AuthTunnelShell({ children }: Readonly<{ children: ReactNode }>) {
+  const { t } = useI18n();
   return (
     <main {...applyStyles(styles.main)}>
       <section {...applyStyles(styles.formPanel)}>
@@ -131,12 +133,11 @@ export function AuthTunnelShell({ children }: Readonly<{ children: ReactNode }>)
 
         <div {...applyStyles(styles.copy)}>
           <p {...applyStyles(typography.display)}>
-            Haz que tu torneo se juegue <span {...applyStyles(styles.highlight)}>en serio</span>.
+            {t("auth.tunnel.headlinePrefix")}{" "}
+            <span {...applyStyles(styles.highlight)}>{t("auth.tunnel.headlineHighlight")}</span>
+            {t("auth.tunnel.headlineSuffix")}
           </p>
-          <p {...applyStyles(typography.body, styles.support)}>
-            Organiza partidos, valida resultados y mantén tu tabla al día con una experiencia
-            pensada para competiciones de fútbol y gaming.
-          </p>
+          <p {...applyStyles(typography.body, styles.support)}>{t("auth.tunnel.support")}</p>
         </div>
       </section>
     </main>

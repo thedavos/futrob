@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { OrganizationTeamsPage } from "@/modules/teams/presentation/organization-teams-page.tsx";
+import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 export const Route = createFileRoute("/_app/orgs/$orgId/teams")({
   validateSearch: z.object({
@@ -8,7 +9,7 @@ export const Route = createFileRoute("/_app/orgs/$orgId/teams")({
     status: z.enum(["pending", "none"]).optional(),
     competition: z.string().optional(),
   }),
-  head: () => ({ meta: [{ title: "Equipos | Futrob" }] }),
+  head: localizedHead("pages.organization.teams.title"),
   component: OrganizationTeamsRoute,
 });
 

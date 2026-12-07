@@ -19,7 +19,7 @@ describe("validatePasswordConfirmation", () => {
     expect(validatePasswordConfirmation("", "clave1234")).toBe(AUTH_VALIDATION_REQUIRED);
     expect(validatePasswordConfirmation("clave1234", "clave1234")).toBeNull();
     expect(validatePasswordConfirmation("clave1234 ", "clave1234")).toBe(
-      "Las contraseñas no coinciden.",
+      "auth.validation.passwordMismatch",
     );
   });
 });

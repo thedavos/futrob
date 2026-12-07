@@ -4,13 +4,14 @@ import {
   forgetRosterInvitationAccept,
   loadRosterInvitationAccept,
 } from "@/modules/teams/presentation/accept-roster-invitation-once.ts";
+import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 export const Route = createFileRoute("/_app/roster-invitations/accept/$token")({
   ssr: false,
   preload: false,
   staleTime: Infinity,
   gcTime: Infinity,
-  head: () => ({ meta: [{ title: "Unirte a una plantilla | Futrob" }] }),
+  head: localizedHead("rosterInvitations.accept.documentTitle"),
   pendingComponent: AcceptRosterInvitationPending,
   loader: ({ params, preload }) => loadRosterInvitationAccept(params.token, preload),
   component: AcceptRosterInvitationTokenPage,

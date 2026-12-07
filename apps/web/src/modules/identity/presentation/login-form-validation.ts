@@ -1,3 +1,4 @@
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import {
   AUTH_VALIDATION_EMAIL,
   AUTH_VALIDATION_REQUIRED,
@@ -12,7 +13,10 @@ export interface LoginValues {
   password: string;
 }
 
-export function validateLoginField(field: LoginField, value: string): string | null {
+export function validateLoginField(
+  field: LoginField,
+  value: string,
+): ParameterlessMessageKey | null {
   const normalizedValue = field === "password" ? value : value.trim();
 
   if (normalizedValue.length === 0) {

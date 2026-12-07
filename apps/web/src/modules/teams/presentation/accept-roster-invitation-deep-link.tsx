@@ -13,11 +13,13 @@ import {
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import {
-  SupportErrorAlert,
-  type SupportError,
-} from "@/shared/presentation/support-error-alert.tsx";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { SupportErrorAlert } from "@/shared/presentation/support-error-alert.tsx";
 import { useRetryAfterCountdown } from "@/shared/presentation/use-retry-after-countdown.ts";
+import {
+  localizeRosterInvitationAcceptFailure,
+  type RosterInvitationAcceptFailure,
+} from "./accept-roster-invitation-once.ts";
 
 const styles = stylex.create({
   main: {
@@ -60,16 +62,18 @@ export function AcceptRosterInvitationDeepLink({
   onRetry,
   retrying = false,
 }: Readonly<{
-  error: SupportError | null;
+  error: RosterInvitationAcceptFailure | null;
   onRetry?: () => void;
   retrying?: boolean;
 }>) {
+  const { t } = useI18n();
   const retry = useRetryAfterCountdown();
-  const startedForError = useRef<SupportError | null>(null);
+  const startedForError = useRef<RosterInvitationAcceptFailure | null>(null);
   if (error?.retryAfterSeconds && error !== startedForError.current) {
     startedForError.current = error;
     retry.start(error.retryAfterSeconds);
   }
+  const localizedError = error ? localizeRosterInvitationAcceptFailure(error, t) : null;
 
   return (
     <main {...applyStyles(styles.main)}>
@@ -78,31 +82,31 @@ export function AcceptRosterInvitationDeepLink({
         <span {...applyStyles(styles.wordmark)}>Futrob</span>
       </header>
       <PageHeader>
-        <PageHeaderTitle>Únete a una plantilla</PageHeaderTitle>
+        <PageHeaderTitle>{t("rosterInvitations.accept.title")}</PageHeaderTitle>
         <PageHeaderDescription>
           {error
-            ? "No se pudo completar la invitación a la plantilla."
-            : "Estamos procesando tu invitación para unirte al equipo."}
+            ? t("rosterInvitations.accept.deepLinkFailed")
+            : t("rosterInvitations.accept.deepLinkPending")}
         </PageHeaderDescription>
       </PageHeader>
-      {error ? (
+      {localizedError ? (
         <div {...applyStyles(styles.errorStack)}>
           <SupportErrorAlert
-            error={{ ...error, retryAfterSeconds: retry.remainingSeconds || undefined }}
+            error={{ ...localizedError, retryAfterSeconds: retry.remainingSeconds || undefined }}
           />
           {onRetry ? (
             <Button disabled={retrying || retry.blocked} onClick={onRetry} type="button">
               {retrying
-                ? "Procesando…"
+                ? t("invitations.accept.submitting")
                 : retry.blocked
-                  ? `Reintentar en ${retry.remainingSeconds} s`
-                  : "Reintentar invitación"}
+                  ? t("invitations.accept.retryIn", { seconds: retry.remainingSeconds })
+                  : t("invitations.accept.retryAction")}
             </Button>
           ) : null}
         </div>
       ) : (
         <p {...applyStyles(typography.subtitle, styles.pending)}>
-          Procesando tu invitación a la plantilla…
+          {t("rosterInvitations.accept.deepLinkProcessing")}
         </p>
       )}
     </main>

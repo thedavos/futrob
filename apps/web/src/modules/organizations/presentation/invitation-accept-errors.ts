@@ -1,22 +1,28 @@
 import type { FutrobApiError } from "@futrob/sdk";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 
-export function invitationAcceptErrorMessage(error: FutrobApiError | null): string {
+export function invitationAcceptErrorKey(error: FutrobApiError | null): ParameterlessMessageKey {
   if (!error) {
-    return "No se pudo aceptar la invitación. Inténtalo de nuevo.";
+    return "invitations.accept.error.generic";
   }
 
   switch (error.code) {
     case "organizations.invitation_not_found":
-      return "No encontramos esa invitación.";
+      return "invitations.accept.error.notFound";
     case "organizations.invitation_expired":
-      return "La invitación ha caducado.";
+      return "invitations.accept.error.expired";
     case "organizations.invitation_revoked":
-      return "La invitación fue revocada.";
+      return "invitations.accept.error.revoked";
     case "organizations.invitation_exhausted":
-      return "Esta invitación ya alcanzó el número máximo de usos.";
+      return "invitations.accept.error.exhausted";
     case "organizations.invitation_invalid":
-      return "La invitación ya no es válida.";
+      return "invitations.accept.error.invalid";
     default:
-      return "No se pudo aceptar la invitación. Inténtalo de nuevo.";
+      return "invitations.accept.error.generic";
   }
+}
+
+export function invitationAcceptErrorMessage(error: FutrobApiError | null, t: Translator): string {
+  return t(invitationAcceptErrorKey(error));
 }

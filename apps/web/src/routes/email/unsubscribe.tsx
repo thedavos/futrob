@@ -5,6 +5,7 @@ import { applyStyles, Logo, PageHeader, PageHeaderDescription, PageHeaderTitle }
 import { media } from "@futrob/ui/styles/media.stylex";
 import { EmailUnsubscribePage } from "@/modules/notifications/presentation/email-unsubscribe-page.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 const styles = stylex.create({
   main: {
@@ -42,9 +43,7 @@ const unsubscribeSearchSchema = z.object({
 /** Anonymous: the link in a non-critical email (ADR-0031). */
 export const Route = createFileRoute("/email/unsubscribe")({
   validateSearch: unsubscribeSearchSchema,
-  head: () => ({
-    meta: [{ title: "Avisos por email | Futrob" }, { name: "robots", content: "noindex" }],
-  }),
+  head: localizedHead("emailUnsubscribe.title", { noindex: true }),
   component: EmailUnsubscribeRoute,
 });
 

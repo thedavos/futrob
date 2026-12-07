@@ -1,3 +1,4 @@
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import {
   AUTH_VALIDATION_EMAIL,
   AUTH_VALIDATION_REQUIRED,
@@ -13,7 +14,7 @@ export interface SignupValues {
   confirmPassword: string;
 }
 
-type SignupFieldValidator = (value: string) => string | null;
+type SignupFieldValidator = (value: string) => ParameterlessMessageKey | null;
 
 const signupFieldValidators = {
   name: (value: string) => (value.length === 0 ? AUTH_VALIDATION_REQUIRED : null),
@@ -33,17 +34,23 @@ const signupFieldValidators = {
   },
 } satisfies Record<AuthFormField, SignupFieldValidator>;
 
-export function validateSignupField(field: AuthFormField, value: string): string | null {
+export function validateSignupField(
+  field: AuthFormField,
+  value: string,
+): ParameterlessMessageKey | null {
   const normalizedValue = field === "password" ? value : value.trim();
   return signupFieldValidators[field](normalizedValue);
 }
 
 export type SignupFormField = keyof SignupValues;
 
-export function validatePasswordConfirmation(value: string, password: string): string | null {
+export function validatePasswordConfirmation(
+  value: string,
+  password: string,
+): ParameterlessMessageKey | null {
   if (value.length === 0) {
     return AUTH_VALIDATION_REQUIRED;
   }
 
-  return value === password ? null : "Las contraseñas no coinciden.";
+  return value === password ? null : "auth.validation.passwordMismatch";
 }

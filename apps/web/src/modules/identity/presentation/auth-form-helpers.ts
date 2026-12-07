@@ -1,3 +1,5 @@
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MIN_PASSWORD_LENGTH = 8;
 
@@ -14,20 +16,22 @@ export function isNetworkError(error: Error): boolean {
   return /fetch|network|load failed/i.test(error.message);
 }
 
-export const AUTH_ERROR_NETWORK =
-  "No pudimos conectar con el servicio. Revisa tu conexión e intenta de nuevo.";
-export const AUTH_ERROR_GENERIC = "No pudimos completar la solicitud. Intenta de nuevo.";
-export const AUTH_VALIDATION_REQUIRED = "Este campo es obligatorio.";
-export const AUTH_VALIDATION_EMAIL = "Ingresa un correo electrónico válido.";
-export const AUTH_PASSWORD_HINT = "Mínimo 8 caracteres, incluyendo letras y números.";
-export const AUTH_VALIDATION_PASSWORD_LENGTH = "Usa al menos 8 caracteres.";
-export const AUTH_VALIDATION_PASSWORD_LETTER = "Incluye al menos una letra.";
-export const AUTH_VALIDATION_PASSWORD_NUMBER = "Incluye al menos un número.";
+export const AUTH_ERROR_NETWORK: ParameterlessMessageKey = "auth.error.network";
+export const AUTH_ERROR_GENERIC: ParameterlessMessageKey = "auth.error.generic";
+export const AUTH_VALIDATION_REQUIRED: ParameterlessMessageKey = "auth.validation.required";
+export const AUTH_VALIDATION_EMAIL: ParameterlessMessageKey = "auth.validation.email";
+export const AUTH_PASSWORD_HINT: ParameterlessMessageKey = "auth.password.hint";
+export const AUTH_VALIDATION_PASSWORD_LENGTH: ParameterlessMessageKey =
+  "auth.validation.passwordLength";
+export const AUTH_VALIDATION_PASSWORD_LETTER: ParameterlessMessageKey =
+  "auth.validation.passwordLetter";
+export const AUTH_VALIDATION_PASSWORD_NUMBER: ParameterlessMessageKey =
+  "auth.validation.passwordNumber";
 
 export const PASSWORD_HAS_LETTER = /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/;
 export const PASSWORD_HAS_NUMBER = /\d/;
 
-export function getPasswordPolicyError(password: string): string | undefined {
+export function getPasswordPolicyError(password: string): ParameterlessMessageKey | undefined {
   if (password.length < MIN_PASSWORD_LENGTH) {
     return AUTH_VALIDATION_PASSWORD_LENGTH;
   }

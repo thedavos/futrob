@@ -20,7 +20,8 @@ import {
 } from "@/modules/identity/presentation/password-reset-forms.tsx";
 import { SignupForm } from "@/modules/identity/presentation/signup-form.tsx";
 import { VerifyEmailResult } from "@/modules/identity/presentation/email-verification.tsx";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 
 const styles = stylex.create({
   shell: {
@@ -75,49 +76,58 @@ function createAuthStoryRouter(initialPath: AuthStoryPath) {
   const loginRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/login",
-    component: () => (
-      <AuthStoryShell>
-        <div {...applyProps(undefined, undefined, styles.stack)}>
-          <AuthFormHeader
-            description="Continúa gestionando tu competición."
-            title="Inicia sesión"
-          />
-          <LoginForm />
-        </div>
-      </AuthStoryShell>
-    ),
+    component: function LoginStory() {
+      const { t } = useI18n();
+      return (
+        <AuthStoryShell>
+          <div {...applyProps(undefined, undefined, styles.stack)}>
+            <AuthFormHeader
+              description={t("auth.login.description")}
+              title={t("auth.login.title")}
+            />
+            <LoginForm />
+          </div>
+        </AuthStoryShell>
+      );
+    },
   });
 
   const signupRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/signup",
-    component: () => (
-      <AuthStoryShell>
-        <div {...applyProps(undefined, undefined, styles.stack)}>
-          <AuthFormHeader
-            description="Empieza gratis y organiza tu competición con más control, orden y transparencia."
-            title="Crea tu cuenta"
-          />
-          <SignupForm />
-        </div>
-      </AuthStoryShell>
-    ),
+    component: function SignupStory() {
+      const { t } = useI18n();
+      return (
+        <AuthStoryShell>
+          <div {...applyProps(undefined, undefined, styles.stack)}>
+            <AuthFormHeader
+              description={t("auth.signup.description")}
+              title={t("auth.signup.title")}
+            />
+            <SignupForm />
+          </div>
+        </AuthStoryShell>
+      );
+    },
   });
 
   const forgotPasswordRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/forgot-password",
-    component: () => (
-      <AuthStoryShell>
-        <div {...applyProps(undefined, undefined, styles.stack)}>
-          <AuthFormHeader
-            description="Te enviaremos un enlace para elegir una contraseña nueva."
-            title="Recupera tu contraseña"
-          />
-          <ForgotPasswordForm />
-        </div>
-      </AuthStoryShell>
-    ),
+    component: function ForgotPasswordStory() {
+      const { t } = useI18n();
+      return (
+        <AuthStoryShell>
+          <div {...applyProps(undefined, undefined, styles.stack)}>
+            <AuthFormHeader
+              description={t("auth.forgotPassword.description")}
+              title={t("auth.forgotPassword.title")}
+            />
+            <ForgotPasswordForm />
+          </div>
+        </AuthStoryShell>
+      );
+    },
   });
 
   const resetPasswordRoute = createRoute({
@@ -126,10 +136,11 @@ function createAuthStoryRouter(initialPath: AuthStoryPath) {
     validateSearch: (search) => resetSearchSchema.parse(search),
     component: function ResetPasswordStory() {
       const { token, error } = resetPasswordRoute.useSearch();
+      const { t } = useI18n();
       return (
         <AuthStoryShell>
           <div {...applyProps(undefined, undefined, styles.stack)}>
-            <AuthFormHeader title="Elige una contraseña nueva" />
+            <AuthFormHeader title={t("auth.resetPassword.title")} />
             <ResetPasswordForm invalid={error !== undefined} token={token} />
           </div>
         </AuthStoryShell>
@@ -143,10 +154,11 @@ function createAuthStoryRouter(initialPath: AuthStoryPath) {
     validateSearch: (search) => resetSearchSchema.pick({ error: true }).parse(search),
     component: function VerifyEmailStory() {
       const { error } = verifyEmailRoute.useSearch();
+      const { t } = useI18n();
       return (
         <AuthStoryShell>
           <div {...applyProps(undefined, undefined, styles.stack)}>
-            <AuthFormHeader title="Confirma tu correo" />
+            <AuthFormHeader title={t("emailVerification.notice.title")} />
             <VerifyEmailResult error={error} />
           </div>
         </AuthStoryShell>
@@ -210,10 +222,16 @@ function createAuthStoryRouter(initialPath: AuthStoryPath) {
   });
 }
 
-export function AuthRouterDecorator({ initialPath }: { initialPath: AuthStoryPath }) {
+export function AuthRouterDecorator({
+  initialPath,
+  locale = "es",
+}: {
+  initialPath: AuthStoryPath;
+  locale?: Locale;
+}) {
   const router = useMemo(() => createAuthStoryRouter(initialPath), [initialPath]);
   return (
-    <I18nProvider initialLocale="es">
+    <I18nProvider initialLocale={locale}>
       <RouterProvider router={router} />
     </I18nProvider>
   );

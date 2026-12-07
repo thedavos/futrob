@@ -109,4 +109,22 @@ describe("ResetPasswordForm", () => {
     expect(await screen.findByText("Contraseña actualizada")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", "/login");
   });
+
+  it("renders login and password reset flows in English when locale is en", async () => {
+    render(<AuthRouterDecorator initialPath="/login" locale="en" />);
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute(
+      "href",
+      "/forgot-password",
+    );
+    expect(screen.getByRole("button", { name: "Show password" })).toBeTruthy();
+
+    cleanup();
+    render(<AuthRouterDecorator initialPath="/reset-password?error=INVALID_TOKEN" locale="en" />);
+    expect(await screen.findByText("This link is no longer valid")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Request another link" })).toHaveAttribute(
+      "href",
+      "/forgot-password",
+    );
+  });
 });

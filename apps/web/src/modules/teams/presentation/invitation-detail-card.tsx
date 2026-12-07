@@ -24,6 +24,7 @@ import {
   UserIcon,
 } from "@phosphor-icons/react";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { statusBadgeFor, type InvitationInboxViewItem } from "./invitation-inbox-model.ts";
 
 const styles = stylex.create({
@@ -168,10 +169,14 @@ export function InvitationDetailCard({
   onAccept: (invitationId: string) => void;
   onDecline: (invitationId: string) => void;
 }>) {
-  const badge = statusBadgeFor(item.displayStatus);
+  const { t } = useI18n();
+  const badge = statusBadgeFor(item.displayStatus, t);
   const actionable = showActions && item.displayStatus === "pending";
   return (
-    <Card {...applyStyles(styles.card)} aria-label={`Detalle de la invitación de ${item.clubName}`}>
+    <Card
+      {...applyStyles(styles.card)}
+      aria-label={t("player.invitations.detail.ariaLabel", { club: item.clubName })}
+    >
       <div {...applyStyles(styles.body)}>
         <div {...applyStyles(styles.banner)}>
           <ClubCrestAvatar
@@ -181,7 +186,7 @@ export function InvitationDetailCard({
             style={bannerCrest.style}
           />
           <div {...applyStyles(styles.bannerCopy)}>
-            <Eyebrow>Invitación a equipo</Eyebrow>
+            <Eyebrow>{t("player.invitations.detail.eyebrow")}</Eyebrow>
             <span {...applyStyles(styles.bannerClub)}>{item.clubName}</span>
             <Badge variant={badge.variant}>{badge.label}</Badge>
           </div>
@@ -189,10 +194,14 @@ export function InvitationDetailCard({
 
         <div {...applyStyles(styles.facts)}>
           <div {...applyStyles(styles.factColumn)}>
-            <InvitationFact icon={UserIcon} label="Invitado por" value={item.invitedByName} />
+            <InvitationFact
+              icon={UserIcon}
+              label={t("player.invitations.detail.invitedBy")}
+              value={item.invitedByName}
+            />
             <InvitationFact
               icon={EnvelopeSimpleIcon}
-              label="Destinatario"
+              label={t("player.invitations.detail.recipient")}
               value={item.recipientLabel}
             />
           </div>
@@ -200,10 +209,14 @@ export function InvitationDetailCard({
           <div {...applyStyles(styles.factColumn)}>
             <InvitationFact
               icon={IdentificationBadgeIcon}
-              label="Rol ofrecido"
+              label={t("player.invitations.detail.offeredRole")}
               value={item.offeredRoleLabel}
             />
-            <InvitationFact icon={CalendarBlankIcon} label="Vence el" value={item.expiresLabel} />
+            <InvitationFact
+              icon={CalendarBlankIcon}
+              label={t("player.invitations.detail.expiresAt")}
+              value={item.expiresLabel}
+            />
           </div>
         </div>
 
@@ -213,7 +226,9 @@ export function InvitationDetailCard({
               <ChatCircleTextIcon size={20} />
             </span>
             <div {...applyStyles(styles.messageCopy)}>
-              <span {...applyStyles(typography.label)}>Mensaje del capitán</span>
+              <span {...applyStyles(typography.label)}>
+                {t("player.invitations.detail.captainMessage")}
+              </span>
               <blockquote {...applyStyles(typography.body, styles.messageQuote)}>
                 “{item.message}”
               </blockquote>
@@ -226,25 +241,23 @@ export function InvitationDetailCard({
             <span aria-hidden="true" {...applyStyles(styles.noteIcon)}>
               <InfoIcon size={16} />
             </span>
-            <span>Al aceptar, te unirás al equipo de {item.clubName} en Futrob.</span>
+            <span>{t("player.invitations.detail.acceptNote", { club: item.clubName })}</span>
           </p>
         ) : null}
 
         {respondFailed ? (
           <Alert variant="destructive">
-            <AlertDescription>
-              No pudimos registrar tu respuesta. Inténtalo de nuevo.
-            </AlertDescription>
+            <AlertDescription>{t("player.invitations.detail.respondError")}</AlertDescription>
           </Alert>
         ) : null}
 
         {actionable ? (
           <div {...applyStyles(styles.actions)}>
             <Button disabled={busy} onClick={() => onAccept(item.invitationId)}>
-              Aceptar invitación
+              {t("player.invitations.detail.acceptAction")}
             </Button>
             <Button disabled={busy} onClick={() => onDecline(item.invitationId)} variant="outline">
-              Rechazar invitación
+              {t("player.invitations.detail.declineAction")}
             </Button>
           </div>
         ) : null}
