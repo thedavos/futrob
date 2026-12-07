@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OrganizationSettingsPage } from "@/modules/organizations/presentation/organization-settings-page.tsx";
+import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 export const Route = createFileRoute("/_app/orgs/$orgId/settings/")({
-  head: () => ({ meta: [{ title: "Ajustes | Futrob" }] }),
+  head: localizedHead("pages.organization.settings.title"),
   component: OrganizationSettingsRoute,
 });
 

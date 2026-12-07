@@ -8,6 +8,7 @@ import type {
   RespondToRosterInvitationResponse,
 } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { PlayerInvitationsPage } from "./player-invitations-page.tsx";
 import {
@@ -45,9 +46,9 @@ const pending = playerRosterInvitationsFixture([
   rosterInvitationInboxItemFixture({ invitationId: "invitation-sirius", clubName: "Sirius FC" }),
 ]);
 
-function renderPage() {
+function renderPage(locale: Locale = "es") {
   return render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+    <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <QueryTestProvider>
         <PlayerInvitationsPage />
       </QueryTestProvider>
@@ -131,5 +132,19 @@ describe("PlayerInvitationsPage responses", () => {
       await screen.findByRole("region", { name: "Detalle de la invitación de Sirius FC" }),
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
+
+  it("renders list, detail card, badges, and accessible labels in English when locale is en", async () => {
+    listMyRosterInvitations.mockResolvedValue(pending);
+    renderPage("en");
+
+    expect(await screen.findByRole("region", { name: "Invitations list" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Invitation details from Sirius FC" })).toBeVisible();
+    expect(screen.getByPlaceholderText("Search invitation")).toBeVisible();
+    expect(screen.getByText("Team invitation")).toBeVisible();
+    expect(screen.getByText("Captain's message")).toBeVisible();
+    expect(screen.getByText("By accepting, you'll join Sirius FC's team on Futrob.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Accept invitation" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Decline invitation" })).toBeVisible();
   });
 });

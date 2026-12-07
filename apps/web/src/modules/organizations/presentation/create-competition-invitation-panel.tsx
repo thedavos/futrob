@@ -17,6 +17,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { CheckIcon, WarningCircleIcon, CopyIcon, LinkSimpleIcon } from "@phosphor-icons/react";
 import { buildInvitationShareUrl } from "@/modules/organizations/presentation/invitation-share-url.ts";
 import { useCreateCompetitionInvitationMutation } from "@/modules/organizations/presentation/organization-queries.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const styles = stylex.create({
   section: {
@@ -62,6 +63,7 @@ export function CreateCompetitionInvitationPanel({
   organizationId,
   competitionId,
 }: Readonly<{ organizationId: string; competitionId: string }>) {
+  const { t } = useI18n();
   const createInvitation = useCreateCompetitionInvitationMutation(organizationId, competitionId);
   const { isCopied, copyToClipboard, reset: resetCopied } = useCopyToClipboard();
   const [shareUrl, setShareUrl] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function CreateCompetitionInvitationPanel({
       });
       setShareUrl(buildInvitationShareUrl(created.token));
     } catch {
-      setError("No se pudo crear la invitación. Inténtalo de nuevo.");
+      setError(t("invitations.create.error"));
     }
   }
 
@@ -85,7 +87,7 @@ export function CreateCompetitionInvitationPanel({
     if (!shareUrl) return;
     const copied = await copyToClipboard(shareUrl);
     if (!copied) {
-      setError("No pudimos copiar el link. Cópialo manualmente.");
+      setError(t("invitations.create.copyError"));
     }
   }
 
@@ -93,10 +95,10 @@ export function CreateCompetitionInvitationPanel({
     <section aria-labelledby="invite-link-title" {...applyStyles(styles.section)}>
       <div {...applyStyles(styles.header)}>
         <h2 {...applyStyles(styles.title)} id="invite-link-title">
-          Invitar jugadores
+          {t("invitations.create.title")}
         </h2>
         <p {...applyStyles(typography.caption, styles.copy)}>
-          Genera un link de acceso a esta competición. Una persona puede usarlo una vez.
+          {t("invitations.create.description")}
         </p>
       </div>
 
@@ -113,13 +115,15 @@ export function CreateCompetitionInvitationPanel({
         type="button"
       >
         <LinkSimpleIcon aria-hidden="true" className={icon.className} style={icon.style} />
-        Generar link de invitación
+        {t("invitations.create.action")}
       </Button>
 
       {shareUrl ? (
         <div {...applyStyles(styles.share)}>
           <Field name="shareUrl">
-            <FieldLabel htmlFor="invitation-share-url">Link compartible</FieldLabel>
+            <FieldLabel htmlFor="invitation-share-url">
+              {t("invitations.create.shareUrlLabel")}
+            </FieldLabel>
             <Input id="invitation-share-url" name="shareUrl" readOnly value={shareUrl} />
           </Field>
           <Button onClick={() => void handleCopy()} type="button" variant="outline">
@@ -128,7 +132,7 @@ export function CreateCompetitionInvitationPanel({
             ) : (
               <CopyIcon aria-hidden="true" className={icon.className} style={icon.style} />
             )}
-            {isCopied ? "Copiado" : "Copiar link"}
+            {isCopied ? t("invitations.create.copied") : t("invitations.create.copy")}
           </Button>
         </div>
       ) : null}

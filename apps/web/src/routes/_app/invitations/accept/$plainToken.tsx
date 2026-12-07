@@ -7,12 +7,14 @@ import {
   localizeInvitationAcceptFailure,
 } from "@/modules/organizations/presentation/accept-invitation-once.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 export const Route = createFileRoute("/_app/invitations/accept/$plainToken")({
   ssr: false,
   preload: false,
   staleTime: Infinity,
   gcTime: Infinity,
+  head: localizedHead("invitations.accept.title"),
   pendingComponent: AcceptInvitationPending,
   loader: ({ params, preload }) =>
     loadCompetitionInvitationAccept(params.plainToken, preload, () =>

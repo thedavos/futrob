@@ -392,6 +392,11 @@ export interface MessageParamsByKey {
   readonly "player.gameData.clubs.meta": { readonly id: string };
   readonly "player.eaClubs.associatedOn": { readonly date: string };
   readonly "player.competitions.teamLabel": { readonly name: string };
+  readonly "invitations.accept.retryIn": { readonly seconds: number };
+  readonly "player.invitations.detail.ariaLabel": { readonly club: string };
+  readonly "player.invitations.detail.acceptNote": { readonly club: string };
+  readonly "player.invitations.received.daysAgo": { readonly days: number };
+  readonly "player.invitations.received.onDate": { readonly date: string };
   readonly "onboarding.club.search.retry": { readonly seconds: number };
   readonly "onboarding.club.search.loadingStatus": { readonly query: string };
   readonly "onboarding.club.search.empty": { readonly query: string };

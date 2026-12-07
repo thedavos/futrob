@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { SupportErrorAlert } from "./support-error-alert.tsx";
 
 const styles = stylex.create({
@@ -22,9 +23,11 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div {...applyProps(undefined, undefined, styles.frame)}>
-        <Story />
-      </div>
+      <I18nProvider initialLocale="es">
+        <div {...applyProps(undefined, undefined, styles.frame)}>
+          <Story />
+        </div>
+      </I18nProvider>
     ),
   ],
 } satisfies Meta<typeof SupportErrorAlert>;

@@ -47,7 +47,9 @@ import {
   type SignupValues,
 } from "@/modules/identity/presentation/signup-form-validation.ts";
 import { useFormValidation } from "@/shared/presentation/forms/use-form-validation.ts";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { LEGAL_HREFS } from "@/shared/presentation/legal/legal-hrefs.ts";
 
 const styles = stylex.create({
@@ -141,32 +143,24 @@ const styles = stylex.create({
 
 interface SignupFailure {
   fieldErrors?: FormErrors<AuthFormField>;
-  message?: string;
+  messageKey?: ParameterlessMessageKey;
 }
 
-function signupFailure(error: AuthClientError): SignupFailure {
-  if (error.status === 0) {
-    return { message: AUTH_ERROR_NETWORK };
-  }
+function signupFailure(error: AuthClientError, t: Translator): SignupFailure {
+  if (error.status === 0) return { messageKey: AUTH_ERROR_NETWORK };
 
   switch (error.code) {
     case undefined:
-      return { message: AUTH_ERROR_GENERIC };
+      return { messageKey: AUTH_ERROR_GENERIC };
     case "USER_ALREADY_EXISTS":
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-      return {
-        fieldErrors: { email: "Ya existe una cuenta con este correo." },
-      };
+      return { fieldErrors: { email: t("auth.error.emailAlreadyExists") } };
     case "INVALID_EMAIL":
-      return {
-        fieldErrors: { email: AUTH_VALIDATION_EMAIL },
-      };
+      return { fieldErrors: { email: t(AUTH_VALIDATION_EMAIL) } };
     case "PASSWORD_TOO_SHORT":
-      return {
-        fieldErrors: { password: AUTH_VALIDATION_PASSWORD_LENGTH },
-      };
+      return { fieldErrors: { password: t(AUTH_VALIDATION_PASSWORD_LENGTH) } };
     default:
-      return { message: AUTH_ERROR_GENERIC };
+      return { messageKey: AUTH_ERROR_GENERIC };
   }
 }
 
@@ -207,14 +201,14 @@ export function SignupForm() {
       const result = await authClient.signUp.email(values);
 
       if (result.error !== null) {
-        const failure = signupFailure(result.error);
+        const failure = signupFailure(result.error, t);
         if (failure.fieldErrors !== undefined) {
           validation.applyServerErrors(failure.fieldErrors);
         }
         setState(
-          failure.message === undefined
+          failure.messageKey === undefined
             ? { status: "error" }
-            : { status: "error", message: failure.message },
+            : { status: "error", messageKey: failure.messageKey },
         );
         return;
       }
@@ -224,11 +218,13 @@ export function SignupForm() {
     } catch (error) {
       setState({
         status: "error",
-        message:
+        messageKey:
           error instanceof Error && isNetworkError(error) ? AUTH_ERROR_NETWORK : AUTH_ERROR_GENERIC,
       });
     }
   }
+
+  const translateKey = (key: ParameterlessMessageKey | null) => (key ? t(key) : null);
 
   return (
     <Form<SignupValues>
@@ -239,9 +235,9 @@ export function SignupForm() {
       style={form.style}
     >
       <div {...applyStyles(styles.fields)}>
-        {state.status === "error" && state.message !== undefined ? (
+        {state.status === "error" && state.messageKey !== undefined ? (
           <div role="alert" {...applyStyles(styles.error)}>
-            {state.message}
+            {t(state.messageKey)}
           </div>
         ) : null}
 
@@ -249,15 +245,15 @@ export function SignupForm() {
           {...validation.getFieldValidationProps("name")}
           disabled={isSubmitting}
           name="name"
-          validate={(value) => validateSignupField("name", readFormString(value))}
+          validate={(value) => translateKey(validateSignupField("name", readFormString(value)))}
         >
-          <FieldLabel htmlFor="name">Nombre completo</FieldLabel>
+          <FieldLabel htmlFor="name">{t("auth.field.name.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="name"
             disabled={isSubmitting}
             id="name"
             name="name"
-            placeholder="Ingresa tu nombre completo"
+            placeholder={t("auth.field.name.placeholder")}
             startIcon={UserIcon}
           />
           <FieldError />
@@ -267,15 +263,15 @@ export function SignupForm() {
           {...validation.getFieldValidationProps("email")}
           disabled={isSubmitting}
           name="email"
-          validate={(value) => validateSignupField("email", readFormString(value))}
+          validate={(value) => translateKey(validateSignupField("email", readFormString(value)))}
         >
-          <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>
+          <FieldLabel htmlFor="email">{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="email"
             disabled={isSubmitting}
             id="email"
             name="email"
-            placeholder="ejemplo@correo.com"
+            placeholder={t("auth.field.email.placeholder")}
             startIcon={EnvelopeSimpleIcon}
             type="email"
           />
@@ -286,15 +282,15 @@ export function SignupForm() {
           {...validation.getFieldValidationProps("password")}
           disabled={isSubmitting}
           name="password"
-          validate={(value) => validateSignupField("password", readFormString(value))}
+          validate={(value) => translateKey(validateSignupField("password", readFormString(value)))}
         >
-          <FieldLabel htmlFor="password">Contraseña</FieldLabel>
+          <FieldLabel htmlFor="password">{t("auth.field.password.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="new-password"
             disabled={isSubmitting}
             endAction={
               <Button
-                aria-label={isPasswordVisible ? "Ocultar contraseña" : "Mostrar contraseña"}
+                aria-label={t(isPasswordVisible ? "auth.password.hide" : "auth.password.show")}
                 aria-pressed={isPasswordVisible}
                 className={toggle.className}
                 disabled={isSubmitting}
@@ -316,14 +312,14 @@ export function SignupForm() {
             onChange={() => {
               setTimeout(() => confirmationValidation.actionsRef.current?.validate(), 0);
             }}
-            placeholder="Crea una contraseña"
+            placeholder={t("auth.field.password.createPlaceholder")}
             startIcon={LockIcon}
             type={isPasswordVisible ? "text" : "password"}
           />
           <FieldValidity>
             {({ validity }) =>
               validity.valid === false ? null : (
-                <FieldDescription>{AUTH_PASSWORD_HINT}</FieldDescription>
+                <FieldDescription>{t(AUTH_PASSWORD_HINT)}</FieldDescription>
               )
             }
           </FieldValidity>
@@ -335,20 +331,22 @@ export function SignupForm() {
           disabled={isSubmitting}
           name="confirmPassword"
           validate={(value, values) =>
-            validatePasswordConfirmation(readFormString(value), readFormString(values.password))
+            translateKey(
+              validatePasswordConfirmation(readFormString(value), readFormString(values.password)),
+            )
           }
         >
-          <FieldLabel htmlFor="confirmPassword">Repetir contraseña</FieldLabel>
+          <FieldLabel htmlFor="confirmPassword">{t("auth.field.confirmPassword.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="new-password"
             disabled={isSubmitting}
             endAction={
               <Button
-                aria-label={
+                aria-label={t(
                   isConfirmationVisible
-                    ? "Ocultar contraseña repetida"
-                    : "Mostrar contraseña repetida"
-                }
+                    ? "auth.password.hideConfirmation"
+                    : "auth.password.showConfirmation",
+                )}
                 aria-pressed={isConfirmationVisible}
                 className={toggle.className}
                 disabled={isSubmitting}
@@ -364,7 +362,7 @@ export function SignupForm() {
             }
             id="confirmPassword"
             name="confirmPassword"
-            placeholder="Repite tu contraseña"
+            placeholder={t("auth.field.confirmPassword.placeholder")}
             startIcon={LockIcon}
             type={isConfirmationVisible ? "text" : "password"}
           />
@@ -391,13 +389,13 @@ export function SignupForm() {
           type="submit"
           variant="default"
         >
-          Crear cuenta
+          {t("auth.signup.submit")}
         </Button>
 
         <p {...applyStyles(styles.footer)}>
-          ¿Ya tienes una cuenta?{" "}
+          {t("auth.signup.hasAccount")}{" "}
           <Link className={link.className} search={{ redirectTo }} style={link.style} to="/login">
-            Iniciar sesión
+            {t("auth.signup.signIn")}
           </Link>
         </p>
       </div>

@@ -12,6 +12,7 @@ import {
   PageHeaderTitle,
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   SupportErrorAlert,
   type SupportError,
@@ -60,6 +61,7 @@ export function AcceptInvitationDeepLink({
   onRetry?: () => void;
   retrying?: boolean;
 }>) {
+  const { t } = useI18n();
   const retry = useRetryAfterCountdown();
   const startedForError = useRef<SupportError | null>(null);
   if (error?.retryAfterSeconds && error !== startedForError.current) {
@@ -74,9 +76,9 @@ export function AcceptInvitationDeepLink({
         <span {...applyStyles(styles.wordmark)}>Futrob</span>
       </header>
       <PageHeader>
-        <PageHeaderTitle>Únete a una competición</PageHeaderTitle>
+        <PageHeaderTitle>{t("invitations.accept.title")}</PageHeaderTitle>
         <PageHeaderDescription>
-          {error ? "No se pudo completar la invitación." : "Estamos validando tu invitación…"}
+          {error ? t("invitations.accept.deepLinkFailed") : t("invitations.accept.deepLinkPending")}
         </PageHeaderDescription>
       </PageHeader>
       {error ? (
@@ -87,15 +89,15 @@ export function AcceptInvitationDeepLink({
           {onRetry ? (
             <Button disabled={retrying || retry.blocked} onClick={onRetry} type="button">
               {retrying
-                ? "Procesando…"
+                ? t("invitations.accept.submitting")
                 : retry.blocked
-                  ? `Reintentar en ${retry.remainingSeconds} s`
-                  : "Reintentar invitación"}
+                  ? t("invitations.accept.retryIn", { seconds: retry.remainingSeconds })
+                  : t("invitations.accept.retryAction")}
             </Button>
           ) : null}
         </div>
       ) : (
-        <Caption>Un momento…</Caption>
+        <Caption>{t("invitations.accept.oneMoment")}</Caption>
       )}
     </main>
   );

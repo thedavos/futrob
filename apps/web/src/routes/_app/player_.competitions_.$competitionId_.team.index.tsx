@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CaptainRosterPage } from "@/modules/teams/presentation/captain/captain-roster-page.tsx";
+import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 export const Route = createFileRoute("/_app/player_/competitions_/$competitionId_/team/")({
-  head: () => ({ meta: [{ title: "Mi equipo | Futrob" }] }),
+  head: localizedHead("pages.competitionPlayer.team.title"),
   component: PlayerTeamPage,
 });
 

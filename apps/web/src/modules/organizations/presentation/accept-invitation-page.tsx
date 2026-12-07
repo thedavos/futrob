@@ -2,6 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, PageHeader, PageHeaderDescription, PageHeaderTitle } from "@futrob/ui";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { AcceptInvitationForm } from "./accept-invitation-form.tsx";
 
 const styles = stylex.create({
@@ -12,13 +13,12 @@ const styles = stylex.create({
 });
 
 export function AcceptInvitationPage({ initialToken }: Readonly<{ initialToken?: string }>) {
+  const { t } = useI18n();
   return (
     <main {...applyStyles(styles.main)}>
       <PageHeader>
-        <PageHeaderTitle>Únete a una competición</PageHeaderTitle>
-        <PageHeaderDescription>
-          Escribe el código que recibiste para acceder directamente a la competición.
-        </PageHeaderDescription>
+        <PageHeaderTitle>{t("invitations.accept.title")}</PageHeaderTitle>
+        <PageHeaderDescription>{t("invitations.accept.description")}</PageHeaderDescription>
       </PageHeader>
       <AcceptInvitationForm initialToken={initialToken} />
     </main>

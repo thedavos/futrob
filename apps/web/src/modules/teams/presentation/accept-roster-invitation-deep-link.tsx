@@ -13,6 +13,7 @@ import {
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   SupportErrorAlert,
   type SupportError,
@@ -64,6 +65,7 @@ export function AcceptRosterInvitationDeepLink({
   onRetry?: () => void;
   retrying?: boolean;
 }>) {
+  const { t } = useI18n();
   const retry = useRetryAfterCountdown();
   const startedForError = useRef<SupportError | null>(null);
   if (error?.retryAfterSeconds && error !== startedForError.current) {
@@ -78,11 +80,11 @@ export function AcceptRosterInvitationDeepLink({
         <span {...applyStyles(styles.wordmark)}>Futrob</span>
       </header>
       <PageHeader>
-        <PageHeaderTitle>Únete a una plantilla</PageHeaderTitle>
+        <PageHeaderTitle>{t("rosterInvitations.accept.title")}</PageHeaderTitle>
         <PageHeaderDescription>
           {error
-            ? "No se pudo completar la invitación a la plantilla."
-            : "Estamos procesando tu invitación para unirte al equipo."}
+            ? t("rosterInvitations.accept.deepLinkFailed")
+            : t("rosterInvitations.accept.deepLinkPending")}
         </PageHeaderDescription>
       </PageHeader>
       {error ? (
@@ -93,16 +95,16 @@ export function AcceptRosterInvitationDeepLink({
           {onRetry ? (
             <Button disabled={retrying || retry.blocked} onClick={onRetry} type="button">
               {retrying
-                ? "Procesando…"
+                ? t("invitations.accept.submitting")
                 : retry.blocked
-                  ? `Reintentar en ${retry.remainingSeconds} s`
-                  : "Reintentar invitación"}
+                  ? t("invitations.accept.retryIn", { seconds: retry.remainingSeconds })
+                  : t("invitations.accept.retryAction")}
             </Button>
           ) : null}
         </div>
       ) : (
         <p {...applyStyles(typography.subtitle, styles.pending)}>
-          Procesando tu invitación a la plantilla…
+          {t("rosterInvitations.accept.deepLinkProcessing")}
         </p>
       )}
     </main>

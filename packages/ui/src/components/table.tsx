@@ -235,12 +235,15 @@ function TableCaption({
 }
 
 function TableEmpty({
-  children = "No hay datos para mostrar.",
+  children,
   className,
   style,
   colSpan,
   ...props
-}: Omit<React.ComponentProps<"td">, "className"> & { className?: HostClassName }) {
+}: Omit<React.ComponentProps<"td">, "className" | "children"> & {
+  children: React.ReactNode;
+  className?: HostClassName;
+}) {
   return (
     <td
       data-slot="table-empty"

@@ -5,11 +5,11 @@ import { LAYERING_TOKENS } from "@futrob/ui-tokens";
 
 import { z } from "#styles/tokens.stylex";
 import { Logo } from "../logo.tsx";
-import { BreadcrumbEllipsis } from "./breadcrumb.tsx";
+import { Breadcrumb, BreadcrumbEllipsis } from "./breadcrumb.tsx";
 import { Button } from "./button.tsx";
 import { Caption } from "./caption/caption.tsx";
 import { Stepper } from "./stepper.tsx";
-import { Table, TableBody, TableCell, TableRow } from "./table.tsx";
+import { Table, TableBody, TableCell, TableEmpty, TableRow } from "./table.tsx";
 import { Text } from "./text/text.tsx";
 
 describe("Button", () => {
@@ -22,6 +22,14 @@ describe("Button", () => {
     );
     expect(linkMarkup.startsWith("<a")).toBe(true);
     expect(linkMarkup).not.toMatch(/autocomplete=/i);
+  });
+});
+
+describe("Breadcrumb", () => {
+  it("uses the caller-provided localized aria-label without a hardcoded Spanish fallback", () => {
+    const markup = renderToStaticMarkup(createElement(Breadcrumb, { "aria-label": "Breadcrumb" }));
+    expect(markup).toContain('aria-label="Breadcrumb"');
+    expect(markup).not.toContain("Migas de pan");
   });
 });
 
@@ -137,6 +145,26 @@ describe("Table", () => {
     );
     expect(decorativeMarkup).toContain('tabindex="-1"');
     expect(decorativeMarkup).not.toContain('tabindex="0"');
+  });
+
+  it("renders TableEmpty with caller-provided localized copy", () => {
+    const markup = renderToStaticMarkup(
+      createElement(
+        Table,
+        null,
+        createElement(
+          TableBody,
+          null,
+          createElement(
+            TableRow,
+            null,
+            createElement(TableEmpty, { colSpan: 3, children: "No records." }),
+          ),
+        ),
+      ),
+    );
+    expect(markup).toContain(">No records.</td>");
+    expect(markup).not.toContain("No hay datos para mostrar.");
   });
 });
 

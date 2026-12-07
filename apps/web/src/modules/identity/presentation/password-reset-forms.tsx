@@ -41,6 +41,8 @@ import {
   validateSignupField,
 } from "@/modules/identity/presentation/signup-form-validation.ts";
 import { useFormValidation } from "@/shared/presentation/forms/use-form-validation.ts";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 /** Where the auth server sends a checked reset link (see apps/auth `PASSWORD_RESET_WEB_CALLBACK`). */
 export const PASSWORD_RESET_PATH = "/reset-password";
@@ -82,18 +84,19 @@ const styles = stylex.create({
   },
 });
 
-function requestFailureMessage(error: AuthClientError): string {
+function requestFailureKey(error: AuthClientError): ParameterlessMessageKey {
   if (error.status === 0) return AUTH_ERROR_NETWORK;
-  if (error.status === 429) return "Demasiados intentos. Espera un minuto e intenta de nuevo.";
+  if (error.status === 429) return "auth.error.tooManyAttempts";
   return AUTH_ERROR_GENERIC;
 }
 
-function BackToLogin({ label = "Volver a iniciar sesión" }: { label?: string }) {
+function BackToLogin({ label }: { readonly label?: string }) {
+  const { t } = useI18n();
   const link = applyStyles(styles.link);
   return (
     <p {...applyStyles(styles.footer)}>
       <Link className={link.className} style={link.style} to="/login">
-        {label}
+        {label ?? t("auth.forgotPassword.backToLogin")}
       </Link>
     </p>
   );
@@ -104,6 +107,7 @@ function BackToLogin({ label = "Volver a iniciar sesión" }: { label?: string })
  * so this page never tells who has a Futrob account.
  */
 export function ForgotPasswordForm() {
+  const { t } = useI18n();
   const [state, setState] = useState<AuthFormState>({ status: "idle" });
   const validation = useFormValidation<"email">();
   const isSubmitting = state.status === "submitting";
@@ -120,12 +124,12 @@ export function ForgotPasswordForm() {
       setState(
         result.error === null
           ? { status: "success" }
-          : { status: "error", message: requestFailureMessage(result.error) },
+          : { status: "error", messageKey: requestFailureKey(result.error) },
       );
     } catch (error) {
       setState({
         status: "error",
-        message:
+        messageKey:
           error instanceof Error && isNetworkError(error) ? AUTH_ERROR_NETWORK : AUTH_ERROR_GENERIC,
       });
     }
@@ -136,11 +140,8 @@ export function ForgotPasswordForm() {
       <div {...applyStyles(styles.form)}>
         <Alert variant="success">
           <CheckCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
-          <AlertTitle>Revisa tu correo</AlertTitle>
-          <AlertDescription>
-            Si hay una cuenta con ese correo, te enviamos un enlace para elegir una contraseña
-            nueva. Vence en 1 hora y solo funciona una vez.
-          </AlertDescription>
+          <AlertTitle>{t("auth.forgotPassword.sentTitle")}</AlertTitle>
+          <AlertDescription>{t("auth.forgotPassword.sentDescription")}</AlertDescription>
         </Alert>
         <BackToLogin />
       </div>
@@ -156,24 +157,27 @@ export function ForgotPasswordForm() {
       style={form.style}
     >
       <div {...applyStyles(styles.fields)}>
-        {state.status === "error" && state.message !== undefined ? (
+        {state.status === "error" && state.messageKey !== undefined ? (
           <div role="alert" {...applyStyles(styles.error)}>
-            {state.message}
+            {t(state.messageKey)}
           </div>
         ) : null}
         <Field
           {...validation.getFieldValidationProps("email")}
           disabled={isSubmitting}
           name="email"
-          validate={(value) => validateLoginField("email", readFormString(value))}
+          validate={(value) => {
+            const key = validateLoginField("email", readFormString(value));
+            return key ? t(key) : null;
+          }}
         >
-          <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>
+          <FieldLabel htmlFor="email">{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="email"
             disabled={isSubmitting}
             id="email"
             name="email"
-            placeholder="ejemplo@correo.com"
+            placeholder={t("auth.field.email.placeholder")}
             startIcon={EnvelopeSimpleIcon}
             type="email"
           />
@@ -187,7 +191,7 @@ export function ForgotPasswordForm() {
           style={submit.style}
           type="submit"
         >
-          Enviar enlace
+          {t("auth.forgotPassword.submit")}
         </Button>
         <BackToLogin />
       </div>
@@ -196,18 +200,17 @@ export function ForgotPasswordForm() {
 }
 
 function InvalidResetLink() {
+  const { t } = useI18n();
   const link = applyStyles(styles.link);
   return (
     <div {...applyStyles(styles.form)}>
       <Alert variant="destructive">
         <WarningCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
-        <AlertTitle>Este enlace ya no sirve</AlertTitle>
-        <AlertDescription>
-          Ya se usó o venció. Pide otro y usa el más reciente que te llegue.
-        </AlertDescription>
+        <AlertTitle>{t("auth.resetPassword.invalidTitle")}</AlertTitle>
+        <AlertDescription>{t("auth.resetPassword.invalidDescription")}</AlertDescription>
       </Alert>
       <Link className={link.className} style={link.style} to="/forgot-password">
-        Pedir otro enlace
+        {t("auth.resetPassword.requestAnother")}
       </Link>
     </div>
   );
@@ -228,6 +231,7 @@ export function ResetPasswordForm({
   token,
   invalid = false,
 }: Readonly<{ token: string | undefined; invalid?: boolean }>) {
+  const { t } = useI18n();
   const [state, setState] = useState<ResetState>(
     invalid || token === undefined ? { status: "invalid-link" } : { status: "idle" },
   );
@@ -237,6 +241,7 @@ export function ResetPasswordForm({
   const form = applyStyles(styles.form);
   const toggle = applyStyles(styles.toggle);
   const submit = applyStyles(styles.submit);
+  const translateKey = (key: ParameterlessMessageKey | null) => (key ? t(key) : null);
 
   if (state.status === "invalid-link" || token === undefined) {
     return <InvalidResetLink />;
@@ -247,12 +252,10 @@ export function ResetPasswordForm({
       <div {...applyStyles(styles.form)}>
         <Alert variant="success">
           <CheckCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
-          <AlertTitle>Contraseña actualizada</AlertTitle>
-          <AlertDescription>
-            Cerramos todas tus sesiones. Inicia sesión con tu contraseña nueva.
-          </AlertDescription>
+          <AlertTitle>{t("auth.resetPassword.successTitle")}</AlertTitle>
+          <AlertDescription>{t("auth.resetPassword.successDescription")}</AlertDescription>
         </Alert>
-        <BackToLogin label="Iniciar sesión" />
+        <BackToLogin label={t("auth.login.submit")} />
       </div>
     );
   }
@@ -266,12 +269,12 @@ export function ResetPasswordForm({
       } else if (result.error.code === "INVALID_TOKEN") {
         setState({ status: "invalid-link" });
       } else {
-        setState({ status: "error", message: requestFailureMessage(result.error) });
+        setState({ status: "error", messageKey: requestFailureKey(result.error) });
       }
     } catch (error) {
       setState({
         status: "error",
-        message:
+        messageKey:
           error instanceof Error && isNetworkError(error) ? AUTH_ERROR_NETWORK : AUTH_ERROR_GENERIC,
       });
     }
@@ -279,7 +282,7 @@ export function ResetPasswordForm({
 
   const visibility = (
     <Button
-      aria-label={isPasswordVisible ? "Ocultar contraseña" : "Mostrar contraseña"}
+      aria-label={t(isPasswordVisible ? "auth.password.hide" : "auth.password.show")}
       aria-pressed={isPasswordVisible}
       className={toggle.className}
       disabled={isSubmitting}
@@ -303,29 +306,29 @@ export function ResetPasswordForm({
       style={form.style}
     >
       <div {...applyStyles(styles.fields)}>
-        {state.status === "error" && state.message !== undefined ? (
+        {state.status === "error" && state.messageKey !== undefined ? (
           <div role="alert" {...applyStyles(styles.error)}>
-            {state.message}
+            {t(state.messageKey)}
           </div>
         ) : null}
         <Field
           {...validation.getFieldValidationProps("password")}
           disabled={isSubmitting}
           name="password"
-          validate={(value) => validateSignupField("password", readFormString(value))}
+          validate={(value) => translateKey(validateSignupField("password", readFormString(value)))}
         >
-          <FieldLabel htmlFor="password">Contraseña nueva</FieldLabel>
+          <FieldLabel htmlFor="password">{t("auth.field.newPassword.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="new-password"
             disabled={isSubmitting}
             endAction={visibility}
             id="password"
             name="password"
-            placeholder="Crea una contraseña"
+            placeholder={t("auth.field.password.createPlaceholder")}
             startIcon={LockIcon}
             type={isPasswordVisible ? "text" : "password"}
           />
-          <FieldDescription>{AUTH_PASSWORD_HINT}</FieldDescription>
+          <FieldDescription>{t(AUTH_PASSWORD_HINT)}</FieldDescription>
           <FieldError />
         </Field>
         <Field
@@ -333,16 +336,18 @@ export function ResetPasswordForm({
           disabled={isSubmitting}
           name="confirmPassword"
           validate={(value, values) =>
-            validatePasswordConfirmation(readFormString(value), readFormString(values.password))
+            translateKey(
+              validatePasswordConfirmation(readFormString(value), readFormString(values.password)),
+            )
           }
         >
-          <FieldLabel htmlFor="confirmPassword">Repetir contraseña</FieldLabel>
+          <FieldLabel htmlFor="confirmPassword">{t("auth.field.confirmPassword.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="new-password"
             disabled={isSubmitting}
             id="confirmPassword"
             name="confirmPassword"
-            placeholder="Repite tu contraseña"
+            placeholder={t("auth.field.confirmPassword.placeholder")}
             startIcon={LockIcon}
             type={isPasswordVisible ? "text" : "password"}
           />
@@ -356,7 +361,7 @@ export function ResetPasswordForm({
           style={submit.style}
           type="submit"
         >
-          Guardar contraseña
+          {t("auth.resetPassword.submit")}
         </Button>
         <BackToLogin />
       </div>

@@ -1,6 +1,8 @@
 import type { AcceptRosterInvitationResponse } from "@futrob/api-contracts";
 import { isRedirect, redirect } from "@tanstack/react-router";
 import { FutrobApiError } from "@futrob/sdk";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { createRunOnceByKey } from "@/shared/presentation/run-once-by-key.ts";
 import type { SupportError } from "@/shared/presentation/support-error-alert.tsx";
 import { teamsBrowserClient } from "./teams-browser-client.ts";
@@ -23,43 +25,64 @@ export function resetRosterInvitationAcceptOnceForTests(): void {
   once.clear();
 }
 
-export function rosterInvitationErrorMessage(code: string): string {
+export function rosterInvitationErrorKey(code: string): ParameterlessMessageKey {
   switch (code) {
     case "teams.roster_invitation_not_found":
-      return "No encontramos esa invitación a la plantilla.";
+      return "rosterInvitations.accept.error.notFound";
     case "teams.roster_invitation_expired":
-      return "La invitación a la plantilla ha caducado.";
+      return "rosterInvitations.accept.error.expired";
     case "teams.roster_invitation_revoked":
-      return "La invitación a la plantilla fue revocada.";
+      return "rosterInvitations.accept.error.revoked";
     case "teams.roster_full":
-      return "La plantilla ya está completa.";
+      return "rosterInvitations.accept.error.rosterFull";
     case "teams.roster_competition_conflict":
-      return "Ya perteneces a otro equipo en esta competición.";
+      return "rosterInvitations.accept.error.conflict";
     case "teams.roster_locked":
-      return "La plantilla está cerrada para esta competición.";
+      return "rosterInvitations.accept.error.rosterLocked";
     case "teams.roster_invitation_invalid":
-      return "La invitación a la plantilla ya no es válida.";
+      return "rosterInvitations.accept.error.invalid";
     default:
-      return "No se pudo unirte a la plantilla. Inténtalo de nuevo.";
+      return "rosterInvitations.accept.error.generic";
   }
 }
 
-export function rosterInvitationAcceptFailure(error: Error | null): SupportError {
+export function rosterInvitationErrorMessage(code: string, t: Translator): string {
+  return t(rosterInvitationErrorKey(code));
+}
+
+export type RosterInvitationAcceptFailure = Omit<SupportError, "message"> & {
+  readonly kind: "catalog";
+  readonly messageKey: ParameterlessMessageKey;
+};
+
+export function rosterInvitationAcceptFailure(error: Error | null): RosterInvitationAcceptFailure {
   if (error instanceof FutrobApiError) {
     return {
-      message: error.retryAfterSeconds
-        ? "Alcanzaste el límite temporal de invitaciones."
-        : rosterInvitationErrorMessage(error.code),
+      kind: "catalog",
+      messageKey: error.retryAfterSeconds
+        ? "invitations.accept.rateLimited"
+        : rosterInvitationErrorKey(error.code),
       requestId: error.requestId,
       retryAfterSeconds: error.retryAfterSeconds,
     };
   }
-  return { message: rosterInvitationErrorMessage("unknown") };
+  return { kind: "catalog", messageKey: rosterInvitationErrorKey("unknown") };
+}
+
+export function localizeRosterInvitationAcceptFailure(
+  failure: RosterInvitationAcceptFailure,
+  t: Translator,
+): SupportError {
+  return {
+    message: t(failure.messageKey),
+    requestId: failure.requestId,
+    retryAfterSeconds: failure.retryAfterSeconds,
+  };
 }
 
 export type RosterInvitationAcceptLoaderResult =
   | { readonly kind: "preload" }
-  | { readonly kind: "error"; readonly error: SupportError };
+  | { readonly kind: "error"; readonly error: RosterInvitationAcceptFailure };
 
 export async function loadRosterInvitationAccept(
   token: string,

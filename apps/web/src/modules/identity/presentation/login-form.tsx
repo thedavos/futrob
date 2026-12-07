@@ -30,6 +30,8 @@ import {
   type LoginValues,
 } from "@/modules/identity/presentation/login-form-validation.ts";
 import { useFormValidation } from "@/shared/presentation/forms/use-form-validation.ts";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const styles = stylex.create({
   form: {
@@ -119,7 +121,7 @@ const styles = stylex.create({
   },
 });
 
-function loginErrorMessage(error: AuthClientError): string {
+function loginErrorKey(error: AuthClientError): ParameterlessMessageKey {
   if (error.status === 0) {
     return AUTH_ERROR_NETWORK;
   }
@@ -132,13 +134,14 @@ function loginErrorMessage(error: AuthClientError): string {
     case "INVALID_EMAIL_OR_PASSWORD":
     case "INVALID_PASSWORD":
     case "USER_NOT_FOUND":
-      return "El correo o la contraseña no son correctos.";
+      return "auth.error.invalidCredentials";
     default:
       return AUTH_ERROR_GENERIC;
   }
 }
 
 export function LoginForm() {
+  const { t } = useI18n();
   const { redirectTo, afterAuthenticated } = useAuthResume();
   const [state, setState] = useState<AuthFormState>({ status: "idle" });
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -172,7 +175,7 @@ export function LoginForm() {
       const result = await authClient.signIn.email(values);
 
       if (result.error !== null) {
-        setState({ status: "error", message: loginErrorMessage(result.error) });
+        setState({ status: "error", messageKey: loginErrorKey(result.error) });
         return;
       }
 
@@ -181,7 +184,7 @@ export function LoginForm() {
     } catch (error) {
       setState({
         status: "error",
-        message:
+        messageKey:
           error instanceof Error && isNetworkError(error) ? AUTH_ERROR_NETWORK : AUTH_ERROR_GENERIC,
       });
     }
@@ -196,9 +199,9 @@ export function LoginForm() {
       style={form.style}
     >
       <div {...applyStyles(styles.fields)}>
-        {state.status === "error" && state.message !== undefined ? (
+        {state.status === "error" && state.messageKey !== undefined ? (
           <div role="alert" {...applyStyles(styles.error)}>
-            {state.message}
+            {t(state.messageKey)}
           </div>
         ) : null}
 
@@ -206,15 +209,18 @@ export function LoginForm() {
           {...validation.getFieldValidationProps("email")}
           disabled={isSubmitting}
           name="email"
-          validate={(value) => validateLoginField("email", readFormString(value))}
+          validate={(value) => {
+            const key = validateLoginField("email", readFormString(value));
+            return key ? t(key) : null;
+          }}
         >
-          <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>
+          <FieldLabel htmlFor="email">{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="email"
             disabled={isSubmitting}
             id="email"
             name="email"
-            placeholder="ejemplo@correo.com"
+            placeholder={t("auth.field.email.placeholder")}
             startIcon={EnvelopeSimpleIcon}
             type="email"
           />
@@ -225,15 +231,18 @@ export function LoginForm() {
           {...validation.getFieldValidationProps("password")}
           disabled={isSubmitting}
           name="password"
-          validate={(value) => validateLoginField("password", readFormString(value))}
+          validate={(value) => {
+            const key = validateLoginField("password", readFormString(value));
+            return key ? t(key) : null;
+          }}
         >
-          <FieldLabel htmlFor="password">Contraseña</FieldLabel>
+          <FieldLabel htmlFor="password">{t("auth.field.password.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="current-password"
             disabled={isSubmitting}
             endAction={
               <Button
-                aria-label={isPasswordVisible ? "Ocultar contraseña" : "Mostrar contraseña"}
+                aria-label={t(isPasswordVisible ? "auth.password.hide" : "auth.password.show")}
                 aria-pressed={isPasswordVisible}
                 className={toggle.className}
                 disabled={isSubmitting}
@@ -252,13 +261,13 @@ export function LoginForm() {
             }
             id="password"
             name="password"
-            placeholder="Ingresa tu contraseña"
+            placeholder={t("auth.field.password.loginPlaceholder")}
             startIcon={LockIcon}
             type={isPasswordVisible ? "text" : "password"}
           />
           <FieldError />
           <Link className={recoveryLink.className} style={recoveryLink.style} to="/forgot-password">
-            ¿Olvidaste tu contraseña?
+            {t("auth.login.forgotPassword")}
           </Link>
         </Field>
       </div>
@@ -270,13 +279,13 @@ export function LoginForm() {
           style={submit.style}
           type="submit"
         >
-          Iniciar sesión
+          {t("auth.login.submit")}
         </Button>
 
         <p {...applyStyles(styles.footer)}>
-          ¿Aún no tienes cuenta?{" "}
+          {t("auth.login.noAccount")}{" "}
           <Link className={link.className} search={{ redirectTo }} style={link.style} to="/signup">
-            Crear una cuenta
+            {t("auth.login.createAccount")}
           </Link>
         </p>
       </div>

@@ -7,6 +7,7 @@ import type {
   AcceptRosterInvitationRequest,
   AcceptRosterInvitationResponse,
 } from "@futrob/api-contracts";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { AcceptRosterInvitationForm } from "./accept-roster-invitation-form.tsx";
 
@@ -60,9 +61,11 @@ describe("AcceptRosterInvitationForm", () => {
   it("accepts a typed token through the mutation, not a query", async () => {
     mocks.accept.mockResolvedValue(accepted);
     render(
-      <QueryTestProvider>
-        <AcceptRosterInvitationForm />
-      </QueryTestProvider>,
+      <I18nProvider initialLocale="es">
+        <QueryTestProvider>
+          <AcceptRosterInvitationForm />
+        </QueryTestProvider>
+      </I18nProvider>,
     );
     fireEvent.change(screen.getByLabelText("Código de invitación"), {
       target: { value: "typed-token" },
@@ -71,5 +74,20 @@ describe("AcceptRosterInvitationForm", () => {
     await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(1));
     expect(mocks.accept).toHaveBeenCalledWith({ token: "typed-token" });
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/player" }));
+  });
+
+  it("renders English labels and validation when locale is en", async () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <QueryTestProvider>
+          <AcceptRosterInvitationForm />
+        </QueryTestProvider>
+      </I18nProvider>,
+    );
+
+    expect(screen.getByLabelText("Invitation code")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Join roster" }));
+    expect(await screen.findByText("Enter the invitation link or code.")).toBeTruthy();
+    expect(screen.getByText("Don't have an account?")).toBeTruthy();
   });
 });

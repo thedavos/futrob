@@ -142,7 +142,7 @@ const styles = stylex.create({
 });
 
 export function PlayerInvitationsPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const invitationsQuery = useMyRosterInvitationsQuery();
   const respondMutation = useRespondToRosterInvitationMutation();
   const response: InvitationResponse = {
@@ -156,8 +156,10 @@ export function PlayerInvitationsPage() {
 
   const items = useMemo(() => {
     const now = new Date();
-    return (invitationsQuery.data?.invitations ?? []).map((dto) => toInvitationViewItem(dto, now));
-  }, [invitationsQuery.data]);
+    return (invitationsQuery.data?.invitations ?? []).map((dto) =>
+      toInvitationViewItem(dto, now, locale, t),
+    );
+  }, [invitationsQuery.data, locale, t]);
 
   const pending = items.filter((item) => item.displayStatus === "pending");
   const history = items.filter((item) => item.displayStatus !== "pending");
@@ -324,10 +326,11 @@ function InvitationInboxPanel({
   items: readonly InvitationInboxViewItem[];
   response: InvitationResponse | null;
 }>) {
+  const { locale } = useI18n();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const filtered = filterInvitations(items, search);
+  const filtered = filterInvitations(items, search, locale);
   const selected =
     filtered.find((item) => item.invitationId === selectedId) ??
     filtered.find((item) => item.invitationId === response?.failedInvitationId) ??

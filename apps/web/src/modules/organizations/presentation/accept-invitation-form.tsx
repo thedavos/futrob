@@ -16,6 +16,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { FutrobApiError } from "@futrob/sdk";
 import { invitationAcceptErrorMessage } from "@/modules/organizations/presentation/invitation-accept-errors.ts";
 import { useAcceptInvitationMutation } from "@/modules/organizations/presentation/organization-queries.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useFormValidation } from "@/shared/presentation/forms/use-form-validation.ts";
 import {
   SupportErrorAlert,
@@ -40,6 +41,7 @@ type AcceptInvitationValues = {
 type AcceptInvitationField = keyof AcceptInvitationValues;
 
 export function AcceptInvitationForm({ initialToken = "" }: Readonly<{ initialToken?: string }>) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [error, setError] = useState<SupportError | null>(null);
   const validation = useFormValidation<AcceptInvitationField>();
@@ -75,8 +77,8 @@ export function AcceptInvitationForm({ initialToken = "" }: Readonly<{ initialTo
       retry.start(clientError?.retryAfterSeconds);
       setError({
         message: clientError?.retryAfterSeconds
-          ? "Alcanzaste el límite temporal de invitaciones."
-          : invitationAcceptErrorMessage(clientError),
+          ? t("invitations.accept.rateLimited")
+          : invitationAcceptErrorMessage(clientError, t),
         requestId: clientError?.requestId,
         retryAfterSeconds: clientError?.retryAfterSeconds,
       });
@@ -102,10 +104,10 @@ export function AcceptInvitationForm({ initialToken = "" }: Readonly<{ initialTo
         disabled={submitting}
         name="token"
         validate={(value) =>
-          readFormString(value).trim().length === 0 ? "Escribe el código de invitación." : null
+          readFormString(value).trim().length === 0 ? t("invitations.accept.tokenRequired") : null
         }
       >
-        <FieldLabel htmlFor="invitation-token">Código de invitación</FieldLabel>
+        <FieldLabel htmlFor="invitation-token">{t("invitations.accept.tokenLabel")}</FieldLabel>
         <Input
           autoComplete="off"
           defaultValue={initialToken}
@@ -118,10 +120,10 @@ export function AcceptInvitationForm({ initialToken = "" }: Readonly<{ initialTo
 
       <Button disabled={submitting || retry.blocked} type="submit">
         {submitting
-          ? "Procesando…"
+          ? t("invitations.accept.submitting")
           : retry.blocked
-            ? `Reintentar en ${retry.remainingSeconds} s`
-            : "Unirme a la competición"}
+            ? t("invitations.accept.retryIn", { seconds: retry.remainingSeconds })
+            : t("invitations.accept.submit")}
       </Button>
     </Form>
   );

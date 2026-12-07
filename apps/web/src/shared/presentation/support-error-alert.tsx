@@ -15,6 +15,7 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { CheckIcon, CopyIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 export interface SupportError {
   readonly message: string;
@@ -31,16 +32,6 @@ export interface SupportErrorAlertCopy {
   readonly copySuccess: string;
   readonly copyFailure: string;
 }
-
-const defaultCopy: SupportErrorAlertCopy = {
-  retryAfter: (seconds) => `Podrás reintentar en ${seconds} s.`,
-  codeLabel: "Código de soporte:",
-  copyAria: "Copiar código de soporte",
-  copyAction: "Copiar código",
-  copyDone: "Copiado",
-  copySuccess: "Código copiado",
-  copyFailure: "No se pudo copiar el código",
-};
 
 const styles = stylex.create({
   alert: {
@@ -145,8 +136,18 @@ const styles = stylex.create({
 export function SupportErrorAlert({
   error,
   className,
-  copy = defaultCopy,
+  copy: copyOverride,
 }: Readonly<{ error: SupportError; className?: string; copy?: SupportErrorAlertCopy }>) {
+  const { t } = useI18n();
+  const copy: SupportErrorAlertCopy = copyOverride ?? {
+    retryAfter: (seconds) => t("support.retryAfter", { seconds }),
+    codeLabel: t("support.codeLabel"),
+    copyAria: t("support.copy.aria"),
+    copyAction: t("support.copy.action"),
+    copyDone: t("support.copy.done"),
+    copySuccess: t("support.copy.success"),
+    copyFailure: t("support.copy.failure"),
+  };
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const [copyFailed, setCopyFailed] = useState(false);
   const alert = applyProps(className, undefined, styles.alert);

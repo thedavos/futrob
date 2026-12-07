@@ -17,10 +17,14 @@ import type {
   AcceptRosterInvitationResponse,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { AcceptRosterInvitationDeepLink } from "./accept-roster-invitation-deep-link.tsx";
 import {
   forgetRosterInvitationAccept,
   loadRosterInvitationAccept,
+  localizeRosterInvitationAcceptFailure,
   resetRosterInvitationAcceptOnceForTests,
   type RosterInvitationAcceptLoaderResult,
 } from "./accept-roster-invitation-once.ts";
@@ -130,9 +134,21 @@ describe("AcceptRosterInvitationDeepLink", () => {
     expect(await screen.findByText("Jugador (destino)")).toBeTruthy();
     expect(mocks.accept).toHaveBeenCalledTimes(1);
   });
+
+  it("localizes roster deep-link errors in English when locale is en", async () => {
+    mocks.accept.mockRejectedValueOnce(futrobApiError(400, "teams.roster_full"));
+    render(<RosterAcceptHarness locale="en" token="full-token" />);
+
+    expect(await screen.findByRole("heading", { name: "Join a roster" })).toBeTruthy();
+    expect(screen.getByText("The roster is already full.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry invitation" })).toBeTruthy();
+  });
 });
 
-function RosterAcceptHarness({ token }: Readonly<{ token: string }>) {
+function RosterAcceptHarness({
+  locale = "es",
+  token,
+}: Readonly<{ locale?: Locale; token: string }>) {
   const [router] = useState(() => {
     const rootRoute = createRootRoute({ component: Outlet });
     const acceptRoute = createRoute({
@@ -149,7 +165,7 @@ function RosterAcceptHarness({ token }: Readonly<{ token: string }>) {
         if (result.kind !== "error") return <AcceptRosterInvitationDeepLink error={null} />;
         return (
           <AcceptRosterInvitationDeepLink
-            error={result.error}
+            error={localizeRosterInvitationAcceptFailure(result.error, createTranslator(locale))}
             onRetry={() => {
               forgetRosterInvitationAccept(routeToken);
               void router.invalidate();
@@ -171,5 +187,9 @@ function RosterAcceptHarness({ token }: Readonly<{ token: string }>) {
       defaultPreload: false,
     });
   });
-  return <RouterProvider router={router} />;
+  return (
+    <I18nProvider initialLocale={locale}>
+      <RouterProvider router={router} />
+    </I18nProvider>
+  );
 }

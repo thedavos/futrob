@@ -85,7 +85,7 @@ export function ExploreCompetitionDetailPage({
   return (
     <main {...applyStyles(styles.main)}>
       <div {...applyStyles(styles.breadcrumb)}>
-        <Breadcrumb>
+        <Breadcrumb aria-label={t("common.breadcrumb")}>
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink render={<Link to="/player/competitions" />}>

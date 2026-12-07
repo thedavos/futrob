@@ -15,10 +15,27 @@ export function rootLocaleFromMatches(
   return rootLocaleSchema.parse(matches[0]?.loaderData);
 }
 
+type HeadMetaEntry = { readonly name: string; readonly content: string };
+
 /** Route `head` that titles the page in the locale the root route already loaded. */
-export function localizedHead(titleKey: ParameterlessMessageKey) {
+export function localizedHead(
+  titleKey: ParameterlessMessageKey,
+  options?: {
+    readonly descriptionKey?: ParameterlessMessageKey;
+    readonly noindex?: boolean;
+  },
+) {
   return ({ matches }: HeadMatches) => {
     const t = createTranslator(rootLocaleFromMatches(matches));
-    return { meta: [{ title: `${t(titleKey)} | Futrob` }] };
+    const meta: [{ readonly title: string }, ...HeadMetaEntry[]] = [
+      { title: `${t(titleKey)} | Futrob` },
+    ];
+    if (options?.descriptionKey) {
+      meta.push({ name: "description", content: t(options.descriptionKey) });
+    }
+    if (options?.noindex) {
+      meta.push({ name: "robots", content: "noindex" });
+    }
+    return { meta };
   };
 }

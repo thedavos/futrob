@@ -5,6 +5,7 @@ import { applyStyles, Badge, Card, InputWithIcon, typography } from "@futrob/ui"
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { CaretRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { statusBadgeFor, type InvitationInboxViewItem } from "./invitation-inbox-model.ts";
 
 const styles = stylex.create({
@@ -124,13 +125,14 @@ export function InvitationListCard({
   selectedId: string | null;
   onSelect: (invitationId: string) => void;
 }>) {
+  const { t } = useI18n();
   return (
-    <Card {...applyStyles(styles.card)} aria-label="Listado de invitaciones">
+    <Card {...applyStyles(styles.card)} aria-label={t("player.invitations.list.ariaLabel")}>
       <div {...applyStyles(styles.search)}>
         <InputWithIcon
-          aria-label="Buscar invitación"
+          aria-label={t("player.invitations.list.searchLabel")}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Buscar invitación"
+          placeholder={t("player.invitations.list.searchLabel")}
           startIcon={MagnifyingGlassIcon}
           type="search"
           value={search}
@@ -138,7 +140,7 @@ export function InvitationListCard({
       </div>
       {items.length === 0 ? (
         <p {...applyStyles(typography.caption, styles.emptyResults)}>
-          Sin resultados para tu búsqueda.
+          {t("player.invitations.list.emptySearch")}
         </p>
       ) : (
         <ul {...applyStyles(styles.list)}>
@@ -167,7 +169,8 @@ function InvitationListItem({
   selected: boolean;
   onSelect: (invitationId: string) => void;
 }>) {
-  const badge = statusBadgeFor(item.displayStatus);
+  const { t } = useI18n();
+  const badge = statusBadgeFor(item.displayStatus, t);
   return (
     <li {...applyStyles(styles.itemRow)}>
       <button
@@ -185,10 +188,11 @@ function InvitationListItem({
         <span {...applyStyles(styles.copy)}>
           <span {...applyStyles(styles.clubName)}>{item.clubName}</span>
           <span {...applyStyles(typography.caption, styles.invitationKind)}>
-            Invitación para unirte al equipo
+            {t("player.invitations.list.kind")}
           </span>
           <span {...applyStyles(typography.caption, styles.inviterLine)}>
-            De: <span {...applyStyles(styles.inviterName)}>{item.invitedByName}</span>
+            {t("player.invitations.list.fromPrefix")}{" "}
+            <span {...applyStyles(styles.inviterName)}>{item.invitedByName}</span>
             {item.invitedByRoleLabel === null ? null : ` · ${item.invitedByRoleLabel}`}
           </span>
         </span>

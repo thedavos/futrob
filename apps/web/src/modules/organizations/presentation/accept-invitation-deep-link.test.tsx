@@ -18,6 +18,8 @@ import type {
   AcceptInvitationRequest,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { AcceptInvitationDeepLink } from "./accept-invitation-deep-link.tsx";
 import {
@@ -195,9 +197,21 @@ describe("AcceptInvitationDeepLink", () => {
     expect(await screen.findByText("Copa (destino)")).toBeTruthy();
     expect(mocks.accept).toHaveBeenCalledTimes(1);
   });
+
+  it("localizes error and retry copy in English when locale is en", async () => {
+    mocks.accept.mockRejectedValueOnce(futrobApiError(400, "organizations.invitation_expired"));
+    render(<InvitationAcceptHarness locale="en" token="expired-token" />);
+
+    expect(await screen.findByRole("heading", { name: "Join a competition" })).toBeTruthy();
+    expect(screen.getByText("The invitation has expired.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry invitation" })).toBeTruthy();
+  });
 });
 
-function InvitationAcceptHarness({ token }: Readonly<{ token: string }>) {
+function InvitationAcceptHarness({
+  locale = "es",
+  token,
+}: Readonly<{ locale?: Locale; token: string }>) {
   const [router] = useState(() => {
     const rootRoute = createRootRoute({ component: Outlet });
     const acceptRoute = createRoute({
@@ -214,7 +228,7 @@ function InvitationAcceptHarness({ token }: Readonly<{ token: string }>) {
         if (result.kind !== "error") return <AcceptInvitationDeepLink error={null} />;
         return (
           <AcceptInvitationDeepLink
-            error={localizeInvitationAcceptFailure(result.error, createTranslator("es"))}
+            error={localizeInvitationAcceptFailure(result.error, createTranslator(locale))}
             onRetry={() => {
               forgetInvitationAccept(plainToken);
               void router.invalidate();
@@ -234,5 +248,9 @@ function InvitationAcceptHarness({ token }: Readonly<{ token: string }>) {
       defaultPreload: false,
     });
   });
-  return <RouterProvider router={router} />;
+  return (
+    <I18nProvider initialLocale={locale}>
+      <RouterProvider router={router} />
+    </I18nProvider>
+  );
 }

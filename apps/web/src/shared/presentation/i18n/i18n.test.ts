@@ -90,6 +90,35 @@ describe("onboarding i18n", () => {
       meta: [{ title: "Configura tus datos de juego | Futrob" }],
     });
   });
+
+  it("supports localized meta description and robots noindex in localizedHead", () => {
+    const loginHead = localizedHead("auth.login.documentTitle", {
+      descriptionKey: "auth.login.metaDescription",
+    });
+    expect(loginHead({ matches: [{ loaderData: "es" }] })).toEqual({
+      meta: [
+        { title: "Iniciar sesión | Futrob" },
+        {
+          name: "description",
+          content: "Inicia sesión en Futrob para continuar gestionando tus competiciones.",
+        },
+      ],
+    });
+    expect(loginHead({ matches: [{ loaderData: "en" }] })).toEqual({
+      meta: [
+        { title: "Sign in | Futrob" },
+        {
+          name: "description",
+          content: "Sign in to Futrob to keep managing your competitions.",
+        },
+      ],
+    });
+
+    const resetHead = localizedHead("auth.resetPassword.documentTitle", { noindex: true });
+    expect(resetHead({ matches: [{ loaderData: "en" }] })).toEqual({
+      meta: [{ title: "New password | Futrob" }, { name: "robots", content: "noindex" }],
+    });
+  });
 });
 
 type Equal<A, B> =
