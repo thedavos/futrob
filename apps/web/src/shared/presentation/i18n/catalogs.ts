@@ -22,6 +22,14 @@ export interface MessageParamsByKey {
   };
   readonly "competitions.entryInvitation.sent.pending": { readonly count: number };
   readonly "competitions.entryInvitation.sent.revokeLabel": { readonly name: string };
+  readonly "organizations.members.grants.revoke.label": {
+    readonly permission: string;
+    readonly scope: string;
+  };
+  readonly "organizations.members.grants.revoke.description": {
+    readonly permission: string;
+    readonly scope: string;
+  };
   readonly "competitions.setup.participants.missing": { readonly count: number };
   readonly "competitions.setup.review.teamCount": { readonly count: number };
   readonly "competitions.setup.review.matchesPerEncounter": { readonly count: number };

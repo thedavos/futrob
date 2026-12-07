@@ -1,21 +1,14 @@
 import { useState } from "react";
-import {
-  orgMembershipRoleSchema,
-  type AccessGrantDto,
-  type OrgMembershipRoleDto,
-} from "@futrob/api-contracts";
+import { orgMembershipRoleSchema, type OrgMembershipRoleDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
 import {
   Alert,
   AlertDescription,
   applyStyles,
-  Badge,
   Button,
-  Caption,
   Field,
   FieldDescription,
   FieldLabel,
-  SectionTitle,
   Select,
   SelectContent,
   SelectItem,
@@ -25,7 +18,7 @@ import {
 import { FutrobApiError } from "@futrob/sdk";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { MessageKey, ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
-import { useChangeMemberRoleMutation, useMemberGrantsQuery } from "./organization-queries.ts";
+import { useChangeMemberRoleMutation } from "./organization-queries.ts";
 import { styles as memberStyles } from "./organization-members-sections.styles.ts";
 
 const ROLES = ["organizer", "staff", "member"] as const satisfies readonly OrgMembershipRoleDto[];
@@ -39,12 +32,6 @@ const ROLE_HINT = {
 const styles = stylex.create({
   form: { display: "flex", flexDirection: "column", gap: "0.75rem", minWidth: 0 },
   actions: { display: "flex", justifyContent: "flex-end" },
-  grant: { display: "flex", flexDirection: "column", gap: "0.25rem", minWidth: 0 },
-  grantHead: { display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" },
-  permission: {
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-    overflowWrap: "anywhere",
-  },
 });
 
 export function OrganizationMemberRoleEditor({
@@ -130,59 +117,4 @@ function roleChangeFailure(error: Error): ParameterlessMessageKey {
   if (error.status === 402) return "billing.upsell.organizations.staff_limit_reached";
   if (error.status === 403) return "organizations.members.roleEditor.forbidden";
   return "organizations.members.roleEditor.failed";
-}
-
-export function OrganizationMemberGrants({
-  organizationId,
-  actorId,
-}: {
-  readonly organizationId: string;
-  readonly actorId: string;
-}) {
-  const { t } = useI18n();
-  const grants = useMemberGrantsQuery(organizationId, actorId, true);
-  return (
-    <div {...applyStyles(memberStyles.copy)}>
-      <SectionTitle as="h3">{t("organizations.members.grants.title")}</SectionTitle>
-      {grants.isPending ? (
-        <Caption>{t("organizations.members.grants.loading")}</Caption>
-      ) : grants.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{t("organizations.members.grants.failed")}</AlertDescription>
-          <Button onClick={() => void grants.refetch()} type="button" variant="outline">
-            {t("organizations.members.grants.retry")}
-          </Button>
-        </Alert>
-      ) : grants.data.grants.length === 0 ? (
-        <Caption>{t("organizations.members.grants.empty")}</Caption>
-      ) : (
-        <ul {...applyStyles(memberStyles.accessList)}>
-          {grants.data.grants.map((grant) => (
-            <MemberGrant grant={grant} key={grant.id} />
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function MemberGrant({ grant }: { readonly grant: AccessGrantDto }) {
-  const { t } = useI18n();
-  return (
-    <li {...applyStyles(styles.grant)}>
-      <div {...applyStyles(styles.grantHead)}>
-        <span {...applyStyles(styles.permission)}>{grant.permission}</span>
-        <Badge variant={grant.effect === "allow" ? "approved" : "destructive"}>
-          {t(
-            grant.effect === "allow"
-              ? "organizations.members.grants.allow"
-              : "organizations.members.grants.deny",
-          )}
-        </Badge>
-      </div>
-      {grant.reason ? (
-        <Caption {...applyStyles(memberStyles.secondary)}>{grant.reason}</Caption>
-      ) : null}
-    </li>
-  );
 }

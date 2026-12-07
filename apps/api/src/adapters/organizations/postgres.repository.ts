@@ -11,7 +11,13 @@ import type {
   OrganizationMembership,
 } from "@futrob/organizations";
 import { orgMembershipRoleSchema } from "@futrob/api-contracts";
-import { asOrganizationId, Panic, type ActorId, type OrganizationId } from "@futrob/shared-kernel";
+import {
+  asActorId,
+  asOrganizationId,
+  Panic,
+  type ActorId,
+  type OrganizationId,
+} from "@futrob/shared-kernel";
 import { INVITATION_STATUS, parseOrganizationLogo, REDEEM_POLICY } from "@futrob/organizations";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -195,13 +201,16 @@ export class PostgresMembershipRepository implements MembershipRepository {
     return result.rows[0] ? rehydrateMembership(membershipRowSchema.parse(result.rows[0])) : null;
   }
 
-  async countByRole(organizationId: OrganizationId, role: OrgMembershipRole): Promise<number> {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT COUNT(*)::int AS count FROM organization_memberships
+  async listActorIdsByRole(
+    organizationId: OrganizationId,
+    role: OrgMembershipRole,
+  ): Promise<readonly ActorId[]> {
+    const result = await getPgExecutor(this.pool).query<{ actor_id: string }>(
+      `SELECT actor_id FROM organization_memberships
        WHERE organization_id = $1 AND role = $2`,
       [organizationId, role],
     );
-    return Number(result.rows[0]?.count ?? 0);
+    return result.rows.map((row) => asActorId(row.actor_id));
   }
 }
 

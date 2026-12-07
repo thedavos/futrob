@@ -56,6 +56,7 @@ export async function seedComposition(backend: {
   readonly fetcher?: typeof fetch;
   /** Matches already synced before the test; `m-1` and `m-2` by default. */
   readonly priorMatches?: readonly ProviderMatch[];
+  readonly schedulingSystemActorId?: string;
 }) {
   if (backend.pool) {
     await seedActors(backend.pool, OPERATOR, HOME_CAPTAIN, AWAY_CAPTAIN, AWAY_PLAYER, STAFF);
@@ -70,6 +71,7 @@ export async function seedComposition(backend: {
     providerMatches: backend.matches,
     clock: backend.clock,
     resultsSystemActorId: backend.resultsSystemActorId,
+    schedulingSystemActorId: backend.schedulingSystemActorId,
   });
 
   await modules.organizations.repositories.organizations.create({

@@ -879,6 +879,11 @@ export const en: Catalog = {
   "activity.matchDispute.closed": "Dispute resolved",
   "activity.selection.pending": "Confirm selection",
   "activity.selection.watching": "Selection awaiting confirmation",
+  "activity.selectionReview.open": "Review the selection",
+  "activity.selectionReview.closed": "Selection reviewed",
+  "activity.officialResult": "Official result",
+  "activity.eaCandidates": "EA matches ready to choose",
+  "activity.upcomingMatch": "Your match starts soon",
   "activity.selection.expired": "Selection not confirmed in time",
   "activity.selection.closed": "Selection answered",
   "activity.invitation.pending": "Answer invitation",
@@ -902,6 +907,8 @@ export const en: Catalog = {
   "activity.decision.walkoverIntended": "The organizer decided a walkover",
   "activity.decision.sanctionImposed": "The organizer imposed a sanction",
   "activity.decision.sanctionRevoked": "The organizer revoked a sanction",
+  "activity.decision.resultVoided": "The organizer voided the result",
+  "activity.decision.selectionReopened": "The organizer reopened the selection",
   "pages.competition.sanctions.title": "Sanctions",
   "pages.competition.sanctions.subtitle":
     "Warnings, point deductions, suspensions and administrative defeats in this competition.",
@@ -2334,12 +2341,153 @@ export const en: Catalog = {
   "organizations.members.roleEditor.failed": "We couldn't change the role. Please try again.",
   "organizations.members.grants.title": "Specific permissions",
   "organizations.members.grants.loading": "Loading specific permissions…",
-  "organizations.members.grants.empty":
-    "No specific permissions: their access depends only on their role.",
+  "organizations.members.grants.empty": "No delegated permissions",
+  "organizations.members.grants.emptyHint": "Their access depends only on their role.",
   "organizations.members.grants.failed": "We couldn't load the specific permissions.",
-  "organizations.members.grants.retry": "Retry",
   "organizations.members.grants.allow": "Allowed",
   "organizations.members.grants.deny": "Denied",
+  "organizations.members.grants.scope.organization": "Organization",
+  "organizations.members.grants.scope.unnamedCompetition": "Unnamed competition",
+  "organizations.members.grants.scope.other": "Other scope",
+  "organizations.members.grants.revoke.trigger": "Revoke",
+  "organizations.members.grants.revoke.label": ({ permission, scope }) =>
+    `Revoke “${permission}” in ${scope}`,
+  "organizations.members.grants.revoke.title": "Revoke permission",
+  "organizations.members.grants.revoke.description": ({ permission, scope }) =>
+    `They will no longer have “${permission}” in ${scope}. The change is kept in the audit log.`,
+  "organizations.members.grants.revoke.confirm": "Revoke permission",
+  "organizations.members.grants.revoke.pending": "Revoking…",
+  "organizations.members.grants.revoke.done": "Permission revoked",
+  "organizations.members.grants.revoke.gone":
+    "This permission no longer existed. We refreshed the list.",
+  "organizations.members.grants.form.title": "Grant a permission",
+  "organizations.members.grants.form.scope": "Scope",
+  "organizations.members.grants.form.scopeHint":
+    "Pick a competition to give access only where it's needed.",
+  "organizations.members.grants.form.wholeOrganization": "Whole organization",
+  "organizations.members.grants.form.competitionsFailed":
+    "We couldn't load the competitions. For now you can only pick the whole organization.",
+  "organizations.members.grants.form.permission": "Permission",
+  "organizations.members.grants.form.permissionPlaceholder": "Choose a permission",
+  "organizations.members.grants.form.submit": "Grant permission",
+  "organizations.members.grants.form.pending": "Granting…",
+  "organizations.members.grants.form.done": "Permission granted",
+  "organizations.members.grants.failure.forbidden":
+    "You don't have authority to delegate this permission in this scope.",
+  "organizations.members.grants.failure.lastOrganizer":
+    "The organization needs at least one organizer with full access.",
+  "organizations.members.grants.failure.failed": "We couldn't save the change.",
+  "permissions.organizations.read.label": "View the organization",
+  "permissions.organizations.read.description": "See the organization's profile and basic details.",
+  "permissions.organizations.update.label": "Edit the organization",
+  "permissions.organizations.update.description":
+    "Change the organization's name, logo and profile.",
+  "permissions.organizations.memberships.read.label": "View members",
+  "permissions.organizations.memberships.read.description":
+    "See who belongs to the organization and with which role.",
+  "permissions.organizations.memberships.manage.label": "Manage members",
+  "permissions.organizations.memberships.manage.description":
+    "Add or remove members of the organization.",
+  "permissions.organizations.invitations.manage.label": "Invite to the organization",
+  "permissions.organizations.invitations.manage.description":
+    "Invite people to the organization and revoke pending invitations.",
+  "permissions.authorization.grants.manage.label": "Delegate permissions",
+  "permissions.authorization.grants.manage.description":
+    "Grant and revoke specific permissions for other members.",
+  "permissions.authorization.roles.manage.label": "Change roles",
+  "permissions.authorization.roles.manage.description":
+    "Assign or remove the organizer, staff and member roles.",
+  "permissions.authorization.audit.read.label": "View access changes",
+  "permissions.authorization.audit.read.description":
+    "See who changed roles and permissions, and when.",
+  "permissions.organizations.audit.read.label": "View the audit log",
+  "permissions.organizations.audit.read.description":
+    "See the change history of the organization and its competitions.",
+  "permissions.authorization.superusers.manage.label": "Manage superusers",
+  "permissions.authorization.superusers.manage.description":
+    "Assign or remove platform superuser access.",
+  "permissions.competitions.read.label": "View competitions",
+  "permissions.competitions.read.description": "See competitions and their setup.",
+  "permissions.competitions.update.label": "Edit the competition",
+  "permissions.competitions.update.description":
+    "Change the competition's setup, rules and profile.",
+  "permissions.competitions.publish.label": "Publish and advance the competition",
+  "permissions.competitions.publish.description":
+    "Publish the competition, open or close registration and move it forward.",
+  "permissions.competitions.participants.read.label": "View entries",
+  "permissions.competitions.participants.read.description":
+    "See entered teams and pending applications.",
+  "permissions.competitions.participants.manage.label": "Manage entries",
+  "permissions.competitions.participants.manage.description":
+    "Approve, reject or remove teams from the competition.",
+  "permissions.competitions.invitations.manage.label": "Invite teams",
+  "permissions.competitions.invitations.manage.description":
+    "Send and revoke entry invitations for teams.",
+  "permissions.competitions.memberships.manage.label": "Manage competition staff",
+  "permissions.competitions.memberships.manage.description":
+    "Assign or remove staff, captain and player roles in the competition.",
+  "permissions.competitions.sanctions.read.label": "View sanctions",
+  "permissions.competitions.sanctions.read.description": "See imposed and revoked sanctions.",
+  "permissions.competitions.sanctions.manage.label": "Manage sanctions",
+  "permissions.competitions.sanctions.manage.description": "Impose and revoke sanctions on teams.",
+  "permissions.encounters.read.label": "View encounters",
+  "permissions.encounters.read.description": "See the schedule and status of encounters.",
+  "permissions.encounters.schedule.manage.label": "Manage the schedule",
+  "permissions.encounters.schedule.manage.description":
+    "Create and edit matchdays, dates and kickoff times.",
+  "permissions.encounters.reschedule.request.label": "Request schedule changes",
+  "permissions.encounters.reschedule.request.description":
+    "Ask to move an encounter to another date or time.",
+  "permissions.encounters.reschedule.resolve.label": "Resolve schedule changes",
+  "permissions.encounters.reschedule.resolve.description":
+    "Approve or reject schedule change requests.",
+  "permissions.encounters.official-selection.propose.label": "Propose results",
+  "permissions.encounters.official-selection.propose.description":
+    "Choose and confirm the matches that count for an encounter.",
+  "permissions.encounters.official-selection.resolve.label": "Respond for the team",
+  "permissions.encounters.official-selection.resolve.description":
+    "Accept or dispute, on the team's behalf, the selection the opponent proposed.",
+  "permissions.encounters.results.approve.label": "Approve results and resolve disputes",
+  "permissions.encounters.results.approve.description":
+    "Make results official, including manual results, walkovers and administrative defeats, and settle disputes between teams.",
+  "permissions.teams.read.label": "View teams",
+  "permissions.teams.read.description": "See teams and their basic details.",
+  "permissions.teams.create.label": "Create teams",
+  "permissions.teams.create.description": "Register new teams in the organization.",
+  "permissions.teams.update.label": "Edit teams",
+  "permissions.teams.update.description": "Change team names and profiles.",
+  "permissions.teams.roster.read.label": "View rosters",
+  "permissions.teams.roster.read.description": "See each team's players.",
+  "permissions.teams.roster.manage.label": "Manage rosters",
+  "permissions.teams.roster.manage.description": "Add or remove players from teams.",
+  "permissions.teams.roster.roles.manage.label": "Change roster roles",
+  "permissions.teams.roster.roles.manage.description": "Assign captain and vice-captain in teams.",
+  "permissions.teams.roster.invitations.manage.label": "Invite players",
+  "permissions.teams.roster.invitations.manage.description":
+    "Send and revoke invitations to join a roster.",
+  "permissions.teams.external-club.read.label": "View the EA club",
+  "permissions.teams.external-club.read.description": "See the EA club linked to each team.",
+  "permissions.teams.external-club.manage.label": "Link EA clubs",
+  "permissions.teams.external-club.manage.description": "Link or change a team's EA club.",
+  "permissions.statistics.read-own.label": "View own statistics",
+  "permissions.statistics.read-own.description": "See your own official statistics.",
+  "permissions.statistics.read.label": "View statistics",
+  "permissions.statistics.read.description": "See official team and player statistics.",
+  "permissions.billing.read.label": "View the plan",
+  "permissions.billing.read.description": "See the organization's plan, limits and usage.",
+  "permissions.billing.entitlements.read.label": "View plan features",
+  "permissions.billing.entitlements.read.description": "See which features the plan includes.",
+  "permissions.billing.plans.assign.label": "Assign plans",
+  "permissions.billing.plans.assign.description": "Change an organization's plan.",
+  "permissions.billing.plans.request.label": "Request a plan change",
+  "permissions.billing.plans.request.description": "Ask for a paid plan for the organization.",
+  "permissions.unknown.label": "Advanced permission",
+  "permissions.unknown.description": "A permission this version of Futrob doesn't describe yet.",
+  "permissions.group.schedule": "Schedule",
+  "permissions.group.results": "Results and disputes",
+  "permissions.group.entries": "Entries",
+  "permissions.group.sanctions": "Sanctions",
+  "permissions.group.competition": "Competition",
   "organizations.members.detail.title": "Member details",
   "organizations.members.detail.description": "Member information and scope of access.",
   "organizations.members.detail.emptyTitle": "Select a member",
@@ -2856,6 +3004,9 @@ export const en: Catalog = {
   "errors.teams.roster_competition_conflict":
     "That player already belongs to another team in this competition.",
   "errors.authorization.forbidden": "You don't have permission to manage this team or competition.",
+  "errors.authorization.last_organizer":
+    "The organization needs at least one organizer. Assign another before this change.",
+  "errors.authorization.grant_not_found": "That permission no longer exists.",
   "errors.teams.roster_invitation_expired": "The invitation has expired. Create a new link.",
   "errors.teams.client_network_error":
     "Unable to reach Futrob. Your context is kept so you can try again.",
@@ -3567,6 +3718,7 @@ export const en: Catalog = {
   "shell.nav.general": "General",
   "shell.nav.home": "Home",
   "shell.nav.competitions": "Competitions",
+  "shell.nav.activity": "Activity",
   "shell.nav.invitations": "Invitations",
   "shell.nav.teams": "Teams",
   "shell.nav.settings": "Settings",

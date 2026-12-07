@@ -1,5 +1,6 @@
 import type { Icon } from "@futrob/ui";
 import {
+  BellSimpleIcon,
   BookOpenTextIcon,
   ClockCounterClockwiseIcon,
   BuildingsIcon,
@@ -48,4 +49,5 @@ export const SHELL_NAV_ICONS = {
   audit: ClockCounterClockwiseIcon,
   analytics: PresentationChartIcon,
   rules: BookOpenTextIcon,
+  activity: BellSimpleIcon,
 } satisfies Record<ShellNavIconId, Icon>;

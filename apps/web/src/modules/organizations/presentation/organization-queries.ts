@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type {
+  MemberAccessGrantDto,
   ChangeOrganizationRoleRequest,
   AcceptInvitationRequest,
   CreateCompetitionInvitationRequest,
@@ -17,10 +18,12 @@ import type {
   OrganizationNameAvailabilityRequest,
   OrganizationSlugAvailabilityRequest,
   UpdateOrganizationProfileRequest,
+  UpsertAccessGrantRequest,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { changeOrganizationLogo } from "./change-organization-logo.ts";
+import { grantScopeQuery } from "./member-grants-model.ts";
 import { organizationsBrowserClient } from "./organizations-browser-client.ts";
 
 export function useMyMembershipsQuery() {
@@ -262,5 +265,35 @@ export function useMemberGrantsQuery(organizationId: string, actorId: string, en
     queryFn: ({ signal }) =>
       organizationsBrowserClient.listMemberGrants(organizationId, actorId, { signal }),
     enabled,
+  });
+}
+
+function useInvalidateMemberGrants(organizationId: string, actorId: string) {
+  const queryClient = useQueryClient();
+  // A grant can change the viewer's own access too when they manage themselves.
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations.memberGrants(organizationId, actorId),
+      }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),
+    ]);
+}
+
+export function useGrantMemberPermissionMutation(organizationId: string, actorId: string) {
+  const invalidate = useInvalidateMemberGrants(organizationId, actorId);
+  return useMutation({
+    mutationFn: (input: UpsertAccessGrantRequest) => organizationsBrowserClient.upsertGrant(input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRevokeMemberGrantMutation(organizationId: string, actorId: string) {
+  const invalidate = useInvalidateMemberGrants(organizationId, actorId);
+  return useMutation({
+    mutationFn: (grant: MemberAccessGrantDto) =>
+      organizationsBrowserClient.revokeGrant(grant.id, grantScopeQuery(grant)),
+    // A 404 means the grant is already gone; refresh either way to show the current list.
+    onSettled: invalidate,
   });
 }

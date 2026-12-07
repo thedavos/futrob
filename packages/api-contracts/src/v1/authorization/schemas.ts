@@ -76,6 +76,15 @@ export const accessGrantSchema = z.object({
 });
 export const listAccessGrantsResponseSchema = z.object({ grants: z.array(accessGrantSchema) });
 
+/** A member's grant with the competition it applies within, which revoking it needs. */
+export const memberAccessGrantSchema = accessGrantSchema.extend({
+  /** The grant's own competition, or its encounter's; null at organization or team scope. */
+  competitionId: z.string().min(1).nullable(),
+});
+export const listMemberAccessGrantsResponseSchema = z.object({
+  grants: z.array(memberAccessGrantSchema),
+});
+
 export const deleteAccessGrantQuerySchema = authorizationScopeSchema.extend({
   reason: z.string().trim().min(1).max(500).optional(),
 });
@@ -123,6 +132,8 @@ export type UpsertAccessGrantRequest = z.infer<typeof upsertAccessGrantRequestSc
 export type AccessGrantDto = z.infer<typeof accessGrantSchema>;
 export type ListAccessGrantsQuery = z.infer<typeof listAccessGrantsQuerySchema>;
 export type ListAccessGrantsResponse = z.infer<typeof listAccessGrantsResponseSchema>;
+export type MemberAccessGrantDto = z.infer<typeof memberAccessGrantSchema>;
+export type ListMemberAccessGrantsResponse = z.infer<typeof listMemberAccessGrantsResponseSchema>;
 export type ChangeOrganizationRoleRequest = z.infer<typeof changeOrganizationRoleRequestSchema>;
 export type OrganizationRoleAssignmentDto = z.infer<typeof organizationRoleAssignmentSchema>;
 export type ChangeCompetitionRoleRequest = z.infer<typeof changeCompetitionRoleRequestSchema>;

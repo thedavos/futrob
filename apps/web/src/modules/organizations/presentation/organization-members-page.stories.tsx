@@ -18,7 +18,12 @@ import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { OrganizationMembersView } from "./organization-members-page.tsx";
 import { futrobApiError } from "@futrob/sdk/testing";
-import { configureOrganizationsStory } from "./organizations-story-client.ts";
+import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
+import { overviewCompetition } from "@/modules/competitions/presentation/overview/competition-overview.fixtures.ts";
+import {
+  configureOrganizationsStory,
+  type OrganizationsStoryState,
+} from "./organizations-story-client.ts";
 import {
   INVITATIONS_FIXTURE,
   MEMBERS_FIXTURE,
@@ -54,20 +59,42 @@ function sectionState<T>(
 }
 
 const ORG = "org-story";
-const STORY_GRANTS = [
-  {
-    id: "grant-story",
+const STORY_LEAGUE = { ...overviewCompetition, id: "competition-league", name: "Liga Apertura" };
+const STORY_CUP = { ...overviewCompetition, id: "competition-cup", name: "Copa Futrob" };
+
+function storyGrant(
+  id: string,
+  permission: string,
+  scopeType: "organization" | "competition",
+  scopeId: string,
+  reason: string | null = null,
+) {
+  return {
+    id,
+    competitionId: scopeType === "competition" ? scopeId : null,
     organizationId: ORG,
     actorId: "member-lucia",
-    permission: "organizations.update",
+    permission,
     effect: "allow" as const,
-    scopeType: "organization" as const,
-    scopeId: ORG,
+    scopeType,
+    scopeId,
     grantedByActorId: "member-ana",
-    reason: "Cubre la edición del perfil durante la pretemporada",
+    reason,
     createdAt: "2026-09-18T12:00:00.000Z",
     updatedAt: "2026-09-18T12:00:00.000Z",
-  },
+  };
+}
+
+const STORY_GRANTS = [
+  storyGrant(
+    "grant-profile",
+    "organizations.update",
+    "organization",
+    ORG,
+    "Cubre la edición del perfil durante la pretemporada",
+  ),
+  storyGrant("grant-results", "encounters.results.approve", "competition", STORY_LEAGUE.id),
+  storyGrant("grant-sanctions", "competitions.sanctions.manage", "competition", STORY_CUP.id),
 ];
 const styles = stylex.create({
   frame: { padding: "1.5rem", backgroundColor: colors.background, minWidth: 0 },
@@ -88,6 +115,9 @@ type StoryArgs = {
   readonly canManageRoles: boolean;
   readonly canManageGrants: boolean;
   readonly roleChange: "success" | "pending" | "lastOrganizer";
+  readonly grants: "data" | "empty";
+  readonly grantsLoad: OrganizationsStoryState["grantsLoad"];
+  readonly grantWrite: OrganizationsStoryState["grantWrite"];
 };
 
 function MembersStoryView(args: StoryArgs) {
@@ -144,7 +174,12 @@ function MembersStoryShell(args: StoryArgs) {
     configureOrganizationsStory({
       createInvitation: args.creation,
       changeRole: args.roleChange,
-      grants: STORY_GRANTS,
+      grants: args.grants === "data" ? STORY_GRANTS : [],
+      grantsLoad: args.grantsLoad,
+      grantWrite: args.grantWrite,
+    });
+    configureCompetitionsStory({
+      organizationCompetitions: { competitions: [STORY_LEAGUE, STORY_CUP] },
     });
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -156,7 +191,15 @@ function MembersStoryShell(args: StoryArgs) {
       },
     });
     return queryClient;
-  }, [args.accessLoading, args.canInvite, args.creation, args.roleChange]);
+  }, [
+    args.accessLoading,
+    args.canInvite,
+    args.creation,
+    args.roleChange,
+    args.grants,
+    args.grantsLoad,
+    args.grantWrite,
+  ]);
   const router = useMemo(() => {
     const rootRoute = createRootRoute({ component: Outlet });
     const page = createRoute({
@@ -202,6 +245,9 @@ const meta = {
     canManageRoles: false,
     canManageGrants: false,
     roleChange: "success",
+    grants: "data",
+    grantsLoad: "success",
+    grantWrite: "success",
   },
   render: (args) => <MembersStoryShell key={JSON.stringify(args)} {...args} />,
 } satisfies Meta<StoryArgs>;
@@ -257,14 +303,130 @@ export const ManageRoles: Story = {
   args: { canManageRoles: true, canManageGrants: true },
   play: async ({ canvasElement }) => {
     const detail = await selectMember(canvasElement, /Lucía Pérez/);
-    await expect(await detail.findByText("organizations.update")).toBeVisible();
-    await expect(detail.getByText("Permitido")).toBeVisible();
+    await expect(await detail.findByText("Editar la organización")).toBeVisible();
+    await expect(detail.queryByText("organizations.update")).toBeNull();
     await userEvent.click(detail.getByRole("combobox", { name: "Cambiar rol" }));
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole("option", { name: "Staff" }),
     );
     await userEvent.click(detail.getByRole("button", { name: "Guardar rol" }));
     await expect(await detail.findByText("Rol actualizado")).toBeVisible();
+  },
+};
+
+async function openGrants(canvasElement: HTMLElement) {
+  const detail = await selectMember(canvasElement, /Lucía Pérez/);
+  return within(await detail.findByRole("region", { name: "Permisos específicos" }));
+}
+
+async function grantDisputeResolution(canvasElement: HTMLElement) {
+  const grants = await openGrants(canvasElement);
+  await userEvent.click(await grants.findByRole("combobox", { name: "Permiso" }));
+  await userEvent.click(
+    await within(canvasElement.ownerDocument.body).findByRole("option", {
+      name: "Aprobar resultados y resolver disputas",
+    }),
+  );
+  await userEvent.click(grants.getByRole("button", { name: "Otorgar permiso" }));
+  return grants;
+}
+
+export const GrantsByScope: Story = {
+  args: { canManageGrants: true },
+  play: async ({ canvasElement }) => {
+    const grants = await openGrants(canvasElement);
+    await expect(await grants.findByRole("heading", { name: "Liga Apertura" })).toBeVisible();
+    await expect(grants.getByRole("heading", { name: "Organización" })).toBeVisible();
+    await expect(grants.getByText("Aprobar resultados y resolver disputas")).toBeVisible();
+    await expect(grants.getByRole("combobox", { name: "Ámbito" })).toHaveTextContent(
+      "Liga Apertura",
+    );
+  },
+};
+
+export const GrantsByScopeEnglish: Story = {
+  args: { canManageGrants: true, locale: "en" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const members = within(await canvas.findByRole("region", { name: "Members" }));
+    await userEvent.click(await members.findByRole("row", { name: /Lucía Pérez/ }));
+    await expect(await canvas.findByText("Approve results and resolve disputes")).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Organization" })).toBeVisible();
+  },
+};
+
+export const GrantPermission: Story = {
+  args: { canManageGrants: true, grants: "empty" },
+  play: async ({ canvasElement }) => {
+    const grants = await openGrants(canvasElement);
+    await expect(await grants.findByText("Sin permisos delegados")).toBeVisible();
+    await grantDisputeResolution(canvasElement);
+    await expect(await grants.findByText("Permiso otorgado")).toBeVisible();
+    await expect(
+      await grants.findByRole("button", {
+        name: "Revocar «Aprobar resultados y resolver disputas» en Liga Apertura",
+      }),
+    ).toBeVisible();
+  },
+};
+
+export const GrantPending: Story = {
+  args: { canManageGrants: true, grantWrite: "pending" },
+  play: async ({ canvasElement }) => {
+    const grants = await grantDisputeResolution(canvasElement);
+    await expect(await grants.findByRole("button", { name: "Otorgando…" })).toBeDisabled();
+  },
+};
+
+export const GrantForbidden: Story = {
+  args: { canManageGrants: true, grantWrite: "forbidden" },
+  play: async ({ canvasElement }) => {
+    const grants = await grantDisputeResolution(canvasElement);
+    await expect(
+      await grants.findByText("No tienes autoridad para delegar este permiso en este ámbito."),
+    ).toBeVisible();
+  },
+};
+
+export const GrantStaffLimit: Story = {
+  args: { canManageGrants: true, grantWrite: "staffLimit" },
+  play: async ({ canvasElement }) => {
+    const grants = await grantDisputeResolution(canvasElement);
+    await expect(await grants.findByText(/Tu plan no admite más staff/)).toBeVisible();
+  },
+};
+
+export const RevokeGrant: Story = {
+  args: { canManageGrants: true },
+  play: async ({ canvasElement }) => {
+    const grants = await openGrants(canvasElement);
+    await userEvent.click(
+      await grants.findByRole("button", {
+        name: "Revocar «Aprobar resultados y resolver disputas» en Liga Apertura",
+      }),
+    );
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("alertdialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Revocar permiso" }));
+    await expect(await grants.findByText("Permiso revocado")).toBeVisible();
+  },
+};
+
+export const GrantsLoading: Story = {
+  args: { canManageGrants: true, grantsLoad: "pending" },
+  play: async ({ canvasElement }) => {
+    const grants = await openGrants(canvasElement);
+    await expect(await grants.findByText("Cargando permisos específicos…")).toBeVisible();
+  },
+};
+
+export const GrantsError: Story = {
+  args: { canManageGrants: true, grantsLoad: "error" },
+  play: async ({ canvasElement }) => {
+    const grants = await openGrants(canvasElement);
+    await expect(
+      await grants.findByText("No pudimos cargar los permisos específicos."),
+    ).toBeVisible();
+    await expect(grants.getByRole("button", { name: "Reintentar" })).toBeVisible();
   },
 };
 

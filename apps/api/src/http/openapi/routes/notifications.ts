@@ -4,6 +4,7 @@ import {
   EmailPreferences,
   ListActivitiesResponse,
   RunEmailDispatchResponse,
+  RunUpcomingMatchRemindersResponse,
   UnsubscribeEmailResponse,
 } from "@/http/openapi/components.ts";
 import {
@@ -107,4 +108,23 @@ export const runEmailDispatchRoute = defineRoute({
   },
   errors: [401, 503],
   errorDescriptions: { 503: "No email provider is configured; queued email stays pending" },
+});
+
+export const runUpcomingMatchRemindersRoute = defineRoute({
+  method: "post",
+  path: "/internal/notifications/upcoming-matches/run",
+  operationId: "runUpcomingMatchReminders",
+  tags: ["notifications"],
+  summary: "Remind participants of OfficialMatches starting within the reminder window",
+  description:
+    "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock, a 2 h window and the provisioned SCHEDULING_SYSTEM_ACTOR_ID; accepts no actor or timestamp from callers. Each OfficialMatch slot is reminded once per current start, so a retry or an overlapping run adds nothing.",
+  success: {
+    status: 200,
+    description: "Slots reminded by this run",
+    schema: RunUpcomingMatchRemindersResponse,
+  },
+  errors: [401, 503],
+  errorDescriptions: {
+    503: "Service authentication or the provisioned system actor is unavailable",
+  },
 });

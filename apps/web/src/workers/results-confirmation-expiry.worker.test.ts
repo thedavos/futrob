@@ -9,7 +9,7 @@ describe("Cron confirmation expiry wake-up", () => {
       internalJobSecret: "expiry-secret",
       fetcher: async (url, init) => {
         sent.push({ url: String(url), init });
-        return Response.json({ expired: 1, skipped: 0 });
+        return Response.json({ expired: 1, skipped: 0, conflicts: 0 });
       },
     });
     expect(sent).toEqual([

@@ -26,7 +26,12 @@ describe("generalNavFor", () => {
       "My matches",
       "My statistics",
       "Invitations",
+      "Activity",
     ]);
+    expect(personal.items.find((item) => item.id === "activity")).toMatchObject({
+      href: "/player/activity",
+      icon: "activity",
+    });
     expect(accountNavItems(english).map((item) => item.label)).toEqual([
       "Profile",
       "Settings",
@@ -47,6 +52,24 @@ describe("generalNavFor", () => {
       new Set([ORGANIZATION_PERMISSION.read, COMPETITION_PERMISSION.read]),
     );
     expect(section.items.map((item) => item.id)).toEqual(["home", "competitions"]);
+  });
+
+  it("links the organization activity feed to actors who review results", () => {
+    const organization = {
+      kind: WORKSPACE_SELECTION_KIND.organization,
+      organizationId: "org-1",
+      label: "Org",
+    } as const;
+    const reviewer = generalNavFor(
+      organization,
+      new Set([ORGANIZATION_PERMISSION.read, RESULT_PERMISSION.resultApprove]),
+    );
+    expect(reviewer.items.find((item) => item.id === "activity")).toMatchObject({
+      href: "/orgs/org-1/activity",
+      icon: "activity",
+    });
+    const member = generalNavFor(organization, new Set([ORGANIZATION_PERMISSION.read]));
+    expect(member.items.map((item) => item.id)).not.toContain("activity");
   });
 
   it("hides privileged organization items while capabilities are empty", () => {
@@ -115,6 +138,31 @@ describe("contextNavFor", () => {
     expect(section.items.map((item) => item.id)).toContain("fixture");
     expect(section.items.map((item) => item.id)).not.toContain("team");
     expect(section.items.map((item) => item.id)).not.toContain("analytics");
+  });
+
+  it("links a competition's reviewers to the activity feed, even without organization access", () => {
+    const competition = {
+      kind: WORKSPACE_SELECTION_KIND.competition,
+      competitionId: "c1",
+      organizationId: "org-1",
+    } as const;
+    const reviewer = contextNavFor(
+      competition,
+      new Set([
+        COMPETITION_PERMISSION.read,
+        COMPETITION_PERMISSION.sanctionsRead,
+        RESULT_PERMISSION.resultApprove,
+      ]),
+    );
+    expect(reviewer.items.find((item) => item.id === "activity")).toMatchObject({
+      href: "/orgs/org-1/activity",
+      icon: "activity",
+    });
+    const viewer = contextNavFor(
+      competition,
+      new Set([COMPETITION_PERMISSION.read, COMPETITION_PERMISSION.sanctionsRead]),
+    );
+    expect(viewer.items.map((item) => item.id)).not.toContain("activity");
   });
 
   it("adds roster management pages for captains", () => {

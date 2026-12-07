@@ -188,9 +188,13 @@ export class InMemoryMembershipRepository implements MembershipRepository {
     return membership;
   }
 
-  async countByRole(organizationId: OrganizationId, role: OrgMembershipRole): Promise<number> {
-    return this.rows.filter((row) => row.organizationId === organizationId && row.role === role)
-      .length;
+  async listActorIdsByRole(
+    organizationId: OrganizationId,
+    role: OrgMembershipRole,
+  ): Promise<readonly ActorId[]> {
+    return this.rows
+      .filter((row) => row.organizationId === organizationId && row.role === role)
+      .map((row) => row.actorId);
   }
 }
 

@@ -71,4 +71,61 @@ describe("authorization SDK resource", () => {
       },
     ]);
   });
+
+  it("lists one member's grants across the organization's scopes", async () => {
+    const requests: Array<{ url: string; method: string | undefined }> = [];
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        requests.push({ url: requestUrl(input), method: init?.method });
+        return Response.json({
+          grants: [
+            {
+              id: "grant-1",
+              organizationId: "org-1",
+              actorId: "member 1",
+              permission: "results.approve",
+              effect: "allow",
+              scopeType: "competition",
+              scopeId: "competition-a",
+              competitionId: "competition-a",
+              grantedByActorId: "organizer-1",
+              reason: null,
+              createdAt: "2026-08-07T12:00:00.000Z",
+              updatedAt: "2026-08-07T12:00:00.000Z",
+            },
+            {
+              id: "grant-2",
+              organizationId: "org-1",
+              actorId: "member 1",
+              permission: "encounters.schedule.manage",
+              effect: "allow",
+              scopeType: "encounter",
+              scopeId: "encounter-7",
+              competitionId: "competition-a",
+              grantedByActorId: "organizer-1",
+              reason: null,
+              createdAt: "2026-08-07T12:00:00.000Z",
+              updatedAt: "2026-08-07T12:00:00.000Z",
+            },
+          ],
+        });
+      }),
+    });
+
+    const result = await client.authorization.listMemberGrants("org-1", "member 1");
+
+    expect(
+      result.grants.map((grant) => [grant.scopeType, grant.scopeId, grant.competitionId]),
+    ).toEqual([
+      ["competition", "competition-a", "competition-a"],
+      ["encounter", "encounter-7", "competition-a"],
+    ]);
+    expect(requests).toEqual([
+      {
+        url: "https://app.example.com/api/v1/organizations/org-1/members/member%201/grants",
+        method: "GET",
+      },
+    ]);
+  });
 });

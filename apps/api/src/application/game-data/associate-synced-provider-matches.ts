@@ -7,6 +7,7 @@ import {
 import type { EncounterWindowReaderPort } from "@futrob/scheduling";
 import { err, ok, asOrganizationId, type Result, type TeamId } from "@futrob/shared-kernel";
 import type { ExternalClubTeamReaderPort } from "@futrob/teams";
+import type { CandidateNotices } from "@/application/notifications/ea-candidates-activity.ts";
 
 export class AssociateSyncedProviderMatches implements ProviderSyncCompletionPort {
   constructor(
@@ -14,6 +15,7 @@ export class AssociateSyncedProviderMatches implements ProviderSyncCompletionPor
       readonly externalClubTeams: ExternalClubTeamReaderPort;
       readonly encounterWindow: EncounterWindowReaderPort;
       readonly associateEncounterCandidates: Pick<AssociateEncounterCandidatesUseCase, "execute">;
+      readonly candidates?: CandidateNotices;
     },
   ) {}
 
@@ -72,11 +74,10 @@ export class AssociateSyncedProviderMatches implements ProviderSyncCompletionPor
     }
 
     for (const encounter of encounters.values()) {
-      const associated = await this.deps.associateEncounterCandidates.execute({
-        organizationId,
-        encounterId: encounter.encounterId,
-      });
+      const input = { organizationId, encounterId: encounter.encounterId };
+      const associated = await this.deps.associateEncounterCandidates.execute(input);
       if (!associated.isOk()) return err(associated.error);
+      await this.deps.candidates?.associated(input, associated.value);
     }
     return ok(undefined);
   }

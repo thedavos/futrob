@@ -30,6 +30,8 @@ const ES_DECISIONS = {
   walkover_intended: "decidió una victoria por incomparecencia",
   sanction_imposed: "impuso una sanción",
   sanction_revoked: "revocó una sanción",
+  result_voided: "anuló el resultado oficial",
+  selection_reopened: "devolvió el partido a la selección de partidos",
 } as const satisfies Record<ActivityOutcome, string>;
 
 const EN_DECISIONS = {
@@ -40,6 +42,8 @@ const EN_DECISIONS = {
   walkover_intended: "decided a walkover",
   sanction_imposed: "imposed a sanction",
   sanction_revoked: "revoked a sanction",
+  result_voided: "voided the official result",
+  selection_reopened: "sent the match back to match selection",
 } as const satisfies Record<ActivityOutcome, string>;
 
 const es: LocaleCopy = {
@@ -123,15 +127,25 @@ const es: LocaleCopy = {
             ],
             action: "Ver resultado",
           }
-        : {
-            subject: `Disputa abierta: ${i.encounterLabel ?? "un partido"}`,
-            heading: "Hay una disputa abierta",
-            body: [
-              `Se abrió una disputa sobre ${i.encounterLabel ?? "un partido"} de ${i.competitionName ?? "tu competición"}.`,
-              "Revísala para resolverla.",
-            ],
-            action: "Revisar disputa",
-          },
+        : i.result === "review"
+          ? {
+              subject: `Revisa la selección: ${i.encounterLabel ?? "un partido"}`,
+              heading: "Una selección necesita tu revisión",
+              body: [
+                `La selección de partidos de ${i.encounterLabel ?? "un partido"} en ${i.competitionName ?? "tu competición"} no se pudo confirmar sola: venció el plazo del rival o un partido tiene alertas de integridad.`,
+                "Revísala para aprobarla o devolverla a selección.",
+              ],
+              action: "Revisar selección",
+            }
+          : {
+              subject: `Disputa abierta: ${i.encounterLabel ?? "un partido"}`,
+              heading: "Hay una disputa abierta",
+              body: [
+                `Se abrió una disputa sobre ${i.encounterLabel ?? "un partido"} de ${i.competitionName ?? "tu competición"}.`,
+                "Revísala para resolverla.",
+              ],
+              action: "Revisar disputa",
+            },
     organizer_decision: (i) => ({
       subject: `Decisión del organizador en ${i.competitionName ?? "tu competición"}`,
       heading: "Decisión del organizador",
@@ -142,9 +156,11 @@ const es: LocaleCopy = {
     }),
     sanction: (i) => ({
       subject: `Sanción en ${i.competitionName ?? "tu competición"}`,
-      heading: "Se aplicó una sanción",
+      heading: i.target === "player" ? "Recibiste una sanción" : "Se aplicó una sanción",
       body: [
-        `El organizador sancionó a ${i.teamName ?? "tu equipo"} en ${i.competitionName ?? "tu competición"}.`,
+        i.target === "player"
+          ? `El organizador te sancionó en ${i.competitionName ?? "tu competición"}, jugando con ${i.teamName ?? "tu equipo"}.`
+          : `El organizador sancionó a ${i.teamName ?? "tu equipo"} en ${i.competitionName ?? "tu competición"}.`,
       ],
       action: "Ver sanción",
     }),
@@ -230,15 +246,25 @@ const en: LocaleCopy = {
             ],
             action: "View result",
           }
-        : {
-            subject: `Dispute opened: ${i.encounterLabel ?? "a match"}`,
-            heading: "A dispute is open",
-            body: [
-              `A dispute was opened about ${i.encounterLabel ?? "a match"} in ${i.competitionName ?? "your competition"}.`,
-              "Review it to resolve it.",
-            ],
-            action: "Review dispute",
-          },
+        : i.result === "review"
+          ? {
+              subject: `Review the selection: ${i.encounterLabel ?? "a match"}`,
+              heading: "A selection needs your review",
+              body: [
+                `The match selection of ${i.encounterLabel ?? "a match"} in ${i.competitionName ?? "your competition"} could not be confirmed on its own: the opponent's deadline passed or a match has integrity flags.`,
+                "Review it to approve it or send it back to selection.",
+              ],
+              action: "Review selection",
+            }
+          : {
+              subject: `Dispute opened: ${i.encounterLabel ?? "a match"}`,
+              heading: "A dispute is open",
+              body: [
+                `A dispute was opened about ${i.encounterLabel ?? "a match"} in ${i.competitionName ?? "your competition"}.`,
+                "Review it to resolve it.",
+              ],
+              action: "Review dispute",
+            },
     organizer_decision: (i) => ({
       subject: `Organizer decision in ${i.competitionName ?? "your competition"}`,
       heading: "Organizer decision",
@@ -249,9 +275,11 @@ const en: LocaleCopy = {
     }),
     sanction: (i) => ({
       subject: `Sanction in ${i.competitionName ?? "your competition"}`,
-      heading: "A sanction was applied",
+      heading: i.target === "player" ? "You received a sanction" : "A sanction was applied",
       body: [
-        `The organizer sanctioned ${i.teamName ?? "your team"} in ${i.competitionName ?? "your competition"}.`,
+        i.target === "player"
+          ? `The organizer sanctioned you in ${i.competitionName ?? "your competition"}, playing for ${i.teamName ?? "your team"}.`
+          : `The organizer sanctioned ${i.teamName ?? "your team"} in ${i.competitionName ?? "your competition"}.`,
       ],
       action: "View sanction",
     }),

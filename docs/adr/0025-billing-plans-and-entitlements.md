@@ -27,7 +27,7 @@ su propio vocabulario y `apps/api/src/di/` lo conecta con billing.
 | Consumidor    | Port propio                       | Qué limita                                               |
 | ------------- | --------------------------------- | -------------------------------------------------------- |
 | competitions  | `CompetitionPlanLimitsPort`       | Competiciones activas, equipos aprobados, formatos       |
-| organizations | `StaffSeatLimitPort`              | Staff (`organizer` + `staff`)                            |
+| organizations | `StaffSeatLimitPort`              | Personas staff (ver abajo)                               |
 | game-data     | `ProviderSyncQuotaPort`           | Cupo mensual de jobs de sync                             |
 | game-data     | `AutomaticProviderSyncAccessPort` | Cron de sync automático solo con `automaticProviderSync` |
 | statistics    | `PerformanceRankingAccessPort`    | Lectura del ranking de rendimiento 0–100                 |
@@ -67,9 +67,22 @@ mes calendario UTC del `ClockPort`. El enqueue busca primero un job activo con e
 `dedupeKey`: si existe, lo devuelve sin consumir. Si no, reserva cupo y encola; si una
 carrera deduplica el job en el insert, la reserva se libera. En Postgres, la comprobación
 de disponibilidad y la inserción se serializan por organización y periodo con un advisory lock.
-Los límites de conteo (competiciones, equipos, staff) se comprueban en el consumidor con
-su propio repositorio; dos altas concurrentes pueden exceder el límite en uno. Se acepta en
-la Fase 0.
+Los límites de conteo de competiciones y equipos se comprueban en el consumidor con su
+propio repositorio; dos altas concurrentes pueden exceder el límite en uno. Se acepta en la
+Fase 0.
+
+Cada persona ocupa una plaza de staff por organización (#366): `organizer` o `staff` de la
+organización, o `staff` de cualquiera de sus competiciones, contada una vez aunque reúna
+varios roles. Toda admisión (aceptar una invitación de staff, cambiar el rol de organización
+o de competición a staff) toma un advisory lock por organización antes de los locks de actor
+y cuenta dentro de su transacción, así que dos altas concurrentes no superan el límite. Una
+invitación de staff de organización se rechaza ya al emitirla si no queda plaza; la de
+competición no, porque puede usarla quien ya ocupa una plaza, y solo su aceptación lo sabe.
+`JoinCompetitionUseCase` comprueba la plaza solo al crear una membresía de staff nueva, así
+que la aceptación por competición y el onboarding la exigen aunque el enlace se canjeara
+antes, y un reintento devuelve la membresía existente sin pedir plaza.
+`StaffSeatHoldersPort` lo resuelve en `apps/api` uniendo las membresías de organizations y
+competitions.
 
 ### Sync automático
 

@@ -15,6 +15,7 @@ import {
   getEffectiveAccessQuerySchema,
   listAccessGrantsQuerySchema,
   listAccessGrantsResponseSchema,
+  listMemberAccessGrantsResponseSchema,
   manageSuperuserRequestSchema,
 } from "@futrob/api-contracts";
 
@@ -52,7 +53,25 @@ export const upsertAccessGrantRoute = defineRoute({
   summary: "Create or replace a contextual allow/deny override",
   body: UpsertAccessGrantRequest,
   success: { status: 200, description: "Persisted grant", schema: AccessGrant },
-  errors: [400, 403, 404],
+  errors: [400, 403, 404, 409],
+  errorDescriptions: {
+    409: "The deny would leave no organizer able to manage roles and grants (`authorization.last_organizer`)",
+  },
+});
+
+export const listMemberAccessGrantsRoute = defineRoute({
+  method: "get",
+  path: "/organizations/{organizationId}/members/{actorId}/grants",
+  operationId: "listMemberAccessGrants",
+  tags: ["authorization"],
+  summary: "List one member's contextual grants at every scope of the organization",
+  params: pathParams(["organizationId", "actorId"]),
+  success: {
+    status: 200,
+    description: "The member's grants, each with the competition it applies within",
+    schema: listMemberAccessGrantsResponseSchema,
+  },
+  errors: [401, 403, 404],
 });
 
 export const deleteAccessGrantRoute = defineRoute({
@@ -93,7 +112,8 @@ export const changeCompetitionRoleRoute = defineRoute({
     description: "Updated competition role",
     schema: CompetitionRoleAssignment,
   },
-  errors: [403, 404],
+  errors: [402, 403, 404],
+  errorDescriptions: { 402: PLAN_GATED_DESCRIPTION },
 });
 
 export const assignSuperuserRoute = defineRoute({

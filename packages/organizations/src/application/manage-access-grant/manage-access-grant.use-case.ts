@@ -18,6 +18,7 @@ import {
   AccessGrantNotFound,
   AuthorizationForbidden,
   AuthorizationScopeNotFound,
+  LastOrganizerProtected,
   OrganizationMembershipNotFound,
   type ManageAccessGrantError,
 } from "../../domain/errors/authorization.errors.ts";
@@ -27,6 +28,11 @@ import type {
 } from "../../domain/ports/access-grant.repository.ts";
 import type { MembershipRepository } from "../../domain/ports/membership.repository.ts";
 import { ORGANIZATION_PERMISSION } from "../../domain/policies/organization-permissions.ts";
+import {
+  ADMINISTRATIVE_PERMISSIONS,
+  anotherAdministratorRemains,
+  organizersOf,
+} from "../administrative-access.ts";
 
 export interface UpsertAccessGrantInput {
   readonly id?: string;
@@ -97,13 +103,17 @@ export class UpsertAccessGrantUseCase {
   async execute(
     input: UpsertAccessGrantInput,
   ): Promise<Result<AccessGrant, ManageAccessGrantError>> {
-    return this.deps.transaction.runInTransaction(() =>
-      this.deps.mutationLock.runWithActors(
+    return this.deps.transaction.runInTransaction(async () => {
+      const organizers =
+        removesAdministrativeAccess(input) && input.organizationId
+          ? await organizersOf(this.deps, input.organizationId)
+          : [];
+      return this.deps.mutationLock.runWithActors(
         input.organizationId,
-        [input.actorId, input.targetActorId],
+        [input.actorId, input.targetActorId, ...organizers],
         () => this.executeLocked(input),
-      ),
-    );
+      );
+    });
   }
 
   private async executeLocked(
@@ -161,6 +171,19 @@ export class UpsertAccessGrantUseCase {
         new OrganizationMembershipNotFound({
           code: "authorization.membership_not_found",
           message: "The grant target is not a member of this organization",
+        }),
+      );
+    }
+
+    if (
+      removesAdministrativeAccess(input) &&
+      input.organizationId &&
+      !(await anotherAdministratorRemains(this.deps, input.organizationId, input.targetActorId))
+    ) {
+      return err(
+        new LastOrganizerProtected({
+          code: "authorization.last_organizer",
+          message: "The organization must keep an organizer who can manage roles and grants",
         }),
       );
     }
@@ -294,6 +317,14 @@ export class DeleteAccessGrantUseCase {
     });
     return ok(undefined);
   }
+}
+
+function removesAdministrativeAccess(input: UpsertAccessGrantInput): boolean {
+  return (
+    input.effect === "deny" &&
+    input.scopeType === "organization" &&
+    ADMINISTRATIVE_PERMISSIONS.includes(input.permission)
+  );
 }
 
 function scopeMatchesGrant(

@@ -370,6 +370,21 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "description": "The deny would leave no organizer able to manage roles and grants (`authorization.last_organizer`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
           }
         },
         "operationId": "upsertAccessGrant",
@@ -1048,6 +1063,21 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiError"
+          },
+          "402": {
+            "description": "The organization's plan does not include this action, or its monthly quota is used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/ApiError"
@@ -3987,6 +4017,56 @@
         ]
       }
     },
+    "/internal/notifications/upcoming-matches/run": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Slots reminded by this run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunUpcomingMatchRemindersResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "description": "Service authentication or the provisioned system actor is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "operationId": "runUpcomingMatchReminders",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Remind participants of OfficialMatches starting within the reminder window",
+        "description": "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock, a 2 h window and the provisioned SCHEDULING_SYSTEM_ACTOR_ID; accepts no actor or timestamp from callers. Each OfficialMatch slot is reminded once per current start, so a retry or an overlapping run adds nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/internal/organizations/{organizationId}/competitions/{competitionId}/statistics/rebuild": {
       "post": {
         "parameters": [
@@ -4186,7 +4266,7 @@
       "post": {
         "responses": {
           "200": {
-            "description": "Expired and concurrently skipped selections in this batch",
+            "description": "Expired, already settled and concurrently changed selections in this batch; a changed one is retried by the next run",
             "content": {
               "application/json": {
                 "schema": {
@@ -4201,9 +4281,6 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/ApiError"
-          },
-          "409": {
             "$ref": "#/components/responses/ApiError"
           },
           "503": {
@@ -7823,6 +7900,21 @@
               }
             }
           },
+          "402": {
+            "description": "The organization's plan does not include this action, or its monthly quota is used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
           "403": {
             "$ref": "#/components/responses/ApiError"
           },
@@ -11115,6 +11207,154 @@
         ],
         "summary": "Read the complete organization member directory (requires organizations.memberships.read)",
         "description": "Returns at most 500 members. Rejects directories above 500 members or 100 competitions. Query parameters are not supported."
+      }
+    },
+    "/organizations/{organizationId}/members/{actorId}/grants": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "actorId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member's grants, each with the competition it applies within",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "organizationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1
+                          },
+                          "actorId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "permission": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "enum": [
+                              "allow",
+                              "deny"
+                            ]
+                          },
+                          "scopeType": {
+                            "type": "string",
+                            "enum": [
+                              "platform",
+                              "organization",
+                              "competition",
+                              "team",
+                              "encounter"
+                            ]
+                          },
+                          "scopeId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "grantedByActorId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "competitionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "organizationId",
+                          "actorId",
+                          "permission",
+                          "effect",
+                          "scopeType",
+                          "scopeId",
+                          "grantedByActorId",
+                          "reason",
+                          "createdAt",
+                          "updatedAt",
+                          "competitionId"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "grants"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "listMemberAccessGrants",
+        "tags": [
+          "authorization"
+        ],
+        "summary": "List one member's contextual grants at every scope of the organization"
       }
     },
     "/organizations/{organizationId}/members/{actorId}/role": {
@@ -30328,7 +30568,11 @@
                     "entry_invitation",
                     "schedule_change",
                     "organizer_decision",
-                    "competition_entry"
+                    "competition_entry",
+                    "selection_review",
+                    "official_result",
+                    "ea_candidates",
+                    "upcoming_match"
                   ]
                 },
                 "status": {
@@ -30387,6 +30631,8 @@
                         "walkover_intended",
                         "sanction_imposed",
                         "sanction_revoked",
+                        "result_voided",
+                        "selection_reopened",
                         null
                       ]
                     }
@@ -41048,11 +41294,16 @@
           "skipped": {
             "type": "integer",
             "minimum": 0
+          },
+          "conflicts": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
           "expired",
-          "skipped"
+          "skipped",
+          "conflicts"
         ]
       },
       "RunEmailDispatchResponse": {
@@ -41097,6 +41348,18 @@
         "required": [
           "escalated",
           "skipped"
+        ]
+      },
+      "RunUpcomingMatchRemindersResponse": {
+        "type": "object",
+        "properties": {
+          "reminded": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "reminded"
         ]
       },
       "ScheduleChangeCommandResponse": {

@@ -174,7 +174,8 @@ function statusForFailureCode(code: string): number {
     code === "game_data.provider_refresh_in_progress" ||
     code === "results.candidate_data_unavailable" ||
     code === "scheduling.schedule_change_expiry_actor_unavailable" ||
-    code === "results.confirmation_expiry_actor_unavailable"
+    code === "results.confirmation_expiry_actor_unavailable" ||
+    code === "notifications.upcoming_match_actor_unavailable"
   ) {
     return 503;
   }

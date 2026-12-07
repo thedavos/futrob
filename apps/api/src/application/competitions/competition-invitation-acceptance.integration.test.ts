@@ -115,6 +115,15 @@ suite("competition invitation acceptance on Postgres", () => {
     };
   }
 
+  async function organizerOf(organizationId: string): Promise<string> {
+    const result = await pool.query<{ actor_id: string }>(
+      `SELECT actor_id FROM organization_memberships
+       WHERE organization_id = $1 AND role = 'organizer'`,
+      [organizationId],
+    );
+    return result.rows[0]!.actor_id;
+  }
+
   async function invitationRow(invitationId: string) {
     const result = await pool.query(
       `SELECT status, accepted_by_actor_id, redeemed_count
@@ -328,6 +337,76 @@ suite("competition invitation acceptance on Postgres", () => {
     });
   });
 
+  it("lets one of two admissions on different paths take the last staff seat", async () => {
+    const { app, organizationId, competitionId, accept } = await setup();
+    const organizer = await organizerOf(organizationId);
+    const promoted = `seat-promoted-${randomUUID()}`;
+    const invited = `seat-invited-${randomUUID()}`;
+    await seedActors(pool, promoted, invited);
+    expect((await accept(promoted)).status).toBe(200);
+    const staffInvitation = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "staff" }),
+      }),
+    );
+
+    // Hold the organization's seat lock so both admissions queue on it before either commits.
+    const blocker = await pool.connect();
+    await blocker.query("BEGIN");
+    await blocker.query(`SELECT pg_advisory_xact_lock(hashtextextended('staff-seats:' || $1, 0))`, [
+      organizationId,
+    ]);
+    const requests = [
+      app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/members/${promoted}/role`,
+        {
+          method: "PATCH",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ role: "staff" }),
+        },
+      ),
+      app.request("/api/v1/organizations/invitations/accept", {
+        method: "POST",
+        headers: serviceHeaders(invited),
+        body: JSON.stringify({ token: staffInvitation.token }),
+      }),
+    ];
+    let responses: Response[];
+    try {
+      await waitForLockWaiters(pool, applicationName, 2, requests, "%pg_advisory_xact_lock%");
+      await blocker.query("COMMIT");
+      responses = await Promise.all(requests);
+    } finally {
+      await blocker.query("ROLLBACK").catch(() => undefined);
+      blocker.release();
+      await Promise.allSettled(requests);
+    }
+
+    const statuses = responses.map((response) => response.status);
+    expect([...statuses].sort()).toEqual([200, 402]);
+    expect(await responses[statuses.indexOf(402)]!.json()).toMatchObject({
+      code: "organizations.staff_limit_reached",
+    });
+    const plan = await app.request(`/api/v1/organizations/${organizationId}/billing/plan`, {
+      headers: serviceHeaders(organizer),
+    });
+    expect(await plan.json()).toMatchObject({ usage: { staffMembers: 2 } });
+    const seats = await pool.query(
+      `SELECT actor_id FROM organization_memberships
+       WHERE organization_id = $1 AND role IN ('organizer', 'staff')
+       UNION
+       SELECT actor_id FROM competition_memberships
+       WHERE organization_id = $1 AND role = 'staff'`,
+      [organizationId],
+    );
+    expect(seats.rows.map((row) => row.actor_id).sort()).toEqual(
+      [organizer, statuses[0] === 200 ? promoted : invited].sort(),
+    );
+  });
+
   it("keeps a retry by the actor that already redeemed the invitation idempotent", async () => {
     const { organizationId, competitionId, invitation, accept } = await setup();
     const actorId = asActorId(`retry-${randomUUID()}`);
@@ -355,7 +434,8 @@ suite("competition invitation acceptance on Postgres", () => {
 });
 
 /**
- * Resolves once `count` of this suite's sessions wait on a lock over the invitation row.
+ * Resolves once `count` of this suite's sessions wait on a lock taken by a query matching
+ * `queryPattern`, the invitation row by default.
  * Fails as soon as a watched request settles first, so the caller's `finally` releases the row.
  */
 async function waitForLockWaiters(
@@ -363,6 +443,7 @@ async function waitForLockWaiters(
   applicationName: string,
   count: number,
   requests: readonly unknown[],
+  queryPattern = "%organization_invitations%",
 ) {
   let settled = false;
   for (const request of requests) {
@@ -378,10 +459,10 @@ async function waitForLockWaiters(
        WHERE application_name = $1
          AND state = 'active'
          AND wait_event_type = 'Lock'
-         AND query LIKE '%organization_invitations%'`,
-      [applicationName],
+         AND query LIKE $2`,
+      [applicationName, queryPattern],
     );
     if (result.rows[0]?.count === count) return;
-    if (settled) throw new Error("A request settled before reaching the invitation lock");
+    if (settled) throw new Error("A request settled before reaching the lock");
   }
 }

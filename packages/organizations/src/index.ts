@@ -79,6 +79,8 @@ export type { MembershipRepository } from "./domain/ports/membership.repository.
 export type { OrganizationMemberAccessSummarizer } from "./domain/ports/organization-member-access.summarizer.ts";
 export type { OrganizationRepository } from "./domain/ports/organization.repository.ts";
 export type { StaffSeatLimitPort } from "./domain/ports/staff-seat-limit.port.ts";
+export type { StaffSeatHoldersPort } from "./domain/ports/staff-seat-holders.port.ts";
+export { CheckStaffSeatUseCase } from "./application/staff-seats.ts";
 export { OrganizationStaffLimitReached } from "./domain/errors/staff-seat.errors.ts";
 export type {
   AccessGrantRepository,
@@ -217,6 +219,7 @@ export {
   UpsertAccessGrantUseCase,
   type UpsertAccessGrantInput,
 } from "./application/manage-access-grant/manage-access-grant.use-case.ts";
+export { ListMemberAccessGrantsUseCase } from "./application/manage-access-grant/list-member-access-grants.use-case.ts";
 export {
   AssignSuperuserUseCase,
   ChangeOrganizationRoleUseCase,

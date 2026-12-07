@@ -36,6 +36,9 @@ Integración (requieren npm run dev; auth: FUTROB_INTERNAL_JOB_SECRET + --actor)
   org-invite <orgId> <email> [--role role]
   org-invitations <orgId> [--status pending|accepted|expired|revoked] [--cursor <c>]  Invitaciones emitidas por estado
   org-invitation-revoke <orgId> <invitationId>  Revoca una invitación pendiente
+  org-member-grants <orgId> <actorId>  Permisos específicos de un miembro
+  org-member-grant <orgId> <actorId> <permission> [--competition <id>]  Otorga un permiso en una competición o en toda la organización
+  org-member-grant-revoke <orgId> <grantId> [--competition <id>]  Revoca un permiso específico
   onboarding-status       Estado de onboarding del actor
   account-deletion-status   Estado de eliminación de la cuenta (fecha y bloqueos)
   account-deletion-request  Programa la eliminación (contraseña en FUTROB_ACCOUNT_PASSWORD)

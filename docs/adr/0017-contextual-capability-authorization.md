@@ -55,6 +55,12 @@ superarlo. Esta semántica debe conservarse en UI, auditoría y cambios del reso
 | Allow de organización y deny de competición      | Denegado en esa competición       |
 | Scope inexistente o inconsistente                | Denegado antes de resolver grants |
 
+El bundle de `staff` de competición opera la competición (fixtures, inscripciones,
+sanciones, encuentros), pero no incluye `encounters.results.approve`: aprobar resultados
+y resolver disputas se delega por competición con un grant (#366), de modo que otorgarlo y
+revocarlo cambia lo que puede hacer. El `staff` de organización sí lo conserva en todas
+sus competiciones.
+
 Las capacidades de capitán/subcapitán/jugador se derivan del roster contextual, con
 las comprobaciones de participación que exige la operación. No se elevan a rol de
 organización. Rechazar la inscripción recorta los permisos derivados de la plantilla,

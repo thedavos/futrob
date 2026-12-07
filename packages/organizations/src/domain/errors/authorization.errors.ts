@@ -42,7 +42,8 @@ export type ManageAccessGrantError =
   | AuthorizationForbidden
   | AuthorizationScopeNotFound
   | AccessGrantNotFound
-  | OrganizationMembershipNotFound;
+  | OrganizationMembershipNotFound
+  | LastOrganizerProtected;
 
 export type ManageSuperuserError =
   | AuthorizationForbidden

@@ -13,8 +13,7 @@ import type { InvitationRepository } from "../../domain/ports/invitation.reposit
 import type { InvitationTokenPort } from "../../domain/ports/invitation-token.port.ts";
 import type { MembershipRepository } from "../../domain/ports/membership.repository.ts";
 import type { OrganizationRepository } from "../../domain/ports/organization.repository.ts";
-import type { StaffSeatLimitPort } from "../../domain/ports/staff-seat-limit.port.ts";
-import { staffSeatError } from "../staff-seats.ts";
+import { staffSeatError, type StaffSeatDependencies } from "../staff-seats.ts";
 import {
   INVITATION_STATUS,
   REDEEM_POLICY,
@@ -59,10 +58,9 @@ export interface CreateInvitationResult {
 
 export class CreateInvitationUseCase {
   constructor(
-    private readonly deps: {
+    private readonly deps: StaffSeatDependencies & {
       readonly organizations: OrganizationRepository;
       readonly memberships: MembershipRepository;
-      readonly staffSeats: StaffSeatLimitPort;
       readonly authorization: AuthorizationPort;
       readonly invitations: InvitationRepository;
       readonly clock: ClockPort;
@@ -143,6 +141,8 @@ export class CreateInvitationUseCase {
         }),
       );
     }
+    // A competition staff link may reach someone who already holds a seat, so only its
+    // acceptance can tell; that check runs in the transaction that admits them.
     if (!input.competitionId && inviteRole === "staff") {
       const seats = await staffSeatError(this.deps, input.organizationId);
       if (seats) return err(seats);

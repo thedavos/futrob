@@ -29,7 +29,8 @@ import {
   type OrganizationId,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
-import { pgTextSchema, pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
+import { listCompetitionNames } from "@/adapters/competitions/competition-names.query.ts";
+import { pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 import {
   getPgExecutor,
   joinOrRunInPgTransaction,
@@ -284,19 +285,8 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
     return result.rows.map((row) => rehydrateCompetition(row));
   }
 
-  async listNamesByOrganization(organizationId: OrganizationId, limit: number) {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT id, name
-       FROM competitions
-       WHERE organization_id = $1
-       ORDER BY id ASC
-       LIMIT $2`,
-      [organizationId, limit],
-    );
-    return result.rows.map((row) => ({
-      id: asCompetitionId(pgTextSchema.parse(row.id)),
-      name: pgTextSchema.parse(row.name),
-    }));
+  listNamesByOrganization(organizationId: OrganizationId, limit: number, after?: CompetitionId) {
+    return listCompetitionNames(getPgExecutor(this.pool), { organizationId, limit, after });
   }
 
   private async findOne(

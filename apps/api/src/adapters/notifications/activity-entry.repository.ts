@@ -1,4 +1,7 @@
 import {
+  ACTIVITY_KIND,
+  ACTIVITY_OUTCOME,
+  ACTIVITY_SOURCE,
   ACTIVITY_STATUS,
   type ActivityEntry,
   type ActivityEntryRepository,
@@ -19,22 +22,13 @@ const COLUMNS = `id, organization_id, competition_id, audience, audience_id, kin
   requires_action, resource_type, resource_id, subject, actor_id, closed_by_actor_id,
   opened_at, closed_at, expires_at, last_event_at, source_name, source_id`;
 
+// The domain's closed vocabularies, so a widened one always reads back.
 const subjectSchema = z
   .object({
     competitionName: z.string().nullish(),
     encounterLabel: z.string().nullish(),
     teamName: z.string().nullish(),
-    outcome: z
-      .enum([
-        "entry_approved",
-        "entry_rejected",
-        "schedule_set",
-        "schedule_kept",
-        "walkover_intended",
-        "sanction_imposed",
-        "sanction_revoked",
-      ])
-      .nullish(),
+    outcome: z.enum(ACTIVITY_OUTCOME).nullish(),
   })
   .transform((subject) => ({
     competitionName: subject.competitionName ?? null,
@@ -51,16 +45,7 @@ const activityRowSchema = z.object({
   competition_id: pgNullableTextSchema,
   audience: z.enum(["organization", "team", "actor"]),
   audience_id: pgTextSchema,
-  kind: z.enum([
-    "match_dispute",
-    "selection_confirmation",
-    "roster_invitation",
-    "competition_published",
-    "entry_invitation",
-    "schedule_change",
-    "organizer_decision",
-    "competition_entry",
-  ]),
+  kind: z.enum(ACTIVITY_KIND),
   status: z.enum(["open", "closed"]),
   requires_action: z.boolean(),
   resource_type: z.enum(["encounter", "roster_invitation", "competition", "entry_invitation"]),
@@ -72,17 +57,7 @@ const activityRowSchema = z.object({
   closed_at: nullableTimestampSchema,
   expires_at: nullableTimestampSchema,
   last_event_at: pgTimestampSchema,
-  source_name: z.enum([
-    "match_dispute",
-    "proposal",
-    "roster_invitation",
-    "competition",
-    "entry_invitation",
-    "schedule_change_proposal",
-    "schedule_change_escalation",
-    "organizer_decision",
-    "competition_entry",
-  ]),
+  source_name: z.enum(ACTIVITY_SOURCE),
   source_id: pgTextSchema,
 });
 
