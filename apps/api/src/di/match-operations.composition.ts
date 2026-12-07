@@ -291,6 +291,8 @@ export function createMatchOperations(input: MatchOperationsInput) {
     teams: teams.repositories.teams,
     rosters: teams.repositories.rosters,
     accounts: teams.repositories.accounts,
+    connections: teams.repositories.connections,
+    associations: teams.repositories.associations,
   });
 
   encounterOpenSelection.bind(new ResultsOpenSelectionAdapter(results, activityFeed.selection));

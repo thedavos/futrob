@@ -16,15 +16,17 @@ const collator = new Intl.Collator("es", { sensitivity: "base" });
 export class GetPublicTeamsUseCase {
   constructor(private readonly deps: GetPublicTeamsDependencies) {}
 
-  /** Approved participants of a published competition, by name only. */
+  /** Approved participants of a published competition, by name and public reference. */
   async execute(input: {
     readonly key: PublicCompetitionKey;
   }): Promise<Result<PublicTeams, PublicCompetitionNotFound>> {
     const resolved = await resolvePublishedCompetition(this.deps.competitions, input.key);
     if (!resolved.isOk()) return err(resolved.error);
-    const names = await this.deps.teams.listParticipantNames(resolved.value.scope);
+    const teams = await this.deps.teams.listParticipants(resolved.value.scope);
     return ok({
-      teams: [...names].sort((a, b) => collator.compare(a, b)).map((name) => ({ name })),
+      teams: [...teams]
+        .sort((a, b) => collator.compare(a.name, b.name))
+        .map(({ name, ref }) => ({ name, ref })),
     });
   }
 }

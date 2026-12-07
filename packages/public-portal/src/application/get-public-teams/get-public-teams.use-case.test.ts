@@ -9,14 +9,18 @@ import {
 } from "../public-portal.test-helper.ts";
 
 describe("GetPublicTeamsUseCase", () => {
-  it("lists the approved participants by name, alphabetically", async () => {
+  it("lists the approved participants by name and public reference, alphabetically", async () => {
     const result = await new GetPublicTeamsUseCase({
       competitions: publishedReader(competitionSource()),
       teams: teamDirectory(TEAM_NAMES, ["Surquillo United", "Álamo FC", "Barranco FC"]),
     }).execute({ key: PUBLIC_KEY });
 
     expect(result.isOk() && result.value).toEqual({
-      teams: [{ name: "Álamo FC" }, { name: "Barranco FC" }, { name: "Surquillo United" }],
+      teams: [
+        { name: "Álamo FC", ref: "pub-ref-a-lamo-fc" },
+        { name: "Barranco FC", ref: "pub-ref-barranco-fc" },
+        { name: "Surquillo United", ref: "pub-ref-surquillo-united" },
+      ],
     });
   });
 

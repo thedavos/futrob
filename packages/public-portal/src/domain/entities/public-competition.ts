@@ -9,6 +9,15 @@ import type { RankingKind } from "@futrob/statistics";
 import type { PublicCompetitionStatus } from "../policies/public-visibility.ts";
 
 /**
+ * An uploaded image a spectator may load through the public media route. Its storage key names
+ * the organization, so only a version derived from it leaves the domain, to bust caches when the
+ * upload changes.
+ */
+export interface PublicImage {
+  readonly version: string;
+}
+
+/**
  * Portada projection. Every field is on an explicit allowlist: adding a field to a source
  * type never reaches a spectator without editing `toPublicCompetition`.
  */
@@ -23,11 +32,10 @@ export interface PublicCompetition {
   readonly startsOn: string | null;
   readonly endsOn: string | null;
   readonly approvedTeamCount: number;
-  /**
-   * Built-in illustration only. An uploaded cover is keyed by organization, so it needs
-   * its own public media route before it can be shown (ADR-0024).
-   */
+  /** Built-in illustration; null when the cover is an upload. */
   readonly coverPreset: CompetitionCoverPreset | null;
+  /** Uploaded cover, served by the public media route; null when the cover is a preset. */
+  readonly coverImage: PublicImage | null;
 }
 
 export type PublicStandingFormResult = "win" | "draw" | "loss";
@@ -35,6 +43,8 @@ export type PublicStandingFormResult = "win" | "draw" | "loss";
 export interface PublicStandingRow {
   readonly position: number;
   readonly teamName: string;
+  /** Opaque, competition-scoped reference of the team's public page. */
+  readonly teamRef: string;
   readonly played: number;
   readonly wins: number;
   readonly draws: number;
@@ -42,7 +52,10 @@ export interface PublicStandingRow {
   readonly goalsFor: number;
   readonly goalsAgainst: number;
   readonly goalDifference: number;
+  /** Net of `pointsDeducted`. */
   readonly points: number;
+  /** Points active sanctions took away; never why. */
+  readonly pointsDeducted: number;
   /** Latest official results, oldest first. */
   readonly form: readonly PublicStandingFormResult[];
   /** Swiss only: tie-break, rests and withdrawal. `points` already include the rests. */
@@ -116,11 +129,37 @@ export interface PublicCalendar {
 
 export interface PublicTeam {
   readonly name: string;
+  /** Opaque, competition-scoped reference of the team's public page. Never the team id. */
+  readonly ref: string;
 }
 
 export interface PublicTeams {
   /** Approved participants, alphabetical. */
   readonly teams: readonly PublicTeam[];
+}
+
+/** A row of one table the team ranks in, with the table it belongs to. */
+export interface PublicTeamStanding {
+  readonly stageKind: PublicStandingStageKind | null;
+  readonly groupLabel: string | null;
+  readonly row: PublicStandingRow;
+}
+
+/**
+ * Public page of one team inside a published competition (FTR-PUB-001): crest, the game accounts
+ * its roster declared, its approved results and its official table rows. Nothing about members,
+ * disputes, reschedules or provider matches.
+ */
+export interface PublicTeamProfile {
+  readonly ref: string;
+  readonly name: string;
+  readonly crestUrl: string | null;
+  /** Alphabetical; a roster player without a declared game account is left out. */
+  readonly roster: readonly { readonly playerName: string }[];
+  /** Official results only, earliest first. */
+  readonly results: readonly PublicCalendarEntry[];
+  /** In stage order, then group order. */
+  readonly standings: readonly PublicTeamStanding[];
 }
 
 /** Who fills one side of a bracket Encounter, without a single internal id. */
@@ -221,4 +260,26 @@ export interface PublicCompetitionListing {
   readonly organizationSlug: string;
   readonly competitionKey: string;
   readonly updatedAt: Date;
+}
+
+/** A competition on its organization's public page: visible and listed only. */
+export interface PublicOrganizationCompetition {
+  readonly competitionKey: string;
+  readonly name: string;
+  readonly status: PublicCompetitionStatus;
+  readonly format: CompetitionFormat;
+  readonly startsOn: string | null;
+  readonly endsOn: string | null;
+  readonly coverPreset: CompetitionCoverPreset | null;
+  readonly coverImage: PublicImage | null;
+}
+
+/** Public page of an organization that published at least one competition. */
+export interface PublicOrganization {
+  readonly slug: string;
+  readonly name: string;
+  /** Uploaded logo; null for the monogram. */
+  readonly logo: PublicImage | null;
+  /** Newest update first. */
+  readonly competitions: readonly PublicOrganizationCompetition[];
 }

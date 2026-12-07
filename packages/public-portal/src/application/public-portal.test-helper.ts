@@ -78,24 +78,48 @@ export function sourceWithStatus(status: CompetitionStatus): PublicCompetitionSo
   return competitionSource({ status });
 }
 
+/** Opaque public reference of a team in the fake directory; never derived from the team id. */
+export function refOfName(name: string): string {
+  return `pub-ref-${name
+    .normalize("NFD")
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .toLowerCase()}`;
+}
+
 export function teamDirectory(
   names: ReadonlyMap<TeamId, string>,
   participants: readonly string[] = [...names.values()],
+  crests: ReadonlyMap<TeamId, string> = new Map(),
 ): PublicTeamDirectoryPort & { readonly calls: number } {
   const state = { calls: 0 };
+  const identity = (name: string) => ({ name, ref: refOfName(name) });
   return {
     get calls() {
       return state.calls;
     },
-    async listParticipantNames() {
+    async listParticipants() {
       state.calls += 1;
-      return participants;
+      return participants.map(identity);
     },
-    async namesByIds(_scope, ids) {
+    async identitiesOf(_scope, ids) {
       state.calls += 1;
       return new Map(
-        ids.flatMap((id) => (names.has(id) ? [[id, names.get(id) ?? ""] as const] : [])),
+        ids.flatMap((id) => {
+          const name = names.get(id);
+          return name === undefined ? [] : [[id, identity(name)] as const];
+        }),
       );
+    },
+    async findByRef(_scope, ref) {
+      state.calls += 1;
+      for (const [teamId, name] of names) {
+        if (refOfName(name) === ref) return { teamId, ...identity(name) };
+      }
+      return null;
+    },
+    async crestUrlOf(_scope, teamId) {
+      state.calls += 1;
+      return crests.get(teamId) ?? null;
     },
   };
 }

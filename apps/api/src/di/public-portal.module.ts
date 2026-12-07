@@ -2,11 +2,14 @@ import {
   GetPublicBracketUseCase,
   GetPublicCalendarUseCase,
   GetPublicCompetitionUseCase,
+  GetPublicOrganizationUseCase,
   GetPublicRankingsUseCase,
   GetPublicRulesUseCase,
   GetPublicStandingsUseCase,
+  GetPublicTeamUseCase,
   GetPublicTeamsUseCase,
   ListPublicCompetitionsUseCase,
+  ResolvePublicMediaUseCase,
 } from "@futrob/public-portal";
 import type {
   CompetitionDiscoveryReader,
@@ -24,6 +27,8 @@ import type {
 } from "@futrob/statistics";
 import type {
   CompetitionRosterMembershipRepository,
+  ExternalClubConnectionRepository,
+  PlayerExternalClubAssociationRepository,
   PlayerGameAccountRepository,
   TeamRepository,
 } from "@futrob/teams";
@@ -31,20 +36,23 @@ import {
   CompetitionsPublicRulesReader,
   DiscoveryPublishedCompetitionDirectory,
   OrganizationScopedPublishedCompetitionReader,
-  RosterPublicPlayerDirectory,
   SchedulingPublicBracketReader,
   SchedulingPublicCalendarReader,
   StatisticsPublicRankingsReader,
   StatisticsPublicStandingsReader,
-  TeamsPublicTeamDirectory,
 } from "@/adapters/public-portal/readers.ts";
+import {
+  OrganizationsPublicOrganizationReader,
+  RosterPublicPlayerDirectory,
+  TeamsPublicTeamDirectory,
+} from "@/adapters/public-portal/directories.ts";
 import { FixtureStandingStructureReader } from "@/adapters/statistics/fixture-standing-structure-reader.ts";
 
 export function createPublicPortalModule(input: {
   readonly clock: ClockPort;
-  readonly organizations: Pick<OrganizationRepository, "getBySlug" | "getByIds">;
+  readonly organizations: Pick<OrganizationRepository, "getBySlug" | "getById" | "getByIds">;
   readonly discovery: CompetitionDiscoveryReader;
-  readonly competitions: Pick<CompetitionRepository, "findById">;
+  readonly competitions: Pick<CompetitionRepository, "findById" | "listByOrganization">;
   readonly entries: Pick<CompetitionEntryRepository, "listByCompetition">;
   readonly standings: CompetitionStandingSnapshotRepository;
   readonly swissStandings: CompetitionSwissStandingReaderPort;
@@ -54,37 +62,59 @@ export function createPublicPortalModule(input: {
   readonly teams: Pick<TeamRepository, "findById">;
   readonly rosters: Pick<
     CompetitionRosterMembershipRepository,
-    "findByTeamPlayerCompetition" | "findByPlayerAndCompetition"
+    "findByTeamPlayerCompetition" | "findByPlayerAndCompetition" | "listByTeam"
   >;
   readonly accounts: Pick<PlayerGameAccountRepository, "findById">;
+  readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
+  readonly associations: Pick<PlayerExternalClubAssociationRepository, "listByPlayerProfile">;
 }) {
   const competitions = new OrganizationScopedPublishedCompetitionReader(
     input.organizations,
     input.discovery,
   );
-  const teams = new TeamsPublicTeamDirectory(input.teams, input.entries);
+  const teams = new TeamsPublicTeamDirectory({
+    teams: input.teams,
+    entries: input.entries,
+    fixturePlans: input.fixturePlans,
+    connections: input.connections,
+    rosters: input.rosters,
+    associations: input.associations,
+  });
+  const organizations = new OrganizationsPublicOrganizationReader(
+    input.organizations,
+    input.competitions,
+  );
+  const standings = new StatisticsPublicStandingsReader({
+    standings: input.standings,
+    structure: new FixtureStandingStructureReader({ fixturePlans: input.fixturePlans }),
+    swissStandings: input.swissStandings,
+    clock: input.clock,
+  });
+  const calendar = new SchedulingPublicCalendarReader(input.fixturePlans, input.officialResults);
+  const players = new RosterPublicPlayerDirectory(input.rosters, input.accounts);
   return {
     listCompetitions: new ListPublicCompetitionsUseCase(
       new DiscoveryPublishedCompetitionDirectory(input.discovery, input.organizations),
     ),
     getCompetition: new GetPublicCompetitionUseCase(competitions),
-    getStandings: new GetPublicStandingsUseCase({
-      competitions,
-      standings: new StatisticsPublicStandingsReader({
-        standings: input.standings,
-        structure: new FixtureStandingStructureReader({ fixturePlans: input.fixturePlans }),
-        swissStandings: input.swissStandings,
-        clock: input.clock,
-      }),
-      teams,
-    }),
+    getStandings: new GetPublicStandingsUseCase({ competitions, standings, teams }),
     getCalendar: new GetPublicCalendarUseCase({
       competitions,
-      calendar: new SchedulingPublicCalendarReader(input.fixturePlans, input.officialResults),
+      calendar,
       teams,
       clock: input.clock,
     }),
     getTeams: new GetPublicTeamsUseCase({ competitions, teams }),
+    getTeam: new GetPublicTeamUseCase({
+      competitions,
+      teams,
+      calendar,
+      standings,
+      players,
+      clock: input.clock,
+    }),
+    getOrganization: new GetPublicOrganizationUseCase(organizations),
+    resolveMedia: new ResolvePublicMediaUseCase({ competitions, organizations }),
     getRules: new GetPublicRulesUseCase({
       competitions,
       rules: new CompetitionsPublicRulesReader(input.competitions),
@@ -98,7 +128,7 @@ export function createPublicPortalModule(input: {
     getRankings: new GetPublicRankingsUseCase({
       competitions,
       rankings: new StatisticsPublicRankingsReader(input.rankings),
-      players: new RosterPublicPlayerDirectory(input.rosters, input.accounts),
+      players,
       teams,
     }),
   };
