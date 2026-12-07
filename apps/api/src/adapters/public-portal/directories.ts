@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { CompetitionEntryRepository, CompetitionRepository } from "@futrob/competitions";
+import { buildEaClubCrestUrl } from "@futrob/ea-clubs";
 import type { OrganizationRepository } from "@futrob/organizations";
 import {
   asPublicCompetitionKey,
@@ -82,7 +83,9 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
 
   /**
    * The crest of the team's connected club, as captured when one of its roster players linked
-   * that club. Null without a connection or a captured crest.
+   * that club. The player sent that URL, so it is published only when it is exactly the EA crest
+   * CDN address the server builds for the club's edition; anything else would make every visitor
+   * load an image from a host a roster member chose. Null without a connection or such a crest.
    */
   async crestUrlOf(scope: PublicCompetitionScope, teamId: TeamId): Promise<string | null> {
     const connection = await this.deps.connections.findByTeam(teamId);
@@ -98,7 +101,7 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
         (association) =>
           association.providerKey === connection.providerKey &&
           association.externalClubId === connection.externalClubId &&
-          association.imageUrl,
+          isEaCrestOfEdition(association.imageUrl, connection.gameEdition),
       )?.imageUrl;
       if (crest) return crest;
     }
@@ -111,6 +114,13 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
       [];
     return entries.filter((entry) => entry.status === "approved").map((entry) => entry.teamId);
   }
+}
+
+const EA_CREST_ASSET = /\/fcweb\/crests\/256x256\/l([A-Za-z0-9]+)\.png$/;
+
+function isEaCrestOfEdition(imageUrl: string | null, gameEdition: string): boolean {
+  const assetId = imageUrl?.match(EA_CREST_ASSET)?.[1];
+  return assetId !== undefined && buildEaClubCrestUrl(gameEdition, assetId) === imageUrl;
 }
 
 function fixtureTeamIds(plan: FixturePlan): TeamId[] {

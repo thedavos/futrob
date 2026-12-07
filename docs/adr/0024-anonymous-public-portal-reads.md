@@ -88,7 +88,10 @@ estable, distinta en cada competición y no revela el id; no necesita secreto ni
 solo resuelve equipos que el portal ya nombra (participantes aprobados y equipos del fixture
 activo). Solo `TeamsPublicTeamDirectory` sabe calcularla; los casos de uso la tratan como opaca y
 sus pruebas usan referencias distintas del id. La ficha de equipo proyecta el nombre, el escudo
-del club EA conectado (el `imageUrl` que un jugador de la plantilla capturó al vincular ese club),
+del club EA conectado (el `imageUrl` que un jugador de la plantilla envió al vincular ese club,
+publicado solo si es exactamente la URL del CDN de escudos de EA que el servidor construye para la
+edición del club con `buildEaClubCrestUrl`; cualquier otro host o edición queda en `null` y la web
+muestra las iniciales),
 las cuentas de juego declaradas en la plantilla (orden alfabético; un jugador sin cuenta se
 omite), sus resultados oficiales aprobados y sus filas de tabla con fase y grupo. Una referencia
 que no nombra un equipo de la competición responde `404 public_portal.team_not_found`.
@@ -205,6 +208,9 @@ usan los repositorios existentes, sin migración), el streaming de R2 en un Work
 una disputa abierta real en la prueba de la ficha de equipo (el caso de uso no lee disputas; la
 prueba solo comprueba que ninguna clave `dispute` llega al cuerpo). El escudo depende de que un
 jugador de la plantilla haya vinculado el club conectado; sin eso la ficha muestra `crestUrl: null`.
+El id de asset del escudo sigue siendo el que declaró el jugador: el CDN de EA garantiza el origen
+de la imagen, no que corresponda a ese club, porque ningún dato del servidor guarda hoy el escudo
+verificado por el proveedor.
 
 Pendiente: perfiles públicos de jugadores (requiere un nombre público propio; hoy el ranking y la
 plantilla usan la cuenta de juego declarada), referencia pública de encuentro (deep links a un

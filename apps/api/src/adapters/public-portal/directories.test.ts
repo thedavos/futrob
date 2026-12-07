@@ -38,7 +38,8 @@ const plan = {
 describe("public team directory", () => {
   const teamC = asTeamId("team-c-unapproved");
   const otherCompetition = { ...scope, competitionId: asCompetitionId("comp-other") };
-  const CREST = "https://media.contentapi.ea.com/crest/club-a.png";
+  const CREST =
+    "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l131001.png";
 
   function directory(
     options: {
@@ -80,6 +81,7 @@ describe("public team directory", () => {
                 teamId,
                 providerKey: "ea-clubs",
                 externalClubId: "club-a",
+                gameEdition: "fc26",
                 ...options.connection,
               } as ExternalClubConnection)
             : null,
@@ -163,5 +165,20 @@ describe("public team directory", () => {
       }).crestUrlOf(scope, teamA),
     ).toBeNull();
     expect(await directory({ associations }).crestUrlOf(scope, teamB)).toBeNull();
+  });
+
+  it("publishes only a crest on the EA crest CDN of the connected club's edition", async () => {
+    const declared = (imageUrl: string) =>
+      directory({ associations: { "profile-1": [{ externalClubId: "club-a", imageUrl }] } });
+
+    for (const imageUrl of [
+      "https://tracker.example/crest.png",
+      "https://eafc26.content.easports.com.tracker.example/fcweb/crests/256x256/l131001.png",
+      "https://eafc25.content.easports.com/fc/fltOnlineAssets/25E4CDAE-799B-45BE-B257-667FDCDE8044/2025/fcweb/crests/256x256/l131001.png",
+      `${CREST}?track=1`,
+    ]) {
+      expect(await declared(imageUrl).crestUrlOf(scope, teamA), imageUrl).toBeNull();
+    }
+    expect(await declared(CREST).crestUrlOf(scope, teamA)).toBe(CREST);
   });
 });
