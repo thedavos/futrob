@@ -67,6 +67,9 @@ const ORGANIZER = "actor-public-organizer";
 const EXTERNAL_MATCH_ID = "ea-match-secret-9931";
 const EXTERNAL_CLUB_ID = "ea-club-secret-7712";
 const PLAYER_NAME = "ea-player-secret-name";
+/** A crest a player sent when linking a club, already on the EA crest CDN of its edition. */
+const DECLARED_CREST =
+  "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l131001.png";
 
 const PORTADA_KEYS = [
   "approvedTeamCount",
@@ -1265,6 +1268,26 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
         createdAt: new Date("2026-09-01T00:00:00.000Z"),
       });
     }
+    // The team's connected club, and a crest its roster player sent when linking that club.
+    // Even an exact EA crest CDN address names an asset the player chose, so it stays private.
+    await modules.teams.repositories.connections.upsert({
+      teamId: team,
+      providerKey: "ea-clubs",
+      externalClubId: "ea-club-crest",
+      externalClubName: "Club del Escudo",
+      gameEdition: "fc26",
+      platform: "playstation",
+    });
+    await modules.teams.repositories.associations.upsertForPlayerProfile({
+      playerProfileId: "player-profile-secret",
+      providerKey: "ea-clubs",
+      externalClubId: "ea-club-crest",
+      externalClubName: "Club del Escudo",
+      platform: "playstation",
+      gameEdition: "fc26",
+      imageUrl: DECLARED_CREST,
+      associatedAt: new Date("2026-09-01T00:00:00.000Z"),
+    });
     const ref = (await teamRefs(ctx)).get(await nameOf(ctx, team));
     expect(ref).toMatch(/^[A-Za-z0-9_-]{16}$/);
 
@@ -1291,6 +1314,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     for (const secret of [
       "email",
       "ana.secreta@example.com",
+      "l131001.png",
       "actorId",
       "organizationId",
       organizationId,

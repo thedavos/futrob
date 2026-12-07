@@ -27,8 +27,6 @@ import type {
 } from "@futrob/statistics";
 import type {
   CompetitionRosterMembershipRepository,
-  ExternalClubConnectionRepository,
-  PlayerExternalClubAssociationRepository,
   PlayerGameAccountRepository,
   TeamRepository,
 } from "@futrob/teams";
@@ -65,8 +63,6 @@ export function createPublicPortalModule(input: {
     "findByTeamPlayerCompetition" | "findByPlayerAndCompetition" | "listByTeam"
   >;
   readonly accounts: Pick<PlayerGameAccountRepository, "findById">;
-  readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
-  readonly associations: Pick<PlayerExternalClubAssociationRepository, "listByPlayerProfile">;
 }) {
   const competitions = new OrganizationScopedPublishedCompetitionReader(
     input.organizations,
@@ -76,9 +72,6 @@ export function createPublicPortalModule(input: {
     teams: input.teams,
     entries: input.entries,
     fixturePlans: input.fixturePlans,
-    connections: input.connections,
-    rosters: input.rosters,
-    associations: input.associations,
   });
   const organizations = new OrganizationsPublicOrganizationReader(
     input.organizations,

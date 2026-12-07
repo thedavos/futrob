@@ -26,6 +26,4 @@ export interface PublicTeamDirectoryPort {
     scope: PublicCompetitionScope,
     ref: string,
   ): Promise<(PublicTeamIdentity & { readonly teamId: TeamId }) | null>;
-  /** Crest of the team's provider club, when a roster player's club link resolved one. */
-  crestUrlOf(scope: PublicCompetitionScope, teamId: TeamId): Promise<string | null>;
 }

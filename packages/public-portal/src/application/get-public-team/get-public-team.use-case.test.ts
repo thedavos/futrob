@@ -19,7 +19,6 @@ import {
 } from "../public-portal.test-helper.ts";
 
 const NOW = new Date("2026-11-20T00:00:00.000Z");
-const CREST = "https://media.contentapi.ea.com/crest/barranco.png";
 
 function roster(
   names: ReadonlyMap<TeamId, readonly string[]>,
@@ -103,7 +102,7 @@ function useCase(overrides: { readonly status?: "draft" } = {}) {
     updatedAt: NOW,
   }));
   const players = roster(new Map([[BARRANCO, ["zeta_9", "AnaGol_10", "beto"]]]));
-  const teams = teamDirectory(TEAM_NAMES, undefined, new Map([[BARRANCO, CREST]]));
+  const teams = teamDirectory(TEAM_NAMES);
   return {
     calendar,
     standings,
@@ -121,7 +120,7 @@ function useCase(overrides: { readonly status?: "draft" } = {}) {
 }
 
 describe("GetPublicTeamUseCase", () => {
-  it("builds the team page from its crest, roster accounts, approved results and table rows", async () => {
+  it("builds the team page from its roster accounts, approved results and table rows", async () => {
     const { subject } = useCase();
 
     const result = await subject.execute({ key: PUBLIC_KEY, teamRef: "pub-ref-barranco-fc" });
@@ -129,7 +128,7 @@ describe("GetPublicTeamUseCase", () => {
     expect(result.isOk() && result.value).toEqual({
       ref: "pub-ref-barranco-fc",
       name: "Barranco FC",
-      crestUrl: CREST,
+      crestUrl: null,
       roster: [{ playerName: "AnaGol_10" }, { playerName: "beto" }, { playerName: "zeta_9" }],
       results: [
         {

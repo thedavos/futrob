@@ -146,13 +146,17 @@ export interface PublicTeamStanding {
 }
 
 /**
- * Public page of one team inside a published competition (FTR-PUB-001): crest, the game accounts
+ * Public page of one team inside a published competition (FTR-PUB-001): the game accounts
  * its roster declared, its approved results and its official table rows. Nothing about members,
  * disputes, reschedules or provider matches.
  */
 export interface PublicTeamProfile {
   readonly ref: string;
   readonly name: string;
+  /**
+   * Always null for now: the only crest on record is the URL a player sent when linking the club,
+   * which is not provider-verified (ADR-0024), so the page shows the initials avatar.
+   */
   readonly crestUrl: string | null;
   /** Alphabetical; a roster player without a declared game account is left out. */
   readonly roster: readonly { readonly playerName: string }[];

@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import type { CompetitionEntryRepository, CompetitionRepository } from "@futrob/competitions";
-import { buildEaClubCrestUrl } from "@futrob/ea-clubs";
 import type { OrganizationRepository } from "@futrob/organizations";
 import {
   asPublicCompetitionKey,
@@ -16,8 +15,6 @@ import type { FixturePlan, FixturePlanRepository } from "@futrob/scheduling";
 import type { CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type {
   CompetitionRosterMembershipRepository,
-  ExternalClubConnectionRepository,
-  PlayerExternalClubAssociationRepository,
   PlayerGameAccountRepository,
   TeamRepository,
 } from "@futrob/teams";
@@ -37,9 +34,6 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
       readonly teams: Pick<TeamRepository, "findById">;
       readonly entries: Pick<CompetitionEntryRepository, "listByCompetition">;
       readonly fixturePlans: Pick<FixturePlanRepository, "listActive">;
-      readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
-      readonly rosters: Pick<CompetitionRosterMembershipRepository, "listByTeam">;
-      readonly associations: Pick<PlayerExternalClubAssociationRepository, "listByPlayerProfile">;
     },
   ) {}
 
@@ -81,46 +75,12 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
     return identity ? { teamId, ...identity } : null;
   }
 
-  /**
-   * The crest of the team's connected club, as captured when one of its roster players linked
-   * that club. The player sent that URL, so it is published only when it is exactly the EA crest
-   * CDN address the server builds for the club's edition; anything else would make every visitor
-   * load an image from a host a roster member chose. Null without a connection or such a crest.
-   */
-  async crestUrlOf(scope: PublicCompetitionScope, teamId: TeamId): Promise<string | null> {
-    const connection = await this.deps.connections.findByTeam(teamId);
-    if (!connection) return null;
-    const roster = await this.deps.rosters.listByTeam(
-      scope.organizationId,
-      scope.competitionId,
-      teamId,
-    );
-    for (const member of roster) {
-      const associations = await this.deps.associations.listByPlayerProfile(member.playerProfileId);
-      const crest = associations.find(
-        (association) =>
-          association.providerKey === connection.providerKey &&
-          association.externalClubId === connection.externalClubId &&
-          isEaCrestOfEdition(association.imageUrl, connection.gameEdition),
-      )?.imageUrl;
-      if (crest) return crest;
-    }
-    return null;
-  }
-
   private async approvedTeamIds(scope: PublicCompetitionScope): Promise<TeamId[]> {
     const entries =
       (await this.deps.entries.listByCompetition?.(scope.organizationId, scope.competitionId)) ??
       [];
     return entries.filter((entry) => entry.status === "approved").map((entry) => entry.teamId);
   }
-}
-
-const EA_CREST_ASSET = /\/fcweb\/crests\/256x256\/l([A-Za-z0-9]+)\.png$/;
-
-function isEaCrestOfEdition(imageUrl: string | null, gameEdition: string): boolean {
-  const assetId = imageUrl?.match(EA_CREST_ASSET)?.[1];
-  return assetId !== undefined && buildEaClubCrestUrl(gameEdition, assetId) === imageUrl;
 }
 
 function fixtureTeamIds(plan: FixturePlan): TeamId[] {

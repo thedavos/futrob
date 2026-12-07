@@ -254,7 +254,7 @@ export type PublicTeamStandingDto = z.infer<typeof publicTeamStandingSchema>;
 export const publicTeamProfileSchema = z.strictObject({
   ref: publicTeamRefSchema,
   name: z.string(),
-  /** Crest of the team's EA club, when its players' club links resolved one. */
+  /** Provider-verified crest of the team's club. Null until the server stores one (ADR-0024). */
   crestUrl: z.string().url().nullable(),
   /** Game accounts declared on the roster, alphabetical; a player without one is left out. */
   roster: z.array(z.strictObject({ playerName: z.string() })),

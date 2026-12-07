@@ -33,7 +33,7 @@ export class GetPublicTeamUseCase {
 
   /**
    * The public page of one team of a published competition, by its competition-scoped
-   * reference: crest, declared game accounts, approved results and official table rows.
+   * reference: declared game accounts, approved results and official table rows.
    */
   async execute(input: {
     readonly key: PublicCompetitionKey;
@@ -53,11 +53,10 @@ export class GetPublicTeamUseCase {
       );
     }
 
-    const [calendar, snapshot, roster, crestUrl] = await Promise.all([
+    const [calendar, snapshot, roster] = await Promise.all([
       this.deps.calendar.list(scope),
       this.deps.standings.read(scope),
       this.deps.players.rosterNamesOf(scope, team.teamId),
-      this.deps.teams.crestUrlOf(scope, team.teamId),
     ]);
     const played = calendar.filter(
       (entry) =>
@@ -72,7 +71,7 @@ export class GetPublicTeamUseCase {
     return ok({
       ref: team.ref,
       name: team.name,
-      crestUrl,
+      crestUrl: null,
       roster: [...roster]
         .sort((a, b) => collator.compare(a, b))
         .map((playerName) => ({ playerName })),

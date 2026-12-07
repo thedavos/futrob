@@ -1,12 +1,7 @@
 import type { CompetitionEntry } from "@futrob/competitions";
 import type { FixtureEncounter, FixturePlan } from "@futrob/scheduling";
 import { asCompetitionId, asOrganizationId, asTeamId, type TeamId } from "@futrob/shared-kernel";
-import type {
-  CompetitionRosterMembership,
-  ExternalClubConnection,
-  PlayerExternalClubAssociation,
-  Team,
-} from "@futrob/teams";
+import type { Team } from "@futrob/teams";
 import { describe, expect, it } from "vite-plus/test";
 import { TeamsPublicTeamDirectory } from "./directories.ts";
 
@@ -38,27 +33,13 @@ const plan = {
 describe("public team directory", () => {
   const teamC = asTeamId("team-c-unapproved");
   const otherCompetition = { ...scope, competitionId: asCompetitionId("comp-other") };
-  const CREST =
-    "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l131001.png";
 
-  function directory(
-    options: {
-      readonly connection?: Partial<ExternalClubConnection> | null;
-      readonly associations?: Readonly<Record<string, Partial<PlayerExternalClubAssociation>[]>>;
-    } = {},
-  ) {
+  function directory() {
     const names = new Map<TeamId, string>([
       [teamA, "Alpha FC"],
       [teamB, "Beta FC"],
       [teamC, "Gamma FC"],
     ]);
-    const association = (value: Partial<PlayerExternalClubAssociation>) =>
-      ({
-        providerKey: "ea-clubs",
-        externalClubId: "club-a",
-        imageUrl: null,
-        ...value,
-      }) as PlayerExternalClubAssociation;
     return new TeamsPublicTeamDirectory({
       teams: {
         findById: async (_organizationId, teamId) => {
@@ -74,30 +55,6 @@ describe("public team directory", () => {
           ] as CompetitionEntry[],
       },
       fixturePlans: { listActive: async () => [plan] },
-      connections: {
-        findByTeam: async (teamId) =>
-          teamId === teamA && options.connection !== null
-            ? ({
-                teamId,
-                providerKey: "ea-clubs",
-                externalClubId: "club-a",
-                gameEdition: "fc26",
-                ...options.connection,
-              } as ExternalClubConnection)
-            : null,
-      },
-      rosters: {
-        listByTeam: async (_organizationId, _competitionId, teamId) =>
-          teamId === teamA
-            ? (["profile-1", "profile-2"].map((playerProfileId) => ({
-                playerProfileId,
-              })) as CompetitionRosterMembership[])
-            : [],
-      },
-      associations: {
-        listByPlayerProfile: async (playerProfileId) =>
-          (options.associations?.[playerProfileId] ?? []).map(association),
-      },
     });
   }
 
@@ -139,46 +96,5 @@ describe("public team directory", () => {
     const participants = await directory().listParticipants(scope);
 
     expect(participants.map(({ name }) => name)).toEqual(["Alpha FC"]);
-  });
-
-  it("takes the crest a roster player captured for the team's connected club", async () => {
-    const crest = await directory({
-      associations: {
-        "profile-1": [{ externalClubId: "club-other", imageUrl: "https://other.png" }],
-        "profile-2": [
-          { externalClubId: "club-a", imageUrl: null },
-          { externalClubId: "club-a", imageUrl: CREST },
-        ],
-      },
-    }).crestUrlOf(scope, teamA);
-
-    expect(crest).toBe(CREST);
-  });
-
-  it("has no crest without a club connection or a captured image of that club", async () => {
-    const associations = { "profile-1": [{ externalClubId: "club-a", imageUrl: CREST }] };
-
-    expect(await directory({ connection: null, associations }).crestUrlOf(scope, teamA)).toBeNull();
-    expect(
-      await directory({
-        associations: { "profile-1": [{ externalClubId: "club-b", imageUrl: CREST }] },
-      }).crestUrlOf(scope, teamA),
-    ).toBeNull();
-    expect(await directory({ associations }).crestUrlOf(scope, teamB)).toBeNull();
-  });
-
-  it("publishes only a crest on the EA crest CDN of the connected club's edition", async () => {
-    const declared = (imageUrl: string) =>
-      directory({ associations: { "profile-1": [{ externalClubId: "club-a", imageUrl }] } });
-
-    for (const imageUrl of [
-      "https://tracker.example/crest.png",
-      "https://eafc26.content.easports.com.tracker.example/fcweb/crests/256x256/l131001.png",
-      "https://eafc25.content.easports.com/fc/fltOnlineAssets/25E4CDAE-799B-45BE-B257-667FDCDE8044/2025/fcweb/crests/256x256/l131001.png",
-      `${CREST}?track=1`,
-    ]) {
-      expect(await declared(imageUrl).crestUrlOf(scope, teamA), imageUrl).toBeNull();
-    }
-    expect(await declared(CREST).crestUrlOf(scope, teamA)).toBe(CREST);
   });
 });
