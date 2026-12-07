@@ -13,11 +13,12 @@ import {
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import {
-  SupportErrorAlert,
-  type SupportError,
-} from "@/shared/presentation/support-error-alert.tsx";
+import { SupportErrorAlert } from "@/shared/presentation/support-error-alert.tsx";
 import { useRetryAfterCountdown } from "@/shared/presentation/use-retry-after-countdown.ts";
+import {
+  localizeInvitationAcceptFailure,
+  type InvitationAcceptFailure,
+} from "./accept-invitation-once.ts";
 
 const styles = stylex.create({
   main: {
@@ -57,17 +58,18 @@ export function AcceptInvitationDeepLink({
   onRetry,
   retrying = false,
 }: Readonly<{
-  error: SupportError | null;
+  error: InvitationAcceptFailure | null;
   onRetry?: () => void;
   retrying?: boolean;
 }>) {
   const { t } = useI18n();
   const retry = useRetryAfterCountdown();
-  const startedForError = useRef<SupportError | null>(null);
+  const startedForError = useRef<InvitationAcceptFailure | null>(null);
   if (error?.retryAfterSeconds && error !== startedForError.current) {
     startedForError.current = error;
     retry.start(error.retryAfterSeconds);
   }
+  const localizedError = error ? localizeInvitationAcceptFailure(error, t) : null;
 
   return (
     <main {...applyStyles(styles.main)}>
@@ -81,10 +83,10 @@ export function AcceptInvitationDeepLink({
           {error ? t("invitations.accept.deepLinkFailed") : t("invitations.accept.deepLinkPending")}
         </PageHeaderDescription>
       </PageHeader>
-      {error ? (
+      {localizedError ? (
         <div {...applyStyles(styles.errorStack)}>
           <SupportErrorAlert
-            error={{ ...error, retryAfterSeconds: retry.remainingSeconds || undefined }}
+            error={{ ...localizedError, retryAfterSeconds: retry.remainingSeconds || undefined }}
           />
           {onRetry ? (
             <Button disabled={retrying || retry.blocked} onClick={onRetry} type="button">

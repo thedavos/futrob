@@ -3,9 +3,7 @@ import { AcceptRosterInvitationDeepLink } from "@/modules/teams/presentation/acc
 import {
   forgetRosterInvitationAccept,
   loadRosterInvitationAccept,
-  localizeRosterInvitationAcceptFailure,
 } from "@/modules/teams/presentation/accept-roster-invitation-once.ts";
-import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 export const Route = createFileRoute("/_app/roster-invitations/accept/$token")({
@@ -27,7 +25,6 @@ function AcceptRosterInvitationTokenPage() {
   const { token } = Route.useParams();
   const result = Route.useLoaderData();
   const router = useRouter();
-  const { t } = useI18n();
 
   if (result.kind !== "error") {
     return <AcceptRosterInvitationPending />;
@@ -35,7 +32,7 @@ function AcceptRosterInvitationTokenPage() {
 
   return (
     <AcceptRosterInvitationDeepLink
-      error={localizeRosterInvitationAcceptFailure(result.error, t)}
+      error={result.error}
       onRetry={() => {
         forgetRosterInvitationAccept(token);
         void router.invalidate();

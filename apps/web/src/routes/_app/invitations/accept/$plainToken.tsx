@@ -4,9 +4,7 @@ import { AcceptInvitationDeepLink } from "@/modules/organizations/presentation/a
 import {
   forgetInvitationAccept,
   loadCompetitionInvitationAccept,
-  localizeInvitationAcceptFailure,
 } from "@/modules/organizations/presentation/accept-invitation-once.ts";
-import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 export const Route = createFileRoute("/_app/invitations/accept/$plainToken")({
@@ -31,7 +29,6 @@ function AcceptInvitationDeepLinkPage() {
   const { plainToken } = Route.useParams();
   const result = Route.useLoaderData();
   const router = useRouter();
-  const { t } = useI18n();
 
   if (result.kind !== "error") {
     return <AcceptInvitationPending />;
@@ -39,7 +36,7 @@ function AcceptInvitationDeepLinkPage() {
 
   return (
     <AcceptInvitationDeepLink
-      error={localizeInvitationAcceptFailure(result.error, t)}
+      error={result.error}
       onRetry={() => {
         forgetInvitationAccept(plainToken);
         void router.invalidate();
