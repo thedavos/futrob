@@ -19,7 +19,9 @@ function bucketWith(objects: Record<string, string>): MediaBucket {
   };
 }
 
-const resolvesTo = (key: string) => async () => ({ key });
+const VERSION = "1a2b3c4d";
+
+const resolvesTo = (key: string) => async () => ({ key, version: VERSION });
 
 const apiError = (status: number, code: string) =>
   new FutrobApiError({ status, body: { code, messageKey: code } });
@@ -31,25 +33,37 @@ async function expectNoKey(response: Response) {
 }
 
 describe("servePublicMedia", () => {
-  it("streams the image with an immutable year-long cache when the URL is versioned", async () => {
+  it("streams the current image for its version, revalidating within minutes", async () => {
     const response = await servePublicMedia({
       bucket: bucketWith({ [KEY]: "png-bytes" }),
       resolve: resolvesTo(KEY),
-      versioned: true,
+      version: VERSION,
     });
 
     expect(response.status).toBe(200);
     expect(await response.clone().text()).toBe("png-bytes");
     expect(response.headers.get("content-type")).toBe("image/png");
-    expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
     await expectNoKey(response);
   });
 
-  it("caches briefly without a version, since the same URL shows the next upload", async () => {
+  it("refuses the URL of a replaced image instead of caching the new bytes under it", async () => {
     const response = await servePublicMedia({
       bucket: bucketWith({ [KEY]: "png-bytes" }),
       resolve: resolvesTo(KEY),
-      versioned: false,
+      version: "0badf00d",
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toBe("");
+  });
+
+  it("serves the current image to an unversioned URL with the same short cache", async () => {
+    const response = await servePublicMedia({
+      bucket: bucketWith({ [KEY]: "png-bytes" }),
+      resolve: resolvesTo(KEY),
+      version: null,
     });
 
     expect(response.status).toBe(200);
@@ -62,7 +76,7 @@ describe("servePublicMedia", () => {
       resolve: async () => {
         throw apiError(404, "public_portal.competition_not_found");
       },
-      versioned: true,
+      version: VERSION,
     });
 
     expect(response.status).toBe(404);
@@ -74,7 +88,7 @@ describe("servePublicMedia", () => {
     const response = await servePublicMedia({
       bucket: bucketWith({}),
       resolve: resolvesTo(KEY),
-      versioned: true,
+      version: VERSION,
     });
 
     expect(response.status).toBe(404);
@@ -88,7 +102,7 @@ describe("servePublicMedia", () => {
       resolve: async () => {
         throw new Error(`upstream failed for ${KEY}`);
       },
-      versioned: true,
+      version: VERSION,
     });
 
     expect(response.status).toBe(502);
@@ -102,9 +116,9 @@ describe("servePublicMedia", () => {
       bucket: undefined,
       resolve: async () => {
         asked = true;
-        return { key: KEY };
+        return { key: KEY, version: VERSION };
       },
-      versioned: true,
+      version: VERSION,
     });
 
     expect(response.status).toBe(503);

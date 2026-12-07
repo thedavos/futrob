@@ -273,12 +273,13 @@ describe("public portal SDK resource", () => {
       baseUrl: "https://app.example.com/api/v1",
       fetchImpl: mockFetch(async (input) => {
         urls.push(requestUrl(input));
-        return Response.json({ key: "competition-covers/org-1/cover.png" });
+        return Response.json({ key: "competition-covers/org-1/cover.png", version: "1a2b3c4d" });
       }),
     });
 
     expect(await client.publicMedia.resolveCompetitionCover(REF)).toEqual({
       key: "competition-covers/org-1/cover.png",
+      version: "1a2b3c4d",
     });
     await client.publicMedia.resolveOrganizationLogo("liga-norte");
     expect(urls).toEqual([

@@ -1009,8 +1009,10 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       "get",
       "/internal/public-media/organizations/{organizationSlug}/competitions/{competitionKey}/cover",
     );
+    // The version the public URL carries, so the media route can refuse a replaced image's URL.
     expect(await parseResponse(resolvePublicMediaResponseSchema, resolved)).toEqual({
       key: coverKey,
+      version: new URL(body.competition.coverImageUrl ?? "").searchParams.get("v"),
     });
     expect((await app.request(internalPath)).status).toBe(401);
   });
@@ -1191,7 +1193,10 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       "get",
       "/internal/public-media/organizations/{organizationSlug}/logo",
     );
-    expect(await resolvedLogo.json()).toEqual({ key: logoKey });
+    expect(await resolvedLogo.json()).toEqual({
+      key: logoKey,
+      version: new URL(body.organization.logoUrl ?? "").searchParams.get("v"),
+    });
   });
 
   it("answers 404 for an unknown organization, the same as one that never published", async () => {

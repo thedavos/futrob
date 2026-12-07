@@ -101,12 +101,14 @@ sigue accesible por su enlace (ADR-0033) pero no se lista; un borrador nunca.
 `organizationId`, así que no sale del dominio: el caso de uso publica solo una versión
 (`publicMediaVersion`, FNV-1a de 32 bits de la clave) y la API construye la URL absoluta
 `{WEB_BASE_URL}/media/public/organizations/{slug}[/competitions/{key}/cover | /logo]?v={versión}`.
-La versión cambia con cada subida, así que la imagen se puede cachear como inmutable. El Worker
-web, dueño de R2, resuelve esa dirección con dos rutas de servicio
+El Worker web, dueño de R2, resuelve esa dirección con dos rutas de servicio
 (`GET /api/v1/internal/public-media/organizations/{slug}/logo` y
 `.../competitions/{key}/cover`, autenticadas con el secreto BFF), que aplican la misma puerta de
-publicación y responden `{ key }` o `404 public_portal.media_not_found` (preset, monograma, o
-dueño no público).
+publicación y responden `{ key, version }` o `404 public_portal.media_not_found` (preset,
+monograma, o dueño no público). La versión cambia con cada subida: un `?v=` distinto del actual
+nombra una imagen reemplazada y responde 404, así que los bytes nuevos nunca quedan en caché bajo
+la URL anterior. Como la publicación se puede retirar, la imagen no es inmutable: se sirve con
+`public, max-age=300` y se revalida contra la puerta de publicación al vencer.
 
 **La URL pública es `/{organizationSlug}/{competitionKey}`.** `PublicCompetitionKey` es el par
 slug de organización (ADR-0022) + clave de competición. El slug acota la búsqueda: una

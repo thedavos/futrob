@@ -65,7 +65,10 @@ describe("ResolvePublicMediaUseCase", () => {
   it("hands the uploaded cover key of a published competition to the media service", async () => {
     const result = await subject().competitionCover({ key: PUBLIC_KEY });
 
-    expect(result.isOk() && result.value).toBe(UPLOAD_KEY);
+    expect(result.isOk() && result.value).toEqual({
+      key: UPLOAD_KEY,
+      version: "18298582",
+    });
   });
 
   it("has no cover for a preset, an unpublished competition or an unknown key", async () => {
@@ -82,7 +85,10 @@ describe("ResolvePublicMediaUseCase", () => {
   it("hands the uploaded logo key of an organization that published something, listed or not", async () => {
     const result = await subject().organizationLogo({ slug: PUBLIC_KEY.organizationSlug });
 
-    expect(result.isOk() && result.value).toBe(LOGO_KEY);
+    expect(result.isOk() && result.value).toEqual({
+      key: LOGO_KEY,
+      version: "263f89c4",
+    });
   });
 
   it("has no logo for a monogram, an organization with only drafts or an unknown slug", async () => {

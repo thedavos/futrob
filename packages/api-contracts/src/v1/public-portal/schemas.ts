@@ -427,10 +427,12 @@ export const getPublicOrganizationResponseSchema = z.strictObject({
 export type GetPublicOrganizationResponse = z.infer<typeof getPublicOrganizationResponseSchema>;
 
 /**
- * Service-only (#368): the R2 key of an image the public media route may stream. It holds the
- * organization id, so it never leaves the web Worker.
+ * Service-only (#368): the R2 key of an image the public media route may stream, and the version
+ * its public URL carries (`?v=`). The key holds the organization id, so it never leaves the web
+ * Worker; the version lets the route refuse the URL of a replaced image.
  */
 export const resolvePublicMediaResponseSchema = z.strictObject({
   key: z.string().min(1),
+  version: z.string().min(1),
 });
 export type ResolvePublicMediaResponse = z.infer<typeof resolvePublicMediaResponseSchema>;

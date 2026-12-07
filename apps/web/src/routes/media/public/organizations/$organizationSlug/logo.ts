@@ -14,7 +14,7 @@ export const Route = createFileRoute("/media/public/organizations/$organizationS
         const { MEDIA_BUCKET } = await getWorkerBindings();
         return servePublicMedia({
           bucket: MEDIA_BUCKET,
-          versioned: new URL(request.url).searchParams.has("v"),
+          version: new URL(request.url).searchParams.get("v"),
           resolve: async () => {
             const { client } = await createAnonymousProductApiClient(request);
             return client.publicMedia.resolveOrganizationLogo(slug.data);

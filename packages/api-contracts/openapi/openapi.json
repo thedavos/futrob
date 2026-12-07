@@ -42108,10 +42108,15 @@
           "key": {
             "type": "string",
             "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
-          "key"
+          "key",
+          "version"
         ],
         "additionalProperties": false
       },

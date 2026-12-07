@@ -239,14 +239,14 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
       slug: c.req.valid("param").organizationSlug,
     });
     if (!result.isOk()) return failureToHttp(result.error);
-    return jsonResponse(resolvePublicMediaResponseSchema.parse({ key: result.value }));
+    return jsonResponse(resolvePublicMediaResponseSchema.parse(result.value));
   });
   internal.openapi(resolvePublicCompetitionCoverRoute, async (c) => {
     const result = await publicPortal.resolveMedia.competitionCover({
       key: keyOf(c.req.valid("param")),
     });
     if (!result.isOk()) return failureToHttp(result.error);
-    return jsonResponse(resolvePublicMediaResponseSchema.parse({ key: result.value }));
+    return jsonResponse(resolvePublicMediaResponseSchema.parse(result.value));
   });
   app.route("/", internal);
 }

@@ -29046,8 +29046,12 @@ components:
         key:
           type: string
           minLength: 1
+        version:
+          type: string
+          minLength: 1
       required:
         - key
+        - version
       additionalProperties: false
     ResolveScheduleChangeRequest:
       type: object

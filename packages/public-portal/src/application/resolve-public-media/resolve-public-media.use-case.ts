@@ -1,5 +1,6 @@
 import { err, ok, type Result } from "@futrob/shared-kernel";
 import { PublicMediaNotFound } from "../../domain/errors/public-portal.errors.ts";
+import { publicMediaVersion } from "../../domain/policies/public-media-version.ts";
 import type { PublicCompetitionKey } from "../../domain/public-competition-key.ts";
 import type { PublicOrganizationReaderPort } from "../../domain/ports/public-organization-reader.port.ts";
 import type { PublishedCompetitionReaderPort } from "../../domain/ports/published-competition-reader.port.ts";
@@ -10,6 +11,14 @@ export interface ResolvePublicMediaDependencies {
   readonly competitions: PublishedCompetitionReaderPort;
   readonly organizations: PublicOrganizationReaderPort;
 }
+
+/** The storage key and the version its public URL carries. */
+export interface PublicMediaObject {
+  readonly key: string;
+  readonly version: string;
+}
+
+const located = (key: string): PublicMediaObject => ({ key, version: publicMediaVersion(key) });
 
 const notFound = () =>
   new PublicMediaNotFound({
@@ -27,20 +36,20 @@ export class ResolvePublicMediaUseCase {
   /** The uploaded cover of a competition the portal shows. */
   async competitionCover(input: {
     readonly key: PublicCompetitionKey;
-  }): Promise<Result<string, PublicMediaNotFound>> {
+  }): Promise<Result<PublicMediaObject, PublicMediaNotFound>> {
     const resolved = await resolvePublishedCompetition(this.deps.competitions, input.key);
     if (!resolved.isOk()) return err(notFound());
     const { cover } = resolved.value;
-    return cover.kind === "upload" ? ok(cover.key) : err(notFound());
+    return cover.kind === "upload" ? ok(located(cover.key)) : err(notFound());
   }
 
   /** The uploaded logo of an organization the portal shows. */
   async organizationLogo(input: {
     readonly slug: string;
-  }): Promise<Result<string, PublicMediaNotFound>> {
+  }): Promise<Result<PublicMediaObject, PublicMediaNotFound>> {
     const resolved = await resolvePublicOrganization(this.deps.organizations, input.slug);
     if (!resolved.isOk()) return err(notFound());
     const { logoKey } = resolved.value.organization;
-    return logoKey ? ok(logoKey) : err(notFound());
+    return logoKey ? ok(located(logoKey)) : err(notFound());
   }
 }
