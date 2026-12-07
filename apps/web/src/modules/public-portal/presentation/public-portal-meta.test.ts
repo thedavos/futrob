@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
-import { portalHead, portalSectionAt } from "./public-portal-meta.ts";
+import {
+  portalHead,
+  portalOrganizationHead,
+  portalSectionAt,
+  portalTeamHead,
+} from "./public-portal-meta.ts";
 
 const t = createTranslator("es");
 const ref = { organizationSlug: "liga-norte", competitionKey: "copa-1" };
 const competition = { name: "Copa Barranco", coverPreset: "league" as const };
 
-function metaContent(head: ReturnType<typeof portalHead>, key: string): string | undefined {
+function metaContent(head: { readonly meta: readonly object[] }, key: string): string | undefined {
   const tag = head.meta.find(
     (meta) =>
       ("name" in meta && meta.name === key) || ("property" in meta && meta.property === key),
   );
-  return tag && "content" in tag ? tag.content : undefined;
+  return tag && "content" in tag && typeof tag.content === "string" ? tag.content : undefined;
 }
 
 describe("portal head", () => {
@@ -41,6 +46,88 @@ describe("portal head", () => {
     expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.app\/.+|^data:/);
     expect(metaContent(head, "og:image")).toBe(metaContent(head, "twitter:image"));
     expect(metaContent(head, "og:image:alt")).toBe("Copa Barranco");
+  });
+
+  it("previews with the uploaded cover and claims no pixel size it does not know", () => {
+    const uploaded =
+      "https://futrob.app/media/public/organizations/liga-norte/competitions/copa-1/cover?v=3";
+    const head = portalHead({
+      origin: "https://futrob.app",
+      ref,
+      competition: { ...competition, coverImageUrl: uploaded },
+      section: "teams",
+      t,
+    });
+
+    expect(metaContent(head, "og:image")).toBe(uploaded);
+    expect(metaContent(head, "twitter:image")).toBe(uploaded);
+    expect(metaContent(head, "og:image:width")).toBeUndefined();
+    expect(metaContent(head, "og:image:height")).toBeUndefined();
+  });
+
+  it("falls back to the absolute preset illustration with its size when no cover was uploaded", () => {
+    const head = portalHead({
+      origin: "https://futrob.app",
+      ref,
+      competition: { ...competition, coverImageUrl: null },
+      section: null,
+      t,
+    });
+
+    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.app\/.+|^data:/);
+    expect(metaContent(head, "og:image:width")).toBe("1254");
+  });
+});
+
+describe("organization head", () => {
+  const organization = { slug: "liga-norte", name: "Liga Norte", logoUrl: null };
+
+  it("titles the page with the organization and points canonical at its public URL", () => {
+    const head = portalOrganizationHead({ origin: "https://futrob.app", organization, t });
+
+    expect(head.meta[0]).toEqual({ title: "Liga Norte | Futrob" });
+    expect(head.links).toEqual([{ rel: "canonical", href: "https://futrob.app/liga-norte" }]);
+    expect(metaContent(head, "og:url")).toBe("https://futrob.app/liga-norte");
+    expect(metaContent(head, "description")).toContain("Liga Norte");
+    expect(metaContent(head, "og:image")).toBe("https://futrob.app/og/futrob-default.png");
+    expect(metaContent(head, "twitter:image")).toBe("https://futrob.app/og/futrob-default.png");
+  });
+
+  it("previews with the uploaded logo when there is one", () => {
+    const logoUrl = "https://futrob.app/media/public/organizations/liga-norte/logo?v=2";
+    const head = portalOrganizationHead({
+      origin: "https://futrob.app",
+      organization: { ...organization, logoUrl },
+      t,
+    });
+
+    expect(metaContent(head, "og:image")).toBe(logoUrl);
+    expect(metaContent(head, "twitter:image")).toBe(logoUrl);
+    expect(metaContent(head, "twitter:card")).toBe("summary");
+  });
+});
+
+describe("team head", () => {
+  it("names team and competition and points canonical at the team page", () => {
+    const head = portalTeamHead({
+      origin: "https://futrob.app",
+      ref,
+      teamRef: "Zk3pQ9wX1aB2",
+      teamName: "Barranco FC",
+      competition: { ...competition, coverImageUrl: null },
+      t,
+    });
+
+    expect(head.meta[0]).toEqual({ title: "Barranco FC · Copa Barranco | Futrob" });
+    expect(head.links).toEqual([
+      { rel: "canonical", href: "https://futrob.app/liga-norte/copa-1/teams/Zk3pQ9wX1aB2" },
+    ]);
+    expect(metaContent(head, "og:url")).toBe(
+      "https://futrob.app/liga-norte/copa-1/teams/Zk3pQ9wX1aB2",
+    );
+    expect(metaContent(head, "og:title")).toBe("Barranco FC · Copa Barranco | Futrob");
+    expect(metaContent(head, "description")).toContain("Barranco FC");
+    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.app\/.+|^data:/);
   });
 });
 

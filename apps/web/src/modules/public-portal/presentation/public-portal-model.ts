@@ -75,6 +75,16 @@ export function portalPath(ref: PortalRef, section: PortalSection = "cover"): st
   return section === "cover" ? base : `${base}/${section}`;
 }
 
+/** The public page of an organization: `/{organizationSlug}`. */
+export function portalOrganizationPath(organizationSlug: string): string {
+  return `/${encodeURIComponent(organizationSlug)}`;
+}
+
+/** The public page of a team inside a competition: `/{org}/{competition}/teams/{teamRef}`. */
+export function portalTeamPath(ref: PortalRef, teamRef: string): string {
+  return `${portalPath(ref, "teams")}/${encodeURIComponent(teamRef)}`;
+}
+
 /** Human-readable organization label derived from its public URL slug (e.g. `liga-andina` → `Liga Andina`). */
 export function organizationSlugLabel(slug: string): string {
   return slug

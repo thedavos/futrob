@@ -63,13 +63,13 @@ const SECTION_LABELS = {
   rules: "portal.section.rules",
 } as const satisfies Record<PortalSection, ParameterlessMessageKey>;
 
-const STATUS_LABELS = {
+export const PORTAL_STATUS_LABELS = {
   published: "portal.status.published",
   paused: "portal.status.paused",
   finished: "portal.status.finished",
 } as const satisfies Record<PublicCompetitionStatusDto, ParameterlessMessageKey>;
 
-const STATUS_BADGES = {
+export const PORTAL_STATUS_BADGES = {
   published: "primary",
   paused: "warning",
   finished: "neutral",
@@ -127,7 +127,10 @@ export function PublicPortalLayout({
 }) {
   const { locale, t } = useI18n();
   const pending = competition === undefined;
-  const cover = pending ? null : COMPETITION_COVER_ASSETS[competition.coverPreset ?? "cup"].src;
+  const uploadedCover = !pending && Boolean(competition.coverImageUrl);
+  const cover = pending
+    ? null
+    : (competition.coverImageUrl ?? COMPETITION_COVER_ASSETS[competition.coverPreset ?? "cup"].src);
   const orgLabel = portalRef ? organizationSlugLabel(portalRef.organizationSlug) : null;
   const schedule = pending
     ? null
@@ -144,12 +147,9 @@ export function PublicPortalLayout({
         t("portal.header.teams", { count: competition.approvedTeamCount }),
         schedule,
       ].filter((part): part is string => part !== null);
-  const eyebrowText = pending
-    ? t("portal.header.eyebrow")
-    : [
-        orgLabel ?? t("portal.header.eyebrow"),
-        `${competitionGameEditionLabel(competition.gameEdition)} · ${competitionPlatformLabel(competition.platform)}`,
-      ].join(" · ");
+  const editionText = pending
+    ? null
+    : `${competitionGameEditionLabel(competition.gameEdition)} · ${competitionPlatformLabel(competition.platform)}`;
   const tabs = competition ? portalSections(competition.format) : PORTAL_SECTIONS;
 
   return (
@@ -204,7 +204,12 @@ export function PublicPortalLayout({
             <div aria-hidden="true" {...applyStyles(layoutStyles.heroWash)} />
             <div {...applyStyles(layoutStyles.container, layoutStyles.hero)}>
               <div {...applyStyles(layoutStyles.heroMain)}>
-                <div {...applyStyles(layoutStyles.coverFrame)}>
+                <div
+                  {...applyStyles(
+                    layoutStyles.coverFrame,
+                    uploadedCover && layoutStyles.coverUpload,
+                  )}
+                >
                   {cover ? (
                     <img
                       alt=""
@@ -212,14 +217,37 @@ export function PublicPortalLayout({
                       height={92}
                       src={cover}
                       width={92}
-                      {...applyStyles(layoutStyles.coverImg)}
+                      {...applyStyles(
+                        layoutStyles.coverImg,
+                        uploadedCover && layoutStyles.coverUploadImg,
+                      )}
                     />
                   ) : (
                     <Skeleton {...applyStyles(layoutStyles.coverImg)} />
                   )}
                 </div>
                 <div {...applyStyles(layoutStyles.heroCopy)}>
-                  <Eyebrow>{eyebrowText}</Eyebrow>
+                  <Eyebrow>
+                    {editionText === null ? (
+                      t("portal.header.eyebrow")
+                    ) : (
+                      <>
+                        {portalRef && orgLabel ? (
+                          <Link
+                            aria-label={t("portal.header.organizationLink", { name: orgLabel })}
+                            params={{ organizationSlug: portalRef.organizationSlug }}
+                            to="/$organizationSlug"
+                            {...applyStyles(layoutStyles.orgLink)}
+                          >
+                            {orgLabel}
+                          </Link>
+                        ) : (
+                          t("portal.header.eyebrow")
+                        )}
+                        {` · ${editionText}`}
+                      </>
+                    )}
+                  </Eyebrow>
                   <div {...applyStyles(layoutStyles.titleRow)}>
                     {pending ? (
                       <>
@@ -233,10 +261,10 @@ export function PublicPortalLayout({
                         </PageHeaderTitle>
                         <Badge
                           className={layoutStyles.statusBadge}
-                          variant={STATUS_BADGES[competition.status]}
+                          variant={PORTAL_STATUS_BADGES[competition.status]}
                         >
                           <span aria-hidden="true" {...applyStyles(layoutStyles.statusDot)} />
-                          {t(STATUS_LABELS[competition.status])}
+                          {t(PORTAL_STATUS_LABELS[competition.status])}
                         </Badge>
                         {championName ? (
                           <Badge className={layoutStyles.statusBadge} variant="emphasis">

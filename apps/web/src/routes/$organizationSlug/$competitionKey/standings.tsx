@@ -17,5 +17,6 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey/standin
 
 function PortalStandingsRoute() {
   const { standings } = Route.useLoaderData();
-  return <PortalStandingsView standings={standings} />;
+  const portalRef = Route.useParams();
+  return <PortalStandingsView portalRef={portalRef} standings={standings} />;
 }

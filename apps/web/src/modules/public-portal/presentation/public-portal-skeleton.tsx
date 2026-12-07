@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { useLocation } from "@tanstack/react-router";
 import type { PublicRankingKindDto } from "@futrob/api-contracts";
-import { applyStyles, vis } from "@futrob/ui";
+import { applyStyles, Skeleton, vis } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PublicPortalLayout } from "./public-portal-layout.tsx";
 import { PortalSectionBones } from "./public-portal-skeleton-bones.tsx";
+import { teamStyles } from "./public-portal-team.styles.ts";
 import {
   portalRankingKindFromSearch,
   portalRankingSearchSchema,
@@ -13,7 +14,13 @@ import {
   type PortalSection,
 } from "./public-portal-model.ts";
 
-function Busy({ children, label }: { readonly children: ReactNode; readonly label: string }) {
+export function PortalBusy({
+  children,
+  label,
+}: {
+  readonly children: ReactNode;
+  readonly label: string;
+}) {
   return (
     <>
       <span aria-label={label} role="status" {...applyStyles(vis.srOnly)}>
@@ -37,9 +44,9 @@ export function PortalSectionLoading({
 }) {
   const { t } = useI18n();
   return (
-    <Busy label={t("portal.loading")}>
+    <PortalBusy label={t("portal.loading")}>
       <PortalSectionBones portalRef={portalRef} rankingKind={rankingKind} section={section} />
-    </Busy>
+    </PortalBusy>
   );
 }
 
@@ -75,6 +82,34 @@ export function PortalRulesLoading() {
   return <PortalSectionLoading section="rules" />;
 }
 
+/** The team page's crest, name and sections, without content. */
+function PortalTeamBones() {
+  return (
+    <div {...applyStyles(teamStyles.stack)}>
+      <div {...applyStyles(teamStyles.identity)}>
+        <Skeleton {...applyStyles(teamStyles.crest, teamStyles.crestBone)} />
+        <Skeleton {...applyStyles(teamStyles.nameBone)} />
+      </div>
+      <div {...applyStyles(teamStyles.columns)}>
+        <Skeleton {...applyStyles(teamStyles.blockBone)} />
+        <Skeleton {...applyStyles(teamStyles.blockBone)} />
+      </div>
+      <Skeleton {...applyStyles(teamStyles.blockBone)} />
+    </div>
+  );
+}
+
+export function PortalTeamLoading() {
+  const { t } = useI18n();
+  return (
+    <PortalBusy label={t("portal.loading")}>
+      <PortalTeamBones />
+    </PortalBusy>
+  );
+}
+
+const TEAM_PAGE_PATH = /\/teams\/[^/]+\/?$/;
+
 /** Full portal chrome while the competition identity is still loading. */
 export function PortalFrameLoading() {
   const { t } = useI18n();
@@ -89,7 +124,11 @@ export function PortalFrameLoading() {
       : undefined;
   return (
     <PublicPortalLayout busyLabel={t("portal.loading.page")} section={section}>
-      <PortalSectionBones rankingKind={rankingKind} section={section} />
+      {TEAM_PAGE_PATH.test(pathname) ? (
+        <PortalTeamBones />
+      ) : (
+        <PortalSectionBones rankingKind={rankingKind} section={section} />
+      )}
     </PublicPortalLayout>
   );
 }

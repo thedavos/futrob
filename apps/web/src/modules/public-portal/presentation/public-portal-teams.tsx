@@ -28,14 +28,15 @@ import squadUrl from "@/assets/illustration-squad.webp";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { PortalRef } from "./public-portal-model.ts";
-import { PortalFormStrip } from "./public-portal-shared.tsx";
+import { PortalFormStrip, PortalTeamIdentity } from "./public-portal-shared.tsx";
 import { PortalEmpty } from "./public-portal-states.tsx";
 import { teamsStyles } from "./public-portal-teams.styles.ts";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 /**
  * Public teams directory (Alternative A): Card flat grid enriched with official standing
- * position, W-D-L record, points, FormStrip, search filter, and quick link to team fixtures.
+ * position, W-D-L record, points, FormStrip, search filter, a link to each team's page and one
+ * to its fixtures (the team page lists approved results only).
  */
 export function PortalTeamsView({
   portalRef,
@@ -117,7 +118,11 @@ export function PortalTeamsView({
                 <Card className={teamsStyles.card}>
                   <CardContent className={teamsStyles.cardBody}>
                     <div {...applyStyles(teamsStyles.cardTop)}>
-                      <div {...applyStyles(teamsStyles.identity)}>
+                      <PortalTeamIdentity
+                        className={teamsStyles.identity}
+                        portalRef={portalRef}
+                        teamRef={team.ref}
+                      >
                         <ClubCrestAvatar
                           className={crest.className}
                           imageUrl={null}
@@ -127,7 +132,7 @@ export function PortalTeamsView({
                         <Text className={teamsStyles.teamName} weight="semibold">
                           {team.name}
                         </Text>
-                      </div>
+                      </PortalTeamIdentity>
                       {standing ? (
                         <Badge variant={standing.position === 1 ? "primary" : "neutral"}>
                           {t("portal.teams.position", { position: standing.position })}
