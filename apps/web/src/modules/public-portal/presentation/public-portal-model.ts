@@ -12,6 +12,7 @@ import {
   publicOrganizationSlugSchema,
   publicRankingKindSchema,
 } from "@futrob/api-contracts";
+import { RESERVED_ORGANIZATION_SLUGS } from "@futrob/organizations";
 import { compareByTime, TIME_SORT_DIRECTION } from "@futrob/shared-kernel";
 import { z } from "zod";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -83,6 +84,14 @@ export function portalOrganizationPath(organizationSlug: string): string {
 /** The public page of a team inside a competition: `/{org}/{competition}/teams/{teamRef}`. */
 export function portalTeamPath(ref: PortalRef, teamRef: string): string {
   return `${portalPath(ref, "teams")}/${encodeURIComponent(teamRef)}`;
+}
+
+/**
+ * False for a slug stored before a site page took that path: `/{slug}` opens the site page, so
+ * the organization page has no address there.
+ */
+export function hasOrganizationPage(organizationSlug: string): boolean {
+  return !RESERVED_ORGANIZATION_SLUGS.has(organizationSlug);
 }
 
 /** Human-readable organization label derived from its public URL slug (e.g. `liga-andina` → `Liga Andina`). */

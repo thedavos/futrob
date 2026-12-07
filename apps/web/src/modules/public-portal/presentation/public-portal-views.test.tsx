@@ -155,6 +155,20 @@ describe("PublicPortalLayout", () => {
     ).toBe("/liga-norte");
   });
 
+  it("names an organization whose stored slug is now a site page without linking to that page", async () => {
+    await renderEs(
+      <PublicPortalLayout
+        competition={publicCompetitionFixture}
+        portalRef={{ ...portalRefFixture, organizationSlug: "terms" }}
+        section="cover"
+      >
+        <p>contenido</p>
+      </PublicPortalLayout>,
+    );
+    expect(screen.queryByRole("link", { name: "Ver las competiciones de Terms" })).toBeNull();
+    expect(screen.getAllByText(/^Terms · /).length).toBeGreaterThan(0);
+  });
+
   it("keeps the chrome layout while the competition identity is still loading", async () => {
     await renderEs(
       <PublicPortalLayout busyLabel="Cargando la competición" section="standings">

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
-import { RESERVED_ORGANIZATION_SLUGS } from "@futrob/organizations";
+import { parseOrganizationSlug, RESERVED_ORGANIZATION_SLUGS } from "@futrob/organizations";
 import { buildRobotsTxt, buildSitemapXml, PRIVATE_PATH_SEGMENTS } from "./crawl-policy.ts";
 
 const ORIGIN = "https://futrob.app";
@@ -46,6 +47,17 @@ describe("robots.txt", () => {
   it("only blocks segments no organization can take as its slug", () => {
     for (const segment of PRIVATE_PATH_SEGMENTS) {
       expect(RESERVED_ORGANIZATION_SLUGS.has(segment), segment).toBe(true);
+    }
+  });
+
+  it("refuses as an organization slug every top-level page that would hide its public page", () => {
+    const routeTree = readFileSync(new URL("../../../routeTree.gen.ts", import.meta.url), "utf8");
+    const topLevel = new Set(
+      [...routeTree.matchAll(/fullPath: '\/([^/'$][^/']*)/g)].map((match) => match[1] ?? ""),
+    );
+    expect(topLevel.has("privacy")).toBe(true);
+    for (const segment of topLevel) {
+      expect(parseOrganizationSlug(segment), segment).toBeNull();
     }
   });
 });

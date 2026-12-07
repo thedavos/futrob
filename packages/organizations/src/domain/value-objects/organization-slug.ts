@@ -15,8 +15,10 @@ export const RESERVED_ORGANIZATION_SLUGS: ReadonlySet<string> = new Set([
   "api",
   "app",
   "auth",
+  "email",
   "entry-invitations",
   "explore",
+  "forgot-password",
   "futrob",
   "invitations",
   "login",
@@ -27,10 +29,15 @@ export const RESERVED_ORGANIZATION_SLUGS: ReadonlySet<string> = new Set([
   "orgs",
   "player",
   "pricing",
+  "privacy",
+  "refunds",
+  "reset-password",
   "roster-invitations",
   "settings",
   "signup",
   "support",
+  "terms",
+  "verify-email",
 ]);
 
 const SLUG_FORMAT = /^[a-z0-9]+(-[a-z0-9]+)*$/;
