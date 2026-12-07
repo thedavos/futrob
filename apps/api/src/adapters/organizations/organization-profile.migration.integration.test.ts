@@ -3,6 +3,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { Pool, type PoolClient } from "pg";
+import { asOrganizationId } from "@futrob/shared-kernel";
+import { PostgresOrganizationRepository } from "@/adapters/organizations/postgres-organization.repository.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -72,6 +74,26 @@ suite("0045 organization profile migration", () => {
           logo_value: null,
         },
       ]);
+    });
+  });
+
+  it("reads an organization whose stored slug a later page reserved", async () => {
+    await withSchema(async (client) => {
+      await applyMigrations(client);
+      await seedActors(client, "organizer");
+      await insertProfiledOrganization(client, "org-privacy", "Privacy League", "privacy");
+      const { rows } = await client.query<{ schema: string }>(`SELECT current_schema() AS schema`);
+      const pool = new Pool({
+        connectionString: databaseUrl,
+        options: `-c search_path=${rows[0]?.schema ?? ""}`,
+      });
+      try {
+        const repository = new PostgresOrganizationRepository(pool);
+        expect((await repository.getById(asOrganizationId("org-privacy")))?.slug).toBe("privacy");
+        expect((await repository.getBySlug("privacy"))?.name).toBe("Privacy League");
+      } finally {
+        await pool.end();
+      }
     });
   });
 

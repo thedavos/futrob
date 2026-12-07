@@ -42,15 +42,23 @@ export const RESERVED_ORGANIZATION_SLUGS: ReadonlySet<string> = new Set([
 
 const SLUG_FORMAT = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** Accepts a slug only in its final form; it never rewrites the input. */
-export function parseOrganizationSlug(input: string): OrganizationSlug | null {
+/**
+ * Reads a slug already saved. A word reserved after it was assigned stays readable, so the
+ * organization keeps loading; only new assignments go through `parseOrganizationSlug`.
+ */
+export function parseStoredOrganizationSlug(input: string): OrganizationSlug | null {
   const value = input.trim();
   if (value.length < ORGANIZATION_SLUG_MIN_LENGTH) return null;
   if (value.length > ORGANIZATION_SLUG_MAX_LENGTH) return null;
   if (!SLUG_FORMAT.test(value)) return null;
-  if (RESERVED_ORGANIZATION_SLUGS.has(value)) return null;
-  // SAFETY: the value matches the slug format, length bounds and is not reserved.
+  // SAFETY: the value matches the slug format and length bounds.
   return value as OrganizationSlug;
+}
+
+/** Accepts a slug to assign only in its final form and not reserved; it never rewrites the input. */
+export function parseOrganizationSlug(input: string): OrganizationSlug | null {
+  const value = parseStoredOrganizationSlug(input);
+  return value && !RESERVED_ORGANIZATION_SLUGS.has(value) ? value : null;
 }
 
 const FALLBACK_SLUG_BASE = "org";

@@ -2,8 +2,21 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   organizationSlugCandidates,
   parseOrganizationSlug,
+  parseStoredOrganizationSlug,
   slugifyOrganizationText,
 } from "./organization-slug.ts";
+
+describe("parseStoredOrganizationSlug", () => {
+  it("reads a slug stored before its word was reserved, which a new assignment refuses", () => {
+    expect(parseStoredOrganizationSlug("privacy")).toBe("privacy");
+    expect(parseOrganizationSlug("privacy")).toBeNull();
+  });
+
+  it("still refuses a stored value outside the slug format", () => {
+    expect(parseStoredOrganizationSlug("Liga Norte")).toBeNull();
+    expect(parseStoredOrganizationSlug("ab")).toBeNull();
+  });
+});
 
 describe("parseOrganizationSlug", () => {
   it("accepts lowercase words joined by single hyphens", () => {

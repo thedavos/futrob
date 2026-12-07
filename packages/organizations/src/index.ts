@@ -33,6 +33,7 @@ export {
   ORGANIZATION_SLUG_MIN_LENGTH,
   organizationSlugCandidates,
   parseOrganizationSlug,
+  parseStoredOrganizationSlug,
   RESERVED_ORGANIZATION_SLUGS,
   slugifyOrganizationText,
   type OrganizationSlug,
