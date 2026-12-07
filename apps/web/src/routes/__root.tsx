@@ -15,6 +15,8 @@ import { AppProviders } from "@/shared/presentation/query/app-providers.tsx";
 import type { AppRouterContext } from "@/shared/presentation/query/router-context.ts";
 import { RootNotFoundPage } from "@/shared/presentation/shell/not-found-page.tsx";
 import { RootErrorPage } from "@/shared/presentation/shell/root-error-page.tsx";
+import { siteSocialMeta } from "@/shared/infrastructure/seo/page-head.ts";
+import { getSiteOrigin } from "@/shared/infrastructure/seo/site-origin.ts";
 import appStyles from "@/styles.css?url";
 
 export const Route = createRootRouteWithContext<AppRouterContext>()({
@@ -43,26 +45,13 @@ export const Route = createRootRouteWithContext<AppRouterContext>()({
         { name: "application-name", content: "Futrob" },
         { name: "color-scheme", content: "dark" },
         { name: "theme-color", content: "#101214" },
-        { property: "og:type", content: "website" },
-        { property: "og:locale", content: localeOpenGraphCode(locale) },
-        { property: "og:site_name", content: "Futrob" },
-        { property: "og:title", content: t("app.title") },
-        { property: "og:description", content: t("app.description") },
-        { property: "og:image", content: "/og/futrob-default.png" },
-        { property: "og:image:width", content: "1200" },
-        { property: "og:image:height", content: "630" },
-        {
-          property: "og:image:alt",
-          content: t("app.imageAlt"),
-        },
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: t("app.title") },
-        { name: "twitter:description", content: t("app.description") },
-        { name: "twitter:image", content: "/og/futrob-default.png" },
-        {
-          name: "twitter:image:alt",
-          content: t("app.imageAlt"),
-        },
+        ...siteSocialMeta({
+          origin: getSiteOrigin(),
+          ogLocale: localeOpenGraphCode(locale),
+          title: t("app.title"),
+          description: t("app.description"),
+          imageAlt: t("app.imageAlt"),
+        }),
       ],
       links: [
         { rel: "stylesheet", href: appStyles },
