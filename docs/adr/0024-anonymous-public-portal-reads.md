@@ -1,7 +1,8 @@
 # ADR-0024: Lecturas públicas anónimas del portal
 
 - Estado: Aceptada
-- Fecha: 2026-10-29 (actualizada 2026-11-10: URL pública y portal web)
+- Fecha: 2026-10-29 (actualizada 2026-11-10: URL pública y portal web; 2026-12-07: portada
+  subida, deducciones, fichas de equipo y de organización, #368)
 - Relacionado: [ADR-0004](/docs/adr/0004-multi-tenant-d1-scoping.md) · [ADR-0005](/docs/adr/0005-typed-private-api.md) · [ADR-0018](/docs/adr/0018-authenticated-competition-discovery.md) · [ADR-0022](/docs/adr/0022-organization-profile-and-logo.md)
 - Extiende: ADR-0005 (un grupo de rutas anónimo de primera parte, junto al contrato privado) y ADR-0018 (la lectura anónima que aquel dejó fuera)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
@@ -25,6 +26,9 @@ recursos `.../standings`, `.../calendar`, `.../teams`, `.../rules`, `.../bracket
 servicio. Es un contrato para nuestras propias superficies (web, SSR, móvil), no
 una API de terceros: ADR-0005 sigue vigente para todo lo demás y las rutas privadas no cambian.
 No se añade `?public=true` a rutas con `organizationId`; el grupo público es otro árbol.
+`GET /api/v1/public/organizations/{organizationSlug}` y
+`.../competitions/{competitionKey}/teams/{teamRef}` son las fichas de organización y de equipo
+(#368), con las mismas garantías.
 `GET /api/v1/public/competitions` (`ListPublicCompetitionsUseCase`, puerto
 `PublishedCompetitionDirectoryPort`) lista entre organizaciones solo la dirección pública
 (`organizationSlug`, `competitionKey`) y `updatedAt` de las competiciones visibles, sin nombre ni
@@ -33,12 +37,14 @@ la política de visibilidad, así que un lector que devuelva un borrador no lo p
 
 **La lógica vive en `@futrob/public-portal`**, no en la ruta ni en `statistics`.
 Los casos de uso (`GetPublicCompetitionUseCase`, `GetPublicStandingsUseCase`,
-`GetPublicCalendarUseCase`, `GetPublicTeamsUseCase`, `GetPublicRulesUseCase`,
-`GetPublicBracketUseCase`, `GetPublicRankingsUseCase`) reciben una `PublicCompetitionKey` y
-ningún `ActorId`. Dependen de puertos de lectura propios (`PublishedCompetitionReaderPort`,
-`PublicStandingsReaderPort`, `PublicCalendarReaderPort`, `PublicTeamDirectoryPort`,
-`PublicRulesReaderPort`, `PublicBracketReaderPort`, `PublicRankingsReaderPort`,
-`PublicPlayerDirectoryPort`); los adapters están en
+`GetPublicCalendarUseCase`, `GetPublicTeamsUseCase`, `GetPublicTeamUseCase`,
+`GetPublicRulesUseCase`, `GetPublicBracketUseCase`, `GetPublicRankingsUseCase`,
+`GetPublicOrganizationUseCase`, `ResolvePublicMediaUseCase`) reciben una `PublicCompetitionKey`
+o un slug y ningún `ActorId`. Dependen de puertos de lectura propios
+(`PublishedCompetitionReaderPort`, `PublicStandingsReaderPort`, `PublicCalendarReaderPort`,
+`PublicTeamDirectoryPort`, `PublicRulesReaderPort`, `PublicBracketReaderPort`,
+`PublicRankingsReaderPort`, `PublicPlayerDirectoryPort`, `PublicOrganizationReaderPort`); los
+adapters están en
 `apps/api/src/adapters/public-portal/` y se componen en `apps/api/src/di/public-portal.module.ts`.
 
 **Publicación como única puerta.** `resolvePublishedCompetition` es el único punto que decide
@@ -47,16 +53,60 @@ si un espectador ve algo. Son visibles `published`, `paused` y `finished`. `draf
 sin pistas del motivo. `registration` es descubrible por actores autenticados (ADR-0018) pero aún
 no tiene fixture, tabla ni resultados, así que el portal anónimo no existe para esa fase. Si ya
 no hay publicación, ningún otro lector (estadísticas, calendario, equipos) se invoca.
+Una organización es pública cuando al menos una de sus competiciones lo es
+(`resolvePublicOrganization`): un slug desconocido y una organización que nunca publicó responden
+igual, `404 public_portal.organization_not_found`.
 
 **Proyección por allowlist, no por borrado.** Cada respuesta se construye campo a campo desde un
 tipo de salida propio; no se hace spread ni se elimina de un DTO privado. Los schemas de
 `@futrob/api-contracts` son `z.strictObject`: una clave inesperada hace fallar el parseo de la
 respuesta en la API (500, no fuga) y en el SDK. Quedan fuera por construcción: `organizationId`,
-`competitionId`, `teamId`, `playerProfileId`, `createdByActorId`, `creationKey`, el nombre de
-la organización, la clave de portada subida (incluye el `organizationId` en la ruta de R2),
+`competitionId`, `teamId`, `playerProfileId`, `createdByActorId`, `creationKey`, las claves de
+portada y de escudo subidos (incluyen el `organizationId` en la ruta de R2), el motivo y el autor
+de una sanción, disputas, solicitudes de reprogramación, contactos de miembros,
 `formulaVersion`, `sourceRevisionMax`, candidatos, `fixturePlanId`, y todo `OfficialResult`
 (`slots`, `providerMatchRef`, ids de club EA, estadísticas por jugador, `approvedBy`). Una fila de
 tabla o de calendario cuyo equipo no tenga nombre público se omite en lugar de mostrar un id.
+El nombre de la organización solo aparece en su ficha (#368), nunca en las lecturas de una
+competición.
+
+**Campos nuevos por opt-in.** Los clientes ya publicados validan las respuestas en modo estricto,
+así que un campo nuevo en un recurso existente solo se envía cuando se pide con `include`, una
+lista separada por comas (`publicIncludes`): `include=cover` añade `coverImageUrl` a la portada;
+`include=tables,deductions,team_refs` añade las tablas por fase, `pointsDeducted` y `teamRef` en
+cada fila (también en el espejo `rows`); `include=refs` añade `ref` a cada equipo. Sin `include`,
+la respuesta es idéntica a la anterior. Los recursos nuevos (fichas de equipo y organización)
+llevan todos sus campos.
+
+**Deducciones.** `pointsDeducted` son los puntos que las sanciones activas restan (ADR-0028), ya
+descontados de `points`; una fila guardada antes de las deducciones vale 0. Nunca se publica la
+sanción, su motivo ni quién la impuso.
+
+**Referencia pública de equipo.** Un equipo se nombra en el portal con una referencia opaca
+acotada a la competición: `base64url(sha256("{competitionId}:{teamId}"))`, 16 caracteres. Es
+estable, distinta en cada competición y no revela el id; no necesita secreto ni migración porque
+solo resuelve equipos que el portal ya nombra (participantes aprobados y equipos del fixture
+activo). Solo `TeamsPublicTeamDirectory` sabe calcularla; los casos de uso la tratan como opaca y
+sus pruebas usan referencias distintas del id. La ficha de equipo proyecta el nombre, el escudo
+del club EA conectado (el `imageUrl` que un jugador de la plantilla capturó al vincular ese club),
+las cuentas de juego declaradas en la plantilla (orden alfabético; un jugador sin cuenta se
+omite), sus resultados oficiales aprobados y sus filas de tabla con fase y grupo. Una referencia
+que no nombra un equipo de la competición responde `404 public_portal.team_not_found`.
+
+**Ficha de organización.** `/{organizationSlug}` publica el nombre, el escudo y las competiciones
+visibles con `exploreListing: listed`, por `updatedAt` descendente. Una competición `unlisted`
+sigue accesible por su enlace (ADR-0033) pero no se lista; un borrador nunca.
+
+**Imágenes subidas por dirección pública.** La clave de R2 de una portada o un escudo incluye el
+`organizationId`, así que no sale del dominio: el caso de uso publica solo una versión
+(`publicMediaVersion`, FNV-1a de 32 bits de la clave) y la API construye la URL absoluta
+`{WEB_BASE_URL}/media/public/organizations/{slug}[/competitions/{key}/cover | /logo]?v={versión}`.
+La versión cambia con cada subida, así que la imagen se puede cachear como inmutable. El Worker
+web, dueño de R2, resuelve esa dirección con dos rutas de servicio
+(`GET /api/v1/internal/public-media/organizations/{slug}/logo` y
+`.../competitions/{key}/cover`, autenticadas con el secreto BFF), que aplican la misma puerta de
+publicación y responden `{ key }` o `404 public_portal.media_not_found` (preset, monograma, o
+dueño no público).
 
 **La URL pública es `/{organizationSlug}/{competitionKey}`.** `PublicCompetitionKey` es el par
 slug de organización (ADR-0022) + clave de competición. El slug acota la búsqueda: una
@@ -125,7 +175,16 @@ prueba contra Postgres real ni contra Cloudflare en esta revisión**.
   [prueba HTTP anónima](/apps/api/src/http/routes/public-portal.test.ts).
 - [Adapters](/apps/api/src/adapters/public-portal/readers.ts) y
   [composición](/apps/api/src/di/public-portal.module.ts).
-- SDK: `client.publicPortal.{listCompetitions,getCompetition,getStandings,getCalendar,getTeams,getRules,getBracket,getRanking}`.
+- SDK: `client.publicPortal.{listCompetitions,getCompetition,getStandings,getCalendar,getTeams,getTeam,getOrganization,getRules,getBracket,getRanking}`
+  y, solo para el Worker, `createPublicMediaResource` (`resolveOrganizationLogo`,
+  `resolveCompetitionCover`).
+- #368 (2026-12-07): pruebas HTTP anónimas en memoria de portada subida (URL absoluta sin
+  `organizationId`), sanción de −3 sobre 6 puntos (`points: 3`, `pointsDeducted: 3`, sin motivo),
+  ficha de organización (solo la listada; la no listada responde 200 por enlace; el borrador 404),
+  ficha de equipo sin email, actor, organización, motivo de reprogramación, partido EA no oficial
+  ni id de equipo, rutas de media con 401 sin servicio y 404 para preset, borrador y slug
+  desconocido, y forma idéntica sin `include`. Pruebas del adapter de referencia y escudo
+  ([directorios](/apps/api/src/adapters/public-portal/directories.ts)).
 - Rastreo (SEO-01): `apps/web/src/routes/robots[.]txt.ts`, `sitemap[.]xml.ts` y la
   [política de rastreo](/apps/web/src/shared/infrastructure/seo/crawl-policy.ts). El portal emite
   título por sección, canonical, Open Graph y Twitter con la portada; el área autenticada, los
@@ -139,7 +198,12 @@ prueba contra Postgres real ni contra Cloudflare en esta revisión**.
   marcador oficial en el HTML inicial y 404 para borrador, otra organización y clave inexistente.
   No se probó contra Cloudflare desplegado.
 
-Pendiente: perfiles públicos de jugadores (requiere un nombre público propio; hoy el ranking usa
-la cuenta de juego declarada en la plantilla), portada subida (ruta pública de media; hoy solo
-presets), nombre público de la organización, referencia pública de equipo y de encuentro (deep
-links a un enfrentamiento), una clave corta o slug por competición, y la caché pública en el borde.
+No verificado en #368: las fichas y la resolución de media contra Postgres real (los adapters
+usan los repositorios existentes, sin migración), el streaming de R2 en un Worker desplegado y
+una disputa abierta real en la prueba de la ficha de equipo (el caso de uso no lee disputas; la
+prueba solo comprueba que ninguna clave `dispute` llega al cuerpo). El escudo depende de que un
+jugador de la plantilla haya vinculado el club conectado; sin eso la ficha muestra `crestUrl: null`.
+
+Pendiente: perfiles públicos de jugadores (requiere un nombre público propio; hoy el ranking y la
+plantilla usan la cuenta de juego declarada), referencia pública de encuentro (deep links a un
+enfrentamiento), una clave corta o slug por competición, y la caché pública en el borde.

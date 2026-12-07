@@ -122,6 +122,7 @@ Brechas:
 - `organization-profile.migration.integration.test.ts` (con `TEST_DATABASE_URL`) no se ejecutó
   completo: contra Neon remoto agota los tiempos de espera al aplicar 45 migraciones. Se validó
   con las otras vías de arriba.
-- El slug no tiene consumidor: no existen rutas del portal público por organización.
+- El slug ya tiene consumidores: la URL del portal (ADR-0024) y la ficha pública de la
+  organización, que publica nombre y escudo por la ruta pública de media (#368).
 - Los escudos reemplazados quedan huérfanos en R2, como las portadas de ADR-0020.
 - La app móvil acepta los campos nuevos, pero no muestra el escudo ni edita el perfil.
