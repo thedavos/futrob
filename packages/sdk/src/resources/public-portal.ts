@@ -2,19 +2,25 @@ import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicOrganizationResponseSchema,
   getPublicRankingResponseSchema,
   getPublicRulesResponseSchema,
   getPublicStandingsResponseSchema,
+  getPublicTeamResponseSchema,
   getPublicTeamsResponseSchema,
   listPublicCompetitionsResponseSchema,
+  resolvePublicMediaResponseSchema,
   type GetPublicBracketResponse,
   type GetPublicCalendarResponse,
   type GetPublicCompetitionResponse,
+  type GetPublicOrganizationResponse,
   type GetPublicRankingResponse,
   type GetPublicRulesResponse,
   type GetPublicStandingsResponse,
+  type GetPublicTeamResponse,
   type GetPublicTeamsResponse,
   type ListPublicCompetitionsResponse,
+  type ResolvePublicMediaResponse,
   type PublicRankingKindDto,
 } from "@futrob/api-contracts";
 import type { HttpClient, RequestOptions } from "../http.ts";
@@ -56,7 +62,8 @@ export function createPublicPortalResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<GetPublicCompetitionResponse> {
       return http.request({
-        path: path(ref),
+        // The uploaded cover's public URL (#368); without it the API keeps the older shape.
+        path: `${path(ref)}?include=cover`,
         method: "GET",
         options,
         parse: (data) => getPublicCompetitionResponseSchema.parse(data),
@@ -67,8 +74,9 @@ export function createPublicPortalResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<GetPublicStandingsResponse> {
       return http.request({
-        // One table per stage and group (#359); without it the API keeps the older shape.
-        path: `${path(ref, "standings")}?include=tables`,
+        // One table per stage and group (#359), with each row's deduction and team reference
+        // (#368); without them the API keeps the older shape.
+        path: `${path(ref, "standings")}?include=tables,deductions,team_refs`,
         method: "GET",
         options,
         parse: (data) => getPublicStandingsResponseSchema.parse(data),
@@ -92,10 +100,39 @@ export function createPublicPortalResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<GetPublicTeamsResponse> {
       return http.request({
-        path: path(ref, "teams"),
+        // Each team's public reference for its page (#368).
+        path: `${path(ref, "teams")}?include=refs`,
         method: "GET",
         options,
         parse: (data) => getPublicTeamsResponseSchema.parse(data),
+      });
+    },
+    /** One team's public page by its competition-scoped reference (#368). */
+    async getTeam(
+      ref: PublicCompetitionRef,
+      teamRef: string,
+      options: RequestOptions = {},
+    ): Promise<GetPublicTeamResponse> {
+      return http.request({
+        path: path(ref, "teams", teamRef),
+        method: "GET",
+        options,
+        parse: (data) => getPublicTeamResponseSchema.parse(data),
+      });
+    },
+    /**
+     * An organization's public page: its name, logo and listed competitions (#368). An unknown
+     * organization, or one with nothing published, is a 404 `public_portal.organization_not_found`.
+     */
+    async getOrganization(
+      organizationSlug: string,
+      options: RequestOptions = {},
+    ): Promise<GetPublicOrganizationResponse> {
+      return http.request({
+        path: apiPath("public", "organizations", organizationSlug),
+        method: "GET",
+        options,
+        parse: (data) => getPublicOrganizationResponseSchema.parse(data),
       });
     },
     async getRules(
@@ -136,3 +173,39 @@ export function createPublicPortalResource(http: HttpClient) {
 }
 
 export type PublicPortalResource = ReturnType<typeof createPublicPortalResource>;
+
+/**
+ * Service-only (#368): the R2 key behind a public image, for the web's public media route. The
+ * key holds the organization id, so it must never reach a browser. 404 when the image is not an
+ * upload or its organization or competition is not public.
+ */
+export function createPublicMediaResource(http: HttpClient) {
+  const organization = (organizationSlug: string, ...rest: string[]) =>
+    apiPath("internal", "public-media", "organizations", organizationSlug, ...rest);
+  return {
+    async resolveOrganizationLogo(
+      organizationSlug: string,
+      options: RequestOptions = {},
+    ): Promise<ResolvePublicMediaResponse> {
+      return http.request({
+        path: organization(organizationSlug, "logo"),
+        method: "GET",
+        options,
+        parse: (data) => resolvePublicMediaResponseSchema.parse(data),
+      });
+    },
+    async resolveCompetitionCover(
+      ref: PublicCompetitionRef,
+      options: RequestOptions = {},
+    ): Promise<ResolvePublicMediaResponse> {
+      return http.request({
+        path: organization(ref.organizationSlug, "competitions", ref.competitionKey, "cover"),
+        method: "GET",
+        options,
+        parse: (data) => resolvePublicMediaResponseSchema.parse(data),
+      });
+    },
+  };
+}
+
+export type PublicMediaResource = ReturnType<typeof createPublicMediaResource>;
