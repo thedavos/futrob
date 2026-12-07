@@ -142,9 +142,9 @@ describe.skipIf(!databaseUrl)("confirmation expiry across a real API process cra
     const restartedUrl = await start();
     const recovered = await fetch(restartedUrl, { method: "POST", headers });
     expect(recovered.status).toBe(200);
-    expect(await recovered.json()).toEqual({ expired: 1, skipped: 0 });
+    expect(await recovered.json()).toEqual({ expired: 1, skipped: 0, conflicts: 0 });
     const replay = await fetch(restartedUrl, { method: "POST", headers });
-    expect(await replay.json()).toEqual({ expired: 0, skipped: 0 });
+    expect(await replay.json()).toEqual({ expired: 0, skipped: 0, conflicts: 0 });
     const viewed = await modules.officialSelection.get.execute({
       actorId: asActorId("actor-operator"),
       organizationId: ORG,

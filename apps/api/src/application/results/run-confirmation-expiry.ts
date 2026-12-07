@@ -36,8 +36,8 @@ export class RunConfirmationExpiry {
 
   async execute(): Promise<
     Result<
-      { readonly expired: number; readonly skipped: number },
-      ConfirmationExpiryActorUnavailable | SelectionVersionConflict
+      { readonly expired: number; readonly skipped: number; readonly conflicts: number },
+      ConfirmationExpiryActorUnavailable
     >
   > {
     const actorId = await this.deps.resolveSystemActor();
@@ -54,6 +54,7 @@ export class RunConfirmationExpiry {
     });
     let expired = 0;
     let skipped = 0;
+    let conflicts = 0;
     for (const selection of due) {
       if (!selection.currentProposalId) continue;
       const result = await this.deps.expire.execute({
@@ -62,10 +63,12 @@ export class RunConfirmationExpiry {
         encounterId: selection.encounterId,
         proposalId: selection.currentProposalId,
       });
-      if (result.isErr()) return err(result.error);
-      if (result.value.status === "expired") expired += 1;
+      // Another command changed this selection meanwhile: if it is still due, the next run
+      // retries it. The rest of the batch does not wait for it.
+      if (result.isErr()) conflicts += 1;
+      else if (result.value.status === "expired") expired += 1;
       else skipped += 1;
     }
-    return ok({ expired, skipped });
+    return ok({ expired, skipped, conflicts });
   }
 }

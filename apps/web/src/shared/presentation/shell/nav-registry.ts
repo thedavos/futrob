@@ -43,7 +43,8 @@ export type ShellNavIconId =
   | "sanctions"
   | "audit"
   | "analytics"
-  | "rules";
+  | "rules"
+  | "activity";
 
 export type ShellNavItem = {
   readonly id: string;
@@ -88,6 +89,7 @@ function personalGeneralNav(t: Translator): readonly ShellNavItem[] {
       href: "/invitations",
       icon: "invitations",
     },
+    { id: "activity", label: t("shell.nav.activity"), href: "/player/activity", icon: "activity" },
   ];
 }
 
@@ -100,6 +102,14 @@ function organizationGeneralNav(organizationId: string, t: Translator): readonly
       href: base,
       icon: "home",
       requiredPermission: ORGANIZATION_PERMISSION.read,
+    },
+    {
+      // The feed lists what operators act on; it shares the permission its API asks for.
+      id: "activity",
+      label: t("shell.nav.activity"),
+      href: `${base}/activity`,
+      icon: "activity",
+      requiredPermission: RESULT_PERMISSION.resultApprove,
     },
     {
       id: "competitions",
@@ -267,6 +277,14 @@ function organizationCompetitionContext(
       label: t("pages.competition.disputes.title"),
       href: `${base}/disputes`,
       icon: "disputes",
+      requiredPermission: RESULT_PERMISSION.resultApprove,
+    },
+    {
+      // The organization feed, which lists only the competitions where the actor reviews results.
+      id: "activity",
+      label: t("shell.nav.activity"),
+      href: `/orgs/${organizationId}/activity`,
+      icon: "activity",
       requiredPermission: RESULT_PERMISSION.resultApprove,
     },
     {

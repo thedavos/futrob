@@ -1,5 +1,6 @@
 import { EnqueueEmailsUseCase } from "@futrob/notifications";
 import { RESULT_PERMISSION } from "@futrob/results";
+import { asCompetitionId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import {
   createRbacMatrixFixture,
@@ -23,7 +24,7 @@ async function setup() {
     clock: { now: () => RBAC_MATRIX_NOW },
     ids: { generate: () => `delivery-${++next}` },
   });
-  const disputeToOrganization = (eventId: string) =>
+  const disputeToOrganization = (eventId: string, competitionId: string | null = null) =>
     enqueue.execute({
       eventId,
       organizationId: fixture.ids.orgA,
@@ -34,7 +35,7 @@ async function setup() {
             audience: "organization",
             audienceId: fixture.ids.orgA,
             organizationId: fixture.ids.orgA,
-            competitionId: null,
+            competitionId: competitionId === null ? null : asCompetitionId(competitionId),
           },
           intent: {
             template: "result_or_dispute",
@@ -88,5 +89,50 @@ describe("ActivityAudienceEmailRecipients", () => {
     expect(
       (await outbox.listByEvent("event-denied")).map((delivery) => delivery.recipientActorId),
     ).toEqual([fixture.actors.organizer]);
+  });
+
+  it("emails a competition fact to the staff of that competition, decided in its scope", async () => {
+    const { fixture, disputeToOrganization } = await setup();
+
+    const deliveries = await disputeToOrganization("event-competition", fixture.ids.compA);
+
+    expect(deliveries.map((delivery) => delivery.recipientActorId).sort()).toEqual(
+      [
+        fixture.actors.organizer,
+        fixture.actors.organizationStaff,
+        fixture.actors.competitionStaff,
+      ].sort(),
+    );
+  });
+
+  it("does not email a competition fact to an operator denied in that competition", async () => {
+    const { fixture, outbox, disputeToOrganization } = await setup();
+    await fixture.grants.upsert({
+      id: "deny-result-approve-competition",
+      organizationId: fixture.ids.orgA,
+      actorId: fixture.actors.organizationStaff,
+      permission: RESULT_PERMISSION.resultApprove,
+      effect: "deny",
+      scopeType: "competition",
+      scopeId: fixture.ids.compA,
+      grantedByActorId: fixture.actors.organizer,
+      reason: null,
+      createdAt: RBAC_MATRIX_NOW,
+      updatedAt: RBAC_MATRIX_NOW,
+    });
+
+    await disputeToOrganization("event-competition-denied", fixture.ids.compA);
+    await disputeToOrganization("event-organization-allowed");
+
+    expect(
+      (await outbox.listByEvent("event-competition-denied"))
+        .map((delivery) => delivery.recipientActorId)
+        .sort(),
+    ).toEqual([fixture.actors.organizer, fixture.actors.competitionStaff].sort());
+    expect(
+      (await outbox.listByEvent("event-organization-allowed"))
+        .map((delivery) => delivery.recipientActorId)
+        .sort(),
+    ).toEqual([fixture.actors.organizer, fixture.actors.organizationStaff].sort());
   });
 });

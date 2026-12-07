@@ -3987,6 +3987,56 @@
         ]
       }
     },
+    "/internal/notifications/upcoming-matches/run": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Slots reminded by this run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunUpcomingMatchRemindersResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "description": "Service authentication or the provisioned system actor is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "operationId": "runUpcomingMatchReminders",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Remind participants of OfficialMatches starting within the reminder window",
+        "description": "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock, a 2 h window and the provisioned SCHEDULING_SYSTEM_ACTOR_ID; accepts no actor or timestamp from callers. Each OfficialMatch slot is reminded once per current start, so a retry or an overlapping run adds nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/internal/organizations/{organizationId}/competitions/{competitionId}/statistics/rebuild": {
       "post": {
         "parameters": [
@@ -4186,7 +4236,7 @@
       "post": {
         "responses": {
           "200": {
-            "description": "Expired and concurrently skipped selections in this batch",
+            "description": "Expired, already settled and concurrently changed selections in this batch; a changed one is retried by the next run",
             "content": {
               "application/json": {
                 "schema": {
@@ -4201,9 +4251,6 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/ApiError"
-          },
-          "409": {
             "$ref": "#/components/responses/ApiError"
           },
           "503": {
@@ -30259,7 +30306,11 @@
                     "entry_invitation",
                     "schedule_change",
                     "organizer_decision",
-                    "competition_entry"
+                    "competition_entry",
+                    "selection_review",
+                    "official_result",
+                    "ea_candidates",
+                    "upcoming_match"
                   ]
                 },
                 "status": {
@@ -30318,6 +30369,8 @@
                         "walkover_intended",
                         "sanction_imposed",
                         "sanction_revoked",
+                        "result_voided",
+                        "selection_reopened",
                         null
                       ]
                     }
@@ -40330,11 +40383,16 @@
           "skipped": {
             "type": "integer",
             "minimum": 0
+          },
+          "conflicts": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
           "expired",
-          "skipped"
+          "skipped",
+          "conflicts"
         ]
       },
       "RunEmailDispatchResponse": {
@@ -40379,6 +40437,18 @@
         "required": [
           "escalated",
           "skipped"
+        ]
+      },
+      "RunUpcomingMatchRemindersResponse": {
+        "type": "object",
+        "properties": {
+          "reminded": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "reminded"
         ]
       },
       "ScheduleChangeCommandResponse": {

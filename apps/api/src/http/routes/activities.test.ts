@@ -1,5 +1,7 @@
 import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
-import { describe, expect, it } from "vite-plus/test";
+import type { ProviderMatchRepository } from "@futrob/game-data";
+import type { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
   createRosterInvitationResponseSchema,
   createTeamResponseSchema,
@@ -7,7 +9,15 @@ import {
 } from "@futrob/api-contracts";
 import { createApp } from "@/app.ts";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
-import { asCompetitionId } from "@futrob/shared-kernel";
+import { PostgresProviderMatchRepository } from "@/adapters/game-data/persistence/postgres.repository.ts";
+import {
+  createIsolatedSchema,
+  migrateIsolatedSchema,
+  type IsolatedSchema,
+} from "@/testing/isolated-schema.ts";
+import { seedActors } from "@/testing/seed-actors.ts";
+import { RESULT_PERMISSION } from "@futrob/results";
+import { asActorId, asCompetitionId } from "@futrob/shared-kernel";
 import {
   AWAY,
   AWAY_CAPTAIN,
@@ -92,6 +102,105 @@ async function organizationWithTeams(app: App, organizer: string) {
     teamIds.push(id);
   }
   return { organizationId, competitionId, teamIds };
+}
+
+/**
+ * Staff of one competition read its rows; an operator denied in one reads the rest; an
+ * outsider gets 403. `earlier` competitions sort before both leagues in the catalog.
+ */
+async function staffFeedCase(
+  backend: { readonly pool: Pool | undefined; readonly matches: ProviderMatchRepository },
+  earlier: number,
+) {
+  const { modules } = await seedComposition(backend);
+  const app = createApp({
+    modules,
+    checkDbHealth: () => Promise.resolve("skipped"),
+    internalJobSecret: INTERNAL_JOB_SECRET,
+    correlationLogger: { info: () => {}, error: () => {} },
+  });
+  const joinedAt = new Date("2026-09-14T21:00:00.000Z");
+  const otherLeague = asCompetitionId("comp-feed-other-league");
+  const [staff, denied] = [asActorId("actor-feed-staff"), asActorId("actor-feed-denied")];
+  if (backend.pool) await seedActors(backend.pool, staff, denied);
+  await modules.organizations.repositories.memberships.add({
+    organizationId: ORG,
+    actorId: staff,
+    role: "member",
+    createdAt: joinedAt,
+  });
+  await modules.competitions.membershipRepository.add({
+    organizationId: ORG,
+    competitionId: COMPETITION,
+    actorId: staff,
+    role: "staff",
+    createdAt: joinedAt,
+  });
+  await modules.organizations.repositories.memberships.add({
+    organizationId: ORG,
+    actorId: denied,
+    role: "staff",
+    createdAt: joinedAt,
+  });
+  await modules.organizations.repositories.grants.upsert({
+    id: "deny-feed-in-competition",
+    organizationId: ORG,
+    actorId: denied,
+    permission: RESULT_PERMISSION.resultApprove,
+    effect: "deny",
+    scopeType: "competition",
+    scopeId: COMPETITION,
+    grantedByActorId: OPERATOR,
+    reason: null,
+    createdAt: joinedAt,
+    updatedAt: joinedAt,
+  });
+  await modules.competitions.repository.saveDraft({
+    ...(await modules.competitions.repository.findById(ORG, COMPETITION))!,
+    competition: {
+      ...(await modules.competitions.repository.findById(ORG, COMPETITION))!.competition,
+      id: otherLeague,
+      name: "Otra liga",
+    },
+  });
+  const template = (await modules.competitions.repository.findById(ORG, COMPETITION))!;
+  for (let index = 0; index < earlier; index++) {
+    await modules.competitions.repository.saveDraft({
+      ...template,
+      competition: {
+        ...template.competition,
+        id: asCompetitionId(`comp-a-${String(index).padStart(3, "0")}`),
+        name: `Liga ${index}`,
+      },
+    });
+  }
+  for (const competitionId of [COMPETITION, otherLeague]) {
+    const recorded = await modules.notifications.recordActivity.execute({
+      organizationId: ORG,
+      competitionId,
+      kind: "match_dispute",
+      source: { name: "match_dispute", id: `dispute-${competitionId}` },
+      resource: { type: "encounter", id: `enc-${competitionId}` },
+      actorId: HOME_CAPTAIN,
+      recipients: [{ audience: "organization", audienceId: ORG, requiresAction: true }],
+    });
+    expect(recorded.isOk()).toBe(true);
+  }
+  const feed = `/organizations/${ORG}/activities`;
+
+  expect((await activities(app, feed, staff)).activities.map((row) => row.resourceId)).toEqual([
+    `enc-${COMPETITION}`,
+  ]);
+  expect((await activities(app, feed, denied)).activities.map((row) => row.resourceId)).toEqual([
+    `enc-${otherLeague}`,
+  ]);
+  expect(
+    (await activities(app, feed, OPERATOR)).activities.map((row) => row.resourceId).sort(),
+  ).toEqual([`enc-${COMPETITION}`, `enc-${otherLeague}`].sort());
+  const outsider = await app.request(`/api/v1${feed}`, {
+    headers: serviceHeaders(AWAY_CAPTAIN),
+  });
+  expect(outsider.status).toBe(403);
 }
 
 describe("apps/api http activities", () => {
@@ -277,6 +386,13 @@ describe("apps/api http activities", () => {
     ).toMatchObject([{ kind: "selection_confirmation", requiresAction: false }]);
   });
 
+  // 500 earlier competitions put both leagues past the first page of the catalog.
+  it.each([0, 500])(
+    "opens the organization feed to a competition's staff, for that competition only (%i competitions before)",
+    (earlier) =>
+      staffFeedCase({ pool: undefined, matches: new InMemoryProviderMatchRepository() }, earlier),
+  );
+
   it("lists a Team's proposal only in the competition where the actor captains that Team", async () => {
     const { modules } = await seedComposition({
       pool: undefined,
@@ -426,5 +542,27 @@ describe("apps/api http activities", () => {
     expect(
       (await activities(app, `/organizations/${organizationId}/activities`, organizer)).activities,
     ).toHaveLength(4);
+  });
+});
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!databaseUrl)("apps/api http organization feed on Postgres", () => {
+  let isolated: IsolatedSchema;
+
+  beforeAll(async () => {
+    isolated = await createIsolatedSchema(databaseUrl ?? "", "organization_feed");
+    await migrateIsolatedSchema(isolated.pool);
+  });
+
+  afterAll(async () => {
+    await isolated?.drop();
+  });
+
+  it("decides every competition of a catalog longer than one page", async () => {
+    await staffFeedCase(
+      { pool: isolated.pool, matches: new PostgresProviderMatchRepository(isolated.pool) },
+      500,
+    );
   });
 });

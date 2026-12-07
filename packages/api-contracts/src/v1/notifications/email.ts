@@ -40,3 +40,11 @@ export const runEmailDispatchResponseSchema = z.object({
   skipped: z.number().int().nonnegative(),
 });
 export type RunEmailDispatchResponse = z.infer<typeof runEmailDispatchResponseSchema>;
+
+/** OfficialMatch slots whose participants this run told of their upcoming start. */
+export const runUpcomingMatchRemindersResponseSchema = z.object({
+  reminded: z.number().int().nonnegative(),
+});
+export type RunUpcomingMatchRemindersResponse = z.infer<
+  typeof runUpcomingMatchRemindersResponseSchema
+>;
