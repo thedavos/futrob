@@ -1,6 +1,7 @@
 import {
   CompetitionNotFound,
   type CompetitionDraft,
+  type CompetitionStaffSeatRefusal,
   type GetCompetitionDraftUseCase,
   type JoinCompetitionError,
   type JoinCompetitionUseCase,
@@ -74,6 +75,7 @@ export type OnboardingCompletionError =
   | CreateOrganizationError
   | AcceptInvitationError
   | JoinCompetitionError
+  | CompetitionStaffSeatRefusal
   | AddPlayerGameAccountError
   | AssociatePlayerExternalClubError;
 

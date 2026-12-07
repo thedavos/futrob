@@ -126,7 +126,8 @@ Configuración humana antes de enviar en producción:
   «próximo partido», una vez por encuentro, slot e inicio vigente en las 2 h previas, desde
   `POST /api/v1/internal/notifications/upcoming-matches/run`, que el Cron por minuto llama
   con `SCHEDULING_SYSTEM_ACTOR_ID`. Expirar la confirmación o escalar por integridad avisa al
-  organizador y al staff de la competición, salvo `deny` explícito. Pruebas en
+  organizador y a quien tenga `encounters.results.approve` en la competición (el staff de
+  competición, solo si se lo delegaron; ADR-0017), salvo `deny` explícito. Pruebas en
   `upcoming-match-reminders.composition.test.ts`, `fixture-edit-candidates.composition.test.ts`
   y `official-selection.activity.composition.test.ts`.
 - No se probó un envío real con Resend: no había credenciales.

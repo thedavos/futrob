@@ -76,6 +76,20 @@ async function seed(backend: Backend) {
     role: "staff",
     createdAt: joinedAt,
   });
+  // Competition staff review results only where an organizer delegated it (ADR-0017).
+  await modules.organizations.repositories.grants.upsert({
+    id: "allow-review-in-competition",
+    organizationId: ORG,
+    actorId: COMPETITION_STAFF,
+    permission: RESULT_PERMISSION.resultApprove,
+    effect: "allow",
+    scopeType: "competition",
+    scopeId: COMPETITION,
+    grantedByActorId: ORGANIZER,
+    reason: null,
+    createdAt: joinedAt,
+    updatedAt: joinedAt,
+  });
   await modules.organizations.repositories.grants.upsert({
     id: "deny-review-in-competition",
     organizationId: ORG,

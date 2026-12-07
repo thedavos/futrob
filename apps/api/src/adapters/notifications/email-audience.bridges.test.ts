@@ -48,7 +48,22 @@ async function setup() {
         },
       ],
     });
-  return { fixture, outbox, disputeToOrganization };
+  /** Competition staff review results only where an organizer delegated it (ADR-0017). */
+  const delegateReviewInCompA = () =>
+    fixture.grants.upsert({
+      id: "allow-result-approve-competition-staff",
+      organizationId: fixture.ids.orgA,
+      actorId: fixture.actors.competitionStaff,
+      permission: RESULT_PERMISSION.resultApprove,
+      effect: "allow",
+      scopeType: "competition",
+      scopeId: fixture.ids.compA,
+      grantedByActorId: fixture.actors.organizer,
+      reason: null,
+      createdAt: RBAC_MATRIX_NOW,
+      updatedAt: RBAC_MATRIX_NOW,
+    });
+  return { fixture, outbox, disputeToOrganization, delegateReviewInCompA };
 }
 
 describe("ActivityAudienceEmailRecipients", () => {
@@ -91,8 +106,13 @@ describe("ActivityAudienceEmailRecipients", () => {
     ).toEqual([fixture.actors.organizer]);
   });
 
-  it("emails a competition fact to the staff of that competition, decided in its scope", async () => {
-    const { fixture, disputeToOrganization } = await setup();
+  it("emails a competition fact to its staff only once they review it, decided in its scope", async () => {
+    const { fixture, disputeToOrganization, delegateReviewInCompA } = await setup();
+    const undelegated = await disputeToOrganization("event-undelegated", fixture.ids.compA);
+    expect(undelegated.map((delivery) => delivery.recipientActorId).sort()).toEqual(
+      [fixture.actors.organizer, fixture.actors.organizationStaff].sort(),
+    );
+    await delegateReviewInCompA();
 
     const deliveries = await disputeToOrganization("event-competition", fixture.ids.compA);
 
@@ -106,7 +126,8 @@ describe("ActivityAudienceEmailRecipients", () => {
   });
 
   it("does not email a competition fact to an operator denied in that competition", async () => {
-    const { fixture, outbox, disputeToOrganization } = await setup();
+    const { fixture, outbox, disputeToOrganization, delegateReviewInCompA } = await setup();
+    await delegateReviewInCompA();
     await fixture.grants.upsert({
       id: "deny-result-approve-competition",
       organizationId: fixture.ids.orgA,

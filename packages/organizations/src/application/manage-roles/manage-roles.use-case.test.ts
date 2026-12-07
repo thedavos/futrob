@@ -40,6 +40,7 @@ describe("role escalation guards", () => {
       ids: harness.ids,
       memberships: harness.memberships,
       staffSeats: harness.staffSeats,
+      staffSeatHolders: harness.staffSeatHolders,
       roleCapabilities: { permissionsForRole: () => ["organizations.read"] },
       transaction: { runInTransaction: async (operation) => operation() },
       mutationLock: { runWithActors: async (_org, _actors, operation) => operation() },
@@ -53,6 +54,50 @@ describe("role escalation guards", () => {
     });
 
     expect(unwrapErr(result).code).toBe("authorization.last_organizer");
+  });
+
+  it("refuses to demote the only organizer who still administers when the other is denied", async () => {
+    const harness = createOrgTestHarness();
+    const organizationId = asOrganizationId("org-1");
+    const denied = asActorId("organizer-denied");
+    const administrator = asActorId("organizer-admin");
+    for (const actorId of [denied, administrator]) {
+      await harness.memberships.add({
+        organizationId,
+        actorId,
+        role: "organizer",
+        createdAt: harness.clock.now(),
+      });
+    }
+    // An explicit deny of grant management on one organizer, as an access grant would apply.
+    const withDeny: AuthorizationPort = {
+      decide: async (request) => {
+        const allowed = !(
+          request.actorId === denied && request.permission === "authorization.grants.manage"
+        );
+        return { ...request, allowed, reason: allowed ? "allowed" : "denied" };
+      },
+      getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),
+    };
+    const demote = (targetActorId: typeof denied) =>
+      new ChangeOrganizationRoleUseCase({
+        authorization: withDeny,
+        audit: auditRepository(),
+        clock: harness.clock,
+        ids: harness.ids,
+        memberships: harness.memberships,
+        staffSeats: harness.staffSeats,
+        staffSeatHolders: harness.staffSeatHolders,
+        roleCapabilities: { permissionsForRole: () => ["organizations.read"] },
+        transaction: { runInTransaction: async (operation) => operation() },
+        mutationLock: { runWithActors: async (_org, _actors, operation) => operation() },
+      }).execute({ actorId: administrator, organizationId, targetActorId, role: "member" });
+
+    expect(unwrapErr(await demote(administrator)).code).toBe("authorization.last_organizer");
+    expect((await harness.memberships.findByOrgAndActor(organizationId, administrator))?.role).toBe(
+      "organizer",
+    );
+    expect((await demote(denied)).isOk()).toBe(true);
   });
 
   it("protects the last superuser and rejects a missing assignment", async () => {
@@ -107,6 +152,7 @@ describe("role escalation guards", () => {
       ids: harness.ids,
       memberships: harness.memberships,
       staffSeats: harness.staffSeats,
+      staffSeatHolders: harness.staffSeatHolders,
       roleCapabilities: {
         permissionsForRole: () => ["organizations.read", "teams.update"],
       },
@@ -158,6 +204,7 @@ describe("role escalation guards", () => {
       ids: harness.ids,
       memberships: harness.memberships,
       staffSeats: harness.staffSeats,
+      staffSeatHolders: harness.staffSeatHolders,
       roleCapabilities: {
         permissionsForRole: (role) =>
           role === "organizer"
@@ -235,6 +282,7 @@ describe("staff seats", () => {
       ids: harness.ids,
       memberships: harness.memberships,
       staffSeats: harness.staffSeats,
+      staffSeatHolders: harness.staffSeatHolders,
       roleCapabilities: { permissionsForRole: () => ["organizations.read"] },
       transaction: { runInTransaction: async (operation) => operation() },
       mutationLock: { runWithActors: async (_org, _actors, operation) => operation() },
@@ -253,5 +301,44 @@ describe("staff seats", () => {
 
     harness.setStaffSeatLimit(10);
     expect((await useCase.execute(promote)).isOk()).toBe(true);
+  });
+
+  it("counts competition-only staff toward the seats and lets them become organization staff", async () => {
+    const harness = createOrgTestHarness();
+    const organizationId = asOrganizationId("org-1");
+    const organizerId = asActorId("organizer-1");
+    const refereeId = asActorId("referee-1");
+    const memberId = asActorId("member-1");
+    for (const [actorId, role] of [
+      [organizerId, "organizer"],
+      [refereeId, "member"],
+      [memberId, "member"],
+    ] as const) {
+      await harness.memberships.add({
+        organizationId,
+        actorId,
+        role,
+        createdAt: harness.clock.now(),
+      });
+    }
+    harness.addCompetitionStaff(organizationId, refereeId);
+    harness.setStaffSeatLimit(2);
+    const useCase = new ChangeOrganizationRoleUseCase({
+      authorization,
+      audit: auditRepository(),
+      clock: harness.clock,
+      ids: harness.ids,
+      memberships: harness.memberships,
+      staffSeats: harness.staffSeats,
+      staffSeatHolders: harness.staffSeatHolders,
+      roleCapabilities: { permissionsForRole: () => ["organizations.read"] },
+      transaction: { runInTransaction: async (operation) => operation() },
+      mutationLock: { runWithActors: async (_org, _actors, operation) => operation() },
+    });
+    const promote = (targetActorId: typeof memberId) =>
+      useCase.execute({ actorId: organizerId, organizationId, targetActorId, role: "staff" });
+
+    expect(unwrapErr(await promote(memberId)).code).toBe("organizations.staff_limit_reached");
+    expect((await promote(refereeId)).isOk()).toBe(true);
   });
 });

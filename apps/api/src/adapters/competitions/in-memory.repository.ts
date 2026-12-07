@@ -2,6 +2,7 @@ import type {
   CompetitionDraft,
   CompetitionMembership,
   CompetitionMembershipRepository,
+  CompetitionMembershipRole,
   CompetitionRepository,
   CompetitionStatus,
 } from "@futrob/competitions";
@@ -183,5 +184,17 @@ export class InMemoryCompetitionMembershipRepository implements CompetitionMembe
       (membership) =>
         membership.organizationId === organizationId && wanted.has(membership.actorId),
     );
+  }
+
+  async listActorIdsByRole(
+    organizationId: OrganizationId,
+    role: CompetitionMembershipRole,
+  ): Promise<readonly ActorId[]> {
+    const actors = [...this.rows.values()]
+      .filter(
+        (membership) => membership.organizationId === organizationId && membership.role === role,
+      )
+      .map((membership) => membership.actorId);
+    return [...new Set(actors)];
   }
 }

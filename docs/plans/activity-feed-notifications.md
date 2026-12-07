@@ -130,7 +130,7 @@ abierta con `expires_at` vencido queda fuera de Pendientes en la lectura, sin jo
 | Inscripción ya aprobada al crearse             | Organización, nacida cerrada                                                                                                           | Nadie                                                | —                                                             |
 | Decisión del organizador                       | Equipo(s) afectado(s) y organización, nacida cerrada, con `subject.outcome`                                                            | Nadie                                                | —                                                             |
 | Sanción a un jugador                           | Además, el actor sancionado, nacida cerrada; su enlace lleva al equipo de la competición                                               | Nadie                                                | —                                                             |
-| Selección que nadie puede cerrar (#367)        | Organización, accionable: venció la confirmación (24 h) o la integridad la escaló a revisión                                           | Organizador o staff de la competición                | Aprobar o devolver a selección                                |
+| Selección que nadie puede cerrar (#367)        | Organización, accionable: venció la confirmación (24 h) o la integridad la escaló a revisión                                           | Organizador o revisor de la competición              | Aprobar o devolver a selección                                |
 | Resultado oficial aprobado                     | Ambos equipos y organización, nacida cerrada                                                                                           | Nadie                                                | —                                                             |
 | Resultado anulado o devuelto a selección       | Ambos equipos y organización, nacida cerrada (`outcome` `result_voided` o `selection_reopened`)                                        | Nadie                                                | —                                                             |
 | Candidatos EA asociados al encuentro           | Ambos equipos, nacida cerrada; una vez por partido: solo avisa el sync que añade uno no anunciado (`ea_candidate_announcements`, #360) | Nadie                                                | —                                                             |
@@ -153,8 +153,8 @@ Contrato HTTP:
 - `GET /api/v1/organizations/:organizationId/activities?status=&requiresAction=&limit=&cursor=`
   devuelve `{ activities, nextCursor }`. `limit` por defecto 25, máximo 50. Exige
   `encounters.results.approve`: con él en la organización (y sin `deny` en ninguna competición)
-  se leen todas las filas; el staff de una competición, o un operador con `deny` en alguna,
-  solo lee las competiciones donde lo tiene. Sin él en ninguna, 403.
+  se leen todas las filas; el staff de una competición con el permiso delegado (ADR-0017), o
+  un operador con `deny` en alguna, solo lee las competiciones donde lo tiene. Sin él en ninguna, 403.
 - `GET /api/v1/players/me/activities?status=&requiresAction=&limit=&cursor=` devuelve lo mismo para el actor
   y sus equipos.
 

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  accessGrantSchema,
   apiErrorSchema,
+  createInvitationResponseSchema,
   listCompetitionDisputesResponseSchema,
   officialSelectionCommandResponseSchema,
 } from "@futrob/api-contracts";
+import { asFixtureStageId } from "@futrob/scheduling";
+import { asCompetitionId, asEncounterId } from "@futrob/shared-kernel";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
 import { createApp } from "@/app.ts";
 import {
@@ -15,6 +19,7 @@ import {
   HOME_CAPTAIN,
   OPERATOR,
   ORG,
+  SECOND_ENCOUNTER,
   STAFF,
   seedComposition,
   slot,
@@ -35,9 +40,9 @@ async function setup() {
     checkDbHealth: () => Promise.resolve("skipped"),
     correlationLogger: { info() {}, error() {} },
   });
-  const send = (actor: string, path: string, body?: unknown) =>
+  const send = (actor: string, path: string, body?: unknown, method?: "PUT" | "DELETE") =>
     app.request(path, {
-      method: body === undefined ? "GET" : "POST",
+      method: method ?? (body === undefined ? "GET" : "POST"),
       headers: serviceHeaders(actor),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -46,7 +51,7 @@ async function setup() {
     expect(response.status).toBe(200);
     return listCompetitionDisputesResponseSchema.parse(await response.json());
   };
-  return { app, send, queue };
+  return { app, modules, send, queue };
 }
 
 async function dispute(send: Awaited<ReturnType<typeof setup>>["send"]) {
@@ -141,6 +146,93 @@ describe("GET /organizations/:organizationId/competitions/:competitionId/dispute
       expect(response.status).toBe(404);
       expect(apiErrorSchema.parse(await response.json()).code).toBe("competitions.not_found");
     }
+  });
+
+  it("lets competition staff resolve disputes only where an organizer delegated it", async () => {
+    const { modules, send } = await setup();
+    const competitionB = asCompetitionId("comp-selection-b");
+    const encounterB = asEncounterId("enc-selection-b");
+    const draft = await modules.competitions.repository.findById(ORG, COMPETITION);
+    if (!draft) throw new Error("fixture competition missing");
+    await modules.competitions.repository.saveDraft({
+      competition: { ...draft.competition, id: competitionB, name: "Copa B" },
+      rules: { ...draft.rules, competitionId: competitionB },
+    });
+    await modules.scheduling.encounters.upsert({
+      encounterId: encounterB,
+      organizationId: ORG,
+      competitionId: competitionB,
+      homeTeamId: HOME,
+      awayTeamId: AWAY,
+      scheduledStartAt: new Date("2026-09-14T20:00:00.000Z"),
+      officialMatchCount: 1,
+      stageId: asFixtureStageId("stage-b"),
+    });
+    for (const competitionId of [COMPETITION, competitionB]) {
+      const link = await send(
+        OPERATOR,
+        `/api/v1/organizations/${ORG}/competitions/${competitionId}/invitations`,
+        { role: "staff" },
+      );
+      const { token } = createInvitationResponseSchema.parse(await link.json());
+      const joined = await send(STAFF, "/api/v1/competitions/invitations/accept", { token });
+      expect(joined.status).toBe(200);
+    }
+    const proposalId = await dispute(send);
+    const command = (encounterId: string, action: "review" | "resolve", body: object) =>
+      send(
+        STAFF,
+        `/api/v1/organizations/${ORG}/encounters/${encounterId}/official-selection/disputes/${action}`,
+        { reason: "Validado por staff", ...body },
+      );
+    const resolve = (encounterId: string, commandKey: string, expectedVersion = 2) =>
+      command(encounterId, "resolve", {
+        expectedVersion,
+        commandKey,
+        decision: { type: "approve_proposal", proposalId },
+      });
+    const forbidden = async (response: Response) => {
+      expect(response.status).toBe(403);
+      expect(apiErrorSchema.parse(await response.json()).code).toBe(
+        "results.official_result_forbidden",
+      );
+    };
+
+    await forbidden(await resolve(ENCOUNTER, "staff-before-grant"));
+
+    const granted = await send(
+      OPERATOR,
+      "/api/v1/authorization/grants",
+      {
+        targetActorId: STAFF,
+        organizationId: ORG,
+        competitionId: COMPETITION,
+        permission: "encounters.results.approve",
+        effect: "allow",
+        scopeType: "competition",
+        scopeId: COMPETITION,
+      },
+      "PUT",
+    );
+    expect(granted.status).toBe(200);
+    const grant = accessGrantSchema.parse(await granted.json());
+
+    await forbidden(await resolve(encounterB, "staff-in-b"));
+    const review = await command(ENCOUNTER, "review", {
+      expectedVersion: 2,
+      commandKey: "staff-review-a",
+    });
+    expect(review.status).toBe(200);
+    expect((await resolve(ENCOUNTER, "staff-resolve-a", 3)).status).toBe(200);
+
+    const revoked = await send(
+      OPERATOR,
+      `/api/v1/authorization/grants/${grant.id}?organizationId=${ORG}&competitionId=${COMPETITION}`,
+      undefined,
+      "DELETE",
+    );
+    expect(revoked.status).toBe(204);
+    await forbidden(await resolve(SECOND_ENCOUNTER, "staff-after-revoke"));
   });
 
   it("requires service authentication", async () => {

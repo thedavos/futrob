@@ -23,6 +23,7 @@ import {
   orgSlugCheck,
 } from "./commands/organizations.ts";
 import { run as onboardingStatus } from "./commands/onboarding.ts";
+import { orgMemberGrant, orgMemberGrantRevoke, orgMemberGrants } from "./commands/member-grants.ts";
 import {
   accountDeletionCancel,
   accountDeletionRequest,
@@ -119,6 +120,9 @@ const commands = {
   "org-invite": (args) => orgInvite(args),
   "org-invitations": (args) => orgInvitations(args),
   "org-invitation-revoke": (args) => orgInvitationRevoke(args),
+  "org-member-grants": (args) => orgMemberGrants(args),
+  "org-member-grant": (args) => orgMemberGrant(args),
+  "org-member-grant-revoke": (args) => orgMemberGrantRevoke(args),
 
   "onboarding-status": (args) => onboardingStatus(args),
   "account-deletion-status": (args) => accountDeletionStatus(args),

@@ -2364,12 +2364,160 @@ export const es = {
   "organizations.members.roleEditor.failed": "No pudimos cambiar el rol. Inténtalo nuevamente.",
   "organizations.members.grants.title": "Permisos específicos",
   "organizations.members.grants.loading": "Cargando permisos específicos…",
-  "organizations.members.grants.empty":
-    "Sin permisos específicos: sus accesos dependen solo de su rol.",
+  "organizations.members.grants.empty": "Sin permisos delegados",
+  "organizations.members.grants.emptyHint": "Sus accesos dependen solo de su rol.",
   "organizations.members.grants.failed": "No pudimos cargar los permisos específicos.",
-  "organizations.members.grants.retry": "Reintentar",
   "organizations.members.grants.allow": "Permitido",
   "organizations.members.grants.deny": "Denegado",
+  "organizations.members.grants.scope.organization": "Organización",
+  "organizations.members.grants.scope.unnamedCompetition": "Competición sin nombre",
+  "organizations.members.grants.scope.other": "Otro ámbito",
+  "organizations.members.grants.revoke.trigger": "Revocar",
+  "organizations.members.grants.revoke.label": ({ permission, scope }) =>
+    `Revocar «${permission}» en ${scope}`,
+  "organizations.members.grants.revoke.title": "Revocar permiso",
+  "organizations.members.grants.revoke.description": ({ permission, scope }) =>
+    `Dejará de tener «${permission}» en ${scope}. El cambio queda en la auditoría.`,
+  "organizations.members.grants.revoke.confirm": "Revocar permiso",
+  "organizations.members.grants.revoke.pending": "Revocando…",
+  "organizations.members.grants.revoke.done": "Permiso revocado",
+  "organizations.members.grants.revoke.gone": "Este permiso ya no existía. Actualizamos la lista.",
+  "organizations.members.grants.form.title": "Otorgar permiso",
+  "organizations.members.grants.form.scope": "Ámbito",
+  "organizations.members.grants.form.scopeHint":
+    "Elige una competición para dar acceso solo donde hace falta.",
+  "organizations.members.grants.form.wholeOrganization": "Toda la organización",
+  "organizations.members.grants.form.competitionsFailed":
+    "No pudimos cargar las competiciones. Por ahora solo puedes elegir toda la organización.",
+  "organizations.members.grants.form.permission": "Permiso",
+  "organizations.members.grants.form.permissionPlaceholder": "Elige un permiso",
+  "organizations.members.grants.form.submit": "Otorgar permiso",
+  "organizations.members.grants.form.pending": "Otorgando…",
+  "organizations.members.grants.form.done": "Permiso otorgado",
+  "organizations.members.grants.failure.forbidden":
+    "No tienes autoridad para delegar este permiso en este ámbito.",
+  "organizations.members.grants.failure.lastOrganizer":
+    "La organización necesita al menos un organizador con acceso completo.",
+  "organizations.members.grants.failure.failed": "No pudimos guardar el cambio.",
+  "permissions.organizations.read.label": "Ver la organización",
+  "permissions.organizations.read.description":
+    "Consulta el perfil y los datos básicos de la organización.",
+  "permissions.organizations.update.label": "Editar la organización",
+  "permissions.organizations.update.description":
+    "Cambia el nombre, el logo y el perfil de la organización.",
+  "permissions.organizations.memberships.read.label": "Ver miembros",
+  "permissions.organizations.memberships.read.description":
+    "Consulta quién forma parte de la organización y con qué rol.",
+  "permissions.organizations.memberships.manage.label": "Gestionar miembros",
+  "permissions.organizations.memberships.manage.description":
+    "Añade o retira miembros de la organización.",
+  "permissions.organizations.invitations.manage.label": "Invitar a la organización",
+  "permissions.organizations.invitations.manage.description":
+    "Invita a personas a la organización y revoca invitaciones pendientes.",
+  "permissions.authorization.grants.manage.label": "Delegar permisos",
+  "permissions.authorization.grants.manage.description":
+    "Otorga y revoca permisos específicos a otros miembros.",
+  "permissions.authorization.roles.manage.label": "Cambiar roles",
+  "permissions.authorization.roles.manage.description":
+    "Asigna o retira los roles de organizador, staff y miembro.",
+  "permissions.authorization.audit.read.label": "Ver cambios de acceso",
+  "permissions.authorization.audit.read.description":
+    "Consulta quién cambió roles y permisos, y cuándo.",
+  "permissions.organizations.audit.read.label": "Ver la auditoría",
+  "permissions.organizations.audit.read.description":
+    "Consulta el registro de cambios de la organización y sus competiciones.",
+  "permissions.authorization.superusers.manage.label": "Gestionar superusuarios",
+  "permissions.authorization.superusers.manage.description":
+    "Asigna o retira el acceso de superusuario de la plataforma.",
+  "permissions.competitions.read.label": "Ver competiciones",
+  "permissions.competitions.read.description": "Consulta las competiciones y su configuración.",
+  "permissions.competitions.update.label": "Editar la competición",
+  "permissions.competitions.update.description":
+    "Cambia la configuración, las reglas y el perfil de la competición.",
+  "permissions.competitions.publish.label": "Publicar y avanzar la competición",
+  "permissions.competitions.publish.description":
+    "Publica la competición, abre o cierra inscripciones y avanza su estado.",
+  "permissions.competitions.participants.read.label": "Ver inscripciones",
+  "permissions.competitions.participants.read.description":
+    "Consulta los equipos inscritos y las solicitudes pendientes.",
+  "permissions.competitions.participants.manage.label": "Gestionar inscripciones",
+  "permissions.competitions.participants.manage.description":
+    "Aprueba, rechaza o retira equipos de la competición.",
+  "permissions.competitions.invitations.manage.label": "Invitar equipos",
+  "permissions.competitions.invitations.manage.description":
+    "Envía y revoca invitaciones de inscripción para equipos.",
+  "permissions.competitions.memberships.manage.label": "Gestionar el staff de la competición",
+  "permissions.competitions.memberships.manage.description":
+    "Asigna o retira roles de staff, capitán y jugador en la competición.",
+  "permissions.competitions.sanctions.read.label": "Ver sanciones",
+  "permissions.competitions.sanctions.read.description":
+    "Consulta las sanciones impuestas y revocadas.",
+  "permissions.competitions.sanctions.manage.label": "Gestionar sanciones",
+  "permissions.competitions.sanctions.manage.description": "Impone y revoca sanciones a equipos.",
+  "permissions.encounters.read.label": "Ver encuentros",
+  "permissions.encounters.read.description":
+    "Consulta el calendario y el estado de los encuentros.",
+  "permissions.encounters.schedule.manage.label": "Gestionar el calendario",
+  "permissions.encounters.schedule.manage.description":
+    "Crea y edita jornadas, fechas y horarios de los encuentros.",
+  "permissions.encounters.reschedule.request.label": "Pedir cambios de horario",
+  "permissions.encounters.reschedule.request.description":
+    "Solicita mover un encuentro a otra fecha u hora.",
+  "permissions.encounters.reschedule.resolve.label": "Resolver cambios de horario",
+  "permissions.encounters.reschedule.resolve.description":
+    "Aprueba o rechaza las solicitudes de cambio de horario.",
+  "permissions.encounters.official-selection.propose.label": "Proponer resultados",
+  "permissions.encounters.official-selection.propose.description":
+    "Elige y confirma los partidos que cuentan para un encuentro.",
+  "permissions.encounters.official-selection.resolve.label": "Responder por el equipo",
+  "permissions.encounters.official-selection.resolve.description":
+    "Acepta o disputa, en nombre de su equipo, la selección que propuso el rival.",
+  "permissions.encounters.results.approve.label": "Aprobar resultados y resolver disputas",
+  "permissions.encounters.results.approve.description":
+    "Oficializa resultados, incluidos manuales, walkovers y derrotas administrativas, y decide las disputas entre equipos.",
+  "permissions.teams.read.label": "Ver equipos",
+  "permissions.teams.read.description": "Consulta los equipos y su información básica.",
+  "permissions.teams.create.label": "Crear equipos",
+  "permissions.teams.create.description": "Registra equipos nuevos en la organización.",
+  "permissions.teams.update.label": "Editar equipos",
+  "permissions.teams.update.description": "Cambia el nombre y el perfil de los equipos.",
+  "permissions.teams.roster.read.label": "Ver plantillas",
+  "permissions.teams.roster.read.description": "Consulta los jugadores de cada equipo.",
+  "permissions.teams.roster.manage.label": "Gestionar plantillas",
+  "permissions.teams.roster.manage.description": "Añade o retira jugadores de los equipos.",
+  "permissions.teams.roster.roles.manage.label": "Cambiar roles de plantilla",
+  "permissions.teams.roster.roles.manage.description":
+    "Asigna capitán y vicecapitán en los equipos.",
+  "permissions.teams.roster.invitations.manage.label": "Invitar jugadores",
+  "permissions.teams.roster.invitations.manage.description":
+    "Envía y revoca invitaciones para unirse a una plantilla.",
+  "permissions.teams.external-club.read.label": "Ver el club de EA",
+  "permissions.teams.external-club.read.description":
+    "Consulta el club de EA vinculado a cada equipo.",
+  "permissions.teams.external-club.manage.label": "Vincular clubes de EA",
+  "permissions.teams.external-club.manage.description":
+    "Vincula o cambia el club de EA de un equipo.",
+  "permissions.statistics.read-own.label": "Ver estadísticas propias",
+  "permissions.statistics.read-own.description": "Consulta tus propias estadísticas oficiales.",
+  "permissions.statistics.read.label": "Ver estadísticas",
+  "permissions.statistics.read.description":
+    "Consulta las estadísticas oficiales de equipos y jugadores.",
+  "permissions.billing.read.label": "Ver el plan",
+  "permissions.billing.read.description":
+    "Consulta el plan, sus límites y el uso de la organización.",
+  "permissions.billing.entitlements.read.label": "Ver lo incluido en el plan",
+  "permissions.billing.entitlements.read.description": "Consulta qué funciones incluye el plan.",
+  "permissions.billing.plans.assign.label": "Asignar planes",
+  "permissions.billing.plans.assign.description": "Cambia el plan de una organización.",
+  "permissions.billing.plans.request.label": "Pedir un cambio de plan",
+  "permissions.billing.plans.request.description": "Solicita un plan de pago para la organización.",
+  "permissions.unknown.label": "Permiso avanzado",
+  "permissions.unknown.description": "Un permiso que esta versión de Futrob aún no describe.",
+  "permissions.group.schedule": "Calendario",
+  "permissions.group.results": "Resultados y disputas",
+  "permissions.group.entries": "Inscripciones",
+  "permissions.group.sanctions": "Sanciones",
+  "permissions.group.competition": "Competición",
   "organizations.members.detail.title": "Detalle del miembro",
   "organizations.members.detail.description": "Datos del miembro y alcance de sus accesos.",
   "organizations.members.detail.emptyTitle": "Selecciona un miembro",
@@ -2902,6 +3050,9 @@ export const es = {
   "errors.teams.roster_competition_conflict":
     "Ese jugador ya pertenece a otro equipo en esta competición.",
   "errors.authorization.forbidden": "No tienes permiso para operar este equipo o esta competición.",
+  "errors.authorization.last_organizer":
+    "La organización necesita al menos un organizador. Asigna otro antes de este cambio.",
+  "errors.authorization.grant_not_found": "Ese permiso ya no existe.",
   "errors.teams.roster_invitation_expired": "La invitación ya expiró. Crea un enlace nuevo.",
   "errors.teams.client_network_error":
     "No pudimos conectar con Futrob. Conservamos tu contexto para que puedas reintentar.",

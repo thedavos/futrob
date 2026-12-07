@@ -142,6 +142,20 @@ async function staffFeedCase(
     role: "staff",
     createdAt: joinedAt,
   });
+  // Competition staff review results only where an organizer delegated it (ADR-0017).
+  await modules.organizations.repositories.grants.upsert({
+    id: "allow-feed-in-competition",
+    organizationId: ORG,
+    actorId: staff,
+    permission: RESULT_PERMISSION.resultApprove,
+    effect: "allow",
+    scopeType: "competition",
+    scopeId: COMPETITION,
+    grantedByActorId: OPERATOR,
+    reason: null,
+    createdAt: joinedAt,
+    updatedAt: joinedAt,
+  });
   await modules.organizations.repositories.grants.upsert({
     id: "deny-feed-in-competition",
     organizationId: ORG,

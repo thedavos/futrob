@@ -1,6 +1,7 @@
 import {
   CompetitionNotFound,
   type GetCompetitionDraftUseCase,
+  type CompetitionStaffSeatRefusal,
   type JoinCompetitionError,
   type JoinCompetitionUseCase,
 } from "@futrob/competitions";
@@ -31,7 +32,8 @@ export interface AcceptedCompetitionInvitation {
 export type AcceptCompetitionInvitationError =
   | InspectCompetitionInvitationError
   | AcceptInvitationError
-  | JoinCompetitionError;
+  | JoinCompetitionError
+  | CompetitionStaffSeatRefusal;
 
 /**
  * Cross-BC flow (organizations + competitions) behind `POST /competitions/invitations/accept`.
@@ -41,7 +43,8 @@ export type AcceptCompetitionInvitationError =
  *   3. claim: the invitation row is locked before the clock is read and held until commit,
  *      so a concurrent claimer waits, then sees it consumed or expired by a fresh "now";
  *      the organization membership is written with it;
- *   4. join the competition with the role the claim returned.
+ *   4. join the competition with the role the claim returned; a new staff membership takes a
+ *      staff seat there, since an invitation redeemed earlier reaches here unchecked.
  * A retry by the actor that already redeemed the invitation converges on the same memberships.
  */
 export class CompetitionInvitationAcceptanceFlow {

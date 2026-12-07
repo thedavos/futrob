@@ -41,8 +41,9 @@ export const acceptCompetitionInvitationRoute = defineRoute({
     description: "Competition invitation accepted",
     schema: AcceptCompetitionInvitationResponse,
   },
-  errors: [400, 401, 404, 409, 429],
+  errors: [400, 401, 402, 404, 409, 429],
   errorDescriptions: {
+    402: PLAN_GATED_DESCRIPTION,
     409: "Invitation already redeemed by another actor or not a competition invitation (`organizations.invitation_invalid`), or its redemptions are used up (`organizations.invitation_exhausted`); no membership is granted",
   },
 });

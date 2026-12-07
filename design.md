@@ -910,6 +910,14 @@ El gap entre secciones y la distancia de la cabecera de página al contenido son
   pendientes ofrecen «Revocar», que confirma en un `AlertDialog` con acción `destructive`.
   Si otra persona aceptó la invitación antes, el diálogo lo explica y el listado se actualiza.
   Sin pendientes, el vacío remite a «Invitar miembro»; en otro estado, ofrece «Ver pendientes».
+- Con `authorization.grants.manage`, el detalle añade «Permisos específicos»: grupos `h4` por
+  ámbito («Organización» primero, luego cada competición por nombre y «Otro ámbito» para
+  equipo o encuentro). Cada fila muestra nombre y descripción localizados (nunca la clave
+  técnica; uno desconocido es «Permiso avanzado»), `Badge` `neutral` «Permitido» o
+  `destructive` «Denegado» y «Revocar», que confirma en un `AlertDialog` `destructive`.
+  Debajo, «Otorgar permiso» ofrece en «Ámbito» las competiciones primero y «Toda la
+  organización» al final (mínimo privilegio) y agrupa «Permiso» por tarea. Sin permisos:
+  «Sin permisos delegados». Un 402 muestra el upsell de staff; 403 y 409 se explican en línea.
 - Listado e invitaciones tienen carga, vacío, permiso y error locales. Los filtros se
   conservan sin coincidencias y pueden limpiarse. Un fallo de actualización conserva
   los datos anteriores. Si falta la integración de lectura, se explica la indisponibilidad;

@@ -1,8 +1,8 @@
-import { PostgresCompetitionMembershipRepository } from "@/adapters/competitions/postgres-membership.repository.ts";
 import { randomUUID } from "node:crypto";
 import {
   ApproveCompetitionEntryUseCase,
   ChangeCompetitionMembershipRoleUseCase,
+  type CompetitionStaffSeatPort,
   CreateCompetitionDraftUseCase,
   ListOrganizationCompetitionsUseCase,
   GetCompetitionDraftUseCase,
@@ -66,10 +66,7 @@ import {
   PostgresCompetitionSanctionRepository,
 } from "@/adapters/competitions/sanction.repositories.ts";
 import { InMemoryCompetitionDiscoveryReader } from "@/adapters/competitions/in-memory-discovery.reader.ts";
-import {
-  InMemoryCompetitionMembershipRepository,
-  InMemoryCompetitionRepository,
-} from "@/adapters/competitions/in-memory.repository.ts";
+import { InMemoryCompetitionRepository } from "@/adapters/competitions/in-memory.repository.ts";
 import { PostgresCompetitionDiscoveryReader } from "@/adapters/competitions/postgres-discovery.reader.ts";
 import { PostgresCompetitionRepository } from "@/adapters/competitions/postgres.repository.ts";
 import {
@@ -82,6 +79,8 @@ import { ExploreCompetitionsQuery } from "@/application/discovery/explore-compet
 export function createCompetitionsModule(input: {
   readonly pool: Pool | undefined;
   readonly competitions?: CompetitionRepository;
+  /** Shared with the staff-seat count, which reads competition staff. */
+  readonly memberships: CompetitionMembershipRepository;
   readonly authorization: AuthorizationPort;
   readonly organizationMemberships: MembershipRepository;
   readonly audit: AuthorizationAuditRepository;
@@ -89,15 +88,14 @@ export function createCompetitionsModule(input: {
   readonly mutationLock: AuthorizationMutationLockPort;
   readonly organizations: OrganizationRepository;
   readonly planLimits: CompetitionPlanLimitsPort;
+  readonly staffSeats: CompetitionStaffSeatPort;
 }) {
   const competitions: CompetitionRepository =
     input.competitions ??
     (input.pool
       ? new PostgresCompetitionRepository(input.pool)
       : new InMemoryCompetitionRepository());
-  const memberships: CompetitionMembershipRepository = input.pool
-    ? new PostgresCompetitionMembershipRepository(input.pool)
-    : new InMemoryCompetitionMembershipRepository();
+  const memberships = input.memberships;
   const entries: CompetitionEntryRepository = input.pool
     ? new PostgresCompetitionEntryRepository(input.pool)
     : new InMemoryCompetitionEntryRepository();
@@ -167,7 +165,12 @@ export function createCompetitionsModule(input: {
     getDraft: new GetCompetitionDraftUseCase(competitions),
     listByOrganization: new ListOrganizationCompetitionsUseCase(competitions),
     listAccessible: new ListAccessibleCompetitionsUseCase({ competitions, memberships }),
-    join: new JoinCompetitionUseCase({ competitions, memberships, clock: shared.clock }),
+    join: new JoinCompetitionUseCase({
+      competitions,
+      memberships,
+      clock: shared.clock,
+      staffSeats: input.staffSeats,
+    }),
     changeMembershipRole: new ChangeCompetitionMembershipRoleUseCase({
       authorization: input.authorization,
       competitions,
@@ -177,6 +180,7 @@ export function createCompetitionsModule(input: {
       transaction: input.transaction,
       roleCapabilities: { permissionsForRole: contextualCompetitionRolePermissions },
       mutationLock: input.mutationLock,
+      staffSeats: input.staffSeats,
       ...shared,
     }),
     registerTeamEntry: new RegisterTeamEntryUseCase({

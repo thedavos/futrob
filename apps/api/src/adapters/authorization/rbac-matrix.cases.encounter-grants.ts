@@ -141,20 +141,6 @@ export function buildEncounterParticipationCases(): RbacMatrixCase[] {
       expected: { allowed: false, reason: "no-assignment" },
     },
     {
-      id: "encounter/competition-staff/result-approve",
-      actor: "competitionStaff",
-      permission: RESULT_PERMISSION.resultApprove,
-      scope: "orgA.compA.encounter",
-      expected: { allowed: true, reason: "allowed" },
-    },
-    {
-      id: "encounter/competition-staff/sibling-result-approve",
-      actor: "competitionStaff",
-      permission: RESULT_PERMISSION.resultApprove,
-      scope: "orgA.compSibling.encounter",
-      expected: { allowed: false, reason: "no-assignment" },
-    },
-    {
       id: "encounter/organizer-b/no-result-approve-in-org-a",
       actor: "organizerB",
       permission: RESULT_PERMISSION.resultApprove,
