@@ -1,6 +1,6 @@
 # Swiss format
 
-An organizer on Pro or Liga runs a Swiss competition: rounds pair themselves after official results, and the organizer can withdraw a Team or close the current round without a result. The surfaces are the setup wizard, the competition calendar and the standings. Published Swiss competitions still have the public portal (cover, calendar, standings, teams, rankings, rules); the **Bracket** tab is omitted. Spectator standings on the portal table do not render Buchholz columns — those fields live on the public API (ADR-0024).
+An organizer on Pro or Liga runs a Swiss competition: rounds pair themselves after official results, and the organizer can withdraw a Team or close the current round without a result. The surfaces are the setup wizard, the competition calendar and the standings. Published Swiss competitions still have the public portal (cover, calendar, standings, teams, rankings, rules); the **Bracket** tab is omitted. Spectator standings on the portal table render a `Buch.` column when the competition is Swiss (the public API also exposes `buchholz`).
 
 ## Sub-features
 
@@ -25,7 +25,7 @@ Preconditions:
 
 - `helpers/verify-futrob doctor` exits 0, on Postgres (`DATABASE_URL`).
 - Signed-in organizer whose actor id is known, and a superuser actor to assign Pro.
-- `FUTROB_INTERNAL_JOB_SECRET` equal to `apps/api/.env`.
+- `FUTROB_INTERNAL_JOB_SECRET` set to `BFF_SERVICE_SECRET` from `apps/api/.env` (actor-scoped CLI; not `INTERNAL_JOB_SECRET`).
 
 Steps:
 

@@ -12,7 +12,7 @@ An organizer delegates single permissions to a staff member on one competition o
 ## How to get to it (user POV)
 
 - Org shell `Miembros y roles`, or `/orgs/$orgId/settings/members`; select a member row. The section only renders with `authorization.grants.manage` (organizers); without it the detail shows no grants, no controls and makes no grants request.
-- BFF: `GET /api/v1/organizations/$organizationId/members/$actorId/grants`, `PUT /api/v1/authorization/grants`, `DELETE /api/v1/authorization/grants/$grantId?organizationId=…&competitionId=…`.
+- BFF: `GET /api/v1/organizations/$organizationId/members/$actorId/grants`, `PUT /api/v1/authorization/grants`, `DELETE /api/v1/authorization/grants/$grantId` with the grant's scope query (`organizationId`, plus `competitionId` / `teamId` / `encounterId` when that grant uses them).
 - No CLI command drives grants yet.
 
 ## Driving it with verify-futrob

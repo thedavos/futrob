@@ -14,7 +14,7 @@ Signed-out visitors open a published competition at `/{organizationSlug}/{compet
 - `portal-not-found` shows `Esta competición no está disponible` and `Ir a Futrob`, with HTTP 404.
 - `portal-error` shows `No pudimos cargar esta sección` and `Reintentar` when the API fails (not on a 404).
 - `portal-seo` (SEO-01): each portal page carries its own `<title>` (`Tabla · <name> | Futrob` on sections), `rel="canonical"`, `og:url`, `og:image` (the absolute cover URL) and `twitter:*` in the initial HTML. `/robots.txt` disallows the signed-in area, `/api` and invitation paths and names `/sitemap.xml`, which lists `/`, `/pricing` and only published, paused or finished competitions. The portal 404, `/_app` pages and `/entry-invitations/link/$code` carry `<meta name="robots" content="noindex, nofollow">`.
-- `portal-organizer-link` is the button `Ver portal público` on the organizer's competition overview `/orgs/$orgId/competitions/$competitionId`, shown only when the competition is published, paused or finished. It opens the portal in a new tab.
+- `portal-organizer-link` is the control `Ver portal público` on the organizer's competition overview `/orgs/$orgId/competitions/$competitionId`, shown only when the competition is published, paused or finished. It is a link (opens the portal in a new tab).
 
 ## How to get to it (user POV)
 

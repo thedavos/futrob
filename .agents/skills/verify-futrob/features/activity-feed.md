@@ -7,14 +7,14 @@ Operators read organization activity, and players read their directed invitation
 - `feed-organization` covers organization home, `/orgs/$orgId/activity`, pagination, and operator permission denial.
 - `feed-player` covers `/player`, its activity CTA, `/player/activity`, and the empty personal feed. Captain and vice-captain rows are scoped to the competition where they represent a team.
 - `feed-pending` covers the account's **Con pendientes** sidebar layout in organization, competition, and personal spaces. Closed and expired rows stay out of Pending.
-- `feed-actions` covers publication, selection confirmation, disputes, directed roster invitations, reschedule negotiation and expiry, registration decisions, audience isolation, and command replay.
+- `feed-actions` covers publication, selection confirmation, disputes, directed roster invitations, reschedule negotiation and expiry, registration decisions, audience isolation, command replay, and match notices (`official_result`, `ea_candidates`, `upcoming_match`, actionable `selection_review`, and organizer `result_voided` / `selection_reopened`).
 
 ## How to get to it (user POV)
 
-- Organization home → **Actividad reciente** → **Ver toda la actividad** → full activity → row destination. Use the workspace selector to return to the organization or personal home.
-- Personal **Inicio** → **Actividad reciente** → **Ver toda la actividad** → `/player/activity` → row destination.
+- Organization home → **Actividad reciente** → **Ver toda la actividad** → full activity → row destination. Sidebar **Actividad** also opens `/orgs/$orgId/activity`. Use the workspace selector to return to the organization or personal home. Competition-context nav **Actividad** is the same org feed for reviewers.
+- Personal **Inicio** → **Actividad reciente** → **Ver toda la actividad** → `/player/activity` → row destination. Sidebar **Actividad** is the same URL.
 - Account menu → **Configuración** (dialog title **Cuenta**, **Preferencias**) → **Barra lateral** → **Con pendientes**. The layout saves on select (`Guardado.`), then **Cerrar**. Pending follows the current workspace. Select **Navegación** to restore navigation links.
-- Direct URLs reach the same authenticated pages. The organization endpoint still requires `encounters.results.approve` at organization scope. An ordinary member or another organization's operator receives 403.
+- Direct URLs reach the same authenticated pages. The organization endpoint allows `encounters.results.approve` at organization scope **or** on some competitions (then it filters rows). 403 only when the actor has no such audience. An ordinary member or another organization's operator receives 403.
 
 ## Driving it with verify-futrob
 

@@ -25,7 +25,7 @@ Preconditions:
 - Signed-in actor that can create an organization (completed onboarding is enough for `/orgs/new`).
 - `helpers/verify-futrob doctor` exits 0.
 - Prefer Postgres `DATABASE_URL`. In-memory API loses orgs on API restart.
-- CLI twin needs `FUTROB_INTERNAL_JOB_SECRET` equal to `apps/api/.env` and `--actor` set.
+- CLI twin needs `FUTROB_INTERNAL_JOB_SECRET` set to `BFF_SERVICE_SECRET` from `apps/api/.env` (not `INTERNAL_JOB_SECRET`) and `--actor` set.
 
 - **Create org (UI).** Open `/orgs/new`. Heading `Crear organización`. Fill `Nombre de la organización` with `Verify Org <run-id>`. The form also has `Slug`, `Zona horaria`, and `Escudo`; accept the generated slug and default timezone unless the run is proving those fields. Choose `Crear organización`. The URL becomes `/orgs/<organizationId>/competitions` (heading `Competiciones`). Copy that id from the address bar; do not retype it from memory or OCR.
 - **Create draft (UI).** From the competitions index empty state, choose `Nueva competición`, or open `/orgs/<organizationId>/competitions/new` with the address-bar id. Heading `Nueva competición`. Fill `Nombre de la competición` (placeholder `ej. Liga Futrob Apertura`), choose a platform under `Plataforma de la competición`, a `Región deportiva`, and a `Formato`. Choose form submit `Crear competición`. The URL becomes `/orgs/<organizationId>/competitions/<competitionId>/setup`.
@@ -35,7 +35,7 @@ Preconditions:
 - **CLI twin.** From the repo root:
 
   ```bash
-  export FUTROB_INTERNAL_JOB_SECRET="$(grep '^INTERNAL_JOB_SECRET=' apps/api/.env | cut -d= -f2)"
+  export FUTROB_INTERNAL_JOB_SECRET="$(grep '^BFF_SERVICE_SECRET=' apps/api/.env | cut -d= -f2)"
   npm run cli -- e2e-golden-path --actor <actorId-from-signup>
   ```
 
@@ -59,3 +59,4 @@ Preconditions:
 - `Guardar borrador` sits on the setup action bar with `Continuar` (steps 1–4) or with registration/publish (review). It is not a substitute for `Crear competición` or `Publicar competición`.
 - A mistyped organization id on `/orgs/<id>/competitions/new` yields `scope-not-found` and the same forbidden copy as a real permission miss. Always paste the id from the address bar after `Crear organización`.
 - Never treat the CLI twin as a substitute for the UI entry points listed above.
+- Actor-scoped CLI (`e2e-golden-path`, `comp-show`, `comp-explore`) is 401 `api.unauthorized` when `FUTROB_INTERNAL_JOB_SECRET` is `INTERNAL_JOB_SECRET`. Export `BFF_SERVICE_SECRET` into that variable (the CLI name is historical). `INTERNAL_JOB_SECRET` remains the cron/internal-job bearer.

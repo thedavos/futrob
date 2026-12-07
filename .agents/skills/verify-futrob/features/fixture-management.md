@@ -37,3 +37,4 @@ Proof: ARIA snapshot and screenshot per step, the `fixture-current` transcript f
 
 - The preview saves nothing. Confirming sends its seed, so a Team approved in between refuses the generation with `Los equipos aprobados cambiaron desde esta vista previa…` and the form asks for a new preview.
 - Generating fixes `generationVersion` per attempt, so a double click replays. Different values against an existing plan read `Ya existe un calendario generado con otros datos`.
+- A long-lived signup session can paint `No pudimos cargar el calendario.` + `Reintentar` on a draft calendar. A fresh load of the same URL shows the publish-first empty (`Aún no hay calendario` / `Publica la competición para generar su calendario.`). Retry once, or open the URL in a new session, before treating it as a missing empty-state.
