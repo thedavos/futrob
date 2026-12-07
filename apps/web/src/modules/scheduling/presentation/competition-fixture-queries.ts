@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CloseSwissRoundRequest,
+  EditFixtureEncounterRequest,
   GenerateCompetitionFixtureRequest,
   ResolveFixtureTieRequest,
   WithdrawSwissTeamRequest,
@@ -11,7 +12,7 @@ import { shouldRetryQuery } from "@/shared/presentation/query/create-query-clien
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { scheduleChangeBrowserClient } from "./schedule-change-browser-client.ts";
 import type { FixtureTieCommands } from "./fixture-tie-commands.ts";
-import type { SwissFixtureCommands } from "./swiss-fixture-commands.ts";
+import type { FixtureCommands } from "./swiss-fixture-commands.ts";
 
 export function useCurrentCompetitionFixture(organizationId: string, competitionId: string) {
   return useQuery({
@@ -23,18 +24,18 @@ export function useCurrentCompetitionFixture(organizationId: string, competition
 }
 
 /**
- * The Swiss organizer commands. A failed command rereads without holding the form back; a
- * successful one rereads first, so the dialog closes on the updated calendar. Standings and
- * encounter lists change too: a bye or withdrawal moves the table, a pairing adds encounters.
+ * The organizer's calendar commands. A failed command rereads without holding the form back; a
+ * successful one rereads first, so the dialog closes on the updated calendar. Standings, the
+ * Encounter list and the Match Center change too: a bye or withdrawal moves the table, a pairing
+ * adds Encounters and an edit moves one. A preview changes nothing, so it rereads nothing.
  */
-export function useSwissFixtureCommands(
-  organizationId: string,
-  competitionId: string,
-): SwissFixtureCommands {
+export function useFixtureCommands(organizationId: string, competitionId: string): FixtureCommands {
   const client = useQueryClient();
+  // Replacing, closing or withdrawing voids open selections, which closes their pending tasks.
   const reread = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: queryKeys.scheduling.all }),
+      client.invalidateQueries({ queryKey: queryKeys.activities.all }),
       client.invalidateQueries({ queryKey: queryKeys.encounters.all }),
       client.invalidateQueries({ queryKey: queryKeys.statistics.all }),
       client.invalidateQueries({ queryKey: queryKeys.players.meNextEncounter() }),
@@ -47,10 +48,21 @@ export function useSwissFixtureCommands(
       void reread();
     },
   };
+  // A refused seed means the approved Teams changed; the form needs the new count either way.
+  const rereadTeams = () =>
+    client.invalidateQueries({
+      queryKey: queryKeys.competitions.participants(organizationId, competitionId),
+    });
   const generate = useMutation({
     mutationFn: (body: GenerateCompetitionFixtureRequest) =>
       scheduleChangeBrowserClient().generateFixture(organizationId, competitionId, body),
-    ...callbacks,
+    onSuccess: async () => {
+      await Promise.all([reread(), rereadTeams()]);
+    },
+    onError: () => {
+      void reread();
+      void rereadTeams();
+    },
   });
   const withdraw = useMutation({
     mutationFn: ({
@@ -87,9 +99,33 @@ export function useSwissFixtureCommands(
       ),
     ...callbacks,
   });
+  const editEncounter = useMutation({
+    mutationFn: ({
+      body,
+      encounterId,
+      fixturePlanId,
+    }: {
+      readonly fixturePlanId: string;
+      readonly encounterId: string;
+      readonly body: EditFixtureEncounterRequest;
+    }) =>
+      scheduleChangeBrowserClient().editFixtureEncounter(
+        organizationId,
+        competitionId,
+        fixturePlanId,
+        encounterId,
+        body,
+      ),
+    ...callbacks,
+  });
   return {
+    preview: (body) =>
+      scheduleChangeBrowserClient().previewFixture(organizationId, competitionId, body),
     generate: async (body) => {
       await generate.mutateAsync(body);
+    },
+    editEncounter: async (fixturePlanId, encounterId, body) => {
+      await editEncounter.mutateAsync({ fixturePlanId, encounterId, body });
     },
     withdraw: async (fixturePlanId, body) => {
       await withdraw.mutateAsync({ fixturePlanId, body });

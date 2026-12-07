@@ -220,7 +220,9 @@ async function generationSetup(seeds: readonly TeamId[]) {
     },
     fixtures: new PostgresFixturePlanRepository(schema.pool),
     matches: new PostgresOfficialMatchRepository(schema.pool),
+    mutationLock: { runExclusive: async (_encounterId, operation) => operation() },
     occupancy: { hasApprovedOfficialResult: async () => false },
+    openSelections: { cancelOpen: async () => undefined },
     source: { load: async () => source },
     transaction: new PostgresTransactionPort(schema.pool),
   });

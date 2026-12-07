@@ -15,6 +15,7 @@ import type {
   FixtureRoundView,
   FixtureSide,
 } from "./competition-fixture-view.ts";
+import { EditableEncounter } from "./fixture-encounter-edit.tsx";
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
 
@@ -144,24 +145,26 @@ export function EncounterRow({
   const home = fixtureSideAccessibleName(encounter.home, t);
   const away = fixtureSideAccessibleName(encounter.away, t);
   return (
-    <Link
-      aria-label={t("fixture.open", { home, away })}
-      params={{ orgId: organizationId, competitionId, encounterId: encounter.id }}
-      to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-      {...applyStyles(styles.row)}
-    >
-      <div {...applyStyles(styles.rowMeta)}>
-        {encounter.group ? (
-          <Caption as="span">{t("fixture.group", { group: encounter.group })}</Caption>
-        ) : null}
-        <Caption as="span">{t("fixture.slots", { count: encounter.officialMatchCount })}</Caption>
-      </div>
-      <Matchup encounter={encounter} t={t} tone="default" />
-      <Text tone="default" weight="medium">
-        <time dateTime={encounter.scheduledStartAt}>
-          {kickoff.format(new Date(encounter.scheduledStartAt))}
-        </time>
-      </Text>
-    </Link>
+    <EditableEncounter encounter={encounter}>
+      <Link
+        aria-label={t("fixture.open", { home, away })}
+        params={{ orgId: organizationId, competitionId, encounterId: encounter.id }}
+        to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
+        {...applyStyles(styles.row)}
+      >
+        <div {...applyStyles(styles.rowMeta)}>
+          {encounter.group ? (
+            <Caption as="span">{t("fixture.group", { group: encounter.group })}</Caption>
+          ) : null}
+          <Caption as="span">{t("fixture.slots", { count: encounter.officialMatchCount })}</Caption>
+        </div>
+        <Matchup encounter={encounter} t={t} tone="default" />
+        <Text tone="default" weight="medium">
+          <time dateTime={encounter.scheduledStartAt}>
+            {kickoff.format(new Date(encounter.scheduledStartAt))}
+          </time>
+        </Text>
+      </Link>
+    </EditableEncounter>
   );
 }

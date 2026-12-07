@@ -1,8 +1,10 @@
 import {
   closeSwissRoundRequestSchema,
+  editFixtureEncounterRequestSchema,
   fixturePlanSchema,
   generateCompetitionFixtureRequestSchema,
   getCurrentCompetitionFixtureResponseSchema,
+  previewCompetitionFixtureResponseSchema,
   resolveFixtureTieRequestSchema,
   withdrawSwissTeamRequestSchema,
 } from "@futrob/api-contracts";
@@ -52,6 +54,44 @@ export async function handleGenerateCompetitionFixture(
     const { client } = await connect(request);
     return fixturePlanSchema.parse(
       await client.encounters.generateFixture(scope.organizationId, scope.competitionId, body.data),
+    );
+  });
+}
+
+/** What generating with this body would save; the API saves nothing. */
+export async function handlePreviewCompetitionFixture(
+  request: Request,
+  scope: CompetitionScope,
+  connect: ConnectProductApi,
+): Promise<Response> {
+  const body = await parseBody(request, generateCompetitionFixtureRequestSchema);
+  if (!body.success) return validationError(body.error);
+  return respond(async () => {
+    const { client } = await connect(request);
+    return previewCompetitionFixtureResponseSchema.parse(
+      await client.encounters.previewFixture(scope.organizationId, scope.competitionId, body.data),
+    );
+  });
+}
+
+/** An organizer's edit of one Encounter; `requestId` is forwarded so a retry replays. */
+export async function handleEditFixtureEncounter(
+  request: Request,
+  scope: FixtureScope & Readonly<{ encounterId: string }>,
+  connect: ConnectProductApi,
+): Promise<Response> {
+  const body = await parseBody(request, editFixtureEncounterRequestSchema);
+  if (!body.success) return validationError(body.error);
+  return respond(async () => {
+    const { client } = await connect(request);
+    return fixturePlanSchema.parse(
+      await client.encounters.editFixtureEncounter(
+        scope.organizationId,
+        scope.competitionId,
+        scope.fixturePlanId,
+        scope.encounterId,
+        body.data,
+      ),
     );
   });
 }

@@ -1,8 +1,16 @@
 import {
   fixturePlanSchema,
   getCurrentCompetitionFixtureResponseSchema,
+  previewCompetitionFixtureResponseSchema,
+  type GenerateCompetitionFixtureRequest,
 } from "@futrob/api-contracts";
-import { asCompetitionId, asEncounterId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import {
+  asCompetitionId,
+  asEncounterId,
+  asOrganizationId,
+  asTeamId,
+  type ActorId,
+} from "@futrob/shared-kernel";
 import type { Hono } from "hono";
 import type { AppDeps } from "@/app.ts";
 import { currentRequestCorrelation } from "@/context/request-correlation.ts";
@@ -16,6 +24,7 @@ import {
   generateCompetitionFixtureRoute,
   getCompetitionFixtureRoute,
   getCurrentCompetitionFixtureRoute,
+  previewCompetitionFixtureRoute,
   resolveFixtureTieRoute,
 } from "@/http/openapi/routes/fixtures.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
@@ -24,24 +33,24 @@ export function registerFixtureRoutes(app: Hono, deps: AppDeps): void {
   const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(generateCompetitionFixtureRoute, async (c) => {
-    const parsed = c.req.valid("json");
-    const params = c.req.valid("param");
-    const result = await deps.modules.audit.commands.generateFixture.execute({
-      actorId: c.get("actorId"),
-      organizationId: asOrganizationId(params.organizationId),
-      competitionId: asCompetitionId(params.competitionId),
-      generationVersion: parsed.generationVersion,
-      startsAt: new Date(parsed.startsAt),
-      roundIntervalDays: parsed.roundIntervalDays,
-      homeAndAway: parsed.homeAndAway,
-      requestId: currentRequestCorrelation()?.requestId,
-      seed: parsed.seed?.map(asTeamId),
-      groups: parsed.groups,
-      playoffs: parsed.playoffs,
-      swiss: parsed.swiss,
-    });
+    const result = await deps.modules.audit.commands.generateFixture.execute(
+      generationInput(c.get("actorId"), c.req.valid("param"), c.req.valid("json")),
+    );
     if (result.isErr()) return failureToHttp(result.error);
     return jsonResponse(fixturePlanSchema.parse(fixturePlanDto(result.value)));
+  });
+
+  secured.openapi(previewCompetitionFixtureRoute, async (c) => {
+    const result = await deps.modules.previewCompetitionFixture.execute(
+      generationInput(c.get("actorId"), c.req.valid("param"), c.req.valid("json")),
+    );
+    if (result.isErr()) return failureToHttp(result.error);
+    return jsonResponse(
+      previewCompetitionFixtureResponseSchema.parse({
+        fixture: fixturePlanDto(result.value.fixture),
+        teams: result.value.teams,
+      }),
+    );
   });
 
   secured.openapi(getCurrentCompetitionFixtureRoute, async (c) => {
@@ -143,4 +152,25 @@ export function registerFixtureRoutes(app: Hono, deps: AppDeps): void {
   });
 
   app.route("/", secured);
+}
+
+function generationInput(
+  actorId: ActorId,
+  params: Readonly<Record<string, string>>,
+  parsed: GenerateCompetitionFixtureRequest,
+) {
+  return {
+    actorId,
+    organizationId: asOrganizationId(params.organizationId),
+    competitionId: asCompetitionId(params.competitionId),
+    generationVersion: parsed.generationVersion,
+    startsAt: new Date(parsed.startsAt),
+    roundIntervalDays: parsed.roundIntervalDays,
+    homeAndAway: parsed.homeAndAway,
+    requestId: currentRequestCorrelation()?.requestId,
+    seed: parsed.seed?.map(asTeamId),
+    groups: parsed.groups,
+    playoffs: parsed.playoffs,
+    swiss: parsed.swiss,
+  };
 }

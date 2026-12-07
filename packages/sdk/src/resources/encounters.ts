@@ -24,6 +24,8 @@ import {
   generateCompetitionFixtureRequestSchema,
   getCurrentCompetitionFixtureResponseSchema,
   type GetCurrentCompetitionFixtureResponse,
+  previewCompetitionFixtureResponseSchema,
+  type PreviewCompetitionFixtureResponse,
   listCompetitionEncountersReadSchema,
   type ListCompetitionEncountersResponse,
   type GenerateCompetitionFixtureRequest,
@@ -45,6 +47,11 @@ import {
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
 
+/** Every route here lives under one organization's competition. */
+function competitionPath(organizationId: string, competitionId: string, ...rest: string[]) {
+  return apiPath("organizations", organizationId, "competitions", competitionId, ...rest);
+}
+
 export function createEncountersResource(http: HttpClient) {
   return {
     async getView(
@@ -65,7 +72,7 @@ export function createEncountersResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<ListCompetitionEncountersResponse> {
       return http.request({
-        path: apiPath("organizations", organizationId, "competitions", competitionId, "encounters"),
+        path: competitionPath(organizationId, competitionId, "encounters"),
         method: "GET",
         options,
         parse: (data) => listCompetitionEncountersReadSchema.parse(data),
@@ -102,11 +109,26 @@ export function createEncountersResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<FixturePlanDto> {
       return http.request({
-        path: apiPath("organizations", organizationId, "competitions", competitionId, "fixture"),
+        path: competitionPath(organizationId, competitionId, "fixture"),
         method: "POST",
         body: generateCompetitionFixtureRequestSchema.parse(input),
         options,
         parse: (data) => fixturePlanSchema.parse(data),
+      });
+    },
+    /** What `generateFixture` would save for the same input; nothing is saved. */
+    async previewFixture(
+      organizationId: string,
+      competitionId: string,
+      input: GenerateCompetitionFixtureRequest,
+      options: RequestOptions = {},
+    ): Promise<PreviewCompetitionFixtureResponse> {
+      return http.request({
+        path: competitionPath(organizationId, competitionId, "fixture", "preview"),
+        method: "POST",
+        body: generateCompetitionFixtureRequestSchema.parse(input),
+        options,
+        parse: (data) => previewCompetitionFixtureResponseSchema.parse(data),
       });
     },
     async getCurrentFixture(
@@ -115,7 +137,7 @@ export function createEncountersResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<GetCurrentCompetitionFixtureResponse> {
       return http.request({
-        path: apiPath("organizations", organizationId, "competitions", competitionId, "fixture"),
+        path: competitionPath(organizationId, competitionId, "fixture"),
         method: "GET",
         options,
         parse: (data) => getCurrentCompetitionFixtureResponseSchema.parse(data),
@@ -128,14 +150,7 @@ export function createEncountersResource(http: HttpClient) {
       options: RequestOptions = {},
     ): Promise<FixturePlanDto> {
       return http.request({
-        path: apiPath(
-          "organizations",
-          organizationId,
-          "competitions",
-          competitionId,
-          "fixtures",
-          fixturePlanId,
-        ),
+        path: competitionPath(organizationId, competitionId, "fixtures", fixturePlanId),
         method: "GET",
         options,
         parse: (data) => fixturePlanSchema.parse(data),
@@ -151,10 +166,8 @@ export function createEncountersResource(http: HttpClient) {
     ): Promise<FixturePlanDto> {
       const requestId = input.requestId ?? crypto.randomUUID();
       return http.request({
-        path: apiPath(
-          "organizations",
+        path: competitionPath(
           organizationId,
-          "competitions",
           competitionId,
           "fixtures",
           fixturePlanId,
@@ -177,10 +190,8 @@ export function createEncountersResource(http: HttpClient) {
     ): Promise<FixturePlanDto> {
       const requestId = input.requestId ?? crypto.randomUUID();
       return http.request({
-        path: apiPath(
-          "organizations",
+        path: competitionPath(
           organizationId,
-          "competitions",
           competitionId,
           "fixtures",
           fixturePlanId,
@@ -205,10 +216,8 @@ export function createEncountersResource(http: HttpClient) {
     ): Promise<FixturePlanDto> {
       const requestId = input.requestId ?? crypto.randomUUID();
       return http.request({
-        path: apiPath(
-          "organizations",
+        path: competitionPath(
           organizationId,
-          "competitions",
           competitionId,
           "fixtures",
           fixturePlanId,
@@ -233,10 +242,8 @@ export function createEncountersResource(http: HttpClient) {
     ): Promise<FixturePlanDto> {
       const requestId = input.requestId ?? crypto.randomUUID();
       return http.request({
-        path: apiPath(
-          "organizations",
+        path: competitionPath(
           organizationId,
-          "competitions",
           competitionId,
           "fixtures",
           fixturePlanId,

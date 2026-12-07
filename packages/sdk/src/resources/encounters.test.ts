@@ -310,7 +310,7 @@ describe("createFutrobClient encounters view", () => {
     ]);
   });
 
-  it("reads the competition's current fixture with its Team names", async () => {
+  it("reads the competition's current fixture, and previews a generation, with Team names", async () => {
     const current = {
       fixture: {
         id: "fixture-1",
@@ -362,9 +362,14 @@ describe("createFutrobClient encounters view", () => {
     const client = createFutrobClient({
       baseUrl: "https://api.example.com/api/v1",
       fetchImpl: mockFetch(async (input, init) => {
-        expect(requestUrl(input)).toBe(
-          "https://api.example.com/api/v1/organizations/org%201/competitions/competition-1/fixture",
-        );
+        const fixturePath =
+          "https://api.example.com/api/v1/organizations/org%201/competitions/competition-1/fixture";
+        if (requestUrl(input) === `${fixturePath}/preview`) {
+          expect(init?.method).toBe("POST");
+          expect(JSON.parse(String(init?.body))).toMatchObject({ generationVersion: 1 });
+          return Response.json(current);
+        }
+        expect(requestUrl(input)).toBe(fixturePath);
         expect(init?.method).toBe("GET");
         return Response.json(current);
       }),
@@ -373,6 +378,14 @@ describe("createFutrobClient encounters view", () => {
     await expect(client.encounters.getCurrentFixture("org 1", "competition-1")).resolves.toEqual(
       current,
     );
+    await expect(
+      client.encounters.previewFixture("org 1", "competition-1", {
+        generationVersion: 1,
+        startsAt: "2026-09-14T20:00:00.000Z",
+        roundIntervalDays: 7,
+        homeAndAway: false,
+      }),
+    ).resolves.toEqual(current);
   });
 });
 it.each(["current", "proposed"] as const)(

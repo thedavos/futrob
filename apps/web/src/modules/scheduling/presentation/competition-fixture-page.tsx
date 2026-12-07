@@ -6,6 +6,7 @@ import {
   Alert,
   AlertDescription,
   applyStyles,
+  Button,
   Caption,
   EmptyState,
   EmptyStateCopy,
@@ -32,19 +33,22 @@ import { ByeRow, ClosedRow, EncounterRow, UnpairedRound } from "./competition-fi
 import {
   isFixtureRefusal,
   useCurrentCompetitionFixture,
-  useSwissFixtureCommands,
+  useFixtureCommands,
 } from "./competition-fixture-queries.ts";
 import {
   competitionFixturePageState,
   type CompetitionFixturePageState,
+  type FixtureGenerateAvailability,
 } from "./competition-fixture-state.ts";
 import type { CompetitionFixtureView } from "./competition-fixture-view.ts";
 import { styles } from "./competition-fixture-page.styles.ts";
 import { FixtureCalendar, type FixtureCalendarViewKind } from "./fixture-calendar.tsx";
 import { FixtureCalendarSkeleton } from "./fixture-calendar-skeleton.tsx";
+import { FixtureEditorProvider } from "./fixture-encounter-edit.tsx";
+import { FixtureGenerateForm, type FixtureNotice } from "./fixture-generate-form.tsx";
+import type { FixtureGenerateContext } from "./fixture-generate-model.ts";
 import { SwissRoundActions } from "./swiss-fixture-actions.tsx";
-import type { SwissFixtureCommands } from "./swiss-fixture-commands.ts";
-import { SwissFixtureGenerateForm, type FixtureNotice } from "./swiss-fixture-generate-form.tsx";
+import type { FixtureCommands, SwissFixtureCommands } from "./swiss-fixture-commands.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
@@ -54,29 +58,28 @@ const CAPABILITIES = { manageSchedule: ENCOUNTER_PERMISSION.scheduleManage } as 
 export function CompetitionFixtureRoute({ competitionId, organizationId }: Scope) {
   const query = useCurrentCompetitionFixture(organizationId, competitionId);
   const access = useCapabilities({ organizationId, competitionId }, CAPABILITIES);
-  const commands = useSwissFixtureCommands(organizationId, competitionId);
+  const commands = useFixtureCommands(organizationId, competitionId);
   const retry = () => void query.refetch();
-  const canGenerateCheck = access.manageSchedule && query.data?.fixture === null;
-  const draft = useCompetitionDraftQuery(organizationId, competitionId, canGenerateCheck);
-  const participants = useCompetitionParticipantsQuery(
-    organizationId,
-    competitionId,
-    canGenerateCheck,
-  );
+  // Generating and replacing both start from the competition and its approved Teams.
+  const manages = access.manageSchedule && query.data !== undefined;
+  const draft = useCompetitionDraftQuery(organizationId, competitionId, manages);
+  const participants = useCompetitionParticipantsQuery(organizationId, competitionId, manages);
   const swissFinal = useSwissStandingsFinal(
     organizationId,
     competitionId,
     access.manageSchedule && query.data?.fixture?.format === "swiss",
   );
-  const competition = canGenerateCheck ? draft.data?.competition : undefined;
+  const competition = manages ? draft.data?.competition : undefined;
   const state = competitionFixturePageState({
     data: query.data,
     failed: query.isError,
     refused: isFixtureRefusal(query.error),
     retry,
     generate:
-      competition?.format === "swiss" && competition.status === "published" && participants.data
+      competition && participants.data
         ? {
+            status: competition.status,
+            format: competition.format,
             timeZone: competition.timeZone,
             teamCount: participants.data.participants.filter((entry) => entry.status === "approved")
               .length,
@@ -84,6 +87,7 @@ export function CompetitionFixtureRoute({ competitionId, organizationId }: Scope
         : null,
     // Over means nothing is left to close or withdraw from; the plan alone cannot tell.
     canManageSwiss: access.manageSchedule && !swissFinal,
+    canEdit: access.manageSchedule,
   });
   return (
     <CompetitionFixturePageView
@@ -103,7 +107,7 @@ export function CompetitionFixturePageView({
   organizationId,
   state,
 }: Scope & {
-  readonly commands?: SwissFixtureCommands;
+  readonly commands?: FixtureCommands;
   readonly initialView?: FixtureCalendarViewKind;
   readonly now?: Date;
   readonly state: CompetitionFixturePageState;
@@ -112,6 +116,11 @@ export function CompetitionFixturePageView({
   const [openedAt] = useState(() => new Date());
   // Page-level: a generated fixture swaps the form for the list, and the outcome must survive it.
   const [notice, setNotice] = useState<FixtureNotice | null>(null);
+  const [regenerating, setRegenerating] = useState(false);
+  const editor =
+    state.kind === "ready" && state.canEdit && commands
+      ? { view: state.view, commands, onNotice: setNotice }
+      : null;
   return (
     <PageScaffold page="competition.fixture">
       {notice ? (
@@ -145,10 +154,10 @@ export function CompetitionFixturePageView({
                 {state.refreshFailed ? (
                   <RetryAlert message={t("fixture.refreshError")} retry={state.retry} t={t} />
                 ) : null}
-                {state.generate && commands && state.generate.teamCount >= 2 ? (
-                  <SwissFixtureGenerateForm
+                {state.generate?.kind === "ready" && commands ? (
+                  <FixtureGenerateForm
                     commands={commands}
-                    context={state.generate}
+                    context={state.generate.context}
                     onNotice={setNotice}
                     organizationId={organizationId}
                   />
@@ -166,9 +175,7 @@ export function CompetitionFixturePageView({
                     <EmptyStateCopy>
                       <EmptyStateTitle>{t("fixture.empty.title")}</EmptyStateTitle>
                       <EmptyStateDescription>
-                        {state.generate
-                          ? t("fixture.generate.needTeams")
-                          : t("fixture.empty.description")}
+                        {emptyDescription(state.generate, t)}
                       </EmptyStateDescription>
                     </EmptyStateCopy>
                   </EmptyState>
@@ -176,30 +183,44 @@ export function CompetitionFixturePageView({
               </div>
             );
           case "ready":
-            if (!state.view.swiss)
-              return (
-                <FixtureCalendar
-                  competitionId={competitionId}
-                  organizationId={organizationId}
-                  initialView={initialView}
-                  now={now ?? openedAt}
-                  refreshFailed={state.refreshFailed}
-                  retry={state.retry}
-                  view={state.view}
-                />
-              );
             return (
-              <FixtureList
-                commands={state.canManageSwiss ? commands : undefined}
-                competitionId={competitionId}
-                locale={locale}
-                onNotice={setNotice}
-                organizationId={organizationId}
-                refreshFailed={state.refreshFailed}
-                retry={state.retry}
-                t={t}
-                view={state.view}
-              />
+              <div {...applyStyles(styles.stack)}>
+                {state.regenerate && commands ? (
+                  <FixtureRegenerate
+                    commands={commands}
+                    context={state.regenerate}
+                    onNotice={setNotice}
+                    open={regenerating}
+                    organizationId={organizationId}
+                    setOpen={setRegenerating}
+                  />
+                ) : null}
+                <FixtureEditorProvider editor={editor}>
+                  {state.view.swiss ? (
+                    <FixtureList
+                      commands={state.canManageSwiss ? commands : undefined}
+                      competitionId={competitionId}
+                      locale={locale}
+                      onNotice={setNotice}
+                      organizationId={organizationId}
+                      refreshFailed={state.refreshFailed}
+                      retry={state.retry}
+                      t={t}
+                      view={state.view}
+                    />
+                  ) : (
+                    <FixtureCalendar
+                      competitionId={competitionId}
+                      organizationId={organizationId}
+                      initialView={initialView}
+                      now={now ?? openedAt}
+                      refreshFailed={state.refreshFailed}
+                      retry={state.retry}
+                      view={state.view}
+                    />
+                  )}
+                </FixtureEditorProvider>
+              </div>
             );
           default: {
             const exhaustive: never = state;
@@ -208,6 +229,61 @@ export function CompetitionFixturePageView({
         }
       })()}
     </PageScaffold>
+  );
+}
+
+function emptyDescription(generate: FixtureGenerateAvailability | null, t: Translator): string {
+  switch (generate?.kind) {
+    case "unpublished":
+      return t("fixture.generate.notPublished");
+    case "closed":
+      return t("fixture.generate.closed");
+    case "needTeams":
+      return t("fixture.generate.needTeams", { count: generate.minimum });
+    // A ready competition shows the form instead; a reader learns only that none exists yet.
+    case "ready":
+    case undefined:
+      return t("fixture.empty.description");
+  }
+}
+
+/** Replacing a calendar starts behind a button; the form asks again before it overwrites. */
+function FixtureRegenerate({
+  commands,
+  context,
+  onNotice,
+  open,
+  organizationId,
+  setOpen,
+}: {
+  readonly commands: FixtureCommands;
+  readonly context: FixtureGenerateContext;
+  readonly onNotice: (notice: FixtureNotice) => void;
+  readonly open: boolean;
+  readonly organizationId: string;
+  readonly setOpen: (open: boolean) => void;
+}) {
+  const { t } = useI18n();
+  if (!open) {
+    return (
+      <div {...applyStyles(styles.generateActions)}>
+        <Button onClick={() => setOpen(true)} type="button" variant="outline">
+          {t("fixture.regenerate.trigger")}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <FixtureGenerateForm
+      commands={commands}
+      context={context}
+      onCancel={() => setOpen(false)}
+      onNotice={(notice) => {
+        onNotice(notice);
+        setOpen(false);
+      }}
+      organizationId={organizationId}
+    />
   );
 }
 

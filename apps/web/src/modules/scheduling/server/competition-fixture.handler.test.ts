@@ -4,7 +4,9 @@ import { createProductApiClient } from "@/context/product-api-client.ts";
 import { swissFixture } from "../presentation/competition-fixture.fixtures.ts";
 import {
   handleCloseSwissRound,
+  handleEditFixtureEncounter,
   handleGenerateCompetitionFixture,
+  handlePreviewCompetitionFixture,
   handleGetCurrentCompetitionFixture,
   handleResolveFixtureTie,
   handleWithdrawSwissTeam,
@@ -85,6 +87,12 @@ describe("Swiss fixture command BFF", () => {
       headers: { "Content-Type": "application/json" },
       body: typeof body === "string" ? body : JSON.stringify(body),
     });
+  const patch = (body: unknown) =>
+    new Request("https://app.futrob.test/api/v1/x", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
   const respondWithPlan = () => Response.json(plan);
   const refuse = (status: number, code: string) => () =>
     Response.json({ code, messageKey: `errors.${code}` }, { status });
@@ -109,6 +117,83 @@ describe("Swiss fixture command BFF", () => {
         body,
       },
     ]);
+  });
+
+  it("previews a generation as the session actor, so the organizer sees it before confirming", async () => {
+    const session = sessionOf("actor-organizer", () => Response.json(swissFixture));
+    const body = {
+      generationVersion: 2,
+      startsAt: "2026-12-01T01:00:00.000Z",
+      roundIntervalDays: 7,
+      homeAndAway: true,
+      groups: { count: 2, qualifiersPerGroup: 2 },
+    };
+    const response = await handlePreviewCompetitionFixture(post(body), scope, session.connect);
+    const malformed = await handlePreviewCompetitionFixture(
+      post({ startsAt: "mañana" }),
+      scope,
+      session.connect,
+    );
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: swissFixture,
+    });
+    expect(malformed.status).toBe(400);
+    expect(session.sent).toEqual([
+      {
+        url: `${API}/organizations/org-1/competitions/competition-1/fixture/preview`,
+        actor: "actor-organizer",
+        method: "POST",
+        body,
+      },
+    ]);
+  });
+
+  it("forwards an Encounter edit with its request id, and refuses one without a reason", async () => {
+    const session = sessionOf("actor-organizer", respondWithPlan);
+    const editScope = { ...fixtureScope, encounterId: "encounter-1" };
+    const edit = {
+      scheduledStartAt: "2026-12-08T01:30:00.000Z",
+      homeTeamId: "team-norte",
+      awayTeamId: "team-sur",
+      reason: "Cancha ocupada",
+      requestId,
+    };
+    const edited = await handleEditFixtureEncounter(patch(edit), editScope, session.connect);
+    const unexplained = await handleEditFixtureEncounter(
+      patch({ scheduledStartAt: "2026-12-08T01:30:00.000Z", reason: " " }),
+      editScope,
+      session.connect,
+    );
+
+    expect([edited.status, unexplained.status]).toEqual([200, 400]);
+    expect(session.sent).toEqual([
+      {
+        url: `${API}/organizations/org-1/competitions/competition-1/fixtures/fixture-1/encounters/encounter-1`,
+        actor: "actor-organizer",
+        method: "PATCH",
+        body: edit,
+      },
+    ]);
+  });
+
+  it("keeps an edit refused by the domain as the API answered it", async () => {
+    for (const [status, code] of [
+      [409, "scheduling.fixture_encounter_not_editable"],
+      [403, "authorization.forbidden"],
+    ] as const) {
+      const session = sessionOf("actor-captain", refuse(status, code));
+      const response = await handleEditFixtureEncounter(
+        patch({ scheduledStartAt: "2026-12-08T01:30:00.000Z", reason: "x", requestId }),
+        { ...fixtureScope, encounterId: "encounter-1" },
+        session.connect,
+      );
+      expect({ status: response.status, body: await response.json() }).toMatchObject({
+        status,
+        body: { code },
+      });
+    }
   });
 
   it("refuses a malformed generation without calling the API", async () => {

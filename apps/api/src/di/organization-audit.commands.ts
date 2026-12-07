@@ -6,6 +6,7 @@ import type { ActorId, ClockPort, IdGeneratorPort, TransactionPort } from "@futr
 import { currentRequestCorrelation } from "@/context/request-correlation.ts";
 import { runAtomically } from "@/application/notifications/run-atomically.ts";
 import type { SchedulingModule } from "./scheduling.module.ts";
+import type { StatisticsModule } from "./statistics.module.ts";
 import type { ActivityCommands } from "./notifications.module.ts";
 import type { TeamsModule } from "./teams.module.ts";
 
@@ -19,6 +20,7 @@ export function createAuditCommands(
   },
   modules: {
     readonly scheduling: SchedulingModule;
+    readonly statistics: Pick<StatisticsModule, "ports">;
     readonly teams: TeamsModule;
     readonly activityCommands: ActivityCommands;
   },
@@ -64,23 +66,30 @@ export function createAuditCommands(
         }),
     },
     generateFixture: {
+      // Under the competition lock Swiss commands take first, so a round paired meanwhile is
+      // either in the plan this replacement reads or waits until it is superseded.
       execute: (input: Parameters<SchedulingModule["generateFixture"]["execute"]>[0]) =>
-        runAtomically(ports.transaction, async () => {
-          const result = await modules.scheduling.generateFixture.execute(input);
-          if (result.isOk())
-            await ports.operations.append({
-              id: `fixture:${result.value.id}`,
-              organizationId: input.organizationId,
-              competitionId: input.competitionId,
-              actorId: input.actorId,
-              action: "scheduling.fixture_generated",
-              reason: null,
-              occurredAt: ports.clock.now(),
-              requestId: input.requestId ?? currentRequestCorrelation()?.requestId ?? null,
-              object: { type: "fixture", id: result.value.id, label: null, href: null },
-            });
-          return result;
-        }),
+        runAtomically(ports.transaction, () =>
+          modules.statistics.ports.teamPerformanceLock.runExclusive(
+            input.competitionId,
+            async () => {
+              const result = await modules.scheduling.generateFixture.execute(input);
+              if (result.isOk())
+                await ports.operations.append({
+                  id: `fixture:${result.value.id}`,
+                  organizationId: input.organizationId,
+                  competitionId: input.competitionId,
+                  actorId: input.actorId,
+                  action: "scheduling.fixture_generated",
+                  reason: null,
+                  occurredAt: ports.clock.now(),
+                  requestId: input.requestId ?? currentRequestCorrelation()?.requestId ?? null,
+                  object: { type: "fixture", id: result.value.id, label: null, href: null },
+                });
+              return result;
+            },
+          ),
+        ),
     },
     connectTeamExternalClub: {
       execute: (input: Parameters<TeamsModule["connectTeamExternalClub"]["execute"]>[0]) =>

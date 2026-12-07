@@ -13,7 +13,10 @@ import type { GetMyNextEncounterUseCase } from "@/application/scheduling/get-my-
 import type { ListCompetitionEncountersUseCase } from "@/application/scheduling/list-competition-encounters.use-case.ts";
 import type { FixtureTieCommands } from "./fixture-tie.commands.ts";
 import type { SwissRoundCommands } from "./swiss-round.commands.ts";
-import type { GetCurrentCompetitionFixtureViewUseCase } from "@/application/scheduling/get-current-competition-fixture-view.use-case.ts";
+import type {
+  GetCurrentCompetitionFixtureViewUseCase,
+  PreviewCompetitionFixtureViewUseCase,
+} from "@/application/scheduling/get-current-competition-fixture-view.use-case.ts";
 import type { ListCompetitionDisputesQuery } from "@/application/results/list-competition-disputes.query.ts";
 import type {
   GetTeamRosterManagementUseCase,
@@ -83,6 +86,8 @@ export interface AppModules {
   readonly getEncounterView: GetEncounterViewUseCase;
   readonly listCompetitionEncounters: ListCompetitionEncountersUseCase;
   readonly getCurrentCompetitionFixture: GetCurrentCompetitionFixtureViewUseCase;
+  /** What a generation would save, named, without saving it. */
+  readonly previewCompetitionFixture: PreviewCompetitionFixtureViewUseCase;
   /** Operator queue of selections in `disputed` or `organizer_review`. */
   readonly listCompetitionDisputes: ListCompetitionDisputesQuery;
   readonly gameData: GameDataModule;

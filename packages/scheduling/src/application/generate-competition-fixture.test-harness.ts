@@ -223,6 +223,9 @@ export function useCase(options?: {
   readonly snapshots?: Snapshots;
   readonly matches?: Matches;
   readonly publishMany?: () => Promise<void>;
+  /** Records each cancelled selection with whether its snapshot still existed. */
+  readonly cancelled?: { encounterId: EncounterId; projected: boolean }[];
+  readonly locks?: EncounterId[];
 }) {
   const fixtures = options?.fixtures ?? new FixturePlans();
   const events = options?.events ?? [];
@@ -248,7 +251,21 @@ export function useCase(options?: {
       },
       fixtures,
       matches,
+      mutationLock: {
+        runExclusive: async (encounterId, operation) => {
+          options?.locks?.push(encounterId);
+          return operation();
+        },
+      },
       occupancy: { hasApprovedOfficialResult: async () => options?.occupancy ?? false },
+      openSelections: {
+        cancelOpen: async ({ encounterId }) => {
+          options?.cancelled?.push({
+            encounterId,
+            projected: snapshots.rows.has(encounterId),
+          });
+        },
+      },
       source: options?.source ?? source(),
       transaction: {
         runInTransaction: async (operation) => {
