@@ -1274,8 +1274,10 @@ export const en: Catalog = {
   "competitions.setup.stepperLabel": "Competition setup",
   "competitions.setup.saveFailed":
     "The action couldn't be completed. Check the details and try again.",
+  "competitions.setup.confirmFormatChangeTitle": "Change competition format",
   "competitions.setup.confirmFormatChange":
     "Changing the format replaces incompatible rules. Continue?",
+  "competitions.setup.confirmFormatChangeAction": "Change format",
   "competitions.setup.publish": "Publish competition",
   "competitions.setup.publishing": "Publishing…",
   "competitions.setup.registration.open": "Open registration",
@@ -1756,6 +1758,8 @@ export const en: Catalog = {
   "player.competitions.loading": "Loading competitions…",
   "player.competitions.error":
     "We could not load competitions. Check your connection and try again.",
+  "player.competitions.unnamed": "Unnamed competition",
+  "player.competitions.teamLabel": ({ name }) => `Team ${name}`,
   "player.competitions.empty.title": "Your club is not in any competitions yet",
   "player.competitions.empty.subtitle":
     "Browse available tournaments and share the ones you care about with your club captain.",
@@ -2164,6 +2168,15 @@ export const en: Catalog = {
   "player.gameData.refreshing": "Updating…",
   "player.gameData.loading": "Loading game data…",
   "player.eaClubs.loading": "Loading clubs…",
+  "player.eaClubs.title": "EA Clubs",
+  "player.eaClubs.description": "View the EA clubs linked to your profile.",
+  "player.eaClubs.error": "We could not load your clubs. Check your connection and try again.",
+  "player.eaClubs.empty.title": "No linked clubs",
+  "player.eaClubs.empty.description":
+    "Add a club from Game data or the context switcher to link it to your profile.",
+  "player.eaClubs.manageInGameData": "Manage in Game data",
+  "player.eaClubs.goToPersonalSpace": "Go to personal space",
+  "player.eaClubs.associatedOn": ({ date }) => `Linked on ${date}`,
   "player.gameData.error": "Unable to load your game data.",
   "player.gameData.subtitle.empty": "Register your identifier to look up your EA Clubs activity.",
   "player.gameData.subtitle.ready":

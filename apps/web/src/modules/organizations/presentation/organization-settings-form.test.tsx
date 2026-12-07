@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 
 import { QueryClient } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -14,7 +22,7 @@ import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { futrobApiError } from "@futrob/sdk/testing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { OrganizationSettingsForm } from "./organization-settings-form.tsx";
 import { OrganizationSettingsPage } from "./organization-settings-page.tsx";
@@ -269,24 +277,45 @@ describe("OrganizationSettingsForm", () => {
   });
 });
 
-function createPageQueryClient(organizationId: string, canEdit = true) {
+function seedPageCapabilities(
+  client: QueryClient,
+  organizationId: string,
+  canEdit = true,
+  canAudit = false,
+) {
+  client.setQueryData(
+    effectiveAccessQueryKey({ organizationId }, [
+      ORGANIZATION_PERMISSION.auditTrailRead,
+      ORGANIZATION_PERMISSION.update,
+    ]),
+    {
+      actorId: "actor-1",
+      scope: { organizationId },
+      roles: [],
+      permissions: [
+        {
+          permission: ORGANIZATION_PERMISSION.auditTrailRead,
+          allowed: canAudit,
+          decidedAt: "organization",
+        },
+        {
+          permission: ORGANIZATION_PERMISSION.update,
+          allowed: canEdit,
+          decidedAt: "organization",
+        },
+      ],
+    },
+  );
+}
+
+function createPageQueryClient(organizationId: string, canEdit = true, canAudit = false) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, staleTime: Infinity, gcTime: 0 },
       mutations: { retry: false },
     },
   });
-  for (const [permission, allowed] of [
-    [ORGANIZATION_PERMISSION.update, canEdit],
-    [ORGANIZATION_PERMISSION.auditTrailRead, false],
-  ] as const) {
-    client.setQueryData(queryKeys.authorization.effectiveAccess({ organizationId }, [permission]), {
-      actorId: "actor-1",
-      scope: { organizationId },
-      roles: [],
-      permissions: [{ permission, allowed, decidedAt: "organization" }],
-    });
-  }
+  seedPageCapabilities(client, organizationId, canEdit, canAudit);
   return client;
 }
 
@@ -339,36 +368,7 @@ describe("OrganizationSettingsPage", () => {
     mocks.getProfile.mockImplementationOnce(() => new Promise(() => undefined));
 
     const client = createPageQueryClient(profile.organizationId);
-    client.setQueryData(
-      queryKeys.authorization.effectiveAccess({ organizationId: "org-2" }, [
-        ORGANIZATION_PERMISSION.update,
-      ]),
-      {
-        actorId: "actor-1",
-        scope: { organizationId: "org-2" },
-        roles: [],
-        permissions: [
-          { permission: ORGANIZATION_PERMISSION.update, allowed: true, decidedAt: "organization" },
-        ],
-      },
-    );
-    client.setQueryData(
-      queryKeys.authorization.effectiveAccess({ organizationId: "org-2" }, [
-        ORGANIZATION_PERMISSION.auditTrailRead,
-      ]),
-      {
-        actorId: "actor-1",
-        scope: { organizationId: "org-2" },
-        roles: [],
-        permissions: [
-          {
-            permission: ORGANIZATION_PERMISSION.auditTrailRead,
-            allowed: false,
-            decidedAt: "organization",
-          },
-        ],
-      },
-    );
+    seedPageCapabilities(client, "org-2", true, false);
 
     const renderPage = (organizationId: string, locale: Locale = "en") => (
       <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
@@ -395,5 +395,45 @@ describe("OrganizationSettingsPage", () => {
       "aria-busy",
       "true",
     );
+  });
+
+  it("navigates to the audit log via the SPA router without a full page reload", async () => {
+    mocks.getProfile.mockResolvedValueOnce(profile);
+    const client = createPageQueryClient(profile.organizationId, true, true);
+    const root = createRootRoute({ component: Outlet });
+    const settingsRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/settings",
+      component: () => <OrganizationSettingsPage organizationId={profile.organizationId} />,
+    });
+    const auditRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/settings/audit",
+      component: () => <h1>Historial de auditoría</h1>,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([settingsRoute, auditRoute]),
+      history: createMemoryHistory({
+        initialEntries: [`/orgs/${profile.organizationId}/settings`],
+      }),
+    });
+
+    render(
+      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <QueryTestProvider client={client}>
+          <RouterProvider router={router} />
+        </QueryTestProvider>
+      </I18nProvider>,
+    );
+
+    const auditLink = await screen.findByRole("link", { name: "Auditoría" });
+    expect(auditLink).toHaveAttribute("href", `/orgs/${profile.organizationId}/settings/audit`);
+
+    fireEvent.click(auditLink);
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/orgs/${profile.organizationId}/settings/audit`),
+    );
+    expect(await screen.findByRole("heading", { name: "Historial de auditoría" })).toBeVisible();
   });
 });

@@ -338,6 +338,8 @@ export const ErrorState: Story = {
         "No se pudieron cargar las invitaciones. Comprueba la conexión e inténtalo de nuevo.",
       ),
     ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
+    await expect(canvas.queryByText("No tienes invitaciones pendientes")).toBeNull();
   },
 };
 

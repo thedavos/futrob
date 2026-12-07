@@ -29,7 +29,10 @@ import {
   type OrganizationId,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
-import { listCompetitionNames } from "@/adapters/competitions/competition-names.query.ts";
+import {
+  findCompetitionNamesByIds,
+  listCompetitionNames,
+} from "@/adapters/competitions/competition-names.query.ts";
 import { pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 import {
   getPgExecutor,
@@ -287,6 +290,10 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
 
   listNamesByOrganization(organizationId: OrganizationId, limit: number, after?: CompetitionId) {
     return listCompetitionNames(getPgExecutor(this.pool), { organizationId, limit, after });
+  }
+
+  findNamesByIds(refs: Parameters<CompetitionRepository["findNamesByIds"]>[0]) {
+    return findCompetitionNamesByIds(getPgExecutor(this.pool), refs);
   }
 
   private async findOne(

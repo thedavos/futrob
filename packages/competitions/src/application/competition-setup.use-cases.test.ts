@@ -93,6 +93,24 @@ class Competitions implements CompetitionRepository {
   async listNamesByOrganization() {
     return this.draft ? [{ id: this.draft.competition.id, name: this.draft.competition.name }] : [];
   }
+  async findNamesByIds(
+    refs: readonly {
+      readonly organizationId: ReturnType<typeof asOrganizationId>;
+      readonly competitionId: ReturnType<typeof asCompetitionId>;
+    }[],
+  ) {
+    const names = new Map<ReturnType<typeof asCompetitionId>, string>();
+    if (!this.draft) return names;
+    for (const ref of refs) {
+      if (
+        ref.organizationId === this.draft.competition.organizationId &&
+        ref.competitionId === this.draft.competition.id
+      ) {
+        names.set(this.draft.competition.id, this.draft.competition.name);
+      }
+    }
+    return names;
+  }
 }
 
 class Entries implements CompetitionEntryRepository {

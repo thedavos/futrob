@@ -111,10 +111,12 @@ export const Ready: Story = {
       "href",
       "/player/competitions/explore",
     );
-    await expect(canvas.getByText("Competición copa-invierno")).toBeVisible();
+    await expect(canvas.getByText("Copa Invierno")).toBeVisible();
     await expect(canvas.getByText("Equipo Fera Enjaulada")).toBeVisible();
-    await expect(canvas.getByText("Competición liga-nocturna")).toBeVisible();
+    await expect(canvas.getByText("Liga Nocturna")).toBeVisible();
     await expect(canvas.getByText("Equipo Cuervos FC")).toBeVisible();
+    await expect(canvas.queryByText(/copa-invierno/)).toBeNull();
+    await expect(canvas.queryByText(/liga-nocturna/)).toBeNull();
   },
 };
 
@@ -194,8 +196,8 @@ export const Loading: Story = {
       "/player/competitions/explore",
     );
     await expect(canvasElement.querySelectorAll("[data-slot='skeleton']").length).toBe(6);
-    await expect(canvas.queryByText("Competición copa-invierno")).toBeNull();
-    await expect(canvas.queryByRole("link", { name: /Competición/ })).toBeNull();
+    await expect(canvas.queryByText("Copa Invierno")).toBeNull();
+    await expect(canvas.queryByRole("link", { name: /Copa Invierno/ })).toBeNull();
     await userEvent.tab();
     await expect(canvas.getByRole("button", { name: "Explorar competiciones" })).toHaveFocus();
     await userEvent.tab();
@@ -263,9 +265,10 @@ export const ErrorState: Story = {
         "No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.",
       ),
     ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
     await expect(
-      canvas.getByRole("heading", { name: "Tu club aún no participa en competiciones" }),
-    ).toBeVisible();
+      canvas.queryByRole("heading", { name: "Tu club aún no participa en competiciones" }),
+    ).toBeNull();
   },
 };
 

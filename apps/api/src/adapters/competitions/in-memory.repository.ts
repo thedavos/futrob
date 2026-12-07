@@ -142,6 +142,22 @@ export class InMemoryCompetitionRepository implements CompetitionRepository {
       .map((competition) => ({ id: competition.id, name: competition.name }));
   }
 
+  async findNamesByIds(
+    refs: readonly {
+      readonly organizationId: OrganizationId;
+      readonly competitionId: CompetitionId;
+    }[],
+  ): Promise<ReadonlyMap<CompetitionId, string>> {
+    const names = new Map<CompetitionId, string>();
+    for (const ref of refs) {
+      const draft = this.byId.get(ref.competitionId);
+      if (draft?.competition.organizationId === ref.organizationId) {
+        names.set(draft.competition.id, draft.competition.name);
+      }
+    }
+    return names;
+  }
+
   all(): readonly CompetitionDraft[] {
     return [...this.byId.values()];
   }

@@ -275,6 +275,7 @@ export const ErrorState: Story = {
     await expect(
       await canvas.findByText("No se pudieron cargar tus datos de juego."),
     ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Actualizar datos" })).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Registra tus datos de juego" })).toBeNull();
     await expect(canvas.queryByRole("navigation", { name: "Pasos del registro" })).toBeNull();

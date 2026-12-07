@@ -2,12 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import {
-  Alert,
-  AlertDescription,
   applyStyles,
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Badge,
   Button,
   EmptyState,
@@ -15,6 +10,7 @@ import {
   EmptyStateDescription,
   EmptyStateTitle,
   PageHeader,
+  PageHeaderActions,
   PageHeaderDescription,
   PageHeaderTitle,
   Skeleton,
@@ -25,15 +21,18 @@ import { media } from "@futrob/ui/styles/media.stylex";
 import { Link } from "@tanstack/react-router";
 import { asEaSearchPlatform, gamePlatformForEaSearchLogo } from "@futrob/api-contracts";
 import type { PlayerExternalClubAssociationDto } from "@futrob/api-contracts";
+import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
 import { EaLogo } from "@/shared/presentation/ea-logo.tsx";
-import { initialsFromName } from "@/shared/presentation/initials-from-name.ts";
 import {
   eaPlatformLabel,
   formatProviderGameEdition,
-} from "@/modules/identity/presentation/onboarding/onboarding-step-meta.ts";
+} from "@/modules/game-data/presentation/ea-club-search-meta.ts";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useMyPlayerProfileQuery } from "./player-queries.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
@@ -75,11 +74,12 @@ const styles = stylex.create({
     width: "5rem",
     height: "5rem",
     flexShrink: 0,
+  },
+  avatarSkeleton: {
+    width: "5rem",
+    height: "5rem",
+    flexShrink: 0,
     borderRadius: "var(--corner-full)",
-    outlineWidth: 1,
-    outlineStyle: "solid",
-    outlineOffset: -1,
-    outlineColor: "color-mix(in oklab, var(--foreground) 10%, transparent)",
   },
   fallback: {
     fontSize: "1.125rem",
@@ -147,54 +147,64 @@ const styles = stylex.create({
   },
 });
 
-const avatar = applyStyles(styles.avatar);
-const fallback = applyStyles(styles.fallback);
 const chipIcon = applyStyles(styles.chipIcon);
 
 export function PlayerEaClubsPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const profileQuery = useMyPlayerProfileQuery();
   const clubs = profileQuery.data?.externalClubs ?? [];
+  const loading = profileQuery.isPending;
+  const showEmpty = !loading && !profileQuery.isError && clubs.length === 0;
 
   return (
     <main {...applyStyles(styles.main)}>
       <PageHeader>
-        <PageHeaderTitle>Clubes EA</PageHeaderTitle>
-        <PageHeaderDescription>
-          Consulta los clubes de EA vinculados a tu perfil.
-        </PageHeaderDescription>
+        <PageHeaderTitle>{t("player.eaClubs.title")}</PageHeaderTitle>
+        <PageHeaderDescription>{t("player.eaClubs.description")}</PageHeaderDescription>
+        <PageHeaderActions>
+          <Button render={<Link to="/player/game-accounts" />} variant="secondary">
+            {t("player.eaClubs.manageInGameData")}
+          </Button>
+        </PageHeaderActions>
       </PageHeader>
 
-      <LoadingStatus message={profileQuery.isPending ? t("player.eaClubs.loading") : ""} />
+      <LoadingStatus message={loading ? t("player.eaClubs.loading") : ""} />
 
       <div {...applyStyles(styles.body)}>
         {profileQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              No se pudieron cargar los clubes. Comprueba la conexión e inténtalo de nuevo.
-            </AlertDescription>
-          </Alert>
+          <RetryAlert
+            message={t("player.eaClubs.error")}
+            retry={() => {
+              void profileQuery.refetch();
+            }}
+            t={t}
+          />
         ) : null}
 
-        <div aria-busy={profileQuery.isPending || undefined} {...applyStyles(styles.stack)}>
-          {profileQuery.isPending ? (
+        {loading ? (
+          <div aria-busy="true" {...applyStyles(styles.stack)}>
             <AssociatedClubsSkeleton />
-          ) : clubs.length > 0 ? (
-            clubs.map((club) => <AssociatedClub club={club} key={club.externalClubId} />)
-          ) : (
-            <EmptyState>
-              <EmptyStateTitle>Sin clubes asociados</EmptyStateTitle>
-              <EmptyStateDescription>
-                Usa Añadir club en el selector de contexto para vincular un club de EA a tu perfil.
-              </EmptyStateDescription>
-              <EmptyStateActions>
-                <Button render={<Link to="/player" />} variant="secondary">
-                  Ir al espacio personal
-                </Button>
-              </EmptyStateActions>
-            </EmptyState>
-          )}
-        </div>
+          </div>
+        ) : showEmpty ? (
+          <EmptyState>
+            <EmptyStateTitle>{t("player.eaClubs.empty.title")}</EmptyStateTitle>
+            <EmptyStateDescription>{t("player.eaClubs.empty.description")}</EmptyStateDescription>
+            <EmptyStateActions>
+              <Button render={<Link to="/player/game-accounts" />}>
+                {t("player.eaClubs.manageInGameData")}
+              </Button>
+              <Button render={<Link to="/player" />} variant="secondary">
+                {t("player.eaClubs.goToPersonalSpace")}
+              </Button>
+            </EmptyStateActions>
+          </EmptyState>
+        ) : clubs.length > 0 ? (
+          <div {...applyStyles(styles.stack)}>
+            {clubs.map((club) => (
+              <AssociatedClub club={club} key={club.externalClubId} locale={locale} t={t} />
+            ))}
+          </div>
+        ) : null}
       </div>
     </main>
   );
@@ -215,7 +225,7 @@ function AssociatedClubsSkeleton() {
 function AssociatedClubSkeleton() {
   return (
     <div {...applyStyles(styles.card)}>
-      <Skeleton className={styles.avatar} />
+      <Skeleton className={styles.avatarSkeleton} />
       <div {...applyStyles(styles.details)}>
         <div {...applyStyles(styles.identity)}>
           <Skeleton className={styles.nameBone} />
@@ -230,26 +240,37 @@ function AssociatedClubSkeleton() {
   );
 }
 
-function AssociatedClub({ club }: { readonly club: PlayerExternalClubAssociationDto }) {
+function AssociatedClub({
+  club,
+  locale,
+  t,
+}: {
+  readonly club: PlayerExternalClubAssociationDto;
+  readonly locale: Locale;
+  readonly t: Translator;
+}) {
   const eaPlatform = asEaSearchPlatform(club.platform);
 
   return (
     <section aria-label={club.externalClubName} {...applyStyles(styles.card)}>
-      <Avatar className={avatar.className} style={avatar.style}>
-        {club.imageUrl ? (
-          <AvatarImage alt="" referrerPolicy="no-referrer" src={club.imageUrl} />
-        ) : null}
-        <AvatarFallback className={fallback.className} style={fallback.style}>
-          {initialsFromName(club.externalClubName)}
-        </AvatarFallback>
-      </Avatar>
+      <ClubCrestAvatar
+        className={styles.avatar}
+        fallbackClassName={styles.fallback}
+        framed={!club.imageUrl}
+        imageUrl={club.imageUrl}
+        name={club.externalClubName}
+      />
 
       <div {...applyStyles(styles.details)}>
         <div {...applyStyles(styles.identity)}>
           <h2 {...applyStyles(styles.name)}>{club.externalClubName}</h2>
           <p {...applyStyles(typography.caption, styles.meta)}>
-            ID {club.externalClubId}
-            {club.associatedAt ? ` · Asociado el ${formatAssociatedDate(club.associatedAt)}` : null}
+            {t("player.gameData.clubs.meta", { id: club.externalClubId })}
+            {club.associatedAt
+              ? ` · ${t("player.eaClubs.associatedOn", {
+                  date: formatAssociatedDate(club.associatedAt, locale),
+                })}`
+              : null}
           </p>
         </div>
 
@@ -274,10 +295,10 @@ function AssociatedClub({ club }: { readonly club: PlayerExternalClubAssociation
   );
 }
 
-function formatAssociatedDate(iso: string): string {
+function formatAssociatedDate(iso: string, locale: Locale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return getDateTimeFormat("es", {
+  return getDateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",

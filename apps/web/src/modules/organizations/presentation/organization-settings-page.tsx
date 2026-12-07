@@ -1,5 +1,6 @@
 "use client";
 
+import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import {
   Alert,
@@ -61,7 +62,9 @@ export function OrganizationSettingsPage({ organizationId }: { readonly organiza
 
       <div {...applyStyles(styles.body)}>
         {caps.audit ? (
-          <TextLink href={`/orgs/${encodeURIComponent(organizationId)}/settings/audit`}>
+          <TextLink
+            render={<Link params={{ orgId: organizationId }} to="/orgs/$orgId/settings/audit" />}
+          >
             {t("audit.title")}
           </TextLink>
         ) : null}

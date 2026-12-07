@@ -18813,6 +18813,11 @@ components:
                   - organizationId
                   - name
                   - createdAt
+              competitionName:
+                type:
+                  - string
+                  - "null"
+                minLength: 1
               active:
                 type: boolean
             required:

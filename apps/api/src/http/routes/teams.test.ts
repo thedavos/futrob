@@ -8,10 +8,11 @@ import {
   createTeamResponseSchema,
   getMyPlayerProfileResponseSchema,
 } from "@futrob/api-contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import clubInfoFixture from "@/adapters/game-data/ea-clubs/fixtures/club-info.json";
 import {
   buildApp,
+  buildAppWithModules,
   createFetch,
   onboardingCompetition,
   serviceHeaders,
@@ -145,7 +146,13 @@ describe("apps/api http teams", () => {
     expect(mine.status).toBe(200);
     expect(await mine.json()).toMatchObject({
       activeRosterMembershipId: rosterABody.id,
-      teams: [{ team: { id: teamABody.id }, active: true }],
+      teams: [
+        {
+          team: { id: teamABody.id },
+          competitionName: onboardingCompetition.name,
+          active: true,
+        },
+      ],
     });
 
     const forbidden = await app.request(`/api/v1/organizations/${organizationId}/teams`, {
@@ -418,5 +425,131 @@ describe("apps/api http teams", () => {
       externalClubs: [{ externalClubId: "10754", externalClubName: "Cuervos FC1" }],
     });
     expect(infoCalls).toBe(0);
+  });
+
+  it("resolves competition names in batch for players/me/teams and falls back to null when a draft is deleted", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizerA = "actor-batch-comp-org-a";
+    const organizerB = "actor-batch-comp-org-b";
+    const player = "actor-batch-comp-player";
+
+    const orgA = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: serviceHeaders(organizerA),
+      body: JSON.stringify({
+        name: "Batch Org A",
+        competition: { ...onboardingCompetition, name: "Liga Apertura 2026" },
+        gameAccount: null,
+      }),
+    });
+    const orgB = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: serviceHeaders(organizerB),
+      body: JSON.stringify({
+        name: "Batch Org B",
+        competition: { ...onboardingCompetition, name: "Copa Nocturna 2026" },
+        gameAccount: null,
+      }),
+    });
+
+    await app.request("/api/v1/identity/onboarding/player", {
+      method: "POST",
+      headers: serviceHeaders(player),
+      body: JSON.stringify({ gameAccount: null }),
+    });
+    const profileRes = await app.request("/api/v1/players/me", {
+      headers: serviceHeaders(player),
+    });
+    const profileBody = await parseResponse(getMyPlayerProfileResponseSchema, profileRes);
+
+    for (const { organizer, organizationId, competitionId, teamName, creationKey } of [
+      {
+        organizer: organizerA,
+        organizationId: orgA.organizationId,
+        competitionId: orgA.competition.competition.id,
+        teamName: "Cuervos FC",
+        creationKey: "batch:team-cuervos",
+      },
+      {
+        organizer: organizerB,
+        organizationId: orgB.organizationId,
+        competitionId: orgB.competition.competition.id,
+        teamName: "Fera FC",
+        creationKey: "batch:team-fera",
+      },
+    ]) {
+      const teamRes = await app.request(`/api/v1/organizations/${organizationId}/teams`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ name: teamName, creationKey }),
+      });
+      const teamBody = await parseResponse(createTeamResponseSchema, teamRes);
+      const entry = await app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+        {
+          method: "POST",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ kind: "existing-team", teamId: teamBody.id }),
+        },
+      );
+      expect(entry.status).toBe(201);
+      const roster = await app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamBody.id}/roster`,
+        {
+          method: "POST",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({
+            playerProfileId: profileBody.profile!.id,
+            role: "player",
+          }),
+        },
+      );
+      expect(roster.status).toBe(201);
+    }
+
+    const batchSpy = vi.spyOn(modules.competitions.repository, "findNamesByIds");
+    const beforeDelete = await app.request("/api/v1/players/me/teams", {
+      headers: serviceHeaders(player),
+    });
+    expect(beforeDelete.status).toBe(200);
+    expect(batchSpy).toHaveBeenCalledTimes(1);
+    const beforeBody = (await beforeDelete.json()) as {
+      teams: { membership: { competitionId: string }; competitionName?: string | null }[];
+    };
+    expect(
+      new Map(
+        beforeBody.teams.map((item) => [item.membership.competitionId, item.competitionName]),
+      ),
+    ).toEqual(
+      new Map([
+        [orgA.competition.competition.id, "Liga Apertura 2026"],
+        [orgB.competition.competition.id, "Copa Nocturna 2026"],
+      ]),
+    );
+
+    const deleted = await app.request(
+      `/api/v1/organizations/${orgB.organizationId}/competitions/${orgB.competition.competition.id}`,
+      {
+        method: "DELETE",
+        headers: serviceHeaders(organizerB),
+      },
+    );
+    expect(deleted.status).toBe(204);
+
+    const afterDelete = await app.request("/api/v1/players/me/teams", {
+      headers: serviceHeaders(player),
+    });
+    expect(afterDelete.status).toBe(200);
+    const afterBody = (await afterDelete.json()) as {
+      teams: { membership: { competitionId: string }; competitionName?: string | null }[];
+    };
+    expect(
+      new Map(afterBody.teams.map((item) => [item.membership.competitionId, item.competitionName])),
+    ).toEqual(
+      new Map([
+        [orgA.competition.competition.id, "Liga Apertura 2026"],
+        [orgB.competition.competition.id, null],
+      ]),
+    );
   });
 });

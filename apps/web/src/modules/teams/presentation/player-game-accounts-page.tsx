@@ -43,6 +43,7 @@ import {
   formatProviderGameEdition,
 } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { WorkspaceSelectionContext } from "@/shared/presentation/shell/workspace-selection-context.ts";
 import {
@@ -114,9 +115,15 @@ export function PlayerGameAccountsPage() {
       </PageHeader>
 
       {profileQuery.isError ? (
-        <Alert className={alert.className} style={alert.style} variant="destructive">
-          <AlertDescription>{t("player.gameData.error")}</AlertDescription>
-        </Alert>
+        <div {...alert}>
+          <RetryAlert
+            message={t("player.gameData.error")}
+            retry={() => {
+              void profileQuery.refetch();
+            }}
+            t={t}
+          />
+        </div>
       ) : null}
 
       {loading ? <GameDataPageSkeleton /> : null}

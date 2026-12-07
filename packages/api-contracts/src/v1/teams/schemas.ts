@@ -200,6 +200,7 @@ export type GetTeamExternalClubResponse = z.infer<typeof getTeamExternalClubResp
 export const playerTeamMembershipSchema = z.object({
   membership: competitionRosterMembershipSchema,
   team: teamSchema,
+  competitionName: z.string().min(1).nullable().optional(),
   active: z.boolean(),
 });
 export type PlayerTeamMembershipDto = z.infer<typeof playerTeamMembershipSchema>;

@@ -46,4 +46,11 @@ export interface CompetitionRepository {
     limit: number,
     after?: CompetitionId,
   ): Promise<readonly { readonly id: CompetitionId; readonly name: string }[]>;
+  /** Resolves competition names in batch scoped by `(organizationId, competitionId)`. */
+  findNamesByIds(
+    refs: readonly {
+      readonly organizationId: OrganizationId;
+      readonly competitionId: CompetitionId;
+    }[],
+  ): Promise<ReadonlyMap<CompetitionId, string>>;
 }
