@@ -87,7 +87,10 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
     }
     const { competition, origin, ref } = loaderData;
     const pathname = matches[matches.length - 1]?.pathname ?? portalPath(ref);
-    return portalHead({ origin, ref, competition, section: portalSectionAt(ref, pathname), t });
+    const section = portalSectionAt(ref, pathname);
+    const head = portalHead({ origin, ref, competition, section, t });
+    // A page below a section (a team) sets its own canonical; links are not merged by key.
+    return section === null ? { meta: head.meta } : head;
   },
   component: PortalLayoutRoute,
   pendingComponent: PortalFrameLoading,

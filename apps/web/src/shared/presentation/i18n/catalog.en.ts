@@ -4431,6 +4431,39 @@ export const en: Catalog = {
   "portal.teams.viewCalendar": "See matches",
   "portal.teams.unranked": "No official matches yet",
   "portal.teams.position": ({ position }) => `#${position}`,
+  "portal.standings.deducted": ({ count }) => `−${count} pts`,
+  "portal.standings.deducted.label": (params) =>
+    count(params) === 1
+      ? "1 point deducted by sanction"
+      : `${count(params)} points deducted by sanction`,
+  "portal.header.organizationLink": ({ name }) => `See ${name}'s competitions`,
+  "portal.organization.eyebrow": "Organization",
+  "portal.organization.meta.description": ({ name }) =>
+    `${name}'s competitions on Futrob: fixtures, results and official tables.`,
+  "portal.organization.competitions": "Competitions",
+  "portal.organization.competitionCount": (params) =>
+    count(params) === 1 ? "1 competition" : `${count(params)} competitions`,
+  "portal.organization.empty.title": "No public competitions yet",
+  "portal.organization.empty.description":
+    "Competitions appear here once the organization publishes them.",
+  "portal.organization.loading": "Loading the organization",
+  "portal.organization.error.title": "We couldn't load this organization",
+  "portal.organization.notFound.title": "This organization isn't available",
+  "portal.organization.notFound.description": "Check the link and try again.",
+  "portal.team.meta.description": ({ team, competition }) =>
+    `${team}'s roster, official results and table position in ${competition}.`,
+  "portal.team.back": "All teams",
+  "portal.team.standings": "Table position",
+  "portal.team.standings.overall": "Overall table",
+  "portal.team.standings.empty": "It shows up in the table once its first result is official.",
+  "portal.team.results": "Official results",
+  "portal.team.results.empty": "No official results yet.",
+  "portal.team.roster": "Roster",
+  "portal.team.roster.empty": "The roster hasn't declared any game accounts yet.",
+  "portal.team.notFound.title": "This team isn't available",
+  "portal.team.notFound.description":
+    "It may no longer play in this competition. Check the team list.",
+  "portal.team.notFound.action": "See teams",
   "portal.rankings.kinds": "Ranking type",
   "portal.rankings.col.player": "Player",
   "portal.rankings.col.team": "Team",

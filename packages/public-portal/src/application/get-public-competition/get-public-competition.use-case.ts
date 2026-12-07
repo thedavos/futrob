@@ -7,6 +7,7 @@ import {
   resolvePublishedCompetition,
   type PublishedCompetitionSource,
 } from "../resolve-published-competition.ts";
+import { publicCover } from "../public-cover.ts";
 
 export class GetPublicCompetitionUseCase {
   constructor(private readonly competitions: PublishedCompetitionReaderPort) {}
@@ -20,7 +21,7 @@ export class GetPublicCompetitionUseCase {
   }
 }
 
-/** Field-by-field allowlist: no spread, so new source fields stay private by default. */
+/** Field-by-field allowlist: the source is never spread, so its new fields stay private. */
 export function toPublicCompetition(source: PublishedCompetitionSource): PublicCompetition {
   return {
     name: source.name,
@@ -33,6 +34,6 @@ export function toPublicCompetition(source: PublishedCompetitionSource): PublicC
     startsOn: source.startsOn,
     endsOn: source.endsOn,
     approvedTeamCount: source.approvedTeamCount,
-    coverPreset: source.cover.kind === "preset" ? source.cover.preset : null,
+    ...publicCover(source.cover),
   };
 }

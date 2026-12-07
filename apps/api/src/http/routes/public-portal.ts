@@ -3,27 +3,47 @@ import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicOrganizationResponseSchema,
   getPublicRankingResponseSchema,
   getPublicRulesResponseSchema,
   getPublicStandingsResponseSchema,
+  getPublicTeamResponseSchema,
   getPublicTeamsResponseSchema,
   listPublicCompetitionsResponseSchema,
+  publicCompetitionCoverPath,
+  publicIncludes,
+  publicOrganizationLogoPath,
+  resolvePublicMediaResponseSchema,
 } from "@futrob/api-contracts";
-import { asPublicCompetitionKey, type PublicBracket } from "@futrob/public-portal";
+import {
+  asPublicCompetitionKey,
+  type PublicBracket,
+  type PublicCalendarEntry,
+  type PublicImage,
+  type PublicStandingRow,
+} from "@futrob/public-portal";
 import type { AppDeps } from "@/app.ts";
+import { DEFAULT_WEB_BASE_URL } from "@/config/env.ts";
 import { failureToHttp } from "@/http/errors.ts";
-import { createOpenApiRouter } from "@/http/openapi/router.ts";
+import { createBffOpenApiRouter, createOpenApiRouter } from "@/http/openapi/router.ts";
 import {
   getPublicBracketRoute,
   getPublicCalendarRoute,
   getPublicCompetitionRoute,
+  getPublicOrganizationRoute,
   getPublicRankingRoute,
   getPublicRulesRoute,
   getPublicStandingsRoute,
+  getPublicTeamRoute,
   getPublicTeamsRoute,
   listPublicCompetitionsRoute,
+  resolvePublicCompetitionCoverRoute,
+  resolvePublicOrganizationLogoRoute,
 } from "@/http/openapi/routes/public-portal.ts";
-import { publicJsonResponse } from "@/utils/http-response.ts";
+import { jsonResponse, publicJsonResponse } from "@/utils/http-response.ts";
+
+/** A team page row is new, so it carries every opt-in field. */
+const TEAM_PAGE_ROW_FIELDS: ReadonlySet<string> = new Set(["deductions", "team_refs"]);
 
 const keyOf = (params: { readonly organizationSlug: string; readonly competitionKey: string }) =>
   asPublicCompetitionKey(params.organizationSlug, params.competitionKey);
@@ -36,6 +56,10 @@ const keyOf = (params: { readonly organizationSlug: string; readonly competition
 export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
   const router = createOpenApiRouter();
   const { publicPortal } = deps.modules;
+  const webBaseUrl = (deps.webBaseUrl ?? DEFAULT_WEB_BASE_URL).replace(/\/+$/, "");
+  /** Absolute URL of an uploaded image on the web's public media route, versioned by upload. */
+  const mediaUrl = (path: string, image: PublicImage | null) =>
+    image ? `${webBaseUrl}${path}?v=${encodeURIComponent(image.version)}` : null;
 
   router.openapi(listPublicCompetitionsRoute, async () => {
     const { competitions } = await publicPortal.listCompetitions.execute();
@@ -51,17 +75,30 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
   });
 
   router.openapi(getPublicCompetitionRoute, async (c) => {
-    const result = await publicPortal.getCompetition.execute({ key: keyOf(c.req.valid("param")) });
+    const params = c.req.valid("param");
+    const result = await publicPortal.getCompetition.execute({ key: keyOf(params) });
     if (!result.isOk()) return failureToHttp(result.error);
+    const { coverImage, ...portada } = result.value;
+    // Older clients validate the portada strictly, so `coverImageUrl` is sent only when asked for.
+    const coverImageUrl = publicIncludes(c.req.valid("query").include).has("cover")
+      ? mediaUrl(
+          publicCompetitionCoverPath(params.organizationSlug, params.competitionKey),
+          coverImage,
+        )
+      : undefined;
     return publicJsonResponse(
-      getPublicCompetitionResponseSchema.parse({ competition: result.value }),
+      getPublicCompetitionResponseSchema.parse({ competition: { ...portada, coverImageUrl } }),
     );
   });
 
   router.openapi(getPublicStandingsRoute, async (c) => {
     const result = await publicPortal.getStandings.execute({ key: keyOf(c.req.valid("param")) });
     if (!result.isOk()) return failureToHttp(result.error);
-    const { tables, swiss, updatedAt } = result.value;
+    const includes = publicIncludes(c.req.valid("query").include);
+    const rowsToWire = (rows: readonly PublicStandingRow[]) =>
+      rows.map((row) => standingRowToWire(row, includes));
+    const tables = result.value.tables.map((table) => ({ ...table, rows: rowsToWire(table.rows) }));
+    const { swiss, updatedAt } = result.value;
     const { standings } = getPublicStandingsResponseSchema.parse({
       standings: {
         tables,
@@ -72,7 +109,7 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
         updatedAt: updatedAt ? updatedAt.toISOString() : null,
       },
     });
-    if (c.req.valid("query").include === "tables") return publicJsonResponse({ standings });
+    if (includes.has("tables")) return publicJsonResponse({ standings });
     // Older clients validate `standings` strictly, so an unknown `tables` key would fail them.
     const { tables: _requestedOnly, ...withoutTables } = standings;
     return publicJsonResponse({ standings: withoutTables });
@@ -87,16 +124,7 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
       getPublicCalendarResponseSchema.parse({
         calendar: {
           timeZone: result.value.timeZone,
-          entries: result.value.entries.map((entry) => ({
-            roundNumber: entry.roundNumber,
-            scheduledStartAt: entry.scheduledStartAt.toISOString(),
-            homeTeamName: entry.homeTeamName,
-            awayTeamName: entry.awayTeamName,
-            status: entry.status,
-            score: entry.score,
-            // Undefined is dropped from the JSON: clients that did not ask keep the old shape.
-            resultOrigin: withOrigin ? entry.resultOrigin : undefined,
-          })),
+          entries: result.value.entries.map((entry) => calendarEntryToWire(entry, withOrigin)),
         },
       }),
     );
@@ -105,7 +133,72 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
   router.openapi(getPublicTeamsRoute, async (c) => {
     const result = await publicPortal.getTeams.execute({ key: keyOf(c.req.valid("param")) });
     if (!result.isOk()) return failureToHttp(result.error);
-    return publicJsonResponse(getPublicTeamsResponseSchema.parse(result.value));
+    // Older clients validate each team strictly, so `ref` is sent only when asked for.
+    const withRefs = publicIncludes(c.req.valid("query").include).has("refs");
+    return publicJsonResponse(
+      getPublicTeamsResponseSchema.parse({
+        teams: result.value.teams.map(({ name, ref }) => ({
+          name,
+          ref: withRefs ? ref : undefined,
+        })),
+      }),
+    );
+  });
+
+  router.openapi(getPublicTeamRoute, async (c) => {
+    const params = c.req.valid("param");
+    const result = await publicPortal.getTeam.execute({
+      key: keyOf(params),
+      teamRef: params.teamRef,
+    });
+    if (!result.isOk()) return failureToHttp(result.error);
+    const team = result.value;
+    return publicJsonResponse(
+      getPublicTeamResponseSchema.parse({
+        team: {
+          ref: team.ref,
+          name: team.name,
+          crestUrl: team.crestUrl,
+          roster: team.roster.map(({ playerName }) => ({ playerName })),
+          results: team.results.map((entry) => calendarEntryToWire(entry, true)),
+          standings: team.standings.map(({ stageKind, groupLabel, row }) => ({
+            stageKind,
+            groupLabel,
+            row: standingRowToWire(row, TEAM_PAGE_ROW_FIELDS),
+          })),
+        },
+      }),
+    );
+  });
+
+  router.openapi(getPublicOrganizationRoute, async (c) => {
+    const result = await publicPortal.getOrganization.execute({
+      slug: c.req.valid("param").organizationSlug,
+    });
+    if (!result.isOk()) return failureToHttp(result.error);
+    const organization = result.value;
+    return publicJsonResponse(
+      getPublicOrganizationResponseSchema.parse({
+        organization: {
+          slug: organization.slug,
+          name: organization.name,
+          logoUrl: mediaUrl(publicOrganizationLogoPath(organization.slug), organization.logo),
+        },
+        competitions: organization.competitions.map((competition) => ({
+          competitionKey: competition.competitionKey,
+          name: competition.name,
+          status: competition.status,
+          format: competition.format,
+          startsOn: competition.startsOn,
+          endsOn: competition.endsOn,
+          coverPreset: competition.coverPreset,
+          coverImageUrl: mediaUrl(
+            publicCompetitionCoverPath(organization.slug, competition.competitionKey),
+            competition.coverImage,
+          ),
+        })),
+      }),
+    );
   });
 
   router.openapi(getPublicRulesRoute, async (c) => {
@@ -138,6 +231,50 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
   });
 
   app.route("/", router);
+
+  // Service-only: the storage key holds the organization id, so only the web Worker sees it.
+  const internal = createBffOpenApiRouter(deps);
+  internal.openapi(resolvePublicOrganizationLogoRoute, async (c) => {
+    const result = await publicPortal.resolveMedia.organizationLogo({
+      slug: c.req.valid("param").organizationSlug,
+    });
+    if (!result.isOk()) return failureToHttp(result.error);
+    return jsonResponse(resolvePublicMediaResponseSchema.parse(result.value));
+  });
+  internal.openapi(resolvePublicCompetitionCoverRoute, async (c) => {
+    const result = await publicPortal.resolveMedia.competitionCover({
+      key: keyOf(c.req.valid("param")),
+    });
+    if (!result.isOk()) return failureToHttp(result.error);
+    return jsonResponse(resolvePublicMediaResponseSchema.parse(result.value));
+  });
+  app.route("/", internal);
+}
+
+/**
+ * Opt-in row fields are left undefined when not asked for, which drops them from the JSON:
+ * older clients validate rows strictly and keep the shape they know.
+ */
+function standingRowToWire(row: PublicStandingRow, includes: ReadonlySet<string>) {
+  const { teamRef, pointsDeducted, ...shared } = row;
+  return {
+    ...shared,
+    pointsDeducted: includes.has("deductions") ? pointsDeducted : undefined,
+    teamRef: includes.has("team_refs") ? teamRef : undefined,
+  };
+}
+
+function calendarEntryToWire(entry: PublicCalendarEntry, withOrigin: boolean) {
+  return {
+    roundNumber: entry.roundNumber,
+    scheduledStartAt: entry.scheduledStartAt.toISOString(),
+    homeTeamName: entry.homeTeamName,
+    awayTeamName: entry.awayTeamName,
+    status: entry.status,
+    score: entry.score,
+    // Undefined is dropped from the JSON: clients that did not ask keep the old shape.
+    resultOrigin: withOrigin ? entry.resultOrigin : undefined,
+  };
 }
 
 function bracketToWire(bracket: PublicBracket | null) {

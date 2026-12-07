@@ -5,7 +5,10 @@ import { createGameDataResource } from "./resources/game-data.ts";
 import { createIdentityResource } from "./resources/identity.ts";
 import { createMetaResource } from "./resources/meta.ts";
 import { createOrganizationsResource } from "./resources/organizations.ts";
-import { createPublicPortalResource } from "./resources/public-portal.ts";
+import {
+  createPublicMediaResource,
+  createPublicPortalResource,
+} from "./resources/public-portal.ts";
 import { createResultsResource } from "./resources/results.ts";
 import { createTeamsResource } from "./resources/teams.ts";
 import { createAuthorizationResource } from "./resources/authorization.ts";
@@ -33,6 +36,7 @@ export function createFutrobClient(options: CreateFutrobClientOptions) {
     teams: createTeamsResource(http),
     encounters: createEncountersResource(http),
     publicPortal: createPublicPortalResource(http),
+    publicMedia: createPublicMediaResource(http),
     results: createResultsResource(http),
     authorization: createAuthorizationResource(http),
     billing: createBillingResource(http),

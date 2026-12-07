@@ -1,8 +1,10 @@
 import type {
   GetPublicBracketResponse,
+  GetPublicOrganizationResponse,
   GetPublicRankingResponse,
   GetPublicRulesResponse,
   GetPublicStandingsResponse,
+  GetPublicTeamResponse,
   PublicCalendarEntryDto,
   PublicCompetitionDto,
 } from "@futrob/api-contracts";
@@ -225,4 +227,70 @@ export const publicRulesFixture: GetPublicRulesResponse["rules"] = {
     },
   ],
   maxRosterSize: null,
+};
+
+/** A team page (#368): ranked in group A with a sanction, one official result. */
+export const publicTeamFixture: GetPublicTeamResponse["team"] = {
+  ref: "Zk3pQ9wX1aB2",
+  name: "Real Sur",
+  crestUrl: "https://media.example.com/crests/real-sur.png",
+  roster: [{ playerName: "ElTanque" }, { playerName: "Pibe_9" }],
+  results: [
+    {
+      roundNumber: 1,
+      scheduledStartAt: "2026-11-03T01:00:00.000Z",
+      homeTeamName: "Atlético Norte",
+      awayTeamName: "Real Sur",
+      status: "official",
+      score: [{ homeGoals: 2, awayGoals: 1 }],
+    },
+  ],
+  standings: [
+    {
+      stageKind: "groups",
+      groupLabel: "A",
+      row: {
+        position: 2,
+        teamName: "Real Sur",
+        played: 1,
+        wins: 0,
+        draws: 0,
+        losses: 1,
+        goalsFor: 1,
+        goalsAgainst: 2,
+        goalDifference: -1,
+        points: 0,
+        form: ["loss"],
+        pointsDeducted: 3,
+        teamRef: "Zk3pQ9wX1aB2",
+      },
+    },
+  ],
+};
+
+export const publicOrganizationFixture: GetPublicOrganizationResponse = {
+  organization: { slug: "liga-norte", name: "Liga Norte", logoUrl: null },
+  competitions: [
+    {
+      competitionKey: "cmp_apertura",
+      name: "Liga Norte Apertura",
+      status: "published",
+      format: "league-playoffs",
+      startsOn: "2026-11-02",
+      endsOn: "2026-12-20",
+      coverPreset: "league",
+      coverImageUrl: null,
+    },
+    {
+      competitionKey: "cmp_copa",
+      name: "Copa Invierno",
+      status: "finished",
+      format: "knockout",
+      startsOn: "2026-06-01",
+      endsOn: "2026-07-15",
+      coverPreset: null,
+      coverImageUrl:
+        "https://futrob.app/media/public/organizations/liga-norte/competitions/cmp_copa/cover?v=1",
+    },
+  ],
 };

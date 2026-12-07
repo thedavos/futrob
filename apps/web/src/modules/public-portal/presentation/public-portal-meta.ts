@@ -1,9 +1,12 @@
-import type { PublicCompetitionDto } from "@futrob/api-contracts";
+import type { GetPublicOrganizationResponse, PublicCompetitionDto } from "@futrob/api-contracts";
 import { COMPETITION_COVER_ASSETS } from "@/modules/competitions/presentation/competition-cover-assets.ts";
+import { absoluteUrl, DEFAULT_SOCIAL_IMAGE } from "@/shared/infrastructure/seo/page-head.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   PORTAL_SECTIONS,
+  portalOrganizationPath,
   portalPath,
+  portalTeamPath,
   type PortalRef,
   type PortalSection,
 } from "./public-portal-model.ts";
@@ -28,8 +31,57 @@ export function portalSectionAt(ref: PortalRef, pathname: string): PortalSection
 const COVER_SIZE = { width: 1254, height: 1254 } as const;
 const CLASSIC_COVER_SIZE = { width: 526, height: 640 } as const;
 
-function absolute(origin: string, src: string): string {
-  return /^(https?:|data:)/.test(src) ? src : `${origin}${src}`;
+type CompetitionImage = Pick<PublicCompetitionDto, "name" | "coverPreset" | "coverImageUrl">;
+
+interface SocialImage {
+  readonly url: string;
+  /** Known only for the bundled presets; an upload's size is whatever the organizer sent. */
+  readonly size: { readonly width: number; readonly height: number } | null;
+}
+
+/** The uploaded cover when there is one, else the preset illustration the hero also shows. */
+function competitionSocialImage(origin: string, competition: CompetitionImage): SocialImage {
+  if (competition.coverImageUrl) return { url: competition.coverImageUrl, size: null };
+  return {
+    url: absoluteUrl(origin, COMPETITION_COVER_ASSETS[competition.coverPreset ?? "cup"].src),
+    size: competition.coverPreset === "classic" ? CLASSIC_COVER_SIZE : COVER_SIZE,
+  };
+}
+
+/** Open Graph and Twitter tags of one public page; they replace the root defaults by key. */
+function socialHead(input: {
+  readonly title: string;
+  readonly description: string;
+  readonly url: string;
+  readonly image: SocialImage;
+  readonly imageAlt: string;
+}) {
+  const { description, image, imageAlt, title, url } = input;
+  return {
+    meta: [
+      { title },
+      { name: "description", content: description },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: url },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:image", content: image.url },
+      ...(image.size
+        ? [
+            { property: "og:image:width", content: String(image.size.width) },
+            { property: "og:image:height", content: String(image.size.height) },
+          ]
+        : []),
+      { property: "og:image:alt", content: imageAlt },
+      // Covers and logos are not 1.91:1 banners, so they preview as a small card.
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: title },
+      { name: "twitter:description", content: description },
+      { name: "twitter:image", content: image.url },
+      { name: "twitter:image:alt", content: imageAlt },
+    ],
+    links: [{ rel: "canonical", href: url }],
+  };
 }
 
 /**
@@ -40,40 +92,60 @@ function absolute(origin: string, src: string): string {
 export function portalHead(input: {
   readonly origin: string;
   readonly ref: PortalRef;
-  readonly competition: Pick<PublicCompetitionDto, "name" | "coverPreset">;
+  readonly competition: CompetitionImage;
   readonly section: PortalSection | null;
   readonly t: Translator;
 }) {
   const { origin, ref, competition, t } = input;
   const section = input.section ?? "cover";
-  const title =
-    section === "cover"
-      ? `${competition.name} | Futrob`
-      : `${t(SECTION_TITLE_KEYS[section])} · ${competition.name} | Futrob`;
-  const description = t("portal.meta.description", { name: competition.name });
-  const url = `${origin}${portalPath(ref, section)}`;
-  const image = absolute(origin, COMPETITION_COVER_ASSETS[competition.coverPreset ?? "cup"].src);
-  const imageSize = competition.coverPreset === "classic" ? CLASSIC_COVER_SIZE : COVER_SIZE;
-  const imageAlt = competition.name;
-  return {
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: url },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:image", content: image },
-      { property: "og:image:width", content: String(imageSize.width) },
-      { property: "og:image:height", content: String(imageSize.height) },
-      { property: "og:image:alt", content: imageAlt },
-      // The cover is not a 1.91:1 banner, so it previews as a small card.
-      { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: title },
-      { name: "twitter:description", content: description },
-      { name: "twitter:image", content: image },
-      { name: "twitter:image:alt", content: imageAlt },
-    ],
-    links: [{ rel: "canonical", href: url }],
-  };
+  return socialHead({
+    title:
+      section === "cover"
+        ? `${competition.name} | Futrob`
+        : `${t(SECTION_TITLE_KEYS[section])} · ${competition.name} | Futrob`,
+    description: t("portal.meta.description", { name: competition.name }),
+    url: `${origin}${portalPath(ref, section)}`,
+    image: competitionSocialImage(origin, competition),
+    imageAlt: competition.name,
+  });
+}
+
+/** `<head>` of `/{organizationSlug}`: its logo when uploaded, the Futrob card otherwise. */
+export function portalOrganizationHead(input: {
+  readonly origin: string;
+  readonly organization: GetPublicOrganizationResponse["organization"];
+  readonly t: Translator;
+}) {
+  const { organization, origin, t } = input;
+  return socialHead({
+    title: `${organization.name} | Futrob`,
+    description: t("portal.organization.meta.description", { name: organization.name }),
+    url: `${origin}${portalOrganizationPath(organization.slug)}`,
+    image: organization.logoUrl
+      ? { url: organization.logoUrl, size: null }
+      : { url: absoluteUrl(origin, DEFAULT_SOCIAL_IMAGE.path), size: DEFAULT_SOCIAL_IMAGE },
+    imageAlt: organization.name,
+  });
+}
+
+/** `<head>` of a team page: `{team} · {competition} | Futrob`, previewed with the cover. */
+export function portalTeamHead(input: {
+  readonly origin: string;
+  readonly ref: PortalRef;
+  readonly teamRef: string;
+  readonly teamName: string;
+  readonly competition: CompetitionImage;
+  readonly t: Translator;
+}) {
+  const { competition, origin, ref, t, teamName, teamRef } = input;
+  return socialHead({
+    title: `${teamName} · ${competition.name} | Futrob`,
+    description: t("portal.team.meta.description", {
+      team: teamName,
+      competition: competition.name,
+    }),
+    url: `${origin}${portalTeamPath(ref, teamRef)}`,
+    image: competitionSocialImage(origin, competition),
+    imageAlt: competition.name,
+  });
 }

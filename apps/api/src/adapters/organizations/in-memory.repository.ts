@@ -22,7 +22,7 @@ import {
   INVITATION_STATUS,
   invitationStatusAt,
   parseOrganizationLogo,
-  parseOrganizationSlug,
+  parseStoredOrganizationSlug,
   REDEEM_POLICY,
 } from "@futrob/organizations";
 import type { ActorId, OrganizationId } from "@futrob/shared-kernel";
@@ -359,7 +359,7 @@ export function rehydrateOrganization(row: {
   creation_key?: string | null;
 }): Organization {
   const id = asOrganizationId(row.id);
-  const slug = parseOrganizationSlug(row.slug);
+  const slug = parseStoredOrganizationSlug(row.slug);
   const logo = parseOrganizationLogo(
     row.logo_kind === "upload"
       ? { kind: "upload", key: row.logo_value ?? "" }

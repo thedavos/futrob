@@ -2743,6 +2743,93 @@ paths:
         table (#359). 409 `scheduling.advancement_not_reversible` when a
         qualifier that would move already has a selection or official result;
         nothing changes.
+  /internal/public-media/organizations/{organizationSlug}/competitions/{competitionKey}/cover:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: competitionKey
+          in: path
+      responses:
+        "200":
+          description: Storage key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvePublicMediaResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/ApiError"
+        "404":
+          description: "`public_portal.media_not_found`: a preset cover, or a competition
+            the portal does not show"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: resolvePublicCompetitionCover
+      tags:
+        - public-portal
+      summary: Resolve the uploaded cover of a published competition to its storage key
+      description: Service-only, authenticated with the BFF service secret. Answers
+        the storage key the web's public media route streams. The key holds the
+        organization id, so it must never reach a browser or a public response.
+  /internal/public-media/organizations/{organizationSlug}/logo:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+      responses:
+        "200":
+          description: Storage key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvePublicMediaResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/ApiError"
+        "404":
+          description: "`public_portal.media_not_found`: a monogram, an unknown slug, or
+            an organization without a public competition"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: resolvePublicOrganizationLogo
+      tags:
+        - public-portal
+      summary: Resolve the uploaded logo of a public organization to its storage key
+      description: Service-only, authenticated with the BFF service secret. Answers
+        the storage key the web's public media route streams. The key holds the
+        organization id, so it must never reach a browser or a public response.
   /internal/rate-limits/check:
     post:
       responses:
@@ -8554,6 +8641,49 @@ paths:
                 - token
       parameters:
         - $ref: "#/components/parameters/RequestId"
+  /public/organizations/{organizationSlug}:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+      responses:
+        "200":
+          description: Allowlisted organization page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetPublicOrganizationResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "404":
+          description: "`public_portal.organization_not_found`: the slug is unknown or the
+            organization has no public competition"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: getPublicOrganization
+      tags:
+        - public-portal
+      summary: Read the public page of an organization
+      description: "Anonymous and shareable: no session or service credentials are
+        read. Successful responses send `Cache-Control: public, max-age=0,
+        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. Name,
+        logo URL on the web's public media route, and the organization's
+        published, paused or finished competitions listed in Explore, newest
+        update first. Unlisted competitions stay reachable by their own link but
+        are not listed."
+      security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}:
     get:
       parameters:
@@ -8572,6 +8702,12 @@ paths:
           required: true
           name: competitionKey
           in: path
+        - schema:
+            type: string
+            pattern: ^(cover)(,(cover))*$
+          required: false
+          name: include
+          in: query
       responses:
         "200":
           description: Allowlisted portada fields
@@ -8598,7 +8734,11 @@ paths:
       summary: Read the sanitized portada of a published competition
       description: "Anonymous and shareable: no session or service credentials are
         read. Successful responses send `Cache-Control: public, max-age=0,
-        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`."
+        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With
+        `include=cover`, `coverImageUrl` is the absolute URL of the uploaded
+        cover on the web's public media route (by organization slug and
+        competition key, never the storage key), or null for a preset; without
+        it the field is omitted."
       security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/bracket:
     get:
@@ -8838,8 +8978,7 @@ paths:
           in: path
         - schema:
             type: string
-            enum:
-              - tables
+            pattern: ^(tables|deductions|team_refs)(,(tables|deductions|team_refs))*$
           required: false
           name: include
           in: query
@@ -8869,10 +9008,13 @@ paths:
       summary: Read the official table of a published competition
       description: "Anonymous and shareable: no session or service credentials are
         read. Successful responses send `Cache-Control: public, max-age=0,
-        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With
-        `include=tables`, `tables` holds one table per league, group or Swiss
-        stage; without it the response omits `tables` and `rows` is the first
-        table, the shape older clients accept (#359)."
+        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`.
+        `include` is a comma-separated list. `tables` adds one table per league,
+        group or Swiss stage; without it the response omits `tables` and `rows`
+        is the first table, the shape older clients accept (#359). `deductions`
+        adds `pointsDeducted` (points active sanctions took away, already out of
+        `points`; never the sanction) and `team_refs` adds `teamRef` to every
+        row, `rows` included (#368)."
       security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/teams:
     get:
@@ -8892,6 +9034,12 @@ paths:
           required: true
           name: competitionKey
           in: path
+        - schema:
+            type: string
+            pattern: ^(refs)(,(refs))*$
+          required: false
+          name: include
+          in: query
       responses:
         "200":
           description: Team names, alphabetical
@@ -8918,7 +9066,76 @@ paths:
       summary: List the approved teams of a published competition
       description: "Anonymous and shareable: no session or service credentials are
         read. Successful responses send `Cache-Control: public, max-age=0,
-        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`."
+        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With
+        `include=refs`, each team carries `ref`, the opaque competition-scoped
+        reference of its public page."
+      security: []
+  /public/organizations/{organizationSlug}/competitions/{competitionKey}/teams/{teamRef}:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: competitionKey
+          in: path
+        - schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+          required: true
+          name: teamRef
+          in: path
+      responses:
+        "200":
+          description: Allowlisted team page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetPublicTeamResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400":
+          description: Malformed team reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "404":
+          description: The organization or competition is unknown, the competition belongs
+            to another organization, or it is not published; or
+            `public_portal.team_not_found` when the reference names no team of
+            the competition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: getPublicTeam
+      tags:
+        - public-portal
+      summary: Read the public page of one team of a published competition
+      description: "Anonymous and shareable: no session or service credentials are
+        read. Successful responses send `Cache-Control: public, max-age=0,
+        s-maxage=30, stale-while-revalidate=60`; errors are `no-store`.
+        `teamRef` is the opaque reference from the teams list or a table row; it
+        is scoped to the competition and is not the team id. The page has the
+        crest, the game accounts the roster declared, approved results and
+        official table rows only."
       security: []
   /public/plans:
     get:
@@ -19774,6 +19991,11 @@ components:
                 - pre-season
                 - supercup
                 - null
+            coverImageUrl:
+              type:
+                - string
+                - "null"
+              format: uri
           required:
             - name
             - status
@@ -19789,6 +20011,97 @@ components:
           additionalProperties: false
       required:
         - competition
+      additionalProperties: false
+    GetPublicOrganizationResponse:
+      type: object
+      properties:
+        organization:
+          type: object
+          properties:
+            slug:
+              type: string
+              minLength: 1
+              maxLength: 64
+            name:
+              type: string
+            logoUrl:
+              type:
+                - string
+                - "null"
+              format: uri
+          required:
+            - slug
+            - name
+            - logoUrl
+          additionalProperties: false
+        competitions:
+          type: array
+          items:
+            type: object
+            properties:
+              competitionKey:
+                type: string
+                minLength: 1
+                maxLength: 128
+              name:
+                type: string
+              status:
+                type: string
+                enum:
+                  - published
+                  - paused
+                  - finished
+              format:
+                type: string
+                enum:
+                  - league
+                  - knockout
+                  - groups-knockout
+                  - league-playoffs
+                  - swiss
+              startsOn:
+                type:
+                  - string
+                  - "null"
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              endsOn:
+                type:
+                  - string
+                  - "null"
+                pattern: ^\d{4}-\d{2}-\d{2}$
+              coverPreset:
+                type:
+                  - string
+                  - "null"
+                enum:
+                  - cup
+                  - classic
+                  - friendlies
+                  - groups
+                  - league
+                  - lightning
+                  - playoffs
+                  - pre-season
+                  - supercup
+                  - null
+              coverImageUrl:
+                type:
+                  - string
+                  - "null"
+                format: uri
+            required:
+              - competitionKey
+              - name
+              - status
+              - format
+              - startsOn
+              - endsOn
+              - coverPreset
+              - coverImageUrl
+            additionalProperties: false
+      required:
+        - organization
+        - competitions
       additionalProperties: false
     GetPublicRankingResponse:
       type: object
@@ -20034,6 +20347,12 @@ components:
                           minimum: 0
                         withdrawn:
                           type: boolean
+                        pointsDeducted:
+                          type: integer
+                          minimum: 0
+                        teamRef:
+                          type: string
+                          pattern: ^[A-Za-z0-9_-]{1,64}$
                       required:
                         - position
                         - teamName
@@ -20102,6 +20421,12 @@ components:
                     minimum: 0
                   withdrawn:
                     type: boolean
+                  pointsDeducted:
+                    type: integer
+                    minimum: 0
+                  teamRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{1,64}$
                 required:
                   - position
                   - teamName
@@ -20158,6 +20483,189 @@ components:
       required:
         - standings
       additionalProperties: false
+    GetPublicTeamResponse:
+      type: object
+      properties:
+        team:
+          type: object
+          properties:
+            ref:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{1,64}$
+            name:
+              type: string
+            crestUrl:
+              type:
+                - string
+                - "null"
+              format: uri
+            roster:
+              type: array
+              items:
+                type: object
+                properties:
+                  playerName:
+                    type: string
+                required:
+                  - playerName
+                additionalProperties: false
+            results:
+              type: array
+              items:
+                type: object
+                properties:
+                  roundNumber:
+                    type: integer
+                    exclusiveMinimum: 0
+                  scheduledStartAt:
+                    type: string
+                    format: date-time
+                  homeTeamName:
+                    type: string
+                  awayTeamName:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                      - scheduled
+                      - awaiting_result
+                      - official
+                  score:
+                    type:
+                      - array
+                      - "null"
+                    items:
+                      type: object
+                      properties:
+                        homeGoals:
+                          type: integer
+                          minimum: 0
+                        awayGoals:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - homeGoals
+                        - awayGoals
+                      additionalProperties: false
+                    minItems: 1
+                    maxItems: 2
+                  resultOrigin:
+                    type:
+                      - string
+                      - "null"
+                    enum:
+                      - manual_result
+                      - walkover
+                      - administrative_defeat
+                      - null
+                required:
+                  - roundNumber
+                  - scheduledStartAt
+                  - homeTeamName
+                  - awayTeamName
+                  - status
+                  - score
+                additionalProperties: false
+            standings:
+              type: array
+              items:
+                type: object
+                properties:
+                  stageKind:
+                    type:
+                      - string
+                      - "null"
+                    enum:
+                      - league
+                      - groups
+                      - swiss
+                      - null
+                  groupLabel:
+                    type:
+                      - string
+                      - "null"
+                    minLength: 1
+                  row:
+                    type: object
+                    properties:
+                      position:
+                        type: integer
+                        exclusiveMinimum: 0
+                      teamName:
+                        type: string
+                      played:
+                        type: integer
+                        minimum: 0
+                      wins:
+                        type: integer
+                        minimum: 0
+                      draws:
+                        type: integer
+                        minimum: 0
+                      losses:
+                        type: integer
+                        minimum: 0
+                      goalsFor:
+                        type: integer
+                        minimum: 0
+                      goalsAgainst:
+                        type: integer
+                        minimum: 0
+                      goalDifference:
+                        type: integer
+                      points:
+                        type: integer
+                      form:
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - win
+                            - draw
+                            - loss
+                        maxItems: 5
+                      buchholz:
+                        type: integer
+                      byes:
+                        type: integer
+                        minimum: 0
+                      withdrawn:
+                        type: boolean
+                      pointsDeducted:
+                        type: integer
+                        minimum: 0
+                      teamRef:
+                        type: string
+                        pattern: ^[A-Za-z0-9_-]{1,64}$
+                    required:
+                      - position
+                      - teamName
+                      - played
+                      - wins
+                      - draws
+                      - losses
+                      - goalsFor
+                      - goalsAgainst
+                      - goalDifference
+                      - points
+                      - form
+                    additionalProperties: false
+                required:
+                  - stageKind
+                  - groupLabel
+                  - row
+                additionalProperties: false
+          required:
+            - ref
+            - name
+            - crestUrl
+            - roster
+            - results
+            - standings
+          additionalProperties: false
+      required:
+        - team
+      additionalProperties: false
     GetPublicTeamsResponse:
       type: object
       properties:
@@ -20168,6 +20676,9 @@ components:
             properties:
               name:
                 type: string
+              ref:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
             required:
               - name
             additionalProperties: false
@@ -27218,6 +27729,11 @@ components:
             - pre-season
             - supercup
             - null
+        coverImageUrl:
+          type:
+            - string
+            - "null"
+          format: uri
       required:
         - name
         - status
@@ -27290,6 +27806,69 @@ components:
       required:
         - homeGoals
         - awayGoals
+      additionalProperties: false
+    PublicOrganizationCompetition:
+      type: object
+      properties:
+        competitionKey:
+          type: string
+          minLength: 1
+          maxLength: 128
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+            - published
+            - paused
+            - finished
+        format:
+          type: string
+          enum:
+            - league
+            - knockout
+            - groups-knockout
+            - league-playoffs
+            - swiss
+        startsOn:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        endsOn:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        coverPreset:
+          type:
+            - string
+            - "null"
+          enum:
+            - cup
+            - classic
+            - friendlies
+            - groups
+            - league
+            - lightning
+            - playoffs
+            - pre-season
+            - supercup
+            - null
+        coverImageUrl:
+          type:
+            - string
+            - "null"
+          format: uri
+      required:
+        - competitionKey
+        - name
+        - status
+        - format
+        - startsOn
+        - endsOn
+        - coverPreset
+        - coverImageUrl
       additionalProperties: false
     PublicStageRules:
       type: object
@@ -27403,6 +27982,12 @@ components:
           minimum: 0
         withdrawn:
           type: boolean
+        pointsDeducted:
+          type: integer
+          minimum: 0
+        teamRef:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
       required:
         - position
         - teamName
@@ -27486,6 +28071,12 @@ components:
                 minimum: 0
               withdrawn:
                 type: boolean
+              pointsDeducted:
+                type: integer
+                minimum: 0
+              teamRef:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
             required:
               - position
               - teamName
@@ -27504,6 +28095,270 @@ components:
         - groupLabel
         - qualifyingSpots
         - rows
+      additionalProperties: false
+    PublicTeamProfile:
+      type: object
+      properties:
+        ref:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        name:
+          type: string
+        crestUrl:
+          type:
+            - string
+            - "null"
+          format: uri
+        roster:
+          type: array
+          items:
+            type: object
+            properties:
+              playerName:
+                type: string
+            required:
+              - playerName
+            additionalProperties: false
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              roundNumber:
+                type: integer
+                exclusiveMinimum: 0
+              scheduledStartAt:
+                type: string
+                format: date-time
+              homeTeamName:
+                type: string
+              awayTeamName:
+                type: string
+              status:
+                type: string
+                enum:
+                  - scheduled
+                  - awaiting_result
+                  - official
+              score:
+                type:
+                  - array
+                  - "null"
+                items:
+                  type: object
+                  properties:
+                    homeGoals:
+                      type: integer
+                      minimum: 0
+                    awayGoals:
+                      type: integer
+                      minimum: 0
+                  required:
+                    - homeGoals
+                    - awayGoals
+                  additionalProperties: false
+                minItems: 1
+                maxItems: 2
+              resultOrigin:
+                type:
+                  - string
+                  - "null"
+                enum:
+                  - manual_result
+                  - walkover
+                  - administrative_defeat
+                  - null
+            required:
+              - roundNumber
+              - scheduledStartAt
+              - homeTeamName
+              - awayTeamName
+              - status
+              - score
+            additionalProperties: false
+        standings:
+          type: array
+          items:
+            type: object
+            properties:
+              stageKind:
+                type:
+                  - string
+                  - "null"
+                enum:
+                  - league
+                  - groups
+                  - swiss
+                  - null
+              groupLabel:
+                type:
+                  - string
+                  - "null"
+                minLength: 1
+              row:
+                type: object
+                properties:
+                  position:
+                    type: integer
+                    exclusiveMinimum: 0
+                  teamName:
+                    type: string
+                  played:
+                    type: integer
+                    minimum: 0
+                  wins:
+                    type: integer
+                    minimum: 0
+                  draws:
+                    type: integer
+                    minimum: 0
+                  losses:
+                    type: integer
+                    minimum: 0
+                  goalsFor:
+                    type: integer
+                    minimum: 0
+                  goalsAgainst:
+                    type: integer
+                    minimum: 0
+                  goalDifference:
+                    type: integer
+                  points:
+                    type: integer
+                  form:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - win
+                        - draw
+                        - loss
+                    maxItems: 5
+                  buchholz:
+                    type: integer
+                  byes:
+                    type: integer
+                    minimum: 0
+                  withdrawn:
+                    type: boolean
+                  pointsDeducted:
+                    type: integer
+                    minimum: 0
+                  teamRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{1,64}$
+                required:
+                  - position
+                  - teamName
+                  - played
+                  - wins
+                  - draws
+                  - losses
+                  - goalsFor
+                  - goalsAgainst
+                  - goalDifference
+                  - points
+                  - form
+                additionalProperties: false
+            required:
+              - stageKind
+              - groupLabel
+              - row
+            additionalProperties: false
+      required:
+        - ref
+        - name
+        - crestUrl
+        - roster
+        - results
+        - standings
+      additionalProperties: false
+    PublicTeamStanding:
+      type: object
+      properties:
+        stageKind:
+          type:
+            - string
+            - "null"
+          enum:
+            - league
+            - groups
+            - swiss
+            - null
+        groupLabel:
+          type:
+            - string
+            - "null"
+          minLength: 1
+        row:
+          type: object
+          properties:
+            position:
+              type: integer
+              exclusiveMinimum: 0
+            teamName:
+              type: string
+            played:
+              type: integer
+              minimum: 0
+            wins:
+              type: integer
+              minimum: 0
+            draws:
+              type: integer
+              minimum: 0
+            losses:
+              type: integer
+              minimum: 0
+            goalsFor:
+              type: integer
+              minimum: 0
+            goalsAgainst:
+              type: integer
+              minimum: 0
+            goalDifference:
+              type: integer
+            points:
+              type: integer
+            form:
+              type: array
+              items:
+                type: string
+                enum:
+                  - win
+                  - draw
+                  - loss
+              maxItems: 5
+            buchholz:
+              type: integer
+            byes:
+              type: integer
+              minimum: 0
+            withdrawn:
+              type: boolean
+            pointsDeducted:
+              type: integer
+              minimum: 0
+            teamRef:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{1,64}$
+          required:
+            - position
+            - teamName
+            - played
+            - wins
+            - draws
+            - losses
+            - goalsFor
+            - goalsAgainst
+            - goalDifference
+            - points
+            - form
+          additionalProperties: false
+      required:
+        - stageKind
+        - groupLabel
+        - row
       additionalProperties: false
     RankingEligibility:
       type: object
@@ -28190,6 +29045,19 @@ components:
       required:
         - destination
         - memberships
+    ResolvePublicMediaResponse:
+      type: object
+      properties:
+        key:
+          type: string
+          minLength: 1
+        version:
+          type: string
+          minLength: 1
+      required:
+        - key
+        - version
+      additionalProperties: false
     ResolveScheduleChangeRequest:
       type: object
       properties:

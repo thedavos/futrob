@@ -44,7 +44,7 @@ export class GetPublicRankingsUseCase {
         scope,
         source.rows.map(({ playerProfileId, teamId }) => ({ playerProfileId, teamId })),
       ),
-      this.deps.teams.namesByIds(
+      this.deps.teams.identitiesOf(
         scope,
         source.rows.flatMap((row) => (row.teamId ? [row.teamId] : [])),
       ),
@@ -59,7 +59,7 @@ export class GetPublicRankingsUseCase {
           {
             position: row.position,
             playerName,
-            teamName: row.teamId ? (teams.get(row.teamId) ?? null) : null,
+            teamName: row.teamId ? (teams.get(row.teamId)?.name ?? null) : null,
             value: row.value,
             matchesPlayed: row.matchesPlayed,
           },

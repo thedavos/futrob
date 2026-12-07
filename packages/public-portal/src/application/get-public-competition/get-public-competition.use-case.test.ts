@@ -12,6 +12,7 @@ import {
 
 const PORTADA_KEYS = [
   "approvedTeamCount",
+  "coverImage",
   "coverPreset",
   "endsOn",
   "format",
@@ -42,6 +43,7 @@ describe("GetPublicCompetitionUseCase", () => {
       endsOn: null,
       approvedTeamCount: 2,
       coverPreset: "league",
+      coverImage: null,
     });
   });
 
@@ -73,12 +75,23 @@ describe("GetPublicCompetitionUseCase", () => {
     }
   });
 
-  it("hides an uploaded cover because its key names the organization", async () => {
-    const result = await new GetPublicCompetitionUseCase(
-      publishedReader(competitionSource()),
-    ).execute({ key: PUBLIC_KEY });
+  it("publishes an uploaded cover by a version of its key, never the key that names the organization", async () => {
+    const read = (key: string) =>
+      new GetPublicCompetitionUseCase(
+        publishedReader(competitionSource({ cover: { kind: "upload", key: key as never } })),
+      ).execute({ key: PUBLIC_KEY });
 
-    expect(result.isOk() && result.value.coverPreset).toBeNull();
+    const first = await read(UPLOAD_KEY);
+    const replaced = await read(`competition-covers/${ORGANIZATION_ID}/portada-2.png`);
+
+    expect(first.isOk() && first.value.coverPreset).toBeNull();
+    const version = first.isOk() ? first.value.coverImage?.version : undefined;
+    expect(version).toMatch(/^[0-9a-f]{8}$/);
+    expect(replaced.isOk() && replaced.value.coverImage?.version).not.toBe(version);
+    const wire = JSON.stringify(first.isOk() && first.value);
+    for (const secret of [UPLOAD_KEY, ORGANIZATION_ID, "competition-covers"]) {
+      expect(wire).not.toContain(secret);
+    }
   });
 
   it.each(["published", "paused", "finished"] as const)(

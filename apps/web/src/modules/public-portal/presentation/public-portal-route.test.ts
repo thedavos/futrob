@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 
-import type { GetPublicStandingsResponse, GetPublicTeamsResponse } from "@futrob/api-contracts";
+import type {
+  GetPublicOrganizationResponse,
+  GetPublicStandingsResponse,
+  GetPublicTeamResponse,
+  GetPublicTeamsResponse,
+} from "@futrob/api-contracts";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -8,7 +13,12 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { portalRefFixture, publicStandingsFixture } from "./public-portal.fixtures.ts";
+import {
+  portalRefFixture,
+  publicOrganizationFixture,
+  publicStandingsFixture,
+  publicTeamFixture,
+} from "./public-portal.fixtures.ts";
 import type { PortalRead } from "./public-portal-model.ts";
 import { sectionData } from "./public-portal-route.tsx";
 
@@ -20,6 +30,12 @@ const portalServer = vi.hoisted(() => ({
   getPublicPortalRules: vi.fn(),
   getPublicPortalStandings: vi.fn<() => Promise<PortalRead<GetPublicStandingsResponse>>>(),
   getPublicPortalTeams: vi.fn<() => Promise<PortalRead<GetPublicTeamsResponse>>>(),
+  getPublicPortalTeam: vi.fn<() => Promise<PortalRead<GetPublicTeamResponse>>>(),
+  getPublicPortalOrganization: vi.fn<() => Promise<PortalRead<GetPublicOrganizationResponse>>>(),
+}));
+
+vi.mock("@/shared/infrastructure/seo/site-origin.ts", () => ({
+  getSiteOrigin: () => "https://futrob.app",
 }));
 
 vi.mock("@/modules/public-portal/server/public-portal.functions.ts", () => portalServer);
@@ -29,6 +45,10 @@ const { Route: PortalCoverRoute } =
   await import("@/routes/$organizationSlug/$competitionKey/index.tsx");
 const { Route: PortalTeamsRoute } =
   await import("@/routes/$organizationSlug/$competitionKey/teams.tsx");
+
+const { Route: PortalTeamRoute } =
+  await import("@/routes/$organizationSlug/$competitionKey/teams_.$teamRef.tsx");
+const { Route: PortalOrganizationRoute } = await import("@/routes/$organizationSlug/index.tsx");
 
 type Read = PortalRead<{ readonly value: string }>;
 
@@ -198,5 +218,90 @@ describe("portal section loaders", () => {
     expect(PortalLayoutRoute.options.preload).toBe(false);
     expect(PortalCoverRoute.options.preload).toBe(false);
     expect(PortalTeamsRoute.options.preload).toBe(false);
+  });
+});
+
+/** Mounts a real page route's loader at `path`, alone under the root. */
+function realPageRouter(route: { readonly options: unknown }, path: string, initialEntry: string) {
+  const rootRoute = createRootRoute();
+  const options = route.options as Parameters<typeof createRoute>[0];
+  const page = createRoute({ getParentRoute: () => rootRoute, path, loader: options.loader });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([page]),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
+  });
+  const match = () => router.state.matches.find((candidate) => candidate.routeId === page.id);
+  return { router, match };
+}
+
+describe("team and organization page loaders", () => {
+  it("serves a team page, and answers not found for an unknown or malformed reference", async () => {
+    portalServer.getPublicPortalTeam.mockResolvedValue({
+      status: "ready",
+      data: { team: publicTeamFixture },
+    });
+    const ready = realPageRouter(
+      PortalTeamRoute,
+      "/$organizationSlug/$competitionKey/teams/$teamRef",
+      "/liga-norte/cmp_apertura/teams/Zk3pQ9wX1aB2",
+    );
+    await ready.router.load();
+    expect(ready.match()?.loaderData).toEqual({ team: publicTeamFixture });
+    expect(portalServer.getPublicPortalTeam).toHaveBeenCalledWith({
+      data: { ...portalRefFixture, teamRef: "Zk3pQ9wX1aB2" },
+    });
+
+    portalServer.getPublicPortalTeam.mockResolvedValue({ status: "not_found" });
+    const unknown = realPageRouter(
+      PortalTeamRoute,
+      "/$organizationSlug/$competitionKey/teams/$teamRef",
+      "/liga-norte/cmp_apertura/teams/nadie",
+    );
+    await unknown.router.load();
+    expect(unknown.match()?.status).toBe("notFound");
+
+    portalServer.getPublicPortalTeam.mockClear();
+    const malformed = realPageRouter(
+      PortalTeamRoute,
+      "/$organizationSlug/$competitionKey/teams/$teamRef",
+      "/liga-norte/cmp_apertura/teams/no%20valid%20ref",
+    );
+    await malformed.router.load();
+    expect(malformed.match()?.status).toBe("notFound");
+    expect(portalServer.getPublicPortalTeam).not.toHaveBeenCalled();
+  });
+
+  it("keeps a failed team read retryable instead of calling the team missing", async () => {
+    portalServer.getPublicPortalTeam.mockResolvedValue({ status: "error" });
+    const { match, router } = realPageRouter(
+      PortalTeamRoute,
+      "/$organizationSlug/$competitionKey/teams/$teamRef",
+      "/liga-norte/cmp_apertura/teams/Zk3pQ9wX1aB2",
+    );
+    await router.load();
+    expect(match()?.status).toBe("error");
+  });
+
+  it("serves the organization page with its listed competitions, not found, or a retryable error", async () => {
+    portalServer.getPublicPortalOrganization.mockResolvedValue({
+      status: "ready",
+      data: publicOrganizationFixture,
+    });
+    const ready = realPageRouter(PortalOrganizationRoute, "/$organizationSlug/", "/liga-norte");
+    await ready.router.load();
+    expect(ready.match()?.loaderData).toEqual({
+      ...publicOrganizationFixture,
+      origin: "https://futrob.app",
+    });
+
+    portalServer.getPublicPortalOrganization.mockResolvedValue({ status: "not_found" });
+    const missing = realPageRouter(PortalOrganizationRoute, "/$organizationSlug/", "/nadie");
+    await missing.router.load();
+    expect(missing.match()?.status).toBe("notFound");
+
+    portalServer.getPublicPortalOrganization.mockResolvedValue({ status: "error" });
+    const failed = realPageRouter(PortalOrganizationRoute, "/$organizationSlug/", "/liga-norte");
+    await failed.router.load();
+    expect(failed.match()?.status).toBe("error");
   });
 });

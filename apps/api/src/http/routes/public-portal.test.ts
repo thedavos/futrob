@@ -3,13 +3,16 @@ import {
   apiErrorSchema,
   getPublicCalendarResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicOrganizationResponseSchema,
   getPublicStandingsResponseSchema,
+  getPublicTeamResponseSchema,
   getPublicBracketResponseSchema,
   getPublicRankingResponseSchema,
   getPublicRulesResponseSchema,
   getPublicTeamsResponseSchema,
   listPublicCompetitionsResponseSchema,
   publicStandingRowSchema,
+  resolvePublicMediaResponseSchema,
   type GetPublicCalendarResponse,
 } from "@futrob/api-contracts";
 import { z } from "zod";
@@ -21,12 +24,16 @@ import {
   type TeamId,
 } from "@futrob/shared-kernel";
 import { parseOrganizationSlug } from "@futrob/organizations";
+import type { ProviderMatchRepository } from "@futrob/game-data";
+import type { FixtureEncounter } from "@futrob/scheduling";
 import {
   COMPETITION_STANDING_FORMULA_VERSION,
   competitionWideStandingTable,
   RANKING_FORMULA_VERSION,
 } from "@futrob/statistics";
 import { describe, expect, it } from "vite-plus/test";
+import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
+import { providerMatch } from "@/di/official-selection.composition.fixture.ts";
 import { createApp } from "@/app.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
@@ -60,6 +67,9 @@ const ORGANIZER = "actor-public-organizer";
 const EXTERNAL_MATCH_ID = "ea-match-secret-9931";
 const EXTERNAL_CLUB_ID = "ea-club-secret-7712";
 const PLAYER_NAME = "ea-player-secret-name";
+/** A crest a player sent when linking a club, already on the EA crest CDN of its edition. */
+const DECLARED_CREST =
+  "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l131001.png";
 
 const PORTADA_KEYS = [
   "approvedTeamCount",
@@ -93,9 +103,12 @@ const rules = {
   maxRosterSize: 16,
 };
 
+const WEB_BASE_URL = "https://futrob.test";
+
 async function setup(options: {
   readonly publish: boolean;
   readonly format?: "league" | "knockout";
+  readonly providerMatches?: ProviderMatchRepository;
 }) {
   const format = options.format ?? "league";
   const competitionRules =
@@ -106,12 +119,15 @@ async function setup(options: {
     pool: undefined,
     fetcher: stubFetch,
     eaClubsBaseUrl: "https://provider.invalid",
+    providerMatches: options.providerMatches,
   });
   const app = createApp({
     modules,
     correlationLogger: { info() {}, error() {} },
     internalJobSecret: INTERNAL_JOB_SECRET,
     checkDbHealth: async () => "skipped",
+    // A trailing slash, as an operator may configure it, must not double the path separator.
+    webBaseUrl: `${WEB_BASE_URL}/`,
   });
   const privateRequest = (path: string, init: RequestInit = {}) =>
     app.request(`/api/v1${path}`, { ...init, headers: serviceHeaders(ORGANIZER) });
@@ -166,7 +182,16 @@ async function setup(options: {
   if (!organization) throw new Error("organization fixture missing");
   const anonymous = (path: string) =>
     app.request(`/api/v1/public/organizations/${organization.slug}/competitions${path}`);
-  return { app, modules, organizationId, competitionId, base, slug: organization.slug, anonymous };
+  return {
+    app,
+    modules,
+    organizationId,
+    competitionId,
+    base,
+    slug: organization.slug,
+    anonymous,
+    privateRequest,
+  };
 }
 
 const PUBLIC_SUFFIXES = [
@@ -869,3 +894,484 @@ describe("public portal reads", () => {
     expect(withCredentials.status).toBe(200);
   });
 });
+
+type Setup = Awaited<ReturnType<typeof setup>>;
+
+/** Encounters of the active fixture with two known teams, in round order. */
+async function pairedEncounters({ modules, organizationId, competitionId }: Setup) {
+  const plans = await modules.scheduling.fixturePlans.listActive(
+    asOrganizationId(organizationId),
+    asCompetitionId(competitionId),
+  );
+  return plans
+    .flatMap((plan) => plan.stages)
+    .flatMap((stage) => stage.rounds)
+    .flatMap((round) => round.encounters)
+    .flatMap((encounter) =>
+      encounter.home.kind === "team" && encounter.away.kind === "team"
+        ? [{ encounter, home: encounter.home.teamId, away: encounter.away.teamId }]
+        : [],
+    );
+}
+
+async function approve(
+  { modules, organizationId, competitionId }: Setup,
+  encounter: FixtureEncounter,
+  sides: { readonly home: TeamId; readonly away: TeamId },
+  goals: readonly [home: number, away: number],
+) {
+  await modules.results.results.append({
+    id: `official-result-secret-${encounter.id}`,
+    encounterId: encounter.id,
+    organizationId: asOrganizationId(organizationId),
+    competitionId: asCompetitionId(competitionId),
+    revision: 1,
+    status: "approved",
+    approvedAt: new Date("2026-09-02T00:00:00Z"),
+    approvedBy: asActorId("approver-secret-actor"),
+    slots: [
+      {
+        officialSlot: 1,
+        providerMatchRef: { providerKey: "ea-clubs", externalId: EXTERNAL_MATCH_ID },
+        homeExternalClubId: EXTERNAL_CLUB_ID,
+        awayExternalClubId: "ea-club-other",
+        homeTeamId: sides.home,
+        awayTeamId: sides.away,
+        homeGoals: goals[0],
+        awayGoals: goals[1],
+        occurredAt: new Date("2026-09-01T02:00:00Z"),
+        gameEdition: "fc26",
+        platform: "playstation",
+        players: [],
+      },
+    ],
+  });
+}
+
+async function teamRefs(ctx: Setup): Promise<ReadonlyMap<string, string>> {
+  const body = await parseResponse(
+    getPublicTeamsResponseSchema,
+    await ctx.anonymous(`/${ctx.competitionId}/teams?include=refs`),
+  );
+  return new Map(body.teams.map((team) => [team.name, team.ref ?? "missing"]));
+}
+
+const ROW_KEYS = [
+  "draws",
+  "form",
+  "goalDifference",
+  "goalsAgainst",
+  "goalsFor",
+  "losses",
+  "played",
+  "points",
+  "position",
+  "teamName",
+  "wins",
+];
+
+describe("public cover, deductions, organization and team pages (#368)", () => {
+  it("serves an uploaded cover by its public address, never by the key that names the organization", async () => {
+    const ctx = await setup({ publish: true });
+    const { anonymous, app, organizationId, competitionId, slug, base, privateRequest } = ctx;
+    const coverKey = `competition-covers/${organizationId}/portada.png`;
+    const uploaded = await privateRequest(`${base}/cover`, {
+      method: "PUT",
+      body: JSON.stringify({ cover: { kind: "upload", key: coverKey } }),
+    });
+    expect(uploaded.status).toBe(200);
+
+    const response = await anonymous(`/${competitionId}?include=cover`);
+
+    expect(response.status).toBe(200);
+    await expectMatchesOpenApi(response.clone(), "get", PUBLIC_PATH);
+    const raw = await response.clone().text();
+    const body = await parseResponse(getPublicCompetitionResponseSchema, response);
+    expect(body.competition.coverPreset).toBeNull();
+    expect(body.competition.coverImageUrl).toMatch(
+      new RegExp(
+        `^https://futrob\\.test/media/public/organizations/${slug}/competitions/${competitionId}/cover\\?v=[0-9a-f]{8}$`,
+      ),
+    );
+    for (const secret of [organizationId, coverKey, "competition-covers"]) {
+      expect(raw).not.toContain(secret);
+    }
+
+    // Older strict clients do not ask, and keep the portada they know.
+    const legacy = await anonymous(`/${competitionId}`);
+    expect(
+      Object.keys(((await legacy.json()) as { competition: object }).competition).sort(),
+    ).toEqual(PORTADA_KEYS);
+
+    // The web Worker, and only it, resolves the public address to the storage key.
+    const internalPath = `/api/v1/internal/public-media/organizations/${slug}/competitions/${competitionId}/cover`;
+    const resolved = await app.request(internalPath, { headers: serviceHeaders() });
+    expect(resolved.status).toBe(200);
+    await expectMatchesOpenApi(
+      resolved.clone(),
+      "get",
+      "/internal/public-media/organizations/{organizationSlug}/competitions/{competitionKey}/cover",
+    );
+    // The version the public URL carries, so the media route can refuse a replaced image's URL.
+    expect(await parseResponse(resolvePublicMediaResponseSchema, resolved)).toEqual({
+      key: coverKey,
+      version: new URL(body.competition.coverImageUrl ?? "").searchParams.get("v"),
+    });
+    expect((await app.request(internalPath)).status).toBe(401);
+  });
+
+  it("answers a preset cover with null, and gives the media service nothing to stream for it", async () => {
+    const { anonymous, app, competitionId, slug } = await setup({ publish: true });
+
+    const body = await parseResponse(
+      getPublicCompetitionResponseSchema,
+      await anonymous(`/${competitionId}?include=cover`),
+    );
+    const resolved = await app.request(
+      `/api/v1/internal/public-media/organizations/${slug}/competitions/${competitionId}/cover`,
+      { headers: serviceHeaders() },
+    );
+
+    expect(body.competition.coverImageUrl).toBeNull();
+    expect(body.competition.coverPreset).not.toBeNull();
+    expect(resolved.status).toBe(404);
+    expect(await resolved.json()).toMatchObject({ code: "public_portal.media_not_found" });
+  });
+
+  it("does not resolve the cover or logo of an organization that only has drafts", async () => {
+    const { app, organizationId, competitionId, slug, base, privateRequest } = await setup({
+      publish: false,
+    });
+    await privateRequest(`${base}/cover`, {
+      method: "PUT",
+      body: JSON.stringify({
+        cover: { kind: "upload", key: `competition-covers/${organizationId}/portada.png` },
+      }),
+    });
+    const logo = await privateRequest(`/organizations/${organizationId}/logo`, {
+      method: "PUT",
+      body: JSON.stringify({
+        logo: { kind: "upload", key: `organization-logos/${organizationId}/logo.png` },
+      }),
+    });
+    expect(logo.status).toBe(200);
+
+    for (const path of [
+      `/organizations/${slug}/competitions/${competitionId}/cover`,
+      `/organizations/${slug}/logo`,
+      "/organizations/no-such-organization/logo",
+    ]) {
+      const response = await app.request(`/api/v1/internal/public-media${path}`, {
+        headers: serviceHeaders(),
+      });
+      expect({ path, status: response.status }).toEqual({ path, status: 404 });
+    }
+    expect((await app.request(`/api/v1/public/organizations/${slug}`)).status).toBe(404);
+  });
+
+  it("shows net points and the deduction of an active sanction, never the sanction itself", async () => {
+    const ctx = await setup({ publish: true });
+    const { anonymous, competitionId, base, privateRequest } = ctx;
+    const encounters = await pairedEncounters(ctx);
+    const sanctioned = encounters[0]?.home;
+    if (!sanctioned) throw new Error("fixture has no paired Encounter");
+    const played = encounters.filter(
+      ({ home, away }) => home === sanctioned || away === sanctioned,
+    );
+    expect(played).toHaveLength(2);
+    for (const { encounter, home, away } of played) {
+      await approve(ctx, encounter, { home, away }, home === sanctioned ? [2, 0] : [0, 2]);
+    }
+    const reason = "Alineación indebida en la fecha secreta";
+    const imposed = await privateRequest(`${base}/sanctions`, {
+      method: "POST",
+      body: JSON.stringify({
+        target: { type: "team", teamId: sanctioned },
+        type: "points_deduction",
+        pointsDeducted: 3,
+        reason,
+      }),
+    });
+    expect(imposed.status, await imposed.clone().text()).toBe(201);
+
+    const response = await anonymous(
+      `/${competitionId}/standings?include=tables,deductions,team_refs`,
+    );
+
+    expect(response.status).toBe(200);
+    await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/standings`);
+    const raw = await response.clone().text();
+    const { standings } = await parseResponse(getPublicStandingsResponseSchema, response);
+    const refs = await teamRefs(ctx);
+    const rows = standings.tables[0]?.rows ?? [];
+    const row = rows.find((item) => item.played === 2 && item.wins === 2);
+    expect(row).toMatchObject({ points: 3, pointsDeducted: 3 });
+    expect(row?.teamRef).toBe(refs.get(row?.teamName ?? ""));
+    expect(standings.rows).toEqual(rows);
+    expect(rows.every((item) => typeof item.pointsDeducted === "number")).toBe(true);
+    for (const secret of [reason, "reason", "sanction", sanctioned, ctx.organizationId]) {
+      expect(raw).not.toContain(secret);
+    }
+
+    // Without the opt-ins the rows keep exactly the shape released clients validate.
+    const legacy = await anonymous(`/${competitionId}/standings`);
+    const legacyJson = await legacy.json();
+    expect(legacyPublicStandingsSchema.safeParse(legacyJson).success).toBe(true);
+    for (const item of (legacyJson as { standings: { rows: object[] } }).standings.rows) {
+      expect(Object.keys(item).sort()).toEqual(ROW_KEYS);
+    }
+  });
+
+  it("lists only listed public competitions on the organization page, and keeps unlisted ones reachable by link", async () => {
+    const ctx = await setup({ publish: true });
+    const { app, modules, anonymous, organizationId, competitionId, slug, privateRequest } = ctx;
+    const stored = await modules.competitions.repository.findById(
+      asOrganizationId(organizationId),
+      asCompetitionId(competitionId),
+    );
+    if (!stored) throw new Error("competition fixture missing");
+    for (const [id, name, status, exploreListing] of [
+      ["competition-unlisted", "Copa Oculta", "published", "unlisted"],
+      ["competition-draft", "Copa Borrador", "draft", "listed"],
+    ] as const) {
+      await modules.competitions.repository.saveDraft({
+        competition: {
+          ...stored.competition,
+          id: asCompetitionId(id),
+          name,
+          status,
+          exploreListing,
+          creationKey: `creation-${id}`,
+        },
+        rules: { ...stored.rules, competitionId: asCompetitionId(id) },
+      });
+    }
+    const logoKey = `organization-logos/${organizationId}/logo.png`;
+    const logo = await privateRequest(`/organizations/${organizationId}/logo`, {
+      method: "PUT",
+      body: JSON.stringify({ logo: { kind: "upload", key: logoKey } }),
+    });
+    expect(logo.status).toBe(200);
+
+    const response = await app.request(`/api/v1/public/organizations/${slug}`);
+
+    expect(response.status).toBe(200);
+    await expectMatchesOpenApi(response.clone(), "get", "/public/organizations/{organizationSlug}");
+    expect(response.headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
+    const raw = await response.clone().text();
+    const body = await parseResponse(getPublicOrganizationResponseSchema, response);
+    expect(body.organization).toEqual({
+      slug,
+      name: "Organizacion Privada SAC",
+      logoUrl: expect.stringMatching(
+        new RegExp(
+          `^https://futrob\\.test/media/public/organizations/${slug}/logo\\?v=[0-9a-f]{8}$`,
+        ),
+      ),
+    });
+    expect(body.competitions).toEqual([
+      {
+        competitionKey: competitionId,
+        name: "Copa Barranco",
+        status: "published",
+        format: "league",
+        startsOn: null,
+        endsOn: null,
+        coverPreset: "cup",
+        coverImageUrl: null,
+      },
+    ]);
+    for (const secret of [organizationId, logoKey, "Copa Oculta", "Copa Borrador", ORGANIZER]) {
+      expect(raw).not.toContain(secret);
+    }
+
+    expect((await anonymous("/competition-unlisted")).status).toBe(200);
+    expect((await anonymous("/competition-draft")).status).toBe(404);
+    const resolvedLogo = await app.request(
+      `/api/v1/internal/public-media/organizations/${slug}/logo`,
+      { headers: serviceHeaders() },
+    );
+    await expectMatchesOpenApi(
+      resolvedLogo.clone(),
+      "get",
+      "/internal/public-media/organizations/{organizationSlug}/logo",
+    );
+    expect(await resolvedLogo.json()).toEqual({
+      key: logoKey,
+      version: new URL(body.organization.logoUrl ?? "").searchParams.get("v"),
+    });
+  });
+
+  it("answers 404 for an unknown organization, the same as one that never published", async () => {
+    const { app } = await setup({ publish: false });
+
+    const response = await app.request("/api/v1/public/organizations/no-such-organization");
+
+    expect(response.status).toBe(404);
+    await expectMatchesOpenApi(response.clone(), "get", "/public/organizations/{organizationSlug}");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toMatchObject({ code: "public_portal.organization_not_found" });
+  });
+
+  it("builds a team page from allowlisted fields only, whatever else the team has going on", async () => {
+    const providerMatches = new InMemoryProviderMatchRepository();
+    await providerMatches.upsertMany([providerMatch("ea-match-unofficial-secret")]);
+    const ctx = await setup({ publish: true, providerMatches });
+    const { app, modules, anonymous, organizationId, competitionId, privateRequest } = ctx;
+    const [first, second] = await pairedEncounters(ctx);
+    if (!first || !second) throw new Error("fixture has no paired Encounters");
+    const team = first.home;
+    await approve(ctx, first.encounter, first, [3, 1]);
+
+    const reschedule = await app.request(
+      `/api/v1/encounters/${second.encounter.id}/schedule-change-requests`,
+      {
+        method: "POST",
+        headers: serviceHeaders(ORGANIZER),
+        body: JSON.stringify({
+          requestingTeamId: second.home,
+          scope: { type: "entire_encounter" },
+          proposedWallTime: { year: 2099, month: 1, day: 15, hour: 18, minute: 0, second: 0 },
+          reason: "Viaje secreto del equipo",
+          idempotencyKey: "public-team-page",
+        }),
+      },
+    );
+    expect(reschedule.status, await reschedule.clone().text()).toBe(200);
+    const invitation = await privateRequest(`/organizations/${organizationId}/invitations`, {
+      method: "POST",
+      body: JSON.stringify({ role: "member", email: "ana.secreta@example.com" }),
+    });
+    expect(invitation.status, await invitation.clone().text()).toBe(201);
+    await modules.teams.repositories.accounts.saveIfAbsent({
+      id: "game-account-secret-id",
+      playerProfileId: "player-profile-secret",
+      identifier: "AnaGol_10",
+      normalizedIdentifier: "anagol_10",
+      providerExternalPlayerId: "ea-provider-player-secret",
+      platform: "playstation",
+      gameEdition: "fc26",
+      createdAt: new Date("2026-09-01T00:00:00.000Z"),
+    });
+    for (const [playerProfileId, gameAccountId] of [
+      ["player-profile-secret", "game-account-secret-id"],
+      ["player-without-account", null],
+    ] as const) {
+      await modules.teams.repositories.rosters.add({
+        id: `roster-${playerProfileId}`,
+        organizationId: asOrganizationId(organizationId),
+        competitionId: asCompetitionId(competitionId),
+        teamId: team,
+        playerProfileId,
+        gameAccountId,
+        role: "player",
+        createdAt: new Date("2026-09-01T00:00:00.000Z"),
+      });
+    }
+    // The team's connected club, and a crest its roster player sent when linking that club.
+    // Even an exact EA crest CDN address names an asset the player chose, so it stays private.
+    await modules.teams.repositories.connections.upsert({
+      teamId: team,
+      providerKey: "ea-clubs",
+      externalClubId: "ea-club-crest",
+      externalClubName: "Club del Escudo",
+      gameEdition: "fc26",
+      platform: "playstation",
+    });
+    await modules.teams.repositories.associations.upsertForPlayerProfile({
+      playerProfileId: "player-profile-secret",
+      providerKey: "ea-clubs",
+      externalClubId: "ea-club-crest",
+      externalClubName: "Club del Escudo",
+      platform: "playstation",
+      gameEdition: "fc26",
+      imageUrl: DECLARED_CREST,
+      associatedAt: new Date("2026-09-01T00:00:00.000Z"),
+    });
+    const ref = (await teamRefs(ctx)).get(await nameOf(ctx, team));
+    expect(ref).toMatch(/^[A-Za-z0-9_-]{16}$/);
+
+    const response = await anonymous(`/${competitionId}/teams/${ref}`);
+
+    expect(response.status).toBe(200);
+    await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/teams/{teamRef}`);
+    expect(response.headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
+    const raw = await response.clone().text();
+    const body = await parseResponse(getPublicTeamResponseSchema, response);
+    expect(Object.keys(body.team).sort()).toEqual([
+      "crestUrl",
+      "name",
+      "ref",
+      "results",
+      "roster",
+      "standings",
+    ]);
+    expect(body.team.roster).toEqual([{ playerName: "AnaGol_10" }]);
+    expect(body.team.crestUrl).toBeNull();
+    expect(body.team.results).toEqual([
+      expect.objectContaining({ status: "official", score: [{ homeGoals: 3, awayGoals: 1 }] }),
+    ]);
+    for (const secret of [
+      "email",
+      "ana.secreta@example.com",
+      "l131001.png",
+      "actorId",
+      "organizationId",
+      organizationId,
+      "dispute",
+      "reason",
+      "Viaje secreto del equipo",
+      "rawPayload",
+      "ea-match-unofficial-secret",
+      EXTERNAL_MATCH_ID,
+      EXTERNAL_CLUB_ID,
+      "player-profile-secret",
+      "game-account-secret-id",
+      "approver-secret-actor",
+      team,
+      competitionId,
+    ]) {
+      expect(raw).not.toContain(secret);
+    }
+  });
+
+  it("answers 404 for a team reference that names no team of the competition, and for the team id", async () => {
+    const ctx = await setup({ publish: true });
+    const [first] = await pairedEncounters(ctx);
+    if (!first) throw new Error("fixture has no paired Encounter");
+
+    for (const teamRef of ["Zk3pQ9wX1aB2cD4e", first.home]) {
+      const response = await ctx.anonymous(`/${ctx.competitionId}/teams/${teamRef}`);
+      expect(response.status).toBe(404);
+      await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/teams/{teamRef}`);
+      expect(await response.json()).toMatchObject({ code: "public_portal.team_not_found" });
+    }
+    const unpublished = await setup({ publish: false });
+    const hidden = await unpublished.anonymous(
+      `/${unpublished.competitionId}/teams/Zk3pQ9wX1aB2cD4e`,
+    );
+    expect(await hidden.json()).toMatchObject({ code: "public_portal.competition_not_found" });
+  });
+
+  it("adds team references to the teams list only when asked", async () => {
+    const ctx = await setup({ publish: true });
+
+    const refs = await teamRefs(ctx);
+    const legacy = await ctx.anonymous(`/${ctx.competitionId}/teams`);
+
+    expect([...refs.keys()].sort()).toEqual(["Barranco FC", "Miraflores CF", "Surquillo United"]);
+    expect(new Set(refs.values()).size).toBe(3);
+    expect(await legacy.json()).toEqual({
+      teams: [{ name: "Barranco FC" }, { name: "Miraflores CF" }, { name: "Surquillo United" }],
+    });
+  });
+});
+
+async function nameOf({ modules, organizationId }: Setup, teamId: TeamId): Promise<string> {
+  const team = await modules.teams.repositories.teams.findById(
+    asOrganizationId(organizationId),
+    teamId,
+  );
+  if (!team) throw new Error("team fixture missing");
+  return team.name;
+}

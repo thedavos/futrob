@@ -71,6 +71,8 @@ export interface AppDeps {
   /** Optional direct-Bearer rate limiting (skips BFF-authenticated traffic to prevent double counting). */
   readonly directRateLimit?: DirectRateLimitOptions;
   readonly correlationLogger: CorrelationLogger;
+  /** Origin of the web app, for absolute public media URLs (`WEB_BASE_URL`). */
+  readonly webBaseUrl?: string;
 }
 
 const DEFAULT_CORS_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"] as const;

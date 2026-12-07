@@ -1,11 +1,20 @@
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import type { StyleXStyles } from "@stylexjs/stylex";
 import type { PublicCalendarEntryDto, PublicEncounterStatusDto } from "@futrob/api-contracts";
 import { CalendarBlankIcon, ClockIcon, SealCheckIcon } from "@phosphor-icons/react";
-import { applyStyles, Badge, Caption, Score, Text, vis, type Icon } from "@futrob/ui";
+import { applyStyles, Badge, Caption, Score, Text, typography, vis, type Icon } from "@futrob/ui";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { kickoffLabel, kickoffTimeOnly, scoreLabel, scoreSummary } from "./public-portal-model.ts";
+import {
+  kickoffLabel,
+  kickoffTimeOnly,
+  scoreLabel,
+  scoreSummary,
+  type PortalRef,
+} from "./public-portal-model.ts";
 import { sharedStyles } from "./public-portal-shared.styles.ts";
 
 const FORM_SLOTS = 5;
@@ -220,5 +229,48 @@ export function PortalEncounterList({
         />
       ))}
     </ul>
+  );
+}
+
+/** Crest and name, linked to the team page when the row carries the team's public reference. */
+export function PortalTeamIdentity({
+  children,
+  className,
+  portalRef,
+  teamRef,
+}: {
+  readonly children: ReactNode;
+  readonly className: StyleXStyles;
+  readonly portalRef?: PortalRef;
+  readonly teamRef?: string;
+}) {
+  if (!portalRef || !teamRef) {
+    return <div {...applyStyles(className)}>{children}</div>;
+  }
+  return (
+    <Link
+      params={{ ...portalRef, teamRef }}
+      to="/$organizationSlug/$competitionKey/teams/$teamRef"
+      {...applyStyles(className, sharedStyles.teamLink)}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * Points a sanction took away, next to the net total that already excludes them. Screen readers
+ * hear the full sentence instead of the «−3 pts» shorthand.
+ */
+export function PortalPointsDeducted({ points }: { readonly points: number | undefined }) {
+  const { t } = useI18n();
+  if (points === undefined || points <= 0) return null;
+  return (
+    <span {...applyStyles(typography.caption, sharedStyles.deduction)}>
+      <span aria-hidden="true">{t("portal.standings.deducted", { count: points })}</span>
+      <span {...applyStyles(vis.srOnly)}>
+        {t("portal.standings.deducted.label", { count: points })}
+      </span>
+    </span>
   );
 }

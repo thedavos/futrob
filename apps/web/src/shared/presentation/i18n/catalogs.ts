@@ -636,6 +636,12 @@ export interface MessageParamsByKey {
   readonly "portal.bracket.side.groupRank": { readonly group: string; readonly rank: number };
   readonly "portal.bracket.side.stageRank": { readonly rank: number };
   readonly "portal.teams.position": { readonly position: number };
+  readonly "portal.standings.deducted": { readonly count: number };
+  readonly "portal.standings.deducted.label": { readonly count: number };
+  readonly "portal.header.organizationLink": { readonly name: string };
+  readonly "portal.organization.meta.description": { readonly name: string };
+  readonly "portal.organization.competitionCount": { readonly count: number };
+  readonly "portal.team.meta.description": { readonly team: string; readonly competition: string };
   readonly "portal.rules.teams.range": { readonly min: number; readonly max: number };
   readonly "portal.rules.teams.min": { readonly min: number };
   readonly "portal.rules.roster.value": { readonly count: number };

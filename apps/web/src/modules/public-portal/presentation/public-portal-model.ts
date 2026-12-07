@@ -12,6 +12,7 @@ import {
   publicOrganizationSlugSchema,
   publicRankingKindSchema,
 } from "@futrob/api-contracts";
+import { RESERVED_ORGANIZATION_SLUGS } from "@futrob/organizations";
 import { compareByTime, TIME_SORT_DIRECTION } from "@futrob/shared-kernel";
 import { z } from "zod";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -73,6 +74,26 @@ export function portalSections(format: CompetitionFormatDto): readonly PortalSec
 export function portalPath(ref: PortalRef, section: PortalSection = "cover"): string {
   const base = `/${encodeURIComponent(ref.organizationSlug)}/${encodeURIComponent(ref.competitionKey)}`;
   return section === "cover" ? base : `${base}/${section}`;
+}
+
+/**
+ * The public page of an organization: `/{organizationSlug}`. A slug stored before a site page took
+ * that path (`/terms`) would open the site page instead, so its page lives at `/o/{slug}`; a
+ * one-letter segment is never a slug, so that prefix cannot shadow an organization.
+ */
+export function portalOrganizationPath(organizationSlug: string): string {
+  const slug = encodeURIComponent(organizationSlug);
+  return shadowedBySitePage(organizationSlug) ? `/o/${slug}` : `/${slug}`;
+}
+
+/** True for a slug whose top-level path belongs to a site page. */
+export function shadowedBySitePage(organizationSlug: string): boolean {
+  return RESERVED_ORGANIZATION_SLUGS.has(organizationSlug);
+}
+
+/** The public page of a team inside a competition: `/{org}/{competition}/teams/{teamRef}`. */
+export function portalTeamPath(ref: PortalRef, teamRef: string): string {
+  return `${portalPath(ref, "teams")}/${encodeURIComponent(teamRef)}`;
 }
 
 /** Human-readable organization label derived from its public URL slug (e.g. `liga-andina` → `Liga Andina`). */

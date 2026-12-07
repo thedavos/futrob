@@ -16,7 +16,10 @@ export interface PublicStandingsSourceRow {
   readonly goalsFor: number;
   readonly goalsAgainst: number;
   readonly goalDifference: number;
+  /** Net of `pointsDeducted`. */
   readonly points: number;
+  /** Points active sanctions took away; 0 on a row stored before deductions existed. */
+  readonly pointsDeducted: number;
   readonly form: readonly PublicStandingFormResult[];
   readonly swiss?: {
     readonly buchholz: number;

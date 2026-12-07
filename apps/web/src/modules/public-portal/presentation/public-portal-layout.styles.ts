@@ -64,6 +64,11 @@ export const layoutStyles = stylex.create({
     minWidth: 0,
     color: colors.mutedForeground,
   },
+  orgLink: {
+    color: { default: "inherit", ":hover": colors.foreground },
+    textDecorationLine: { default: "none", ":hover": "underline" },
+    textUnderlineOffset: "0.2em",
+  },
   topBarRight: {
     display: "flex",
     alignItems: "center",
@@ -139,6 +144,13 @@ export const layoutStyles = stylex.create({
     width: "100%",
     height: "100%",
     objectFit: "contain",
+  },
+  coverUpload: {
+    padding: 0,
+    overflow: "hidden",
+  },
+  coverUploadImg: {
+    objectFit: "cover",
   },
   heroCopy: {
     display: "flex",

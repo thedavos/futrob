@@ -35,7 +35,7 @@ export interface ApiEnv {
   readonly rateLimitFingerprintSecret: string | undefined;
 }
 
-const DEFAULT_WEB_BASE_URL = "http://localhost:3000";
+export const DEFAULT_WEB_BASE_URL = "http://localhost:3000";
 
 const DEFAULT_PORT = 8787;
 const DEFAULT_DB_POOL_MAX = 15;

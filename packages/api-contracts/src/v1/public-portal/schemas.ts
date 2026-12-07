@@ -19,6 +19,47 @@ export const publicCompetitionKeySchema = z.string().min(1).max(128);
 /** The organization part of a public URL (ADR-0024); format checks stay in the domain. */
 export const publicOrganizationSlugSchema = z.string().min(1).max(64);
 
+/**
+ * Opaque, competition-scoped reference of a team on the public portal (#368). It is not the
+ * team id: the same team has a different reference in another competition.
+ */
+export const publicTeamRefSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+/**
+ * Opt-in response fields as a comma-separated list (`include=tables,deductions`). Older clients
+ * validate responses strictly, so a field they do not know is only sent when asked for.
+ */
+function includeListSchema<const T extends readonly [string, ...string[]]>(values: T) {
+  const token = values.join("|");
+  return z
+    .string()
+    .regex(new RegExp(`^(${token})(,(${token}))*$`))
+    .optional();
+}
+
+/** The opt-ins a request named; an absent `include` names none. */
+export function publicIncludes(include: string | undefined): ReadonlySet<string> {
+  return new Set(include ? include.split(",") : []);
+}
+
+/**
+ * Web paths that serve an uploaded image by its public address, never by the R2 key (which
+ * holds the organization id). The API builds absolute URLs from them; the web serves them.
+ */
+const publicOrganizationMediaPath = (organizationSlug: string) =>
+  `/media/public/organizations/${encodeURIComponent(organizationSlug)}`;
+
+export function publicOrganizationLogoPath(organizationSlug: string): string {
+  return `${publicOrganizationMediaPath(organizationSlug)}/logo`;
+}
+
+export function publicCompetitionCoverPath(
+  organizationSlug: string,
+  competitionKey: string,
+): string {
+  return `${publicOrganizationMediaPath(organizationSlug)}/competitions/${encodeURIComponent(competitionKey)}/cover`;
+}
+
 export const publicCompetitionStatusSchema = z.enum(["published", "paused", "finished"]);
 export type PublicCompetitionStatusDto = z.infer<typeof publicCompetitionStatusSchema>;
 
@@ -36,8 +77,19 @@ export const publicCompetitionSchema = z.strictObject({
   endsOn: calendarDateSchema.nullable(),
   approvedTeamCount: z.number().int().nonnegative(),
   coverPreset: competitionCoverPresetSchema.nullable(),
+  /**
+   * Sent only with `include=cover`: absolute URL of the uploaded cover on the public media route
+   * (by organization slug and competition key), or null when the cover is a preset.
+   */
+  coverImageUrl: z.string().url().nullable().optional(),
 });
 export type PublicCompetitionDto = z.infer<typeof publicCompetitionSchema>;
+
+/** `include=cover` adds `coverImageUrl` (#368). */
+export const getPublicCompetitionQuerySchema = z.object({
+  include: includeListSchema(["cover"]),
+});
+export type GetPublicCompetitionQuery = z.infer<typeof getPublicCompetitionQuerySchema>;
 
 export const getPublicCompetitionResponseSchema = z.strictObject({
   competition: publicCompetitionSchema,
@@ -61,6 +113,10 @@ export const publicStandingRowSchema = z.strictObject({
   buchholz: z.number().int().optional(),
   byes: z.number().int().nonnegative().optional(),
   withdrawn: z.boolean().optional(),
+  /** Sent with `include=deductions`: points active sanctions took away, already out of `points`. */
+  pointsDeducted: z.number().int().nonnegative().optional(),
+  /** Sent with `include=team_refs`: the team's public reference for its portal page. */
+  teamRef: publicTeamRefSchema.optional(),
 });
 export type PublicStandingRowDto = z.infer<typeof publicStandingRowSchema>;
 
@@ -77,11 +133,12 @@ export const publicStandingTableSchema = z.strictObject({
 export type PublicStandingTableDto = z.infer<typeof publicStandingTableSchema>;
 
 /**
- * `include=tables` asks for one table per stage and group (#359). Without it the response keeps
- * the shape older clients validate strictly: no `tables` key, the first table in `rows`.
+ * `include=tables` asks for one table per stage and group (#359); `deductions` and `team_refs`
+ * add `pointsDeducted` and `teamRef` to every row (#368). Without them the response keeps the
+ * shape older clients validate strictly: no `tables` key, the first table in `rows`.
  */
 export const getPublicStandingsQuerySchema = z.object({
-  include: z.enum(["tables"]).optional(),
+  include: includeListSchema(["tables", "deductions", "team_refs"]),
 });
 export type GetPublicStandingsQuery = z.infer<typeof getPublicStandingsQuerySchema>;
 
@@ -164,10 +221,52 @@ export const getPublicCalendarResponseSchema = z.strictObject({
 });
 export type GetPublicCalendarResponse = z.infer<typeof getPublicCalendarResponseSchema>;
 
+/** `include=refs` adds each team's public reference (#368). */
+export const getPublicTeamsQuerySchema = z.object({
+  include: includeListSchema(["refs"]),
+});
+export type GetPublicTeamsQuery = z.infer<typeof getPublicTeamsQuerySchema>;
+
 export const getPublicTeamsResponseSchema = z.strictObject({
-  teams: z.array(z.strictObject({ name: z.string() })),
+  teams: z.array(
+    z.strictObject({
+      name: z.string(),
+      /** Sent only with `include=refs`. */
+      ref: publicTeamRefSchema.optional(),
+    }),
+  ),
 });
 export type GetPublicTeamsResponse = z.infer<typeof getPublicTeamsResponseSchema>;
+
+/** A standings row of the team, with the table it belongs to. */
+export const publicTeamStandingSchema = z.strictObject({
+  stageKind: z.enum(["league", "groups", "swiss"]).nullable(),
+  groupLabel: z.string().min(1).nullable(),
+  row: publicStandingRowSchema,
+});
+export type PublicTeamStandingDto = z.infer<typeof publicTeamStandingSchema>;
+
+/**
+ * Public page of one team inside a published competition (#368, FTR-PUB-001): crest, the game
+ * accounts its roster declared, its approved official results and its official table rows.
+ * No member contact, actor, dispute, reschedule or provider data.
+ */
+export const publicTeamProfileSchema = z.strictObject({
+  ref: publicTeamRefSchema,
+  name: z.string(),
+  /** Provider-verified crest of the team's club. Null until the server stores one (ADR-0024). */
+  crestUrl: z.string().url().nullable(),
+  /** Game accounts declared on the roster, alphabetical; a player without one is left out. */
+  roster: z.array(z.strictObject({ playerName: z.string() })),
+  /** Approved official results only, earliest first. */
+  results: z.array(publicCalendarEntrySchema),
+  /** One row per table the team ranks in, in stage then group order. */
+  standings: z.array(publicTeamStandingSchema),
+});
+export type PublicTeamProfileDto = z.infer<typeof publicTeamProfileSchema>;
+
+export const getPublicTeamResponseSchema = z.strictObject({ team: publicTeamProfileSchema });
+export type GetPublicTeamResponse = z.infer<typeof getPublicTeamResponseSchema>;
 
 export const publicStageRulesSchema = z.strictObject({
   stage: z.enum(["regular", "knockout"]),
@@ -297,3 +396,43 @@ export const listPublicCompetitionsResponseSchema = z.strictObject({
   competitions: z.array(publicCompetitionListingSchema),
 });
 export type ListPublicCompetitionsResponse = z.infer<typeof listPublicCompetitionsResponseSchema>;
+
+/** A competition listed on its organization's public page: published and `listed` only. */
+export const publicOrganizationCompetitionSchema = z.strictObject({
+  competitionKey: publicCompetitionKeySchema,
+  name: z.string(),
+  status: publicCompetitionStatusSchema,
+  format: competitionFormatSchema,
+  startsOn: calendarDateSchema.nullable(),
+  endsOn: calendarDateSchema.nullable(),
+  coverPreset: competitionCoverPresetSchema.nullable(),
+  coverImageUrl: z.string().url().nullable(),
+});
+export type PublicOrganizationCompetitionDto = z.infer<typeof publicOrganizationCompetitionSchema>;
+
+/**
+ * Public page of an organization (#368): `/{organizationSlug}`. Unlisted competitions stay
+ * reachable by their own link but are never listed here; drafts never are.
+ */
+export const getPublicOrganizationResponseSchema = z.strictObject({
+  organization: z.strictObject({
+    slug: publicOrganizationSlugSchema,
+    name: z.string(),
+    /** Absolute URL of the uploaded logo on the public media route; null for the monogram. */
+    logoUrl: z.string().url().nullable(),
+  }),
+  /** Newest update first. */
+  competitions: z.array(publicOrganizationCompetitionSchema),
+});
+export type GetPublicOrganizationResponse = z.infer<typeof getPublicOrganizationResponseSchema>;
+
+/**
+ * Service-only (#368): the R2 key of an image the public media route may stream, and the version
+ * its public URL carries (`?v=`). The key holds the organization id, so it never leaves the web
+ * Worker; the version lets the route refuse the URL of a replaced image.
+ */
+export const resolvePublicMediaResponseSchema = z.strictObject({
+  key: z.string().min(1),
+  version: z.string().min(1),
+});
+export type ResolvePublicMediaResponse = z.infer<typeof resolvePublicMediaResponseSchema>;

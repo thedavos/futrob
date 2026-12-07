@@ -17,10 +17,17 @@ import {
   publicBracketFixture,
   publicCalendarFixture,
   publicCompetitionFixture,
+  publicOrganizationFixture,
   publicRankingFixture,
   publicRulesFixture,
   publicStandingsFixture,
+  publicTeamFixture,
 } from "./public-portal.fixtures.ts";
+import {
+  PortalOrganizationNotFound,
+  PortalOrganizationView,
+} from "./public-portal-organization.tsx";
+import { PortalTeamNotFound, PortalTeamView } from "./public-portal-team.tsx";
 import { PortalCalendarView } from "./public-portal-calendar.tsx";
 import { coverLeadersFromRankings, PortalCoverView } from "./public-portal-cover.tsx";
 import { PublicPortalLayout } from "./public-portal-layout.tsx";
@@ -35,6 +42,14 @@ beforeEach(() => {
 });
 
 async function renderEs(node: ReactNode, initialEntry = "/liga-norte/cmp_apertura/standings") {
+  return renderIn("es", node, initialEntry);
+}
+
+async function renderIn(
+  locale: "es" | "en",
+  node: ReactNode,
+  initialEntry = "/liga-norte/cmp_apertura/standings",
+) {
   const rootRoute = createRootRoute({ component: Outlet });
   const home = createRoute({
     getParentRoute: () => rootRoute,
@@ -52,7 +67,7 @@ async function renderEs(node: ReactNode, initialEntry = "/liga-norte/cmp_apertur
   });
   await router.load();
   return render(
-    <I18nProvider initialLocale="es">
+    <I18nProvider initialLocale={locale}>
       <RouterProvider router={router} />
     </I18nProvider>,
   );
@@ -91,6 +106,68 @@ describe("PublicPortalLayout", () => {
     const buttons = screen.getAllByRole("button");
     expect(buttons).toHaveLength(1);
     expect(buttons[0]?.textContent).toContain("Compartir");
+  });
+
+  it("shows the uploaded cover in the hero, and the preset illustration without one", async () => {
+    const uploaded =
+      "https://futrob.app/media/public/organizations/liga-norte/competitions/cmp_apertura/cover?v=2";
+    await renderEs(
+      <PublicPortalLayout
+        competition={{ ...publicCompetitionFixture, coverImageUrl: uploaded }}
+        portalRef={portalRefFixture}
+        section="cover"
+      >
+        <p>contenido</p>
+      </PublicPortalLayout>,
+    );
+    const heroImages = () =>
+      [...document.querySelectorAll("header img")].map((img) => img.getAttribute("src"));
+    expect(heroImages()).toContain(uploaded);
+    cleanup();
+
+    await renderEs(
+      <PublicPortalLayout
+        competition={{ ...publicCompetitionFixture, coverImageUrl: null }}
+        portalRef={portalRefFixture}
+        section="cover"
+      >
+        <p>contenido</p>
+      </PublicPortalLayout>,
+    );
+    expect(heroImages()).not.toContain(uploaded);
+    expect(heroImages().some((src) => src?.includes("trophy-league"))).toBe(true);
+  });
+
+  it("links the organization in the header to its public page", async () => {
+    await renderEs(
+      <PublicPortalLayout
+        competition={publicCompetitionFixture}
+        portalRef={portalRefFixture}
+        section="cover"
+      >
+        <p>contenido</p>
+      </PublicPortalLayout>,
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Ver las competiciones de Liga Norte" })
+        .getAttribute("href"),
+    ).toBe("/liga-norte");
+  });
+
+  it("links an organization whose stored slug is now a site page to its page under /o", async () => {
+    await renderEs(
+      <PublicPortalLayout
+        competition={publicCompetitionFixture}
+        portalRef={{ ...portalRefFixture, organizationSlug: "terms" }}
+        section="cover"
+      >
+        <p>contenido</p>
+      </PublicPortalLayout>,
+    );
+    expect(
+      screen.getByRole("link", { name: "Ver las competiciones de Terms" }).getAttribute("href"),
+    ).toBe("/o/terms");
   });
 
   it("keeps the chrome layout while the competition identity is still loading", async () => {
@@ -409,6 +486,60 @@ describe("tables", () => {
     expect(screen.getByText("Aún no hay tabla")).toBeTruthy();
   });
 
+  it("shows a sanction's deducted points next to the net total, only on the deducted row", async () => {
+    const [leader, second] = publicStandingsFixture.rows;
+    if (!leader || !second) throw new Error("fixture shape");
+    await renderEs(
+      <PortalStandingsView
+        standings={{
+          ...publicStandingsFixture,
+          rows: [
+            { ...leader, pointsDeducted: 0 },
+            { ...second, points: 0, pointsDeducted: 3 },
+          ],
+        }}
+      />,
+    );
+    const deducted = within(screen.getByRole("row", { name: /Real Sur/ }));
+    expect(deducted.getByText("−3 pts")).toBeTruthy();
+    expect(deducted.getByText("3 puntos descontados por sanción")).toBeTruthy();
+    const clean = within(screen.getByRole("row", { name: /Atlético Norte/ }));
+    expect(clean.queryByText(/descontad/)).toBeNull();
+    expect(clean.queryByText(/−\d+ pts/)).toBeNull();
+  });
+
+  it("says a single deducted point in English", async () => {
+    const [leader] = publicStandingsFixture.rows;
+    if (!leader) throw new Error("fixture shape");
+    await renderIn(
+      "en",
+      <PortalStandingsView
+        standings={{ ...publicStandingsFixture, rows: [{ ...leader, pointsDeducted: 1 }] }}
+      />,
+    );
+    expect(screen.getByText("−1 pts")).toBeTruthy();
+    expect(screen.getByText("1 point deducted by sanction")).toBeTruthy();
+  });
+
+  it("links a team to its page when the row carries its public reference", async () => {
+    const [leader, second] = publicStandingsFixture.rows;
+    if (!leader || !second) throw new Error("fixture shape");
+    await renderEs(
+      <PortalStandingsView
+        portalRef={portalRefFixture}
+        standings={{
+          ...publicStandingsFixture,
+          rows: [{ ...leader, teamRef: "Zk3pQ9wX1aB2" }, second],
+        }}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Atlético Norte" }).getAttribute("href")).toBe(
+      "/liga-norte/cmp_apertura/teams/Zk3pQ9wX1aB2",
+    );
+    expect(screen.queryByRole("link", { name: "Real Sur" })).toBeNull();
+    expect(screen.getByText("Real Sur")).toBeTruthy();
+  });
+
   it("shows the ranking KPI summary, criterion, search filter, and links every kind", async () => {
     await renderEs(
       <PortalRankingView portalRef={portalRefFixture} ranking={publicRankingFixture} />,
@@ -542,6 +673,20 @@ describe("structure", () => {
     expect(screen.getByText("Aún no hay equipos confirmados")).toBeTruthy();
   });
 
+  it("links each team with a public reference to its page and keeps its matches link", async () => {
+    await renderEs(
+      <PortalTeamsView
+        portalRef={portalRefFixture}
+        teams={[{ name: "Real Sur", ref: "Zk3pQ9wX1aB2" }, { name: "Unión Oeste" }]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Real Sur" }).getAttribute("href")).toBe(
+      "/liga-norte/cmp_apertura/teams/Zk3pQ9wX1aB2",
+    );
+    expect(screen.queryByRole("link", { name: "Unión Oeste" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Ver partidos" })).toHaveLength(2);
+  });
+
   it("spells out the competition rules and platform tiebreak rules", async () => {
     await renderEs(<PortalRulesView rules={publicRulesFixture} />);
     expect(screen.getByText("De 4 a 8")).toBeTruthy();
@@ -556,6 +701,143 @@ describe("PortalNotFound", () => {
   it("does not say whether the competition exists", async () => {
     await renderEs(<PortalNotFound />);
     expect(screen.getByText("Esta competición no está disponible")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ir a Futrob" }).getAttribute("href")).toBe("/");
+  });
+});
+
+describe("team page", () => {
+  it("shows crest, table rows with the deduction, roster game accounts and official results", async () => {
+    await renderEs(
+      <PortalTeamView
+        portalRef={portalRefFixture}
+        team={publicTeamFixture}
+        timeZone="America/Lima"
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Real Sur" })).toBeTruthy();
+    expect([...document.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toContain(
+      "https://media.example.com/crests/real-sur.png",
+    );
+
+    const table = within(screen.getByRole("region", { name: "Posición en la tabla" }));
+    expect(table.getByText("Grupo A")).toBeTruthy();
+    expect(table.getByText("#2")).toBeTruthy();
+    expect(table.getByText("−3 pts")).toBeTruthy();
+    expect(table.getByText("3 puntos descontados por sanción")).toBeTruthy();
+
+    const roster = within(screen.getByRole("region", { name: "Plantilla" }));
+    expect(roster.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "ElTanque",
+      "Pibe_9",
+    ]);
+
+    const results = within(screen.getByRole("region", { name: "Resultados oficiales" }));
+    expect(results.getByLabelText("Resultado oficial 2–1")).toBeTruthy();
+
+    expect(screen.getByRole("link", { name: "Todos los equipos" }).getAttribute("href")).toBe(
+      "/liga-norte/cmp_apertura/teams",
+    );
+  });
+
+  it("explains each empty part instead of hiding it", async () => {
+    await renderEs(
+      <PortalTeamView
+        portalRef={portalRefFixture}
+        team={{ ...publicTeamFixture, crestUrl: null, roster: [], results: [], standings: [] }}
+        timeZone="America/Lima"
+      />,
+    );
+    expect(
+      screen.getByText("Aparece en la tabla cuando se oficialice su primer resultado."),
+    ).toBeTruthy();
+    expect(screen.getByText("Aún no tiene resultados oficiales.")).toBeTruthy();
+    expect(screen.getByText("La plantilla aún no declaró cuentas de juego.")).toBeTruthy();
+    expect(document.querySelector("img[src*='crests']")).toBeNull();
+  });
+
+  it("speaks English", async () => {
+    await renderIn(
+      "en",
+      <PortalTeamView
+        portalRef={portalRefFixture}
+        team={publicTeamFixture}
+        timeZone="America/Lima"
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Table position" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Roster" })).toBeTruthy();
+    expect(screen.getByText("3 points deducted by sanction")).toBeTruthy();
+  });
+
+  it("says the team is not available and leads back to the team list", async () => {
+    await renderEs(<PortalTeamNotFound portalRef={portalRefFixture} />);
+    expect(screen.getByText("Este equipo no está disponible")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ver equipos" }).getAttribute("href")).toBe(
+      "/liga-norte/cmp_apertura/teams",
+    );
+  });
+});
+
+describe("organization page", () => {
+  it("lists the given competitions, each linked to its portal", async () => {
+    await renderEs(<PortalOrganizationView {...publicOrganizationFixture} />, "/liga-norte/x/y");
+    expect(screen.getByRole("heading", { level: 1, name: "Liga Norte" })).toBeTruthy();
+    const list = within(screen.getByRole("list", { name: "Competiciones" }));
+    const links = list.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/liga-norte/cmp_apertura",
+      "/liga-norte/cmp_copa",
+    ]);
+    expect(links[0]?.textContent).toContain("Liga Norte Apertura");
+    expect(links[0]?.textContent).toContain("En juego");
+    expect(links[1]?.textContent).toContain("Finalizada");
+    expect([...document.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toContain(
+      publicOrganizationFixture.competitions[1]?.coverImageUrl,
+    );
+    expect(screen.getByText("2 competiciones")).toBeTruthy();
+  });
+
+  it("says there are no public competitions yet without calling it an error", async () => {
+    await renderEs(
+      <PortalOrganizationView {...publicOrganizationFixture} competitions={[]} />,
+      "/liga-norte/x/y",
+    );
+    expect(screen.getByText("Aún no hay competiciones públicas")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Competiciones" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
+
+  it("shows the uploaded logo, or the monogram without one", async () => {
+    const logoUrl = "https://futrob.app/media/public/organizations/liga-norte/logo?v=2";
+    await renderEs(
+      <PortalOrganizationView
+        {...publicOrganizationFixture}
+        organization={{ ...publicOrganizationFixture.organization, logoUrl }}
+      />,
+      "/liga-norte/x/y",
+    );
+    expect(screen.getByRole("img", { name: "Escudo de Liga Norte" }).getAttribute("src")).toBe(
+      logoUrl,
+    );
+    cleanup();
+
+    await renderEs(<PortalOrganizationView {...publicOrganizationFixture} />, "/liga-norte/x/y");
+    expect(screen.queryByRole("img", { name: "Escudo de Liga Norte" })).toBeNull();
+    expect(screen.getByText("LN")).toBeTruthy();
+  });
+
+  it("speaks English", async () => {
+    await renderIn(
+      "en",
+      <PortalOrganizationView {...publicOrganizationFixture} competitions={[]} />,
+      "/liga-norte/x/y",
+    );
+    expect(screen.getByText("No public competitions yet")).toBeTruthy();
+  });
+
+  it("does not say whether the organization exists", async () => {
+    await renderEs(<PortalOrganizationNotFound />);
+    expect(screen.getByText("Esta organización no está disponible")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ir a Futrob" }).getAttribute("href")).toBe("/");
   });
 });

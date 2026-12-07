@@ -2,7 +2,6 @@ import type {
   Competition,
   CompetitionDiscoveryFilter,
   CompetitionDiscoveryReader,
-  CompetitionEntryRepository,
   CompetitionRepository,
 } from "@futrob/competitions";
 import type { OrganizationRepository } from "@futrob/organizations";
@@ -17,7 +16,6 @@ import type {
   PublicCompetitionScope,
   PublicCompetitionSource,
   PublicMatchScore,
-  PublicPlayerDirectoryPort,
   PublicRankingKind,
   PublicRankingSource,
   PublicRankingsReaderPort,
@@ -25,7 +23,6 @@ import type {
   PublicRulesSource,
   PublicStandingsReaderPort,
   PublicStandingsSource,
-  PublicTeamDirectoryPort,
   PublicCompetitionStatus,
   PublishedCompetitionDirectoryEntry,
   PublishedCompetitionDirectoryPort,
@@ -40,12 +37,7 @@ import {
   type FixturePlan,
   type FixturePlanRepository,
 } from "@futrob/scheduling";
-import {
-  asCompetitionId,
-  type ClockPort,
-  type EncounterId,
-  type TeamId,
-} from "@futrob/shared-kernel";
+import { asCompetitionId, type ClockPort, type EncounterId } from "@futrob/shared-kernel";
 import {
   composeCompetitionStandings,
   type CompetitionStandingSnapshotRepository,
@@ -53,11 +45,6 @@ import {
   type CompetitionSwissStandingReaderPort,
   type RankingSnapshotRepository,
 } from "@futrob/statistics";
-import type {
-  CompetitionRosterMembershipRepository,
-  PlayerGameAccountRepository,
-  TeamRepository,
-} from "@futrob/teams";
 import { officialEncounterScores } from "@/application/scheduling/official-encounter-scores.ts";
 import { pairedEncounters } from "@/application/scheduling/paired-encounters.ts";
 
@@ -195,6 +182,7 @@ export class StatisticsPublicStandingsReader implements PublicStandingsReaderPor
           goalsAgainst: row.goalsAgainst,
           goalDifference: row.goalDifference,
           points: row.points,
+          pointsDeducted: row.pointsDeducted ?? 0,
           form: row.form,
           swiss: row.swiss,
         })),
@@ -236,36 +224,6 @@ export class SchedulingPublicCalendarReader implements PublicCalendarReaderPort 
       officialScore: scores.get(encounter.id) ?? null,
       resultOrigin: origins.get(encounter.id)?.origin ?? null,
     }));
-  }
-}
-
-export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
-  constructor(
-    private readonly teams: Pick<TeamRepository, "findById">,
-    private readonly entries: Pick<CompetitionEntryRepository, "listByCompetition">,
-  ) {}
-
-  async listParticipantNames(scope: PublicCompetitionScope): Promise<readonly string[]> {
-    const entries =
-      (await this.entries.listByCompetition?.(scope.organizationId, scope.competitionId)) ?? [];
-    const names = await this.namesByIds(
-      scope,
-      entries.filter((entry) => entry.status === "approved").map((entry) => entry.teamId),
-    );
-    return [...names.values()];
-  }
-
-  async namesByIds(
-    scope: PublicCompetitionScope,
-    teamIds: readonly TeamId[],
-  ): Promise<ReadonlyMap<TeamId, string>> {
-    const unique = [...new Set(teamIds)];
-    const teams = await Promise.all(
-      unique.map((teamId) => this.teams.findById(scope.organizationId, teamId)),
-    );
-    return new Map(
-      teams.flatMap((team): [TeamId, string][] => (team ? [[team.id, team.name]] : [])),
-    );
   }
 }
 
@@ -388,39 +346,5 @@ export class StatisticsPublicRankingsReader implements PublicRankingsReaderPort 
         matchesPlayed: row.matchesPlayed,
       })),
     };
-  }
-}
-
-/** A player's public name is the game account declared on their roster in this competition. */
-export class RosterPublicPlayerDirectory implements PublicPlayerDirectoryPort {
-  constructor(
-    private readonly rosters: Pick<
-      CompetitionRosterMembershipRepository,
-      "findByTeamPlayerCompetition" | "findByPlayerAndCompetition"
-    >,
-    private readonly accounts: Pick<PlayerGameAccountRepository, "findById">,
-  ) {}
-
-  async namesOf(
-    scope: PublicCompetitionScope,
-    players: readonly { readonly playerProfileId: string; readonly teamId: TeamId | null }[],
-  ): Promise<ReadonlyMap<string, string>> {
-    const named = await Promise.all(
-      players.map(async ({ playerProfileId, teamId }): Promise<[string, string][]> => {
-        const membership = teamId
-          ? await this.rosters.findByTeamPlayerCompetition(
-              teamId,
-              playerProfileId,
-              scope.competitionId,
-            )
-          : await this.rosters.findByPlayerAndCompetition(playerProfileId, scope.competitionId);
-        if (!membership?.gameAccountId || membership.organizationId !== scope.organizationId) {
-          return [];
-        }
-        const account = await this.accounts.findById(membership.gameAccountId);
-        return account ? [[playerProfileId, account.identifier]] : [];
-      }),
-    );
-    return new Map(named.flat());
   }
 }

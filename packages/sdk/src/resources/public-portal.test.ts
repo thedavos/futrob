@@ -27,13 +27,13 @@ describe("public portal SDK resource", () => {
       fetchImpl: mockFetch(async (input, init) => {
         const url = requestUrl(input);
         requests.push({ url, authorization: new Headers(init?.headers).get("authorization") });
-        if (url.endsWith("/standings?include=tables")) {
+        if (url.endsWith("/standings?include=tables,deductions,team_refs")) {
           return Response.json({ standings: { rows: [], swiss: null, updatedAt: null } });
         }
         if (url.endsWith("/calendar?include=origin")) {
           return Response.json({ calendar: { timeZone: "America/Lima", entries: [] } });
         }
-        if (url.endsWith("/teams")) return Response.json({ teams: [] });
+        if (url.endsWith("/teams?include=refs")) return Response.json({ teams: [] });
         if (url.endsWith("/bracket")) return Response.json({ bracket: null });
         if (url.endsWith("/rules")) {
           return Response.json({
@@ -60,10 +60,10 @@ describe("public portal SDK resource", () => {
       "https://app.example.com/api/v1/public/organizations/liga%2Fnorte/competitions/copa%20barranco%2F1";
     expect(requests).toEqual(
       [
-        "",
-        "/standings?include=tables",
+        "?include=cover",
+        "/standings?include=tables,deductions,team_refs",
         "/calendar?include=origin",
-        "/teams",
+        "/teams?include=refs",
         "/rules",
         "/bracket",
         "/rankings/mvp",
@@ -203,6 +203,88 @@ describe("public portal SDK resource", () => {
     });
     expect(requests).toEqual([
       { url: "https://app.example.com/api/v1/public/competitions", authorization: null },
+    ]);
+  });
+
+  it("reads a team page and an organization page anonymously by their public addresses", async () => {
+    const requests: { url: string; authorization: string | null }[] = [];
+    const team = {
+      ref: "Zk3pQ9wX1aB2",
+      name: "Barranco FC",
+      crestUrl: null,
+      roster: [{ playerName: "AnaGol_10" }],
+      results: [],
+      standings: [],
+    };
+    const organization = {
+      organization: { slug: "liga norte", name: "Liga Norte", logoUrl: null },
+      competitions: [],
+    };
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        const url = requestUrl(input);
+        requests.push({ url, authorization: new Headers(init?.headers).get("authorization") });
+        return Response.json(url.includes("/teams/") ? { team } : organization);
+      }),
+    });
+
+    expect((await client.publicPortal.getTeam(REF, "Zk3pQ9wX1aB2")).team.roster).toEqual([
+      { playerName: "AnaGol_10" },
+    ]);
+    expect((await client.publicPortal.getOrganization("liga norte")).organization.name).toBe(
+      "Liga Norte",
+    );
+    expect(requests).toEqual([
+      {
+        url: "https://app.example.com/api/v1/public/organizations/liga-norte/competitions/copa/teams/Zk3pQ9wX1aB2",
+        authorization: null,
+      },
+      {
+        url: "https://app.example.com/api/v1/public/organizations/liga%20norte",
+        authorization: null,
+      },
+    ]);
+  });
+
+  it("refuses a team page that carries a member email", async () => {
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async () =>
+        Response.json({
+          team: {
+            ref: "Zk3pQ9wX1aB2",
+            name: "Barranco FC",
+            crestUrl: null,
+            roster: [{ playerName: "AnaGol_10", email: "ana@example.com" }],
+            results: [],
+            standings: [],
+          },
+        }),
+      ),
+    });
+
+    await expect(client.publicPortal.getTeam(REF, "Zk3pQ9wX1aB2")).rejects.toThrow();
+  });
+
+  it("resolves the storage key of a public image on the internal media route", async () => {
+    const urls: string[] = [];
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input) => {
+        urls.push(requestUrl(input));
+        return Response.json({ key: "competition-covers/org-1/cover.png", version: "1a2b3c4d" });
+      }),
+    });
+
+    expect(await client.publicMedia.resolveCompetitionCover(REF)).toEqual({
+      key: "competition-covers/org-1/cover.png",
+      version: "1a2b3c4d",
+    });
+    await client.publicMedia.resolveOrganizationLogo("liga-norte");
+    expect(urls).toEqual([
+      "https://app.example.com/api/v1/internal/public-media/organizations/liga-norte/competitions/copa/cover",
+      "https://app.example.com/api/v1/internal/public-media/organizations/liga-norte/logo",
     ]);
   });
 });

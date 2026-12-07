@@ -37,7 +37,7 @@ import {
   type PortalRef,
 } from "./public-portal-model.ts";
 import { CoverFeaturedMatchCard, CoverPodiumBlock } from "./public-portal-cover-hero.tsx";
-import { PortalEncounterList } from "./public-portal-shared.tsx";
+import { PortalEncounterList, PortalPointsDeducted } from "./public-portal-shared.tsx";
 import { PortalEmpty, PortalError } from "./public-portal-states.tsx";
 import { coverStyles } from "./public-portal-cover.styles.ts";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -159,6 +159,7 @@ function CoverStandingsCard({
                 <TableCell align="end">{signed.format(row.goalDifference)}</TableCell>
                 <TableCell align="end" className={coverStyles.miniPoints}>
                   {row.points}
+                  <PortalPointsDeducted points={row.pointsDeducted} />
                 </TableCell>
               </TableRow>
             ))}

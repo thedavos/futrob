@@ -4,12 +4,15 @@ import {
   publicCompetitionKeySchema,
   publicOrganizationSlugSchema,
   publicRankingKindSchema,
+  publicTeamRefSchema,
   type GetPublicBracketResponse,
   type GetPublicCalendarResponse,
   type GetPublicCompetitionResponse,
+  type GetPublicOrganizationResponse,
   type GetPublicRankingResponse,
   type GetPublicRulesResponse,
   type GetPublicStandingsResponse,
+  type GetPublicTeamResponse,
   type GetPublicTeamsResponse,
 } from "@futrob/api-contracts";
 import { createFutrobClient, FutrobApiError, type PublicCompetitionRef } from "@futrob/sdk";
@@ -22,6 +25,10 @@ const refInput = z.object({
 });
 
 const rankingInput = refInput.extend({ kind: publicRankingKindSchema });
+
+const teamInput = refInput.extend({ teamRef: publicTeamRefSchema });
+
+const organizationInput = z.object({ organizationSlug: publicOrganizationSlugSchema });
 
 /**
  * Anonymous reads for the public portal (ADR-0024). The client sends no service secret, actor
@@ -86,4 +93,18 @@ export const getPublicPortalRanking = createServerFn({ method: "GET" })
   .validator(rankingInput)
   .handler(({ data }): Promise<PortalRead<GetPublicRankingResponse>> =>
     readPublic((client) => client.publicPortal.getRanking(refOf(data), data.kind)),
+  );
+
+/** One team's public page (#368): a 404 covers an unknown reference and an unpublished competition. */
+export const getPublicPortalTeam = createServerFn({ method: "GET" })
+  .validator(teamInput)
+  .handler(({ data }): Promise<PortalRead<GetPublicTeamResponse>> =>
+    readPublic((client) => client.publicPortal.getTeam(refOf(data), data.teamRef)),
+  );
+
+/** The organization page (#368): its listed, published competitions only. */
+export const getPublicPortalOrganization = createServerFn({ method: "GET" })
+  .validator(organizationInput)
+  .handler(({ data }): Promise<PortalRead<GetPublicOrganizationResponse>> =>
+    readPublic((client) => client.publicPortal.getOrganization(data.organizationSlug)),
   );

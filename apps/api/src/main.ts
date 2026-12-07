@@ -92,6 +92,7 @@ const app = createApp({
   checkDbHealth: () => dbHealth.check(),
   internalJobSecret: env.internalJobSecret,
   bffServiceSecret: env.bffServiceSecret,
+  webBaseUrl: env.webBaseUrl,
   verifyBearerSession,
   directRateLimit: {
     rateLimits: modules.rateLimits,

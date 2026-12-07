@@ -5,9 +5,15 @@ import {
   getPublicRankingResponseSchema,
   getPublicTeamsResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicOrganizationResponseSchema,
+  getPublicStandingsQuerySchema,
   getPublicStandingsResponseSchema,
+  getPublicTeamResponseSchema,
   listPublicCompetitionsResponseSchema,
+  publicCompetitionCoverPath,
   publicCompetitionSchema,
+  publicIncludes,
+  publicOrganizationLogoPath,
 } from "./schemas.ts";
 
 const competition = {
@@ -218,6 +224,106 @@ describe("public portal wire schemas", () => {
       listPublicCompetitionsResponseSchema.safeParse({
         competitions: [{ ...listing, [key]: value }],
       }).success,
+    ).toBe(false);
+  });
+
+  it("reads include as a comma-separated list of known opt-ins only", () => {
+    expect(getPublicStandingsQuerySchema.parse({ include: "tables,deductions,team_refs" })).toEqual(
+      { include: "tables,deductions,team_refs" },
+    );
+    expect(getPublicStandingsQuerySchema.safeParse({ include: "tables,secret" }).success).toBe(
+      false,
+    );
+    expect(getPublicStandingsQuerySchema.safeParse({ include: "tables," }).success).toBe(false);
+    expect([...publicIncludes("tables,deductions")]).toEqual(["tables", "deductions"]);
+    expect(publicIncludes(undefined).size).toBe(0);
+  });
+
+  it("addresses public media by slug and competition key", () => {
+    expect(publicOrganizationLogoPath("liga norte")).toBe(
+      "/media/public/organizations/liga%20norte/logo",
+    );
+    expect(publicCompetitionCoverPath("liga-norte", "copa/1")).toBe(
+      "/media/public/organizations/liga-norte/competitions/copa%2F1/cover",
+    );
+  });
+
+  it.each([
+    ["email", "ana@example.com"],
+    ["actorId", "actor-1"],
+    ["organizationId", "org-1"],
+    ["teamId", "team-1"],
+  ])("rejects %s on a public team page and on its roster", (key, value) => {
+    const team = {
+      ref: "Zk3pQ9wX1aB2",
+      name: "Barranco FC",
+      crestUrl: null,
+      roster: [{ playerName: "AnaGol_10" }],
+      results: [{ ...calendarEntry, status: "official", score: [{ homeGoals: 2, awayGoals: 1 }] }],
+      standings: [{ stageKind: "league", groupLabel: null, row: standingRow }],
+    };
+    expect(getPublicTeamResponseSchema.safeParse({ team }).success).toBe(true);
+    expect(getPublicTeamResponseSchema.safeParse({ team: { ...team, [key]: value } }).success).toBe(
+      false,
+    );
+    expect(
+      getPublicTeamResponseSchema.safeParse({
+        team: { ...team, roster: [{ playerName: "AnaGol_10", [key]: value }] },
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ["dispute", { status: "open" }],
+    ["reason", "Alineación indebida"],
+    ["rawPayload", { matchId: "ea-1" }],
+  ])("rejects %s on a public team result", (key, value) => {
+    const result = {
+      ...calendarEntry,
+      status: "official",
+      score: [{ homeGoals: 2, awayGoals: 1 }],
+      [key]: value,
+    };
+    expect(
+      getPublicTeamResponseSchema.safeParse({
+        team: {
+          ref: "Zk3pQ9wX1aB2",
+          name: "Barranco FC",
+          crestUrl: null,
+          roster: [],
+          results: [result],
+          standings: [],
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("lists organization competitions without internal ids, listing flags or drafts", () => {
+    const listed = {
+      competitionKey: "competition-1",
+      name: "Copa Barranco",
+      status: "published",
+      format: "league",
+      startsOn: "2026-11-01",
+      endsOn: null,
+      coverPreset: null,
+      coverImageUrl:
+        "https://futrob.app/media/public/organizations/liga-norte/competitions/competition-1/cover?v=1a2b",
+    };
+    const body = (competition: object, organization: object = {}) => ({
+      organization: { slug: "liga-norte", name: "Liga Norte", logoUrl: null, ...organization },
+      competitions: [competition],
+    });
+    expect(getPublicOrganizationResponseSchema.safeParse(body(listed)).success).toBe(true);
+    for (const competition of [
+      { ...listed, status: "draft" },
+      { ...listed, exploreListing: "listed" },
+      { ...listed, organizationId: "org-1" },
+    ]) {
+      expect(getPublicOrganizationResponseSchema.safeParse(body(competition)).success).toBe(false);
+    }
+    expect(
+      getPublicOrganizationResponseSchema.safeParse(body(listed, { id: "org-1" })).success,
     ).toBe(false);
   });
 });

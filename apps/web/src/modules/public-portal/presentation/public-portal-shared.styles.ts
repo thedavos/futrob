@@ -193,4 +193,17 @@ export const sharedStyles = stylex.create({
     height: "0.875rem",
     flexShrink: 0,
   },
+  teamLink: {
+    minHeight: "2.75rem",
+    color: colors.foreground,
+    borderRadius: "var(--corner-sm)",
+    textDecorationLine: { default: "none", ":hover": "underline" },
+    textUnderlineOffset: "0.2em",
+  },
+  deduction: {
+    display: "block",
+    color: colors.warning,
+    fontWeight: "var(--font-weight-medium)",
+    whiteSpace: "nowrap",
+  },
 });

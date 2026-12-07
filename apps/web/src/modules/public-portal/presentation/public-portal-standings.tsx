@@ -19,8 +19,16 @@ import {
 import emptyStandingsUrl from "@/assets/illustration-empty-standings.webp";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { publicStandingsCut, publicStandingsTables } from "./public-portal-model.ts";
-import { PortalFormStrip } from "./public-portal-shared.tsx";
+import {
+  publicStandingsCut,
+  publicStandingsTables,
+  type PortalRef,
+} from "./public-portal-model.ts";
+import {
+  PortalFormStrip,
+  PortalPointsDeducted,
+  PortalTeamIdentity,
+} from "./public-portal-shared.tsx";
 import { PortalStandingsSummaryStrip } from "./public-portal-standings-summary.tsx";
 import { standingsStyles } from "./public-portal-standings.styles.ts";
 import { PortalEmpty } from "./public-portal-states.tsx";
@@ -40,7 +48,13 @@ function Abbr({ full, short }: { readonly full: string; readonly short: string }
  * Official public table (Alternative A): 4 ProfileKpiStat summary cards, approved badge,
  * Swiss support, FormStrip from the public contract, playoff cut zone bar, and mobile column toggle.
  */
-export function PortalStandingsView({ standings }: { readonly standings: Standings }) {
+export function PortalStandingsView({
+  portalRef,
+  standings,
+}: {
+  readonly portalRef?: PortalRef;
+  readonly standings: Standings;
+}) {
   const { locale, t } = useI18n();
   const headingId = useId();
   const tableId = useId();
@@ -137,6 +151,7 @@ export function PortalStandingsView({ standings }: { readonly standings: Standin
             headingId={headingId}
             id={`${tableId}-${index}`}
             isSwiss={isSwiss}
+            portalRef={portalRef}
             // The public contract carries no stage ids: position plus label is the identity.
             key={`${index}:${table.groupLabel ?? ""}`}
             table={table}
@@ -153,12 +168,14 @@ function PortalStandingsTable({
   headingId,
   id,
   isSwiss,
+  portalRef,
   table,
 }: {
   readonly allColumns: boolean;
   readonly headingId: string;
   readonly id: string;
   readonly isSwiss: boolean;
+  readonly portalRef?: PortalRef;
   readonly table: PublicStandingTableDto;
 }) {
   const { locale, t } = useI18n();
@@ -280,7 +297,11 @@ function PortalStandingsTable({
                   </Score>
                 </TableCell>
                 <TableCell className={standingsStyles.teamCell}>
-                  <div {...applyStyles(standingsStyles.teamWrap)}>
+                  <PortalTeamIdentity
+                    className={standingsStyles.teamWrap}
+                    portalRef={portalRef}
+                    teamRef={row.teamRef}
+                  >
                     <ClubCrestAvatar
                       className={crest.className}
                       imageUrl={null}
@@ -288,7 +309,7 @@ function PortalStandingsTable({
                       style={crest.style}
                     />
                     <span {...applyStyles(standingsStyles.teamName)}>{row.teamName}</span>
-                  </div>
+                  </PortalTeamIdentity>
                   {row.withdrawn || (row.byes ?? 0) > 0 ? (
                     <span {...applyStyles(standingsStyles.swissDetail)}>
                       {row.withdrawn ? (
@@ -350,6 +371,7 @@ function PortalStandingsTable({
                 </TableCell>
                 <TableCell align="end" className={standingsStyles.pointsCell}>
                   {integer.format(row.points)}
+                  <PortalPointsDeducted points={row.pointsDeducted} />
                 </TableCell>
               </TableRow>
             );

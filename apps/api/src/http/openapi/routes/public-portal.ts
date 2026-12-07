@@ -1,20 +1,26 @@
 import { z } from "zod";
 import {
   getPublicCalendarQuerySchema,
+  getPublicCompetitionQuerySchema,
   getPublicStandingsQuerySchema,
+  getPublicTeamsQuerySchema,
   publicCompetitionKeySchema,
   publicOrganizationSlugSchema,
   publicRankingKindSchema,
+  publicTeamRefSchema,
 } from "@futrob/api-contracts";
 import {
   GetPublicBracketResponse,
   GetPublicCalendarResponse,
   GetPublicCompetitionResponse,
+  GetPublicOrganizationResponse,
   GetPublicRankingResponse,
   GetPublicRulesResponse,
   GetPublicStandingsResponse,
+  GetPublicTeamResponse,
   GetPublicTeamsResponse,
   ListPublicCompetitionsResponse,
+  ResolvePublicMediaResponse,
 } from "@/http/openapi/components.ts";
 import { defineRoute } from "@/http/openapi/define-route.ts";
 
@@ -37,9 +43,13 @@ export const getPublicCompetitionRoute = defineRoute({
   operationId: "getPublicCompetition",
   tags: ["public-portal"],
   summary: "Read the sanitized portada of a published competition",
-  description: CACHE_NOTE,
+  description:
+    `${CACHE_NOTE} With \`include=cover\`, \`coverImageUrl\` is the absolute URL of the ` +
+    "uploaded cover on the web's public media route (by organization slug and competition key, " +
+    "never the storage key), or null for a preset; without it the field is omitted.",
   public: true,
   params: publicKeyParams,
+  query: getPublicCompetitionQuerySchema,
   success: {
     status: 200,
     description: "Allowlisted portada fields",
@@ -56,9 +66,11 @@ export const getPublicStandingsRoute = defineRoute({
   tags: ["public-portal"],
   summary: "Read the official table of a published competition",
   description:
-    `${CACHE_NOTE} With \`include=tables\`, \`tables\` holds one table per league, group or ` +
-    "Swiss stage; without it the response omits `tables` and `rows` is the first table, the " +
-    "shape older clients accept (#359).",
+    `${CACHE_NOTE} \`include\` is a comma-separated list. \`tables\` adds one table per ` +
+    "league, group or Swiss stage; without it the response omits `tables` and `rows` is the " +
+    "first table, the shape older clients accept (#359). `deductions` adds `pointsDeducted` " +
+    "(points active sanctions took away, already out of `points`; never the sanction) and " +
+    "`team_refs` adds `teamRef` to every row, `rows` included (#368).",
   public: true,
   params: publicKeyParams,
   query: getPublicStandingsQuerySchema,
@@ -97,9 +109,10 @@ export const getPublicTeamsRoute = defineRoute({
   operationId: "getPublicTeams",
   tags: ["public-portal"],
   summary: "List the approved teams of a published competition",
-  description: CACHE_NOTE,
+  description: `${CACHE_NOTE} With \`include=refs\`, each team carries \`ref\`, the opaque competition-scoped reference of its public page.`,
   public: true,
   params: publicKeyParams,
+  query: getPublicTeamsQuerySchema,
   success: {
     status: 200,
     description: "Team names, alphabetical",
@@ -175,5 +188,87 @@ export const listPublicCompetitionsRoute = defineRoute({
     status: 200,
     description: "Public addresses, no names or internal ids",
     schema: ListPublicCompetitionsResponse,
+  },
+});
+
+export const getPublicTeamRoute = defineRoute({
+  method: "get",
+  path: `${BASE}/teams/{teamRef}`,
+  operationId: "getPublicTeam",
+  tags: ["public-portal"],
+  summary: "Read the public page of one team of a published competition",
+  description:
+    `${CACHE_NOTE} \`teamRef\` is the opaque reference from the teams list or a table row; it ` +
+    "is scoped to the competition and is not the team id. The page has the crest, the game " +
+    "accounts the roster declared, approved results and official table rows only.",
+  public: true,
+  params: publicKeyParams.extend({ teamRef: publicTeamRefSchema }),
+  success: {
+    status: 200,
+    description: "Allowlisted team page",
+    schema: GetPublicTeamResponse,
+  },
+  errors: [400, 404],
+  errorDescriptions: {
+    400: "Malformed team reference",
+    404: `${NOT_PUBLISHED}; or \`public_portal.team_not_found\` when the reference names no team of the competition`,
+  },
+});
+
+export const getPublicOrganizationRoute = defineRoute({
+  method: "get",
+  path: "/public/organizations/{organizationSlug}",
+  operationId: "getPublicOrganization",
+  tags: ["public-portal"],
+  summary: "Read the public page of an organization",
+  description:
+    `${CACHE_NOTE} Name, logo URL on the web's public media route, and the organization's ` +
+    "published, paused or finished competitions listed in Explore, newest update first. " +
+    "Unlisted competitions stay reachable by their own link but are not listed.",
+  public: true,
+  params: z.object({ organizationSlug: publicOrganizationSlugSchema }),
+  success: {
+    status: 200,
+    description: "Allowlisted organization page",
+    schema: GetPublicOrganizationResponse,
+  },
+  errors: [404],
+  errorDescriptions: {
+    404: "`public_portal.organization_not_found`: the slug is unknown or the organization has no public competition",
+  },
+});
+
+const MEDIA_NOTE =
+  "Service-only, authenticated with the BFF service secret. Answers the storage key the web's " +
+  "public media route streams. The key holds the organization id, so it must never reach a " +
+  "browser or a public response.";
+
+export const resolvePublicOrganizationLogoRoute = defineRoute({
+  method: "get",
+  path: "/internal/public-media/organizations/{organizationSlug}/logo",
+  operationId: "resolvePublicOrganizationLogo",
+  tags: ["public-portal"],
+  summary: "Resolve the uploaded logo of a public organization to its storage key",
+  description: MEDIA_NOTE,
+  params: z.object({ organizationSlug: publicOrganizationSlugSchema }),
+  success: { status: 200, description: "Storage key", schema: ResolvePublicMediaResponse },
+  errors: [401, 404],
+  errorDescriptions: {
+    404: "`public_portal.media_not_found`: a monogram, an unknown slug, or an organization without a public competition",
+  },
+});
+
+export const resolvePublicCompetitionCoverRoute = defineRoute({
+  method: "get",
+  path: "/internal/public-media/organizations/{organizationSlug}/competitions/{competitionKey}/cover",
+  operationId: "resolvePublicCompetitionCover",
+  tags: ["public-portal"],
+  summary: "Resolve the uploaded cover of a published competition to its storage key",
+  description: MEDIA_NOTE,
+  params: publicKeyParams,
+  success: { status: 200, description: "Storage key", schema: ResolvePublicMediaResponse },
+  errors: [401, 404],
+  errorDescriptions: {
+    404: "`public_portal.media_not_found`: a preset cover, or a competition the portal does not show",
   },
 });

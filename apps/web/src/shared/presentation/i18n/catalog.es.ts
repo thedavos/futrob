@@ -4504,6 +4504,39 @@ export const es = {
   "portal.teams.viewCalendar": "Ver partidos",
   "portal.teams.unranked": "Sin partidos oficiales aún",
   "portal.teams.position": ({ position }) => `#${position}`,
+  "portal.standings.deducted": ({ count }) => `−${count} pts`,
+  "portal.standings.deducted.label": (params) =>
+    count(params) === 1
+      ? "1 punto descontado por sanción"
+      : `${count(params)} puntos descontados por sanción`,
+  "portal.header.organizationLink": ({ name }) => `Ver las competiciones de ${name}`,
+  "portal.organization.eyebrow": "Organización",
+  "portal.organization.meta.description": ({ name }) =>
+    `Competiciones de ${name} en Futrob: calendario, resultados y tablas oficiales.`,
+  "portal.organization.competitions": "Competiciones",
+  "portal.organization.competitionCount": (params) =>
+    count(params) === 1 ? "1 competición" : `${count(params)} competiciones`,
+  "portal.organization.empty.title": "Aún no hay competiciones públicas",
+  "portal.organization.empty.description":
+    "Las competiciones aparecen aquí cuando la organización las publica.",
+  "portal.organization.loading": "Cargando la organización",
+  "portal.organization.error.title": "No pudimos cargar esta organización",
+  "portal.organization.notFound.title": "Esta organización no está disponible",
+  "portal.organization.notFound.description": "Revisa el enlace e inténtalo de nuevo.",
+  "portal.team.meta.description": ({ team, competition }) =>
+    `Plantilla, resultados oficiales y posición de ${team} en ${competition}.`,
+  "portal.team.back": "Todos los equipos",
+  "portal.team.standings": "Posición en la tabla",
+  "portal.team.standings.overall": "Tabla general",
+  "portal.team.standings.empty": "Aparece en la tabla cuando se oficialice su primer resultado.",
+  "portal.team.results": "Resultados oficiales",
+  "portal.team.results.empty": "Aún no tiene resultados oficiales.",
+  "portal.team.roster": "Plantilla",
+  "portal.team.roster.empty": "La plantilla aún no declaró cuentas de juego.",
+  "portal.team.notFound.title": "Este equipo no está disponible",
+  "portal.team.notFound.description":
+    "Puede que ya no participe en esta competición. Revisa la lista de equipos.",
+  "portal.team.notFound.action": "Ver equipos",
   "portal.rankings.kinds": "Tipo de ranking",
   "portal.rankings.col.player": "Jugador",
   "portal.rankings.col.team": "Equipo",

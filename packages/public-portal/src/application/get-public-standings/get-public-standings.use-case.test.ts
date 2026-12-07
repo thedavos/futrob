@@ -27,6 +27,7 @@ const row = (position: number, teamId: typeof BARRANCO, points: number) => ({
   goalsAgainst: points === 3 ? 0 : 2,
   goalDifference: points === 3 ? 2 : -2,
   points,
+  pointsDeducted: 0,
   form: points === 3 ? (["draw", "win"] as const) : (["draw", "loss"] as const),
 });
 
@@ -70,6 +71,7 @@ describe("GetPublicStandingsUseCase", () => {
             {
               position: 1,
               teamName: "Barranco FC",
+              teamRef: "pub-ref-barranco-fc",
               played: 1,
               wins: 1,
               draws: 0,
@@ -78,11 +80,13 @@ describe("GetPublicStandingsUseCase", () => {
               goalsAgainst: 0,
               goalDifference: 2,
               points: 3,
+              pointsDeducted: 0,
               form: ["draw", "win"],
             },
             {
               position: 2,
               teamName: "Surquillo United",
+              teamRef: "pub-ref-surquillo-united",
               played: 1,
               wins: 0,
               draws: 0,
@@ -91,6 +95,7 @@ describe("GetPublicStandingsUseCase", () => {
               goalsAgainst: 2,
               goalDifference: -2,
               points: 0,
+              pointsDeducted: 0,
               form: ["draw", "loss"],
             },
           ],
@@ -137,14 +142,43 @@ describe("GetPublicStandingsUseCase", () => {
       "losses",
       "played",
       "points",
+      "pointsDeducted",
       "position",
       "teamName",
+      "teamRef",
       "wins",
     ]);
     const wire = JSON.stringify(result.value);
     for (const internal of [BARRANCO, COMPETITION_ID, ORGANIZATION_ID, "plan-1", "group-1"]) {
       expect(wire).not.toContain(internal);
     }
+  });
+
+  it("shows the net points and how many an active sanction took away, never why", async () => {
+    const result = await new GetPublicStandingsUseCase({
+      competitions: publishedReader(competitionSource()),
+      standings: countingStandings(async () => ({
+        tables: [
+          table({
+            rows: [
+              {
+                ...row(1, BARRANCO, 3),
+                points: 3,
+                pointsDeducted: 3,
+                sanctionReason: "Alineación indebida",
+              },
+            ],
+          }),
+        ],
+        swiss: null,
+        updatedAt: UPDATED_AT,
+      })),
+      teams: teamDirectory(TEAM_NAMES),
+    }).execute({ key: PUBLIC_KEY });
+
+    const published = result.isOk() ? result.value.tables[0]?.rows[0] : undefined;
+    expect([published?.points, published?.pointsDeducted]).toEqual([3, 3]);
+    expect(JSON.stringify(result.isOk() && result.value)).not.toContain("Alineación indebida");
   });
 
   it("is an empty table, not an error, before any result is projected", async () => {

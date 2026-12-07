@@ -2,9 +2,11 @@ import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicOrganizationResponseSchema,
   getPublicRankingResponseSchema,
   getPublicRulesResponseSchema,
   getPublicStandingsResponseSchema,
+  getPublicTeamResponseSchema,
   getPublicTeamsResponseSchema,
   listPublicCompetitionsResponseSchema,
   publicBracketEncounterSchema,
@@ -16,6 +18,10 @@ import {
   publicCompetitionSchema,
   publicStandingRowSchema,
   publicStandingTableSchema,
+  publicOrganizationCompetitionSchema,
+  publicTeamProfileSchema,
+  publicTeamStandingSchema,
+  resolvePublicMediaResponseSchema,
 } from "@futrob/api-contracts";
 import { namedSchema } from "@/http/openapi/named-schema.ts";
 
@@ -62,4 +68,22 @@ export const GetPublicRankingResponse = namedSchema(
 export const ListPublicCompetitionsResponse = namedSchema(
   "ListPublicCompetitionsResponse",
   listPublicCompetitionsResponseSchema,
+);
+export const PublicTeamStanding = namedSchema("PublicTeamStanding", publicTeamStandingSchema);
+export const PublicTeamProfile = namedSchema("PublicTeamProfile", publicTeamProfileSchema);
+export const GetPublicTeamResponse = namedSchema(
+  "GetPublicTeamResponse",
+  getPublicTeamResponseSchema,
+);
+export const PublicOrganizationCompetition = namedSchema(
+  "PublicOrganizationCompetition",
+  publicOrganizationCompetitionSchema,
+);
+export const GetPublicOrganizationResponse = namedSchema(
+  "GetPublicOrganizationResponse",
+  getPublicOrganizationResponseSchema,
+);
+export const ResolvePublicMediaResponse = namedSchema(
+  "ResolvePublicMediaResponse",
+  resolvePublicMediaResponseSchema,
 );

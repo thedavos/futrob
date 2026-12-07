@@ -24,7 +24,9 @@ import {
   organizationSlugLabel,
   parsePortalRef,
   portalCalendarProgress,
+  portalOrganizationPath,
   portalPath,
+  portalTeamPath,
   portalRankingKindFromSearch,
   portalSectionFromPathname,
   portalSections,
@@ -59,6 +61,15 @@ describe("portal sections", () => {
     expect(portalPath(portalRefFixture)).toBe("/liga-norte/cmp_apertura");
     expect(portalPath(portalRefFixture, "standings")).toBe("/liga-norte/cmp_apertura/standings");
     expect(organizationSlugLabel("liga-andina")).toBe("Liga Andina");
+  });
+
+  it("builds the organization and team pages next to the competition portal", () => {
+    expect(portalOrganizationPath("liga-norte")).toBe("/liga-norte");
+    // A slug stored before a site page took `/terms` keeps a page of its own.
+    expect(portalOrganizationPath("terms")).toBe("/o/terms");
+    expect(portalTeamPath(portalRefFixture, "Zk3p_9-x")).toBe(
+      "/liga-norte/cmp_apertura/teams/Zk3p_9-x",
+    );
   });
 
   it("reads the section from the pathname while identity is still loading", () => {

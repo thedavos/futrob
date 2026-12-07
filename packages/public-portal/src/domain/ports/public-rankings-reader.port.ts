@@ -29,4 +29,6 @@ export interface PublicPlayerDirectoryPort {
     scope: PublicCompetitionScope,
     players: readonly { readonly playerProfileId: string; readonly teamId: TeamId | null }[],
   ): Promise<ReadonlyMap<string, string>>;
+  /** Game accounts declared on the team's roster in this competition, by the same rule. */
+  rosterNamesOf(scope: PublicCompetitionScope, teamId: TeamId): Promise<readonly string[]>;
 }

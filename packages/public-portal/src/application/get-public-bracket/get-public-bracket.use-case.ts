@@ -12,7 +12,10 @@ import type {
   PublicBracketSourceEncounter,
   PublicBracketSourceSide,
 } from "../../domain/ports/public-bracket-reader.port.ts";
-import type { PublicTeamDirectoryPort } from "../../domain/ports/public-team-directory.port.ts";
+import type {
+  PublicTeamDirectoryPort,
+  PublicTeamIdentity,
+} from "../../domain/ports/public-team-directory.port.ts";
 import type { PublishedCompetitionReaderPort } from "../../domain/ports/published-competition-reader.port.ts";
 import { resolvePublishedCompetition } from "../resolve-published-competition.ts";
 import { toPublicScore } from "../public-score.ts";
@@ -44,12 +47,12 @@ export class GetPublicBracketUseCase {
     const encounters = source.stages.flatMap((stage) =>
       stage.rounds.flatMap((round) => round.encounters),
     );
-    const names = await this.deps.teams.namesByIds(
+    const teams = await this.deps.teams.identitiesOf(
       scope,
       encounters.flatMap((encounter) => [encounter.home, encounter.away].flatMap(teamIdOf)),
     );
     const now = this.deps.clock.now();
-    const side = (value: PublicBracketSourceSide): PublicBracketSide => toPublicSide(value, names);
+    const side = (value: PublicBracketSourceSide): PublicBracketSide => toPublicSide(value, teams);
 
     return ok({
       timeZone: source.timeZone,
@@ -93,12 +96,12 @@ function statusOf(
 
 function toPublicSide(
   side: PublicBracketSourceSide,
-  names: ReadonlyMap<TeamId, string>,
+  teams: ReadonlyMap<TeamId, PublicTeamIdentity>,
 ): PublicBracketSide {
   switch (side.kind) {
     case "team": {
-      const name = names.get(side.teamId);
-      return name === undefined ? { kind: "pending" } : { kind: "team", name };
+      const team = teams.get(side.teamId);
+      return team === undefined ? { kind: "pending" } : { kind: "team", name: team.name };
     }
     case "bye":
       return { kind: "bye" };

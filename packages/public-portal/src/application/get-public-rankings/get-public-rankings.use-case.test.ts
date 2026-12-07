@@ -49,6 +49,9 @@ function playerDirectory(names: Readonly<Record<string, string>>): PublicPlayerD
         }),
       );
     },
+    async rosterNamesOf() {
+      return [];
+    },
   };
 }
 

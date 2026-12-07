@@ -10,8 +10,12 @@ export {
 } from "./domain/policies/public-visibility.ts";
 export {
   PublicCompetitionNotFound,
+  PublicMediaNotFound,
+  PublicOrganizationNotFound,
+  PublicTeamNotFound,
   type PublicPortalReadError,
 } from "./domain/errors/public-portal.errors.ts";
+export { publicMediaVersion } from "./domain/policies/public-media-version.ts";
 export type {
   PublicBracket,
   PublicBracketEncounter,
@@ -25,6 +29,9 @@ export type {
   PublicCalendarEntry,
   PublicCompetition,
   PublicCompetitionListing,
+  PublicImage,
+  PublicOrganization,
+  PublicOrganizationCompetition,
   PublicEncounterStatus,
   PublicResultOrigin,
   PublicMatchScore,
@@ -40,6 +47,8 @@ export type {
   PublicStandingTable,
   PublicSwissProgress,
   PublicTeam,
+  PublicTeamProfile,
+  PublicTeamStanding,
   PublicTeams,
 } from "./domain/entities/public-competition.ts";
 export type {
@@ -83,7 +92,15 @@ export {
   ListPublicCompetitionsUseCase,
   MAX_PUBLIC_COMPETITIONS,
 } from "./application/list-public-competitions/list-public-competitions.use-case.ts";
-export type { PublicTeamDirectoryPort } from "./domain/ports/public-team-directory.port.ts";
+export type {
+  PublicTeamDirectoryPort,
+  PublicTeamIdentity,
+} from "./domain/ports/public-team-directory.port.ts";
+export type {
+  PublicOrganizationCompetitionSource,
+  PublicOrganizationReaderPort,
+  PublicOrganizationSource,
+} from "./domain/ports/public-organization-reader.port.ts";
 export { GetPublicCompetitionUseCase } from "./application/get-public-competition/get-public-competition.use-case.ts";
 export {
   GetPublicStandingsUseCase,
@@ -109,3 +126,12 @@ export {
   GetPublicBracketUseCase,
   type GetPublicBracketDependencies,
 } from "./application/get-public-bracket/get-public-bracket.use-case.ts";
+export {
+  GetPublicTeamUseCase,
+  type GetPublicTeamDependencies,
+} from "./application/get-public-team/get-public-team.use-case.ts";
+export { GetPublicOrganizationUseCase } from "./application/get-public-organization/get-public-organization.use-case.ts";
+export {
+  ResolvePublicMediaUseCase,
+  type ResolvePublicMediaDependencies,
+} from "./application/resolve-public-media/resolve-public-media.use-case.ts";
