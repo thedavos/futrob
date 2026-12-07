@@ -4,8 +4,6 @@ import { useId, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import {
-  Alert,
-  AlertDescription,
   applyStyles,
   Button,
   Card,
@@ -31,6 +29,7 @@ import {
 import { media } from "@futrob/ui/styles/media.stylex";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import invitationsUrl from "@/assets/illustration-invitations.webp";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { InvitationDetailCard } from "./invitation-detail-card.tsx";
 import {
@@ -185,9 +184,13 @@ export function PlayerInvitationsPage() {
       <div {...applyStyles(styles.body)}>
         <MyEntryInvitations />
         {invitationsQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{t("player.invitations.error")}</AlertDescription>
-          </Alert>
+          <RetryAlert
+            message={t("player.invitations.error")}
+            retry={() => {
+              void invitationsQuery.refetch();
+            }}
+            t={t}
+          />
         ) : invitationsQuery.isPending ? (
           <InvitationsSkeleton />
         ) : showTabs ? (

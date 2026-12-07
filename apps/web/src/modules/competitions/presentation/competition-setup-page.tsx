@@ -29,6 +29,7 @@ import {
   ReviewStep,
   RulesStep,
 } from "./competition-setup-steps.tsx";
+import { FormatChangeConfirmDialog } from "./competition-format-change-dialog.tsx";
 import { CompetitionSetupActionBarRegistration } from "./competition-setup-action-bar.tsx";
 import { competitionPlatformLabel } from "./competition-draft-meta.ts";
 import { PlanUpsellAlert } from "@/modules/billing/presentation/plan-upsell-alert.tsx";
@@ -107,6 +108,7 @@ export function CompetitionSetupPage({
   const caps = useCapabilities({ organizationId, competitionId }, SETUP_CAPABILITIES);
   const [form, setForm] = useState<UpdateCompetitionDraftRequest | null>(null);
   const [continueInput, setContinueInput] = useState<UpdateCompetitionDraftRequest | null>(null);
+  const [pendingFormat, setPendingFormat] = useState<CompetitionFormatDto | null>(null);
   const draft = draftQuery.data ?? null;
 
   if (draft && form === null) {
@@ -252,8 +254,7 @@ export function CompetitionSetupPage({
               form={form}
               onFormatChange={(next) => {
                 if (next === form.format) return;
-                if (!globalThis.confirm(t("competitions.setup.confirmFormatChange"))) return;
-                setForm({ ...form, format: next, rules: rulesForFormat(next) });
+                setPendingFormat(next);
               }}
               onRulesChange={(rules) => setForm({ ...form, rules })}
             />
@@ -281,6 +282,19 @@ export function CompetitionSetupPage({
             />
           ) : null}
           {invitations.dialog}
+          <FormatChangeConfirmDialog
+            onCancel={() => setPendingFormat(null)}
+            onConfirm={() => {
+              if (!pendingFormat) return;
+              setForm({
+                ...form,
+                format: pendingFormat,
+                rules: rulesForFormat(pendingFormat),
+              });
+              setPendingFormat(null);
+            }}
+            open={pendingFormat !== null}
+          />
           {currentStep === "review" ? (
             <ReviewStep
               draft={draft}

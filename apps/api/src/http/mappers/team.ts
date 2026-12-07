@@ -117,11 +117,13 @@ export function teamExternalClubDto(
 export function playerTeamMembershipDto(input: {
   readonly membership: CompetitionRosterMembership;
   readonly team: Team;
+  readonly competitionName: string | null;
   readonly active: boolean;
 }): PlayerTeamMembershipDto {
   return {
     membership: rosterMembershipDto(input.membership),
     team: teamDto(input.team),
+    competitionName: input.competitionName,
     active: input.active,
   };
 }

@@ -1282,8 +1282,10 @@ export const es = {
   "competitions.setup.stepperLabel": "Configuración de competición",
   "competitions.setup.saveFailed":
     "No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.",
+  "competitions.setup.confirmFormatChangeTitle": "Cambiar formato de la competición",
   "competitions.setup.confirmFormatChange":
     "Cambiar el formato reemplazará las reglas incompatibles. ¿Continuar?",
+  "competitions.setup.confirmFormatChangeAction": "Cambiar formato",
   "competitions.setup.publish": "Publicar competición",
   "competitions.setup.publishing": "Publicando…",
   "competitions.setup.registration.open": "Abrir inscripciones",
@@ -1772,6 +1774,8 @@ export const es = {
   "player.competitions.loading": "Cargando competiciones…",
   "player.competitions.error":
     "No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.",
+  "player.competitions.unnamed": "Competición sin nombre",
+  "player.competitions.teamLabel": ({ name }) => `Equipo ${name}`,
   "player.competitions.empty.title": "Tu club aún no participa en competiciones",
   "player.competitions.empty.subtitle":
     "Explora los torneos disponibles y comparte los que te interesen con el capitán de tu club.",
@@ -2180,6 +2184,16 @@ export const es = {
   "player.gameData.refreshing": "Actualizando…",
   "player.gameData.loading": "Cargando datos de juego…",
   "player.eaClubs.loading": "Cargando clubes…",
+  "player.eaClubs.title": "Clubes EA",
+  "player.eaClubs.description": "Consulta los clubes de EA vinculados a tu perfil.",
+  "player.eaClubs.error":
+    "No se pudieron cargar los clubes. Comprueba la conexión e inténtalo de nuevo.",
+  "player.eaClubs.empty.title": "Sin clubes asociados",
+  "player.eaClubs.empty.description":
+    "Añade un club desde Datos de juego o desde el selector de contexto para vincularlo a tu perfil.",
+  "player.eaClubs.manageInGameData": "Gestionar en Datos de juego",
+  "player.eaClubs.goToPersonalSpace": "Ir al espacio personal",
+  "player.eaClubs.associatedOn": ({ date }) => `Asociado el ${date}`,
   "player.gameData.error": "No se pudieron cargar tus datos de juego.",
   "player.gameData.subtitle.empty":
     "Registra tu identificador para consultar tu actividad de EA Clubs.",

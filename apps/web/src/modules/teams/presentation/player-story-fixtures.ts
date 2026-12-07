@@ -56,6 +56,7 @@ export function playerProfileFixture(
 export function playerTeamMembershipFixture(
   overrides: {
     readonly active?: boolean;
+    readonly competitionName?: string | null;
     readonly team?: Partial<PlayerTeamMembershipDto["team"]>;
     readonly membership?: Partial<PlayerTeamMembershipDto["membership"]>;
   } = {},
@@ -65,6 +66,8 @@ export function playerTeamMembershipFixture(
   const membershipId = overrides.membership?.id ?? "membership-fera";
   return {
     active: overrides.active ?? true,
+    competitionName:
+      overrides.competitionName === undefined ? "Copa Invierno" : overrides.competitionName,
     team: {
       id: teamId,
       organizationId,
@@ -91,6 +94,7 @@ export function playerTeamsFixture(
     playerTeamMembershipFixture(),
     playerTeamMembershipFixture({
       active: false,
+      competitionName: "Liga Nocturna",
       team: { id: "team-cuervos", name: "Cuervos FC" },
       membership: {
         id: "membership-cuervos",

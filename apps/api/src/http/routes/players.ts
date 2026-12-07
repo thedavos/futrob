@@ -42,7 +42,7 @@ import { registerPersonalGameAccountRoutes } from "@/http/routes/players-persona
 import { jsonResponse } from "@/utils/http-response.ts";
 
 export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
-  const { gameData, teams, statistics } = deps.modules;
+  const { competitions, gameData, teams, statistics } = deps.modules;
   const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(getMyPlayerProfileRoute, async (c) => {
@@ -244,7 +244,15 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
     const memberships = await teams.listRostersForPlayer.execute({
       playerProfileId: details.profile.id,
     });
-    const active = await teams.getActiveTeam.execute({ actorId });
+    const [active, competitionNames] = await Promise.all([
+      teams.getActiveTeam.execute({ actorId }),
+      competitions.repository.findNamesByIds(
+        memberships.map((membership) => ({
+          organizationId: membership.organizationId,
+          competitionId: membership.competitionId,
+        })),
+      ),
+    ]);
     const teamsList = [];
     for (const membership of memberships) {
       const team = await teams.getTeam.execute({
@@ -256,6 +264,7 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
         playerTeamMembershipDto({
           membership,
           team,
+          competitionName: competitionNames.get(membership.competitionId) ?? null,
           active: active?.rosterMembershipId === membership.id,
         }),
       );

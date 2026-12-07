@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { GetMyPlayerProfileResponse } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { PlayerEaClubsPage } from "./player-ea-clubs-page.tsx";
@@ -25,31 +27,12 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 describe("PlayerEaClubsPage", () => {
-  beforeEach(() => {
-    class MockImage {
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      complete = false;
-      naturalWidth = 0;
-      referrerPolicy = "";
-      crossOrigin: string | null = null;
-      sizes = "";
-      set src(_value: string) {
-        this.complete = true;
-        this.naturalWidth = 256;
-        queueMicrotask(() => this.onload?.());
-      }
-    }
-    vi.stubGlobal("Image", MockImage);
-  });
-
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
-    vi.unstubAllGlobals();
   });
 
-  it("lists associated clubs with crests", async () => {
+  it("lists associated clubs with crests and links to game data", async () => {
     getMyProfile.mockResolvedValue({
       profile: { id: "p1", createdAt: "2026-08-01T00:00:00.000Z" },
       gameAccounts: [],
@@ -84,11 +67,80 @@ describe("PlayerEaClubsPage", () => {
       expect(screen.getByRole("heading", { name: "Night Owls" })).toBeTruthy();
       expect(screen.getByRole("heading", { name: "Fera" })).toBeTruthy();
     });
-    expect(screen.getByText(/ID 10754/)).toBeTruthy();
-    expect(screen.getByText(/ID 22110/)).toBeTruthy();
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot="avatar-image"]')).toBeTruthy();
+    expect(screen.getByText(/Club EA · ID 10754/)).toBeTruthy();
+    expect(screen.getByText(/Club EA · ID 22110/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Gestionar en Datos de juego" })).toHaveAttribute(
+      "href",
+      "/player/game-accounts",
+    );
+    expect(document.querySelector('[data-slot="club-crest-image"]')).toBeTruthy();
+  });
+
+  it("localizes copy and dates in English without Spanish leakage", async () => {
+    getMyProfile.mockResolvedValue({
+      profile: { id: "p1", createdAt: "2026-08-01T00:00:00.000Z" },
+      gameAccounts: [],
+      externalClubs: [
+        {
+          playerProfileId: "p1",
+          providerKey: "ea-clubs",
+          externalClubId: "10754",
+          externalClubName: "Night Owls",
+          platform: "common-gen5",
+          gameEdition: "fc26",
+          imageUrl: null,
+          associatedAt: "2026-08-01T12:00:00.000Z",
+        },
+      ],
     });
+
+    renderPage("en");
+
+    expect(await screen.findByRole("heading", { name: "Night Owls" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "EA Clubs" })).toBeTruthy();
+    expect(screen.getByText("View the EA clubs linked to your profile.")).toBeTruthy();
+    expect(screen.getByText(/EA club · ID 10754 · Linked on/)).toBeTruthy();
+    expect(screen.getByText(/Aug/)).toBeTruthy();
+    expect(screen.queryByText(/Asociado el/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Manage in Game data" })).toHaveAttribute(
+      "href",
+      "/player/game-accounts",
+    );
+  });
+
+  it("shows only RetryAlert on error and recovers when retrying", async () => {
+    getMyProfile
+      .mockRejectedValueOnce(futrobApiError(500, "api.internal_error"))
+      .mockResolvedValue({
+        profile: { id: "p1", createdAt: "2026-08-01T00:00:00.000Z" },
+        gameAccounts: [],
+        externalClubs: [
+          {
+            playerProfileId: "p1",
+            providerKey: "ea-clubs",
+            externalClubId: "10754",
+            externalClubName: "Night Owls",
+            platform: "common-gen5",
+            gameEdition: "fc26",
+            imageUrl: null,
+            associatedAt: "2026-08-01T12:00:00.000Z",
+          },
+        ],
+      });
+
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        "No se pudieron cargar los clubes. Comprueba la conexión e inténtalo de nuevo.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Sin clubes asociados" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(await screen.findByRole("heading", { name: "Night Owls" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 
   it("shows empty state when no club is associated", async () => {
@@ -163,9 +215,9 @@ describe("PlayerEaClubsPage", () => {
   });
 });
 
-function renderPage() {
+function renderPage(locale: Locale = "es") {
   return render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+    <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <QueryTestProvider>
         <PlayerEaClubsPage />
       </QueryTestProvider>

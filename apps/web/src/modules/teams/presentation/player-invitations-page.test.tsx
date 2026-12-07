@@ -113,4 +113,23 @@ describe("PlayerInvitationsPage responses", () => {
     );
     expect(screen.queryByText("No tienes invitaciones pendientes")).toBeNull();
   });
+
+  it("shows RetryAlert when loading invitations fails and recovers on retry", async () => {
+    listMyRosterInvitations.mockRejectedValueOnce(new Error("boom")).mockResolvedValue(pending);
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        "No se pudieron cargar las invitaciones. Comprueba la conexión e inténtalo de nuevo.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText("No tienes invitaciones pendientes")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(
+      await screen.findByRole("region", { name: "Detalle de la invitación de Sirius FC" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
 });

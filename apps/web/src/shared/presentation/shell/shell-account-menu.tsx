@@ -198,10 +198,20 @@ export function AccountMenu({
         ))}
         {superuser.allowed ? (
           <>
-            <DropdownMenuItem onClick={() => void navigate({ to: "/admin/provider-health" })}>
+            <DropdownMenuItem
+              onClick={() => {
+                setOpenMobile(false);
+                void navigate({ to: "/admin/provider-health" });
+              }}
+            >
               {t("shell.account.providerHealth")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void navigate({ to: "/admin/billing" })}>
+            <DropdownMenuItem
+              onClick={() => {
+                setOpenMobile(false);
+                void navigate({ to: "/admin/billing" });
+              }}
+            >
               {t("shell.account.planAdmin")}
             </DropdownMenuItem>
           </>

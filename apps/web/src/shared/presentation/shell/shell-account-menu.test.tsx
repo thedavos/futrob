@@ -20,6 +20,10 @@ import { ShellAccountDialogsProvider } from "@/shared/presentation/shell/shell-a
 import { DesktopSidebar, MobileNav } from "./shell-sidebar-nav.tsx";
 import { buildWorkspaceSelectorModel } from "./workspace-selector-model.ts";
 
+const { isSuperuser } = vi.hoisted(() => ({
+  isSuperuser: vi.fn(() => ({ allowed: false })),
+}));
+
 vi.mock("@/modules/identity/auth-client.ts", () => ({
   authClient: {
     useSession: () => ({
@@ -30,13 +34,14 @@ vi.mock("@/modules/identity/auth-client.ts", () => ({
 }));
 vi.mock("@/shared/presentation/permissions/index.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/presentation/permissions/index.ts")>()),
-  useIsSuperuser: () => ({ allowed: false }),
+  useIsSuperuser: () => isSuperuser(),
 }));
 vi.mock("@/modules/notifications/presentation/shell-pending-queue.tsx", () => ({
   ShellPendingQueue: () => null,
 }));
 
 beforeEach(() => {
+  isSuperuser.mockReturnValue({ allowed: false });
   vi.stubGlobal("PointerEvent", MouseEvent);
   // The settings dialog reads its layout from matchMedia, which jsdom lacks.
   vi.stubGlobal(
@@ -117,8 +122,18 @@ function renderMobileShell() {
     path: "/player/matches",
     component: () => <h1>Mis partidos</h1>,
   });
+  const providerHealth = createRoute({
+    getParentRoute: () => root,
+    path: "/admin/provider-health",
+    component: () => <h1>Salud del proveedor</h1>,
+  });
+  const billingAdmin = createRoute({
+    getParentRoute: () => root,
+    path: "/admin/billing",
+    component: () => <h1>Planes y solicitudes</h1>,
+  });
   const router = createRouter({
-    routeTree: root.addChildren([home, profile, matches]),
+    routeTree: root.addChildren([home, profile, matches, providerHealth, billingAdmin]),
     history: createMemoryHistory({ initialEntries: ["/player"] }),
   });
   render(
@@ -183,5 +198,33 @@ describe("account menu in mobile navigation", () => {
       expect(screen.queryByRole("dialog", { name: "Navegación" })).not.toBeInTheDocument(),
     );
     expect(await screen.findByRole("heading", { name: "Mis partidos" })).toBeVisible();
+  });
+
+  it("closes the navigation sheet when a superuser opens /admin/provider-health", async () => {
+    isSuperuser.mockReturnValue({ allowed: true });
+    const router = renderMobileShell();
+    const user = await openAccountMenu();
+
+    await user.click(await screen.findByRole("menuitem", { name: "Salud del proveedor" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/provider-health"));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Navegación" })).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByRole("heading", { name: "Salud del proveedor" })).toBeVisible();
+  });
+
+  it("closes the navigation sheet when a superuser opens /admin/billing", async () => {
+    isSuperuser.mockReturnValue({ allowed: true });
+    const router = renderMobileShell();
+    const user = await openAccountMenu();
+
+    await user.click(await screen.findByRole("menuitem", { name: "Planes y solicitudes" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/billing"));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Navegación" })).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByRole("heading", { name: "Planes y solicitudes" })).toBeVisible();
   });
 });

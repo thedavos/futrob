@@ -2,14 +2,34 @@
 
 import type { PropsWithChildren } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { GetMyPlayerProfileResponse } from "@futrob/api-contracts";
+import { futrobApiError } from "@futrob/sdk/testing";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { PlayerGameAccountsPage } from "./player-game-accounts-page.tsx";
 import { useAssociateMyExternalClubMutation } from "./player-queries.ts";
 import { teamsBrowserClient } from "./teams-browser-client.ts";
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
 });
 
@@ -87,6 +107,64 @@ describe("useAssociateMyExternalClubMutation", () => {
       "Cuervos FC1",
     ]);
     expect(cached?.externalClubs.at(-1)?.associatedAt).toBe("2026-08-14T22:00:00.000Z");
+  });
+});
+
+describe("PlayerGameAccountsPage retry recovery", () => {
+  it("shows RetryAlert on load failure without empty setup and recovers on retry", async () => {
+    vi.spyOn(teamsBrowserClient, "getMyProfile")
+      .mockRejectedValueOnce(futrobApiError(500, "api.internal_error"))
+      .mockResolvedValue({
+        ...existingProfile,
+        gameAccounts: [
+          {
+            id: "acc-1",
+            playerProfileId: "profile-1",
+            identifier: "davos282",
+            providerExternalPlayerId: null,
+            platform: "playstation",
+            gameEdition: "FC 26",
+            createdAt: "2026-08-01T00:00:00.000Z",
+          },
+        ],
+      });
+
+    const root = createRootRoute({ component: Outlet });
+    const gameAccounts = createRoute({
+      getParentRoute: () => root,
+      path: "/player/game-accounts",
+      component: PlayerGameAccountsPage,
+    });
+    const matches = createRoute({
+      getParentRoute: () => root,
+      path: "/player/matches",
+      component: () => null,
+    });
+    const stats = createRoute({
+      getParentRoute: () => root,
+      path: "/player/statistics",
+      component: () => null,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([gameAccounts, matches, stats]),
+      history: createMemoryHistory({ initialEntries: ["/player/game-accounts"] }),
+    });
+
+    render(
+      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <QueryClientProvider client={createClient()}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText("No se pudieron cargar tus datos de juego.")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Registra tus datos de juego" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(await screen.findByText("davos282")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 });
 

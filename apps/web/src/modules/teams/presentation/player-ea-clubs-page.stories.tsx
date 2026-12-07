@@ -46,6 +46,10 @@ function scenarioState(id: ScenarioId): PlayerStoryState {
 const EA_CLUBS_ROUTES: readonly PlayerStoryRoute[] = [
   { path: "/player/ea-clubs", component: PlayerEaClubsPage },
   {
+    path: "/player/game-accounts",
+    component: () => <PlayerStoryStub label="Datos de juego (stub de Storybook)" />,
+  },
+  {
     path: "/player",
     component: () => <PlayerStoryStub label="Espacio personal (stub de Storybook)" />,
   },
@@ -146,7 +150,8 @@ export const ErrorState: Story = {
         "No se pudieron cargar los clubes. Comprueba la conexión e inténtalo de nuevo.",
       ),
     ).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Sin clubes asociados" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
+    await expect(canvas.queryByRole("heading", { name: "Sin clubes asociados" })).toBeNull();
     await expect(canvas.getByRole("status")).toHaveTextContent("");
     await expect(canvas.queryByText("Cargando clubes…")).toBeNull();
     await expect(canvasElement.querySelector("[aria-busy='true']")).toBeNull();
@@ -166,7 +171,7 @@ export const Mobile: Story = {
     if (!(card instanceof HTMLElement)) {
       throw new Error("Expected associated club card");
     }
-    const avatar = card.querySelector("[data-slot='avatar']");
+    const avatar = card.querySelector("[data-slot='club-crest-avatar']");
     if (!(avatar instanceof HTMLElement)) {
       throw new Error("Expected club crest avatar");
     }

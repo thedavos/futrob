@@ -3,8 +3,6 @@
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import {
-  Alert,
-  AlertDescription,
   applyStyles,
   Button,
   PageHeader,
@@ -16,6 +14,7 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PlayerCompetitionsEmptySection } from "./player-competitions-empty-section.tsx";
 import { useMyTeamsQuery } from "./player-queries.ts";
@@ -106,6 +105,7 @@ const styles = stylex.create({
 
 type PlayerCompetitionRow = {
   readonly competitionId: string;
+  readonly competitionName: string | null;
   readonly teamName: string;
   readonly organizationId: string;
 };
@@ -116,7 +116,7 @@ export function PlayerCompetitionsPage() {
   const competitions = competitionsFromTeams(teamsQuery.data?.teams ?? []);
   const loading = teamsQuery.isPending;
   const loadingLabel = t("player.competitions.loading");
-  const showEmpty = !loading && competitions.length === 0;
+  const showEmpty = !loading && !teamsQuery.isError && competitions.length === 0;
 
   return (
     <main {...applyStyles(styles.main)}>
@@ -135,16 +135,20 @@ export function PlayerCompetitionsPage() {
 
       <div aria-busy={loading || undefined} {...applyStyles(styles.body)}>
         {teamsQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{t("player.competitions.error")}</AlertDescription>
-          </Alert>
+          <RetryAlert
+            message={t("player.competitions.error")}
+            retry={() => {
+              void teamsQuery.refetch();
+            }}
+            t={t}
+          />
         ) : null}
 
         {loading ? (
           <PlayerCompetitionsListSkeleton />
         ) : showEmpty ? (
           <PlayerCompetitionsEmptySection />
-        ) : (
+        ) : competitions.length > 0 ? (
           <ul {...applyStyles(styles.list)}>
             {competitions.map((competition) => (
               <li key={competition.competitionId} {...applyStyles(styles.row)}>
@@ -158,17 +162,17 @@ export function PlayerCompetitionsPage() {
                 >
                   <span {...applyStyles(styles.copy)}>
                     <span {...applyStyles(typography.body, styles.name)}>
-                      Competición {competition.competitionId}
+                      {competition.competitionName ?? t("player.competitions.unnamed")}
                     </span>
                     <span {...applyStyles(typography.caption, styles.meta)}>
-                      Equipo {competition.teamName}
+                      {t("player.competitions.teamLabel", { name: competition.teamName })}
                     </span>
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
-        )}
+        ) : null}
       </div>
     </main>
   );
@@ -199,14 +203,23 @@ function competitionsFromTeams(
   teams: readonly {
     readonly team: { readonly name: string; readonly organizationId: string };
     readonly membership: { readonly competitionId: string };
+    readonly competitionName?: string | null;
   }[],
 ): readonly PlayerCompetitionRow[] {
   const byId = new Map<string, PlayerCompetitionRow>();
   for (const item of teams) {
     const competitionId = item.membership.competitionId;
-    if (byId.has(competitionId)) continue;
+    const competitionName = item.competitionName?.trim() || null;
+    const existing = byId.get(competitionId);
+    if (existing) {
+      if (existing.competitionName === null && competitionName !== null) {
+        byId.set(competitionId, { ...existing, competitionName });
+      }
+      continue;
+    }
     byId.set(competitionId, {
       competitionId,
+      competitionName,
       teamName: item.team.name,
       organizationId: item.team.organizationId,
     });

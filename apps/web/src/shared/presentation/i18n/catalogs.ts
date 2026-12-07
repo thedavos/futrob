@@ -390,6 +390,8 @@ export interface MessageParamsByKey {
     readonly total: number;
   };
   readonly "player.gameData.clubs.meta": { readonly id: string };
+  readonly "player.eaClubs.associatedOn": { readonly date: string };
+  readonly "player.competitions.teamLabel": { readonly name: string };
   readonly "onboarding.club.search.retry": { readonly seconds: number };
   readonly "onboarding.club.search.loadingStatus": { readonly query: string };
   readonly "onboarding.club.search.empty": { readonly query: string };

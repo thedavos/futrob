@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CompetitionDraftDto, UpdateCompetitionDraftRequest } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -232,5 +233,100 @@ describe("continuing through the competition setup", () => {
       ),
     ).toBeTruthy();
     expect(currentStep()).toContain("Reglas");
+  });
+});
+
+describe("confirming format changes with AlertDialog", () => {
+  it("keeps format and rules intact when cancelled via Escape or Cancel button, and applies them only on confirm", async () => {
+    const confirmSpy = vi.spyOn(globalThis, "confirm");
+    const customDraft: CompetitionDraftDto = {
+      ...leagueDraft,
+      rules: {
+        ...leagueDraft.rules,
+        regularStage: {
+          ...leagueDraft.rules.regularStage!,
+          winPoints: 5,
+          officialMatchesPerEncounter: 2,
+          resolutionMode: "aggregate_score",
+        },
+        maxRosterSize: 20,
+      },
+    };
+    getCompetitionDraft.mockResolvedValue(customDraft);
+    updateCompetitionDraft.mockResolvedValue(customDraft);
+    const user = userEvent.setup();
+
+    renderSetup("format");
+
+    const leagueRadio = await screen.findByRole("radio", { name: /Todos contra todos/ });
+    const knockoutRadio = screen.getByRole("radio", { name: /Avanza el ganador/ });
+    expect(leagueRadio).toHaveAttribute("aria-checked", "true");
+
+    // Attempt format change, then cancel with Escape keyboard key.
+    await user.click(knockoutRadio);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole("alertdialog", { name: "Cambiar formato de la competición" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Cambiar el formato reemplazará las reglas incompatibles. ¿Continuar?"),
+    ).toBeVisible();
+    expect(leagueRadio).toHaveAttribute("aria-checked", "true");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(leagueRadio).toHaveAttribute("aria-checked", "true");
+
+    // Attempt again, then cancel via the Cancel button.
+    await user.click(knockoutRadio);
+    expect(
+      await screen.findByRole("alertdialog", { name: "Cambiar formato de la competición" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(leagueRadio).toHaveAttribute("aria-checked", "true");
+
+    // Save draft now to confirm format and custom rules were untouched.
+    await user.click(screen.getByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() => expect(updateCompetitionDraft).toHaveBeenCalledTimes(1));
+    expect(updateCompetitionDraft).toHaveBeenLastCalledWith(
+      "org-1",
+      "competition-1",
+      expect.objectContaining({
+        format: "league",
+        rules: expect.objectContaining({
+          maxRosterSize: 20,
+          regularStage: expect.objectContaining({ winPoints: 5, officialMatchesPerEncounter: 2 }),
+        }),
+      }),
+    );
+
+    // Attempt again and confirm the AlertDialog.
+    await user.click(knockoutRadio);
+    expect(
+      await screen.findByRole("alertdialog", { name: "Cambiar formato de la competición" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cambiar formato" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(knockoutRadio).toHaveAttribute("aria-checked", "true");
+
+    await user.click(screen.getByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() => expect(updateCompetitionDraft).toHaveBeenCalledTimes(2));
+    expect(updateCompetitionDraft).toHaveBeenLastCalledWith(
+      "org-1",
+      "competition-1",
+      expect.objectContaining({
+        format: "knockout",
+        rules: expect.objectContaining({
+          regularStage: null,
+          maxRosterSize: null,
+          knockoutStage: expect.objectContaining({
+            officialMatchesPerEncounter: 2,
+            resolutionMode: "aggregate_score",
+          }),
+        }),
+      }),
+    );
+    confirmSpy.mockRestore();
   });
 });

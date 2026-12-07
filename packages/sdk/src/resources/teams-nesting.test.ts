@@ -135,4 +135,83 @@ describe("teams resource structure", () => {
     expect(signals[1]).toBeInstanceOf(AbortSignal);
     expect(traces).toEqual(["flat", "nested"]);
   });
+
+  it("parses players.listTeams with resolved, null, and omitted competitionName", async () => {
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async () =>
+        Response.json({
+          activeRosterMembershipId: "m-1",
+          teams: [
+            {
+              active: true,
+              competitionName: "Liga Apertura 2026",
+              team: {
+                id: "t-1",
+                organizationId: "org-1",
+                name: "Cuervos FC",
+                createdAt: "2026-08-01T00:00:00.000Z",
+              },
+              membership: {
+                id: "m-1",
+                organizationId: "org-1",
+                competitionId: "c-1",
+                teamId: "t-1",
+                playerProfileId: "p-1",
+                gameAccountId: null,
+                role: "captain",
+                createdAt: "2026-08-01T00:00:00.000Z",
+              },
+            },
+            {
+              active: false,
+              competitionName: null,
+              team: {
+                id: "t-2",
+                organizationId: "org-1",
+                name: "Fera FC",
+                createdAt: "2026-08-01T00:00:00.000Z",
+              },
+              membership: {
+                id: "m-2",
+                organizationId: "org-1",
+                competitionId: "c-2",
+                teamId: "t-2",
+                playerProfileId: "p-1",
+                gameAccountId: null,
+                role: "player",
+                createdAt: "2026-08-01T00:00:00.000Z",
+              },
+            },
+            {
+              active: false,
+              team: {
+                id: "t-3",
+                organizationId: "org-1",
+                name: "Legacy FC",
+                createdAt: "2026-08-01T00:00:00.000Z",
+              },
+              membership: {
+                id: "m-3",
+                organizationId: "org-1",
+                competitionId: "c-3",
+                teamId: "t-3",
+                playerProfileId: "p-1",
+                gameAccountId: null,
+                role: "player",
+                createdAt: "2026-08-01T00:00:00.000Z",
+              },
+            },
+          ],
+        }),
+      ),
+    });
+
+    const response = await client.players.listTeams();
+    expect(response.teams.map((item) => item.competitionName)).toEqual([
+      "Liga Apertura 2026",
+      null,
+      undefined,
+    ]);
+  });
 });

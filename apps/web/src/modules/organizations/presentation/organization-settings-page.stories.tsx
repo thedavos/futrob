@@ -1,6 +1,14 @@
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles } from "@futrob/ui";
@@ -73,12 +81,20 @@ function SettingsStoryShell(args: StoryArgs) {
       },
     });
     queryClient.setQueryData(
-      effectiveAccessQueryKey({ organizationId: ORG }, [ORGANIZATION_PERMISSION.update]),
+      effectiveAccessQueryKey({ organizationId: ORG }, [
+        ORGANIZATION_PERMISSION.auditTrailRead,
+        ORGANIZATION_PERMISSION.update,
+      ]),
       {
         actorId: "actor-story",
         scope: { organizationId: ORG },
         roles: [],
         permissions: [
+          {
+            permission: ORGANIZATION_PERMISSION.auditTrailRead,
+            allowed: args.canEdit,
+            decidedAt: "organization",
+          },
           {
             permission: ORGANIZATION_PERMISSION.update,
             allowed: args.canEdit,
@@ -96,12 +112,29 @@ function SettingsStoryShell(args: StoryArgs) {
     args.slugCheck,
     args.storedLogo,
   ]);
+  const router = useMemo(() => {
+    const root = createRootRoute({ component: Outlet });
+    const settingsRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/settings",
+      component: () => <OrganizationSettingsPage organizationId={ORG} />,
+    });
+    const auditRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/settings/audit",
+      component: () => <p>Auditoría</p>,
+    });
+    return createRouter({
+      routeTree: root.addChildren([settingsRoute, auditRoute]),
+      history: createMemoryHistory({ initialEntries: [`/orgs/${ORG}/settings`] }),
+    });
+  }, []);
 
   return (
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale={args.locale} persistLocale={async () => undefined}>
         <div {...applyStyles(styles.frame)}>
-          <OrganizationSettingsPage organizationId={ORG} />
+          <RouterProvider router={router} />
         </div>
       </I18nProvider>
     </QueryClientProvider>

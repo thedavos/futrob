@@ -25,3 +25,40 @@ export async function listCompetitionNames(
     name: pgTextSchema.parse(row.name),
   }));
 }
+
+/** Resolves competition names in a single query scoped by `(organization_id, id)`. */
+export async function findCompetitionNamesByIds(
+  executor: PgExecutor,
+  refs: readonly {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+  }[],
+): Promise<ReadonlyMap<CompetitionId, string>> {
+  if (refs.length === 0) return new Map();
+
+  const seen = new Set<string>();
+  const organizationIds: OrganizationId[] = [];
+  const competitionIds: CompetitionId[] = [];
+  for (const ref of refs) {
+    const key = `${ref.organizationId}\0${ref.competitionId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    organizationIds.push(ref.organizationId);
+    competitionIds.push(ref.competitionId);
+  }
+
+  const result = await executor.query(
+    `SELECT c.id, c.name
+     FROM competitions c
+     INNER JOIN UNNEST($1::text[], $2::text[]) AS req(organization_id, competition_id)
+       ON c.organization_id = req.organization_id
+      AND c.id = req.competition_id`,
+    [organizationIds, competitionIds],
+  );
+
+  const names = new Map<CompetitionId, string>();
+  for (const row of result.rows) {
+    names.set(asCompetitionId(pgTextSchema.parse(row.id)), pgTextSchema.parse(row.name));
+  }
+  return names;
+}
