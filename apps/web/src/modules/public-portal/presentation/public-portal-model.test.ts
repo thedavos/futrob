@@ -65,6 +65,8 @@ describe("portal sections", () => {
 
   it("builds the organization and team pages next to the competition portal", () => {
     expect(portalOrganizationPath("liga-norte")).toBe("/liga-norte");
+    // A slug stored before a site page took `/terms` keeps a page of its own.
+    expect(portalOrganizationPath("terms")).toBe("/o/terms");
     expect(portalTeamPath(portalRefFixture, "Zk3p_9-x")).toBe(
       "/liga-norte/cmp_apertura/teams/Zk3p_9-x",
     );

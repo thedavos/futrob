@@ -155,7 +155,7 @@ describe("PublicPortalLayout", () => {
     ).toBe("/liga-norte");
   });
 
-  it("names an organization whose stored slug is now a site page without linking to that page", async () => {
+  it("links an organization whose stored slug is now a site page to its page under /o", async () => {
     await renderEs(
       <PublicPortalLayout
         competition={publicCompetitionFixture}
@@ -165,8 +165,9 @@ describe("PublicPortalLayout", () => {
         <p>contenido</p>
       </PublicPortalLayout>,
     );
-    expect(screen.queryByRole("link", { name: "Ver las competiciones de Terms" })).toBeNull();
-    expect(screen.getAllByText(/^Terms · /).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("link", { name: "Ver las competiciones de Terms" }).getAttribute("href"),
+    ).toBe("/o/terms");
   });
 
   it("keeps the chrome layout while the competition identity is still loading", async () => {

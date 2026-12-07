@@ -33,7 +33,7 @@ import {
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
-  hasOrganizationPage,
+  shadowedBySitePage,
   organizationSlugLabel,
   PORTAL_SECTIONS,
   portalPath,
@@ -233,13 +233,15 @@ export function PublicPortalLayout({
                       t("portal.header.eyebrow")
                     ) : (
                       <>
-                        {portalRef &&
-                        orgLabel &&
-                        hasOrganizationPage(portalRef.organizationSlug) ? (
+                        {portalRef && orgLabel ? (
                           <Link
                             aria-label={t("portal.header.organizationLink", { name: orgLabel })}
                             params={{ organizationSlug: portalRef.organizationSlug }}
-                            to="/$organizationSlug"
+                            to={
+                              shadowedBySitePage(portalRef.organizationSlug)
+                                ? "/o/$organizationSlug"
+                                : "/$organizationSlug"
+                            }
                             {...applyStyles(layoutStyles.orgLink)}
                           >
                             {orgLabel}
