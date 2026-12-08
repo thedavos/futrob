@@ -12,7 +12,6 @@
     "test": "vp test"
   },
   "dependencies": {
-    "@expo-google-fonts/manrope": "^0.4.3",
     "@futrob/api-contracts": "0.1.0",
     "@futrob/logger": "0.1.0",
     "@futrob/sdk": "0.1.0",

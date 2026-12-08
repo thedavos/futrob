@@ -130,8 +130,8 @@ const config: StorybookConfig = {
     { from: "../apps/web/public/favicon.svg", to: "/favicon.svg" },
     { from: "../apps/web/public", to: "/brand" },
     {
-      from: resolve(getAbsolutePath("@fontsource-variable/manrope"), "files"),
-      to: "/fonts/manrope",
+      from: "../packages/ui/src/fonts/satoshi",
+      to: "/fonts/satoshi",
     },
   ],
   framework: {

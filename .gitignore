@@ -51,3 +51,9 @@ npm-debug.log*
 apps/web/src/routeTree.gen.ts
 .hallmark/
 .vitest/
+
+# Self-hosted Satoshi fonts fetched at install/build time (ITF FFL prohibits public repo redistribution)
+packages/ui/src/fonts/satoshi/Satoshi-*.woff2
+packages/ui/src/fonts/satoshi/FFL.txt
+apps/mobile/assets/fonts/Satoshi-*.ttf
+apps/mobile/assets/fonts/FFL.txt

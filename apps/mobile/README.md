@@ -85,7 +85,7 @@ En dispositivo físico usa la IP LAN de tu máquina, no `localhost`.
 ```text
 apps/mobile/
 ├── app/                       # rutas Expo Router
-│   ├── _layout.tsx            # Stack + fuentes Manrope + splash
+│   ├── _layout.tsx            # Stack + fuentes Satoshi + splash
 │   ├── index.tsx              # gate de sesión, onboarding y destino
 │   ├── (auth)/               # login/signup → gate u onboarding
 │   ├── (onboarding)/         # intención, formularios y revisión

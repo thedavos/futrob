@@ -3,12 +3,11 @@
 @import "./slots.css";
 
 @font-face {
-  font-family: "Manrope Variable";
+  font-family: "Satoshi Variable";
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2")
-    format("woff2-variations");
+  font-weight: 300 900;
+  src: url("./fonts/satoshi/Satoshi-Variable.woff2") format("woff2");
 }
 
 /* Marketing headlines only (`--font-display`). The file downloads where the family is used. */
