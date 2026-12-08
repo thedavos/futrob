@@ -5,3 +5,7 @@ apps/api/.env
 apps/auth/.env
 apps/web/.dev.vars
 apps/mobile/.env
+packages/ui/src/fonts/satoshi/Satoshi-Variable.woff2
+apps/mobile/assets/fonts/Satoshi-Regular.ttf
+apps/mobile/assets/fonts/Satoshi-Medium.ttf
+apps/mobile/assets/fonts/Satoshi-Bold.ttf

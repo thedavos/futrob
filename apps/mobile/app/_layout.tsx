@@ -3,16 +3,13 @@ import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
-import {
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold,
-  useFonts,
-} from "@expo-google-fonts/manrope";
+import { useFonts } from "expo-font";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { SessionQueryClientProvider } from "@/modules/query/session-query-client-provider";
 import { initMobileSentry, wrapRootLayout } from "@/observability/sentry";
+import satoshiRegular from "../assets/fonts/Satoshi-Regular.ttf";
+import satoshiMedium from "../assets/fonts/Satoshi-Medium.ttf";
+import satoshiBold from "../assets/fonts/Satoshi-Bold.ttf";
 
 initMobileSentry();
 
@@ -21,10 +18,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function RootLayout() {
   const [queryClient] = useState(createMobileQueryClient);
   const [fontsLoaded] = useFonts({
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
+    "Satoshi-Regular": satoshiRegular,
+    "Satoshi-Medium": satoshiMedium,
+    "Satoshi-Bold": satoshiBold,
   });
 
   useExternalSync(() => {

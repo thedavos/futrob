@@ -11,14 +11,14 @@ describe("native typography tokens", () => {
     expect(label.letterSpacing).toBeGreaterThan(0);
   });
 
-  it("maps each role weight token to the matching Manrope face", () => {
-    expect(theme.typo("display").fontFamily).toBe("Manrope_700Bold");
-    expect(theme.typo("heading").fontFamily).toBe("Manrope_700Bold");
-    expect(theme.typo("title").fontFamily).toBe("Manrope_600SemiBold");
+  it("maps each role weight token to the matching Satoshi face", () => {
+    expect(theme.typo("display").fontFamily).toBe("Satoshi-Bold");
+    expect(theme.typo("heading").fontFamily).toBe("Satoshi-Bold");
+    expect(theme.typo("title").fontFamily).toBe("Satoshi-Bold");
     expect(theme.typo("title").fontSize).toBe(18);
-    expect(theme.typo("score").fontFamily).toBe("Manrope_600SemiBold");
-    expect(theme.typo("label").fontFamily).toBe("Manrope_500Medium");
-    expect(theme.typo("body").fontFamily).toBe("Manrope_400Regular");
+    expect(theme.typo("score").fontFamily).toBe("Satoshi-Bold");
+    expect(theme.typo("label").fontFamily).toBe("Satoshi-Medium");
+    expect(theme.typo("body").fontFamily).toBe("Satoshi-Regular");
   });
 
   it("never pairs a face family with fontWeight (Android would fall back to the system font)", () => {

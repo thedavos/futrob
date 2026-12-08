@@ -15,13 +15,13 @@ export const TYPO_ROLES = [
 export type TypoRole = (typeof TYPO_ROLES)[number];
 
 /**
- * Typography — Manrope; canonical weights 400 / 500 / 600 / 700.
+ * Typography — Satoshi; canonical weights 400 / 500 / 600 / 700.
  * Barlow Condensed is the marketing headline face only (`typo-headline-*`, web).
  */
 export const TYPOGRAPHY_TOKENS: TokenMap = {
-  "font-ui": raw('"Manrope Variable", "Manrope", system-ui, sans-serif'),
+  "font-ui": raw('"Satoshi Variable", "Satoshi", system-ui, sans-serif'),
   /** Condensed display face. Marketing headlines only; product UI stays on `font-ui`. */
-  "font-display": raw('"Barlow Condensed", "Arial Narrow", "Manrope Variable", sans-serif'),
+  "font-display": raw('"Barlow Condensed", "Arial Narrow", "Satoshi Variable", sans-serif'),
   "font-weight-regular": raw("400"),
   "font-weight-medium": raw("500"),
   "font-weight-semibold": raw("600"),

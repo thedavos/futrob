@@ -25,8 +25,8 @@
   --brand-500: oklch(0.9306628389 0.2176079018 124.1228204854);
   --brand-700: oklch(0.9306628389 0.2176079018 124.1228204854);
   --neutral-950: oklch(0.1808615922 0.0052102948 248.1161683559);
-  --font-ui: "Manrope Variable", "Manrope", system-ui, sans-serif;
-  --font-display: "Barlow Condensed", "Arial Narrow", "Manrope Variable", sans-serif;
+  --font-ui: "Satoshi Variable", "Satoshi", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Satoshi Variable", sans-serif;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;

@@ -47,7 +47,7 @@ Closed variants stay as typed unions + StyleX maps. Do not reintroduce CVA.
 
 ## Global CSS that stays
 
-`packages/ui/src/styles.css` — reset, Manrope, selection, focus outline, all inside `@layer reset` so StyleX `priority*` layers win.
+`packages/ui/src/styles.css` — reset, Satoshi, selection, focus outline, all inside `@layer reset` so StyleX `priority*` layers win.
 `packages/ui/src/elevation.css` — shadow + hairline ring variables.
 `packages/ui/src/slots.css` — only selectors StyleX cannot express (descendants, table density, Base UI enter/exit).
 

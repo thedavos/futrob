@@ -4,15 +4,15 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "start": "node ../../scripts/fetch-satoshi-fonts.mjs && expo start",
+    "android": "node ../../scripts/fetch-satoshi-fonts.mjs && expo start --android",
+    "ios": "node ../../scripts/fetch-satoshi-fonts.mjs && expo start --ios",
+    "eas-build-pre-install": "node ../../scripts/fetch-satoshi-fonts.mjs",
     "generate:assets": "node scripts/generate-assets.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vp test"
   },
   "dependencies": {
-    "@expo-google-fonts/manrope": "^0.4.3",
     "@futrob/api-contracts": "0.1.0",
     "@futrob/logger": "0.1.0",
     "@futrob/sdk": "0.1.0",

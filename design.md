@@ -130,7 +130,7 @@ Iconos, splash, manifest y metadata deben usar la misma identidad.
 
 ### Tipografía
 
-Familia de interfaz autohospedada: **Manrope Variable**. Pesos canónicos: 400, 500, 600 y 700.
+Familia de interfaz autohospedada: **Satoshi Variable** (ITF Free Font License v2.0; descargada con verificación SHA-256 en `packages/ui/src/fonts/satoshi/` al ejecutar `npm run fetch:fonts` o los scripts web/Storybook, sin rastrear binarios en el repositorio público). Pesos canónicos: 400, 500, 600 y 700.
 **Barlow Condensed** 700 (`--font-display`, también autohospedada) existe solo para los titulares
 de marketing `typography.headline` (hero y CTA final de la landing); ningún texto de producto, tabla,
 formulario ni dato la usa.
@@ -1170,10 +1170,13 @@ La marca y el lenguaje visual son los mismos que en web; cambia la plataforma de
 
 ### Tipografía
 
-- Manrope (pesos 400/500/600/700) vía `@expo-google-fonts/manrope`.
-  Cada peso se carga como una familia propia (`Manrope_700Bold`, …): el peso lo elige
-  `fontFamily` y nunca se combina con `fontWeight`, porque Android buscaría una variante
-  bold inexistente y caería a la fuente del sistema.
+- Satoshi (pesos 400/500/700 estáticos autohospedados vía `expo-font`; descargados con verificación
+  SHA-256 en `apps/mobile/assets/fonts/` al ejecutar `npm run fetch:fonts` o los scripts de Expo,
+  sin rastrear binarios en el repositorio público).
+  Cada peso se carga como una familia propia (`Satoshi-Regular`, `Satoshi-Medium`, `Satoshi-Bold`):
+  el peso lo elige `fontFamily` y nunca se combina con `fontWeight`, porque Android buscaría una variante
+  bold inexistente y caería a la fuente del sistema. Como Fontshare no distribuye un archivo estático
+  `600` (y la licencia prohíbe modificar las fuentes), el rol `semibold` mapea a `Satoshi-Bold`.
 - Mismos roles `typography.*`; tamaños convertidos rem→dp; `letterSpacing` derivado de
   `em × tamaño` del rol. `typography.headline` (Barlow Condensed) es solo de la landing web.
 - `typography.label` usa tracking ligero (`0.04em`). Mayúsculas son opt-in (p. ej. kicker de landing), no el default;
@@ -1452,7 +1455,7 @@ identidad global.
 
 ## Estado de ejecución y pendientes
 
-La base implementada incluye tokens compartidos, Manrope, controles universales/dense,
+La base implementada incluye tokens compartidos, Satoshi, controles universales/dense,
 formularios, navegación, tablas, estados vacíos, overlays Base UI y Storybook con addon a11y.
 El shell y las tres pantallas personales tienen composiciones y stories en el código actual.
 El reset de enlaces debe preservar los colores de variantes de botones y enlaces.

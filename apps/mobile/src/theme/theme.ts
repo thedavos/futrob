@@ -48,10 +48,12 @@ export const themeColors = themeToHexColors(LIGHT_THEME);
 export type ThemeColorName = keyof typeof themeColors;
 
 const FONT_FAMILY = {
-  regular: "Manrope_400Regular",
-  medium: "Manrope_500Medium",
-  semibold: "Manrope_600SemiBold",
-  bold: "Manrope_700Bold",
+  regular: "Satoshi-Regular",
+  medium: "Satoshi-Medium",
+  // Fontshare distributes Satoshi static faces for 400, 500 and 700 (no static 600).
+  // Mapping semibold to Satoshi-Bold keeps active tabs, titles and scores distinct from medium.
+  semibold: "Satoshi-Bold",
+  bold: "Satoshi-Bold",
 } as const;
 
 type FontKey = keyof typeof FONT_FAMILY;
@@ -85,7 +87,7 @@ export function typoStyle(role: TypoRole): TextStyle {
 
   const style: TextStyle = {
     fontSize: size,
-    // Each Manrope face is loaded as its own family, so the family alone picks the weight.
+    // Each Satoshi face is loaded as its own family, so the family alone picks the weight.
     // A `fontWeight` on top makes Android look for a bold variant of that family, which
     // does not exist, and fall back to the system font.
     fontFamily: FONT_FAMILY[fontKey],
