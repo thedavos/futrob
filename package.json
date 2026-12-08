@@ -9,10 +9,10 @@
   ],
   "type": "module",
   "scripts": {
-    "prepare": "vp config --no-agent --no-hooks && node tools/stylex/guard-unplugin-css.cjs && node scripts/fetch-satoshi-fonts.mjs",
+    "prepare": "vp config --no-agent --no-hooks && node tools/stylex/guard-unplugin-css.cjs",
     "fetch:fonts": "node scripts/fetch-satoshi-fonts.mjs",
     "dev": "vp run --parallel --log labeled -F @futrob/web -F @futrob/api -F @futrob/auth --fail-if-no-match --ignore-depends-on dev",
-    "dev:web": "vp dev apps/web",
+    "dev:web": "npm run fetch:fonts && vp dev apps/web",
     "dev:api": "npm run dev -w @futrob/api",
     "web": "npm run dev:web",
     "web:build": "npm run fetch:fonts && cross-env NODE_ENV=production vp build apps/web",

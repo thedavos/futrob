@@ -130,7 +130,7 @@ Iconos, splash, manifest y metadata deben usar la misma identidad.
 
 ### Tipografía
 
-Familia de interfaz autohospedada: **Satoshi Variable** (ITF Free Font License v2.0; descargada con verificación SHA-256 en `packages/ui/src/fonts/satoshi/` durante `prepare`/`npm run fetch:fonts`, sin rastrear binarios en el repositorio público). Pesos canónicos: 400, 500, 600 y 700.
+Familia de interfaz autohospedada: **Satoshi Variable** (ITF Free Font License v2.0; descargada con verificación SHA-256 en `packages/ui/src/fonts/satoshi/` al ejecutar `npm run fetch:fonts` o los scripts web/Storybook, sin rastrear binarios en el repositorio público). Pesos canónicos: 400, 500, 600 y 700.
 **Barlow Condensed** 700 (`--font-display`, también autohospedada) existe solo para los titulares
 de marketing `typography.headline` (hero y CTA final de la landing); ningún texto de producto, tabla,
 formulario ni dato la usa.
@@ -1171,8 +1171,8 @@ La marca y el lenguaje visual son los mismos que en web; cambia la plataforma de
 ### Tipografía
 
 - Satoshi (pesos 400/500/700 estáticos autohospedados vía `expo-font`; descargados con verificación
-  SHA-256 en `apps/mobile/assets/fonts/` durante `prepare`/`npm run fetch:fonts`, sin rastrear
-  binarios en el repositorio público).
+  SHA-256 en `apps/mobile/assets/fonts/` al ejecutar `npm run fetch:fonts` o los scripts de Expo,
+  sin rastrear binarios en el repositorio público).
   Cada peso se carga como una familia propia (`Satoshi-Regular`, `Satoshi-Medium`, `Satoshi-Bold`):
   el peso lo elige `fontFamily` y nunca se combina con `fontWeight`, porque Android buscaría una variante
   bold inexistente y caería a la fuente del sistema. Como Fontshare no distribuye un archivo estático

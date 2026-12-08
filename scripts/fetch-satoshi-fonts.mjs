@@ -13,8 +13,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 /**
  * Unmodified official Satoshi files distributed by Indian Type Foundry via Fontshare.
  * ITF Free Font License v2.0 permits self-hosting and app embedding, while prohibiting
- * redistribution in public repositories; these files are gitignored and fetched at
- * install/build time with SHA-256 verification.
+ * redistribution in public repositories; these files are gitignored and fetched on demand
+ * by web, Storybook, and mobile scripts (`npm run fetch:fonts`) with SHA-256 verification.
  */
 const FONT_TARGETS = [
   {
