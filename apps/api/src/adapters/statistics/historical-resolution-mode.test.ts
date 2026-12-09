@@ -154,6 +154,62 @@ describe("historicalResolutionModeByEncounter", () => {
       }),
     ).rejects.toThrow(/competition match rules are missing for historical resolutionMode/);
   });
+
+  it("reads every historical Encounter's stage at once and each stage's rules once", async () => {
+    const rows = [
+      ...twoSlotSeriesRows(),
+      ...twoSlotSeriesRows().map((row) => ({
+        ...row,
+        id: row.id.replace("encounter-two-slot", "encounter-second"),
+        encounter_id: "encounter-second",
+      })),
+    ];
+    const stageReads: (readonly string[])[] = [];
+    const ruleReads: string[] = [];
+    const rules = new CompetitionsMatchRulesReader(repoWith(leaguePlayoffsRules()));
+
+    const historical = await historicalResolutionModeByEncounter({
+      rows,
+      encounterReader: {
+        async getById() {
+          throw new Error("a batch stage reader replaces the reads one by one");
+        },
+      },
+      encounterStages: {
+        async listStageIds(encounterIds) {
+          stageReads.push(encounterIds);
+          return new Map(encounterIds.map((id) => [id, "plan:fixture:stage:2"]));
+        },
+      },
+      matchRules: {
+        async getPointsRules(query) {
+          ruleReads.push(query.stageId ?? "");
+          return rules.getPointsRules(query);
+        },
+      },
+    });
+
+    expect(stageReads).toEqual([["encounter-two-slot", "encounter-second"]]);
+    expect(ruleReads).toEqual(["plan:fixture:stage:2"]);
+    expect([...historical]).toEqual([
+      ["encounter-two-slot", "aggregate_score"],
+      ["encounter-second", "aggregate_score"],
+    ]);
+  });
+
+  it("fails when the batch stage reader does not know a historical Encounter", async () => {
+    await expect(
+      historicalResolutionModeByEncounter({
+        rows: twoSlotSeriesRows(),
+        encounterStages: {
+          async listStageIds() {
+            return new Map();
+          },
+        },
+        matchRules: new CompetitionsMatchRulesReader(repoWith(leaguePlayoffsRules())),
+      }),
+    ).rejects.toThrow(/encounter encounter-two-slot is missing for historical resolutionMode/);
+  });
 });
 
 function encounterReaderWith(stageId: string): EncounterReaderPort {

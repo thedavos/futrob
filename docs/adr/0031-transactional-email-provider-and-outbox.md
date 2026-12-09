@@ -68,7 +68,9 @@ orientativos y deben confirmarse al contratar; no se hicieron pruebas de entrega
 5. **Plan.** El despacho omite (`plan_without_email`) las organizaciones cuyo plan no incluye
    `email` en `notificationChannels`. Cada lote consulta el plan una vez por organización y lee
    las preferencias de todos sus destinatarios en una consulta (#403); las de un destinatario
-   sin fila se crean una sola vez y solo si un email las necesita.
+   sin fila se crean una sola vez y solo si un email las necesita. Tras el primer envío del lote,
+   un email no crítico vuelve a leer las preferencias de su destinatario justo antes de enviarse,
+   así que una baja hecha durante el lote lo detiene.
 6. **Preferencias mínimas.** `notification_email_preferences` guarda idioma (`es`/`en`), el
    interruptor de email no crítico y un token de baja opaco. El email no crítico
    (inscripción, próximo partido, candidatos EA) lleva enlace de baja y `List-Unsubscribe`

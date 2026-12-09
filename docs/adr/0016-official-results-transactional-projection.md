@@ -193,7 +193,10 @@ cambiar qué se proyecta ni la transacción que lo protege:
   precedencia: roster → id del proveedor → identificador normalizado → cuenta fijada; una cuenta
   fijada en otro perfil sigue siendo ambigua.
 - Los agregados de jugador se recalculan con una lectura de contribuciones y un `upsertMany`; las
-  contribuciones de Team de la competición se leen una vez para agregados y tablas.
+  contribuciones de Team de la competición se leen una vez para agregados y tablas. Las filas
+  guardadas antes de congelar el modo de resolución en su id lo recuperan con una lectura de
+  etapas para todos sus Encounters y las reglas una vez por etapa; un Encounter o unas reglas
+  que falten siguen siendo un error.
 - Rankings, plan de fixture, actividad y outbox insertan con una sentencia `UNNEST` por tabla; el
   outbox conserva su clave única y la actividad devuelve la fila existente en el orden pedido.
 - La audiencia de organización se decide con `OrganizationAudienceAccessAdapter` (seis lecturas
@@ -203,7 +206,8 @@ cambiar qué se proyecta ni la transacción que lo protege:
 En una liga de 20 Teams con 11 jugadores y 40 miembros de staff, confirmar o resolver una
 disputa pasa de unas 1.370 sentencias a 105 y el lock se mantiene unos 95 ms en lugar de 300.
 `official-result-query-budget.postgres.integration.test.ts` fija el presupuesto en menos de 137
-sentencias por comando y mide dos aprobaciones concurrentes de la misma competición.
+sentencias por comando, mide dos aprobaciones concurrentes de la misma competición y repite la
+aprobación sobre filas históricas sin modo congelado, con las mismas tablas y rankings.
 
 ### Resultados administrativos (#356, 2026-12-03)
 

@@ -114,4 +114,42 @@ describe.skipIf(!databaseUrl)("official result query budget in a 20-Team league"
     expect(resolveRun.queries.length).toBeLessThan(STATEMENT_BUDGET);
     expect(race.map((measure) => measure.queries < STATEMENT_BUDGET)).toEqual([true, true]);
   });
+
+  it("stays within the budget, with the same tables and rankings, over rows stored before the mode was frozen", async () => {
+    const confirmOne = async (prefix: string, legacy: boolean) => {
+      const schema = await createIsolatedSchema(databaseUrl ?? "", prefix);
+      try {
+        await migrateIsolatedSchema(schema.pool);
+        const league = await seedLeague(schema.pool, 1);
+        if (legacy) {
+          // Historical rows: stored before the id ended with the frozen resolution mode.
+          const stripped = await schema.pool.query(
+            `UPDATE team_match_contributions
+             SET id = regexp_replace(id, ':(independent_matches|aggregate_score)$', '')
+             WHERE official_result_id LIKE 'seeded-result-%'`,
+          );
+          expect(stripped.rowCount).toBeGreaterThan(300);
+        }
+        const run = await recordQueries(await league.confirmCommand(league.open[0]!));
+        expect(run.value.isOk()).toBe(true);
+        const read = async (sql: string) => (await schema.pool.query(sql)).rows;
+        return {
+          statements: run.queries.length,
+          standings: await read(`SELECT rows, tables FROM competition_standing_snapshots`),
+          rankings: await read(
+            `SELECT kind, eligibility, rows FROM ranking_snapshots ORDER BY kind`,
+          ),
+        };
+      } finally {
+        await schema.drop();
+      }
+    };
+
+    const frozen = await confirmOne("query_budget_frozen", false);
+    const legacy = await confirmOne("query_budget_legacy", true);
+
+    expect(legacy.statements).toBeLessThan(STATEMENT_BUDGET);
+    expect(legacy.standings).toEqual(frozen.standings);
+    expect(legacy.rankings).toEqual(frozen.rankings);
+  });
 });

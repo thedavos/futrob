@@ -280,6 +280,47 @@ describe("email notifications", () => {
     ]);
   });
 
+  it("skips the next non-critical email of a batch once the recipient opts out during it", async () => {
+    const h = emailHarness();
+    for (const eventId of ["entry:1", "entry:2"]) {
+      await h.enqueue.execute({
+        eventId,
+        organizationId: ORG_A,
+        actorId: PROPOSER,
+        audiences: [
+          {
+            audience: {
+              organizationId: ORG_A,
+              competitionId: CMP,
+              audience: "actor",
+              audienceId: ORGANIZER,
+            },
+            intent: registration,
+          },
+        ],
+      });
+    }
+    const send = h.sender.send.bind(h.sender);
+    vi.spyOn(h.sender, "send").mockImplementation(async (message) => {
+      const sent = await send(message);
+      // The recipient follows the link of the first email before the second one goes out.
+      const token = h.preferences.rows.get(ORGANIZER)?.unsubscribeToken ?? "";
+      expect((await h.unsubscribe.execute({ token })).isOk()).toBe(true);
+      return sent;
+    });
+
+    expect(await h.dispatch.execute()).toEqual({ sent: 1, retried: 0, failed: 0, skipped: 1 });
+
+    const rows = [
+      ...(await h.outbox.listByEvent("entry:1")),
+      ...(await h.outbox.listByEvent("entry:2")),
+    ];
+    expect(rows.map((row) => [row.status, row.skipReason])).toEqual([
+      ["sent", null],
+      ["skipped", "opted_out"],
+    ]);
+  });
+
   it("rejects an unknown unsubscribe token", async () => {
     const h = emailHarness();
     const result = await h.unsubscribe.execute({ token: "forged" });

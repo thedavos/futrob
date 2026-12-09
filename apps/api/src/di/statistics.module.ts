@@ -134,6 +134,7 @@ export function createStatisticsModule(deps: {
       ? new InMemoryTeamMatchContributionRepository()
       : new PostgresTeamMatchContributionRepository(deps.pool, {
           encounterReader: deps.encounterReader,
+          encounterStages: deps.encounterStages,
           matchRules,
         });
   const teamCompetitionStats =

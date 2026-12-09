@@ -2,6 +2,7 @@ import type {
   CompetitionMatchRulesReaderPort,
   CompetitionStandingSnapshot,
   CompetitionStandingSnapshotRepository,
+  EncounterStageReaderPort,
   RankingKind,
   RankingSnapshot,
   RankingSnapshotRepository,
@@ -34,6 +35,8 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
     private readonly pool: Pool,
     private readonly historicalResolution: {
       readonly encounterReader?: EncounterReaderPort;
+      /** Stages of every historical row's Encounter in one read (#403). */
+      readonly encounterStages?: EncounterStageReaderPort;
       readonly matchRules: CompetitionMatchRulesReaderPort;
     },
   ) {}
@@ -180,6 +183,7 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
       await historicalResolutionModeByEncounter({
         rows,
         encounterReader: this.historicalResolution.encounterReader,
+        encounterStages: this.historicalResolution.encounterStages,
         matchRules: this.historicalResolution.matchRules,
       }),
     );
