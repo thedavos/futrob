@@ -86,4 +86,31 @@ describe("createProductApiClient", () => {
 
     await expect(client.identity.getOnboardingStatus()).rejects.toBe(abort);
   });
+
+  it("aborts the product API call when the incoming request is cancelled", async () => {
+    const incoming = new AbortController();
+    let started!: () => void;
+    const fetchStarted = new Promise<void>((resolve) => (started = resolve));
+    let upstreamSignal: AbortSignal | undefined;
+    const client = createProductApiClient({
+      actorId: asActorId("actor-request-correlation"),
+      internalJobSecret: "internal-secret",
+      requestId: "131a71b1-2f96-4e0a-b28c-0af2175404b1",
+      signal: new Request("https://futrob.test/api/v1/onboarding", { signal: incoming.signal })
+        .signal,
+      fetchImpl: (_input, init) =>
+        new Promise((_resolve, reject) => {
+          upstreamSignal = init?.signal ?? undefined;
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          started();
+        }),
+    });
+
+    const pending = client.identity.getOnboardingStatus();
+    await fetchStarted;
+    incoming.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(upstreamSignal?.aborted).toBe(true);
+  });
 });

@@ -53,6 +53,7 @@ export async function createAuthenticatedProductApiClient(request: Request, requ
     internalJobSecret: bffServiceSecret,
     requestId: resolvedRequestId,
     baseUrl: bindings.FUTROB_API_BASE_URL,
+    signal: request.signal,
   });
 
   return { client, actorId, userName, requestId: resolvedRequestId };
@@ -66,6 +67,7 @@ export async function createAnonymousProductApiClient(request: Request) {
     internalJobSecret: bffServiceSecret,
     requestId,
     baseUrl: bindings.FUTROB_API_BASE_URL,
+    signal: request.signal,
   });
   return { client, requestId };
 }
