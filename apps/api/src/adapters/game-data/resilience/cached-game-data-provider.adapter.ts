@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   ProviderRefreshInProgress,
   isRetryableProviderError,
+  type ExternalClub,
   type GameDataProviderPort,
   type GetExternalClubInput,
   type GetRecentMatchesInput,
@@ -60,6 +61,18 @@ export class CachedGameDataProviderAdapter
       externalClubSchema,
       () => this.provider.getClubInfo(input),
     );
+  }
+
+  /**
+   * Returns persisted provider metadata from the cache without acquiring a refresh lease or
+   * calling the upstream provider, so read paths never block on a cold or expired cache.
+   */
+  async readCachedClubInfo(input: GetExternalClubInput): Promise<ExternalClub | null> {
+    const key = cacheKey(this.key, "club-info", normalizeClub(input));
+    const cached = await this.deps.cache.read(key);
+    if (!cached) return null;
+    const parsed = externalClubSchema.safeParse(cached.value);
+    return parsed.success ? parsed.data : null;
   }
 
   getRecentMatches(input: GetRecentMatchesInput): Promise<Result<ProviderMatch[], ProviderError>> {

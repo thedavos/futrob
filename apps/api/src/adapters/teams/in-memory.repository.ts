@@ -63,6 +63,14 @@ export class InMemoryPlayerGameAccountRepository implements PlayerGameAccountRep
     return this.rows.get(id) ?? null;
   }
 
+  async findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]> {
+    const unique = [...new Set(ids)];
+    return unique.flatMap((id) => {
+      const account = this.rows.get(id);
+      return account ? [account] : [];
+    });
+  }
+
   async listByProfile(playerProfileId: string): Promise<PlayerGameAccount[]> {
     return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
   }

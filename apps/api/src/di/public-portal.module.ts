@@ -51,18 +51,21 @@ export function createPublicPortalModule(input: {
   readonly organizations: Pick<OrganizationRepository, "getBySlug" | "getById" | "getByIds">;
   readonly discovery: CompetitionDiscoveryReader;
   readonly competitions: Pick<CompetitionRepository, "findById" | "listByOrganization">;
-  readonly entries: Pick<CompetitionEntryRepository, "listByCompetition">;
+  readonly entries: Pick<
+    CompetitionEntryRepository,
+    "listApprovedTeamIdsByCompetition" | "listByCompetition"
+  >;
   readonly standings: CompetitionStandingSnapshotRepository;
   readonly swissStandings: CompetitionSwissStandingReaderPort;
   readonly rankings: Pick<RankingSnapshotRepository, "findByCompetitionAndKind">;
-  readonly fixturePlans: Pick<FixturePlanRepository, "listActive">;
-  readonly officialResults: Pick<OfficialResultReaderPort, "listByCompetition">;
-  readonly teams: Pick<TeamRepository, "findById">;
+  readonly fixturePlans: Pick<FixturePlanRepository, "listActive" | "listActiveTeamIds">;
+  readonly officialResults: Pick<OfficialResultReaderPort, "listScoresByCompetition">;
+  readonly teams: Pick<TeamRepository, "findByIds">;
   readonly rosters: Pick<
     CompetitionRosterMembershipRepository,
-    "findByTeamPlayerCompetition" | "findByPlayerAndCompetition" | "listByTeam"
+    "listByCompetitionAndPlayers" | "listByTeam"
   >;
-  readonly accounts: Pick<PlayerGameAccountRepository, "findById">;
+  readonly accounts: Pick<PlayerGameAccountRepository, "findByIds">;
 }) {
   const competitions = new OrganizationScopedPublishedCompetitionReader(
     input.organizations,

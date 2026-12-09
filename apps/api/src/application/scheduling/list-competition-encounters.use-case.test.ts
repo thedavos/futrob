@@ -150,7 +150,9 @@ function dependencies(
     readonly competition?: boolean;
     readonly plans?: FixturePlan[];
     readonly results?: Awaited<
-      ReturnType<ListCompetitionEncountersDependencies["officialResults"]["listByCompetition"]>
+      ReturnType<
+        ListCompetitionEncountersDependencies["officialResults"]["listScoresByCompetition"]
+      >
     >;
   } = {},
 ): ListCompetitionEncountersDependencies {
@@ -182,22 +184,25 @@ function dependencies(
     },
     fixturePlans: { listActive: async () => options.plans ?? [plan()] },
     teams: {
-      findById: async (_organization, teamId) => {
-        const name = names.get(teamId);
-        return name
-          ? {
-              id: teamId,
-              organizationId,
-              name,
-              createdAt: new Date("2026-08-01T00:00:00.000Z"),
-              createdByActorId: actorId,
-              creationKey: null,
-            }
-          : null;
-      },
+      findByIds: async (_organization, teamIds) =>
+        teamIds.flatMap((teamId) => {
+          const name = names.get(teamId);
+          return name
+            ? [
+                {
+                  id: teamId,
+                  organizationId,
+                  name,
+                  createdAt: new Date("2026-08-01T00:00:00.000Z"),
+                  createdByActorId: actorId,
+                  creationKey: null,
+                },
+              ]
+            : [];
+        }),
     },
     officialResults: {
-      listByCompetition: async () =>
+      listScoresByCompetition: async () =>
         options.results ?? [
           {
             encounterId: asEncounterId("e-official"),

@@ -486,4 +486,110 @@ describe.skipIf(!databaseUrl)("unified organization audit on Postgres", () => {
       "club-second",
     ]);
   });
+
+  it("paginates intra-source and cross-source same-millisecond ties without skips and prunes sources by action", async () => {
+    const actorId = asActorId("audit-tie-pg-owner");
+    await seedActors(isolated.pool, actorId);
+    const modules = createModules({
+      pool: isolated.pool,
+      fetcher: stubFetch,
+      eaClubsBaseUrl: "https://example.test",
+    });
+    const org = await modules.organizations.createOrganization.execute({
+      actorId,
+      name: "Audit same-ms ties",
+      timeZone: "UTC",
+    });
+    if (org.isErr()) throw org.error;
+    const organizationId = org.value.organization.id;
+    const atMs = new Date("2026-11-12T12:00:00.123Z");
+
+    // Three rows in organization_operation_audit sharing millisecond .123 where the row with
+    // the SMALLEST raw microsecond (.123050) has the LARGEST id ('z-tie'), and one row in
+    // teams sharing the same millisecond (.123999).
+    const team = await modules.teams.createTeam.execute({
+      actorId,
+      organizationId,
+      name: "Tie team",
+    });
+    if (team.isErr()) throw team.error;
+    await isolated.pool.query(
+      "UPDATE organizations SET created_at = '2026-11-12T12:00:00.122000Z' WHERE id = $1",
+      [organizationId],
+    );
+    await isolated.pool.query(
+      "UPDATE teams SET created_at = '2026-11-12T12:00:00.123999Z' WHERE id = $1",
+      [team.value.id],
+    );
+    for (const [id, rawTs] of [
+      ["a-tie", "2026-11-12T12:00:00.123950Z"],
+      ["m-tie", "2026-11-12T12:00:00.123500Z"],
+      ["z-tie", "2026-11-12T12:00:00.123050Z"],
+    ] as const) {
+      await isolated.pool.query(
+        `INSERT INTO organization_operation_audit (
+           id, organization_id, competition_id, actor_id, action, reason,
+           occurred_at, request_id, object_type, object_id, object_label
+         ) VALUES ($1, $2, NULL, $3, 'audit.same_ms_tie', NULL, $4::timestamptz, NULL, 'organization', $2, NULL)`,
+        [id, organizationId, actorId, rawTs],
+      );
+    }
+
+    // Paginate limit=1 across sources within [atMs, atMs]: every tie must appear in (ms DESC, id DESC).
+    let cursor: { occurredAt: Date; id: string } | undefined;
+    const seen: string[] = [];
+    do {
+      const page = await modules.audit.list.execute({
+        actorId,
+        query: { organizationId, limit: 1, cursor, from: atMs, to: atMs },
+      });
+      if (page.isErr()) throw page.error;
+      seen.push(...page.value.entries.map((entry) => entry.id));
+      cursor = page.value.nextCursor ?? undefined;
+    } while (cursor);
+
+    expect(seen).toEqual([
+      "60:operation:z-tie",
+      "60:operation:m-tie",
+      "60:operation:a-tie",
+      `03:team:${team.value.id}`,
+    ]);
+
+    // Count SQL queries when filtering by a dedicated action (teams.created) vs operation action.
+    const recordedSql: string[] = [];
+    const originalQuery = isolated.pool.query.bind(isolated.pool);
+    isolated.pool.query = ((...args: Parameters<typeof originalQuery>) => {
+      if (typeof args[0] === "string") recordedSql.push(args[0]);
+      return originalQuery(...args);
+    }) as typeof isolated.pool.query;
+    try {
+      recordedSql.length = 0;
+      const onlyTeams = await modules.audit.list.execute({
+        actorId,
+        query: { organizationId, limit: 10, action: "teams.created" },
+      });
+      if (onlyTeams.isErr()) throw onlyTeams.error;
+      expect(onlyTeams.value.entries.map((e) => e.id)).toEqual([`03:team:${team.value.id}`]);
+      const auditSelects = recordedSql.filter((sql) => sql.includes("b0_head"));
+      expect(auditSelects).toHaveLength(1);
+      expect(auditSelects[0]).toContain("FROM teams");
+
+      recordedSql.length = 0;
+      const onlyOperation = await modules.audit.list.execute({
+        actorId,
+        query: { organizationId, limit: 10, action: "audit.same_ms_tie" },
+      });
+      if (onlyOperation.isErr()) throw onlyOperation.error;
+      expect(onlyOperation.value.entries.map((e) => e.id)).toEqual([
+        "60:operation:z-tie",
+        "60:operation:m-tie",
+        "60:operation:a-tie",
+      ]);
+      const opSelects = recordedSql.filter((sql) => sql.includes("b0_head"));
+      expect(opSelects).toHaveLength(1);
+      expect(opSelects[0]).toContain("FROM organization_operation_audit");
+    } finally {
+      isolated.pool.query = originalQuery;
+    }
+  });
 });

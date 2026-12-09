@@ -196,13 +196,13 @@ export class StatisticsPublicStandingsReader implements PublicStandingsReaderPor
 export class SchedulingPublicCalendarReader implements PublicCalendarReaderPort {
   constructor(
     private readonly fixturePlans: Pick<FixturePlanRepository, "listActive">,
-    private readonly officialResults: Pick<OfficialResultReaderPort, "listByCompetition">,
+    private readonly officialResults: Pick<OfficialResultReaderPort, "listScoresByCompetition">,
   ) {}
 
   async list(scope: PublicCompetitionScope): Promise<readonly PublicCalendarSourceEntry[]> {
     const [plans, results] = await Promise.all([
       this.fixturePlans.listActive(scope.organizationId, scope.competitionId),
-      this.officialResults.listByCompetition(scope.competitionId, scope.organizationId),
+      this.officialResults.listScoresByCompetition(scope.competitionId, scope.organizationId),
     ]);
     const paired = plans.flatMap(pairedEncounters);
     const scores = officialEncounterScores(paired, results);
@@ -231,13 +231,13 @@ export class SchedulingPublicCalendarReader implements PublicCalendarReaderPort 
 export class SchedulingPublicBracketReader implements PublicBracketReaderPort {
   constructor(
     private readonly fixturePlans: Pick<FixturePlanRepository, "listActive">,
-    private readonly officialResults: Pick<OfficialResultReaderPort, "listByCompetition">,
+    private readonly officialResults: Pick<OfficialResultReaderPort, "listScoresByCompetition">,
   ) {}
 
   async read(scope: PublicCompetitionScope): Promise<PublicBracketSource | null> {
     const [plans, results] = await Promise.all([
       this.fixturePlans.listActive(scope.organizationId, scope.competitionId),
-      this.officialResults.listByCompetition(scope.competitionId, scope.organizationId),
+      this.officialResults.listScoresByCompetition(scope.competitionId, scope.organizationId),
     ]);
     const plan = plans[0];
     if (!plan) return null;

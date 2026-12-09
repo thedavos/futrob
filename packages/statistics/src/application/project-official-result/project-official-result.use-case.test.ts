@@ -366,6 +366,11 @@ function makeHarness(input: {
     async listByCompetition(competitionId) {
       return [...byId.values()].filter((result) => result.competitionId === competitionId);
     },
+    async listScoresByCompetition(competitionId) {
+      return [...byId.values()].filter(
+        (result) => result.competitionId === competitionId && result.status === "approved",
+      );
+    },
   };
   const identityInputs: Parameters<PlayerIdentityResolverPort["resolve"]>[0][] = [];
   const identities: PlayerIdentityResolverPort = {

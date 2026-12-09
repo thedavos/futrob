@@ -10,6 +10,7 @@ import type { PgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
 const actionRowSchema = z.object({
   id: pgTextSchema,
+  request_id: pgTextSchema,
   kind: z.enum(["schedule_change_expired", "schedule_change_resolved"]),
   authority: z.enum(["system", "organizer"]),
   actor_id: pgTextSchema,
@@ -24,50 +25,62 @@ const actionRowSchema = z.object({
   winning_team_id: pgTextSchema.nullable(),
 });
 
-export async function readScheduleChangeActions(
+function rehydrateAction(row: z.infer<typeof actionRowSchema>): ScheduleChangeAction {
+  let resolution: ScheduleChangeResolution | null = null;
+  if (row.outcome !== null) {
+    if (row.reason === null) throw new TypeError("Resolution requires reason");
+    if (row.outcome === "schedule_set") {
+      if (row.proposed_start_at === null) throw new TypeError("Schedule resolution requires start");
+      resolution = {
+        outcome: row.outcome,
+        reason: row.reason,
+        proposedStartAt: row.proposed_start_at,
+      };
+    } else if (row.outcome === "walkover_intended") {
+      if (row.winning_team_id === null) throw new TypeError("Walkover intention requires winner");
+      resolution = {
+        outcome: row.outcome,
+        reason: row.reason,
+        winningTeamId: asTeamId(row.winning_team_id),
+      };
+    } else resolution = { outcome: row.outcome, reason: row.reason };
+  }
+  return {
+    id: row.id,
+    kind: row.kind,
+    authority: row.authority,
+    actorId: asActorId(row.actor_id),
+    proposalId: row.proposal_id,
+    fromVersion: row.from_version,
+    toVersion: row.to_version,
+    responseDeadline: row.response_deadline,
+    processedAt: row.processed_at,
+    resolution,
+  };
+}
+
+export async function readScheduleChangeActionsByRequests(
   executor: PgExecutor,
   organizationId: string,
-  requestId: string,
-): Promise<readonly ScheduleChangeAction[]> {
+  requestIds: readonly string[],
+): Promise<Map<string, ScheduleChangeAction[]>> {
+  const byRequest = new Map<string, ScheduleChangeAction[]>();
+  if (requestIds.length === 0) return byRequest;
   const rows = await executor.query(
-    `SELECT id, kind, authority, actor_id, proposal_id, from_version, to_version, response_deadline, processed_at, outcome, reason, proposed_start_at, winning_team_id FROM schedule_change_actions WHERE organization_id = $1 AND request_id = $2 ORDER BY to_version`,
-    [organizationId, requestId],
+    `SELECT id, request_id, kind, authority, actor_id, proposal_id, from_version, to_version,
+            response_deadline, processed_at, outcome, reason, proposed_start_at, winning_team_id
+     FROM schedule_change_actions
+     WHERE organization_id = $1 AND request_id = ANY($2::text[])
+     ORDER BY request_id ASC, to_version ASC`,
+    [organizationId, requestIds],
   );
-  return rows.rows.map((value) => {
+  for (const value of rows.rows) {
     const row = actionRowSchema.parse(value);
-    let resolution: ScheduleChangeResolution | null = null;
-    if (row.outcome !== null) {
-      if (row.reason === null) throw new TypeError("Resolution requires reason");
-      if (row.outcome === "schedule_set") {
-        if (row.proposed_start_at === null)
-          throw new TypeError("Schedule resolution requires start");
-        resolution = {
-          outcome: row.outcome,
-          reason: row.reason,
-          proposedStartAt: row.proposed_start_at,
-        };
-      } else if (row.outcome === "walkover_intended") {
-        if (row.winning_team_id === null) throw new TypeError("Walkover intention requires winner");
-        resolution = {
-          outcome: row.outcome,
-          reason: row.reason,
-          winningTeamId: asTeamId(row.winning_team_id),
-        };
-      } else resolution = { outcome: row.outcome, reason: row.reason };
-    }
-    return {
-      id: row.id,
-      kind: row.kind,
-      authority: row.authority,
-      actorId: asActorId(row.actor_id),
-      proposalId: row.proposal_id,
-      fromVersion: row.from_version,
-      toVersion: row.to_version,
-      responseDeadline: row.response_deadline,
-      processedAt: row.processed_at,
-      resolution,
-    };
-  });
+    const list = byRequest.get(row.request_id) ?? [];
+    list.push(rehydrateAction(row));
+    byRequest.set(row.request_id, list);
+  }
+  return byRequest;
 }
 
 export async function insertScheduleChangeAction(

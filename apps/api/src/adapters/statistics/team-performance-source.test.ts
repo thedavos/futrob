@@ -43,6 +43,7 @@ async function setup() {
     getLatestByEncounter: results.findLatestByEncounter.bind(results),
     getApprovedByEncounter: results.findApprovedByEncounter.bind(results),
     listByCompetition: results.listByCompetition.bind(results),
+    listScoresByCompetition: results.listScoresByCompetition.bind(results),
   };
   const sources = new OfficialTeamPerformanceSource({
     competitions,

@@ -1,15 +1,56 @@
-export const COMPETITION_AUDIT_SQL = `
-  SELECT '02:competition:' || id AS id, organization_id, id AS competition_id,
-    created_by_actor_id AS actor_id, 'competitions.created'::text AS action,
-    NULL::text AS reason, created_at AS occurred_at, NULL::text AS request_id,
-    'competition'::text AS object_type, id AS object_id, name AS object_label,
-    NULL::text AS object_href FROM competitions
-  UNION ALL
-  SELECT '91:sanction:' || id, organization_id, competition_id, imposed_by_actor_id,
-    'sanctions.imposed', reason, imposed_at, request_id, 'sanction', id, NULL::text, NULL::text
-  FROM competition_sanctions
-  UNION ALL
-  SELECT '92:sanction:' || id, organization_id, competition_id, revoked_by_actor_id,
-    'sanctions.revoked', revocation_reason, revoked_at, revocation_request_id,
-    'sanction', id, NULL::text, NULL::text FROM competition_sanctions WHERE revoked_at IS NOT NULL
-`;
+import type { AuditSqlBranch } from "@/adapters/persistence/postgres-audit-source.ts";
+
+export const COMPETITION_AUDIT_BRANCHES: readonly AuditSqlBranch[] = [
+  {
+    from: "competitions",
+    actions: ["competitions.created"],
+    columns: {
+      id: "'02:competition:' || id",
+      organizationId: "organization_id",
+      competitionId: "id",
+      actorId: "created_by_actor_id",
+      action: "'competitions.created'::text",
+      reason: null,
+      occurredAt: "created_at",
+      requestId: null,
+      objectType: "'competition'::text",
+      objectId: "id",
+      objectLabel: "name",
+    },
+  },
+  {
+    from: "competition_sanctions",
+    actions: ["sanctions.imposed"],
+    columns: {
+      id: "'91:sanction:' || id",
+      organizationId: "organization_id",
+      competitionId: "competition_id",
+      actorId: "imposed_by_actor_id",
+      action: "'sanctions.imposed'::text",
+      reason: "reason",
+      occurredAt: "imposed_at",
+      requestId: "request_id",
+      objectType: "'sanction'::text",
+      objectId: "id",
+      objectLabel: null,
+    },
+  },
+  {
+    from: "competition_sanctions",
+    baseWhere: "revoked_at IS NOT NULL",
+    actions: ["sanctions.revoked"],
+    columns: {
+      id: "'92:sanction:' || id",
+      organizationId: "organization_id",
+      competitionId: "competition_id",
+      actorId: "revoked_by_actor_id",
+      action: "'sanctions.revoked'::text",
+      reason: "revocation_reason",
+      occurredAt: "revoked_at",
+      requestId: "revocation_request_id",
+      objectType: "'sanction'::text",
+      objectId: "id",
+      objectLabel: null,
+    },
+  },
+];

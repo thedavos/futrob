@@ -37,6 +37,12 @@ export interface CompetitionFixtureSourcePort {
   }): Promise<CompetitionFixtureSourceSnapshot | null>;
 }
 
+export interface ActiveEncounterPlacement {
+  readonly roundNumber: number;
+  readonly totalRounds: number | null;
+  readonly resolutionMode: SeriesResolutionMode | null;
+}
+
 export interface FixturePlanRepository {
   findById(
     organizationId: OrganizationId,
@@ -49,6 +55,15 @@ export interface FixturePlanRepository {
     generationVersion: number,
   ): Promise<FixturePlan | null>;
   listActive(organizationId: OrganizationId, competitionId: CompetitionId): Promise<FixturePlan[]>;
+  listActiveTeamIds(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+  ): Promise<readonly TeamId[]>;
+  findActiveEncounterPlacement(input: {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+    readonly encounterId: EncounterId;
+  }): Promise<ActiveEncounterPlacement | null>;
   save(plan: FixturePlan): Promise<{
     readonly plan: FixturePlan;
     readonly created: boolean;

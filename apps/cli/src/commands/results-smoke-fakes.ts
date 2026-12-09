@@ -141,6 +141,9 @@ export class SmokeResults implements OfficialResultRepository {
   async listByCompetition() {
     return [...this.rows];
   }
+  async listScoresByCompetition() {
+    return this.rows.filter((row) => row.status === "approved");
+  }
   async listByEncounter(encounterId: EncounterId) {
     return this.rows.filter((row) => row.encounterId === encounterId);
   }

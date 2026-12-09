@@ -128,4 +128,56 @@ describe("CachedGameDataProviderAdapter", () => {
     now = new Date("2026-08-11T20:00:03.500Z");
     expect((await adapter.getClubInfo(input)).isOk()).toBe(false);
   });
+
+  it("reads persisted club metadata without calling the upstream provider on cold or expired cache", async () => {
+    let now = new Date("2026-08-11T20:00:00.000Z");
+    let upstreamCalls = 0;
+    const provider = {
+      key: "ea-clubs",
+      capabilities: {
+        searchClubs: true,
+        getClubInfo: true,
+        getRecentMatches: true,
+        getPlayerStats: true,
+        getTeamStats: true,
+      },
+      searchClubs: async () => ok([]),
+      async getClubInfo(): Promise<Result<ExternalClub, ProviderError>> {
+        upstreamCalls += 1;
+        return ok({ ...club, imageUrl: "https://cdn.example.com/crest.png" });
+      },
+      getRecentMatches: async () => ok([]),
+      ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
+    } satisfies GameDataProviderPort & ProviderMatchIngestionPort;
+    const adapter = new CachedGameDataProviderAdapter(provider, {
+      cache: new InMemoryProviderResponseCache(),
+      clock: { now: () => now },
+      ids: { generate: () => "lease-1" },
+      sleep: async () => Promise.resolve(),
+      searchTtlMs: 1_000,
+      clubTtlMs: 1_000,
+      staleMs: 2_000,
+    });
+    const input = {
+      externalClubId: "10754",
+      platform: "common-gen5",
+      gameEdition: "fc26",
+    };
+
+    // Cold cache returns null immediately without hitting EA.
+    expect(await adapter.readCachedClubInfo(input)).toBeNull();
+    expect(upstreamCalls).toBe(0);
+
+    // Populate cache once via explicit lookup, then advance well past fresh + stale TTLs.
+    expect((await adapter.getClubInfo(input)).isOk()).toBe(true);
+    expect(upstreamCalls).toBe(1);
+    now = new Date("2026-08-12T00:00:00.000Z");
+
+    // Non-blocking read still serves persisted EA metadata without triggering a live EA call.
+    expect(await adapter.readCachedClubInfo(input)).toEqual({
+      ...club,
+      imageUrl: "https://cdn.example.com/crest.png",
+    });
+    expect(upstreamCalls).toBe(1);
+  });
 });

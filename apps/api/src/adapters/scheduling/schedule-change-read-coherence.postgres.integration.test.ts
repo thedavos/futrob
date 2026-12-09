@@ -179,4 +179,82 @@ suite("durable aggregate read coherence", () => {
       }
     },
   );
+
+  it("batches listByEncounter into 6 SELECTs inside one REPEATABLE READ snapshot preserving history order", async () => {
+    const database = await freshExpiryDatabase();
+    const queries: string[] = [];
+    const readerPool = new Pool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${database.schema}`,
+    });
+    const recordQueries = (executor: Pool | PoolClient) => {
+      executor.query = new Proxy(executor.query, {
+        apply(target, receiver, args) {
+          if (typeof args[0] === "string") queries.push(args[0].trim());
+          return Reflect.apply(target, receiver, args);
+        },
+      });
+    };
+    recordQueries(readerPool);
+    readerPool.on("connect", recordQueries);
+
+    try {
+      const flow = expiryFlow(database.pool);
+      const first = unwrap(
+        await flow.create({
+          scope: { type: "official_match", officialSlot: 1 },
+          key: "req-slot-1",
+        }),
+      );
+      unwrap(await flow.counter(first));
+      flow.at(new Date(first.createdAt.getTime() + 60_000).toISOString());
+      const second = unwrap(
+        await flow.create({
+          scope: { type: "official_match", officialSlot: 2 },
+          key: "req-slot-2",
+        }),
+      );
+      flow.at(new Date(second.proposals[0]!.responseDeadline.getTime() + 60_000).toISOString());
+      unwrap(await flow.expire(second));
+      unwrap(
+        await flow.resolve(await flow.read(second), {
+          outcome: "schedule_set",
+          reason: "Organizer resolved slot 2",
+          proposedStartAt: new Date("2026-11-04T22:00:00.000Z"),
+        }),
+      );
+
+      queries.length = 0;
+      const reader = new PostgresScheduleChangeRequestRepository(readerPool);
+      const listed = await reader.listByEncounter(org, encounter);
+      expect(listed.map((row) => row.id)).toEqual([first.id, second.id]);
+      expect(listed[0]?.proposals.map((p) => p.proposedStartAt.toISOString())).toEqual([
+        S1,
+        "2026-11-03T21:00:00.000Z",
+      ]);
+      expect(listed[1]?.actions.map((a) => ({ kind: a.kind, toVersion: a.toVersion }))).toEqual([
+        { kind: "schedule_change_expired", toVersion: 2 },
+        { kind: "schedule_change_resolved", toVersion: 3 },
+      ]);
+      expect(
+        listed[1]?.application?.slots.map((slot) => ({
+          slot: slot.slot,
+          appliedStartAt: slot.appliedStartAt.toISOString(),
+        })),
+      ).toEqual([{ slot: 2, appliedStartAt: "2026-11-04T22:00:00.000Z" }]);
+
+      const selects = queries.filter((sql) => sql.toUpperCase().startsWith("SELECT"));
+      expect(selects).toHaveLength(6);
+      expect(queries.some((sql) => sql.includes("REPEATABLE READ READ ONLY"))).toBe(true);
+
+      // Empty encounter executes only 1 SELECT.
+      queries.length = 0;
+      const empty = await reader.listByEncounter(org, "encounter-nonexistent" as typeof encounter);
+      expect(empty).toEqual([]);
+      expect(queries.filter((sql) => sql.toUpperCase().startsWith("SELECT"))).toHaveLength(1);
+    } finally {
+      await readerPool.end();
+      await database.drop();
+    }
+  });
 });

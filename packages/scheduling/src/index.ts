@@ -73,6 +73,7 @@ export type { CompetitionTimeZonePort } from "./domain/ports/competition-time-zo
 export type { OfficialMatchRepository } from "./domain/ports/official-match.repository.ts";
 export type { EncounterMutationLockPort } from "./domain/ports/encounter-mutation-lock.port.ts";
 export type {
+  ActiveEncounterPlacement,
   CompetitionFixtureSourcePort,
   CompetitionFixtureSourceSnapshot,
   FixturePlanRepository,

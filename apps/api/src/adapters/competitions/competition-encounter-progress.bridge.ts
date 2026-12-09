@@ -13,7 +13,7 @@ export class CompetitionEncounterProgressBridge implements CompetitionEncounterP
     private readonly deps: {
       readonly fixturePlans: Pick<FixturePlanRepository, "listActive">;
       readonly officialResults: {
-        listByCompetition(
+        listScoresByCompetition(
           competitionId: CompetitionId,
           organizationId?: OrganizationId,
         ): Promise<readonly OfficialResultScoreSource[]>;
@@ -27,7 +27,7 @@ export class CompetitionEncounterProgressBridge implements CompetitionEncounterP
   ): Promise<number> {
     const [plans, results] = await Promise.all([
       this.deps.fixturePlans.listActive(organizationId, competitionId),
-      this.deps.officialResults.listByCompetition(competitionId, organizationId),
+      this.deps.officialResults.listScoresByCompetition(competitionId, organizationId),
     ]);
     const official = new Set(
       results.filter((result) => result.status === "approved").map((result) => result.encounterId),

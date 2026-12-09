@@ -64,6 +64,24 @@ export type OfficialResultSlotSnapshot =
   | ProviderOfficialResultSlot
   | AdministrativeOfficialResultSlot;
 
+/** Score-only projection of a slot: goals and frozen Encounter Teams, without player lines. */
+export interface OfficialResultScoreSlot {
+  readonly officialSlot: 1 | 2;
+  readonly homeTeamId?: TeamId | null;
+  readonly awayTeamId?: TeamId | null;
+  readonly homeGoals: number;
+  readonly awayGoals: number;
+}
+
+/** Lightweight projection of an OfficialResult for calendars, brackets and encounter lists. */
+export interface OfficialResultScoreSummary {
+  readonly encounterId: EncounterId;
+  readonly revision: number;
+  readonly status: OfficialResultStatus;
+  readonly slots: readonly OfficialResultScoreSlot[];
+  readonly administrativeDecision?: AdministrativeDecision | null;
+}
+
 export function isAdministrativeSlot(
   slot: OfficialResultSlotSnapshot,
 ): slot is AdministrativeOfficialResultSlot {
