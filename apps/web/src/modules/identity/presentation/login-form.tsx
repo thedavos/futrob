@@ -142,7 +142,7 @@ function loginErrorKey(error: AuthClientError): ParameterlessMessageKey {
 
 export function LoginForm() {
   const { t } = useI18n();
-  const { redirectTo, afterAuthenticated } = useAuthResume();
+  const { redirectTo, authenticate, afterAuthenticated } = useAuthResume();
   const [state, setState] = useState<AuthFormState>({ status: "idle" });
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const validation = useFormValidation<LoginField>();
@@ -172,7 +172,7 @@ export function LoginForm() {
     setState({ status: "submitting" });
 
     try {
-      const result = await authClient.signIn.email(values);
+      const result = await authenticate(() => authClient.signIn.email(values));
 
       if (result.error !== null) {
         setState({ status: "error", messageKey: loginErrorKey(result.error) });

@@ -38,9 +38,21 @@ vi.mock("@/modules/identity/presentation/navigate-after-auth.ts", () => ({
 
 afterEach(cleanup);
 
-function SignedIn() {
-  const { afterAuthenticated } = useAuthResume();
-  return <button onClick={() => void afterAuthenticated("login")}>Entrar</button>;
+/** Signs in the way the login form does; `refusedWith` is the status the server answers. */
+function SignedIn({ refusedWith }: { readonly refusedWith?: number }) {
+  const { authenticate, afterAuthenticated } = useAuthResume();
+  return (
+    <button
+      onClick={async () => {
+        const result = await authenticate(async () => ({
+          error: refusedWith === undefined ? null : { status: refusedWith },
+        }));
+        if (result.error === null) await afterAuthenticated("login");
+      }}
+    >
+      Entrar
+    </button>
+  );
 }
 
 describe("AuthResumeProvider", () => {
@@ -63,6 +75,26 @@ describe("AuthResumeProvider", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Entrar" }));
 
     expect(queryClient.getQueryData(candidatesKey)).toBeUndefined();
+  });
+
+  it("keeps the cache when the server refused the sign-in", async () => {
+    const queryClient = new QueryClient();
+    const candidatesKey = ["encounters", "candidates", "encounter-1"];
+    queryClient.setQueryData(candidatesKey, { status: "ready", candidates: ["m-1"] });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthResumeProvider redirectTo={undefined}>
+          <SignedIn refusedWith={401} />
+        </AuthResumeProvider>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Entrar" }));
+
+    expect(queryClient.getQueryData(candidatesKey)).toEqual({
+      status: "ready",
+      candidates: ["m-1"],
+    });
   });
 
   it("enters the app with the new session, not the signed-out one a public page read", async () => {

@@ -27,6 +27,7 @@ import {
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { authClient } from "@/modules/identity/auth-client.ts";
+import { useAuthResume } from "@/modules/identity/presentation/auth-resume.tsx";
 import {
   AUTH_ERROR_GENERIC,
   AUTH_ERROR_NETWORK,
@@ -232,6 +233,8 @@ export function ResetPasswordForm({
   invalid = false,
 }: Readonly<{ token: string | undefined; invalid?: boolean }>) {
   const { t } = useI18n();
+  // Resetting revokes every session of the account, signed-in tabs of this browser included.
+  const { authenticate } = useAuthResume();
   const [state, setState] = useState<ResetState>(
     invalid || token === undefined ? { status: "invalid-link" } : { status: "idle" },
   );
@@ -263,7 +266,9 @@ export function ResetPasswordForm({
   async function handleSubmit(values: ResetValues) {
     setState({ status: "submitting" });
     try {
-      const result = await authClient.resetPassword({ newPassword: values.password, token });
+      const result = await authenticate(() =>
+        authClient.resetPassword({ newPassword: values.password, token }),
+      );
       if (result.error === null) {
         setState({ status: "success" });
       } else if (result.error.code === "INVALID_TOKEN") {

@@ -8,7 +8,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { accountDeletionGate } from "@futrob/sdk";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { announceIdentityChange } from "@/shared/presentation/query/identity-change.ts";
+import { changeIdentity } from "@/shared/presentation/query/identity-change.ts";
 import { FailedScreen, PendingScreen } from "@/shared/presentation/status-screen.tsx";
 import {
   useAccountDeletionQuery,
@@ -99,7 +99,7 @@ export function AccountDeletionGate({
           <Button
             disabled={cancel.isPending}
             onClick={() => {
-              void signOut().then(() => announceIdentityChange(queryClient));
+              void changeIdentity(queryClient, signOut);
             }}
             type="button"
             variant="outline"
