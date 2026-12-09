@@ -15,7 +15,11 @@ describe("Cron candidate recalculation wake-up", () => {
     expect(sent).toEqual([
       {
         url: "https://api.futrob.test/api/v1/internal/results/candidate-recalculation/run",
-        init: { method: "POST", headers: { Authorization: "Bearer recalculation-secret" } },
+        init: {
+          method: "POST",
+          headers: { Authorization: "Bearer recalculation-secret" },
+          signal: expect.any(AbortSignal),
+        },
       },
     ]);
   });

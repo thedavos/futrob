@@ -2,6 +2,7 @@ import {
   enqueueDueProviderSyncsResponseSchema,
   providerSyncJobResponseSchema,
 } from "@futrob/api-contracts";
+import { postInternalJob, type InternalJobDeps } from "./internal-job.ts";
 
 const MAX_QUEUE_DELAY_SECONDS = 43_200;
 
@@ -12,24 +13,14 @@ export interface GameDataSyncQueueMessage {
 
 export async function handleGameDataSyncJob(
   message: GameDataSyncQueueMessage,
-  deps: {
-    readonly fetcher: typeof fetch;
-    readonly apiBaseUrl: string;
-    readonly internalJobSecret: string;
-    readonly now?: () => Date;
-  },
+  deps: InternalJobDeps & { readonly now?: () => Date },
 ): Promise<
   { readonly action: "ack" } | { readonly action: "retry"; readonly delaySeconds: number }
 > {
-  const response = await deps.fetcher(
-    `${deps.apiBaseUrl.replace(/\/$/, "")}/internal/game-data/sync-jobs/${encodeURIComponent(message.jobId)}/run`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${deps.internalJobSecret}`,
-        "X-Request-ID": message.requestId,
-      },
-    },
+  const response = await postInternalJob(
+    deps,
+    `/internal/game-data/sync-jobs/${encodeURIComponent(message.jobId)}/run`,
+    { "X-Request-ID": message.requestId },
   );
   if (response.status === 409) {
     return { action: "ack" };
@@ -54,16 +45,12 @@ export async function handleGameDataSyncJob(
   return { action: "ack" };
 }
 
-export async function enqueueDueProviderSyncs(deps: {
-  readonly fetcher: typeof fetch;
-  readonly apiBaseUrl: string;
-  readonly internalJobSecret: string;
-  readonly publish?: (message: GameDataSyncQueueMessage) => Promise<void>;
-}): Promise<void> {
-  const response = await deps.fetcher(
-    `${deps.apiBaseUrl.replace(/\/$/, "")}/internal/game-data/sync-jobs/enqueue-due`,
-    { method: "POST", headers: { Authorization: `Bearer ${deps.internalJobSecret}` } },
-  );
+export async function enqueueDueProviderSyncs(
+  deps: InternalJobDeps & {
+    readonly publish?: (message: GameDataSyncQueueMessage) => Promise<void>;
+  },
+): Promise<void> {
+  const response = await postInternalJob(deps, "/internal/game-data/sync-jobs/enqueue-due");
   if (!response.ok) {
     throw new Error(`Provider sync enqueue returned ${response.status}`);
   }
@@ -73,15 +60,8 @@ export async function enqueueDueProviderSyncs(deps: {
   await Promise.all(body.jobs.map((job) => publish({ jobId: job.id, requestId: job.requestId })));
 }
 
-export async function recoverNextProviderSyncJob(deps: {
-  readonly fetcher: typeof fetch;
-  readonly apiBaseUrl: string;
-  readonly internalJobSecret: string;
-}): Promise<void> {
-  const response = await deps.fetcher(
-    `${deps.apiBaseUrl.replace(/\/$/, "")}/internal/game-data/sync-jobs/run-next`,
-    { method: "POST", headers: { Authorization: `Bearer ${deps.internalJobSecret}` } },
-  );
+export async function recoverNextProviderSyncJob(deps: InternalJobDeps): Promise<void> {
+  const response = await postInternalJob(deps, "/internal/game-data/sync-jobs/run-next");
   if (!response.ok) {
     throw new Error(`Provider sync recovery returned ${response.status}`);
   }

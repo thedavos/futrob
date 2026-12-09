@@ -157,6 +157,7 @@ Los valores y ajustes opcionales de rate limits están documentados en `apps/api
 | `npm run build`                                                       | Build de web.                                                    |
 | `npm run preview`                                                     | Recompila y sirve la web con `apps/web/.dev.vars` local.         |
 | `npm run bundle:budget`                                               | Comprobar presupuestos del bundle tras el build.                 |
+| `npm run smoke:worker`                                                | Arrancar el Worker compilado: SSR, BFF, Cron y Queue.            |
 | `npm run storybook`                                                   | Catálogo de componentes en `:6006`.                              |
 | `npm run visual:check`                                                | Revisar el diseño adaptable con Chromium y generar capturas.     |
 | `npm run storybook:build`                                             | Build estático de Storybook.                                     |

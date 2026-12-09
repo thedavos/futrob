@@ -15,7 +15,11 @@ describe("Cron confirmation expiry wake-up", () => {
     expect(sent).toEqual([
       {
         url: "https://api.futrob.test/api/v1/internal/results/confirmation-expiry/run",
-        init: { method: "POST", headers: { Authorization: "Bearer expiry-secret" } },
+        init: {
+          method: "POST",
+          headers: { Authorization: "Bearer expiry-secret" },
+          signal: expect.any(AbortSignal),
+        },
       },
     ]);
   });

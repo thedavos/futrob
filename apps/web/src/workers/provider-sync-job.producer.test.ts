@@ -43,6 +43,8 @@ describe("publishProviderSyncJobs", () => {
       fetcher,
       apiBaseUrl: "https://api.futrob.test/api/v1",
       internalJobSecret: "secret",
+      logger: { warn: () => {}, error: () => {} },
+      report: () => {},
     });
 
     await workers.queue({

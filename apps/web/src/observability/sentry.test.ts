@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const captureException = vi.fn();
 const getClient = vi.fn();
 const setExtras = vi.fn();
+const setTags = vi.fn();
 const withSentry = vi.fn((configFn: (env: object) => unknown, handler: unknown) => {
   lastOptions = configFn;
   return handler;
@@ -13,7 +14,7 @@ vi.mock("@sentry/cloudflare", () => ({
   withSentry,
   captureException,
   getClient,
-  getCurrentScope: () => ({ setExtras }),
+  withScope: (callback: (scope: object) => void) => callback({ setTags, setExtras }),
 }));
 
 const { captureWorkerError, withWorkerSentry } = await import("./sentry.ts");
@@ -23,6 +24,7 @@ describe("web Sentry worker wrapper", () => {
     captureException.mockReset();
     getClient.mockReset();
     setExtras.mockReset();
+    setTags.mockReset();
     lastOptions = undefined;
   });
 
@@ -96,6 +98,24 @@ describe("web Sentry worker wrapper", () => {
     const defect = new Error("queue failed");
     captureWorkerError(defect, { handler: "queue" });
     expect(captureException).toHaveBeenCalledWith(defect);
-    expect(setExtras).toHaveBeenCalledWith({ handler: "queue" });
+    expect(setTags).toHaveBeenCalledWith({ handler: "queue" });
+    expect(setExtras).not.toHaveBeenCalled();
+  });
+
+  it("tags each event on its own scope and keeps diagnostics as extras", () => {
+    getClient.mockReturnValue({});
+    const defect = new Error("cron failed");
+    captureWorkerError(
+      defect,
+      { handler: "scheduled", job: "account_deletion", cron: "7 * * * *" },
+      { issues: ["jobId"] },
+    );
+    expect(setTags).toHaveBeenCalledWith({
+      handler: "scheduled",
+      job: "account_deletion",
+      cron: "7 * * * *",
+    });
+    expect(setExtras).toHaveBeenCalledWith({ issues: ["jobId"] });
+    expect(captureException).toHaveBeenCalledWith(defect);
   });
 });

@@ -127,6 +127,7 @@ npm run dev         # web + api + auth (parallel)
 npm run web         # web only
 npm run api         # api only
 npm run build       # vp build apps/web
+npm run smoke:worker  # boot dist/server in workerd: SSR, BFF, scheduled, queue (after build)
 npm run storybook
 npm run storybook:build
 npm run cli -- help
@@ -198,7 +199,9 @@ or not applicable (why):
   readbacks in its evidence directory. Report unmapped or blocked paths explicitly.
 - **UI tokens / release:** for token changes run
   `npm run generate:css:check -w @futrob/ui-tokens`; for web bundle changes run
-  `npm run build` then `npm run bundle:budget`. Use
+  `npm run build` then `npm run bundle:budget`. For Worker entry, Cron, Queue or
+  `wrangler.jsonc` changes also run `npm run smoke:worker`
+  ([runbook](docs/operations/job-queue-dlq.md)). Use
   [release-check](.cursor/commands/release-check.md) for release-wide validation.
 
 Finish with the [surface checklist](#hit-every-surface), checks run, pass/fail/blocked results and evidence paths. Distinguish

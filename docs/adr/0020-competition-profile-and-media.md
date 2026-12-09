@@ -50,7 +50,7 @@ no puede usarlo.
 - Migración `0041_competition_profile.sql` con restricciones de rango y fechas.
 - Las portadas son públicas por URL. Las claves no son adivinables, pero no
   requieren sesión.
-- Una portada reemplazada queda huérfana en R2. Falta una limpieza periódica.
+- Una portada reemplazada queda huérfana en R2. Falta una limpieza periódica (#429). `readMedia` responde 404 sin leer R2 ante claves fuera del patrón del escritor.
 - No se redimensiona en el servidor. La UI usa `object-fit: cover`.
 
 ## Alternativas consideradas
