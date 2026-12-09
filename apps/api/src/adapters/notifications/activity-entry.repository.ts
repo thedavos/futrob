@@ -8,7 +8,7 @@ import {
   type ActivityQuery,
   type CloseActivityCommand,
 } from "@futrob/notifications";
-import { asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
+import { Panic, asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { z } from "zod";
 import {
@@ -88,53 +88,89 @@ function toEntry(parsed: ActivityRow): ActivityEntry {
   };
 }
 
+/** The unique key `insertIfAbsent` deduplicates on. */
+function activityKey(entry: ActivityEntry): string {
+  return JSON.stringify([entry.sourceName, entry.sourceId, entry.audience, entry.audienceId]);
+}
+
 export class PostgresActivityEntryRepository implements ActivityEntryRepository {
   constructor(private readonly pool: Pool) {}
 
   async insertIfAbsent(entries: readonly ActivityEntry[]): Promise<readonly ActivityEntry[]> {
+    if (entries.length === 0) return [];
     const executor = getPgExecutor(this.pool);
-    const stored: ActivityEntry[] = [];
-    for (const entry of entries) {
-      const inserted = await executor.query(
-        `INSERT INTO activity_entries (${COLUMNS})
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $16,
-                 $17, $18, $19)
-         ON CONFLICT (source_name, source_id, audience, audience_id) DO NOTHING
-         RETURNING ${COLUMNS}`,
-        [
-          entry.id,
-          entry.organizationId,
-          entry.competitionId,
-          entry.audience,
-          entry.audienceId,
-          entry.kind,
-          entry.status,
-          entry.requiresAction,
-          entry.resourceType,
-          entry.resourceId,
-          JSON.stringify(entry.subject),
-          entry.actorId,
-          entry.closedByActorId,
-          entry.openedAt,
-          entry.closedAt,
-          entry.expiresAt,
-          entry.lastEventAt,
-          entry.sourceName,
-          entry.sourceId,
-        ],
-      );
-      if (inserted.rows[0]) {
-        stored.push(toEntry(activityRowSchema.parse(inserted.rows[0])));
-        continue;
-      }
+    // Every audience in one statement (#403); a row whose key already exists keeps the
+    // stored one, read back in a second statement only when there is any.
+    const inserted = await executor.query(
+      `INSERT INTO activity_entries (${COLUMNS})
+       SELECT id, organization_id, competition_id, audience, audience_id, kind, status,
+              requires_action, resource_type, resource_id, subject::jsonb, actor_id,
+              closed_by_actor_id, opened_at, closed_at, expires_at, last_event_at, source_name,
+              source_id
+       FROM UNNEST(
+         $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[],
+         $8::boolean[], $9::text[], $10::text[], $11::text[], $12::text[], $13::text[],
+         $14::timestamptz[], $15::timestamptz[], $16::timestamptz[], $17::timestamptz[],
+         $18::text[], $19::text[]
+       ) AS input(
+         id, organization_id, competition_id, audience, audience_id, kind, status,
+         requires_action, resource_type, resource_id, subject, actor_id, closed_by_actor_id,
+         opened_at, closed_at, expires_at, last_event_at, source_name, source_id
+       )
+       ON CONFLICT (source_name, source_id, audience, audience_id) DO NOTHING
+       RETURNING ${COLUMNS}`,
+      [
+        entries.map((entry) => entry.id),
+        entries.map((entry) => entry.organizationId),
+        entries.map((entry) => entry.competitionId),
+        entries.map((entry) => entry.audience),
+        entries.map((entry) => entry.audienceId),
+        entries.map((entry) => entry.kind),
+        entries.map((entry) => entry.status),
+        entries.map((entry) => entry.requiresAction),
+        entries.map((entry) => entry.resourceType),
+        entries.map((entry) => entry.resourceId),
+        entries.map((entry) => JSON.stringify(entry.subject)),
+        entries.map((entry) => entry.actorId),
+        entries.map((entry) => entry.closedByActorId),
+        entries.map((entry) => entry.openedAt.toISOString()),
+        entries.map((entry) => entry.closedAt?.toISOString() ?? null),
+        entries.map((entry) => entry.expiresAt?.toISOString() ?? null),
+        entries.map((entry) => entry.lastEventAt.toISOString()),
+        entries.map((entry) => entry.sourceName),
+        entries.map((entry) => entry.sourceId),
+      ],
+    );
+    const stored = new Map<string, ActivityEntry>();
+    for (const row of inserted.rows) {
+      const entry = toEntry(activityRowSchema.parse(row));
+      stored.set(activityKey(entry), entry);
+    }
+    const missing = entries.filter((entry) => !stored.has(activityKey(entry)));
+    if (missing.length > 0) {
       const existing = await executor.query(
         `SELECT ${COLUMNS} FROM activity_entries
-         WHERE source_name = $1 AND source_id = $2 AND audience = $3 AND audience_id = $4`,
-        [entry.sourceName, entry.sourceId, entry.audience, entry.audienceId],
+         WHERE (source_name, source_id, audience, audience_id) IN (
+           SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[])
+         )`,
+        [
+          missing.map((entry) => entry.sourceName),
+          missing.map((entry) => entry.sourceId),
+          missing.map((entry) => entry.audience),
+          missing.map((entry) => entry.audienceId),
+        ],
       );
-      stored.push(toEntry(activityRowSchema.parse(existing.rows[0])));
+      for (const row of existing.rows) {
+        const entry = toEntry(activityRowSchema.parse(row));
+        stored.set(activityKey(entry), entry);
+      }
     }
-    return stored;
+    return entries.map((entry) => {
+      const found = stored.get(activityKey(entry));
+      if (!found)
+        throw new Panic(`Activity entry ${entry.sourceId} was neither inserted nor found`);
+      return found;
+    });
   }
 
   async close(command: CloseActivityCommand): Promise<number> {

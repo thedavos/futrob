@@ -5,16 +5,29 @@ import {
   type PlayerExternalClubAssociation,
   type PlayerExternalClubAssociationRepository,
   type PlayerGameAccount,
+  type PlayerGameAccountBatchReader,
   type PlayerGameAccountRepository,
   type PlayerProfile,
+  type PlayerProfileBatchReader,
   type PlayerProfileRepository,
 } from "@futrob/teams";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
-export class PostgresPlayerProfileRepository implements PlayerProfileRepository {
+export class PostgresPlayerProfileRepository
+  implements PlayerProfileRepository, PlayerProfileBatchReader
+{
   constructor(private readonly pool: Pool) {}
+
+  async findByIds(playerProfileIds: readonly string[]): Promise<readonly PlayerProfile[]> {
+    if (playerProfileIds.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, actor_id, created_at FROM player_profiles WHERE id = ANY($1::text[])`,
+      [[...new Set(playerProfileIds)]],
+    );
+    return result.rows.map(rehydrateProfile);
+  }
 
   async findById(playerProfileId: string): Promise<PlayerProfile | null> {
     const result = await getPgExecutor(this.pool).query(
@@ -91,8 +104,52 @@ export class PostgresPlayerExternalClubAssociationRepository implements PlayerEx
   }
 }
 
-export class PostgresPlayerGameAccountRepository implements PlayerGameAccountRepository {
+export class PostgresPlayerGameAccountRepository
+  implements PlayerGameAccountRepository, PlayerGameAccountBatchReader
+{
   constructor(private readonly pool: Pool) {}
+
+  async findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]> {
+    if (ids.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, player_profile_id, identifier, normalized_identifier,
+              provider_external_player_id, platform, game_edition, created_at
+       FROM player_game_accounts
+       WHERE id = ANY($1::text[])`,
+      [[...new Set(ids)]],
+    );
+    return result.rows.map(rehydrateAccount);
+  }
+
+  async findByCorrelations(input: {
+    readonly platforms: readonly GamePlatform[];
+    readonly gameEditions: readonly string[];
+    readonly providerExternalPlayerIds: readonly string[];
+    readonly normalizedIdentifiers: readonly string[];
+  }): Promise<readonly PlayerGameAccount[]> {
+    if (input.platforms.length === 0 || input.gameEditions.length === 0) return [];
+    // One branch per identifier so each uses its own index; UNION drops an account that
+    // matches both.
+    const params: unknown[] = [[...new Set(input.platforms)], [...new Set(input.gameEditions)]];
+    const branches: string[] = [];
+    for (const [column, values] of [
+      ["provider_external_player_id", input.providerExternalPlayerIds],
+      ["normalized_identifier", input.normalizedIdentifiers],
+    ] as const) {
+      if (values.length === 0) continue;
+      params.push([...new Set(values)]);
+      branches.push(
+        `SELECT id, player_profile_id, identifier, normalized_identifier,
+                provider_external_player_id, platform, game_edition, created_at
+         FROM player_game_accounts
+         WHERE ${column} = ANY($${params.length}::text[])
+           AND platform = ANY($1::text[]) AND game_edition = ANY($2::text[])`,
+      );
+    }
+    if (branches.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(branches.join("\nUNION\n"), params);
+    return result.rows.map(rehydrateAccount);
+  }
 
   async findById(id: string): Promise<PlayerGameAccount | null> {
     const result = await getPgExecutor(this.pool).query(

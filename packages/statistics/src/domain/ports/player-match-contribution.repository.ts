@@ -27,6 +27,8 @@ export interface PlayerMatchContributionRepository {
   }): Promise<void>;
   deleteByCompetition(competitionId: CompetitionId): Promise<void>;
   listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]>;
+  /** `listByPlayerProfile` of several players in one read (#403); each keeps that order. */
+  listByPlayerProfiles(playerProfileIds: readonly string[]): Promise<PlayerMatchContribution[]>;
   listByOfficialResult(officialResultId: string): Promise<PlayerMatchContribution[]>;
   listByEncounter(encounterId: EncounterId): Promise<PlayerMatchContribution[]>;
   listByCompetition(competitionId: CompetitionId): Promise<PlayerMatchContribution[]>;

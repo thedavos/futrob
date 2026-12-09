@@ -90,7 +90,9 @@ export {
 } from "./domain/policies/compose-competition-standings.ts";
 export type { CompetitionRankingEligibilityReaderPort } from "./domain/ports/competition-ranking-eligibility-reader.port.ts";
 export type { PlayerProfileLookupPort } from "./domain/ports/player-profile-lookup.port.ts";
+export type { EncounterStageReaderPort } from "./domain/ports/encounter-stage-reader.port.ts";
 export type {
+  PlayerIdentityQuery,
   PlayerIdentityResolution,
   PlayerIdentityResolverPort,
 } from "./domain/ports/player-identity-resolver.port.ts";
@@ -116,6 +118,12 @@ export {
   type RebuildCompetitionStatisticsInput,
   type RebuildCompetitionStatisticsOutput,
 } from "./application/rebuild-competition-statistics/rebuild-competition-statistics.use-case.ts";
+export {
+  RefreshCompetitionStandingsUseCase,
+  type RefreshCompetitionStandingsDependencies,
+  type RefreshCompetitionStandingsInput,
+  type RefreshCompetitionStandingsOutput,
+} from "./application/refresh-competition-standings/refresh-competition-standings.use-case.ts";
 export {
   RebuildCompetitionRankingsUseCase,
   type RebuildCompetitionRankingsDependencies,

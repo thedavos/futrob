@@ -267,7 +267,7 @@ function assignmentsFor(
     }));
 }
 
-function platformLayer(superuser: boolean): Layer {
+export function platformLayer(superuser: boolean): Layer {
   return {
     scopeType: "platform",
     scopeId: "platform",
@@ -276,7 +276,7 @@ function platformLayer(superuser: boolean): Layer {
   };
 }
 
-function organizationLayer(
+export function organizationLayer(
   organizationId: OrganizationId,
   membership: OrganizationMembership | null,
 ): Layer {
@@ -288,7 +288,7 @@ function organizationLayer(
   };
 }
 
-function competitionLayer(
+export function competitionLayer(
   competitionId: CompetitionId,
   membership: CompetitionMembership | null,
   roster: OrganizationRosterActorAssignment | null,
@@ -336,11 +336,11 @@ function displayRole(
   return membership?.role ?? roster?.role ?? null;
 }
 
-function assignmentKey(actorId: ActorId, competitionId: CompetitionId): string {
+export function assignmentKey(actorId: ActorId, competitionId: CompetitionId): string {
   return `${actorId}:${competitionId}`;
 }
 
-function indexAssignments<
+export function indexAssignments<
   T extends { readonly actorId: ActorId; readonly competitionId: CompetitionId },
 >(rows: readonly T[]): Map<string, T> {
   const indexed = new Map<string, T>();

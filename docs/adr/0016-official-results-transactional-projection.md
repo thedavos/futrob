@@ -157,8 +157,8 @@ validan ese enum. `tables` llega como campo nuevo y `rows`/`playoffSpots` siguen
 tabla. El portal público valida `standings` en modo estricto, así que solo envía `tables` con
 `?include=tables`, que pide el SDK actual.
 
-El backfill corre por competición el mismo paso que una deducción: reconstruye y reconcilia el
-fixture en una transacción bajo el lock de competición. Recorre las tablas `points-gd-gf-v1` y
+El backfill corre por competición una reconstrucción total y la reconciliación del fixture en una
+transacción bajo el lock de competición. Recorre las tablas `points-gd-gf-v1` y
 toda competición con una deducción activa, aunque su tabla ya sea v2, así que un cuadro generado
 antes de que las deducciones contaran se corrige si aún es editable. La reconstrucción manual de
 superusuario (`POST /internal/…/statistics/rebuild`) usa el mismo paso y responde 409 en conflicto,
@@ -166,9 +166,12 @@ de modo que ninguna reconstrucción deja el cuadro detrás de su tabla. Si mover
 o resultado, esa competición no cambia y el script la informa como conflicto (código de salida 2).
 
 `reconcileFixtureAdvancement` resta las deducciones activas al ordenar una tabla. Imponer o
-revocar una deducción toma el lock de competición antes de escribir la sanción, reconstruye las
-estadísticas y reconcilia el fixture (`ReconcileCompetitionFixtureUseCase`) en la misma
-transacción. Si el nuevo orden movería un Team de un destino que ya tiene selección o resultado,
+revocar una deducción toma el lock de competición antes de escribir la sanción, recalcula solo las
+tablas (`RefreshCompetitionStandingsUseCase`, #403) y reconcilia el fixture
+(`ReconcileCompetitionFixtureUseCase`) en la misma transacción. Una deducción no cambia ningún
+resultado, así que no re-proyecta contribuciones, agregados ni rankings: la tabla sale de las
+contribuciones de Team que la aprobación ya dejó proyectadas. Un fallo del recálculo o de la
+reconciliación revierte también la sanción. Si el nuevo orden movería un Team de un destino que ya tiene selección o resultado,
 la reconciliación devuelve `scheduling.advancement_not_reversible`, el comando revierte y la API
 responde 409 sin guardar la sanción. A diferencia de la aprobación, aquí no es un defecto: el
 organizador puede decidir otra cosa. Un empate que la deducción deja sin resolver deja el
@@ -177,6 +180,30 @@ destino como placeholder y la sanción se guarda.
 Pendiente: un comando para que el organizador resuelva un empate, la visualización del
 estado «pendiente de revisión» y el resto de criterios de DEC-014 (enfrentamiento directo,
 sanciones, sorteo auditado).
+
+### Coste de una aprobación bajo el lock (#403, 2026-12-09)
+
+Todo lo que la aprobación hace bajo el lock de competición se lee y se escribe en bloque, sin
+cambiar qué se proyecta ni la transacción que lo protege:
+
+- `loadPointsRulesByEncounter` lee las etapas de todos los Encounters en una consulta
+  (`EncounterStageReaderPort`) y las reglas una vez por etapa.
+- `TeamsPlayerIdentityResolver.resolveMany` resuelve la alineación entera en tres lecturas
+  (rosters de la competición, sus cuentas y una búsqueda global de las que faltan), con la misma
+  precedencia: roster → id del proveedor → identificador normalizado → cuenta fijada; una cuenta
+  fijada en otro perfil sigue siendo ambigua.
+- Los agregados de jugador se recalculan con una lectura de contribuciones y un `upsertMany`; las
+  contribuciones de Team de la competición se leen una vez para agregados y tablas.
+- Rankings, plan de fixture, actividad y outbox insertan con una sentencia `UNNEST` por tabla; el
+  outbox conserva su clave única y la actividad devuelve la fila existente en el orden pedido.
+- La audiencia de organización se decide con `OrganizationAudienceAccessAdapter` (seis lecturas
+  para todos los miembros, mismas capas y grants que `decide`, denegaciones incluidas) en lugar
+  de una decisión por miembro.
+
+En una liga de 20 Teams con 11 jugadores y 40 miembros de staff, confirmar o resolver una
+disputa pasa de unas 1.370 sentencias a 105 y el lock se mantiene unos 95 ms en lugar de 300.
+`official-result-query-budget.postgres.integration.test.ts` fija el presupuesto en menos de 137
+sentencias por comando y mide dos aprobaciones concurrentes de la misma competición.
 
 ### Resultados administrativos (#356, 2026-12-03)
 

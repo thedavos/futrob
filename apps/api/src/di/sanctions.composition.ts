@@ -72,15 +72,18 @@ export function createSanctions(
   const input = { ...ports, ...modules };
   const sanctions = input.competitions.sanctionRepository;
   const competitions = input.competitions.repository;
-  const steps = {
-    rebuild: input.statistics.useCases.rebuildCompetitionStatistics,
-    reconcile: input.scheduling.reconcileCompetitionFixture,
+  const reconcile = input.scheduling.reconcileCompetitionFixture;
+  // A deduction changes no match: recompute the tables from the projected contributions,
+  // without re-projecting players or results (#403).
+  const deductionSteps = {
+    rebuild: input.statistics.useCases.refreshCompetitionStandings,
+    reconcile,
   };
   const table: SanctionTableEffect = {
     async apply(sanction) {
       if (sanction.type !== SANCTION_TYPE.pointsDeduction) return ok(undefined);
       // The qualifiers follow the new table in the same transaction (#359, ADR-0016).
-      const refreshed = await rebuildTablesAndQualifiers(steps, {
+      const refreshed = await rebuildTablesAndQualifiers(deductionSteps, {
         organizationId: sanction.organizationId,
         competitionId: sanction.competitionId,
       });
@@ -117,7 +120,8 @@ export function createSanctions(
       }),
     }),
     refreshTables: createCompetitionTableRefresh({
-      ...steps,
+      rebuild: input.statistics.useCases.rebuildCompetitionStatistics,
+      reconcile,
       transaction: input.transaction,
       competitionLock: input.statistics.ports.teamPerformanceLock,
     }),

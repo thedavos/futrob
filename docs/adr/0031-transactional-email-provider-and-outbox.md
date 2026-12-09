@@ -50,7 +50,9 @@ orientativos y deben confirmarse al contratar; no se hicieron pruebas de entrega
 3. **Outbox `email_outbox`** ([migración 0066](/apps/api/migrations/0066_email_outbox_and_preferences.sql)),
    único por `(event_id, channel, recipient_actor_id)`. La composición de actividad lo escribe
    en la misma transacción que la fila del feed o el resultado oficial: el comando nunca envía.
-   Reprocesar el mismo hecho conserva la fila existente, así que no hay segundo email.
+   Reprocesar el mismo hecho conserva la fila existente, así que no hay segundo email. Todos los
+   destinatarios de un hecho entran en una sola sentencia y la audiencia de organización se
+   decide en bloque, con las mismas denegaciones que el feed (#403).
 4. **Despacho separado.** `DispatchEmailsUseCase` reclama filas vencidas con
    `FOR UPDATE SKIP LOCKED` y un lease, envía con `Idempotency-Key = email-delivery/<id>` y
    cierra cada intento como `sent`, `skipped`, `failed` o reintento con backoff
@@ -64,7 +66,9 @@ orientativos y deben confirmarse al contratar; no se hicieron pruebas de entrega
    concurrent_idempotent_requests` se reintenta; un `409 invalid_idempotent_request` cierra
    la entrega como `failed`.
 5. **Plan.** El despacho omite (`plan_without_email`) las organizaciones cuyo plan no incluye
-   `email` en `notificationChannels`.
+   `email` en `notificationChannels`. Cada lote consulta el plan una vez por organización y lee
+   las preferencias de todos sus destinatarios en una consulta (#403); las de un destinatario
+   sin fila se crean una sola vez y solo si un email las necesita.
 6. **Preferencias mínimas.** `notification_email_preferences` guarda idioma (`es`/`en`), el
    interruptor de email no crítico y un token de baja opaco. El email no crítico
    (inscripción, próximo partido, candidatos EA) lleva enlace de baja y `List-Unsubscribe`

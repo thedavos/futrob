@@ -24,7 +24,10 @@ import type { PlayerMatchContributionRepository } from "../../domain/ports/playe
 import type { PlayerPersonalStatsRepository } from "../../domain/ports/player-personal-stats.repository.ts";
 import type { TeamCompetitionStatsRepository } from "../../domain/ports/team-competition-stats.repository.ts";
 import type { TeamMatchContributionRepository } from "../../domain/ports/team-match-contribution.repository.ts";
+import type { PlayerMatchContribution } from "../../domain/entities/player-match-contribution.ts";
+import type { TeamMatchContribution } from "../../domain/entities/team-match-contribution.ts";
 import type { CompetitionStandingStructureReaderPort } from "../../domain/ports/competition-standing-structure-reader.port.ts";
+import type { EncounterStageReaderPort } from "../../domain/ports/encounter-stage-reader.port.ts";
 import {
   saveCompetitionStandings,
   savePlayerAggregates,
@@ -51,6 +54,8 @@ export interface ProjectOfficialResultOutput {
 export interface ProjectOfficialResultDependencies {
   readonly officialResults: OfficialResultReaderPort;
   readonly encounterReader?: EncounterReaderPort;
+  /** Stages of many Encounters in one read, for the points rules of each (#403). */
+  readonly encounterStages?: EncounterStageReaderPort;
   readonly identities: PlayerIdentityResolverPort;
   readonly contributions: PlayerMatchContributionRepository;
   readonly competitionStats: PlayerCompetitionStatsRepository;
@@ -167,8 +172,13 @@ export class ProjectOfficialResultUseCase {
       await this.deps.contributions.saveMany(nextPlayers);
       await this.deps.teamContributions.saveMany(nextTeams);
       await this.rebuildPlayerAggregates(officialResult, affectedPlayerProfiles);
-      await this.rebuildTeamAggregates(officialResult, affectedTeams);
-      await this.rebuildStandings(officialResult);
+      // One read of the competition's Team contributions feeds both the aggregates and the
+      // tables (#403).
+      const competitionTeams = await this.deps.teamContributions.listByCompetition(
+        officialResult.competitionId,
+      );
+      await this.rebuildTeamAggregates(officialResult, affectedTeams, competitionTeams);
+      await this.rebuildStandings(officialResult, competitionTeams);
     });
 
     if (this.deps.rebuildRankings) {
@@ -196,31 +206,40 @@ export class ProjectOfficialResultUseCase {
     officialResult: OfficialResult,
     affectedPlayerProfiles: ReadonlySet<string>,
   ): Promise<void> {
+    if (affectedPlayerProfiles.size === 0) return;
     const updatedAt = this.deps.clock.now();
-    for (const playerProfileId of affectedPlayerProfiles) {
-      const personalContributions = (
-        await this.deps.contributions.listByPlayerProfile(playerProfileId)
-      ).filter(
-        (contribution) =>
-          contribution.correlationStatus === "matched" &&
-          contribution.playerProfileId === playerProfileId,
-      );
-      await savePlayerAggregates(this.deps, {
-        playerProfileId,
-        competitionId: officialResult.competitionId,
-        organizationId: officialResult.organizationId,
-        competitionContributions: personalContributions.filter(
-          (contribution) => contribution.competitionId === officialResult.competitionId,
-        ),
-        personalContributions,
-        updatedAt,
-      });
+    const byPlayer = new Map<string, PlayerMatchContribution[]>();
+    for (const contribution of await this.deps.contributions.listByPlayerProfiles([
+      ...affectedPlayerProfiles,
+    ])) {
+      if (contribution.correlationStatus !== "matched" || contribution.playerProfileId === null) {
+        continue;
+      }
+      const list = byPlayer.get(contribution.playerProfileId) ?? [];
+      list.push(contribution);
+      byPlayer.set(contribution.playerProfileId, list);
     }
+    await savePlayerAggregates(this.deps, {
+      competitionId: officialResult.competitionId,
+      organizationId: officialResult.organizationId,
+      players: [...affectedPlayerProfiles].map((playerProfileId) => {
+        const personalContributions = byPlayer.get(playerProfileId) ?? [];
+        return {
+          playerProfileId,
+          competitionContributions: personalContributions.filter(
+            (contribution) => contribution.competitionId === officialResult.competitionId,
+          ),
+          personalContributions,
+        };
+      }),
+      updatedAt,
+    });
   }
 
   private async rebuildTeamAggregates(
     officialResult: OfficialResult,
     affectedTeams: ReadonlySet<TeamId>,
+    competitionTeams: readonly TeamMatchContribution[],
   ): Promise<void> {
     const updatedAt = this.deps.clock.now();
     for (const teamId of affectedTeams) {
@@ -228,18 +247,19 @@ export class ProjectOfficialResultUseCase {
         teamId,
         competitionId: officialResult.competitionId,
         organizationId: officialResult.organizationId,
-        contributions: (await this.deps.teamContributions.listByTeam(teamId)).filter(
+        contributions: competitionTeams.filter(
           (contribution) =>
-            contribution.correlationStatus === "matched" &&
-            contribution.teamId === teamId &&
-            contribution.competitionId === officialResult.competitionId,
+            contribution.correlationStatus === "matched" && contribution.teamId === teamId,
         ),
         updatedAt,
       });
     }
   }
 
-  private async rebuildStandings(officialResult: OfficialResult): Promise<void> {
+  private async rebuildStandings(
+    officialResult: OfficialResult,
+    competitionTeams: readonly TeamMatchContribution[],
+  ): Promise<void> {
     const officialResults = await this.deps.officialResults.listByCompetition(
       officialResult.competitionId,
       officialResult.organizationId,
@@ -247,9 +267,7 @@ export class ProjectOfficialResultUseCase {
     await saveCompetitionStandings(this.deps, {
       competitionId: officialResult.competitionId,
       organizationId: officialResult.organizationId,
-      contributions: await this.deps.teamContributions.listByCompetition(
-        officialResult.competitionId,
-      ),
+      contributions: competitionTeams,
       occurredAtBySlot: officialSlotTimes(officialResults),
     });
   }

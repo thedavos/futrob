@@ -3,6 +3,8 @@ import type { PlayerCompetitionStats } from "../entities/player-competition-stat
 
 export interface PlayerCompetitionStatsRepository {
   upsert(stats: PlayerCompetitionStats): Promise<void>;
+  /** Several players' rows in one write (#403). */
+  upsertMany(stats: readonly PlayerCompetitionStats[]): Promise<void>;
   findByPlayerAndCompetition(
     playerProfileId: string,
     competitionId: CompetitionId,
@@ -11,6 +13,10 @@ export interface PlayerCompetitionStatsRepository {
   /** A player left without official contributions in the competition has no row (#359). */
   deleteByPlayerAndCompetition(
     playerProfileId: string,
+    competitionId: CompetitionId,
+  ): Promise<void>;
+  deleteByPlayersAndCompetition(
+    playerProfileIds: readonly string[],
     competitionId: CompetitionId,
   ): Promise<void>;
   deleteByCompetition(competitionId: CompetitionId): Promise<void>;

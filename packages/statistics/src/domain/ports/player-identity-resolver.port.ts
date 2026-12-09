@@ -7,13 +7,22 @@ export type PlayerIdentityResolution =
   | { readonly status: "unmatched" }
   | { readonly status: "ambiguous" };
 
+export interface PlayerIdentityQuery {
+  readonly externalPlayerId: string;
+  readonly platform: string;
+  readonly gameEdition: string;
+  readonly organizationId?: string;
+  readonly competitionId?: string;
+  readonly teamId?: string;
+}
+
 export interface PlayerIdentityResolverPort {
-  resolve(input: {
-    readonly externalPlayerId: string;
-    readonly platform: string;
-    readonly gameEdition: string;
-    readonly organizationId?: string;
-    readonly competitionId?: string;
-    readonly teamId?: string;
-  }): Promise<PlayerIdentityResolution>;
+  /**
+   * Resolves the players of one official result together, so the adapter reads rosters and
+   * accounts once for all of them (#403). Each resolution is the one its query would get
+   * alone, in the same order.
+   */
+  resolveMany(
+    queries: readonly PlayerIdentityQuery[],
+  ): Promise<readonly PlayerIdentityResolution[]>;
 }

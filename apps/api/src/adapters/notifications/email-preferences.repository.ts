@@ -38,6 +38,15 @@ export class PostgresEmailPreferencesRepository implements EmailPreferencesRepos
     return found.rows[0] ? toPreferences(preferencesRowSchema.parse(found.rows[0])) : null;
   }
 
+  async findByActors(actorIds: readonly ActorId[]): Promise<readonly EmailPreferences[]> {
+    if (actorIds.length === 0) return [];
+    const found = await getPgExecutor(this.pool).query(
+      `SELECT ${COLUMNS} FROM notification_email_preferences WHERE actor_id = ANY($1::text[])`,
+      [[...new Set(actorIds)]],
+    );
+    return found.rows.map((row) => toPreferences(preferencesRowSchema.parse(row)));
+  }
+
   async findByUnsubscribeToken(token: string): Promise<EmailPreferences | null> {
     const found = await getPgExecutor(this.pool).query(
       `SELECT ${COLUMNS} FROM notification_email_preferences WHERE unsubscribe_token = $1`,
@@ -91,6 +100,13 @@ export class InMemoryEmailPreferencesRepository implements EmailPreferencesRepos
 
   async findByActor(actorId: ActorId): Promise<EmailPreferences | null> {
     return this.rows.get(actorId) ?? null;
+  }
+
+  async findByActors(actorIds: readonly ActorId[]): Promise<readonly EmailPreferences[]> {
+    return [...new Set(actorIds)].flatMap((actorId) => {
+      const row = this.rows.get(actorId);
+      return row ? [row] : [];
+    });
   }
 
   async findByUnsubscribeToken(token: string): Promise<EmailPreferences | null> {

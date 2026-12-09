@@ -27,14 +27,17 @@ import {
   SetActiveTeamUseCase,
   UpdatePlayerGameAccountUseCase,
   type ActiveTeamPreferenceRepository,
+  type CompetitionRosterBatchReader,
   type CompetitionRosterMembershipRepository,
   type CompetitionRosterStateRepository,
   type ExternalClubConnectionRepository,
   type ExternalClubTeamReaderPort,
   type PlayerExternalClubAssociationRepository,
   type PlayerDirectoryReader,
+  type PlayerGameAccountBatchReader,
   type PlayerGameAccountRepository,
   type OrganizationRosterActorReader,
+  type PlayerProfileBatchReader,
   type PlayerProfileRepository,
   type RosterCapacityPort,
   type RosterEntryGatePort,
@@ -98,11 +101,11 @@ export function createTeamsModule(input: {
   readonly transaction: TransactionPort;
   readonly entryGate: RosterEntryGatePort;
 }) {
-  let profiles: PlayerProfileRepository;
-  let accounts: PlayerGameAccountRepository;
+  let profiles: PlayerProfileRepository & PlayerProfileBatchReader;
+  let accounts: PlayerGameAccountRepository & PlayerGameAccountBatchReader;
   let associations: PlayerExternalClubAssociationRepository;
   let teams: TeamRepository;
-  let rosters: CompetitionRosterMembershipRepository;
+  let rosters: CompetitionRosterMembershipRepository & CompetitionRosterBatchReader;
   let rosterActors: OrganizationRosterActorReader;
   let preferences: ActiveTeamPreferenceRepository;
   let rosterStates: CompetitionRosterStateRepository;

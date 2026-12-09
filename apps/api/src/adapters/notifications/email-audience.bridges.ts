@@ -4,23 +4,42 @@ import type {
   EmailChannelAccessPort,
   EmailRecipientsPort,
 } from "@futrob/notifications";
-import type { MembershipRepository } from "@futrob/organizations";
+import type { MembershipRepository, OrganizationMembership } from "@futrob/organizations";
 import { RESULT_PERMISSION } from "@futrob/results";
 import {
   asActorId,
   asTeamId,
   type ActorId,
-  type AuthorizationPort,
+  type CompetitionId,
   type OrganizationId,
+  type Permission,
 } from "@futrob/shared-kernel";
-import type { CompetitionRosterMembershipRepository, PlayerProfileRepository } from "@futrob/teams";
+import type {
+  CompetitionRosterMembershipRepository,
+  PlayerProfileBatchReader,
+} from "@futrob/teams";
 
 /**
  * Organization rows are read by whoever the organization activity feed admits: the same
- * permission, decided per member, so an explicit deny wins over the role.
+ * permission, decided for every member, so an explicit deny wins over the role.
  */
 const ORGANIZATION_FEED_PERMISSION = RESULT_PERMISSION.resultApprove;
 const MEMBERSHIP_PAGE = 500;
+
+/**
+ * Members of an organization allowed one permission in one scope, decided for all of them
+ * at once and exactly as `AuthorizationPort.decide` would decide each one.
+ */
+export interface OrganizationAudienceAccess {
+  allowedMembers(input: {
+    readonly members: readonly OrganizationMembership[];
+    readonly permission: Permission;
+    readonly scope: {
+      readonly organizationId: OrganizationId;
+      readonly competitionId?: CompetitionId | null;
+    };
+  }): Promise<readonly ActorId[]>;
+}
 
 /**
  * Who reads email for an activity audience, matching who reads that row on the web: members
@@ -33,8 +52,8 @@ export class ActivityAudienceEmailRecipients implements EmailRecipientsPort {
     private readonly deps: {
       readonly memberships: MembershipRepository;
       readonly rosters: CompetitionRosterMembershipRepository;
-      readonly profiles: PlayerProfileRepository;
-      readonly authorization: AuthorizationPort;
+      readonly profiles: PlayerProfileBatchReader;
+      readonly audienceAccess: OrganizationAudienceAccess;
     },
   ) {}
 
@@ -48,22 +67,16 @@ export class ActivityAudienceEmailRecipients implements EmailRecipientsPort {
           MEMBERSHIP_PAGE,
         );
         // Decided in the fact's competition, so its own staff are included and a deny there
-        // excludes an operator the organization would otherwise admit.
-        const scope = audience.competitionId
-          ? { organizationId: audience.organizationId, competitionId: audience.competitionId }
-          : { organizationId: audience.organizationId };
-        const decisions = await Promise.all(
-          members.map((member) =>
-            this.deps.authorization.decide({
-              actorId: member.actorId,
-              permission: ORGANIZATION_FEED_PERMISSION,
-              scope,
-            }),
-          ),
-        );
-        return members
-          .filter((_, index) => decisions[index]?.allowed === true)
-          .map((member) => member.actorId);
+        // excludes an operator the organization would otherwise admit. One batch for every
+        // member, never a decision per member (#403).
+        return this.deps.audienceAccess.allowedMembers({
+          members,
+          permission: ORGANIZATION_FEED_PERMISSION,
+          scope: {
+            organizationId: audience.organizationId,
+            competitionId: audience.competitionId,
+          },
+        });
       }
       case "team": {
         if (!audience.competitionId) return [];
@@ -72,13 +85,19 @@ export class ActivityAudienceEmailRecipients implements EmailRecipientsPort {
           audience.competitionId,
           asTeamId(audience.audienceId),
         );
-        const actors: ActorId[] = [];
-        for (const member of roster) {
-          if (member.role === "player") continue;
-          const profile = await this.deps.profiles.findById(member.playerProfileId);
-          if (profile) actors.push(profile.actorId);
-        }
-        return actors;
+        const leaders = roster.filter((member) => member.role !== "player");
+        if (leaders.length === 0) return [];
+        const profiles = new Map(
+          (
+            await this.deps.profiles.findByIds([
+              ...new Set(leaders.map((member) => member.playerProfileId)),
+            ])
+          ).map((profile) => [profile.id, profile]),
+        );
+        return leaders.flatMap((member) => {
+          const profile = profiles.get(member.playerProfileId);
+          return profile ? [profile.actorId] : [];
+        });
       }
     }
   }

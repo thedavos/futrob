@@ -6,6 +6,7 @@ import type { CompetitionMatchRulesReaderPort } from "../domain/ports/competitio
 import type { CompetitionPointDeductionReaderPort } from "../domain/ports/competition-point-deduction-reader.port.ts";
 import type { CompetitionStandingSnapshotRepository } from "../domain/ports/competition-standing-snapshot.repository.ts";
 import type { CompetitionStandingStructureReaderPort } from "../domain/ports/competition-standing-structure-reader.port.ts";
+import type { EncounterStageReaderPort } from "../domain/ports/encounter-stage-reader.port.ts";
 import type { PlayerCompetitionStatsRepository } from "../domain/ports/player-competition-stats.repository.ts";
 import type { PlayerPersonalStatsRepository } from "../domain/ports/player-personal-stats.repository.ts";
 import type { TeamCompetitionStatsRepository } from "../domain/ports/team-competition-stats.repository.ts";
@@ -17,10 +18,18 @@ import {
 } from "../domain/policies/build-competition-standings.ts";
 import { loadPointsRulesByEncounter } from "./load-points-rules-by-encounter.ts";
 
+/** One player's matched contributions: in the competition, and across all competitions. */
+export interface PlayerAggregateSource {
+  readonly playerProfileId: string;
+  readonly competitionContributions: readonly PlayerMatchContribution[];
+  readonly personalContributions: readonly PlayerMatchContribution[];
+}
+
 /**
- * Stores a player's competition and personal aggregates, or removes them when no matched
+ * Stores each player's competition and personal aggregates, or removes them when no matched
  * contribution is left in that scope (#359). Each scope is judged on its own contributions, so
  * a void in one competition never touches what another competition adds to the personal row.
+ * All players are written with one statement per table and change (#403).
  */
 export async function savePlayerAggregates(
   deps: {
@@ -28,35 +37,46 @@ export async function savePlayerAggregates(
     readonly personalStats: PlayerPersonalStatsRepository;
   },
   input: {
-    readonly playerProfileId: string;
     readonly competitionId: CompetitionId;
     readonly organizationId: OrganizationId;
-    readonly competitionContributions: readonly PlayerMatchContribution[];
-    readonly personalContributions: readonly PlayerMatchContribution[];
+    readonly players: readonly PlayerAggregateSource[];
     readonly updatedAt: Date;
   },
 ): Promise<void> {
-  const { playerProfileId, competitionId, updatedAt } = input;
-  if (input.competitionContributions.length === 0) {
-    await deps.competitionStats.deleteByPlayerAndCompetition(playerProfileId, competitionId);
-  } else {
-    await deps.competitionStats.upsert({
-      playerProfileId,
-      competitionId,
-      organizationId: input.organizationId,
-      ...aggregatePlayerContributions(input.competitionContributions),
-      updatedAt,
-    });
-  }
-  if (input.personalContributions.length === 0) {
-    await deps.personalStats.deleteByPlayerProfile(playerProfileId);
-  } else {
-    await deps.personalStats.upsert({
-      playerProfileId,
-      ...aggregatePlayerContributions(input.personalContributions),
-      updatedAt,
-    });
-  }
+  const { competitionId, updatedAt } = input;
+  const withoutCompetition = input.players.filter(
+    (player) => player.competitionContributions.length === 0,
+  );
+  const withoutPersonal = input.players.filter(
+    (player) => player.personalContributions.length === 0,
+  );
+  await deps.competitionStats.deleteByPlayersAndCompetition(
+    withoutCompetition.map((player) => player.playerProfileId),
+    competitionId,
+  );
+  await deps.competitionStats.upsertMany(
+    input.players
+      .filter((player) => player.competitionContributions.length > 0)
+      .map((player) => ({
+        playerProfileId: player.playerProfileId,
+        competitionId,
+        organizationId: input.organizationId,
+        ...aggregatePlayerContributions(player.competitionContributions),
+        updatedAt,
+      })),
+  );
+  await deps.personalStats.deleteByPlayerProfiles(
+    withoutPersonal.map((player) => player.playerProfileId),
+  );
+  await deps.personalStats.upsertMany(
+    input.players
+      .filter((player) => player.personalContributions.length > 0)
+      .map((player) => ({
+        playerProfileId: player.playerProfileId,
+        ...aggregatePlayerContributions(player.personalContributions),
+        updatedAt,
+      })),
+  );
 }
 
 /**
@@ -90,6 +110,8 @@ export interface SaveCompetitionStandingsDependencies {
   readonly standings: CompetitionStandingSnapshotRepository;
   readonly matchRules: CompetitionMatchRulesReaderPort;
   readonly encounterReader?: EncounterReaderPort;
+  /** Stages of many Encounters in one read; absent falls back to `encounterReader` (#403). */
+  readonly encounterStages?: EncounterStageReaderPort;
   /** Active sanction deductions (ADR-0028); absent means none. */
   readonly pointDeductions?: CompetitionPointDeductionReaderPort;
   /** Tables of the current fixture (#359); absent keeps one competition-wide table. */
@@ -126,6 +148,7 @@ export async function saveCompetitionStandings(
       contributions,
       matchRules: deps.matchRules,
       encounterReader: deps.encounterReader,
+      encounterStages: deps.encounterStages,
     }),
   ]);
   const snapshot = buildCompetitionStandings({

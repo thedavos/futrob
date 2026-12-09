@@ -1,16 +1,16 @@
-import type { PlayerIdentityResolution, PlayerIdentityResolverPort } from "@futrob/statistics";
+import type {
+  PlayerIdentityQuery,
+  PlayerIdentityResolution,
+  PlayerIdentityResolverPort,
+} from "@futrob/statistics";
 import {
   normalizeGameAccountIdentifier,
-  type CompetitionRosterMembershipRepository,
+  type CompetitionRosterBatchReader,
+  type CompetitionRosterMembership,
   type PlayerGameAccount,
-  type PlayerGameAccountRepository,
+  type PlayerGameAccountBatchReader,
 } from "@futrob/teams";
-import {
-  asCompetitionId,
-  asOrganizationId,
-  asTeamId,
-  type GamePlatform,
-} from "@futrob/shared-kernel";
+import { asCompetitionId, type GamePlatform } from "@futrob/shared-kernel";
 
 const PLATFORM_CANDIDATES = new Map<string, readonly GamePlatform[]>([
   ["playstation", ["playstation"]],
@@ -22,146 +22,194 @@ const PLATFORM_CANDIDATES = new Map<string, readonly GamePlatform[]>([
   ["common-gen4", ["playstation", "xbox"]],
 ]);
 
+interface Correlation {
+  readonly query: PlayerIdentityQuery;
+  readonly platforms: readonly GamePlatform[];
+  readonly editions: readonly string[];
+  readonly normalizedIdentifier: string;
+}
+
+/**
+ * Resolves provider players to player profiles, in this order: an account pinned on the
+ * Team's roster in the competition, then any account by provider id, then any account by
+ * normalized identifier. Two candidates at the same step are ambiguous. A global match that
+ * the player's roster pins to another account of the same profile takes that account; one of
+ * another profile is ambiguous.
+ *
+ * All players of a result are resolved with three reads (#403): the competition rosters, their
+ * accounts, and one correlation lookup for the players the rosters did not match.
+ */
 export class TeamsPlayerIdentityResolver implements PlayerIdentityResolverPort {
   constructor(
-    private readonly rosters: CompetitionRosterMembershipRepository,
-    private readonly accounts: PlayerGameAccountRepository,
+    private readonly rosters: CompetitionRosterBatchReader,
+    private readonly accounts: PlayerGameAccountBatchReader,
   ) {}
 
-  async resolve(
-    input: Parameters<PlayerIdentityResolverPort["resolve"]>[0],
-  ): Promise<PlayerIdentityResolution> {
-    const platforms = PLATFORM_CANDIDATES.get(input.platform) ?? [];
-    const editions = gameEditionCandidates(input.gameEdition);
-    const rosterResolution = await this.resolveRosterMatches(input, platforms, editions);
-    if (rosterResolution.status !== "unmatched") return rosterResolution;
-
-    const globalResolution = await this.resolveGlobally(input, platforms, editions);
-    if (globalResolution.status !== "matched" || input.competitionId === undefined) {
-      return globalResolution;
-    }
-
-    const membership =
-      input.teamId === undefined
-        ? await this.rosters.findByPlayerAndCompetition(
-            globalResolution.playerProfileId,
-            asCompetitionId(input.competitionId),
-          )
-        : await this.rosters.findByTeamPlayerCompetition(
-            asTeamId(input.teamId),
-            globalResolution.playerProfileId,
-            asCompetitionId(input.competitionId),
-          );
-    if (
-      membership?.gameAccountId === null ||
-      membership?.gameAccountId === undefined ||
-      membership.gameAccountId === globalResolution.gameAccountId
-    ) {
-      return globalResolution;
-    }
-
-    const pinnedAccount = await this.accounts.findById(membership.gameAccountId);
-    if (!pinnedAccount) return globalResolution;
-    if (pinnedAccount.playerProfileId !== globalResolution.playerProfileId) {
-      return { status: "ambiguous" };
-    }
-    return resolveMatches([pinnedAccount]);
-  }
-
-  private async resolveRosterMatches(
-    input: Parameters<PlayerIdentityResolverPort["resolve"]>[0],
-    platforms: readonly GamePlatform[],
-    editions: readonly string[],
-  ): Promise<PlayerIdentityResolution> {
-    if (
-      input.organizationId === undefined ||
-      input.competitionId === undefined ||
-      input.teamId === undefined
-    ) {
-      return { status: "unmatched" };
-    }
-
-    const memberships = await this.rosters.listByTeam(
-      asOrganizationId(input.organizationId),
-      asCompetitionId(input.competitionId),
-      asTeamId(input.teamId),
-    );
-    const accountIds = [
+  async resolveMany(
+    queries: readonly PlayerIdentityQuery[],
+  ): Promise<readonly PlayerIdentityResolution[]> {
+    if (queries.length === 0) return [];
+    const correlations = queries.map((query): Correlation => ({
+      query,
+      platforms: PLATFORM_CANDIDATES.get(query.platform) ?? [],
+      editions: gameEditionCandidates(query.gameEdition),
+      normalizedIdentifier: normalizeGameAccountIdentifier(query.externalPlayerId),
+    }));
+    const competitionIds = [
       ...new Set(
-        memberships
-          .map((membership) => membership.gameAccountId)
-          .filter((accountId): accountId is string => accountId !== null),
+        queries.flatMap((query) =>
+          query.competitionId === undefined ? [] : [query.competitionId],
+        ),
       ),
-    ];
-    const accounts = await Promise.all(
-      accountIds.map((accountId) => this.accounts.findById(accountId)),
+    ].map(asCompetitionId);
+    const rosters = new RosterIndex(
+      competitionIds.length === 0 ? [] : await this.rosters.listByCompetitions(competitionIds),
     );
-    const normalizedIdentifier = normalizeGameAccountIdentifier(input.externalPlayerId);
-    return resolveMatches(
-      accounts.filter(
-        (account): account is PlayerGameAccount =>
-          account !== null &&
-          platforms.includes(account.platform) &&
-          editions.includes(account.gameEdition) &&
-          (account.providerExternalPlayerId === input.externalPlayerId ||
-            account.normalizedIdentifier === normalizedIdentifier),
+    const accountIds = rosters.accountIds();
+    const accountById = new Map(
+      (accountIds.length === 0 ? [] : await this.accounts.findByIds(accountIds)).map(
+        (account) => [account.id, account] as const,
       ),
     );
-  }
 
-  private async resolveGlobally(
-    input: Parameters<PlayerIdentityResolverPort["resolve"]>[0],
-    platforms: readonly GamePlatform[],
-    editions: readonly string[],
-  ): Promise<PlayerIdentityResolution> {
-    const providerIdMatches = await this.findCandidates({
-      platforms,
-      editions,
-      providerExternalPlayerId: input.externalPlayerId,
+    const resolutions = correlations.map((correlation) =>
+      resolveOnRoster(correlation, rosters, accountById),
+    );
+    const unmatched = correlations.filter((_, index) => resolutions[index]?.status === "unmatched");
+    if (unmatched.length === 0) return resolutions;
+
+    const candidates = await this.accounts.findByCorrelations({
+      platforms: [...new Set(unmatched.flatMap((correlation) => correlation.platforms))],
+      gameEditions: [...new Set(unmatched.flatMap((correlation) => correlation.editions))],
+      providerExternalPlayerIds: unmatched.map(({ query }) => query.externalPlayerId),
+      normalizedIdentifiers: unmatched.map((correlation) => correlation.normalizedIdentifier),
     });
-    const providerIdResolution = resolveMatches(providerIdMatches);
-    if (providerIdResolution.status !== "unmatched") return providerIdResolution;
-
-    const identifierMatches = await this.findCandidates({
-      platforms,
-      editions,
-      normalizedIdentifier: normalizeGameAccountIdentifier(input.externalPlayerId),
+    return correlations.map((correlation, index) => {
+      const onRoster = resolutions[index]!;
+      if (onRoster.status !== "unmatched") return onRoster;
+      return resolveGlobally(correlation, candidates, rosters, accountById);
     });
-    return resolveMatches(identifierMatches);
-  }
-
-  private async findCandidates(input: {
-    readonly platforms: readonly GamePlatform[];
-    readonly editions: readonly string[];
-    readonly providerExternalPlayerId?: string;
-    readonly normalizedIdentifier?: string;
-  }): Promise<PlayerGameAccount[]> {
-    const matches = new Map<string, PlayerGameAccount>();
-    for (const platform of input.platforms) {
-      for (const gameEdition of input.editions) {
-        const candidates = await this.accounts.findByCorrelation({
-          platform,
-          gameEdition,
-          providerExternalPlayerId: input.providerExternalPlayerId,
-          normalizedIdentifier: input.normalizedIdentifier,
-        });
-        for (const candidate of candidates) matches.set(candidate.id, candidate);
-      }
-    }
-    return [...matches.values()];
   }
 }
 
+/** Roster memberships of the queried competitions, indexed the ways the resolver reads them. */
+class RosterIndex {
+  private readonly byTeam = new Map<string, CompetitionRosterMembership[]>();
+  private readonly byPlayer = new Map<string, CompetitionRosterMembership>();
+
+  constructor(private readonly memberships: readonly CompetitionRosterMembership[]) {
+    for (const membership of memberships) {
+      const team = key(membership.organizationId, membership.competitionId, membership.teamId);
+      const list = this.byTeam.get(team) ?? [];
+      list.push(membership);
+      this.byTeam.set(team, list);
+      // A player has at most one roster per competition (unique in Postgres).
+      this.byPlayer.set(key(membership.playerProfileId, membership.competitionId), membership);
+    }
+  }
+
+  accountIds(): string[] {
+    return [
+      ...new Set(
+        this.memberships.flatMap((membership) =>
+          membership.gameAccountId === null ? [] : [membership.gameAccountId],
+        ),
+      ),
+    ];
+  }
+
+  ofTeam(organizationId: string, competitionId: string, teamId: string) {
+    return this.byTeam.get(key(organizationId, competitionId, teamId)) ?? [];
+  }
+
+  ofPlayer(playerProfileId: string, competitionId: string, teamId: string | undefined) {
+    const membership = this.byPlayer.get(key(playerProfileId, competitionId)) ?? null;
+    if (teamId !== undefined && membership?.teamId !== teamId) return null;
+    return membership;
+  }
+}
+
+function resolveOnRoster(
+  { query, platforms, editions, normalizedIdentifier }: Correlation,
+  rosters: RosterIndex,
+  accountById: ReadonlyMap<string, PlayerGameAccount>,
+): PlayerIdentityResolution {
+  if (
+    query.organizationId === undefined ||
+    query.competitionId === undefined ||
+    query.teamId === undefined
+  ) {
+    return { status: "unmatched" };
+  }
+  const accountIds = new Set(
+    rosters
+      .ofTeam(query.organizationId, query.competitionId, query.teamId)
+      .flatMap((membership) =>
+        membership.gameAccountId === null ? [] : [membership.gameAccountId],
+      ),
+  );
+  return resolveMatches(
+    [...accountIds].flatMap((accountId) => {
+      const account = accountById.get(accountId);
+      return account &&
+        platforms.includes(account.platform) &&
+        editions.includes(account.gameEdition) &&
+        (account.providerExternalPlayerId === query.externalPlayerId ||
+          account.normalizedIdentifier === normalizedIdentifier)
+        ? [account]
+        : [];
+    }),
+  );
+}
+
+function resolveGlobally(
+  correlation: Correlation,
+  candidates: readonly PlayerGameAccount[],
+  rosters: RosterIndex,
+  accountById: ReadonlyMap<string, PlayerGameAccount>,
+): PlayerIdentityResolution {
+  const { query, platforms, editions, normalizedIdentifier } = correlation;
+  const eligible = candidates.filter(
+    (account) => platforms.includes(account.platform) && editions.includes(account.gameEdition),
+  );
+  let global = resolveMatches(
+    eligible.filter((account) => account.providerExternalPlayerId === query.externalPlayerId),
+  );
+  if (global.status === "unmatched") {
+    global = resolveMatches(
+      eligible.filter((account) => account.normalizedIdentifier === normalizedIdentifier),
+    );
+  }
+  if (global.status !== "matched" || query.competitionId === undefined) return global;
+
+  const membership = rosters.ofPlayer(global.playerProfileId, query.competitionId, query.teamId);
+  if (
+    membership?.gameAccountId === null ||
+    membership?.gameAccountId === undefined ||
+    membership.gameAccountId === global.gameAccountId
+  ) {
+    return global;
+  }
+  const pinnedAccount = accountById.get(membership.gameAccountId);
+  if (!pinnedAccount) return global;
+  if (pinnedAccount.playerProfileId !== global.playerProfileId) return { status: "ambiguous" };
+  return resolveMatches([pinnedAccount]);
+}
+
 function resolveMatches(matches: readonly PlayerGameAccount[]): PlayerIdentityResolution {
-  if (matches.length === 0) return { status: "unmatched" };
-  if (matches.length > 1) return { status: "ambiguous" };
-  const match = matches[0];
-  if (!match) return { status: "unmatched" };
+  const unique = [...new Map(matches.map((match) => [match.id, match])).values()];
+  if (unique.length === 0) return { status: "unmatched" };
+  if (unique.length > 1) return { status: "ambiguous" };
+  const match = unique[0]!;
   return {
     status: "matched",
     playerProfileId: match.playerProfileId,
     gameAccountId: match.id,
   };
+}
+
+function key(...parts: readonly string[]): string {
+  return parts.join("\u0000");
 }
 
 function gameEditionCandidates(gameEdition: string): string[] {

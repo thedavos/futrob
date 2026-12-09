@@ -1,4 +1,5 @@
 import type {
+  MatchedPlayerContributionQuery,
   PlayerCompetitionStats,
   PlayerCorrelationStatus,
   PlayerMatchContribution,
@@ -138,4 +139,22 @@ export function rehydratePersonalStats(row: AggregateStatsRow): PlayerPersonalSt
 function parseCorrelationStatus(value: string): PlayerCorrelationStatus {
   if (value === "matched" || value === "unmatched" || value === "ambiguous") return value;
   throw new RangeError(`Invalid player correlation status: ${value}`);
+}
+
+/** The WHERE clauses and parameters of a matched-contribution query. */
+export function matchedContributionFilters(input: MatchedPlayerContributionQuery) {
+  const params: unknown[] = [input.playerProfileId];
+  const filters = [`player_profile_id = $1`, `correlation_status = 'matched'`];
+  for (const [column, value] of [
+    ["competition_id", input.competitionId],
+    ["team_id", input.teamId],
+    ["game_edition", input.gameEdition],
+    ["platform", input.platform],
+    ["position", input.position],
+  ] as const) {
+    if (value === undefined) continue;
+    params.push(value);
+    filters.push(`${column} = $${params.length}`);
+  }
+  return { filters, params };
 }

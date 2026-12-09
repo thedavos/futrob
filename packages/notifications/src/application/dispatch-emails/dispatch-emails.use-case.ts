@@ -1,4 +1,4 @@
-import type { ActorId, ClockPort, IdGeneratorPort } from "@futrob/shared-kernel";
+import type { ActorId, ClockPort, IdGeneratorPort, OrganizationId } from "@futrob/shared-kernel";
 import {
   EMAIL_CLAIM_LEASE_MINUTES,
   EMAIL_SKIP_REASON,
@@ -65,16 +65,24 @@ export class DispatchEmailsUseCase {
       leaseUntil: new Date(now.getTime() + EMAIL_CLAIM_LEASE_MINUTES * 60_000),
       limit: input.limit ?? EMAIL_DISPATCH_BATCH,
     });
-    const contacts = new Map(
-      (
-        await this.deps.contacts.listByActorIds([
-          ...new Set(claimed.map((delivery) => delivery.recipientActorId)),
-        ])
-      ).map((contact) => [contact.actorId, contact]),
-    );
+    if (claimed.length === 0) return { sent: 0, retried: 0, failed: 0, skipped: 0 };
+    const recipients = [...new Set(claimed.map((delivery) => delivery.recipientActorId))];
+    const [contactRows, storedPreferences] = await Promise.all([
+      this.deps.contacts.listByActorIds(recipients),
+      this.deps.preferences.findByActors(recipients),
+    ]);
+    // One plan read per organization and one preferences read per batch (#403); a recipient
+    // without preferences still gets its defaults stored once, only when an email needs them.
+    const batch: DispatchBatch = {
+      contacts: new Map(contactRows.map((contact) => [contact.actorId, contact])),
+      emailAllowed: new Map(),
+      preferences: new Map(
+        storedPreferences.map((preferences) => [preferences.actorId, Promise.resolve(preferences)]),
+      ),
+    };
     const totals = { sent: 0, retried: 0, failed: 0, skipped: 0 };
     for (const delivery of claimed) {
-      const outcome = await this.attempt(delivery, contacts.get(delivery.recipientActorId));
+      const outcome = await this.attempt(delivery, batch);
       await this.deps.outbox.settle(delivery.id, outcome);
       totals[OUTCOME_TOTAL[outcome.kind]] += 1;
     }
@@ -83,20 +91,21 @@ export class DispatchEmailsUseCase {
 
   private async attempt(
     delivery: EmailDelivery,
-    contact: EmailContact | undefined,
+    batch: DispatchBatch,
   ): Promise<EmailDeliveryOutcome> {
     const skipped = (reason: EmailSkipReason): EmailDeliveryOutcome => ({
       kind: "skipped",
       reason,
       at: this.deps.clock.now(),
     });
-    if (!(await this.deps.channelAccess.allowsEmail(delivery.organizationId))) {
+    if (!(await this.emailAllowed(delivery.organizationId, batch))) {
       return skipped(EMAIL_SKIP_REASON.planWithoutEmail);
     }
+    const contact = batch.contacts.get(delivery.recipientActorId);
     // No contact means no address to write to, even for a pinned request: a deleted account
     // keeps neither contact nor preferences, and this check must not recreate them.
     if (!contact) return skipped(EMAIL_SKIP_REASON.noAddress);
-    const preferences = await this.preferencesOf(delivery.recipientActorId);
+    const preferences = await this.preferencesOf(delivery.recipientActorId, batch);
     if (!isCriticalEmail(delivery.intent.template) && !preferences.nonCriticalEmail) {
       return skipped(EMAIL_SKIP_REASON.optedOut);
     }
@@ -132,18 +141,34 @@ export class DispatchEmailsUseCase {
       : { kind: "failed", error: sent.error.message, at };
   }
 
-  private async preferencesOf(actorId: ActorId): Promise<EmailPreferences> {
-    return (
-      (await this.deps.preferences.findByActor(actorId)) ??
-      this.deps.preferences.insertIfAbsent(
-        defaultEmailPreferences({
-          actorId,
-          unsubscribeToken: this.deps.ids.generate(),
-          now: this.deps.clock.now(),
-        }),
-      )
-    );
+  private emailAllowed(organizationId: OrganizationId, batch: DispatchBatch): Promise<boolean> {
+    const known = batch.emailAllowed.get(organizationId);
+    if (known) return known;
+    const allowed = this.deps.channelAccess.allowsEmail(organizationId);
+    batch.emailAllowed.set(organizationId, allowed);
+    return allowed;
   }
+
+  private preferencesOf(actorId: ActorId, batch: DispatchBatch): Promise<EmailPreferences> {
+    const known = batch.preferences.get(actorId);
+    if (known) return known;
+    const stored = this.deps.preferences.insertIfAbsent(
+      defaultEmailPreferences({
+        actorId,
+        unsubscribeToken: this.deps.ids.generate(),
+        now: this.deps.clock.now(),
+      }),
+    );
+    batch.preferences.set(actorId, stored);
+    return stored;
+  }
+}
+
+/** What one claimed batch reads once and shares between its deliveries. */
+interface DispatchBatch {
+  readonly contacts: ReadonlyMap<ActorId, EmailContact>;
+  readonly emailAllowed: Map<OrganizationId, Promise<boolean>>;
+  readonly preferences: Map<ActorId, Promise<EmailPreferences>>;
 }
 
 const OUTCOME_TOTAL = {

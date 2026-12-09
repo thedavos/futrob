@@ -69,6 +69,16 @@ export class InMemoryPlayerMatchContributionRepository implements PlayerMatchCon
     );
   }
 
+  async listByPlayerProfiles(
+    playerProfileIds: readonly string[],
+  ): Promise<PlayerMatchContribution[]> {
+    const wanted = new Set(playerProfileIds);
+    return [...this.rows.values()].filter(
+      (contribution) =>
+        contribution.playerProfileId !== null && wanted.has(contribution.playerProfileId),
+    );
+  }
+
   async listByOfficialResult(officialResultId: string): Promise<PlayerMatchContribution[]> {
     return [...this.rows.values()].filter(
       (contribution) => contribution.officialResultId === officialResultId,
@@ -116,6 +126,19 @@ export class InMemoryPlayerCompetitionStatsRepository implements PlayerCompetiti
     this.rows.set(competitionStatsKey(stats.playerProfileId, stats.competitionId), stats);
   }
 
+  async upsertMany(stats: readonly PlayerCompetitionStats[]): Promise<void> {
+    for (const row of stats) await this.upsert(row);
+  }
+
+  async deleteByPlayersAndCompetition(
+    playerProfileIds: readonly string[],
+    competitionId: CompetitionId,
+  ): Promise<void> {
+    for (const playerProfileId of playerProfileIds) {
+      this.rows.delete(competitionStatsKey(playerProfileId, competitionId));
+    }
+  }
+
   async findByPlayerAndCompetition(
     playerProfileId: string,
     competitionId: CompetitionId,
@@ -145,6 +168,14 @@ export class InMemoryPlayerPersonalStatsRepository implements PlayerPersonalStat
 
   async upsert(stats: PlayerPersonalStats): Promise<void> {
     this.rows.set(stats.playerProfileId, stats);
+  }
+
+  async upsertMany(stats: readonly PlayerPersonalStats[]): Promise<void> {
+    for (const row of stats) this.rows.set(row.playerProfileId, row);
+  }
+
+  async deleteByPlayerProfiles(playerProfileIds: readonly string[]): Promise<void> {
+    for (const playerProfileId of playerProfileIds) this.rows.delete(playerProfileId);
   }
 
   async findByPlayerProfile(playerProfileId: string): Promise<PlayerPersonalStats | null> {

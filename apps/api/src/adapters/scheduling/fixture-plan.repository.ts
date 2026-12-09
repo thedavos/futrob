@@ -130,33 +130,50 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
         throw new Error("Fixture generation version conflict without a persisted plan");
       return { plan: existing, created: false };
     }
-    for (const stage of plan.stages) {
+    // One statement per table, whatever the size of the plan (#403).
+    if (plan.stages.length > 0) {
       await executor.query(
         `INSERT INTO fixture_stages (id, fixture_plan_id, organization_id, competition_id, kind, stage_order)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [stage.id, plan.id, plan.organizationId, plan.competitionId, stage.kind, stage.order],
+         SELECT id, $2, $3, $4, kind, stage_order
+         FROM UNNEST($1::text[], $5::text[], $6::int[]) AS input(id, kind, stage_order)`,
+        [
+          plan.stages.map((stage) => stage.id),
+          plan.id,
+          plan.organizationId,
+          plan.competitionId,
+          plan.stages.map((stage) => stage.kind),
+          plan.stages.map((stage) => stage.order),
+        ],
       );
-      for (const round of stage.rounds) {
-        await executor.query(
-          `INSERT INTO fixture_rounds (
-             id, fixture_plan_id, stage_id, organization_id, competition_id, round_number,
-             scheduled_start_at
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [
-            round.id,
-            plan.id,
-            stage.id,
-            plan.organizationId,
-            plan.competitionId,
-            round.number,
-            round.scheduledStartAt.toISOString(),
-          ],
-        );
-        for (const encounter of round.encounters) {
-          await insertEncounter(executor, plan, encounter);
-        }
-      }
     }
+    const rounds = plan.stages.flatMap((stage) =>
+      stage.rounds.map((round) => ({ stageId: stage.id, round })),
+    );
+    if (rounds.length > 0) {
+      await executor.query(
+        `INSERT INTO fixture_rounds (
+           id, fixture_plan_id, stage_id, organization_id, competition_id, round_number,
+           scheduled_start_at
+         )
+         SELECT id, $2, stage_id, $3, $4, round_number, scheduled_start_at
+         FROM UNNEST($1::text[], $5::text[], $6::int[], $7::timestamptz[])
+           AS input(id, stage_id, round_number, scheduled_start_at)`,
+        [
+          rounds.map(({ round }) => round.id),
+          plan.id,
+          plan.organizationId,
+          plan.competitionId,
+          rounds.map(({ stageId }) => stageId),
+          rounds.map(({ round }) => round.number),
+          rounds.map(({ round }) => round.scheduledStartAt.toISOString()),
+        ],
+      );
+    }
+    await insertEncounters(
+      executor,
+      plan,
+      rounds.flatMap(({ round }) => round.encounters),
+    );
     return { plan, created: true };
   }
 
@@ -214,9 +231,11 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
       organizationId: input.organizationId,
       competitionId: input.competitionId,
     };
-    for (const encounter of input.encounters) {
-      if (!existing.has(encounter.id)) await insertEncounter(executor, scope, encounter);
-    }
+    await insertEncounters(
+      executor,
+      scope,
+      input.encounters.filter((encounter) => !existing.has(encounter.id)),
+    );
     return this.findById(input.organizationId, input.competitionId, input.fixturePlanId);
   }
 
@@ -320,47 +339,64 @@ async function syncEncounterSeries(
   );
 }
 
-async function insertEncounter(
+/** Encounters and their series, one statement per table (#403). */
+async function insertEncounters(
   executor: Executor,
   plan: Pick<FixturePlan, "id" | "organizationId" | "competitionId">,
-  encounter: FixtureEncounter,
+  encounters: readonly FixtureEncounter[],
 ): Promise<void> {
+  if (encounters.length === 0) return;
   await executor.query(
     `INSERT INTO fixture_encounters (
        id, fixture_plan_id, stage_id, round_id, organization_id, competition_id,
        encounter_order, group_id, home_slot, away_slot, scheduled_start_at, official_match_count,
        closed_without_result
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13)`,
+     )
+     SELECT id, $2, stage_id, round_id, $3, $4, encounter_order, group_id, home_slot::jsonb,
+            away_slot::jsonb, scheduled_start_at, official_match_count, closed_without_result
+     FROM UNNEST(
+       $1::text[], $5::text[], $6::text[], $7::int[], $8::text[], $9::text[], $10::text[],
+       $11::timestamptz[], $12::int[], $13::boolean[]
+     ) AS input(
+       id, stage_id, round_id, encounter_order, group_id, home_slot, away_slot,
+       scheduled_start_at, official_match_count, closed_without_result
+     )`,
     [
-      encounter.id,
+      encounters.map((encounter) => encounter.id),
       plan.id,
-      encounter.stageId,
-      encounter.roundId,
       plan.organizationId,
       plan.competitionId,
-      encounter.order,
-      encounter.groupId ?? null,
-      JSON.stringify(encounter.home),
-      JSON.stringify(encounter.away),
-      encounter.scheduledStartAt.toISOString(),
-      encounter.officialMatchCount,
-      encounter.closedWithoutResult === true,
+      encounters.map((encounter) => encounter.stageId),
+      encounters.map((encounter) => encounter.roundId),
+      encounters.map((encounter) => encounter.order),
+      encounters.map((encounter) => encounter.groupId ?? null),
+      encounters.map((encounter) => JSON.stringify(encounter.home)),
+      encounters.map((encounter) => JSON.stringify(encounter.away)),
+      encounters.map((encounter) => encounter.scheduledStartAt.toISOString()),
+      encounters.map((encounter) => encounter.officialMatchCount),
+      encounters.map((encounter) => encounter.closedWithoutResult === true),
     ],
   );
-  if (!encounter.series) return;
+  const series = encounters.flatMap((encounter) =>
+    encounter.series ? [{ encounterId: encounter.id, series: encounter.series }] : [],
+  );
+  if (series.length === 0) return;
   await executor.query(
     `INSERT INTO encounter_series (
        id, encounter_id, fixture_plan_id, organization_id, competition_id,
        resolution_mode, official_match_count
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+     )
+     SELECT id, encounter_id, $3, $4, $5, resolution_mode, official_match_count
+     FROM UNNEST($1::text[], $2::text[], $6::text[], $7::int[])
+       AS input(id, encounter_id, resolution_mode, official_match_count)`,
     [
-      encounter.series.id,
-      encounter.id,
+      series.map(({ series: item }) => item.id),
+      series.map(({ encounterId }) => encounterId),
       plan.id,
       plan.organizationId,
       plan.competitionId,
-      encounter.series.resolutionMode,
-      encounter.series.officialMatches.length,
+      series.map(({ series: item }) => item.resolutionMode),
+      series.map(({ series: item }) => item.officialMatches.length),
     ],
   );
 }

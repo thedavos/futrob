@@ -111,6 +111,12 @@ export class MemoryPreferences implements EmailPreferencesRepository {
   async findByActor(actorId: ActorId) {
     return this.rows.get(actorId) ?? null;
   }
+  async findByActors(actorIds: readonly ActorId[]) {
+    return actorIds.flatMap((actorId) => {
+      const row = this.rows.get(actorId);
+      return row ? [row] : [];
+    });
+  }
   async findByUnsubscribeToken(token: string) {
     return [...this.rows.values()].find((row) => row.unsubscribeToken === token) ?? null;
   }
@@ -179,8 +185,11 @@ export function emailHarness(
     },
   };
   const free = new Set(input.freeOrganizations ?? []);
+  /** Every organization whose plan dispatch asked about, in order. */
+  const planReads: OrganizationId[] = [];
   const channelAccess: EmailChannelAccessPort = {
     async allowsEmail(organizationId) {
+      planReads.push(organizationId);
       return !free.has(organizationId);
     },
   };
@@ -191,6 +200,7 @@ export function emailHarness(
     sender,
     clock,
     contacts,
+    planReads,
     enqueue: new EnqueueEmailsUseCase({ outbox, recipients, clock, ids }),
     dispatch: new DispatchEmailsUseCase({
       outbox,

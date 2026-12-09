@@ -1,5 +1,5 @@
 import { asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { EmailIntent } from "../domain/entities/email-intent.ts";
 import type { EnqueueEmailsInput } from "./enqueue-emails/enqueue-emails.use-case.ts";
 import { CAPTAIN, ORGANIZER, ORG_A, STAFF, emailHarness } from "./email-memory.test-support.ts";
@@ -320,6 +320,25 @@ describe("email notifications", () => {
     const html = h.sender.inbox[0]?.html ?? "";
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt; propuso");
     expect(html).not.toContain("<img");
+  });
+
+  it("reads each plan and the preferences once per batch, storing defaults once per recipient", async () => {
+    const h = emailHarness();
+    await h.enqueue.execute(proposalFact());
+    await h.enqueue.execute(proposalFact({ eventId: "proposal:prp-2" }));
+    const findByActor = vi.spyOn(h.preferences, "findByActor");
+    const findByActors = vi.spyOn(h.preferences, "findByActors");
+    const insertIfAbsent = vi.spyOn(h.preferences, "insertIfAbsent");
+
+    expect(await h.dispatch.execute()).toEqual({ sent: 4, retried: 0, failed: 0, skipped: 2 });
+
+    expect(h.planReads).toEqual([ORG_A]);
+    expect(findByActors).toHaveBeenCalledTimes(1);
+    expect(findByActor).not.toHaveBeenCalled();
+    expect(insertIfAbsent.mock.calls.map(([row]) => row.actorId).sort()).toEqual(
+      [CAPTAIN, ORGANIZER].sort(),
+    );
+    expect(new Set(h.sender.inbox.map((message) => message.to)).size).toBe(2);
   });
 
   it("isolates organizations: a free organization does not block email of a paid one", async () => {

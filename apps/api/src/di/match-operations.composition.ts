@@ -8,6 +8,7 @@ import type {
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import type { ProviderMatchRepository } from "@futrob/game-data";
+import { SchedulingEncounterStageReader } from "@/adapters/statistics/encounter-stage-reader.ts";
 import { CachedGameDataProviderAdapter } from "@/adapters/game-data/resilience/cached-game-data-provider.adapter.ts";
 import { EaClubsGameDataAdapter, ManualGameDataAdapter } from "@/adapters/game-data/internal.ts";
 import { AdministrativeOriginBridge } from "@/adapters/results/administrative-origin.bridge.ts";
@@ -213,12 +214,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     clock,
     ids,
     email: input.email,
-    sources: activityEmailSources({
-      organizations,
-      identity,
-      billing,
-      authorization: { port: boundAuthorization },
-    }),
+    sources: activityEmailSources({ organizations, identity, billing, competitions, teams }),
     transaction,
     authorization: boundAuthorization,
     encounterReader,
@@ -272,6 +268,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     authorization: boundAuthorization,
     performanceRankingAccess: billing.planLimits.performanceRanking,
     encounterReader,
+    encounterStages: new SchedulingEncounterStageReader(scheduling.encounterAuthorization),
     pointDeductions: new SanctionPointDeductionReader(competitions.sanctionRepository),
     transaction,
     eventPublisher,
