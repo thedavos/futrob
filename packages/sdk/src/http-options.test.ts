@@ -187,6 +187,76 @@ describe("HttpClient timeouts and signals", () => {
 
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
+
+  it("aborts in-flight requests when the client-level signal fires", async () => {
+    const incoming = new AbortController();
+    let started!: () => void;
+    const fetchStarted = new Promise<void>((resolve) => (started = resolve));
+    let forwarded: AbortSignal | undefined;
+    const client = new HttpClient({
+      baseUrl: "https://api.futrob.test",
+      signal: incoming.signal,
+      maxRetries: 3,
+      timeoutMs: 60_000,
+      fetchImpl: (_input, init) =>
+        new Promise((_resolve, reject) => {
+          forwarded = init?.signal ?? undefined;
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          started();
+        }),
+    });
+
+    const pending = client.request({ path: "/meta/ping", method: "GET", parse });
+    await fetchStarted;
+    incoming.abort(new DOMException("client disconnected", "AbortError"));
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(forwarded?.aborted).toBe(true);
+  });
+
+  it("keeps the per-attempt timeout when a client-level signal is set", async () => {
+    const client = new HttpClient({
+      baseUrl: "https://api.futrob.test",
+      signal: new AbortController().signal,
+      timeoutMs: 20,
+      fetchImpl: (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    });
+
+    await expect(
+      client.request({ path: "/meta/ping", method: "GET", parse }),
+    ).rejects.toBeInstanceOf(FutrobRequestTimeoutError);
+  });
+
+  it("aborts on either the client-level or the per-request signal", async () => {
+    const incoming = new AbortController();
+    const perRequest = new AbortController();
+    let attempts = 0;
+    const client = new HttpClient({
+      baseUrl: "https://api.futrob.test",
+      signal: incoming.signal,
+      // Like the platform fetch, refuse to start once the signal has fired.
+      fetchImpl: async (_input, init) => {
+        init?.signal?.throwIfAborted();
+        attempts += 1;
+        return Response.json({ ok: true });
+      },
+    });
+    perRequest.abort();
+
+    await expect(
+      client.request({
+        path: "/meta/ping",
+        method: "GET",
+        parse,
+        options: { signal: perRequest.signal },
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(attempts).toBe(0);
+    expect(incoming.signal.aborted).toBe(false);
+  });
 });
 
 describe("HttpClient header layering", () => {
