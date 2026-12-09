@@ -94,23 +94,14 @@ function PlayerSpace() {
 /** One browser tab: its own module graph (session store) and its own QueryClient. */
 async function openTab(locale: Locale = "es") {
   vi.resetModules();
-  const [
-    { PrivateContentGate },
-    { I18nProvider },
-    { loadCatalog },
-    { authClient },
-    { cleanStores },
-  ] = await Promise.all([
+  const [{ PrivateContentGate }, { I18nProvider }, { loadCatalog }] = await Promise.all([
     import("./private-content-gate.tsx"),
     import("@/shared/presentation/i18n/i18n-provider.tsx"),
     import("@/shared/presentation/i18n/catalogs.ts"),
-    import("@/modules/identity/auth-client.ts"),
-    import("nanostores"),
   ]);
   await loadCatalog(locale);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   closeTab = () => {
-    cleanStores(...Object.values(authClient.$store.atoms));
     queryClient.clear();
   };
   render(
@@ -257,8 +248,15 @@ beforeEach(() => {
 
 afterEach(() => {
   heldPrivateRead?.resolve();
-  cleanup();
-  // Nanostores delays unmount cleanup; close this module graph before jsdom goes away.
+  // Nanostores unmounts the session store a second after its last listener leaves, and that
+  // unmount removes Better Auth's window listeners. Run it now, while jsdom still exists.
+  vi.useFakeTimers();
+  try {
+    cleanup();
+    vi.runOnlyPendingTimers();
+  } finally {
+    vi.useRealTimers();
+  }
   closeTab?.();
   closeTab = undefined;
   vi.unstubAllGlobals();
