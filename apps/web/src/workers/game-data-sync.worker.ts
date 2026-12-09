@@ -1,6 +1,7 @@
 import {
   enqueueDueProviderSyncsResponseSchema,
   providerSyncJobResponseSchema,
+  type ProviderSyncJobResponse,
 } from "@futrob/api-contracts";
 import { postInternalJob, type InternalJobDeps } from "./internal-job.ts";
 
@@ -11,19 +12,28 @@ export interface GameDataSyncQueueMessage {
   readonly requestId: string;
 }
 
+/** The job's durable state after this delivery; `conflict` is a 409 (already settled elsewhere). */
+export type GameDataSyncJobOutcome = ProviderSyncJobResponse["status"] | "conflict";
+
+export type GameDataSyncJobResult =
+  | { readonly action: "ack"; readonly status: GameDataSyncJobOutcome }
+  | {
+      readonly action: "retry";
+      readonly status: GameDataSyncJobOutcome;
+      readonly delaySeconds: number;
+    };
+
 export async function handleGameDataSyncJob(
   message: GameDataSyncQueueMessage,
   deps: InternalJobDeps & { readonly now?: () => Date },
-): Promise<
-  { readonly action: "ack" } | { readonly action: "retry"; readonly delaySeconds: number }
-> {
+): Promise<GameDataSyncJobResult> {
   const response = await postInternalJob(
     deps,
     `/internal/game-data/sync-jobs/${encodeURIComponent(message.jobId)}/run`,
     { "X-Request-ID": message.requestId },
   );
   if (response.status === 409) {
-    return { action: "ack" };
+    return { action: "ack", status: "conflict" };
   }
   if (!response.ok) {
     throw new Error(`Provider sync runner returned ${response.status}`);
@@ -33,16 +43,19 @@ export async function handleGameDataSyncJob(
   if (job.status === "retry_scheduled" || job.status === "queued") {
     return {
       action: "retry",
+      status: job.status,
       delaySeconds: retryDelaySeconds(job.availableAt, deps.now?.() ?? new Date()),
     };
   }
   if (job.status === "running") {
     return {
       action: "retry",
+      status: job.status,
       delaySeconds: retryDelaySeconds(job.leaseExpiresAt, deps.now?.() ?? new Date()),
     };
   }
-  return { action: "ack" };
+  // `succeeded` or `dead`: the API will not run this job again for this message.
+  return { action: "ack", status: job.status };
 }
 
 export async function enqueueDueProviderSyncs(

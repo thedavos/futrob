@@ -41,8 +41,10 @@ function cloudflareSentryOptions<
     dataCollection: options.dataCollection,
     traceLifecycle: options.traceLifecycle,
     initialScope: { tags: { ...options.initialScope.tags } },
+    // Dedupe compares only message and stack, so a second job failing the same way (a persistent
+    // 500 across Queue deliveries or Cron jobs) would be dropped despite its own `job_id` tag.
     integrations: (defaults) => [
-      ...defaults,
+      ...defaults.filter((integration) => integration.name !== "Dedupe"),
       {
         name: "FutrobEnvelopeScrubber",
         setup(client) {
