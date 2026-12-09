@@ -22,7 +22,7 @@ import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { initialsFromName } from "@/shared/presentation/initials-from-name.ts";
 import { useIsSuperuser } from "@/shared/presentation/permissions/index.ts";
-import { announceIdentityChange } from "@/shared/presentation/query/identity-change.ts";
+import { changeIdentity } from "@/shared/presentation/query/identity-change.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { accountNavItems } from "@/shared/presentation/shell/nav-registry.ts";
 import {
@@ -219,8 +219,7 @@ export function AccountMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => {
-            void authClient.signOut().then(() => {
-              announceIdentityChange(queryClient);
+            void changeIdentity(queryClient, () => authClient.signOut()).then(() => {
               void navigate({ to: "/login", replace: true });
             });
           }}

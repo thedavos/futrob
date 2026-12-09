@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
-  announceIdentityChange,
+  changeIdentity,
   useForgetIdentityFromOtherTabs,
 } from "@/shared/presentation/query/identity-change.ts";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
@@ -299,7 +299,7 @@ describe("Encounter page", () => {
       [CANDIDATES_PATH]: () => new Promise<Response>(() => undefined),
     });
     const before = sent.length;
-    announceIdentityChange(newQueryClient());
+    await changeIdentity(newQueryClient(), async () => undefined);
 
     await waitFor(() => expect(screen.queryByText("Cuervos EA")).toBeNull());
     expect(screen.queryByRole("list", { name: "Partidos EA candidatos" })).toBeNull();

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { SESSION_REVALIDATE_INTERVAL_MS } from "./private-content-gate.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 
 type User = { readonly id: string; readonly name: string };
@@ -29,6 +30,23 @@ let heldSession: Hold | null;
 let heldPrivateRead: Hold | null;
 let visibility: DocumentVisibilityState;
 let closeTab: (() => void) | undefined;
+/** Session reads the server hasn't answered yet. */
+let sessionReads: Set<Promise<Response>>;
+let sessionChecks: number;
+/** This tab's clock, which only moves when a test moves it. */
+let now: number;
+const clock = { now: () => new Date(now) };
+
+async function answerSession(): Promise<Response> {
+  const held = heldSession;
+  heldSession = null;
+  await held?.promise;
+  if (sessionStatus !== 200) return Response.json({}, { status: sessionStatus });
+  const user = sessionUser;
+  return Response.json(
+    user ? { user: { ...user, email: `${user.id}@futrob.test` }, session: { id: "s" } } : null,
+  );
+}
 
 function serve() {
   vi.stubGlobal(
@@ -36,16 +54,14 @@ function serve() {
     vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input), "http://localhost");
       if (url.pathname === "/api/auth/get-session") {
-        const held = heldSession;
-        heldSession = null;
-        await held?.promise;
-        if (sessionStatus !== 200) return Response.json({}, { status: sessionStatus });
-        const user = sessionUser;
-        return Response.json(
-          user
-            ? { user: { ...user, email: `${user.id}@futrob.test` }, session: { id: "s" } }
-            : null,
-        );
+        sessionChecks++;
+        const read = answerSession();
+        sessionReads.add(read);
+        try {
+          return await read;
+        } finally {
+          sessionReads.delete(read);
+        }
       }
       if (url.pathname === "/api/v1/players/me") {
         await heldPrivateRead?.promise;
@@ -78,29 +94,20 @@ function PlayerSpace() {
 /** One browser tab: its own module graph (session store) and its own QueryClient. */
 async function openTab(locale: Locale = "es") {
   vi.resetModules();
-  const [
-    { PrivateContentGate },
-    { I18nProvider },
-    { loadCatalog },
-    { authClient },
-    { cleanStores },
-  ] = await Promise.all([
+  const [{ PrivateContentGate }, { I18nProvider }, { loadCatalog }] = await Promise.all([
     import("./private-content-gate.tsx"),
     import("@/shared/presentation/i18n/i18n-provider.tsx"),
     import("@/shared/presentation/i18n/catalogs.ts"),
-    import("@/modules/identity/auth-client.ts"),
-    import("nanostores"),
   ]);
   await loadCatalog(locale);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   closeTab = () => {
-    cleanStores(...Object.values(authClient.$store.atoms));
     queryClient.clear();
   };
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale={locale}>
-        <PrivateContentGate>
+        <PrivateContentGate clock={clock}>
           <PlayerSpace />
         </PrivateContentGate>
       </I18nProvider>
@@ -115,16 +122,90 @@ function setVisibility(next: DocumentVisibilityState) {
   });
 }
 
-/** Another tab changes who is signed in. This tab is suspended and never hears the notice. */
-function anotherTabSignsIn(user: User | null) {
-  sessionUser = user;
+/** Waits for every session read the server is answering, and for what the gate does with it. */
+async function sessionReadsAnswered() {
+  await act(async () => {
+    while (sessionReads.size > 0) await Promise.allSettled([...sessionReads]);
+  });
+}
+
+/** Leaves the tab, letting the check that starts on the way out finish. */
+async function leaveTab() {
+  setVisibility("hidden");
+  await sessionReadsAnswered();
+}
+
+/**
+ * Comes back to the tab and reports whose screen the first frame shows, `null` while still
+ * covered: read as the browser dispatches `visibilitychange`, before any network answer.
+ */
+function comeBack(): { readonly firstFrameShows: string | null } {
+  let firstFrameShows: string | null = null;
+  const probe = () => {
+    firstFrameShows = screen.queryByRole("heading")?.textContent ?? null;
+  };
+  document.addEventListener("visibilitychange", probe);
+  try {
+    setVisibility("visible");
+  } finally {
+    document.removeEventListener("visibilitychange", probe);
+  }
+  return { firstFrameShows };
+}
+
+/** Another tab changes who is signed in, and this tab never hears about it. */
+async function anotherTabSignsIn(user: User | null) {
+  const { changeIdentity } = await import("@/shared/presentation/query/identity-change.ts");
+  // A suspended tab gets no message from the channel.
+  const Channel = globalThis.BroadcastChannel;
+  vi.stubGlobal(
+    "BroadcastChannel",
+    class {
+      postMessage() {}
+      close() {}
+    },
+  );
+  try {
+    await changeIdentity(new QueryClient(), async () => {
+      sessionUser = user;
+    });
+  } finally {
+    vi.stubGlobal("BroadcastChannel", Channel);
+  }
 }
 
 /** Another tab, with its own QueryClient, signs in and announces it to every open tab. */
 async function anotherTabSignsInAndAnnounces(user: User) {
-  const { announceIdentityChange } = await import("@/shared/presentation/query/identity-change.ts");
-  sessionUser = user;
-  announceIdentityChange(new QueryClient());
+  const { changeIdentity } = await import("@/shared/presentation/query/identity-change.ts");
+  await changeIdentity(new QueryClient(), async () => {
+    sessionUser = user;
+  });
+}
+
+/** Another tab started signing someone in; its request hasn't answered yet. */
+async function anotherTabStartsSigningIn() {
+  const { beginIdentityChange } = await import("@/shared/presentation/query/identity-change.ts");
+  return beginIdentityChange(new QueryClient(), clock);
+}
+
+/** Runs `end` and waits until its notice has reached every listener of this tab. */
+async function refusalDelivered(end: () => void) {
+  // Created after the gate's channel, so it hears the notice after the gate does.
+  const probe = new BroadcastChannel("futrob:identity-changed");
+  const delivered = new Promise<void>((resolve) => {
+    probe.onmessage = () => resolve();
+  });
+  await act(async () => {
+    end();
+    await delivered;
+  });
+  probe.close();
+}
+
+/** The server ends the session (revoked elsewhere, expired); no tab of this browser knows. */
+function serverRevokesSession() {
+  sessionUser = null;
+  sessionStatus = 401;
 }
 
 function holdNextSessionCheck(): () => Promise<void> {
@@ -135,6 +216,7 @@ function holdNextSessionCheck(): () => Promise<void> {
       held.resolve();
       await held.promise;
     });
+    await sessionReadsAnswered();
   };
 }
 
@@ -152,6 +234,10 @@ beforeEach(() => {
   sessionStatus = 200;
   heldSession = null;
   heldPrivateRead = null;
+  sessionReads = new Set();
+  sessionChecks = 0;
+  now = Date.UTC(2026, 11, 9, 12);
+  localStorage.clear();
   visibility = "visible";
   Object.defineProperty(document, "visibilityState", {
     configurable: true,
@@ -162,24 +248,71 @@ beforeEach(() => {
 
 afterEach(() => {
   heldPrivateRead?.resolve();
-  cleanup();
-  // Nanostores delays unmount cleanup; close this module graph before jsdom goes away.
+  // Nanostores unmounts the session store a second after its last listener leaves, and that
+  // unmount removes Better Auth's window listeners. Run it now, while jsdom still exists.
+  vi.useFakeTimers();
+  try {
+    cleanup();
+    vi.runOnlyPendingTimers();
+  } finally {
+    vi.useRealTimers();
+  }
   closeTab?.();
   closeTab = undefined;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("private content when the tab comes back", () => {
-  it("never shows the previous user's data after another tab signed in someone else", async () => {
+  it("gives the same user their screen back in the first frame, cache and draft included", async () => {
+    await openTab("en");
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    await userEvent.type(screen.getByRole("textbox", { name: "Nota" }), "draft");
+    screen.getByRole("textbox", { name: "Nota" }).blur();
+
+    await leaveTab();
+    // Hidden, the content is covered but nothing is announced.
+    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+
+    const checksBefore = sessionChecks;
+    const { firstFrameShows } = comeBack();
+
+    expect(firstFrameShows).toBe("Ana Ruiz");
+    expect(screen.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Nota" })).toHaveValue("draft");
+    expect(screen.queryByText("Checking your access…")).toBeNull();
+    // Checked on the way out moments ago: coming back asks nothing.
+    expect(sessionChecks).toBe(checksBefore);
+  });
+
+  it("covers the content in the same frame the tab is hidden", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+
+    let hiddenFrameShows: string | null | undefined;
+    const probe = () => {
+      hiddenFrameShows = screen.queryByRole("heading")?.textContent ?? null;
+    };
+    document.addEventListener("visibilitychange", probe);
+    setVisibility("hidden");
+    document.removeEventListener("visibilitychange", probe);
+
+    expect(hiddenFrameShows).toBeNull();
+    await sessionReadsAnswered();
+  });
+
+  it("never shows the previous user's data after a tab it never heard from signed in someone else", async () => {
     await openTab();
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
     await userEvent.type(screen.getByRole("textbox", { name: "Nota" }), "nota");
 
-    setVisibility("hidden");
-    anotherTabSignsIn(BRUNO);
+    await leaveTab();
+    await anotherTabSignsIn(BRUNO);
     const answerSessionCheck = holdNextSessionCheck();
-    setVisibility("visible");
+    const { firstFrameShows } = comeBack();
 
+    expect(firstFrameShows).toBeNull();
     expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Nota" })).toBeNull();
     expect(screen.getByText("Verificando tu acceso…")).toBeVisible();
@@ -195,38 +328,165 @@ describe("private content when the tab comes back", () => {
     expect(await screen.findByRole("heading", { name: "Bruno Díaz" })).toBeVisible();
   });
 
-  it("gives the same user their screen back, cache and draft included, once confirmed", async () => {
-    await openTab("en");
+  it("keeps the content hidden for the whole of another tab's sign-in, then shows who it signed in", async () => {
+    await openTab();
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
-    await userEvent.type(screen.getByRole("textbox", { name: "Nota" }), "draft");
 
-    setVisibility("hidden");
-    // Hidden, the content is covered but nothing is announced yet.
+    await leaveTab();
+    const signingIn = await anotherTabStartsSigningIn();
+    const { firstFrameShows } = comeBack();
+
+    expect(firstFrameShows).toBeNull();
+    // The cookie hasn't moved yet and the server still answers Ana, but the answer may
+    // predate the change: nothing opens until it ends.
+    await sessionReadsAnswered();
+    expect(screen.getByText("Verificando tu acceso…")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
 
-    heldPrivateRead = hold();
+    const answerAfterSignIn = holdNextSessionCheck();
+    act(() => {
+      sessionUser = BRUNO;
+      signingIn.finish();
+    });
+    await answerAfterSignIn();
+
+    expect(await screen.findByRole("heading", { name: "Bruno Díaz" })).toBeVisible();
+    expect(screen.queryByText("Ana Ruiz")).toBeNull();
+  });
+
+  it("checks the session again once another tab's refused sign-in ends, then shows the screen", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+
+    await leaveTab();
+    const signingIn = await anotherTabStartsSigningIn();
+    comeBack();
+    await sessionReadsAnswered();
+    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
+
+    const checks = sessionChecks;
+    const answerAfterRefusal = holdNextSessionCheck();
+    act(() => signingIn.finish({ changed: false }));
+
+    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
+    await answerAfterRefusal();
+
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    expect(sessionChecks).toBe(checks + 1);
+  });
+
+  it("asks again at once when another tab's sign-in ended while the check was out", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+
+    await leaveTab();
+    const signingIn = await anotherTabStartsSigningIn();
+    const checks = sessionChecks;
+    const answerFirstCheck = holdNextSessionCheck();
+    comeBack();
+
+    // The refusal reaches this tab before it learns it has a change to wait for.
+    await refusalDelivered(() => signingIn.finish({ changed: false }));
+    await answerFirstCheck();
+
+    // The check that overlapped the change, then one more right away, not after the timer.
+    expect(sessionChecks).toBe(checks + 2);
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+  });
+
+  it("leaves a visible screen alone when another tab's sign-in is refused", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    const checks = sessionChecks;
+
+    const signingIn = await anotherTabStartsSigningIn();
+    act(() => signingIn.finish({ changed: false }));
+    await anotherTabSignsInAndAnnounces(ANA);
+    await sessionReadsAnswered();
+
+    // Only the change that ended moved anything; the refused one asked nothing.
+    expect(sessionChecks).toBe(checks + 1);
+    expect(screen.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+  });
+
+  it("closes the screen and purges the cache when the background check finds the session revoked", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+
+    await leaveTab();
+    serverRevokesSession();
+    now += SESSION_REVALIDATE_INTERVAL_MS;
     const answerSessionCheck = holdNextSessionCheck();
-    setVisibility("visible");
+    const { firstFrameShows } = comeBack();
 
-    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Checking your access…");
+    // Nothing in this browser changed, so the screen comes back while the server is asked.
+    expect(firstFrameShows).toBe("Ana Ruiz");
 
     await answerSessionCheck();
 
+    expect(screen.queryByText("Ana Ruiz")).toBeNull();
+    expect(screen.getByText("Verificando tu acceso…")).toBeVisible();
+  });
+
+  it("asks the server again only once the revalidation interval has passed", async () => {
+    await openTab();
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Nota" })).toHaveValue("draft");
-    expect(screen.queryByText("Checking your access…")).toBeNull();
+    await leaveTab();
+    const checks = sessionChecks;
+
+    comeBack();
+    await leaveTab();
+    comeBack();
+    expect(sessionChecks).toBe(checks);
+
+    now += SESSION_REVALIDATE_INTERVAL_MS;
+    comeBack();
+    await sessionReadsAnswered();
+    expect(sessionChecks).toBe(checks + 1);
+  });
+
+  it("keeps the screen when the background check can't reach the server", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+
+    await leaveTab();
+    sessionStatus = 503;
+    now += SESSION_REVALIDATE_INTERVAL_MS;
+    comeBack();
+    await sessionReadsAnswered();
+
+    expect(screen.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps asking at most once per interval while the server keeps failing", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    await leaveTab();
+    sessionStatus = 503;
+    now += SESSION_REVALIDATE_INTERVAL_MS;
+    comeBack();
+    await sessionReadsAnswered();
+    const checks = sessionChecks;
+
+    for (let returns = 0; returns < 3; returns++) {
+      await leaveTab();
+      comeBack();
+      await sessionReadsAnswered();
+    }
+
+    expect(sessionChecks).toBe(checks);
+    expect(screen.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
   });
 
   it("drops the previous user's data when another tab signed out", async () => {
     await openTab();
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
 
-    setVisibility("hidden");
-    anotherTabSignsIn(null);
+    await leaveTab();
+    await anotherTabSignsIn(null);
     const answerSessionCheck = holdNextSessionCheck();
-    setVisibility("visible");
+    comeBack();
 
     expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
 
@@ -240,9 +500,10 @@ describe("private content when the tab comes back", () => {
     await openTab();
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
 
-    setVisibility("hidden");
+    await leaveTab();
+    await anotherTabSignsIn(ANA);
     sessionStatus = 503;
-    setVisibility("visible");
+    comeBack();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo verificar tu acceso");
     expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
@@ -251,6 +512,27 @@ describe("private content when the tab comes back", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
 
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+  });
+
+  it("waits for the server on every return when storage can't be read", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    await leaveTab();
+
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Storage is blocked", "SecurityError");
+    });
+    const answerSessionCheck = holdNextSessionCheck();
+    const { firstFrameShows } = comeBack();
+
+    expect(firstFrameShows).toBeNull();
+
+    await answerSessionCheck();
+
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    await leaveTab();
+    expect(comeBack().firstFrameShows).toBeNull();
+    await sessionReadsAnswered();
   });
 
   it("shows the screen of a tab that opened hidden and came forward before the gate listened", async () => {

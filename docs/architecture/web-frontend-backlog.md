@@ -96,9 +96,10 @@ This changes the BC graph: update `docs/architecture/dependency-graph.md` and
 
 ## Reviewed and kept
 
-- `identity/presentation/private-content-gate.tsx`: `useExternalSync` resets the query
-  cache before switching the cache owner. That is synchronization with an external store
-  and protects against showing another user's data; not a derivation to remove.
+- `identity/presentation/private-content-gate.tsx`: `useExternalSync` listens to
+  `visibilitychange` and identity notices (`storage` + `BroadcastChannel`) and purges the
+  query cache before switching the cache owner. That is synchronization with external
+  stores and protects against showing another user's data; not a derivation to remove.
 - `teams/presentation/player-story-shell.tsx`: Storybook-only wiring.
 - `shared/presentation/shell/authenticated-shell.tsx`: `MobileNav` renders its nav body
   inside a `Sheet` that only mounts while open, so the desktop and mobile navs are not

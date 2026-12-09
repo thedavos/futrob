@@ -31,7 +31,7 @@ import {
 } from "@futrob/sdk";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { announceIdentityChange } from "@/shared/presentation/query/identity-change.ts";
+import { beginIdentityChange } from "@/shared/presentation/query/identity-change.ts";
 import type { AccountAuth } from "./account-auth.ts";
 import { useAccountDeletionQuery, useRequestAccountDeletionMutation } from "./account-queries.ts";
 import { styles } from "./account.styles.ts";
@@ -162,16 +162,22 @@ function ConfirmDeletion({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!password) return;
-    request.mutate(password, {
-      onSuccess: async () => {
-        // Every session, this one included, ended on the server; clear the local cookie too.
+    // Scheduling the deletion ends every session on the server, this tab's included.
+    const transition = beginIdentityChange(queryClient);
+    // Settled even if this dialog unmounts first, so the change never stays pending.
+    void request.mutateAsync(password).then(
+      async () => {
+        // Clear the local cookie too.
         await auth.signOut().catch(() => undefined);
-        announceIdentityChange(queryClient);
+        transition.finish();
       },
-      onError: (error) => {
-        if (deleteFailure(error) === "blocked") setOpen(false);
+      (error: Error) => {
+        const failure = deleteFailure(error);
+        // Refused before anything ended; any other failure may have ended the sessions.
+        transition.finish({ changed: failure === "failed" });
+        if (failure === "blocked") setOpen(false);
       },
-    });
+    );
   }
 
   return (

@@ -166,7 +166,7 @@ function signupFailure(error: AuthClientError, t: Translator): SignupFailure {
 
 export function SignupForm() {
   const { t } = useI18n();
-  const { redirectTo, afterAuthenticated } = useAuthResume();
+  const { redirectTo, authenticate, afterAuthenticated } = useAuthResume();
   const [state, setState] = useState<AuthFormState>({ status: "idle" });
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const validation = useFormValidation<SignupFormField>();
@@ -198,7 +198,7 @@ export function SignupForm() {
     setState({ status: "submitting" });
 
     try {
-      const result = await authClient.signUp.email(values);
+      const result = await authenticate(() => authClient.signUp.email(values));
 
       if (result.error !== null) {
         const failure = signupFailure(result.error, t);
