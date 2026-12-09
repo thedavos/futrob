@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  createOrganizationInvitationRequestSchema,
-  createInvitationResponseSchema,
-} from "@futrob/api-contracts";
+import { createOrganizationInvitationRequestSchema } from "@futrob/api-contracts";
 import { apiErrorResponse, jsonResponse } from "@/shared/infrastructure/http/api-response.ts";
 import {
   createAuthenticatedOrganizationsClient,
@@ -36,8 +33,9 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/invi
           }
 
           const { client } = await createAuthenticatedOrganizationsClient(request);
-          const body = createInvitationResponseSchema.parse(
-            await client.organizations.createInvitation(params.organizationId, parsed.data),
+          const body = await client.organizations.createInvitation(
+            params.organizationId,
+            parsed.data,
           );
           return jsonResponse(body, 201);
         } catch (error) {

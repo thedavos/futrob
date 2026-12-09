@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  gameDataProviderKeyQuerySchema,
-  providerHealthResponseSchema,
-} from "@futrob/api-contracts";
+import { gameDataProviderKeyQuerySchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -25,11 +22,7 @@ export const Route = createFileRoute("/api/v1/game-data/providers/$providerKey/h
           }
 
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            providerHealthResponseSchema.parse(
-              await client.gameData.providers.health(providerKey.data),
-            ),
-          );
+          return jsonResponse(await client.gameData.providers.health(providerKey.data));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

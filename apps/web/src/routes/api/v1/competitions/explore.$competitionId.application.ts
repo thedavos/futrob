@@ -1,8 +1,4 @@
-import {
-  applyToCompetitionRequestSchema,
-  applyToCompetitionResponseSchema,
-  getMyCompetitionApplicationResponseSchema,
-} from "@futrob/api-contracts";
+import { applyToCompetitionRequestSchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -17,11 +13,7 @@ export const Route = createFileRoute("/api/v1/competitions/explore/$competitionI
       GET: async ({ params, request }) => {
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            getMyCompetitionApplicationResponseSchema.parse(
-              await client.competitions.getMyApplication(params.competitionId),
-            ),
-          );
+          return jsonResponse(await client.competitions.getMyApplication(params.competitionId));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });
@@ -43,9 +35,7 @@ export const Route = createFileRoute("/api/v1/competitions/explore/$competitionI
             });
           }
           return jsonResponse(
-            applyToCompetitionResponseSchema.parse(
-              await client.competitions.apply(params.competitionId, parsed.data),
-            ),
+            await client.competitions.apply(params.competitionId, parsed.data),
             201,
           );
         } catch (error) {

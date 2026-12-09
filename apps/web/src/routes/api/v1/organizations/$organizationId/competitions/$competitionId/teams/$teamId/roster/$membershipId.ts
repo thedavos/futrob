@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  changeRosterRoleRequestSchema,
-  changeRosterRoleResponseSchema,
-} from "@futrob/api-contracts";
+import { changeRosterRoleRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -29,14 +26,12 @@ export const Route = createFileRoute(
           }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            changeRosterRoleResponseSchema.parse(
-              await client.teams.changeRosterRole(
-                params.organizationId,
-                params.competitionId,
-                params.teamId,
-                params.membershipId,
-                parsed.data,
-              ),
+            await client.teams.changeRosterRole(
+              params.organizationId,
+              params.competitionId,
+              params.teamId,
+              params.membershipId,
+              parsed.data,
             ),
           );
         } catch (error) {

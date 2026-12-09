@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  organizationSlugAvailabilityRequestSchema,
-  organizationSlugAvailabilityResponseSchema,
-} from "@futrob/api-contracts";
+import { organizationSlugAvailabilityRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -26,11 +23,7 @@ export const Route = createFileRoute("/api/v1/organizations/slug-availability")(
             });
           }
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            organizationSlugAvailabilityResponseSchema.parse(
-              await client.organizations.checkSlugAvailability(parsed.data),
-            ),
-          );
+          return jsonResponse(await client.organizations.checkSlugAvailability(parsed.data));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

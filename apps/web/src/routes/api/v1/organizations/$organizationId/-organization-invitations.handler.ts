@@ -1,6 +1,5 @@
 import {
   listOrganizationInvitationsQuerySchema,
-  listOrganizationInvitationsResponseSchema,
   type ListOrganizationInvitationsQuery,
   type ListOrganizationInvitationsResponse,
 } from "@futrob/api-contracts";
@@ -32,9 +31,7 @@ export async function handleListOrganizationInvitationsRequest(
         messageKey: "errors.api.validation_error",
         details: { issues: query.error.issues },
       });
-    return jsonResponse(
-      listOrganizationInvitationsResponseSchema.parse(await deps.list(query.data)),
-    );
+    return jsonResponse(await deps.list(query.data));
   } catch (error) {
     if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });
     return productApiBffErrorResponseForError(error);

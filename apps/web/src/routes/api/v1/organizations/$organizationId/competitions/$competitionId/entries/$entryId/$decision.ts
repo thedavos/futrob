@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { decideTeamEntryResponseSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -33,7 +32,7 @@ export const Route = createFileRoute(
                   params.competitionId,
                   params.entryId,
                 );
-          return jsonResponse(decideTeamEntryResponseSchema.parse(result));
+          return jsonResponse(result);
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

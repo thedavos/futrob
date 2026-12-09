@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  acceptCompetitionInvitationResponseSchema,
-  acceptInvitationRequestSchema,
-} from "@futrob/api-contracts";
+import { acceptInvitationRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -34,11 +31,7 @@ export const Route = createFileRoute("/api/v1/competitions/invitations/accept")(
                   details: { issues: parsed.error.issues },
                 });
               }
-              return jsonResponse(
-                acceptCompetitionInvitationResponseSchema.parse(
-                  await client.competitions.acceptInvitation(parsed.data),
-                ),
-              );
+              return jsonResponse(await client.competitions.acceptInvitation(parsed.data));
             },
           });
         } catch (error) {

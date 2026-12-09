@@ -1,6 +1,5 @@
 import {
   changeOrganizationRoleRequestSchema,
-  organizationRoleAssignmentSchema,
   type ChangeOrganizationRoleRequest,
   type OrganizationRoleAssignmentDto,
 } from "@futrob/api-contracts";
@@ -29,7 +28,7 @@ export async function handleChangeMemberRoleRequest(
         details: { issues: body.error.issues },
       });
     }
-    return jsonResponse(organizationRoleAssignmentSchema.parse(await deps.change(body.data)));
+    return jsonResponse(await deps.change(body.data));
   } catch (error) {
     if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });
     return productApiBffErrorResponseForError(error);

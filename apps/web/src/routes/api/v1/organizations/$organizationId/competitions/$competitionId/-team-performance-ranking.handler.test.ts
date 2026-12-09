@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { GetTeamPerformanceRankingResponse } from "@futrob/api-contracts";
-import { FutrobApiError } from "@futrob/sdk";
+import { createFutrobClient, FutrobApiError } from "@futrob/sdk";
 import { teamPerformanceRankingFixture } from "@/modules/statistics/presentation/team-performance/team-performance.fixtures.ts";
 import { handleGetTeamPerformanceRankingRequest } from "./-team-performance-ranking.handler.ts";
 
 const scope = { organizationId: "org-1", competitionId: "competition-1" };
+
+/** A real SDK client over a product API that answers `body`: the SDK's contract parse is the guard. */
+function sdkAnswering(body: unknown) {
+  return createFutrobClient({
+    baseUrl: "https://api.futrob.test/api/v1",
+    fetchImpl: async () => Response.json(body),
+  });
+}
 
 describe("team performance ranking BFF", () => {
   it("forwards the route scope and returns the parsed ranking unchanged", async () => {
@@ -48,14 +56,13 @@ describe("team performance ranking BFF", () => {
     expect(await response.json()).toMatchObject({ code: "statistics.read_forbidden" });
   });
 
-  it("rejects malformed wire data before it reaches the browser", async () => {
+  it("answers 500 when the SDK rejects malformed wire data", async () => {
     const ranking = teamPerformanceRankingFixture();
-    const invalid = {
+    const client = sdkAnswering({
       ranking: { ...ranking, rows: [{ ...ranking.rows[0], score: 140 }] },
-    };
+    });
     const response = await handleGetTeamPerformanceRankingRequest(scope, {
-      // SAFETY: Deliberately bypass the typed client to prove the BFF rejects malformed wire data.
-      load: async () => invalid as GetTeamPerformanceRankingResponse,
+      load: (input) => client.statistics.getTeamPerformanceRanking(input),
     });
 
     expect(response.status).toBe(500);

@@ -1,9 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  getActorPreferencesResponseSchema,
-  saveActorPreferencesRequestSchema,
-  saveActorPreferencesResponseSchema,
-} from "@futrob/api-contracts";
+import { saveActorPreferencesRequestSchema } from "@futrob/api-contracts";
 import {
   handleAuthenticatedBff,
   handleAuthenticatedBffWithBody,
@@ -14,13 +10,11 @@ export const Route = createFileRoute("/api/v1/identity/preferences")({
     handlers: {
       GET: ({ request }) =>
         handleAuthenticatedBff(request, {
-          responseSchema: getActorPreferencesResponseSchema,
           execute: ({ client }) => client.identity.getActorPreferences(),
         }),
       PUT: ({ request }) =>
         handleAuthenticatedBffWithBody(request, {
           bodySchema: saveActorPreferencesRequestSchema,
-          responseSchema: saveActorPreferencesResponseSchema,
           execute: ({ client }, body) => client.identity.saveActorPreferences(body),
         }),
     },

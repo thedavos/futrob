@@ -1,7 +1,4 @@
-import {
-  getMyRecentMatchesQuerySchema,
-  getMyRecentMatchesResponseSchema,
-} from "@futrob/api-contracts";
+import { getMyRecentMatchesQuerySchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -37,11 +34,7 @@ export const Route = createFileRoute("/api/v1/players/me/recent-matches")({
             authenticate: () => createAuthenticatedProductApiClient(request),
             enforce: enforceBffRateLimit,
             next: async ({ client }) =>
-              jsonResponse(
-                getMyRecentMatchesResponseSchema.parse(
-                  await client.statistics.getMyRecentMatches(parsed.data),
-                ),
-              ),
+              jsonResponse(await client.statistics.getMyRecentMatches(parsed.data)),
           });
         } catch (error) {
           if (!(error instanceof Error)) {

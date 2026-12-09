@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  acceptRosterInvitationResponseSchema,
-  acceptRosterInvitationRequestSchema,
-} from "@futrob/api-contracts";
+import { acceptRosterInvitationRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -34,12 +31,7 @@ export const Route = createFileRoute("/api/v1/roster-invitations/accept")({
                   details: { issues: parsed.error.issues },
                 });
               }
-              return jsonResponse(
-                acceptRosterInvitationResponseSchema.parse(
-                  await client.teams.acceptRosterInvitation(parsed.data),
-                ),
-                201,
-              );
+              return jsonResponse(await client.teams.acceptRosterInvitation(parsed.data), 201);
             },
           });
         } catch (error) {

@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  competitionTeamManagementListQuerySchema,
-  competitionTeamManagementListResponseSchema,
-} from "@futrob/api-contracts";
+import { competitionTeamManagementListQuerySchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -29,12 +26,10 @@ export const Route = createFileRoute(
           }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            competitionTeamManagementListResponseSchema.parse(
-              await client.teams.listCompetitionManagement(
-                params.organizationId,
-                params.competitionId,
-                parsed.data,
-              ),
+            await client.teams.listCompetitionManagement(
+              params.organizationId,
+              params.competitionId,
+              parsed.data,
             ),
           );
         } catch (error) {

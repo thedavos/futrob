@@ -1,7 +1,4 @@
-import {
-  exploreCompetitionsQuerySchema,
-  exploreCompetitionsResponseSchema,
-} from "@futrob/api-contracts";
+import { exploreCompetitionsQuerySchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -30,9 +27,7 @@ export const Route = createFileRoute("/api/v1/competitions/explore")({
             });
           }
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            exploreCompetitionsResponseSchema.parse(await client.competitions.explore(parsed.data)),
-          );
+          return jsonResponse(await client.competitions.explore(parsed.data));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

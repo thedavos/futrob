@@ -18,26 +18,27 @@ function fakeContext(requestId = "req-1"): AuthenticatedBffContext {
 }
 
 describe("bff-route-handler", () => {
-  it("authenticates, validates response schema, and returns JSON", async () => {
+  it("authenticates and serializes the SDK result without parsing it again", async () => {
+    // The SDK already parsed this against the contract; the BFF does not walk it a second time.
+    const sdkResult = { ok: true, items: [{ id: "a" }, { id: "b" }] };
     const response = await handleAuthenticatedBff(
       new Request("http://localhost:3000/api/v1/players/me"),
       {
-        responseSchema: z.object({ ok: z.boolean() }),
         status: 201,
-        execute: async () => ({ ok: true }),
+        execute: async () => sdkResult,
       },
       { createClient: async () => fakeContext() },
     );
 
     expect(response.status).toBe(201);
-    await expect(response.json()).resolves.toEqual({ ok: true });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expect(response.json()).resolves.toEqual(sdkResult);
   });
 
   it("maps auth and unexpected errors through the BFF error boundary", async () => {
     const unauth = await handleAuthenticatedBff(
       new Request("http://localhost:3000/api/v1/players/me"),
       {
-        responseSchema: z.object({ ok: z.boolean() }),
         execute: async () => ({ ok: true }),
       },
       {
@@ -60,7 +61,6 @@ describe("bff-route-handler", () => {
       }),
       {
         bodySchema: z.object({ teamId: z.string().min(1) }),
-        responseSchema: z.object({ ok: z.boolean() }),
         execute,
       },
       {
@@ -83,7 +83,6 @@ describe("bff-route-handler", () => {
       }),
       {
         bodySchema: z.object({ teamId: z.string().min(1) }),
-        responseSchema: z.object({ ok: z.boolean() }),
         execute,
       },
       { createClient: async () => fakeContext() },
@@ -107,7 +106,6 @@ describe("bff-route-handler", () => {
       }),
       {
         bodySchema: z.object({ password: z.string().min(1) }),
-        responseSchema: z.object({ ok: z.boolean() }),
         includeValidationIssues: false,
         execute: async () => ({ ok: true }),
       },

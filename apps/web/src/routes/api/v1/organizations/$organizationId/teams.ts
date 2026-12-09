@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { listOrganizationTeamsResponseSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -13,11 +12,7 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/team
       GET: async ({ request, params }) => {
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            listOrganizationTeamsResponseSchema.parse(
-              await client.teams.listByOrganization(params.organizationId),
-            ),
-          );
+          return jsonResponse(await client.teams.listByOrganization(params.organizationId));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

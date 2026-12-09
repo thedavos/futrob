@@ -1,8 +1,6 @@
 import {
-  accessGrantSchema,
   deleteAccessGrantQuerySchema,
   listAccessGrantsQuerySchema,
-  listAccessGrantsResponseSchema,
   upsertAccessGrantRequestSchema,
   type AccessGrantDto,
   type ListAccessGrantsQuery,
@@ -42,7 +40,7 @@ export async function handleListAccessGrantsRequest(
   try {
     const query = listAccessGrantsQuerySchema.safeParse(queryRecord(new URL(request.url)));
     if (!query.success) return validationError(query.error.issues);
-    return jsonResponse(listAccessGrantsResponseSchema.parse(await deps.load(query.data)));
+    return jsonResponse(await deps.load(query.data));
   } catch (error) {
     return failure(error instanceof Error ? error : null);
   }
@@ -55,7 +53,7 @@ export async function handleUpsertAccessGrantRequest(
   try {
     const body = upsertAccessGrantRequestSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return validationError(body.error.issues);
-    return jsonResponse(accessGrantSchema.parse(await deps.upsert(body.data)));
+    return jsonResponse(await deps.upsert(body.data));
   } catch (error) {
     return failure(error instanceof Error ? error : null);
   }

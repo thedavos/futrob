@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  acceptInvitationRequestSchema,
-  acceptInvitationResponseSchema,
-} from "@futrob/api-contracts";
+import { acceptInvitationRequestSchema } from "@futrob/api-contracts";
 import { apiErrorResponse, jsonResponse } from "@/shared/infrastructure/http/api-response.ts";
 import {
   createAuthenticatedOrganizationsClient,
@@ -34,9 +31,7 @@ export const Route = createFileRoute("/api/v1/organizations/invitations/accept")
                   details: { issues: parsed.error.issues },
                 });
               }
-              const body = acceptInvitationResponseSchema.parse(
-                await client.organizations.acceptInvitation(parsed.data),
-              );
+              const body = await client.organizations.acceptInvitation(parsed.data);
               return jsonResponse(body);
             },
           });

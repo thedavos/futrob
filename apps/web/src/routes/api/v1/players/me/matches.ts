@@ -1,4 +1,4 @@
-import { getMyMatchesQuerySchema, getMyMatchesResponseSchema } from "@futrob/api-contracts";
+import { getMyMatchesQuerySchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -26,9 +26,7 @@ export const Route = createFileRoute("/api/v1/players/me/matches")({
           }
 
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            getMyMatchesResponseSchema.parse(await client.statistics.getMyMatches(parsed.data)),
-          );
+          return jsonResponse(await client.statistics.getMyMatches(parsed.data));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

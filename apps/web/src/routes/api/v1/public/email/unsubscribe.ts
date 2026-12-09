@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  unsubscribeEmailRequestSchema,
-  unsubscribeEmailResponseSchema,
-} from "@futrob/api-contracts";
+import { unsubscribeEmailRequestSchema } from "@futrob/api-contracts";
 import {
   createAnonymousProductApiClient,
   productApiBffErrorResponse,
@@ -36,9 +33,7 @@ export const Route = createFileRoute("/api/v1/public/email/unsubscribe")({
             );
           }
           const { client } = await createAnonymousProductApiClient(request);
-          return jsonResponse(
-            unsubscribeEmailResponseSchema.parse(await client.email.unsubscribe(parsed.data.token)),
-          );
+          return jsonResponse(await client.email.unsubscribe(parsed.data.token));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

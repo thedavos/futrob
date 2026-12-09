@@ -1,9 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  getOnboardingStatusResponseSchema,
-  saveOnboardingProgressRequestSchema,
-  saveOnboardingProgressResponseSchema,
-} from "@futrob/api-contracts";
+import { saveOnboardingProgressRequestSchema } from "@futrob/api-contracts";
 import {
   handleAuthenticatedBff,
   handleAuthenticatedBffWithBody,
@@ -14,13 +10,11 @@ export const Route = createFileRoute("/api/v1/identity/onboarding")({
     handlers: {
       GET: ({ request }) =>
         handleAuthenticatedBff(request, {
-          responseSchema: getOnboardingStatusResponseSchema,
           execute: ({ client }) => client.identity.getOnboardingStatus(),
         }),
       PATCH: ({ request }) =>
         handleAuthenticatedBffWithBody(request, {
           bodySchema: saveOnboardingProgressRequestSchema,
-          responseSchema: saveOnboardingProgressResponseSchema,
           execute: ({ client }, body) => client.identity.saveOnboardingProgress(body),
         }),
     },

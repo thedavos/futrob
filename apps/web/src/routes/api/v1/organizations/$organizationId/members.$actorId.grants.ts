@@ -1,4 +1,3 @@
-import { listMemberAccessGrantsResponseSchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -16,11 +15,9 @@ export const Route = createFileRoute(
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            listMemberAccessGrantsResponseSchema.parse(
-              await client.authorization.listMemberGrants(params.organizationId, params.actorId, {
-                signal: request.signal,
-              }),
-            ),
+            await client.authorization.listMemberGrants(params.organizationId, params.actorId, {
+              signal: request.signal,
+            }),
           );
         } catch (error) {
           if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });

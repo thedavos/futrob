@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  competitionLifecycleResponseSchema,
-  finishCompetitionRequestSchema,
-} from "@futrob/api-contracts";
+import { finishCompetitionRequestSchema } from "@futrob/api-contracts";
 import { handleAuthenticatedBffWithBody } from "@/context/bff-route-handler.ts";
 
 export const Route = createFileRoute(
@@ -14,7 +11,6 @@ export const Route = createFileRoute(
       POST: ({ request, params }) =>
         handleAuthenticatedBffWithBody(request, {
           bodySchema: finishCompetitionRequestSchema,
-          responseSchema: competitionLifecycleResponseSchema,
           execute: ({ client }, body) =>
             client.competitions.finish(params.organizationId, params.competitionId, body),
         }),

@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  completePlayerOnboardingRequestSchema,
-  completePlayerOnboardingResponseSchema,
-} from "@futrob/api-contracts";
+import { completePlayerOnboardingRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -26,11 +23,7 @@ export const Route = createFileRoute("/api/v1/identity/onboarding/player")({
             });
           }
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            completePlayerOnboardingResponseSchema.parse(
-              await client.identity.completePlayerOnboarding(parsed.data),
-            ),
-          );
+          return jsonResponse(await client.identity.completePlayerOnboarding(parsed.data));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

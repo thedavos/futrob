@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getClubQuerySchema, getClubResponseSchema } from "@futrob/api-contracts";
+import { getClubQuerySchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -28,9 +28,7 @@ export const Route = createFileRoute("/api/v1/game-data/clubs/$externalClubId")(
 
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            getClubResponseSchema.parse(
-              await client.gameData.clubs.retrieve(params.externalClubId, parsed.data),
-            ),
+            await client.gameData.clubs.retrieve(params.externalClubId, parsed.data),
           );
         } catch (error) {
           if (!(error instanceof Error)) {

@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  associateMyPlayerExternalClubRequestSchema,
-  associateMyPlayerExternalClubResponseSchema,
-} from "@futrob/api-contracts";
+import { associateMyPlayerExternalClubRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -26,12 +23,7 @@ export const Route = createFileRoute("/api/v1/players/me/external-club")({
             });
           }
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            associateMyPlayerExternalClubResponseSchema.parse(
-              await client.teams.associateMyExternalClub(parsed.data),
-            ),
-            201,
-          );
+          return jsonResponse(await client.teams.associateMyExternalClub(parsed.data), 201);
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

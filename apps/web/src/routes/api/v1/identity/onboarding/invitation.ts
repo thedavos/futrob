@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  completeInvitationOnboardingRequestSchema,
-  completeInvitationOnboardingResponseSchema,
-} from "@futrob/api-contracts";
+import { completeInvitationOnboardingRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -34,11 +31,7 @@ export const Route = createFileRoute("/api/v1/identity/onboarding/invitation")({
                   details: { issues: parsed.error.issues },
                 });
               }
-              return jsonResponse(
-                completeInvitationOnboardingResponseSchema.parse(
-                  await client.identity.completeInvitationOnboarding(parsed.data),
-                ),
-              );
+              return jsonResponse(await client.identity.completeInvitationOnboarding(parsed.data));
             },
           });
         } catch (error) {

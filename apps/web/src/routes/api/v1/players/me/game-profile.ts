@@ -1,4 +1,4 @@
-import { getMyGameProfileQuerySchema, getMyGameProfileResponseSchema } from "@futrob/api-contracts";
+import { getMyGameProfileQuerySchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -34,11 +34,7 @@ export const Route = createFileRoute("/api/v1/players/me/game-profile")({
             authenticate: () => createAuthenticatedProductApiClient(request),
             enforce: enforceBffRateLimit,
             next: async ({ client }) =>
-              jsonResponse(
-                getMyGameProfileResponseSchema.parse(
-                  await client.statistics.getMyGameProfile(parsed.data),
-                ),
-              ),
+              jsonResponse(await client.statistics.getMyGameProfile(parsed.data)),
           });
         } catch (error) {
           if (!(error instanceof Error)) {

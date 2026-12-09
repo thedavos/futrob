@@ -1,7 +1,4 @@
-import {
-  getCompetitionTeamStatisticsResponseSchema,
-  type GetCompetitionTeamStatisticsResponse,
-} from "@futrob/api-contracts";
+import { type GetCompetitionTeamStatisticsResponse } from "@futrob/api-contracts";
 import {
   productApiBffErrorResponse,
   productApiBffErrorResponseForError,
@@ -22,7 +19,7 @@ export async function handleGetCompetitionTeamStatisticsRequest(
       organizationId: params.organizationId,
       competitionId: params.competitionId,
     });
-    return jsonResponse(getCompetitionTeamStatisticsResponseSchema.parse(result));
+    return jsonResponse(result);
   } catch (error) {
     if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });
     return productApiBffErrorResponseForError(error);

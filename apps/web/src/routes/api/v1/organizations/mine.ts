@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { listMyMembershipsResponseSchema } from "@futrob/api-contracts";
 import { jsonResponse } from "@/shared/infrastructure/http/api-response.ts";
 import {
   createAuthenticatedOrganizationsClient,
@@ -13,7 +12,7 @@ export const Route = createFileRoute("/api/v1/organizations/mine")({
       GET: async ({ request }) => {
         try {
           const { client } = await createAuthenticatedOrganizationsClient(request);
-          const body = listMyMembershipsResponseSchema.parse(await client.organizations.listMine());
+          const body = await client.organizations.listMine();
           return jsonResponse(body);
         } catch (error) {
           if (!(error instanceof Error)) {
