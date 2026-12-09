@@ -43,7 +43,7 @@ describe("handleGameDataSyncJob", () => {
       "X-Request-ID": "60efe215-1cf7-44ac-bc90-65d8eb4c82b3",
     });
     expect(request?.init?.signal).toBeInstanceOf(AbortSignal);
-    expect(result).toEqual({ action: "ack" });
+    expect(result).toEqual({ action: "ack", status: "succeeded" });
   });
 
   it("wakes the recovery runner for jobs left queued after a publication failure", async () => {
@@ -103,7 +103,7 @@ describe("handleGameDataSyncJob", () => {
         { jobId: "job-1", requestId: "84a02caf-7051-4677-9a68-b6329f39e063" },
         { ...deps, fetcher: async () => new Response(null, { status: 409 }) },
       ),
-    ).resolves.toEqual({ action: "ack" });
+    ).resolves.toEqual({ action: "ack", status: "conflict" });
 
     await expect(
       handleGameDataSyncJob(
@@ -127,7 +127,7 @@ describe("handleGameDataSyncJob", () => {
             }),
         },
       ),
-    ).resolves.toEqual({ action: "retry", delaySeconds: 17 });
+    ).resolves.toEqual({ action: "retry", status: "retry_scheduled", delaySeconds: 17 });
   });
 });
 

@@ -57,7 +57,12 @@ describe("web Sentry worker wrapper", () => {
       traceLifecycle: "static" | "stream";
       beforeSend: (event: object, hint: object) => object | null;
       beforeSendTransaction: (event: object) => object | null;
+      integrations: (defaults: Array<{ name: string }>) => Array<{ name: string }>;
     };
+    // Every failed delivery is reported: identical errors of different jobs are not deduplicated.
+    expect(
+      options.integrations([{ name: "Dedupe" }, { name: "RequestData" }]).map((i) => i.name),
+    ).toEqual(["RequestData", "FutrobEnvelopeScrubber"]);
     expect(options.initialScope.tags).toEqual({ service: "web", environment: "production" });
     const inviteUrl = "https://app.futrob.app/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
     expect(

@@ -29,7 +29,7 @@ export class InvalidQueueMessageError extends Error {
 export function registerWorkers(
   deps: InternalJobDeps & {
     readonly now?: () => Date;
-    readonly logger: Pick<AppLogger, "warn" | "error">;
+    readonly logger: Pick<AppLogger, "info" | "warn" | "error">;
     readonly report: WorkerErrorReporter;
   },
 ) {
@@ -60,6 +60,14 @@ export function registerWorkers(
           const { jobId, requestId } = parsed.data;
           try {
             const result = await handleGameDataSyncJob(parsed.data, deps);
+            // The durable status is what proves a redrive worked: `dead` is acknowledged too.
+            deps.logger.info("queue.message.settled", {
+              job: QUEUE_JOB,
+              jobId,
+              requestId,
+              action: result.action,
+              status: result.status,
+            });
             if (result.action === "ack") {
               message.ack();
             } else {

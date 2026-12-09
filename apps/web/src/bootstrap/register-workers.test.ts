@@ -6,7 +6,7 @@ import type { WorkerErrorExtras, WorkerErrorReporter } from "@/observability/sen
 const REQUEST_ID = "b0e3c6fa-fe1e-4866-8573-84ba9e52e437";
 
 function observability() {
-  const logs: Array<{ level: "warn" | "error"; event: string; fields?: object }> = [];
+  const logs: Array<{ level: "info" | "warn" | "error"; event: string; fields?: object }> = [];
   const reports: Array<{
     cause: unknown;
     tags: Readonly<Record<string, string>>;
@@ -20,6 +20,7 @@ function observability() {
     reports,
     report,
     logger: {
+      info: (event: string, fields?: object) => logs.push({ level: "info", event, fields }),
       warn: (event: string, fields?: object) => logs.push({ level: "warn", event, fields }),
       error: (event: string, fields?: object) => logs.push({ level: "error", event, fields }),
     },
@@ -32,6 +33,7 @@ describe("registerWorkers", () => {
       Response.json(jobResponse("succeeded", null)),
       Response.json(jobResponse("retry_scheduled", "2026-08-11T12:00:07.000Z")),
       new Response(null, { status: 503 }),
+      Response.json(jobResponse("dead", null)),
     ];
     const fetcher: typeof fetch = async () =>
       responses.shift() ?? new Response(null, { status: 500 });
@@ -52,13 +54,30 @@ describe("registerWorkers", () => {
         actions.push(`retry:${jobId}:${options?.delaySeconds ?? 0}`),
     });
 
-    await workers.queue({ messages: [message("job-1"), message("job-2"), message("job-3")] });
+    await workers.queue({
+      messages: [message("job-1"), message("job-2"), message("job-3"), message("job-4")],
+    });
 
     expect(actions).toEqual(
-      expect.arrayContaining(["ack:job-1", "retry:job-2:7", "retry:job-3:0"]),
+      expect.arrayContaining(["ack:job-1", "retry:job-2:7", "retry:job-3:0", "ack:job-4"]),
     );
-    // Only the failure is logged and reported; the API-ordered retry is not a defect.
-    expect(logs).toEqual([
+    // Every settled delivery logs the durable status, so a redrive that only reached `dead`
+    // is distinguishable from one that succeeded.
+    const settled = (jobId: string, action: string, status: string) => ({
+      level: "info",
+      event: "queue.message.settled",
+      fields: { job: "game_data_sync", jobId, requestId: REQUEST_ID, action, status },
+    });
+    expect(logs.filter((entry) => entry.level === "info")).toEqual(
+      expect.arrayContaining([
+        settled("job-1", "ack", "succeeded"),
+        settled("job-2", "retry", "retry_scheduled"),
+        settled("job-4", "ack", "dead"),
+      ]),
+    );
+    expect(logs.filter((entry) => entry.level === "info")).toHaveLength(3);
+    // Only the failure is logged as an error and reported; the API-ordered retry is not a defect.
+    expect(logs.filter((entry) => entry.level !== "info")).toEqual([
       {
         level: "error",
         event: "queue.message.failed",
@@ -161,7 +180,7 @@ describe("registerWorkers", () => {
   });
 });
 
-function jobResponse(status: "succeeded" | "retry_scheduled", availableAt: string | null) {
+function jobResponse(status: "succeeded" | "retry_scheduled" | "dead", availableAt: string | null) {
   if (status === "retry_scheduled") {
     return {
       id: "job-1",

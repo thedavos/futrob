@@ -26,6 +26,9 @@ El consumidor (`apps/web/src/bootstrap/register-workers.ts`) procesa mensajes
 
 - **Respuesta del API con reintento programado** (`queued`, `retry_scheduled`, `running`):
   `retry({ delaySeconds })` con el retraso que ordena el API. No es un fallo.
+- **Job terminado** (`succeeded`, `dead`) o `409` (`conflict`): `ack()`. Cada entrega resuelta
+  registra `queue.message.settled` con `jobId`, `requestId`, `action` y el `status` durable que
+  devolvió el API.
 - **Excepción** (5xx, red, timeout, cuerpo inválido): log `queue.message.failed` con `jobId`,
   `requestId` y error; Sentry con tags `job=game_data_sync`, `job_id`, `request_id`; después
   `retry()`.
@@ -38,9 +41,9 @@ cola (hasta 14 días en planes de pago; revisar con `wrangler queues info futrob
 
 ## Alerta de backlog de la DLQ
 
-`.github/workflows/job-dlq-backlog.yml` consulta cada 15 minutos
-`GET /accounts/{account_id}/queues/{queue_id}/metrics` para `futrob-job-dlq` y
-`futrob-job-dlq-staging`, y falla si `backlog_count > 0`. GitHub notifica la ejecución programada
+`.github/workflows/job-dlq-backlog.yml` ejecuta cada 15 minutos
+`.github/scripts/check-dlq-backlog.sh`, que consulta
+`GET /accounts/{account_id}/queues/{queue_id}/metrics`. GitHub notifica la ejecución programada
 fallida; seguirá fallando hasta vaciar la DLQ.
 
 Requiere en los secretos del repositorio:
@@ -48,7 +51,17 @@ Requiere en los secretos del repositorio:
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_QUEUES_READ_TOKEN`: token de API con permiso _Account › Queues › Read_.
 
-Sin ellos, o si la cola aún no existe, el job emite un aviso y no falla.
+Solo un `backlog_count` numérico igual a cero deja la ejecución en verde:
+
+| Situación                              | `futrob-job-dlq` (`required: true`) | `futrob-job-dlq-staging` (`required: false`) |
+| -------------------------------------- | ----------------------------------- | -------------------------------------------- |
+| `backlog_count = 0`                    | verde                               | verde                                        |
+| `backlog_count > 0`                    | falla                               | falla                                        |
+| Faltan secretos o la cola no existe    | falla                               | aviso, omitida (aún sin provisionar)         |
+| Respuesta sin `backlog_count` numérico | falla                               | falla                                        |
+| Error HTTP de la API de Cloudflare     | falla                               | falla                                        |
+
+Tras provisionar staging, cambiar su `required` a `"true"` en el workflow.
 
 ## Inspección y redrive manual
 
@@ -65,21 +78,54 @@ Sin ellos, o si la cola aún no existe, el job emite un aviso y no falla.
    `futrob-job-queue`, desde el dashboard (Queues → `futrob-job-queue` → Messages → **Send**) o con
    la API REST (`POST /accounts/{account_id}/queues/{queue_id}/messages`). Repetir un job es seguro:
    el claim y la finalización están protegidos por el token de lease.
-5. **Vaciar la DLQ.** Tras comprobar en logs que el reintento terminó (`queue.batch.completed` sin
-   `queue.message.failed` para ese `jobId`), confirmar (_Acknowledge_) el mensaje en la DLQ. La
-   alerta vuelve a verde en la siguiente ejecución.
+5. **Comprobar el estado durable.** `queue.batch.completed` no basta: también aparece cuando el
+   API pide reintentar. Buscar en Workers Logs `queue.message.settled jobId=<id>` y leer `status`:
+   - `succeeded`: el job terminó. Seguir con el paso 6.
+   - `retry_scheduled`, `queued` o `running` (`action=retry`): el API lo reintentará; esperar el
+     siguiente `queue.message.settled` de ese `jobId`. Si vuelve a agotar los reintentos, regresa a
+     la DLQ.
+   - `dead`: el consumidor confirma la entrega, pero el job **no** se recuperó; agotó sus intentos
+     en el API. Registrar la intervención (causa, `jobId`, decisión) y revisarlo según
+     `apps/api/README.md` (Operación) antes de vaciar la DLQ.
+   - `conflict` (`409`): otro proceso ya lo resolvió; comprobar su `status` en el
+     `queue.message.settled` anterior o en los logs del API.
+6. **Vaciar la DLQ.** Solo con `status=succeeded`, o con la intervención de un `dead` registrada,
+   confirmar (_Acknowledge_) el mensaje en la DLQ. La alerta vuelve a verde en la siguiente
+   ejecución.
 
-Mientras la alerta no esté conectada (faltan secretos), revisar el backlog de la DLQ a mano en el
-dashboard.
+Mientras la alerta no esté conectada (faltan secretos), la ejecución de producción falla; revisar
+el backlog de la DLQ a mano en el dashboard hasta configurarlos.
 
 ## Prueba del flujo
 
 `npm run smoke:worker` (tras `npm run build`, también en CI) arranca `apps/web/dist/server` en
-workerd con un API stub local y comprueba que un runner que responde 500 de forma persistente se
-reintenta tres veces, registra `queue.message.failed` en cada entrega y termina en
-`futrob-job-dlq`. La alerta real solo se puede probar contra Cloudflare: en staging, publicar un
-`jobId` inexistente para el que el API devuelva 5xx y esperar la ejecución fallida de
-`Job DLQ Backlog` para `futrob-job-dlq-staging`.
+workerd con un API stub local y un DSN de Sentry apuntando al stub. Comprueba que dos jobs cuyo
+runner responde 500 de forma persistente se reintentan tres veces, registran
+`queue.message.failed` y un evento de Sentry con su `job_id` en cada entrega, y terminan en
+`futrob-job-dlq`.
+
+La alerta y el redrive solo se pueden probar contra Cloudflare, en staging. Un `jobId` inexistente
+no sirve: el runner responde `409` y el consumidor lo confirma en la primera entrega.
+
+1. Crear un job desechable persistido en el API de staging:
+   `POST https://api.staging.futrob.app/api/v1/internal/game-data/sync-jobs` con
+   `INTERNAL_JOB_SECRET` y un cuerpo válido (`organizationId` de una organización de prueba,
+   `providerKey: "ea-clubs"`, club, plataforma, edición, tipo de partido y `maxResultCount`).
+   Anotar `id` y `requestId` de la respuesta (`status: queued`).
+2. Provocar un fallo controlado: fijar con `wrangler secret put INTERNAL_JOB_SECRET --env staging`
+   un valor distinto del del API. El runner responde `401` a cada
+   entrega. Los Cron de staging también fallarán mientras dure la prueba.
+3. Publicar `{ "jobId": "<id>", "requestId": "<requestId>" }` en `futrob-job-queue-staging`.
+4. Registrar: las cuatro líneas `queue.message.failed jobId=<id>` en Workers Logs, los cuatro
+   eventos de Sentry con `job_id=<id>`, el mensaje en `futrob-job-dlq-staging` (dashboard →
+   Messages → List) y la ejecución fallida de `Job DLQ Backlog` para esa cola (con
+   `required: "true"` en staging).
+5. Restablecer `INTERNAL_JOB_SECRET` al valor del API de staging y comprobar que el siguiente
+   `* * * * *` registra los siete jobs sin `scheduled.job.failed`, y que `7 * * * *` ejecuta
+   `account_deletion`.
+6. Hacer el redrive (pasos 4 a 6 de arriba): `queue.message.settled jobId=<id> status=…`,
+   confirmar el mensaje de la DLQ y verificar que la siguiente ejecución de `Job DLQ Backlog`
+   mide `backlog_count=0`.
 
 ## Entorno staging
 
