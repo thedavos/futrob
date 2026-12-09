@@ -24,6 +24,13 @@ sus consecuencias para consumidores.
 Los métodos admiten `RequestOptions` como último argumento: `signal`, `timeoutMs`,
 `maxRetries` y `headers`. Verificar las posiciones en el recurso concreto.
 
+`HttpClientOptions.signal` cancela todas las peticiones del cliente, junto con la
+señal y el timeout de cada petición. Las fábricas del BFF
+(`createAuthenticatedProductApiClient`, `createAnonymousProductApiClient`) pasan
+`request.signal`, así que una navegación cancelada detiene sus llamadas a la API
+sin repetir `{ signal: request.signal }` en cada ruta. En Workers, `request.signal`
+solo se dispara con `enable_request_signal` (activo en `apps/web/wrangler.jsonc`).
+
 ## Cancelación y respuestas obsoletas
 
 ```ts

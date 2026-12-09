@@ -26,14 +26,12 @@ documented exception. `competition-standings-client.ts` and `context/permissions
 
 - Only 7 routes use `handleAuthenticatedBff`; the rest repeat session, client and error
   plumbing inline.
-- 76 `client.*` calls do not forward `{ signal: request.signal }` (9 do), so an aborted
-  browser request keeps the API call running.
 - None of the 80 `productApiBffErrorResponseForError` calls pass `requestId`; the
   middleware re-parses every `>= 400` body to recover it.
-- 10 routes `.parse(await client.*)` again after the SDK already validated the response.
 
-Suggested order: add `signal` and `requestId` with a codemod (mechanical, low risk), then
-move routes onto `handleAuthenticatedBff`, then drop the redundant parses.
+Done in #401: the BFF client factories pass `request.signal` to the SDK, and routes no
+longer re-parse SDK results. Suggested next: add `requestId` with a codemod, then move
+routes onto `handleAuthenticatedBff`.
 
 ## 2. i18n outside competitions
 
