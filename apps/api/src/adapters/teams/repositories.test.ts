@@ -1,6 +1,13 @@
 import { asActorId } from "@futrob/shared-kernel";
-import { describe, expect, it, vi } from "vite-plus/test";
+import type { PlayerGameAccountRepository } from "@futrob/teams";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { asPgPool } from "@/adapters/persistence/pg-test-double.ts";
+import {
+  createIsolatedSchema,
+  type IsolatedSchema,
+  migrateIsolatedSchema,
+} from "@/testing/isolated-schema.ts";
+import { seedActors } from "@/testing/seed-actors.ts";
 import {
   InMemoryPlayerExternalClubAssociationRepository,
   InMemoryPlayerGameAccountRepository,
@@ -225,7 +232,6 @@ describe("teams persistence adapters", () => {
       "playstation",
       "FC 26",
       row.provider_external_player_id,
-      null,
     ]);
   });
 
@@ -275,5 +281,78 @@ describe("teams persistence adapters", () => {
       row.game_edition,
       null,
     ]);
+  });
+});
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+const schemas: IsolatedSchema[] = [];
+
+afterAll(async () => {
+  for (const schema of schemas.splice(0)) await schema.drop();
+});
+
+async function postgresAccounts(): Promise<PlayerGameAccountRepository> {
+  if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+  const schema = await createIsolatedSchema(databaseUrl, "teams_correlation");
+  schemas.push(schema);
+  await migrateIsolatedSchema(schema.pool);
+  await seedActors(schema.pool, "actor-1", "actor-2");
+  const profiles = new PostgresPlayerProfileRepository(schema.pool);
+  await profiles.saveIfAbsent({ id: "profile-1", actorId: asActorId("actor-1"), createdAt });
+  await profiles.saveIfAbsent({ id: "profile-2", actorId: asActorId("actor-2"), createdAt });
+  return new PostgresPlayerGameAccountRepository(schema.pool);
+}
+
+const correlationCases: Array<[string, () => Promise<PlayerGameAccountRepository>]> = [
+  ["in-memory", async () => new InMemoryPlayerGameAccountRepository()],
+];
+if (databaseUrl) correlationCases.push(["Postgres", postgresAccounts]);
+
+describe.each(correlationCases)("%s findByCorrelation", (_name, createRepository) => {
+  it("returns each matching account once for either or both identifiers", async () => {
+    const accounts = await createRepository();
+    const base = { platform: "playstation" as const, gameEdition: "fc26", createdAt };
+    const linked = await accounts.saveIfAbsent({
+      ...base,
+      id: "account-linked",
+      playerProfileId: "profile-1",
+      identifier: "Gamer23",
+      normalizedIdentifier: "gamer23",
+      providerExternalPlayerId: "provider-23",
+    });
+    const declared = await accounts.saveIfAbsent({
+      ...base,
+      id: "account-declared",
+      playerProfileId: "profile-2",
+      identifier: "Provider23",
+      normalizedIdentifier: "provider23",
+      providerExternalPlayerId: null,
+    });
+    await accounts.saveIfAbsent({
+      ...base,
+      id: "account-other-edition",
+      playerProfileId: "profile-1",
+      identifier: "Gamer23",
+      normalizedIdentifier: "gamer23",
+      providerExternalPlayerId: "provider-23",
+      gameEdition: "fc25",
+    });
+    const find = async (identifiers: {
+      providerExternalPlayerId?: string;
+      normalizedIdentifier?: string;
+    }) =>
+      (await accounts.findByCorrelation({ ...base, ...identifiers }))
+        .map((account) => account.id)
+        .sort();
+
+    expect(await find({ providerExternalPlayerId: "provider-23" })).toEqual([linked.id]);
+    expect(await find({ normalizedIdentifier: "gamer23" })).toEqual([linked.id]);
+    expect(
+      await find({ providerExternalPlayerId: "provider-23", normalizedIdentifier: "gamer23" }),
+    ).toEqual([linked.id]);
+    expect(
+      await find({ providerExternalPlayerId: "provider-23", normalizedIdentifier: "provider23" }),
+    ).toEqual([declared.id, linked.id].sort());
+    expect(await find({})).toEqual([]);
   });
 });

@@ -211,23 +211,25 @@ export class PostgresPlayerGameAccountRepository implements PlayerGameAccountRep
     readonly providerExternalPlayerId?: string;
     readonly normalizedIdentifier?: string;
   }): Promise<PlayerGameAccount[]> {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT id, player_profile_id, identifier, normalized_identifier,
-              provider_external_player_id, platform, game_edition, created_at
-       FROM player_game_accounts
-       WHERE platform = $1
-         AND game_edition = $2
-         AND (
-           ($3::text IS NOT NULL AND provider_external_player_id = $3)
-           OR ($4::text IS NOT NULL AND normalized_identifier = $4)
-         )`,
-      [
-        input.platform,
-        input.gameEdition,
-        input.providerExternalPlayerId ?? null,
-        input.normalizedIdentifier ?? null,
-      ],
-    );
+    // One branch per identifier so each uses its own index; UNION drops an
+    // account that matches both.
+    const params: unknown[] = [input.platform, input.gameEdition];
+    const branches: string[] = [];
+    for (const [column, value] of [
+      ["provider_external_player_id", input.providerExternalPlayerId],
+      ["normalized_identifier", input.normalizedIdentifier],
+    ] as const) {
+      if (value === undefined) continue;
+      params.push(value);
+      branches.push(
+        `SELECT id, player_profile_id, identifier, normalized_identifier,
+                provider_external_player_id, platform, game_edition, created_at
+         FROM player_game_accounts
+         WHERE ${column} = $${params.length} AND platform = $1 AND game_edition = $2`,
+      );
+    }
+    if (branches.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(branches.join("\nUNION\n"), params);
     return result.rows.map(rehydrateAccount);
   }
 }
