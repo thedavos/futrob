@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { competitionTeamManagementDetailResponseSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -16,12 +15,10 @@ export const Route = createFileRoute(
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            competitionTeamManagementDetailResponseSchema.parse(
-              await client.teams.getCompetitionTeamManagement(
-                params.organizationId,
-                params.competitionId,
-                params.teamId,
-              ),
+            await client.teams.getCompetitionTeamManagement(
+              params.organizationId,
+              params.competitionId,
+              params.teamId,
             ),
           );
         } catch (error) {

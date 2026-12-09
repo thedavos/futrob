@@ -145,7 +145,7 @@ su estado es público.
 
 **Caché explícita para la futura capa pública.** Las respuestas 200 envían
 `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`
-(`PUBLIC_READ_CACHE_CONTROL`). El navegador siempre revalida; una caché compartida puede servir
+(`PUBLIC_READ_CACHE_CONTROL`, en `@futrob/api-contracts`). El navegador siempre revalida; una caché compartida puede servir
 30 s y una copia vieja otros 60 s mientras refresca. Las proyecciones oficiales se ejecutan en
 proceso al confirmar un resultado, así que esa ventana es lo máximo que un espectador ve la tabla
 anterior. Los errores siguen `no-store`: su cuerpo lleva el `requestId` de la petición. No hay
@@ -153,6 +153,13 @@ anterior. Los errores siguen `no-store`: su cuerpo lleva el `requestId` de la pe
 tarea de caché pública: quitar `X-Request-ID` de las copias almacenadas, decidir invalidación con
 `statistics.rankings-updated`, `ETag` y rate limiting en el borde. Esas cifras son un punto de
 partida; cambiarlas es editar una constante.
+
+Desde #401 el BFF web aplica la misma política a `/api/v1/public/plans` y
+`/api/v1/public/competitions/explore` y guarda sus éxitos en la Cache API de Workers
+(`caches.default`), con clave por ruta y filtros validados. Solo un miss cuenta contra el límite
+por IP de `explore` y llega a la API; 4xx, 5xx y 429 salen `no-store` y no se guardan. En
+Cloudflare la Cache API caduca la copia a los 30 s de `s-maxage` e ignora
+`stale-while-revalidate`.
 
 ## Consecuencias
 

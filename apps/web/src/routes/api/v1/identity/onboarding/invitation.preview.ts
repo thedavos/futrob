@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  inspectCompetitionInvitationRequestSchema,
-  inspectCompetitionInvitationResponseSchema,
-} from "@futrob/api-contracts";
+import { inspectCompetitionInvitationRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -34,11 +31,7 @@ export const Route = createFileRoute("/api/v1/identity/onboarding/invitation/pre
                   details: { issues: parsed.error.issues },
                 });
               }
-              return jsonResponse(
-                inspectCompetitionInvitationResponseSchema.parse(
-                  await client.identity.inspectCompetitionInvitation(parsed.data),
-                ),
-              );
+              return jsonResponse(await client.identity.inspectCompetitionInvitation(parsed.data));
             },
           });
         } catch (error) {

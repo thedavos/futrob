@@ -1,4 +1,3 @@
-import { listPlanRequestsResponseSchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -13,11 +12,7 @@ export const Route = createFileRoute("/api/v1/billing/plan-requests")({
       GET: async ({ request }) => {
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            listPlanRequestsResponseSchema.parse(
-              await client.billing.listPlanRequests({ signal: request.signal }),
-            ),
-          );
+          return jsonResponse(await client.billing.listPlanRequests({ signal: request.signal }));
         } catch (error) {
           if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });
           return productApiBffErrorResponseForError(error);

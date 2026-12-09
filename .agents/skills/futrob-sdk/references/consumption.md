@@ -75,6 +75,9 @@ No importar esta fábrica de servidor desde un componente de navegador.
 - El SDK parsea entradas donde el recurso lo define y parsea respuestas con los
   schemas wire. La UI puede validar antes para mostrar errores de campo, pero
   no sustituye ni redefine la validación del contrato.
+- Una ruta BFF que devuelve el DTO del SDK sin transformarlo lo serializa tal cual:
+  no volver a pasarlo por el schema de respuesta. Validar solo lo que el BFF
+  construye o transforma.
 - Usar las query keys y hooks existentes en web. Incluir los IDs del contexto y
   filtros que cambian el resultado. Limpiar o invalidar datos al cambiar de actor
   para no reutilizar caché de otra sesión.

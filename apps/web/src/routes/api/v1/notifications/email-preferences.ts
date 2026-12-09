@@ -1,9 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  getEmailPreferencesResponseSchema,
-  saveEmailPreferencesRequestSchema,
-  saveEmailPreferencesResponseSchema,
-} from "@futrob/api-contracts";
+import { saveEmailPreferencesRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -18,9 +14,7 @@ export const Route = createFileRoute("/api/v1/notifications/email-preferences")(
       GET: async ({ request }) => {
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            getEmailPreferencesResponseSchema.parse(await client.email.getPreferences()),
-          );
+          return jsonResponse(await client.email.getPreferences());
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });
@@ -43,11 +37,7 @@ export const Route = createFileRoute("/api/v1/notifications/email-preferences")(
             );
           }
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            saveEmailPreferencesResponseSchema.parse(
-              await client.email.savePreferences(parsed.data),
-            ),
-          );
+          return jsonResponse(await client.email.savePreferences(parsed.data));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

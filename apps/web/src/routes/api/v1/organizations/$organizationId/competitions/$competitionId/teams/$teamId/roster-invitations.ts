@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  createRosterInvitationRequestSchema,
-  createRosterInvitationResponseSchema,
-} from "@futrob/api-contracts";
+import { createRosterInvitationRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -31,13 +28,11 @@ export const Route = createFileRoute(
           // same Better Auth get-session lookup that authenticates the request.
           const { client, userName } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            createRosterInvitationResponseSchema.parse(
-              await client.teams.createRosterInvitation(
-                params.organizationId,
-                params.competitionId,
-                params.teamId,
-                { ...parsed.data, invitedByDisplayName: userName },
-              ),
+            await client.teams.createRosterInvitation(
+              params.organizationId,
+              params.competitionId,
+              params.teamId,
+              { ...parsed.data, invitedByDisplayName: userName },
             ),
             201,
           );

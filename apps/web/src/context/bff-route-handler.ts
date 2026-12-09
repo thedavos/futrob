@@ -21,13 +21,13 @@ export interface BffHandlerDeps {
 
 /**
  * Shared wrapper for thin authenticated BFF routes (`apps/web/src/routes/api/v1/*`):
- * correlates request ID, authenticates via `apps/auth`, parses the response contract,
- * and maps every downstream/auth/unexpected error uniformly.
+ * correlates request ID, authenticates via `apps/auth`, and maps every
+ * downstream/auth/unexpected error uniformly. `execute` returns an SDK result, which the SDK
+ * already parsed against the response contract, so it is serialized as is.
  */
 export async function handleAuthenticatedBff<TResponse extends JsonSerializable>(
   request: Request,
   options: {
-    readonly responseSchema: z.ZodType<TResponse>;
     readonly status?: number;
     readonly execute: (context: AuthenticatedBffContext) => Promise<TResponse>;
   },
@@ -37,8 +37,7 @@ export async function handleAuthenticatedBff<TResponse extends JsonSerializable>
   const createClient = deps.createClient ?? createAuthenticatedProductApiClient;
   try {
     const context = await createClient(request, requestId);
-    const payload = options.responseSchema.parse(await options.execute(context));
-    return jsonResponse(payload, options.status ?? 200);
+    return jsonResponse(await options.execute(context), options.status ?? 200);
   } catch (error) {
     if (!(error instanceof Error)) {
       return productApiBffErrorResponse({ kind: "unexpected" }, requestId);
@@ -56,7 +55,6 @@ export async function handleAuthenticatedBffWithBody<TBody, TResponse extends Js
   request: Request,
   options: {
     readonly bodySchema: z.ZodType<TBody>;
-    readonly responseSchema: z.ZodType<TResponse>;
     readonly status?: number;
     /** Omit Zod issue details on sensitive credential payloads such as account deletion. */
     readonly includeValidationIssues?: boolean;
@@ -82,8 +80,7 @@ export async function handleAuthenticatedBffWithBody<TBody, TResponse extends Js
         requestId,
       );
     }
-    const payload = options.responseSchema.parse(await options.execute(context, parsed.data));
-    return jsonResponse(payload, options.status ?? 200);
+    return jsonResponse(await options.execute(context, parsed.data), options.status ?? 200);
   } catch (error) {
     if (!(error instanceof Error)) {
       return productApiBffErrorResponse({ kind: "unexpected" }, requestId);

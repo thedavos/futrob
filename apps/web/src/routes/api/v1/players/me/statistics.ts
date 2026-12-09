@@ -1,4 +1,4 @@
-import { getMyStatisticsQuerySchema, getMyStatisticsResponseSchema } from "@futrob/api-contracts";
+import { getMyStatisticsQuerySchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -26,11 +26,7 @@ export const Route = createFileRoute("/api/v1/players/me/statistics")({
           }
 
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            getMyStatisticsResponseSchema.parse(
-              await client.statistics.getMyStatistics(parsed.data),
-            ),
-          );
+          return jsonResponse(await client.statistics.getMyStatistics(parsed.data));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

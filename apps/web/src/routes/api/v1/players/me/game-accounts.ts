@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  addMyPlayerGameAccountRequestSchema,
-  addMyPlayerGameAccountResponseSchema,
-} from "@futrob/api-contracts";
+import { addMyPlayerGameAccountRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -26,12 +23,7 @@ export const Route = createFileRoute("/api/v1/players/me/game-accounts")({
             });
           }
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            addMyPlayerGameAccountResponseSchema.parse(
-              await client.teams.addMyGameAccount(parsed.data),
-            ),
-            201,
-          );
+          return jsonResponse(await client.teams.addMyGameAccount(parsed.data), 201);
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

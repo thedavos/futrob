@@ -1,7 +1,4 @@
-import {
-  requestOrganizationPlanRequestSchema,
-  requestOrganizationPlanResponseSchema,
-} from "@futrob/api-contracts";
+import { requestOrganizationPlanRequestSchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -29,11 +26,9 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/bill
           }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            requestOrganizationPlanResponseSchema.parse(
-              await client.billing.requestOrganizationPlan(params.organizationId, parsed.data, {
-                signal: request.signal,
-              }),
-            ),
+            await client.billing.requestOrganizationPlan(params.organizationId, parsed.data, {
+              signal: request.signal,
+            }),
           );
         } catch (error) {
           if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });

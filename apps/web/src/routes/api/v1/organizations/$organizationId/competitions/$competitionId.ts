@@ -1,9 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  getCompetitionDraftResponseSchema,
-  updateCompetitionDraftRequestSchema,
-  updateCompetitionDraftResponseSchema,
-} from "@futrob/api-contracts";
+import { updateCompetitionDraftRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -20,9 +16,7 @@ export const Route = createFileRoute(
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            getCompetitionDraftResponseSchema.parse(
-              await client.competitions.getDraft(params.organizationId, params.competitionId),
-            ),
+            await client.competitions.getDraft(params.organizationId, params.competitionId),
           );
         } catch (error) {
           if (!(error instanceof Error)) {
@@ -56,12 +50,10 @@ export const Route = createFileRoute(
             });
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            updateCompetitionDraftResponseSchema.parse(
-              await client.competitions.updateDraft(
-                params.organizationId,
-                params.competitionId,
-                parsed.data,
-              ),
+            await client.competitions.updateDraft(
+              params.organizationId,
+              params.competitionId,
+              parsed.data,
             ),
           );
         } catch (error) {

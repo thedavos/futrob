@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  organizationProfileSchema,
-  updateOrganizationProfileRequestSchema,
-} from "@futrob/api-contracts";
+import { updateOrganizationProfileRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -16,9 +13,7 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/")({
       GET: async ({ request, params }) => {
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            organizationProfileSchema.parse(await client.organizations.get(params.organizationId)),
-          );
+          return jsonResponse(await client.organizations.get(params.organizationId));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });
@@ -40,9 +35,7 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/")({
           }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            organizationProfileSchema.parse(
-              await client.organizations.updateProfile(params.organizationId, parsed.data),
-            ),
+            await client.organizations.updateProfile(params.organizationId, parsed.data),
           );
         } catch (error) {
           if (!(error instanceof Error)) {

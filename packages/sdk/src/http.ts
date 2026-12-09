@@ -6,7 +6,6 @@ import {
   parseRetryAfterSeconds,
 } from "./errors.ts";
 import type { HttpResponseBody } from "./wire-body.ts";
-import { httpResponseBodySchema } from "./wire-body.ts";
 
 export type { HttpResponseBody } from "./wire-body.ts";
 
@@ -40,6 +39,12 @@ export interface HttpClientOptions {
   readonly timeoutMs?: number;
   /** Default retry budget for idempotent verbs (GET/PUT/DELETE). Disabled when omitted. */
   readonly maxRetries?: number;
+  /**
+   * Aborts every request made through this client, alongside any per-request signal and
+   * timeout. The web BFF passes the incoming `request.signal`, so a cancelled navigation stops
+   * its calls to the product API.
+   */
+  readonly signal?: AbortSignal;
 }
 
 export interface HttpRequestInput<T> {
@@ -49,6 +54,11 @@ export interface HttpRequestInput<T> {
   readonly requestId?: string;
   readonly options?: RequestOptions;
   readonly parse: (data: HttpResponseBody) => T;
+}
+
+interface CallerSignal {
+  readonly signal: AbortSignal | undefined;
+  readonly dispose: () => void;
 }
 
 interface AttemptSignals {
@@ -74,6 +84,7 @@ export class HttpClient {
   private readonly createRequestId: () => string;
   private readonly defaultTimeoutMs: number | undefined;
   private readonly defaultMaxRetries: number;
+  private readonly clientSignal: AbortSignal | undefined;
 
   constructor(options: HttpClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
@@ -86,16 +97,26 @@ export class HttpClient {
     this.createRequestId = options.createRequestId ?? (() => crypto.randomUUID());
     this.defaultTimeoutMs = options.timeoutMs;
     this.defaultMaxRetries = normalizeRetryBudget(options.maxRetries);
+    this.clientSignal = options.signal;
   }
 
   async request<T>(input: HttpRequestInput<T>): Promise<T> {
+    const callerSignal = mergeCallerSignals(this.clientSignal, input.options?.signal);
+    try {
+      return await this.send(input, callerSignal.signal);
+    } finally {
+      callerSignal.dispose();
+    }
+  }
+
+  private async send<T>(input: HttpRequestInput<T>, signal: AbortSignal | undefined): Promise<T> {
     const options = input.options ?? {};
     const url = `${this.baseUrl}${input.path}`;
     const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
     const maxAttempts = this.resolveMaxAttempts(input.method, options);
 
     for (let attempt = 1; ; attempt += 1) {
-      const attemptSignals = composeAttemptSignals(options.signal, timeoutMs);
+      const attemptSignals = composeAttemptSignals(signal, timeoutMs);
 
       let response: Response;
       let raw: HttpResponseBody;
@@ -120,12 +141,12 @@ export class HttpClient {
           attemptSignals.dispose();
         }
       } catch (error) {
-        if (options.signal?.aborted) throw options.signal.reason ?? error;
+        if (signal?.aborted) throw signal.reason ?? error;
         const timedOutAfterMs = attemptSignals.timedOutAfterMs();
         if (timedOutAfterMs !== null) throw new FutrobRequestTimeoutError(timedOutAfterMs);
         if (error instanceof Error && error.name === "AbortError") throw error;
         if (attempt < maxAttempts) {
-          await delayWithSignal(nextRetryDelayMs(null, attempt), options.signal);
+          await delayWithSignal(nextRetryDelayMs(null, attempt), signal);
           continue;
         }
         throw error;
@@ -134,7 +155,7 @@ export class HttpClient {
       if (!response.ok) {
         if (isRetryableStatus(response.status) && attempt < maxAttempts) {
           const retryAfterRaw = response.headers.get("Retry-After");
-          await delayWithSignal(nextRetryDelayMs(retryAfterRaw, attempt), options.signal);
+          await delayWithSignal(nextRetryDelayMs(retryAfterRaw, attempt), signal);
           continue;
         }
         throw this.toApiError(response, raw);
@@ -241,6 +262,36 @@ function createAbortError(): Error {
 }
 
 /**
+ * Joins the client-level and per-request signals into one caller signal, without
+ * `AbortSignal.any` (unavailable on Hermes). Either one firing aborts the request.
+ */
+function mergeCallerSignals(
+  clientSignal: AbortSignal | undefined,
+  requestSignal: AbortSignal | undefined,
+): CallerSignal {
+  if (!clientSignal || !requestSignal) {
+    return { signal: clientSignal ?? requestSignal, dispose: () => {} };
+  }
+  const controller = new AbortController();
+  const aborted = [clientSignal, requestSignal].find((source) => source.aborted);
+  if (aborted) {
+    controller.abort(aborted.reason);
+    return { signal: controller.signal, dispose: () => {} };
+  }
+  const forwardClient = () => controller.abort(clientSignal.reason);
+  const forwardRequest = () => controller.abort(requestSignal.reason);
+  clientSignal.addEventListener("abort", forwardClient);
+  requestSignal.addEventListener("abort", forwardRequest);
+  return {
+    signal: controller.signal,
+    dispose() {
+      clientSignal.removeEventListener("abort", forwardClient);
+      requestSignal.removeEventListener("abort", forwardRequest);
+    },
+  };
+}
+
+/**
  * Combines the caller's signal and the per-attempt timeout without
  * `AbortSignal.any`, which is unavailable on some runtimes (e.g. Hermes).
  */
@@ -304,6 +355,11 @@ function hasRequestIdHeader(headers: Map<string, string>): boolean {
   return [...headers.keys()].some((key) => key.toLowerCase() === REQUEST_ID_HEADER.toLowerCase());
 }
 
+/**
+ * `JSON.parse` only ever yields JSON values, so the body goes straight to the resource's
+ * contract schema; walking the whole tree with a generic recursive schema first doubled the
+ * parse cost of large payloads.
+ */
 function parseResponseBody(text: string): HttpResponseBody {
   let json: unknown;
   try {
@@ -311,6 +367,7 @@ function parseResponseBody(text: string): HttpResponseBody {
   } catch {
     return null;
   }
-  const parsed = httpResponseBodySchema.safeParse(json);
-  return parsed.success ? parsed.data : null;
+  // SAFETY: `JSON.parse` returns only null, booleans, numbers, strings, arrays and plain
+  // objects of those, which is exactly `HttpResponseBody`.
+  return json as HttpResponseBody;
 }

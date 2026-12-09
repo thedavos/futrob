@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  updateCompetitionCoverRequestSchema,
-  updateCompetitionCoverResponseSchema,
-} from "@futrob/api-contracts";
+import { updateCompetitionCoverRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -28,12 +25,10 @@ export const Route = createFileRoute(
             });
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            updateCompetitionCoverResponseSchema.parse(
-              await client.competitions.updateCover(
-                params.organizationId,
-                params.competitionId,
-                parsed.data,
-              ),
+            await client.competitions.updateCover(
+              params.organizationId,
+              params.competitionId,
+              parsed.data,
             ),
           );
         } catch (error) {

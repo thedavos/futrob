@@ -1,7 +1,6 @@
 import {
   getMyRecentMatchPathSchema,
   getMyRecentMatchQuerySchema,
-  getMyRecentMatchResponseSchema,
   type GetMyRecentMatchPath,
   type GetMyRecentMatchQuery,
   type GetMyRecentMatchResponse,
@@ -42,7 +41,7 @@ export async function handleGetMyRecentMatchRequest(
     }
 
     const result = await deps.load({ ...path.data, ...query.data });
-    return jsonResponse(getMyRecentMatchResponseSchema.parse(result));
+    return jsonResponse(result);
   } catch (error) {
     if (!(error instanceof Error)) {
       return productApiBffErrorResponse({ kind: "unexpected" });

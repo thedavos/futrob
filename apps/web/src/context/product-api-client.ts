@@ -31,6 +31,8 @@ export function createProductApiClient(input: {
   readonly requestId: RequestId;
   readonly baseUrl?: string;
   readonly fetchImpl?: typeof fetch;
+  /** The incoming request's signal: a cancelled navigation aborts its product API calls. */
+  readonly signal?: AbortSignal;
 }): FutrobClient {
   const baseUrl = resolveProductApiBaseUrl(input.baseUrl);
   return createFutrobClient({
@@ -41,6 +43,7 @@ export function createProductApiClient(input: {
       [REQUEST_ID_HEADER]: input.requestId,
     }),
     fetchImpl: withUnreachableMapping(input.fetchImpl),
+    signal: input.signal,
   });
 }
 
@@ -53,12 +56,15 @@ export function createServiceProductApiClient(input: {
   readonly requestId: RequestId;
   readonly baseUrl?: string;
   readonly fetchImpl?: typeof fetch;
+  /** The incoming request's signal: a cancelled request aborts its product API calls. */
+  readonly signal?: AbortSignal;
 }): FutrobClient {
   return createFutrobClient({
     baseUrl: resolveProductApiBaseUrl(input.baseUrl),
     getAccessToken: () => input.internalJobSecret,
     getExtraHeaders: () => ({ [REQUEST_ID_HEADER]: input.requestId }),
     fetchImpl: withUnreachableMapping(input.fetchImpl),
+    signal: input.signal,
   });
 }
 

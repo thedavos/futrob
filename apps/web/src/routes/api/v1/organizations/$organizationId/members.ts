@@ -1,7 +1,4 @@
-import {
-  listOrganizationMembersQuerySchema,
-  listOrganizationMembersResponseSchema,
-} from "@futrob/api-contracts";
+import { listOrganizationMembersQuerySchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -30,11 +27,9 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/memb
             });
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            listOrganizationMembersResponseSchema.parse(
-              await client.organizations.listMembers(params.organizationId, {
-                signal: request.signal,
-              }),
-            ),
+            await client.organizations.listMembers(params.organizationId, {
+              signal: request.signal,
+            }),
           );
         } catch (error) {
           if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });

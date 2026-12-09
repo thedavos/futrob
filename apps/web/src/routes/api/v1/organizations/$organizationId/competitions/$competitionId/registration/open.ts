@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { competitionRegistrationResponseSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -16,12 +15,7 @@ export const Route = createFileRoute(
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            competitionRegistrationResponseSchema.parse(
-              await client.competitions.openRegistration(
-                params.organizationId,
-                params.competitionId,
-              ),
-            ),
+            await client.competitions.openRegistration(params.organizationId, params.competitionId),
           );
         } catch (error) {
           if (!(error instanceof Error)) {

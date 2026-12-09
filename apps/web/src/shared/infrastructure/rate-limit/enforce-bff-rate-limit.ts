@@ -83,7 +83,8 @@ export async function enforceBffRateLimit(
 
   const clientIp = input.request.headers.get("CF-Connecting-IP");
   if (!clientIp) throw new BffRateLimitUnavailableError();
-  const limiter = dependencies.limiter ?? defaultLimiter(bindings, input.requestId);
+  const limiter =
+    dependencies.limiter ?? defaultLimiter(bindings, input.requestId, input.request.signal);
 
   let decision: RateLimitDecision;
   try {
@@ -129,6 +130,7 @@ export async function enforceBffRateLimit(
 function defaultLimiter(
   bindings: RateLimitBindings | undefined,
   requestId: RequestId,
+  signal: AbortSignal,
 ): BffRateLimiter {
   // Match `resolveServiceConfig` precedence: BFF_SERVICE_SECRET (bindings → env),
   // falling back to INTERNAL_JOB_SECRET (bindings → env).
@@ -143,6 +145,7 @@ function defaultLimiter(
       internalJobSecret: bffSecret,
       requestId,
       baseUrl: bindings?.FUTROB_API_BASE_URL,
+      signal,
     }),
   );
 }

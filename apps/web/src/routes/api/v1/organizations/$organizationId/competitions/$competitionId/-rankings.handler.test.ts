@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { GetCompetitionRankingsResponse } from "@futrob/api-contracts";
-import { FutrobApiError } from "@futrob/sdk";
+import { createFutrobClient, FutrobApiError } from "@futrob/sdk";
 import { handleGetCompetitionRankingsRequest } from "./-rankings.handler.ts";
 
 const URL_BASE =
@@ -90,11 +90,19 @@ describe("competition rankings BFF", () => {
     expect(await response.json()).toMatchObject({ code: "statistics.read_forbidden" });
   });
 
-  it("validates the product API response before returning it", async () => {
-    const invalid = { rankings: [{ ...rankings.rankings[0], kind: "team" }] };
+  it("answers 500 when the SDK rejects a malformed product API response", async () => {
+    const client = createFutrobClient({
+      baseUrl: "https://api.futrob.test/api/v1",
+      fetchImpl: async () =>
+        Response.json({ rankings: [{ ...rankings.rankings[0], kind: "team" }] }),
+    });
     const response = await handleGetCompetitionRankingsRequest(new Request(URL_BASE), {
-      // SAFETY: Deliberately bypass the typed client to prove the BFF rejects malformed wire data.
-      load: async () => invalid as unknown as GetCompetitionRankingsResponse,
+      load: (query) =>
+        client.statistics.getCompetitionRankings({
+          organizationId: "org-1",
+          competitionId: "competition-1",
+          ...query,
+        }),
     });
 
     expect(response.status).toBe(500);

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { searchClubsQuerySchema, searchClubsResponseSchema } from "@futrob/api-contracts";
+import { searchClubsQuerySchema } from "@futrob/api-contracts";
 import {
   createAnonymousProductApiClient,
   productApiBffErrorResponse,
@@ -35,11 +35,7 @@ export const Route = createFileRoute("/api/v1/public/game-data/clubs/search")({
               details: { issues: parsed.error.issues },
             });
           }
-          return jsonResponse(
-            searchClubsResponseSchema.parse(
-              await client.gameData.clubs.searchAnonymously(parsed.data),
-            ),
-          );
+          return jsonResponse(await client.gameData.clubs.searchAnonymously(parsed.data));
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

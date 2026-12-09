@@ -39,6 +39,12 @@ const ENTITY_BODY_HEADERS = [
 /** How web reaches apps/auth; `createHttpAuthService` is the deployed implementation. */
 export interface AuthServiceBinding {
   fetch(request: Request): Promise<Response>;
+  /**
+   * Identifies the configuration behind this binding. Bindings with the same key share one
+   * `get-session` lookup per `Request`, even when they are separate objects. Without a key the
+   * binding object itself is the identity.
+   */
+  readonly configKey?: string;
 }
 
 /**
@@ -53,6 +59,8 @@ export function createHttpAuthService(input: {
   const base = new URL(input.baseUrl);
   const fetcher = input.fetcher ?? fetch;
   return {
+    // A custom fetcher is a different transport, so it never shares lookups by configuration.
+    configKey: input.fetcher ? undefined : `${base.href}\n${input.proxySecret}`,
     fetch(request) {
       const source = new URL(request.url);
       const target = new URL(`${source.pathname}${source.search}`, base);
@@ -184,16 +192,22 @@ const authSessionSnapshotSchema = z.object({
 });
 
 interface CachedSessionEntry {
-  readonly authService: AuthServiceBinding;
+  readonly key: AuthServiceBinding | string;
   readonly promise: Promise<AuthSessionSnapshot | null>;
 }
 
 /**
  * Per-request memoization so multiple SSR/BFF helpers evaluating the same
- * `Request` share a single `get-session` round trip to `apps/auth`.
- * Failed lookups are evicted so retries are never poisoned.
+ * `Request` share a single `get-session` round trip to `apps/auth`. Entries match by the
+ * binding's `configKey`: `authServiceFromBindings` builds a new binding on every call, so
+ * comparing objects missed every time. The in-flight promise is shared, so concurrent
+ * readers wait on one call. Failed lookups are evicted so retries are never poisoned.
  */
 const requestSessionCache = new WeakMap<Request, CachedSessionEntry>();
+
+function sessionCacheKey(authService: AuthServiceBinding): AuthServiceBinding | string {
+  return authService.configKey ?? authService;
+}
 
 /**
  * Resolve the authenticated ActorId and display name in a single `get-session`
@@ -205,8 +219,9 @@ export async function fetchAuthSession(
   authService: AuthServiceBinding,
   timeoutMs: number = AUTH_PROXY_TIMEOUT_MS,
 ): Promise<AuthSessionSnapshot | null> {
+  const key = sessionCacheKey(authService);
   const cached = requestSessionCache.get(request);
-  if (cached && cached.authService === authService) {
+  if (cached && cached.key === key) {
     return cached.promise;
   }
 
@@ -216,7 +231,7 @@ export async function fetchAuthSession(
     }
     throw error;
   });
-  requestSessionCache.set(request, { authService, promise: pending });
+  requestSessionCache.set(request, { key, promise: pending });
   return pending;
 }
 

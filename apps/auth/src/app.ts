@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { HttpBindings } from "@hono/node-server";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { z } from "zod";
 import type { InternalActorOperations } from "./adapters/auth/internal-actor-operations.ts";
 import { resolveClientIp, withClientIp, type ClientIpPolicy } from "./client-ip.ts";
@@ -50,6 +51,10 @@ function isAuthorizedInternal(authorization: string | undefined, secret: string)
  */
 export function createAuthApp(deps: AuthAppDeps) {
   const app = new Hono<{ Bindings: Partial<HttpBindings> }>();
+
+  // gzip/deflate negotiated from Accept-Encoding, with `Vary: Accept-Encoding`. Registered
+  // first so it wraps every route, Better Auth's responses included.
+  app.use(compress());
 
   app.get("/meta/health", async (c) => {
     const ok = await deps.checkHealth().catch(() => false);

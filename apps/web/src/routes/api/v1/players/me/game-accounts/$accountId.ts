@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   updateMyPlayerGameAccountParamsSchema,
   updateMyPlayerGameAccountRequestSchema,
-  updateMyPlayerGameAccountResponseSchema,
 } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
@@ -36,9 +35,7 @@ export const Route = createFileRoute("/api/v1/players/me/game-accounts/$accountI
           }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            updateMyPlayerGameAccountResponseSchema.parse(
-              await client.teams.updateMyGameAccount(path.data.accountId, parsed.data),
-            ),
+            await client.teams.updateMyGameAccount(path.data.accountId, parsed.data),
           );
         } catch (error) {
           if (!(error instanceof Error)) {

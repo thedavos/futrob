@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { organizationProfileSchema, setOrganizationLogoRequestSchema } from "@futrob/api-contracts";
+import { setOrganizationLogoRequestSchema } from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -25,9 +25,7 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/logo
           }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            organizationProfileSchema.parse(
-              await client.organizations.setLogo(params.organizationId, parsed.data),
-            ),
+            await client.organizations.setLogo(params.organizationId, parsed.data),
           );
         } catch (error) {
           if (!(error instanceof Error)) {

@@ -1,6 +1,5 @@
 import {
   getCompetitionRankingsQuerySchema,
-  getCompetitionRankingsResponseSchema,
   type GetCompetitionRankingsQuery,
   type GetCompetitionRankingsResponse,
 } from "@futrob/api-contracts";
@@ -30,7 +29,7 @@ export async function handleGetCompetitionRankingsRequest(
         details: { issues: query.error.issues },
       });
     }
-    return jsonResponse(getCompetitionRankingsResponseSchema.parse(await deps.load(query.data)));
+    return jsonResponse(await deps.load(query.data));
   } catch (error) {
     if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });
     return productApiBffErrorResponseForError(error);

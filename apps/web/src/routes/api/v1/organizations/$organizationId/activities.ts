@@ -1,4 +1,4 @@
-import { listActivitiesQuerySchema, listActivitiesResponseSchema } from "@futrob/api-contracts";
+import { listActivitiesQuerySchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createAuthenticatedProductApiClient,
@@ -26,9 +26,7 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/acti
           }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            listActivitiesResponseSchema.parse(
-              await client.activities.listForOrganization(params.organizationId, parsed.data),
-            ),
+            await client.activities.listForOrganization(params.organizationId, parsed.data),
           );
         } catch (error) {
           if (!(error instanceof Error)) {

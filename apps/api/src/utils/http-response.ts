@@ -1,3 +1,5 @@
+import { PUBLIC_READ_CACHE_CONTROL } from "@futrob/api-contracts";
+
 type JsonSerializable = Parameters<typeof JSON.stringify>[0];
 
 export function jsonResponse(data: JsonSerializable, status = 200): Response {
@@ -10,19 +12,14 @@ export function jsonResponse(data: JsonSerializable, status = 200): Response {
       // Fresh headers every call — a shared object gets mutated by
       // @hono/node-server when it assigns Content-Length, which then
       // leaks across requests and truncates larger JSON bodies.
+      // `hono/compress` reads this length to leave small bodies alone and removes it when it
+      // encodes, so a compressed response never carries the uncompressed length.
       "content-length": String(Buffer.byteLength(body)),
     },
   });
 }
 
-/**
- * Cache policy of the anonymous public reads (ADR-0024). Browsers always revalidate
- * (`max-age=0`); a shared cache may serve a copy for 30 s and a stale one for another 60 s
- * while it refreshes. Official projections run in-process after a result is confirmed, so
- * this is the window in which a spectator can still see the previous table.
- */
-export const PUBLIC_READ_CACHE_CONTROL =
-  "public, max-age=0, s-maxage=30, stale-while-revalidate=60";
+export { PUBLIC_READ_CACHE_CONTROL };
 
 /**
  * Successful, shareable JSON for the public portal. Only 2xx bodies use it: error bodies
