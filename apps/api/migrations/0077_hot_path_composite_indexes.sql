@@ -1,7 +1,8 @@
 -- Hot-path indexes for predicates the Postgres adapters already run (#402).
 -- Each index was compared with EXPLAIN (ANALYZE, BUFFERS) on representative data.
 -- The runner applies this file in one transaction, so writes to these tables wait
--- while the indexes build.
+-- while the indexes build. email_outbox changes live in 0078 so its exclusive
+-- lock is not held while this file waits on writers of other tables.
 
 -- official-result.repository listByCompetition: the organization filter is optional.
 CREATE INDEX IF NOT EXISTS official_results_competition_encounter_index
@@ -34,16 +35,6 @@ CREATE INDEX IF NOT EXISTS player_game_accounts_identifier_index
 CREATE INDEX IF NOT EXISTS official_match_selections_live_status_index
   ON official_match_selections (organization_id, competition_id, status)
   WHERE superseded_at IS NULL;
-
--- claimDue orders by id COLLATE "C"; the old index needed an extra sort step.
-DROP INDEX IF EXISTS email_outbox_due_index;
-CREATE INDEX email_outbox_due_index
-  ON email_outbox (next_attempt_at, id COLLATE "C")
-  WHERE status = 'pending';
-
--- Account deletion clears messages by recipient, and ON DELETE CASCADE from actors.
-CREATE INDEX IF NOT EXISTS email_outbox_recipient_index
-  ON email_outbox (recipient_actor_id);
 
 -- Competition staff and captains of an organization, by role.
 CREATE INDEX IF NOT EXISTS competition_memberships_organization_role_index
