@@ -375,22 +375,17 @@ function filterByPermission(
 
 export type AccountNavItem =
   | {
-      readonly id: "profile";
-      readonly label: string;
-      readonly kind: "link";
-      readonly href: "/player/profile";
-    }
-  | {
       readonly id: LegalDocumentId;
       readonly label: string;
       readonly kind: "link";
       readonly href: (typeof LEGAL_HREFS)[LegalDocumentId];
     }
-  | { readonly id: "settings"; readonly label: string; readonly kind: "dialog" };
+  | { readonly id: "profile" | "settings"; readonly label: string; readonly kind: "dialog" };
 
 export function accountNavItems(t: Translator = createTranslator("es")): readonly AccountNavItem[] {
   return [
-    { id: "profile", label: t("shell.account.profile"), kind: "link", href: "/player/profile" },
+    // `/player/profile` stays a direct route; the menu opens the same content as an overlay.
+    { id: "profile", label: t("shell.account.profile"), kind: "dialog" },
     { id: "settings", label: t("shell.account.settings"), kind: "dialog" },
     ...legalNavItems(t).map((item) => ({ ...item, kind: "link" as const })),
   ];

@@ -1,6 +1,6 @@
 # Futrob — Design
 
-**Estado:** contrato único de diseño. **Actualizado:** 2026-11-18.
+**Estado:** contrato único de diseño. **Actualizado:** 2026-12-09.
 **Alcance:** marketing, producto web, portal público y aplicación nativa.
 
 Este documento reúne identidad, arquitectura de información, composición, componentes,
@@ -274,6 +274,15 @@ de tabla van en 500. Toda tabla debe tener encabezados y una representación mó
 - `Dialog` / `AlertDialog`: `elevation.lg` (sin border en el popup).
 - `Popover` / `SelectContent`: `elevation.md`.
 - `Sheet`: `elevation.lg` (sin border perimetral; divisores internos sí).
+- `AdaptiveDialog`: un único popup de Base UI que se presenta como diálogo centrado desde `md`
+  (48rem, ancho máximo 32rem que el consumidor puede ampliar) y como sheet inferior por debajo:
+  ancho completo, `max-height: 85dvh`, esquinas superiores `corner-xl`, tirador decorativo
+  (`aria-hidden`), `padding-bottom: env(safe-area-inset-bottom)` y entrada deslizando desde
+  abajo. `elevation.lg` sin borde perimetral. `AdaptiveDialogBody` es la única región
+  desplazable; cabecera y `AdaptiveDialogFooter` (divisor superior interno) quedan fijos. El
+  breakpoint es solo StyleX/CSS: girar o redimensionar no desmonta el contenido, así que el texto
+  escrito y el foco sobreviven al cruce de `md`. No alternar `<Dialog>` y `<Sheet>` con JS para el
+  mismo contenido. Cerrar y filas de acción miden al menos 44 px.
 - `Tooltip`: sombra suave sin ring (no lleva borde).
 
 Base UI debe conservar focus trap, restauración de foco, Escape y asociación de título y
@@ -983,11 +992,17 @@ En el footer de la sidebar (diseño Navegación) o en su cabecera (diseño Con p
 El trigger de cuenta ajusta su ancho al avatar, nombre y caret; el hover y el foco cubren ese
 control, sin extenderse al espacio libre de la fila.
 
-- **Perfil** abre `/player/profile`. Permite consultar y guardar el nombre visible con
-  Better Auth, ver la identidad de acceso y el avatar existente o iniciales derivadas.
-  El correo se presenta como solo lectura. Incluye el resumen de cuentas de juego y
-  enlaces a Datos de juego y Mis estadísticas. CTA principal: «Guardar perfil».
-  No ofrece subida de avatar ni edición de campos sin soporte de backend.
+- **Perfil** abre un `AdaptiveDialog` sobre la vista actual (diálogo desde `md`, sheet
+  inferior por debajo) sin cambiar la URL ni los filtros. Permite consultar y guardar el
+  nombre visible con Better Auth, ver la identidad de acceso y el avatar existente o iniciales
+  derivadas. El correo se presenta como solo lectura. Lista las cuentas de juego como filas con
+  logo de plataforma, identificador, nombre de plataforma y badge `outline` de edición; los
+  estados son cargando (skeleton), error con «Reintentar» y vacío. Debajo, filas de acceso
+  directo con icono y chevron a Datos de juego y Mis estadísticas (≥ 44 px); seguir una cierra
+  el overlay y la navegación móvil. Escape y cerrar devuelven el foco al disparador del menú.
+  CTA principal: «Guardar perfil». No ofrece subida de avatar ni edición de campos sin soporte
+  de backend. `/player/profile` sigue siendo la entrada directa con el mismo contenido
+  compartido (`ProfileContent`), y es el retorno de la confirmación de cambio de correo.
 - **Configuración** abre un diálogo con idioma ES/EN persistido mediante cookie del
   navegador, diseño de la sidebar persistido en la cuenta y cambio opcional de contraseña con Better Auth. El cambio de contraseña
   revoca las otras sesiones. CTA: «Guardar cambios». Un fallo de idioma posterior a

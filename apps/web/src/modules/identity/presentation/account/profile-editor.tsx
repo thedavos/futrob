@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
   Alert,
@@ -31,6 +31,11 @@ export function ProfileEditor({
   readonly save: (name: string) => Promise<void>;
 }) {
   const { t } = useI18n();
+  // Page and overlay can both be mounted (Profile opened from the menu on /player/profile).
+  const id = useId();
+  const nameId = `${id}-name`;
+  const emailId = `${id}-email`;
+  const emailHintId = `${id}-email-hint`;
   const [name, setName] = useState(identity.name);
   const [savedName, setSavedName] = useState(identity.name);
   const mutation = useMutation({ mutationFn: save, onSuccess: (_, value) => setSavedName(value) });
@@ -50,11 +55,11 @@ export function ProfileEditor({
         <Caption>{t("profile.initialsHint")}</Caption>
       </div>
       <Field>
-        <FieldLabel htmlFor="profile-name">{t("profile.name")}</FieldLabel>
+        <FieldLabel htmlFor={nameId}>{t("profile.name")}</FieldLabel>
         <Input
           autoComplete="nickname"
           disabled={mutation.isPending}
-          id="profile-name"
+          id={nameId}
           maxLength={100}
           onChange={(event) => {
             setName(event.target.value);
@@ -65,15 +70,15 @@ export function ProfileEditor({
         />
       </Field>
       <Field>
-        <FieldLabel htmlFor="profile-email">{t("profile.email")}</FieldLabel>
+        <FieldLabel htmlFor={emailId}>{t("profile.email")}</FieldLabel>
         <Input
-          aria-describedby="profile-email-hint"
-          id="profile-email"
+          aria-describedby={emailHintId}
+          id={emailId}
           readOnly
           type="email"
           value={identity.email}
         />
-        <Caption id="profile-email-hint">{t("profile.identityHint")}</Caption>
+        <Caption id={emailHintId}>{t("profile.identityHint")}</Caption>
       </Field>
       {mutation.isError ? (
         <Alert role="alert" variant="destructive">
