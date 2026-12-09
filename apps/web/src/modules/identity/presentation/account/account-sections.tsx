@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useIsMutating, useMutation } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   AlertDescription,
@@ -30,6 +30,7 @@ import {
 } from "@/modules/notifications/presentation/email-queries.ts";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { changeIdentity } from "@/shared/presentation/query/identity-change.ts";
 import type { AccountAuth } from "./account-auth.ts";
 import { useAccountSessionsQuery } from "./account-queries.ts";
 import { styles } from "./account.styles.ts";
@@ -308,15 +309,23 @@ const EMPTY_PASSWORDS = { current: "", next: "", confirm: "" };
 
 function PasswordForm({ auth }: { readonly auth: AccountAuth }) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
   const [passwords, setPasswords] = useState(EMPTY_PASSWORDS);
   const [invalid, setInvalid] = useState(false);
   const change = useMutation({
     mutationFn: async () => {
-      const result = await auth.changePassword({
-        currentPassword: passwords.current,
-        newPassword: passwords.next,
-        revokeOtherSessions: true,
-      });
+      // Revoking the other sessions rotates this browser's cookie. No tab trusts its last
+      // check while it moves, but the account stays the same, so nothing is purged.
+      const result = await changeIdentity(
+        queryClient,
+        () =>
+          auth.changePassword({
+            currentPassword: passwords.current,
+            newPassword: passwords.next,
+            revokeOtherSessions: true,
+          }),
+        () => true,
+      );
       if (result.error) throw new Error(result.error.code ?? "auth.change_password_failed");
     },
     onSuccess: () => setPasswords(EMPTY_PASSWORDS),

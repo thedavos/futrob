@@ -18,8 +18,13 @@ import {
 } from "./player-profile-skeleton.tsx";
 import type { AccountAuth } from "./account-auth.ts";
 import { AccountDeletionGate } from "../account-deletion-gate.tsx";
+import {
+  ensureIdentityEpoch,
+  readIdentityEpoch,
+} from "@/shared/presentation/query/identity-change.ts";
 
 beforeEach(() => {
+  localStorage.clear();
   vi.stubGlobal("PointerEvent", MouseEvent);
   // Wide layout: section navigation beside the panel.
   vi.stubGlobal(
@@ -188,7 +193,12 @@ describe("account dialog", () => {
     stubApi({
       "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
     });
-    const changePassword = vi.fn(async () => ({ error: null }));
+    const before = ensureIdentityEpoch();
+    let duringRotation: ReturnType<typeof readIdentityEpoch>;
+    const changePassword = vi.fn(async () => {
+      duringRotation = readIdentityEpoch();
+      return { error: null };
+    });
     openAccount(fakeAuth({ changePassword }));
     fireEvent.change(screen.getByLabelText("Contraseña actual"), { target: { value: "old-pass" } });
     fireEvent.change(screen.getByLabelText("Nueva contraseña"), {
@@ -205,6 +215,9 @@ describe("account dialog", () => {
       revokeOtherSessions: true,
     });
     expect(screen.getByLabelText("Nueva contraseña")).toHaveValue("");
+    // Other tabs wait while the cookie rotates; the account stays the same, so the epoch too.
+    expect(duringRotation!).toEqual({ epoch: before?.epoch, pending: true });
+    expect(readIdentityEpoch()).toEqual(before);
   });
 
   it("asks the new address to confirm an email change and keeps the current one meanwhile", async () => {

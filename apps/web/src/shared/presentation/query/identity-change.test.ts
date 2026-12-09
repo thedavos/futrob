@@ -133,7 +133,7 @@ describe("hearing identity changes from other tabs", () => {
     const before = localStorage.getItem("futrob:identity-epoch");
 
     await changeIdentity(new QueryClient(), async () => undefined);
-    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledWith({ changed: true }));
     // Storage events only reach other documents; this one stands in for that tab's copy.
     window.dispatchEvent(
       new StorageEvent("storage", {
@@ -156,6 +156,41 @@ describe("hearing identity changes from other tabs", () => {
     );
 
     expect(heard).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("announces a refused change as one that left the session alone", async () => {
+    const heard = vi.fn();
+    const stop = listenForIdentityChanges(heard);
+
+    beginIdentityChange(new QueryClient(), clock).finish({ changed: false });
+
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledWith({ changed: false }));
+    stop();
+  });
+
+  it("hears another tab's change end when its pending marker goes, refused or not", () => {
+    const heard = vi.fn();
+    const stop = listenForIdentityChanges(heard);
+
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "futrob:identity-pending:t1",
+        oldValue: String(now),
+        newValue: null,
+      }),
+    );
+    // A marker being written starts a change; it ends nothing.
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "futrob:identity-pending:t2",
+        oldValue: null,
+        newValue: String(now),
+      }),
+    );
+
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveBeenCalledWith({ changed: false });
     stop();
   });
 });

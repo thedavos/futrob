@@ -316,37 +316,66 @@ describe("private content when the tab comes back", () => {
     expect(await screen.findByRole("heading", { name: "Bruno Díaz" })).toBeVisible();
   });
 
-  it("keeps the content hidden while another tab's sign-in is still running", async () => {
+  it("keeps the content hidden for the whole of another tab's sign-in, then shows who it signed in", async () => {
     await openTab();
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
 
     await leaveTab();
     const signingIn = await anotherTabStartsSigningIn();
-    const answerSessionCheck = holdNextSessionCheck();
     const { firstFrameShows } = comeBack();
 
     expect(firstFrameShows).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
-
-    // The cookie hasn't moved yet: the server still answers Ana.
-    await answerSessionCheck();
-    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
-
-    // Until the change ends, no return trusts the last check.
-    await leaveTab();
-    expect(comeBack().firstFrameShows).toBeNull();
+    // The cookie hasn't moved yet and the server still answers Ana, but the answer may
+    // predate the change: nothing opens until it ends.
     await sessionReadsAnswered();
+    expect(screen.getByText("Verificando tu acceso…")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
 
     const answerAfterSignIn = holdNextSessionCheck();
     act(() => {
       sessionUser = BRUNO;
       signingIn.finish();
     });
-    // The change ended: the visible tab hears it and checks again before showing anything.
-    expect(await screen.findByText("Verificando tu acceso…")).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
     await answerAfterSignIn();
+
     expect(await screen.findByRole("heading", { name: "Bruno Díaz" })).toBeVisible();
+    expect(screen.queryByText("Ana Ruiz")).toBeNull();
+  });
+
+  it("checks the session again once another tab's refused sign-in ends, then shows the screen", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+
+    await leaveTab();
+    const signingIn = await anotherTabStartsSigningIn();
+    comeBack();
+    await sessionReadsAnswered();
+    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
+
+    const checks = sessionChecks;
+    const answerAfterRefusal = holdNextSessionCheck();
+    act(() => signingIn.finish({ changed: false }));
+
+    expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
+    await answerAfterRefusal();
+
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    expect(sessionChecks).toBe(checks + 1);
+  });
+
+  it("leaves a visible screen alone when another tab's sign-in is refused", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    const checks = sessionChecks;
+
+    const signingIn = await anotherTabStartsSigningIn();
+    act(() => signingIn.finish({ changed: false }));
+    await anotherTabSignsInAndAnnounces(ANA);
+    await sessionReadsAnswered();
+
+    // Only the change that ended moved anything; the refused one asked nothing.
+    expect(sessionChecks).toBe(checks + 1);
+    expect(screen.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
   });
 
   it("closes the screen and purges the cache when the background check finds the session revoked", async () => {
@@ -397,6 +426,26 @@ describe("private content when the tab comes back", () => {
 
     expect(screen.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps asking at most once per interval while the server keeps failing", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+    await leaveTab();
+    sessionStatus = 503;
+    now += SESSION_REVALIDATE_INTERVAL_MS;
+    comeBack();
+    await sessionReadsAnswered();
+    const checks = sessionChecks;
+
+    for (let returns = 0; returns < 3; returns++) {
+      await leaveTab();
+      comeBack();
+      await sessionReadsAnswered();
+    }
+
+    expect(sessionChecks).toBe(checks);
+    expect(screen.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
   });
 
   it("drops the previous user's data when another tab signed out", async () => {

@@ -10,6 +10,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
+  IDENTITY_CHANGE_ABANDONED_AFTER_MS,
   ensureIdentityEpoch,
   listenForIdentityChanges,
   purgeCachedIdentity,
@@ -28,7 +29,7 @@ const styles = stylex.create({
   },
 });
 
-/** A background check asks `get-session` at most this often; returns in between reuse it. */
+/** A background check asks `get-session` at most this often, whatever the last one answered. */
 export const SESSION_REVALIDATE_INTERVAL_MS = 60_000;
 
 const systemClock: ClockPort = { now: () => new Date() };
@@ -39,8 +40,17 @@ type CacheOwner = string | null;
 /** `hidden` is a hidden tab; `confirming` a visible one waiting for `get-session`. */
 type GateStatus = "open" | "hidden" | "confirming" | "failed";
 
-/** Who held the session during `epoch`, as last read by this tab, and when. */
-type Verified = { readonly epoch: string; readonly userId: string | null; readonly at: number };
+/** Who held the session during `epoch`, as last read by this tab. */
+type Verified = { readonly epoch: string; readonly userId: string | null };
+
+/**
+ * `unsettled` when an identity change was pending or ended during the read: its answer may
+ * belong to either side of the change, so it opens nothing.
+ */
+type SessionRead =
+  | { readonly kind: "confirmed"; readonly userId: CacheOwner }
+  | { readonly kind: "unsettled" }
+  | { readonly kind: "failed" };
 
 function initialStatus(): GateStatus {
   return hasBrowserWindow() && document.visibilityState === "hidden" ? "hidden" : "open";
@@ -59,8 +69,9 @@ function isVisible(): boolean {
  * hiding the tab hides private content, and coming back reopens it in the same task when the
  * shared epoch is still the one this tab last confirmed with nothing pending; the session is
  * then checked again in the background. A new, missing or unreadable epoch, or a change still
- * running, keeps the content hidden until `get-session` answers. The same user gets the
- * screen back as it was; a different user, or none, gets an empty cache and a fresh tree.
+ * running, keeps the content hidden until `get-session` answers with no change pending, so a
+ * tab that finds one waits for it to end, refused or not, and asks again. The same user gets
+ * the screen back as it was; a different user, or none, gets an empty cache and a fresh tree.
  */
 export function PrivateContentGate({
   children,
@@ -77,7 +88,12 @@ export function PrivateContentGate({
   const awaitingVisible = useRef(status === "hidden");
   const attempt = useRef(0);
   const verified = useRef<Verified | null>(null);
+  // When this tab last asked `get-session`, answered or not.
+  const lastCheckAt = useRef<number | null>(null);
   const revalidating = useRef(false);
+  // A check found an identity change running; the gate stays closed until it ends.
+  const waitingForChange = useRef(false);
+  const abandonedChangeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const focusBeforeHide = useRef<HTMLElement | null>(null);
 
   // Purges before the owner changes so the next tree never reads the previous user's answers.
@@ -103,41 +119,50 @@ export function PrivateContentGate({
   );
 
   /**
-   * The session's user, remembered with the epoch it belongs to when no identity change
-   * overlapped the read. An epoch that moved during the read means its answer may predate
-   * the change, so the read runs again.
+   * The session's user, remembered with the epoch it belongs to when no identity change was
+   * pending or ended during the read. An epoch that moved means a change ended meanwhile, so
+   * the read runs again.
    */
-  const readSession = useCallback(async (): Promise<CacheOwner | undefined> => {
+  const readSession = useCallback(async (): Promise<SessionRead> => {
     for (let reads = 1; ; reads++) {
+      lastCheckAt.current = clock.now().getTime();
       const before = ensureIdentityEpoch(clock);
       const userId = await readSessionUserId();
-      if (userId === undefined) return undefined;
+      if (userId === undefined) return { kind: "failed" };
       const after = readIdentityEpoch();
-      const steady =
-        before !== undefined &&
-        after !== undefined &&
-        !before.pending &&
-        !after.pending &&
-        after.epoch !== null &&
-        before.epoch === after.epoch;
-      verified.current = steady ? { epoch: after.epoch, userId, at: clock.now().getTime() } : null;
       const moved = before !== undefined && after !== undefined && before.epoch !== after.epoch;
-      if (!moved || reads >= 3) return userId;
+      if (before?.pending || after?.pending || moved) {
+        verified.current = null;
+        if (moved && reads < 3) continue;
+        return { kind: "unsettled" };
+      }
+      // Without storage the answer still stands, but no return may reuse it.
+      verified.current = after?.epoch ? { epoch: after.epoch, userId } : null;
+      return { kind: "confirmed", userId };
     }
   }, [clock]);
 
   const confirm = useCallback(async () => {
     const current = ++attempt.current;
     awaitingVisible.current = false;
+    clearTimeout(abandonedChangeTimer.current);
     // A notice heard while hidden still checks, but behind the veil.
     setStatus(isVisible() ? "confirming" : "hidden");
-    const confirmed = await readSession();
+    const read = await readSession();
     if (current !== attempt.current) return;
-    if (confirmed === undefined) {
+    waitingForChange.current = read.kind === "unsettled";
+    if (read.kind === "failed") {
       setStatus("failed");
-      return;
+    } else if (read.kind === "unsettled") {
+      // The change's end, refused or not, asks again. If its tab closed mid-request, nothing
+      // will: ask once it counts as abandoned.
+      abandonedChangeTimer.current = setTimeout(
+        () => void confirm(),
+        IDENTITY_CHANGE_ABANDONED_AFTER_MS,
+      );
+    } else {
+      settle(read.userId);
     }
-    settle(confirmed);
   }, [readSession, settle]);
 
   /**
@@ -146,18 +171,20 @@ export function PrivateContentGate({
    * session store before anything reopens.
    */
   const revalidate = useCallback(async () => {
-    const last = verified.current;
+    const last = lastCheckAt.current;
     if (revalidating.current) return;
-    if (last && clock.now().getTime() - last.at < SESSION_REVALIDATE_INTERVAL_MS) return;
+    if (last !== null && clock.now().getTime() - last < SESSION_REVALIDATE_INTERVAL_MS) return;
     revalidating.current = true;
     try {
-      const confirmed = await readSession();
-      // A failed check says nothing about who is signed in; the next one asks again.
-      if (confirmed === undefined || confirmed === ownerRef.current) return;
+      const read = await readSession();
+      // A failed check says nothing about who is signed in, and an unsettled one is answered
+      // by the notice that ends the change.
+      if (read.kind !== "confirmed" || read.userId === ownerRef.current) return;
       attempt.current++;
       awaitingVisible.current = false;
+      clearTimeout(abandonedChangeTimer.current);
       flushSync(() => setStatus(isVisible() ? "confirming" : "hidden"));
-      settle(confirmed);
+      settle(read.userId);
     } finally {
       revalidating.current = false;
     }
@@ -199,12 +226,16 @@ export function PrivateContentGate({
       void revalidate();
     }
     document.addEventListener("visibilitychange", onVisibilityChange);
-    const stopListening = listenForIdentityChanges(() => void confirm());
+    const stopListening = listenForIdentityChanges(({ changed }) => {
+      // A refused change only matters to a tab that is waiting for it to end.
+      if (changed || waitingForChange.current) void confirm();
+    });
     // The tab may have come forward before this listener existed, and that event is gone.
     if (awaitingVisible.current && isVisible()) showAgain();
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       stopListening();
+      clearTimeout(abandonedChangeTimer.current);
     };
   }, [confirm, revalidate, showAgain]);
 

@@ -12,10 +12,19 @@ const PENDING_PREFIX = "futrob:identity-pending:";
  * A change still marked pending after this long lost its tab mid-request. Its outcome is
  * unknown, so the next session check settles it as a change.
  */
-const ABANDONED_AFTER_MS = 2 * 60_000;
+export const IDENTITY_CHANGE_ABANDONED_AFTER_MS = 2 * 60_000;
 
-/** A channel message carries the epoch the change ended with; anything else is just a change. */
-const channelEpoch = z.string().nullable().catch(null);
+/**
+ * A channel message names the change that ended and the epoch it wrote, `null` when the
+ * server refused it. Anything else is read as a change.
+ */
+const channelNotice = z
+  .object({ transition: z.string(), epoch: z.string().nullable() })
+  .nullable()
+  .catch(null);
+
+/** Heard when an identity change ends. `changed: false` when it left the session as it was. */
+export type IdentityNotice = { readonly changed: boolean };
 
 const systemClock: ClockPort = { now: () => new Date() };
 
@@ -44,7 +53,7 @@ export function ensureIdentityEpoch(clock: ClockPort = systemClock): IdentityEpo
     const storage = window.localStorage;
     const now = clock.now().getTime();
     const abandoned = pendingKeys(storage).filter(
-      (key) => !(now - Number(storage.getItem(key)) < ABANDONED_AFTER_MS),
+      (key) => !(now - Number(storage.getItem(key)) < IDENTITY_CHANGE_ABANDONED_AFTER_MS),
     );
     if (abandoned.length > 0) {
       storage.setItem(EPOCH_KEY, newEpoch());
@@ -83,7 +92,8 @@ export function beginIdentityChange(
   queryClient: QueryClient,
   clock: ClockPort = systemClock,
 ): IdentityTransition {
-  const key = `${PENDING_PREFIX}${newEpoch()}`;
+  const transition = newEpoch();
+  const key = `${PENDING_PREFIX}${transition}`;
   try {
     window.localStorage.setItem(key, String(clock.now().getTime()));
   } catch {
@@ -102,18 +112,19 @@ export function beginIdentityChange(
       } catch {
         // Same as above: without storage, other tabs check the session every time.
       }
-      if (!changed) return;
-      purgeCachedIdentity(queryClient);
+      if (changed) purgeCachedIdentity(queryClient);
+      // Refused changes are announced too: a tab waiting on this one checks the session again.
       const channel = new BroadcastChannel(IDENTITY_CHANNEL);
-      channel.postMessage(epoch);
+      channel.postMessage({ transition, epoch: changed ? epoch : null });
       channel.close();
     },
   };
 }
 
 /**
- * Runs a sign-in, sign-up or sign-out as an identity change. `unchanged` tells, from its
- * result, when the server certainly refused it; a thrown error always counts as a change.
+ * Runs a sign-in, sign-up, sign-out or session rotation as an identity change. `unchanged`
+ * tells, from its result, when the signed-in account is certainly the same (the server
+ * refused it, or only rotated the cookie); a thrown error always counts as a change.
  */
 export async function changeIdentity<T>(
   queryClient: QueryClient,
@@ -132,25 +143,40 @@ export async function changeIdentity<T>(
 }
 
 /**
- * Runs `listener` when an identity change ends in another tab. Both the storage event and the
- * channel carry it, once per change; a hidden or suspended tab may hear it late or never.
+ * Runs `listener` when an identity change ends in another tab, refused ones included. The
+ * storage events and the channel each carry it; `listener` hears the first of them. A hidden
+ * or suspended tab may hear it late or never.
  */
-export function listenForIdentityChanges(listener: () => void): () => void {
-  let lastHeard: string | null = null;
-  function hear(epoch: string | null) {
-    if (epoch !== null && epoch === lastHeard) return;
-    lastHeard = epoch;
-    listener();
+export function listenForIdentityChanges(listener: (notice: IdentityNotice) => void): () => void {
+  // Transition ids and epochs already heard; each change brings both, by up to three routes.
+  const heard: string[] = [];
+  function hear(tokens: readonly string[], notice: IdentityNotice) {
+    if (tokens.some((token) => heard.includes(token))) return;
+    heard.push(...tokens);
+    heard.splice(0, Math.max(0, heard.length - 32));
+    listener(notice);
   }
   function onStorage(event: StorageEvent) {
-    // `key === null` is storage being cleared, epoch included. The first epoch ever written
-    // starts the record; it doesn't end a change.
-    if (event.key === null || (event.key === EPOCH_KEY && event.oldValue !== null)) {
-      hear(event.newValue);
+    // `key === null` is storage being cleared, epoch included.
+    if (event.key === null) {
+      hear([], { changed: true });
+    } else if (event.key === EPOCH_KEY && event.oldValue !== null && event.newValue !== null) {
+      // The first epoch ever written starts the record; it doesn't end a change.
+      hear([event.newValue], { changed: true });
+    } else if (event.key.startsWith(PENDING_PREFIX) && event.newValue === null) {
+      hear([event.key.slice(PENDING_PREFIX.length)], { changed: false });
     }
   }
   const channel = new BroadcastChannel(IDENTITY_CHANNEL);
-  channel.onmessage = (event) => hear(channelEpoch.parse(event.data));
+  channel.onmessage = (event) => {
+    const notice = channelNotice.parse(event.data);
+    if (notice === null) {
+      hear([], { changed: true });
+      return;
+    }
+    const tokens = notice.epoch === null ? [notice.transition] : [notice.transition, notice.epoch];
+    hear(tokens, { changed: notice.epoch !== null });
+  };
   window.addEventListener("storage", onStorage);
   return () => {
     channel.close();
@@ -161,7 +187,10 @@ export function listenForIdentityChanges(listener: () => void): () => void {
 /** Keeps this tab's cache in step with identity changes made in other tabs. */
 export function useForgetIdentityFromOtherTabs(queryClient: QueryClient): void {
   useExternalSync(
-    () => listenForIdentityChanges(() => purgeCachedIdentity(queryClient)),
+    () =>
+      listenForIdentityChanges(({ changed }) => {
+        if (changed) purgeCachedIdentity(queryClient);
+      }),
     [queryClient],
   );
 }
