@@ -47,7 +47,8 @@ export async function servePublicRead(input: {
   const key = new Request(input.cacheKey, { method: "GET" });
   // A cache that cannot answer is a miss: the read still reaches the product API.
   const hit = cache ? await cache.match(key).catch(() => undefined) : undefined;
-  if (hit) return hit;
+  // A cached Response has immutable headers; copy it so the BFF can stamp its `X-Request-ID`.
+  if (hit) return new Response(hit.body, hit);
 
   const response = await input.load();
   if (!response.ok) {
