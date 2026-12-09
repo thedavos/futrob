@@ -19,7 +19,7 @@ import type {
   IdGeneratorPort,
   TransactionPort,
 } from "@futrob/shared-kernel";
-import type { CompetitionRepository } from "@futrob/competitions";
+import type { ActiveCompetitionCount } from "@/adapters/competitions/active-competition-count.query.ts";
 import type { OrganizationRepository, StaffSeatHoldersPort } from "@futrob/organizations";
 import type { Pool } from "pg";
 import { PendingPlanRequestsQuery } from "@/application/billing/pending-plan-requests.query.ts";
@@ -32,7 +32,11 @@ import {
   BillingProviderSyncQuota,
   BillingStaffSeatLimit,
 } from "@/adapters/billing/plan-limit.bridges.ts";
-import { InMemoryPlanCatalog, PostgresPlanCatalog } from "@/adapters/billing/plan-catalog.ts";
+import {
+  InMemoryPlanCatalog,
+  PLAN_CATALOG_CACHE_TTL_MS,
+  PostgresPlanCatalog,
+} from "@/adapters/billing/plan-catalog.ts";
 import {
   InMemoryPlanRequestRepository,
   PostgresPlanRequestRepository,
@@ -52,10 +56,19 @@ export function createBillingModule(
     readonly transaction: TransactionPort;
     readonly clock: ClockPort;
     readonly ids: IdGeneratorPort;
+    /** Without it the catalog is read on every call. */
+    readonly cachePlanCatalog?: boolean;
   },
 ) {
   const deps = { pool, authorization, ...shared };
-  const catalog = deps.pool ? new PostgresPlanCatalog(deps.pool) : new InMemoryPlanCatalog();
+  const catalog = deps.pool
+    ? new PostgresPlanCatalog(
+        deps.pool,
+        shared.cachePlanCatalog
+          ? { cacheTtlMs: PLAN_CATALOG_CACHE_TTL_MS, clock: deps.clock }
+          : null,
+      )
+    : new InMemoryPlanCatalog();
   const subscriptions = deps.pool
     ? new PostgresSubscriptionRepository(deps.pool)
     : new InMemorySubscriptionRepository();
@@ -159,7 +172,7 @@ export type BillingModule = ReturnType<typeof createBillingModule>;
 /** Adds the plan page query, whose counts come from contexts created after billing. */
 export function withPlanUsage(
   billing: BillingModule,
-  competitions: Pick<CompetitionRepository, "listByOrganization">,
+  activeCompetitions: ActiveCompetitionCount,
   {
     staffSeatHolders,
     organizations,
@@ -172,7 +185,7 @@ export function withPlanUsage(
     ...billing,
     planUsage: new OrganizationPlanUsageQuery({
       plan: billing.useCases.getOrganizationPlan,
-      competitions,
+      activeCompetitions,
       staffSeatHolders,
     }),
     pendingPlanRequests: new PendingPlanRequestsQuery({

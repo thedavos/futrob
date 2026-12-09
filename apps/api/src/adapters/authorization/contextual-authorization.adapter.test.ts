@@ -2,7 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import { TEAM_PERMISSION } from "@futrob/teams";
+import type { Pool } from "pg";
+import { runInPgReadSnapshot } from "@/adapters/persistence/pg-transaction.ts";
+import { runWithAuthorizationRequestMemo } from "@/context/authorization-request-memo.ts";
 import { createRbacMatrixFixture, RBAC_MATRIX_NOW } from "./rbac-matrix.fixture.ts";
+import { openAuthorizationRequestMemo } from "./scope-resolution-memo.ts";
 
 describe("ContextualAuthorizationAdapter", () => {
   it("allows any authenticated actor to read only their own statistics at platform scope", async () => {
@@ -314,5 +318,175 @@ describe("ContextualAuthorizationAdapter", () => {
     expect(participant.allowed).toBe(true);
     expect(wrongTeam.allowed).toBe(false);
     expect(wrongTeam.reason).toBe("scope-mismatch");
+  });
+});
+
+describe("ContextualAuthorizationAdapter reads", () => {
+  function denyRosterRead(fixture: Awaited<ReturnType<typeof createRbacMatrixFixture>>) {
+    return fixture.grants.upsert({
+      id: "deny-roster-read",
+      organizationId: fixture.ids.orgA,
+      actorId: fixture.actors.rosterCaptain,
+      permission: TEAM_PERMISSION.rosterRead,
+      effect: "deny",
+      scopeType: "team",
+      scopeId: fixture.ids.teamA,
+      grantedByActorId: fixture.actors.organizer,
+      reason: null,
+      createdAt: RBAC_MATRIX_NOW,
+      updatedAt: RBAC_MATRIX_NOW,
+    });
+  }
+
+  it("starts the reads a scope implies together instead of one after another", async () => {
+    const fixture = await createRbacMatrixFixture();
+    const findProfile = fixture.profiles.findByActor.bind(fixture.profiles);
+    const findEntry = fixture.entries.findByCompetitionAndTeam.bind(fixture.entries);
+    let releaseProfile: () => void = () => undefined;
+    let profileRequested: () => void = () => undefined;
+    const profileRead = new Promise<void>((resolve) => {
+      profileRequested = resolve;
+    });
+    let entryReads = 0;
+    fixture.profiles.findByActor = async (actorId) => {
+      profileRequested();
+      await new Promise<void>((resolve) => {
+        releaseProfile = resolve;
+      });
+      return findProfile(actorId);
+    };
+    fixture.entries.findByCompetitionAndTeam = (...args) => {
+      entryReads += 1;
+      return findEntry(...args);
+    };
+
+    const decision = fixture.authorization.decide({
+      actorId: fixture.actors.rosterCaptain,
+      permission: TEAM_PERMISSION.rosterRead,
+      scope: fixture.scope("orgA.compA.teamA"),
+    });
+    await profileRead;
+    // The Team entry does not wait for the roster, which waits for the profile.
+    expect(entryReads).toBe(1);
+    releaseProfile();
+
+    await expect(decision).resolves.toMatchObject({ allowed: true });
+  });
+
+  it("resolves an (actor, scope) once per request memo and again in the next request", async () => {
+    const fixture = await createRbacMatrixFixture();
+    const listGrants = fixture.grants.listForActorAndScopes.bind(fixture.grants);
+    let grantReads = 0;
+    fixture.grants.listForActorAndScopes = (...args) => {
+      grantReads += 1;
+      return listGrants(...args);
+    };
+    const scope = fixture.scope("orgA.compA.teamA");
+    const readRoster = () =>
+      fixture.authorization.decide({
+        actorId: fixture.actors.rosterCaptain,
+        permission: TEAM_PERMISSION.rosterRead,
+        scope,
+      });
+
+    const firstRequest = await runWithAuthorizationRequestMemo(async () => {
+      const read = await readRoster();
+      const access = await fixture.authorization.getEffectiveAccess({
+        actorId: fixture.actors.rosterCaptain,
+        scope,
+        permissions: [TEAM_PERMISSION.rosterRead, TEAM_PERMISSION.rosterManage],
+      });
+      await denyRosterRead(fixture);
+      return { read, access, again: await readRoster() };
+    });
+    expect(grantReads).toBe(1);
+    const nextRequest = await runWithAuthorizationRequestMemo(readRoster);
+
+    expect(firstRequest.read.allowed).toBe(true);
+    expect(firstRequest.access.permissions.map((permission) => permission.allowed)).toEqual([
+      true,
+      true,
+    ]);
+    expect(firstRequest.again.allowed).toBe(true);
+    expect(nextRequest.allowed).toBe(false);
+    expect(grantReads).toBe(2);
+  });
+
+  it("keeps each actor's authority apart within one request", async () => {
+    const fixture = await createRbacMatrixFixture();
+    const scope = fixture.scope("orgA.compA.teamA");
+
+    const decisions = await runWithAuthorizationRequestMemo(async () => [
+      await fixture.authorization.decide({
+        actorId: fixture.actors.rosterCaptain,
+        permission: TEAM_PERMISSION.rosterManage,
+        scope,
+      }),
+      await fixture.authorization.decide({
+        actorId: fixture.actors.outsider,
+        permission: TEAM_PERMISSION.rosterManage,
+        scope,
+      }),
+    ]);
+
+    expect(decisions.map((decision) => decision.allowed)).toEqual([true, false]);
+  });
+
+  it("reads for every decision outside a read-only request", async () => {
+    const fixture = await createRbacMatrixFixture();
+    const scope = fixture.scope("orgA.compA.teamA");
+
+    const before = await fixture.authorization.decide({
+      actorId: fixture.actors.rosterCaptain,
+      permission: TEAM_PERMISSION.rosterRead,
+      scope,
+    });
+    await denyRosterRead(fixture);
+    const after = await fixture.authorization.decide({
+      actorId: fixture.actors.rosterCaptain,
+      permission: TEAM_PERMISSION.rosterRead,
+      scope,
+    });
+
+    expect([before.allowed, after.allowed]).toEqual([true, false]);
+  });
+
+  it("opens no request memo inside a transaction", async () => {
+    const client = { query: async () => ({ rows: [] }), release: () => undefined };
+    // Only `connect` and the client's `query`/`release` are used by the snapshot.
+    const pool = { connect: async () => client } as unknown as Pool;
+
+    const [outside, inside] = await runWithAuthorizationRequestMemo(async () => [
+      openAuthorizationRequestMemo(),
+      await runInPgReadSnapshot(pool, async () => openAuthorizationRequestMemo()),
+    ]);
+
+    expect(outside).toBeInstanceOf(Map);
+    expect(inside).toBeUndefined();
+  });
+
+  it("does not keep a failed resolution in the request memo", async () => {
+    const fixture = await createRbacMatrixFixture();
+    const listGrants = fixture.grants.listForActorAndScopes.bind(fixture.grants);
+    let failNext = true;
+    fixture.grants.listForActorAndScopes = (...args) => {
+      if (failNext) {
+        failNext = false;
+        return Promise.reject(new Error("connection reset"));
+      }
+      return listGrants(...args);
+    };
+    const request = {
+      actorId: fixture.actors.rosterCaptain,
+      permission: TEAM_PERMISSION.rosterRead,
+      scope: fixture.scope("orgA.compA.teamA"),
+    };
+
+    await runWithAuthorizationRequestMemo(async () => {
+      await expect(fixture.authorization.decide(request)).rejects.toThrow("connection reset");
+      await expect(fixture.authorization.decide(request)).resolves.toMatchObject({
+        allowed: true,
+      });
+    });
   });
 });

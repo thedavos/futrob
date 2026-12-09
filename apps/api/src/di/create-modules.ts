@@ -22,6 +22,10 @@ import {
 import { PostgresCompetitionRepository } from "@/adapters/competitions/postgres.repository.ts";
 import { CryptoIdGenerator, SystemClock } from "@/adapters/organizations/crypto-ports.ts";
 import { createBillingModule, withPlanUsage } from "./billing.module.ts";
+import {
+  PostgresActiveCompetitionCount,
+  RepositoryActiveCompetitionCount,
+} from "@/adapters/competitions/active-competition-count.query.ts";
 import { createIdentityModule } from "./identity.module.ts";
 import { createAccountDeletion } from "./account-deletion.composition.ts";
 import { createOrganizationMemberDirectory } from "./organization-members.composition.ts";
@@ -51,7 +55,12 @@ export function createModules(input: CreateModulesInput): AppModules {
   const entryGate = new DeferredRosterEntryGate();
   const eventPublisher = new NoopEventPublisher();
 
-  const billing = createBillingModule(pool, deferredAuthorization, { transaction, clock, ids });
+  const billing = createBillingModule(pool, deferredAuthorization, {
+    transaction,
+    clock,
+    ids,
+    cachePlanCatalog: input.cachePlanCatalog ?? false,
+  });
   const competitionMemberships = pool
     ? new PostgresCompetitionMembershipRepository(pool)
     : new InMemoryCompetitionMembershipRepository();
@@ -185,7 +194,13 @@ export function createModules(input: CreateModulesInput): AppModules {
     accountDeletion: createAccountDeletion({ pool, clock, transaction, authInternal }),
     activityCommands: matchOps.activityFeed.commands,
     authorization,
-    billing: withPlanUsage(billing, competitionRepository, organizations.repositories),
+    billing: withPlanUsage(
+      billing,
+      pool
+        ? new PostgresActiveCompetitionCount(pool)
+        : new RepositoryActiveCompetitionCount(competitionRepository),
+      organizations.repositories,
+    ),
     competitionApplications,
     competitions,
     entryInvitations,

@@ -8,6 +8,7 @@ import { HTTPException } from "hono/http-exception";
 import { REQUEST_ID_HEADER } from "@futrob/api-contracts";
 import type { DbHealthStatus } from "@/adapters/persistence/postgres.ts";
 import { AuthInternalServiceError } from "@/context/auth-internal-error.ts";
+import { authorizationRequestMemoMiddleware } from "@/context/authorization-request-memo.ts";
 import { logCorrelatedError, type CorrelationLogger } from "@/context/request-correlation.ts";
 import type { AppModules } from "@/di/create-modules.ts";
 import { apiErrorResponse, openApiHttpExceptionResponse } from "@/http/errors.ts";
@@ -109,6 +110,7 @@ export function createApp(deps: AppDeps): Hono {
     }),
   );
   app.use("/api/v1/*", createRequestCorrelationMiddleware(deps.correlationLogger));
+  app.use("/api/v1/*", authorizationRequestMemoMiddleware());
 
   app.onError((error) => {
     if (error instanceof HTTPException) {

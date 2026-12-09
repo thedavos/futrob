@@ -14,6 +14,8 @@ import {
   CONTRACT_OTHER_ORG,
   CONTRACT_SUPERUSER,
 } from "./billing-adapters.contract.ts";
+import { PostgresActiveCompetitionCount } from "@/adapters/competitions/active-competition-count.query.ts";
+import { asOrganizationId } from "@futrob/shared-kernel";
 import { PostgresPlanCatalog } from "./plan-catalog.ts";
 import { PostgresPlanRequestRepository } from "./plan-requests.ts";
 import { PostgresQuotaLedger } from "./quota-ledger.ts";
@@ -109,6 +111,61 @@ describe.skipIf(!databaseUrl)("Postgres billing adapters", () => {
          WHERE key = 'free'`,
       );
     }
+  });
+
+  it("reuses the cached catalog until it expires and reads live inside a transaction", async () => {
+    let nowMs = Date.parse("2026-12-01T12:00:00.000Z");
+    const catalog = new PostgresPlanCatalog(isolated.pool, {
+      cacheTtlMs: 30_000,
+      clock: { now: () => new Date(nowMs) },
+    });
+    const transaction = new PostgresTransactionPort(isolated.pool);
+    const setFreeVersion = (version: number) =>
+      isolated.pool.query("UPDATE billing_plans SET version = $1 WHERE key = 'free'", [version]);
+    try {
+      expect((await catalog.findOrganizationPlan("free"))?.version).toBe(1);
+      await setFreeVersion(2);
+
+      expect((await catalog.findOrganizationPlan("free"))?.version).toBe(1);
+      const inTransaction = await transaction.runInTransaction(() =>
+        catalog.findOrganizationPlan("free"),
+      );
+      expect(inTransaction?.version).toBe(2);
+
+      nowMs += 30_000;
+      expect((await catalog.findOrganizationPlan("free"))?.version).toBe(2);
+      expect((await catalog.listOrganizationPlans()).map((plan) => plan.key)).toEqual(
+        DEFAULT_ORGANIZATION_PLANS.map((plan) => plan.key),
+      );
+    } finally {
+      await setFreeVersion(1);
+    }
+  });
+
+  it("counts an organization's active competitions in SQL with the plan-limit statuses", async () => {
+    await freshTenants();
+    const statuses = ["draft", "registration", "published", "paused", "finished", "archived"];
+    await isolated.pool.query("DELETE FROM competitions");
+    for (const [index, status] of statuses.entries()) {
+      for (const organizationId of [CONTRACT_ORG, CONTRACT_OTHER_ORG]) {
+        await isolated.pool.query(
+          `INSERT INTO competitions (id, organization_id, name, status, modality, game_edition,
+             platform, region, time_zone, format, created_by_actor_id, created_at, updated_at)
+           VALUES ($1, $2, $1, $3, 'fc-clubs', 'fc26', 'playstation', 'south-america', 'UTC',
+             'league', $4, NOW(), NOW())`,
+          [`${organizationId}-comp-${index}`, organizationId, status, CONTRACT_SUPERUSER],
+        );
+      }
+    }
+    await isolated.pool.query(
+      `UPDATE competitions SET status = 'finished'
+       WHERE organization_id = $1 AND status = 'paused'`,
+      [CONTRACT_OTHER_ORG],
+    );
+    const count = new PostgresActiveCompetitionCount(isolated.pool);
+
+    await expect(count.countActive(asOrganizationId(CONTRACT_ORG))).resolves.toBe(4);
+    await expect(count.countActive(asOrganizationId(CONTRACT_OTHER_ORG))).resolves.toBe(3);
   });
 
   it("rejects an add-on on an organization and a subscription for an unknown organization", async () => {

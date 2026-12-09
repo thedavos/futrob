@@ -131,6 +131,11 @@ export interface CreateModulesInput {
    * product `pool`. Without it the checks share `pool`.
    */
   readonly rateLimitPool?: Pool;
+  /**
+   * Reuses `billing_plans` for `PLAN_CATALOG_CACHE_TTL_MS`. Omitted (tests), every check
+   * reads the table, so a test that edits a plan sees it at once.
+   */
+  readonly cachePlanCatalog?: boolean;
   /** Internal HTTP adapters to `apps/auth` for auth-owned account deletion operations. */
   readonly authInternal?: AuthInternalAdapters;
 }

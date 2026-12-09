@@ -23,13 +23,25 @@ export type ProductPoolLimits = Readonly<{
   statementTimeoutMillis: number;
   /** How long an idle connection stays open before closing. */
   idleTimeoutMillis: number;
+  /**
+   * Server side: longest a session may sit idle inside an open transaction before Postgres
+   * ends it, releasing its row and advisory locks. It bounds one gap between statements,
+   * not the whole transaction.
+   */
+  idleInTransactionTimeoutMillis: number;
 }>;
 
+/**
+ * The idle-in-transaction bound is twice the statement timeout: a transaction may wait
+ * for another pooled query (connection wait plus statement) between its own statements,
+ * but provider HTTP calls run outside transactions.
+ */
 export const DEFAULT_PRODUCT_POOL_LIMITS = {
   max: 15,
   connectionTimeoutMillis: 3_000,
   statementTimeoutMillis: 15_000,
   idleTimeoutMillis: 60_000,
+  idleInTransactionTimeoutMillis: 30_000,
 } as const satisfies ProductPoolLimits;
 
 /**
@@ -50,6 +62,7 @@ export function createPostgresPool(
     max: resolved.max,
     connectionTimeoutMillis: resolved.connectionTimeoutMillis,
     statement_timeout: resolved.statementTimeoutMillis,
+    idle_in_transaction_session_timeout: resolved.idleInTransactionTimeoutMillis,
     idleTimeoutMillis: resolved.idleTimeoutMillis,
     keepAlive: true,
   });
@@ -66,6 +79,15 @@ export type RateLimitPoolLimits = Readonly<{
   statementTimeoutMillis: number;
   /** How long an unused connection stays open, so a quiet spell does not force a reconnect. */
   idleTimeoutMillis: number;
+  /**
+   * Server side: longest a check waits for another check's lock on a counter row. A burst
+   * from one IP or actor queues on the same row while holding pooled connections; past this
+   * the check fails (503, the BFF fails closed) instead of starving the rest of the API. Set
+   * when the connection opens, so the check itself is a single statement.
+   */
+  lockTimeoutMillis: number;
+  /** Server side: checks and purges run no transactions; this ends any left open. */
+  idleInTransactionTimeoutMillis: number;
 }>;
 
 /**
@@ -78,6 +100,8 @@ export const RATE_LIMIT_POOL_LIMITS = {
   connectionTimeoutMillis: 1_000,
   statementTimeoutMillis: 1_000,
   idleTimeoutMillis: 60_000,
+  lockTimeoutMillis: 300,
+  idleInTransactionTimeoutMillis: 5_000,
 } as const satisfies RateLimitPoolLimits;
 
 /**
@@ -103,6 +127,8 @@ export function createRateLimitPostgresPool(
     max: limits.max,
     connectionTimeoutMillis: limits.connectionTimeoutMillis,
     statement_timeout: limits.statementTimeoutMillis,
+    lock_timeout: limits.lockTimeoutMillis,
+    idle_in_transaction_session_timeout: limits.idleInTransactionTimeoutMillis,
     idleTimeoutMillis: limits.idleTimeoutMillis,
     keepAlive: true,
     options: input.options,

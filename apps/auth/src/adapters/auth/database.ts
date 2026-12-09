@@ -13,6 +13,12 @@ export const DEFAULT_AUTH_DB_POOL_MAX = 10;
 export const AUTH_DB_CONNECTION_TIMEOUT_MS = 2_000;
 export const AUTH_DB_IDLE_TIMEOUT_MS = 60_000;
 export const AUTH_DB_STATEMENT_TIMEOUT_MS = 5_000;
+/**
+ * Longest one gap between statements of an open transaction. Actor provisioning holds an
+ * advisory lock in its transaction and makes no outside calls there, so twice the
+ * statement timeout ends only a stuck session and releases its lock and connection.
+ */
+export const AUTH_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS = 10_000;
 
 export interface AuthPoolOptions {
   readonly max?: number;
@@ -35,6 +41,9 @@ export function createAuthPool(
     connectionTimeoutMillis: AUTH_DB_CONNECTION_TIMEOUT_MS,
     idleTimeoutMillis: AUTH_DB_IDLE_TIMEOUT_MS,
     statement_timeout: AUTH_DB_STATEMENT_TIMEOUT_MS,
+    idle_in_transaction_session_timeout: AUTH_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS,
+    // Detects dead peers (failover, NAT reset) on idle sockets, like the API pools.
+    keepAlive: true,
   });
   // An idle client that loses its connection emits here; without a listener Node exits.
   pool.on("error", onIdleError);

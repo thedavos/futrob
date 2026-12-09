@@ -13,6 +13,7 @@ import {
   err,
   ok,
   type ActorId,
+  type AuthorizationBatchPort,
   type AuthorizationPort,
   type CompetitionId,
   type GamePlatform,
@@ -24,7 +25,7 @@ import {
 } from "@futrob/shared-kernel";
 
 export type TeamRosterManagementDependencies = {
-  readonly authorization: AuthorizationPort;
+  readonly authorization: AuthorizationPort & AuthorizationBatchPort;
   readonly entries: {
     list(
       organizationId: OrganizationId,
@@ -38,6 +39,7 @@ export type TeamRosterManagementDependencies = {
   };
   readonly teams: {
     find(organizationId: OrganizationId, teamId: TeamId): Promise<Team | null>;
+    findByIds(organizationId: OrganizationId, teamIds: readonly TeamId[]): Promise<readonly Team[]>;
   };
   readonly rosters: {
     list(
@@ -103,15 +105,16 @@ type VisibleTeam = {
 export class ListTeamRosterManagementUseCase {
   constructor(private readonly deps: TeamRosterManagementDependencies) {}
 
+  /**
+   * Access filters the whole competition before the cursor, so pages and cursors only ever
+   * span teams the actor may read. Roster details load for the resulting page alone.
+   */
   async execute(input: Scope & PageRequest): Promise<Page<TeamRosterManagementSummary>> {
-    const entries = await this.deps.entries.list(input.organizationId, input.competitionId);
-    const visible = (await Promise.all(entries.map((entry) => this.visibleTeam(input, entry))))
-      .filter((row): row is VisibleTeam => row !== null)
-      .sort(compareVisibleTeams);
-
+    const visible = await this.visibleTeams(input);
     const start = findCursorStart(visible, input.cursor);
     const page = visible.slice(start, start + input.limit);
-    const maxSize = await this.deps.capacity.getMaxRosterSize(input.competitionId);
+    const maxSize =
+      page.length > 0 ? await this.deps.capacity.getMaxRosterSize(input.competitionId) : 0;
     const items = await Promise.all(
       page.map(({ team, entry }) => this.buildSummary(input, team, entry, maxSize)),
     );
@@ -123,19 +126,37 @@ export class ListTeamRosterManagementUseCase {
     };
   }
 
-  private async visibleTeam(input: Scope, entry: CompetitionEntry): Promise<VisibleTeam | null> {
-    const team = await this.deps.teams.find(input.organizationId, entry.teamId);
-    if (!team) return null;
-    const decision = await this.deps.authorization.decide({
-      actorId: input.actorId,
-      permission: TEAM_PERMISSION.rosterRead,
-      scope: {
-        organizationId: input.organizationId,
-        competitionId: input.competitionId,
-        teamId: team.id,
-      },
-    });
-    return decision.allowed ? { team, entry } : null;
+  /** One batched decision and one Team read for every entry, sorted for the cursor. */
+  private async visibleTeams(input: Scope): Promise<readonly VisibleTeam[]> {
+    const entries = await this.deps.entries.list(input.organizationId, input.competitionId);
+    const teamIds = [...new Set(entries.map((entry) => entry.teamId))];
+    if (teamIds.length === 0) return [];
+    const [teams, decisions] = await Promise.all([
+      this.deps.teams.findByIds(input.organizationId, teamIds),
+      this.deps.authorization.decideEach({
+        actorId: input.actorId,
+        permission: TEAM_PERMISSION.rosterRead,
+        scopes: teamIds.map((teamId) => ({
+          organizationId: input.organizationId,
+          competitionId: input.competitionId,
+          teamId,
+        })),
+      }),
+    ]);
+    const readable = new Set(
+      teamIds.filter((_teamId, index) => decisions[index]?.allowed === true),
+    );
+    const teamsById = new Map(
+      teams
+        .filter((team) => team.organizationId === input.organizationId)
+        .map((team) => [team.id, team] as const),
+    );
+    return entries
+      .flatMap((entry): VisibleTeam[] => {
+        const team = teamsById.get(entry.teamId);
+        return team && readable.has(team.id) ? [{ team, entry }] : [];
+      })
+      .sort(compareVisibleTeams);
   }
 
   private async buildSummary(

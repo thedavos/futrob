@@ -56,6 +56,10 @@ La lectura de entitlements sin uso (para ocultar UI) exige `organizations.read`.
 
 Límites, cupos y features viven en `billing_plans` (JSONB versionado), sembrado por migración.
 `null` significa ilimitado. Cambiar un número es una actualización de datos, sin código.
+El API reutiliza el catálogo leído durante 30 s, así que un cambio se aplica en ese plazo y
+sin reiniciar; dentro de una transacción se lee en vivo y las suscripciones
+(`billing_subscriptions`) nunca se cachean. El uso del plan cuenta las competiciones activas
+en SQL con `ACTIVE_COMPETITION_STATUSES`, el mismo conjunto que aplica el límite.
 El adapter en memoria usa `DEFAULT_PLAN_CATALOG`, y un test de integración comprueba que la
 semilla de Postgres coincide con él.
 

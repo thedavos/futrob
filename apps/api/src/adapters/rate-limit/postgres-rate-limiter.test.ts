@@ -1,18 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg, { Client } from "pg";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { asActorId } from "@futrob/shared-kernel";
 import { RATE_LIMIT_POLICY } from "@futrob/api-contracts";
 import type { Pool, PoolClient } from "pg";
 import {
   PostgresRateLimiter,
-  postgresQueryable,
   withPoolConnection,
   type PostgresQueryable,
   type WithPostgres,
 } from "./postgres-rate-limiter.ts";
-import { createRateLimitPostgresPool } from "../persistence/postgres.ts";
+import {
+  createRateLimitPostgresPool,
+  RATE_LIMIT_POOL_LIMITS,
+  type RateLimitPoolLimits,
+} from "../persistence/postgres.ts";
+import {
+  PostgresRateLimitWindowPurge,
+  scheduleRateLimitWindowPurge,
+} from "./rate-limit-window-purge.ts";
 import type { RateLimitAttempt, RateLimitPolicies } from "./rate-limit-policies.ts";
 
 const TEST_POLICIES: RateLimitPolicies = {
@@ -62,23 +69,27 @@ function attempt(input: Partial<RateLimitAttempt> = {}): RateLimitAttempt {
   };
 }
 
-describe("PostgresRateLimiter transaction", () => {
-  function scriptedClient(failOn?: RegExp) {
-    const statements: string[] = [];
+describe("PostgresRateLimiter statement", () => {
+  type Sent = { text: string; values: readonly unknown[]; timeoutMs: number | undefined };
+
+  function scriptedClient(rows: (values: readonly unknown[]) => readonly unknown[]) {
+    const sent: Sent[] = [];
     const client: PostgresQueryable = {
-      async query(text) {
-        const statement = text.trim().split(/\s+/)[0] ?? "";
-        statements.push(statement);
-        if (failOn?.test(text)) throw new Error("boom");
-        return { rows: statement === "INSERT" ? [{ request_count: 1 }] : [] };
+      async query(text, values = [], options) {
+        sent.push({ text, values, timeoutMs: options?.timeoutMs });
+        return { rows: rows(values) };
       },
     };
     const withPostgres: WithPostgres = (run) => run(client);
-    return { statements, withPostgres };
+    return { sent, withPostgres };
   }
 
-  it("purges and counts the actor and IP windows in one transaction", async () => {
-    const { statements, withPostgres } = scriptedClient();
+  /** One row per subject sent, counted once. */
+  const countedOnce = (values: readonly unknown[]) =>
+    (values[2] as string[]).map((kind) => ({ subject_kind: kind, request_count: 1 }));
+
+  it("counts the actor and then the IP window in one statement", async () => {
+    const { sent, withPostgres } = scriptedClient(countedOnce);
     const limiter = new PostgresRateLimiter({
       withPostgres,
       fingerprintSecret: "dedicated-test-secret",
@@ -86,11 +97,14 @@ describe("PostgresRateLimiter transaction", () => {
     });
 
     await expect(limiter.check(attempt())).resolves.toEqual({ outcome: "allowed" });
-    expect(statements).toEqual(["BEGIN", "SET", "DELETE", "INSERT", "INSERT", "COMMIT"]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toMatch(/^\s*INSERT\b[\s\S]*\bON CONFLICT\b[\s\S]*\bRETURNING\b/);
+    expect(sent[0]?.values[2]).toEqual(["actor", "ip"]);
+    expect(sent[0]?.values[3]).toEqual([expect.stringMatching(/^[a-f0-9]{64}$/), "1".repeat(64)]);
   });
 
   it("counts only the IP window for a signed-out attempt", async () => {
-    const { statements, withPostgres } = scriptedClient();
+    const { sent, withPostgres } = scriptedClient(countedOnce);
     const limiter = new PostgresRateLimiter({
       withPostgres,
       fingerprintSecret: "dedicated-test-secret",
@@ -100,47 +114,34 @@ describe("PostgresRateLimiter transaction", () => {
     await expect(limiter.check(attempt({ actorId: null }))).resolves.toEqual({
       outcome: "allowed",
     });
-    expect(statements).toEqual(["BEGIN", "SET", "DELETE", "INSERT", "COMMIT"]);
+    expect(sent.map((statement) => statement.values[2])).toEqual([["ip"]]);
   });
 
-  it("reports a failed rollback without a SQLSTATE, so the pool destroys the connection", async () => {
-    const statements: string[] = [];
-    const client: PostgresQueryable = {
-      async query(text) {
-        const statement = text.trim().split(/\s+/)[0] ?? "";
-        statements.push(statement);
-        if (statement === "INSERT" || statement === "ROLLBACK") {
-          throw Object.assign(new Error("server gone"), { code: "57P01" });
-        }
-        return { rows: [] };
-      },
-    };
+  it("decides on the count of each subject", async () => {
+    const { withPostgres } = scriptedClient(() => [
+      { subject_kind: "actor", request_count: 1 },
+      { subject_kind: "ip", request_count: 4 },
+    ]);
     const limiter = new PostgresRateLimiter({
-      withPostgres: (run) => run(client),
+      withPostgres,
       fingerprintSecret: "dedicated-test-secret",
       policies: TEST_POLICIES,
     });
 
-    const failure = await limiter.check(attempt()).catch((error: unknown) => error);
-
-    expect(failure).toBeInstanceOf(Error);
-    expect(failure).not.toHaveProperty("code");
-    expect(statements.at(-1)).toBe("ROLLBACK");
+    await expect(limiter.check(attempt())).resolves.toMatchObject({
+      outcome: "limited",
+      limitedBy: "ip",
+    });
   });
 
-  it("gives each statement what is left of the budget, so a slow COMMIT can use it", async () => {
+  it("gives the statement what is left of the budget after the connection checkout", async () => {
     let now = 0;
-    const timeouts: string[] = [];
-    const client: PostgresQueryable = {
-      async query(text, _values, options) {
-        const statement = text.trim().split(/\s+/)[0] ?? "";
-        timeouts.push(`${statement} ${options?.timeoutMs}`);
-        now += 100;
-        return { rows: statement === "INSERT" ? [{ request_count: 1 }] : [] };
-      },
-    };
+    const { sent, withPostgres: run } = scriptedClient(countedOnce);
     const limiter = new PostgresRateLimiter({
-      withPostgres: (run) => run(client),
+      withPostgres: (operation) => {
+        now += 400;
+        return run(operation);
+      },
       fingerprintSecret: "dedicated-test-secret",
       policies: TEST_POLICIES,
       budgetMs: 2_500,
@@ -148,29 +149,17 @@ describe("PostgresRateLimiter transaction", () => {
     });
 
     await expect(limiter.check(attempt())).resolves.toEqual({ outcome: "allowed" });
-    expect(timeouts).toEqual([
-      "BEGIN 2500",
-      "SET 2400",
-      "DELETE 2300",
-      "INSERT 2200",
-      "INSERT 2100",
-      "COMMIT 2000",
-    ]);
+    expect(sent.map((statement) => statement.timeoutMs)).toEqual([2_100]);
   });
 
-  it("fails closed without sending COMMIT once the budget is spent", async () => {
+  it("fails closed without sending the statement once the budget is spent", async () => {
     let now = 0;
-    const statements: string[] = [];
-    const client: PostgresQueryable = {
-      async query(text) {
-        const statement = text.trim().split(/\s+/)[0] ?? "";
-        statements.push(statement);
-        now += statement === "INSERT" ? 1_300 : 0;
-        return { rows: statement === "INSERT" ? [{ request_count: 1 }] : [] };
-      },
-    };
+    const { sent, withPostgres: run } = scriptedClient(countedOnce);
     const limiter = new PostgresRateLimiter({
-      withPostgres: (run) => run(client),
+      withPostgres: (operation) => {
+        now += 2_500;
+        return run(operation);
+      },
       fingerprintSecret: "dedicated-test-secret",
       policies: TEST_POLICIES,
       budgetMs: 2_500,
@@ -178,23 +167,35 @@ describe("PostgresRateLimiter transaction", () => {
     });
 
     await expect(limiter.check(attempt())).rejects.toThrow("ran out of time");
-    expect(statements).toEqual(["BEGIN", "SET", "DELETE", "INSERT", "INSERT", "ROLLBACK"]);
+    expect(sent).toEqual([]);
   });
 
-  it("rolls back and rethrows when a statement fails", async () => {
-    const { statements, withPostgres } = scriptedClient(/INSERT/);
+  it("fails closed when a subject's count is missing", async () => {
+    const { withPostgres } = scriptedClient(() => [{ subject_kind: "actor", request_count: 1 }]);
     const limiter = new PostgresRateLimiter({
       withPostgres,
       fingerprintSecret: "dedicated-test-secret",
       policies: TEST_POLICIES,
     });
 
-    await expect(limiter.check(attempt())).rejects.toThrow("boom");
-    expect(statements).toEqual(["BEGIN", "SET", "DELETE", "INSERT", "ROLLBACK"]);
+    await expect(limiter.check(attempt())).rejects.toThrow("valid count");
+  });
+
+  it("rethrows a failed statement", async () => {
+    const lockTimeout = Object.assign(new Error("lock timeout"), { code: "55P03" });
+    const limiter = new PostgresRateLimiter({
+      withPostgres: async () => {
+        throw lockTimeout;
+      },
+      fingerprintSecret: "dedicated-test-secret",
+      policies: TEST_POLICIES,
+    });
+
+    await expect(limiter.check(attempt())).rejects.toBe(lockTimeout);
   });
 
   it("rejects an IP fingerprint that is not a SHA-256 digest", async () => {
-    const { statements, withPostgres } = scriptedClient();
+    const { sent, withPostgres } = scriptedClient(countedOnce);
     const limiter = new PostgresRateLimiter({
       withPostgres,
       fingerprintSecret: "dedicated-test-secret",
@@ -204,7 +205,49 @@ describe("PostgresRateLimiter transaction", () => {
     await expect(limiter.check(attempt({ ipFingerprint: "203.0.113.9" }))).rejects.toThrow(
       "SHA-256",
     );
-    expect(statements).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("scheduleRateLimitWindowPurge", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("purges on every tick, skips a tick while a run is in progress and reports failures", async () => {
+    vi.useFakeTimers();
+    const runs: number[] = [];
+    const errors: unknown[] = [];
+    let finishRun: () => void = () => undefined;
+    let now = 1_000;
+    const schedule = scheduleRateLimitWindowPurge({
+      purge: {
+        run: (nowMs) => {
+          runs.push(nowMs);
+          if (runs.length === 2) return Promise.reject(new Error("purge failed"));
+          return new Promise((resolve) => {
+            finishRun = () => resolve({ deleted: 0 });
+          });
+        },
+      },
+      nowMs: () => now,
+      onError: (error) => errors.push(error),
+      intervalMs: 100,
+    });
+
+    await vi.advanceTimersByTimeAsync(100);
+    now = 2_000;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(runs).toEqual([1_000]);
+
+    finishRun();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(runs).toEqual([1_000, 2_000]);
+    expect(errors).toEqual([new Error("purge failed")]);
+
+    await schedule.stop();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(runs).toHaveLength(2);
   });
 });
 
@@ -257,9 +300,11 @@ describe("withPoolConnection", () => {
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
 const schemas: string[] = [];
+const pools: Pool[] = [];
 
 suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
   afterEach(async () => {
+    await Promise.all(pools.splice(0).map((pool) => pool.end()));
     const client = new Client({ connectionString: databaseUrl });
     await client.connect();
     try {
@@ -276,6 +321,40 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
     await expect(limiter.check(attempt())).resolves.toEqual({ outcome: "allowed" });
   });
 
+  it("sends one statement per check on a pool connection that already has its lock timeout", async () => {
+    const { pool, policies } = await createLimiter();
+    const statements: string[] = [];
+    const counted: WithPostgres = (run) =>
+      withPoolConnection(pool)((client) =>
+        run({
+          query: (text, values, options) => {
+            statements.push(text);
+            return client.query(text, values, options);
+          },
+        }),
+      );
+    const limiter = new PostgresRateLimiter({
+      withPostgres: counted,
+      fingerprintSecret: "dedicated-test-secret",
+      policies,
+    });
+
+    await limiter.check(attempt());
+    await limiter.check(attempt({ actorId: null }));
+
+    expect(statements).toHaveLength(2);
+    const settings = await pool.query(
+      `SELECT current_setting('lock_timeout') AS lock_timeout,
+              current_setting('idle_in_transaction_session_timeout') AS idle_in_transaction`,
+    );
+    expect(settings.rows).toEqual([
+      {
+        lock_timeout: `${RATE_LIMIT_POOL_LIMITS.lockTimeoutMillis}ms`,
+        idle_in_transaction: `${RATE_LIMIT_POOL_LIMITS.idleInTransactionTimeoutMillis / 1000}s`,
+      },
+    ]);
+  });
+
   it("limits actor attempts once the actor window is full", async () => {
     const { limiter } = await createLimiter();
     await limiter.check(attempt());
@@ -289,7 +368,7 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
   });
 
   it("limits signed-out attempts by IP alone", async () => {
-    const { limiter } = await createLimiter();
+    const { limiter, query } = await createLimiter();
     const anonymous = attempt({
       actorId: null,
       policy: RATE_LIMIT_POLICY.invitationPublicPreview,
@@ -302,86 +381,24 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
       limitedBy: "ip",
       retryAfterSeconds: expect.any(Number),
     });
+    const kinds = await query("SELECT DISTINCT subject_kind FROM app_rate_limit_windows");
+    expect(kinds.rows).toEqual([{ subject_kind: "ip" }]);
   });
 
-  it("removes stale windows before counting", async () => {
+  it("leaves expired windows to the purge, so a check deletes nothing", async () => {
     const { limiter, query } = await createLimiter();
-    await query(
-      `INSERT INTO app_rate_limit_windows
-        (policy, subject_kind, subject_fingerprint, window_started_at, request_count)
-       VALUES ($1, 'actor', $2, 0, 1)`,
-      [RATE_LIMIT_POLICY.eaClubSearch, "a".repeat(64)],
-    );
+    await insertWindow(query, { fingerprint: "a".repeat(64), startedAt: 0 });
 
     await limiter.check(attempt({ nowMs: 1_800_000 }));
 
     const stale = await query(
       "SELECT COUNT(*)::int AS count FROM app_rate_limit_windows WHERE window_started_at = 0",
     );
-    expect(stale.rows).toEqual([{ count: 0 }]);
-  });
-
-  it("retains active short-policy windows when policy lengths do not divide evenly", async () => {
-    const { limiter, query } = await createLimiter({
-      ...TEST_POLICIES,
-      [RATE_LIMIT_POLICY.invitationAccept]: {
-        windowSeconds: 901,
-        actorMaxAttempts: 1,
-        ipMaxAttempts: 1,
-      },
-    });
-    await query(
-      `INSERT INTO app_rate_limit_windows
-        (policy, subject_kind, subject_fingerprint, window_started_at, request_count)
-       VALUES ($1, 'ip', $2, 1800000, 2)`,
-      [RATE_LIMIT_POLICY.eaClubSearch, "1".repeat(64)],
-    );
-
-    await limiter.check(attempt({ nowMs: 1_805_000 }));
-
-    const row = await query(
-      `SELECT request_count FROM app_rate_limit_windows
-       WHERE policy = $1 AND subject_kind = 'ip' AND subject_fingerprint = $2
-         AND window_started_at = 1800000`,
-      [RATE_LIMIT_POLICY.eaClubSearch, "1".repeat(64)],
-    );
-    expect(row.rows).toEqual([{ request_count: 3 }]);
-  });
-
-  it("skips an expired window another check is purging instead of waiting on it", async () => {
-    const { limiter, query, connect } = await createLimiter();
-    const expired = [RATE_LIMIT_POLICY.eaClubSearch, "ip", "9".repeat(64)];
-    await query(
-      `INSERT INTO app_rate_limit_windows
-        (policy, subject_kind, subject_fingerprint, window_started_at, request_count)
-       VALUES ($1, $2, $3, 0, 1)`,
-      expired,
-    );
-    const concurrentPurge = await connect();
-    try {
-      await concurrentPurge.query("BEGIN");
-      await concurrentPurge.query(
-        `SELECT 1 FROM app_rate_limit_windows
-         WHERE policy = $1 AND subject_kind = $2 AND subject_fingerprint = $3
-         FOR UPDATE`,
-        expired,
-      );
-
-      const decision = await limiter.check(attempt({ nowMs: 10_000_000 }));
-      await concurrentPurge.query("ROLLBACK");
-
-      expect(decision).toEqual({ outcome: "allowed" });
-      const remaining = await query(
-        "SELECT subject_fingerprint FROM app_rate_limit_windows WHERE window_started_at = 0",
-      );
-      expect(remaining.rows).toEqual([{ subject_fingerprint: "9".repeat(64) }]);
-    } finally {
-      await concurrentPurge.end();
-    }
+    expect(stale.rows).toEqual([{ count: 1 }]);
   });
 
   it("gives up with a lock timeout instead of queueing behind a held counter row", async () => {
-    const { limiter, connect } = await createLimiter(TEST_POLICIES, { lockTimeoutMs: 50 });
+    const { limiter, connect } = await createLimiter(TEST_POLICIES, { lockTimeoutMillis: 50 });
     await limiter.check(attempt({ actorId: null }));
     const holder = await connect();
     try {
@@ -399,27 +416,41 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
     }
   });
 
+  it("counts neither subject when the IP counter is locked after the actor's was updated", async () => {
+    const { limiter, query, connect } = await createLimiter(TEST_POLICIES, {
+      lockTimeoutMillis: 50,
+    });
+    await limiter.check(attempt());
+    const holder = await connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query(
+        "SELECT 1 FROM app_rate_limit_windows WHERE subject_kind = 'ip' FOR UPDATE",
+      );
+
+      await expect(limiter.check(attempt())).rejects.toMatchObject({ code: "55P03" });
+    } finally {
+      await holder.query("ROLLBACK");
+      await holder.end();
+    }
+    const counts = await query(
+      "SELECT subject_kind, request_count FROM app_rate_limit_windows ORDER BY subject_kind",
+    );
+    expect(counts.rows).toEqual([
+      { subject_kind: "actor", request_count: 1 },
+      { subject_kind: "ip", request_count: 1 },
+    ]);
+  });
+
   it("fails a burst of checks on a held counter without taking the product pool", async () => {
-    const { schema, connect } = await createLimiter();
-    const rateLimitPool = createRateLimitPostgresPool({
-      databaseUrl,
-      onIdleError: () => undefined,
-      limits: {
-        max: 1,
-        connectionTimeoutMillis: 200,
-        statementTimeoutMillis: 2_000,
-        idleTimeoutMillis: 10_000,
-      },
-      options: `-c search_path=${schema}`,
+    const { limiter, connect } = await createLimiter(TEST_POLICIES, {
+      max: 1,
+      connectionTimeoutMillis: 200,
+      statementTimeoutMillis: 2_000,
+      lockTimeoutMillis: 200,
     });
     const productPool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
-    if (!rateLimitPool) throw new Error("TEST_DATABASE_URL is required");
-    const limiter = new PostgresRateLimiter({
-      withPostgres: withPoolConnection(rateLimitPool),
-      fingerprintSecret: "dedicated-test-secret",
-      policies: TEST_POLICIES,
-      lockTimeoutMs: 200,
-    });
+    pools.push(productPool);
     await limiter.check(attempt({ actorId: null }));
     const holder = await connect();
     try {
@@ -450,27 +481,7 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
     } finally {
       await holder.query("ROLLBACK");
       await holder.end();
-      await rateLimitPool.end();
-      await productPool.end();
     }
-  });
-
-  it("waits for a COMMIT slower than one statement and counts the attempt once", async () => {
-    const { limiter, query } = await createLimiter();
-    // Delays only the COMMIT reply: a deferred trigger runs while the transaction commits.
-    await query(`
-      CREATE FUNCTION slow_commit() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN PERFORM pg_sleep(0.9); RETURN NULL; END $$;
-      CREATE CONSTRAINT TRIGGER slow_commit AFTER INSERT OR UPDATE ON app_rate_limit_windows
-        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
-        WHEN (NEW.subject_kind = 'ip') EXECUTE FUNCTION slow_commit();
-    `);
-
-    const decision = await limiter.check(attempt({ actorId: null }));
-
-    expect(decision).toEqual({ outcome: "allowed" });
-    const rows = await query("SELECT request_count FROM app_rate_limit_windows");
-    expect(rows.rows).toEqual([{ request_count: 1 }]);
   });
 
   it("atomically counts concurrent attempts without storing actor or IP subjects", async () => {
@@ -500,12 +511,118 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
     expect(rows.every((row) => /^[a-f0-9]{64}$/.test(row.subject_fingerprint))).toBe(true);
     expect(JSON.stringify(rows)).not.toContain("sensitive-actor");
   });
+
+  it("does not deadlock when concurrent checks share an actor and differ in IP", async () => {
+    const { limiter, query } = await createLimiter({
+      ...TEST_POLICIES,
+      [RATE_LIMIT_POLICY.eaClubSearch]: {
+        windowSeconds: 60,
+        actorMaxAttempts: 100,
+        ipMaxAttempts: 100,
+      },
+    });
+
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        limiter.check(attempt({ ipFingerprint: String(index % 4).repeat(64) })),
+      ),
+    );
+
+    const actor = await query(
+      "SELECT request_count FROM app_rate_limit_windows WHERE subject_kind = 'actor'",
+    );
+    expect(actor.rows).toEqual([{ request_count: 20 }]);
+  });
 });
 
-/** Fresh schema per test; each check gets its own connection, like a pooled checkout. */
+suite("PostgresRateLimitWindowPurge on Postgres (migration 0043)", () => {
+  afterEach(async () => {
+    await Promise.all(pools.splice(0).map((pool) => pool.end()));
+    const client = new Client({ connectionString: databaseUrl });
+    await client.connect();
+    try {
+      for (const schema of schemas.splice(0)) {
+        await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      }
+    } finally {
+      await client.end();
+    }
+  });
+
+  it("removes windows older than the longest policy and keeps the rest", async () => {
+    const { pool, query, policies } = await createLimiter();
+    await insertWindow(query, { fingerprint: "a".repeat(64), startedAt: 0 });
+    await insertWindow(query, { fingerprint: "b".repeat(64), startedAt: 1_000_000 });
+    const purge = new PostgresRateLimitWindowPurge({
+      withPostgres: withPoolConnection(pool),
+      policies,
+    });
+
+    // The longest test policy lasts 900 s: windows from before 1_800_000 - 900_000 expire.
+    await expect(purge.run(1_800_000)).resolves.toEqual({ deleted: 1 });
+
+    const remaining = await query("SELECT window_started_at FROM app_rate_limit_windows");
+    expect(remaining.rows).toEqual([{ window_started_at: "1000000" }]);
+  });
+
+  it("deletes in bounded batches and stops at the run's batch budget", async () => {
+    const { pool, query, policies } = await createLimiter();
+    for (const digit of ["1", "2", "3", "4", "5"]) {
+      await insertWindow(query, { fingerprint: digit.repeat(64), startedAt: 0 });
+    }
+    const purge = new PostgresRateLimitWindowPurge({
+      withPostgres: withPoolConnection(pool),
+      policies,
+      batchSize: 2,
+      maxBatches: 2,
+    });
+
+    await expect(purge.run(10_000_000)).resolves.toEqual({ deleted: 4 });
+    await expect(purge.run(10_000_000)).resolves.toEqual({ deleted: 1 });
+  });
+
+  it("skips an expired window a check or another purge holds instead of waiting on it", async () => {
+    const { pool, query, connect, policies } = await createLimiter();
+    await insertWindow(query, { fingerprint: "9".repeat(64), startedAt: 0 });
+    await insertWindow(query, { fingerprint: "8".repeat(64), startedAt: 0 });
+    const purge = new PostgresRateLimitWindowPurge({
+      withPostgres: withPoolConnection(pool),
+      policies,
+    });
+    const holder = await connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query(
+        "SELECT 1 FROM app_rate_limit_windows WHERE subject_fingerprint = $1 FOR UPDATE",
+        ["9".repeat(64)],
+      );
+
+      await expect(purge.run(10_000_000)).resolves.toEqual({ deleted: 1 });
+    } finally {
+      await holder.query("ROLLBACK");
+      await holder.end();
+    }
+    const remaining = await query("SELECT subject_fingerprint FROM app_rate_limit_windows");
+    expect(remaining.rows).toEqual([{ subject_fingerprint: "9".repeat(64) }]);
+  });
+});
+
+async function insertWindow(
+  query: (text: string, values?: readonly unknown[]) => Promise<{ rows: readonly unknown[] }>,
+  input: Readonly<{ fingerprint: string; startedAt: number }>,
+) {
+  await query(
+    `INSERT INTO app_rate_limit_windows
+      (policy, subject_kind, subject_fingerprint, window_started_at, request_count)
+     VALUES ($1, 'ip', $2, $3, 1)`,
+    [RATE_LIMIT_POLICY.eaClubSearch, input.fingerprint, input.startedAt],
+  );
+}
+
+/** Fresh schema per test, checked through the production rate-limit pool settings. */
 async function createLimiter(
   policies: RateLimitPolicies = TEST_POLICIES,
-  options: Readonly<{ lockTimeoutMs?: number }> = {},
+  limits: Partial<RateLimitPoolLimits> = {},
 ) {
   const schema = `rate_limit_${randomUUID().replaceAll("-", "")}`;
   schemas.push(schema);
@@ -515,14 +632,6 @@ async function createLimiter(
     await client.connect();
     await client.query(`SET search_path TO "${schema}"`);
     return client;
-  };
-  const withPostgres: WithPostgres = async (run) => {
-    const client = await connect();
-    try {
-      return await run(postgresQueryable(client));
-    } finally {
-      await client.end();
-    }
   };
 
   const bootstrap = new Client({ connectionString: databaseUrl });
@@ -538,16 +647,25 @@ async function createLimiter(
   );
   await setup.end();
 
+  const pool = createRateLimitPostgresPool({
+    databaseUrl,
+    onIdleError: () => undefined,
+    limits: { ...RATE_LIMIT_POOL_LIMITS, ...limits },
+    options: `-c search_path=${schema}`,
+  });
+  if (!pool) throw new Error("TEST_DATABASE_URL is required");
+  pools.push(pool);
+
   return {
     limiter: new PostgresRateLimiter({
-      withPostgres,
+      withPostgres: withPoolConnection(pool),
       fingerprintSecret: "dedicated-test-secret",
       policies,
-      lockTimeoutMs: options.lockTimeoutMs,
     }),
-    schema,
+    pool,
+    policies,
     query: (text: string, values?: readonly unknown[]) =>
-      withPostgres((c) => c.query(text, values)),
+      pool.query(text, values ? [...values] : []),
     connect,
   };
 }

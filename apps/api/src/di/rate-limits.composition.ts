@@ -8,6 +8,11 @@ import {
 } from "@/adapters/rate-limit/postgres-rate-limiter.ts";
 import { fingerprintRateLimitSubject } from "@/adapters/rate-limit/rate-limit-fingerprint.ts";
 import {
+  PostgresRateLimitWindowPurge,
+  scheduleRateLimitWindowPurge,
+  type RateLimitPurgeSchedule,
+} from "@/adapters/rate-limit/rate-limit-window-purge.ts";
+import {
   DEFAULT_RATE_LIMIT_POLICIES,
   parseRateLimitPolicies,
   type RateLimitConfigInvalidError,
@@ -66,4 +71,28 @@ export function createRateLimitCheck(
       });
     },
   };
+}
+
+/**
+ * Purges expired windows of the Postgres limiter on a timer (ADR-0034). `null` without a
+ * pool (the in-memory limiter drops its own windows) or without a fingerprint secret (no
+ * check ever writes a window).
+ */
+export function startRateLimitWindowPurge(
+  input: Readonly<{
+    pool: Pool | undefined;
+    clock: ClockPort;
+    settings: RateLimitSettings | undefined;
+    onError: (error: Error) => void;
+  }>,
+): RateLimitPurgeSchedule | null {
+  if (!input.pool || !input.settings?.fingerprintSecret) return null;
+  return scheduleRateLimitWindowPurge({
+    purge: new PostgresRateLimitWindowPurge({
+      withPostgres: withPoolConnection(input.pool),
+      policies: input.settings.policies ?? DEFAULT_RATE_LIMIT_POLICIES,
+    }),
+    nowMs: () => input.clock.now().getTime(),
+    onError: input.onError,
+  });
 }
