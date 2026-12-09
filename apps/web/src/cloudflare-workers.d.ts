@@ -24,3 +24,8 @@ declare module "cloudflare:workers" {
     SENTRY_ENVIRONMENT?: string;
   };
 }
+
+/** Workers extends the Cache API with the zone's default cache. */
+interface CacheStorage {
+  readonly default?: Cache;
+}
