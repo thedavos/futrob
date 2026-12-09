@@ -63,7 +63,7 @@ DEC-087 en [open-decisions](/product/open-decisions.md).
   consumidor: no existen rutas de portal por organización.
 - Cambiar un slug no deja redirecciones. Si el portal las necesita, requerirá historial de slugs y
   un ADR propio.
-- Un escudo reemplazado queda huérfano en R2, la misma deuda de ADR-0020.
+- Un escudo reemplazado queda huérfano en R2, la misma deuda de ADR-0020 (#429).
 - Los campos nuevos de `MembershipSummary` y de la respuesta de creación son aditivos; los
   clientes móviles actuales no se rompen.
 - Una clave de creación repetida devuelve la organización ya creada solo si nombre, zona y slug

@@ -42,6 +42,7 @@ describe("handleGameDataSyncJob", () => {
       Authorization: "Bearer secret",
       "X-Request-ID": "60efe215-1cf7-44ac-bc90-65d8eb4c82b3",
     });
+    expect(request?.init?.signal).toBeInstanceOf(AbortSignal);
     expect(result).toEqual({ action: "ack" });
   });
 

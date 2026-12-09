@@ -75,12 +75,31 @@ export function withWorkerSentry<
   ) as T;
 }
 
-/** No-op unless the SDK was initialized (dev stays console-only). */
-export function captureWorkerError(cause: unknown, context?: Record<string, string>): void {
+/** Diagnostics that are not worth a searchable tag, such as validation issue paths. */
+export type WorkerErrorExtras = Readonly<Record<string, string | readonly string[]>>;
+
+/** Reports a Worker failure with searchable per-event tags; {@link captureWorkerError} in production. */
+export type WorkerErrorReporter = (
+  cause: unknown,
+  tags: Readonly<Record<string, string>>,
+  extras?: WorkerErrorExtras,
+) => void;
+
+/**
+ * No-op unless the SDK was initialized (dev stays console-only). `tags` (`handler`, `job`,
+ * `cron`, `job_id`, …) are searchable and, like `extras`, live on a scope created for this
+ * event only: concurrent jobs in one invocation never inherit each other's `job` tag.
+ */
+export function captureWorkerError(
+  cause: unknown,
+  tags?: Readonly<Record<string, string>>,
+  extras?: WorkerErrorExtras,
+): void {
   if (!Sentry.getClient()) return;
   if (isExpectedFailure(cause)) return;
-  if (context) {
-    Sentry.getCurrentScope().setExtras(context);
-  }
-  Sentry.captureException(cause);
+  Sentry.withScope((scope) => {
+    if (tags) scope.setTags(tags);
+    if (extras) scope.setExtras(extras);
+    Sentry.captureException(cause);
+  });
 }

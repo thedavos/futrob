@@ -44,7 +44,7 @@ part of this Railway API's OpenAPI document. It uses the Better Auth session and
 `organizations.read` access for the submitted tenant before it persists through the internal API and
 publishes only `jobId` and `requestId` to `JOB_QUEUE`. Queue deliveries use the
 durable `availableAt` value for delayed retries, stop after the configured attempts, and fall through
-to `futrob-job-dlq`. A one-minute Cron calls `POST /internal/game-data/sync-jobs/enqueue-due`
+to `futrob-job-dlq` (alerting and manual redrive: `docs/operations/job-queue-dlq.md`). A one-minute Cron calls `POST /internal/game-data/sync-jobs/enqueue-due`
 to persist recent-matches jobs for connected EA clubs that have a scheduled or
 awaiting-selection slot inside the candidate window. Active jobs and finished jobs inside a
 15-minute cooldown are excluded before the 240-target read limit. Never-synced targets

@@ -1,0 +1,55 @@
+name: Job DLQ Backlog
+
+# Alerts when a provider sync job reached a dead letter queue (backlog > 0). Nothing consumes the
+# DLQs, so a message stays there for inspection and manual redrive until its retention ends:
+# docs/operations/job-queue-dlq.md. A failed run is the alert (GitHub notifies on failed
+# scheduled runs); it keeps failing until the backlog is drained.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: job-dlq-backlog
+  cancel-in-progress: false
+
+jobs:
+  backlog:
+    name: ${{ matrix.queue }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        queue: [futrob-job-dlq, futrob-job-dlq-staging]
+    steps:
+      - name: Read backlog from Cloudflare Queues
+        env:
+          # API token with Account › Queues › Read.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_QUEUES_READ_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          QUEUE_NAME: ${{ matrix.queue }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::warning::CLOUDFLARE_QUEUES_READ_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; DLQ backlog is unmonitored."
+            exit 0
+          fi
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/queues"
+          auth=(-H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
+          queues=$(curl -sS --fail-with-body --max-time 20 "${auth[@]}" "${api}?per_page=100")
+          queue_id=$(jq -r --arg name "$QUEUE_NAME" \
+            '.result[] | select(.queue_name == $name) | .queue_id' <<<"$queues")
+          if [ -z "$queue_id" ]; then
+            echo "::warning::Queue ${QUEUE_NAME} does not exist in this account yet."
+            exit 0
+          fi
+          metrics=$(curl -sS --fail-with-body --max-time 20 "${auth[@]}" "${api}/${queue_id}/metrics")
+          backlog=$(jq -r '.result.backlog_count // 0' <<<"$metrics")
+          oldest=$(jq -r '.result.oldest_message_timestamp_ms // empty' <<<"$metrics")
+          echo "${QUEUE_NAME}: backlog_count=${backlog} oldest_message_timestamp_ms=${oldest:-none}"
+          if [ "$backlog" -gt 0 ]; then
+            echo "::error::${QUEUE_NAME} holds ${backlog} dead-lettered message(s). Inspect and redrive: docs/operations/job-queue-dlq.md"
+            exit 1
+          fi
