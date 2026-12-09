@@ -84,4 +84,55 @@ describe("InMemoryFixturePlanRepository", () => {
     expect(replay.created).toBe(false);
     expect(replay.plan.id).toBe(first.id);
   });
+
+  it("reads active team ids and single-encounter placement preserving totalRounds", async () => {
+    const repository = new InMemoryFixturePlanRepository();
+    const fixture = generateFixturePlan({
+      organizationId: asOrganizationId("org-1"),
+      competitionId: asCompetitionId("competition-multi"),
+      generationVersion: 1,
+      rulesVersion: 1,
+      format: "league-playoffs",
+      timeZone: "America/Lima",
+      startsAt: new Date("2026-09-01T01:00:00.000Z"),
+      roundIntervalDays: 7,
+      officialMatchCounts: { regular: 1, knockout: 2 },
+      resolutionModes: { regular: "independent_matches", knockout: "aggregate_score" },
+      seed: [asTeamId("team-a"), asTeamId("team-b"), asTeamId("team-c"), asTeamId("team-d")],
+      homeAndAway: false,
+    });
+    await repository.save(fixture);
+
+    const activeTeams = await repository.listActiveTeamIds(
+      fixture.organizationId,
+      fixture.competitionId,
+    );
+    expect([...activeTeams].sort()).toEqual(["team-a", "team-b", "team-c", "team-d"]);
+
+    const expectedTotalRounds = fixture.stages.reduce((sum, stage) => sum + stage.rounds.length, 0);
+    const regularEncounter = fixture.stages[0]!.rounds[0]!.encounters[0]!;
+    expect(
+      await repository.findActiveEncounterPlacement({
+        organizationId: fixture.organizationId,
+        competitionId: fixture.competitionId,
+        encounterId: regularEncounter.id,
+      }),
+    ).toEqual({
+      roundNumber: 1,
+      totalRounds: expectedTotalRounds,
+      resolutionMode: regularEncounter.series?.resolutionMode ?? null,
+    });
+
+    await repository.markSuperseded(fixture.organizationId, fixture.competitionId, "other-plan");
+    expect(
+      await repository.listActiveTeamIds(fixture.organizationId, fixture.competitionId),
+    ).toEqual([]);
+    expect(
+      await repository.findActiveEncounterPlacement({
+        organizationId: fixture.organizationId,
+        competitionId: fixture.competitionId,
+        encounterId: regularEncounter.id,
+      }),
+    ).toBeNull();
+  });
 });

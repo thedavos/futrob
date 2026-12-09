@@ -1,19 +1,63 @@
-export const NOTIFICATION_AUDIT_SQL = `
-  SELECT '06:publication:' || id AS id, organization_id, competition_id, actor_id,
-    'competitions.published'::text AS action, NULL::text AS reason,
-    opened_at AS occurred_at, NULL::text AS request_id,
-    'competition'::text AS object_type, resource_id AS object_id,
-    subject->>'competitionName' AS object_label, NULL::text AS object_href
-  FROM activity_entries WHERE kind = 'competition_published' AND audience = 'organization'
-  UNION ALL
-  SELECT '04:entry:' || source_id, organization_id, competition_id, actor_id,
-    'competitions.entry_registered', NULL::text, opened_at, NULL::text,
-    'competition', resource_id, subject->>'teamName', NULL::text
-  FROM activity_entries WHERE kind = 'competition_entry' AND audience = 'organization'
-  UNION ALL
-  SELECT '05:entry-decision:' || source_id, organization_id, competition_id, actor_id,
-    'competitions.' || (subject->>'outcome'), NULL::text, opened_at, NULL::text,
-    'competition', resource_id, subject->>'teamName', NULL::text
-  FROM activity_entries WHERE kind = 'organizer_decision' AND audience = 'organization'
-    AND subject->>'outcome' IN ('entry_approved', 'entry_rejected')
-`;
+import type { AuditSqlBranch } from "@/adapters/persistence/postgres-audit-source.ts";
+
+export const NOTIFICATION_AUDIT_BRANCHES: readonly AuditSqlBranch[] = [
+  {
+    from: "activity_entries",
+    baseWhere: "kind = 'competition_published' AND audience = 'organization'",
+    actions: ["competitions.published"],
+    columns: {
+      id: "'06:publication:' || id",
+      organizationId: "organization_id",
+      competitionId: "competition_id",
+      actorId: "actor_id",
+      action: "'competitions.published'::text",
+      reason: null,
+      occurredAt: "opened_at",
+      requestId: null,
+      objectType: "'competition'::text",
+      objectId: "resource_id",
+      objectLabel: "subject->>'competitionName'",
+    },
+  },
+  {
+    from: "activity_entries",
+    baseWhere: "kind = 'competition_entry' AND audience = 'organization'",
+    actions: ["competitions.entry_registered"],
+    columns: {
+      id: "'04:entry:' || source_id",
+      organizationId: "organization_id",
+      competitionId: "competition_id",
+      actorId: "actor_id",
+      action: "'competitions.entry_registered'::text",
+      reason: null,
+      occurredAt: "opened_at",
+      requestId: null,
+      objectType: "'competition'::text",
+      objectId: "resource_id",
+      objectLabel: "subject->>'teamName'",
+    },
+  },
+  {
+    from: "activity_entries",
+    baseWhere:
+      "kind = 'organizer_decision' AND audience = 'organization' AND subject->>'outcome' IN ('entry_approved', 'entry_rejected')",
+    actions: ["competitions.entry_approved", "competitions.entry_rejected"],
+    actionWhere: (action) =>
+      action === "competitions.entry_approved"
+        ? "subject->>'outcome' = 'entry_approved'"
+        : "subject->>'outcome' = 'entry_rejected'",
+    columns: {
+      id: "'05:entry-decision:' || source_id",
+      organizationId: "organization_id",
+      competitionId: "competition_id",
+      actorId: "actor_id",
+      action: "'competitions.' || (subject->>'outcome')",
+      reason: null,
+      occurredAt: "opened_at",
+      requestId: null,
+      objectType: "'competition'::text",
+      objectId: "resource_id",
+      objectLabel: "subject->>'teamName'",
+    },
+  },
+];

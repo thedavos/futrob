@@ -17,6 +17,10 @@ export interface CompetitionEntryRepository {
     organizationId: OrganizationId,
     competitionId: CompetitionId,
   ): Promise<readonly CompetitionEntry[]>;
+  listApprovedTeamIdsByCompetition?(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+  ): Promise<readonly TeamId[]>;
   save(entry: CompetitionEntry): Promise<CompetitionEntry>;
   remove?(organizationId: OrganizationId, entryId: string): Promise<boolean>;
 }

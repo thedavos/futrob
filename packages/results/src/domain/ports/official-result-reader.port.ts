@@ -1,5 +1,5 @@
 import type { CompetitionId, EncounterId, OrganizationId } from "@futrob/shared-kernel";
-import type { OfficialResult } from "../entities/official-result.ts";
+import type { OfficialResult, OfficialResultScoreSummary } from "../entities/official-result.ts";
 
 /**
  * Cross-BC read model for official results, including voided rows.
@@ -13,4 +13,8 @@ export interface OfficialResultReaderPort {
     competitionId: CompetitionId,
     organizationId?: OrganizationId,
   ): Promise<OfficialResult[]>;
+  listScoresByCompetition(
+    competitionId: CompetitionId,
+    organizationId?: OrganizationId,
+  ): Promise<OfficialResultScoreSummary[]>;
 }

@@ -78,10 +78,10 @@ export type ListCompetitionEncountersDependencies = {
     ): Promise<FixturePlan[]>;
   };
   readonly teams: {
-    findById(organizationId: OrganizationId, teamId: TeamId): Promise<Team | null>;
+    findByIds(organizationId: OrganizationId, teamIds: readonly TeamId[]): Promise<readonly Team[]>;
   };
   readonly officialResults: {
-    listByCompetition(
+    listScoresByCompetition(
       competitionId: CompetitionId,
       organizationId?: OrganizationId,
     ): Promise<
@@ -131,7 +131,7 @@ export class ListCompetitionEncountersUseCase {
 
     const [names, results] = await Promise.all([
       this.teamNames(input.organizationId, readable),
-      this.deps.officialResults.listByCompetition(input.competitionId, input.organizationId),
+      this.deps.officialResults.listScoresByCompetition(input.competitionId, input.organizationId),
     ]);
     const official = new Map<EncounterId, (typeof results)[number]>();
     for (const result of results) {
@@ -194,9 +194,8 @@ export class ListCompetitionEncountersUseCase {
     paired: readonly PairedEncounter[],
   ): Promise<Map<TeamId, string>> {
     const ids = [...new Set(paired.flatMap((entry) => [entry.homeTeamId, entry.awayTeamId]))];
-    const teams = await Promise.all(ids.map((id) => this.deps.teams.findById(organizationId, id)));
-    return new Map(
-      teams.flatMap((team): [TeamId, string][] => (team ? [[team.id, team.name]] : [])),
-    );
+    if (ids.length === 0) return new Map();
+    const teams = await this.deps.teams.findByIds(organizationId, ids);
+    return new Map(teams.map((team) => [team.id, team.name]));
   }
 }

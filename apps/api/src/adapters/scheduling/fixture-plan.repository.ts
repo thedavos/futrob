@@ -1,8 +1,31 @@
-import type { FixtureEncounter, FixturePlan, FixturePlanRepository } from "@futrob/scheduling";
-import { type CompetitionId, type OrganizationId } from "@futrob/shared-kernel";
+import type {
+  ActiveEncounterPlacement,
+  FixturePlan,
+  FixturePlanRepository,
+} from "@futrob/scheduling";
+import {
+  asTeamId,
+  type CompetitionId,
+  type EncounterId,
+  type OrganizationId,
+  type TeamId,
+} from "@futrob/shared-kernel";
 import type { Pool } from "pg";
+import { z } from "zod";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 import { idRowSchema, planRowSchema, rehydratePlan } from "./fixture-plan-rows.ts";
+import {
+  bumpFixturePlanRevision,
+  insertFixtureEncounter,
+  syncFixtureEncounterSeries,
+} from "./fixture-plan.writes.ts";
+
+const activeTeamIdRowSchema = z.object({ team_id: z.string() });
+const activeEncounterPlacementRowSchema = z.object({
+  round_number: z.coerce.number().int(),
+  total_rounds: z.coerce.number().int(),
+  resolution_mode: z.enum(["independent_matches", "aggregate_score"]).nullable(),
+});
 
 export class PostgresFixturePlanRepository implements FixturePlanRepository {
   constructor(private readonly pool: Pool) {}
@@ -82,6 +105,66 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
     return plans.filter((plan): plan is FixturePlan => plan !== null);
   }
 
+  async listActiveTeamIds(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+  ): Promise<readonly TeamId[]> {
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT DISTINCT slot->>'teamId' AS team_id
+       FROM fixture_plans AS plan
+       INNER JOIN fixture_encounters AS encounter
+         ON encounter.fixture_plan_id = plan.id
+        AND encounter.organization_id = plan.organization_id
+        AND encounter.competition_id = plan.competition_id
+       CROSS JOIN LATERAL (VALUES (encounter.home_slot), (encounter.away_slot)) AS slots(slot)
+       WHERE plan.organization_id = $1
+         AND plan.competition_id = $2
+         AND plan.status = 'active'
+         AND slot->>'kind' = 'team'
+         AND slot->>'teamId' IS NOT NULL`,
+      [organizationId, competitionId],
+    );
+    return result.rows.map((row) => asTeamId(activeTeamIdRowSchema.parse(row).team_id));
+  }
+
+  async findActiveEncounterPlacement(input: {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+    readonly encounterId: EncounterId;
+  }): Promise<ActiveEncounterPlacement | null> {
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT
+         round.round_number,
+         (SELECT COUNT(*)::int FROM fixture_rounds AS r WHERE r.fixture_plan_id = plan.id) AS total_rounds,
+         series.resolution_mode
+       FROM fixture_encounters AS encounter
+       INNER JOIN fixture_plans AS plan
+         ON plan.id = encounter.fixture_plan_id
+        AND plan.organization_id = encounter.organization_id
+        AND plan.competition_id = encounter.competition_id
+       INNER JOIN fixture_rounds AS round
+         ON round.id = encounter.round_id
+        AND round.fixture_plan_id = plan.id
+       LEFT JOIN encounter_series AS series
+         ON series.encounter_id = encounter.id
+       WHERE encounter.id = $1
+         AND encounter.organization_id = $2
+         AND encounter.competition_id = $3
+         AND plan.status = 'active'
+       ORDER BY plan.generation_version ASC
+       LIMIT 1`,
+      [input.encounterId, input.organizationId, input.competitionId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    const parsed = activeEncounterPlacementRowSchema.parse(row);
+    return {
+      roundNumber: parsed.round_number,
+      totalRounds: parsed.total_rounds > 0 ? parsed.total_rounds : null,
+      resolutionMode: parsed.resolution_mode,
+    };
+  }
+
   async containsEncounter(
     input: Parameters<FixturePlanRepository["containsEncounter"]>[0],
   ): Promise<boolean> {
@@ -153,7 +236,7 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
           ],
         );
         for (const encounter of round.encounters) {
-          await insertEncounter(executor, plan, encounter);
+          await insertFixtureEncounter(executor, plan, encounter);
         }
       }
     }
@@ -186,7 +269,7 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
         input.encounter.closedWithoutResult === true,
       ],
     );
-    await syncEncounterSeries(executor, input);
+    await syncFixtureEncounterSeries(executor, input);
     return this.findById(input.organizationId, input.competitionId, input.fixturePlanId);
   }
 
@@ -194,7 +277,7 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
     input: Parameters<FixturePlanRepository["replaceRoundEncounters"]>[0],
   ): Promise<FixturePlan | null> {
     const executor = getPgExecutor(this.pool);
-    if (!(await bumpRevision(executor, input))) return null;
+    if (!(await bumpFixturePlanRevision(executor, input))) return null;
     const kept = input.encounters.map((encounter) => encounter.id);
     await executor.query(
       `DELETE FROM fixture_encounters
@@ -215,7 +298,7 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
       competitionId: input.competitionId,
     };
     for (const encounter of input.encounters) {
-      if (!existing.has(encounter.id)) await insertEncounter(executor, scope, encounter);
+      if (!existing.has(encounter.id)) await insertFixtureEncounter(executor, scope, encounter);
     }
     return this.findById(input.organizationId, input.competitionId, input.fixturePlanId);
   }
@@ -224,7 +307,7 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
     input: Parameters<FixturePlanRepository["removeRounds"]>[0],
   ): Promise<FixturePlan | null> {
     const executor = getPgExecutor(this.pool);
-    if (!(await bumpRevision(executor, input))) return null;
+    if (!(await bumpFixturePlanRevision(executor, input))) return null;
     await executor.query(
       `DELETE FROM fixture_rounds
        WHERE fixture_plan_id = $1 AND organization_id = $2 AND competition_id = $3
@@ -265,102 +348,4 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
       [organizationId, competitionId, exceptPlanId],
     );
   }
-}
-
-type Executor = ReturnType<typeof getPgExecutor>;
-
-async function bumpRevision(
-  executor: Executor,
-  input: {
-    readonly organizationId: OrganizationId;
-    readonly competitionId: CompetitionId;
-    readonly fixturePlanId: string;
-    readonly revision: number;
-  },
-): Promise<boolean> {
-  const bumped = await executor.query(
-    `UPDATE fixture_plans SET revision = revision + 1, updated_at = now()
-     WHERE id = $1 AND organization_id = $2 AND competition_id = $3 AND revision = $4
-     RETURNING revision`,
-    [input.fixturePlanId, input.organizationId, input.competitionId, input.revision],
-  );
-  return bumped.rows.length > 0;
-}
-
-/** Advancement creates the series when both slots become Teams and drops it when reverted. */
-async function syncEncounterSeries(
-  executor: Executor,
-  input: Parameters<FixturePlanRepository["updateEncounter"]>[0],
-): Promise<void> {
-  const { encounter } = input;
-  if (!encounter.series) {
-    await executor.query(
-      `DELETE FROM encounter_series
-       WHERE encounter_id = $1 AND fixture_plan_id = $2 AND organization_id = $3
-         AND competition_id = $4`,
-      [encounter.id, input.fixturePlanId, input.organizationId, input.competitionId],
-    );
-    return;
-  }
-  await executor.query(
-    `INSERT INTO encounter_series (
-       id, encounter_id, fixture_plan_id, organization_id, competition_id,
-       resolution_mode, official_match_count
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-     ON CONFLICT (encounter_id) DO NOTHING`,
-    [
-      encounter.series.id,
-      encounter.id,
-      input.fixturePlanId,
-      input.organizationId,
-      input.competitionId,
-      encounter.series.resolutionMode,
-      encounter.series.officialMatches.length,
-    ],
-  );
-}
-
-async function insertEncounter(
-  executor: Executor,
-  plan: Pick<FixturePlan, "id" | "organizationId" | "competitionId">,
-  encounter: FixtureEncounter,
-): Promise<void> {
-  await executor.query(
-    `INSERT INTO fixture_encounters (
-       id, fixture_plan_id, stage_id, round_id, organization_id, competition_id,
-       encounter_order, group_id, home_slot, away_slot, scheduled_start_at, official_match_count,
-       closed_without_result
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13)`,
-    [
-      encounter.id,
-      plan.id,
-      encounter.stageId,
-      encounter.roundId,
-      plan.organizationId,
-      plan.competitionId,
-      encounter.order,
-      encounter.groupId ?? null,
-      JSON.stringify(encounter.home),
-      JSON.stringify(encounter.away),
-      encounter.scheduledStartAt.toISOString(),
-      encounter.officialMatchCount,
-      encounter.closedWithoutResult === true,
-    ],
-  );
-  if (!encounter.series) return;
-  await executor.query(
-    `INSERT INTO encounter_series (
-       id, encounter_id, fixture_plan_id, organization_id, competition_id,
-       resolution_mode, official_match_count
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [
-      encounter.series.id,
-      encounter.id,
-      plan.id,
-      plan.organizationId,
-      plan.competitionId,
-      encounter.series.resolutionMode,
-      encounter.series.officialMatches.length,
-    ],
-  );
 }

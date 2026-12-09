@@ -69,6 +69,20 @@ export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepos
     );
   }
 
+  async listApprovedTeamIdsByCompetition(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+  ): Promise<readonly TeamId[]> {
+    return [...this.rows.values()]
+      .filter(
+        (entry) =>
+          entry.organizationId === organizationId &&
+          entry.competitionId === competitionId &&
+          entry.status === "approved",
+      )
+      .map((entry) => entry.teamId);
+  }
+
   async remove(organizationId: OrganizationId, entryId: string): Promise<boolean> {
     const entry = this.rows.get(entryId);
     return entry?.organizationId === organizationId ? this.rows.delete(entryId) : false;
@@ -161,6 +175,20 @@ export class PostgresCompetitionEntryRepository implements CompetitionEntryRepos
       [organizationId, competitionId],
     );
     return result.rows.map(rehydrateEntry);
+  }
+
+  async listApprovedTeamIdsByCompetition(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+  ): Promise<readonly TeamId[]> {
+    const result = await getPgExecutor(this.pool).query<{ team_id: string }>(
+      `SELECT team_id
+       FROM competition_entries
+       WHERE organization_id = $1 AND competition_id = $2 AND status = 'approved'
+       ORDER BY created_at ASC`,
+      [organizationId, competitionId],
+    );
+    return result.rows.map((row) => asTeamId(row.team_id));
   }
 
   async remove(organizationId: OrganizationId, entryId: string): Promise<boolean> {

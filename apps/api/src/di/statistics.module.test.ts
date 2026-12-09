@@ -46,6 +46,8 @@ describe("statistics module projection", () => {
         getLatestByEncounter: (encounterId) => officialResults.findLatestByEncounter(encounterId),
         getById: (officialResultId) => officialResults.findById(officialResultId),
         listByCompetition: (competitionId) => officialResults.listByCompetition(competitionId),
+        listScoresByCompetition: (competitionId) =>
+          officialResults.listScoresByCompetition(competitionId),
       },
       accounts,
       rosters,

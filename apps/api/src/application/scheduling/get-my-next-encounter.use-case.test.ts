@@ -5,12 +5,10 @@ import {
   asEncounterId,
   asOrganizationId,
   asTeamId,
-  err,
-  ok,
   type TeamId,
 } from "@futrob/shared-kernel";
-import { asFixtureRoundId, asFixtureStageId, type FixturePlan } from "@futrob/scheduling";
-import { ProviderUnavailable, type ExternalClub } from "@futrob/game-data";
+import { asFixtureStageId, type ActiveEncounterPlacement } from "@futrob/scheduling";
+import type { ExternalClub } from "@futrob/game-data";
 import type { Competition } from "@futrob/competitions";
 import type {
   CompetitionRosterMembership,
@@ -103,72 +101,11 @@ function club(teamId: TeamId, name: string, imageUrl: string | null): ExternalCl
   };
 }
 
-function plan(): FixturePlan {
-  const stageId = asFixtureStageId("stage-1");
-  const roundId = asFixtureRoundId("round-4");
+function placement(): ActiveEncounterPlacement {
   return {
-    id: "plan-1",
-    revision: 1,
-    status: "active",
-    generationKey: "key",
-    generationFingerprint: "fp",
-    organizationId,
-    competitionId,
-    rulesVersion: 1,
-    generationVersion: 1,
-    format: "league",
-    timeZone: "America/Lima",
-    homeAndAway: false,
-    seed: [homeTeamId, awayTeamId],
-    stages: [
-      {
-        id: stageId,
-        kind: "league",
-        order: 1,
-        rounds: [
-          {
-            id: asFixtureRoundId("round-1"),
-            stageId,
-            number: 1,
-            scheduledStartAt: now,
-            encounters: [],
-          },
-          {
-            id: asFixtureRoundId("round-2"),
-            stageId,
-            number: 2,
-            scheduledStartAt: now,
-            encounters: [],
-          },
-          {
-            id: asFixtureRoundId("round-3"),
-            stageId,
-            number: 3,
-            scheduledStartAt: now,
-            encounters: [],
-          },
-          {
-            id: roundId,
-            stageId,
-            number: 4,
-            scheduledStartAt: now,
-            encounters: [
-              {
-                id: encounterId,
-                stageId,
-                roundId,
-                order: 1,
-                home: { kind: "team", teamId: homeTeamId },
-                away: { kind: "team", teamId: awayTeamId },
-                scheduledStartAt: new Date("2026-09-07T21:00:00.000Z"),
-                officialMatchCount: 1,
-                series: null,
-              },
-            ],
-          },
-        ],
-      },
-    ],
+    roundNumber: 4,
+    totalRounds: 4,
+    resolutionMode: null,
   };
 }
 
@@ -193,20 +130,22 @@ function dependencies(
     },
     competitions: { findById: async () => ({ competition: competition() }) },
     teams: {
-      findById: async (_organization, teamId) =>
-        teamId === homeTeamId
-          ? team(homeTeamId, "Cuervos FC1")
-          : teamId === awayTeamId
-            ? team(awayTeamId, "MADERAS FC")
-            : null,
+      findByIds: async (_organization, teamIds) =>
+        teamIds.flatMap((teamId) =>
+          teamId === homeTeamId
+            ? [team(homeTeamId, "Cuervos FC1")]
+            : teamId === awayTeamId
+              ? [team(awayTeamId, "MADERAS FC")]
+              : [],
+        ),
     },
     connections: {
       findByTeam: async (teamId) =>
         teamId === homeTeamId ? connection(homeTeamId, "Cuervos FC1") : null,
     },
-    getExternalClub: async () =>
-      ok(club(homeTeamId, "Cuervos FC1", "https://cdn.example.com/cuervos.png")),
-    fixturePlans: { listActive: async () => [plan()] },
+    readCachedExternalClub: async () =>
+      club(homeTeamId, "Cuervos FC1", "https://cdn.example.com/cuervos.png"),
+    fixturePlans: { findActiveEncounterPlacement: async () => placement() },
     ...overrides,
   };
 }
@@ -256,17 +195,10 @@ describe("GetMyNextEncounterUseCase", () => {
     });
   });
 
-  it("keeps the team club name when crest lookup fails", async () => {
+  it("keeps the team club name with null crest on a cold persisted cache", async () => {
     const useCase = new GetMyNextEncounterUseCase(
       dependencies({
-        getExternalClub: async () =>
-          err(
-            new ProviderUnavailable({
-              code: "game_data.provider_unavailable",
-              message: "timeout",
-              retryAfterSeconds: 30,
-            }),
-          ),
+        readCachedExternalClub: async () => null,
       }),
     );
     const result = await useCase.execute({ actorId });
@@ -275,7 +207,7 @@ describe("GetMyNextEncounterUseCase", () => {
 
   it("omits the round when the encounter is not in an active plan", async () => {
     const useCase = new GetMyNextEncounterUseCase(
-      dependencies({ fixturePlans: { listActive: async () => [] } }),
+      dependencies({ fixturePlans: { findActiveEncounterPlacement: async () => null } }),
     );
     expect((await useCase.execute({ actorId }))?.round).toBeNull();
   });

@@ -28,7 +28,7 @@ export type ListCompetitionDisputesQueryDependencies = {
     ): Promise<{ readonly competition: Competition } | null>;
   };
   readonly teams: {
-    findById(organizationId: OrganizationId, teamId: TeamId): Promise<Team | null>;
+    findByIds(organizationId: OrganizationId, teamIds: readonly TeamId[]): Promise<readonly Team[]>;
   };
 };
 
@@ -71,9 +71,8 @@ export class ListCompetitionDisputesQuery {
     cases: readonly CompetitionDisputeCase[],
   ): Promise<Map<TeamId, string>> {
     const ids = [...new Set(cases.flatMap((row) => [row.homeTeamId, row.awayTeamId]))];
-    const teams = await Promise.all(ids.map((id) => this.deps.teams.findById(organizationId, id)));
-    return new Map(
-      teams.flatMap((team): [TeamId, string][] => (team ? [[team.id, team.name]] : [])),
-    );
+    if (ids.length === 0) return new Map();
+    const teams = await this.deps.teams.findByIds(organizationId, ids);
+    return new Map(teams.map((team) => [team.id, team.name]));
   }
 }

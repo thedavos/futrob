@@ -1,4 +1,4 @@
-import { readScheduleChangeActions } from "./schedule-change-actions.ts";
+import { readScheduleChangeRequestsBatch } from "./schedule-change-request.read.ts";
 import {
   rescheduleScopesConflict,
   type ScheduleChangeCommandReceipt,
@@ -23,19 +23,11 @@ import {
   type PgExecutor,
 } from "@/adapters/persistence/pg-transaction.ts";
 import {
-  applicationRowSchema,
-  applicationSlotRowSchema,
-  decisionRowSchema,
   insertProposals,
-  proposalRowSchema,
   receiptRowSchema,
-  rehydrateApplication,
   rehydrateReceipt,
-  rehydrateRequest,
-  requestRowSchema,
   requestSelectSql,
   scopeColumns,
-  type RequestRow,
 } from "./schedule-change-request-rows.ts";
 import { writeScheduleChangeTransition } from "./schedule-change-transition.write.ts";
 import {
@@ -188,6 +180,7 @@ export class PostgresScheduleChangeRequestRepository implements ScheduleChangeRe
     requestId: string,
   ): Promise<ScheduleChangeRequest | null> {
     const rows = await this.readRequests(
+      organizationId,
       `${requestSelectSql} WHERE request.organization_id = $1 AND request.id = $2`,
       [organizationId, requestId],
     );
@@ -241,6 +234,7 @@ export class PostgresScheduleChangeRequestRepository implements ScheduleChangeRe
     idempotencyKey: string,
   ): Promise<ScheduleChangeRequest | null> {
     const rows = await this.readRequests(
+      organizationId,
       `${requestSelectSql} WHERE request.organization_id = $1 AND request.idempotency_key = $2`,
       [organizationId, idempotencyKey],
     );
@@ -252,6 +246,7 @@ export class PostgresScheduleChangeRequestRepository implements ScheduleChangeRe
     encounterId: EncounterId,
   ): Promise<readonly ScheduleChangeRequest[]> {
     return this.readRequests(
+      organizationId,
       `${requestSelectSql}
        WHERE request.organization_id = $1 AND request.encounter_id = $2 AND request.status IN ('open', 'escalated')
        ORDER BY request.created_at ASC, request.id ASC`,
@@ -264,6 +259,7 @@ export class PostgresScheduleChangeRequestRepository implements ScheduleChangeRe
     encounterId: EncounterId,
   ): Promise<readonly ScheduleChangeRequest[]> {
     return this.readRequests(
+      organizationId,
       `${requestSelectSql}
        WHERE request.organization_id = $1 AND request.encounter_id = $2
        ORDER BY request.created_at ASC, request.id ASC`,
@@ -362,65 +358,13 @@ export class PostgresScheduleChangeRequestRepository implements ScheduleChangeRe
     await insertProposals(executor, request, request.proposals, 1);
   }
 
-  private readRequests(sql: string, values: string[]): Promise<readonly ScheduleChangeRequest[]> {
-    return runInPgReadSnapshot(this.pool, async () => {
-      const result = await getPgExecutor(this.pool).query(sql, values);
-      const requests: ScheduleChangeRequest[] = [];
-      for (const row of result.rows) {
-        requests.push(await this.rehydrateWithProposals(requestRowSchema.parse(row)));
-      }
-      return requests;
-    });
-  }
-
-  private async rehydrateWithProposals(row: RequestRow): Promise<ScheduleChangeRequest> {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT id, request_id, organization_id, proposed_start_at, proposed_by_actor_id,
-              proposed_by_team_id, reason, created_at, proposal_order, response_deadline
-       FROM schedule_change_proposals
-       WHERE organization_id = $1 AND request_id = $2
-       ORDER BY proposal_order ASC, created_at ASC`,
-      [row.organization_id, row.id],
-    );
-    const decisions = await getPgExecutor(this.pool).query(
-      `SELECT id, proposal_id, request_version, kind, authority, team_id, actor_id, reason,
-              created_at
-       FROM schedule_change_decisions
-       WHERE organization_id = $1 AND request_id = $2
-       ORDER BY request_version ASC, created_at ASC, id ASC`,
-      [row.organization_id, row.id],
-    );
-    const applications = await getPgExecutor(this.pool).query(
-      `SELECT id, request_id, proposal_id, request_version, applied_by_actor_id,
-              previous_encounter_start_at, applied_encounter_start_at, applied_at
-       FROM schedule_change_applications
-       WHERE organization_id = $1 AND request_id = $2`,
-      [row.organization_id, row.id],
-    );
-    const slots = await getPgExecutor(this.pool).query(
-      `SELECT application_id, slot, previous_start_at, applied_start_at
-       FROM schedule_change_application_slots
-       WHERE request_id = $1
-       ORDER BY slot ASC`,
-      [row.id],
-    );
-    const application = applications.rows[0];
-    const actions = await readScheduleChangeActions(
-      getPgExecutor(this.pool),
-      row.organization_id,
-      row.id,
-    );
-    return rehydrateRequest(
-      row,
-      result.rows.map((proposal) => proposalRowSchema.parse(proposal)),
-      decisions.rows.map((decision) => decisionRowSchema.parse(decision)),
-      application
-        ? rehydrateApplication(
-            applicationRowSchema.parse(application),
-            slots.rows.map((slot) => applicationSlotRowSchema.parse(slot)),
-          )
-        : null,
-      actions,
+  private readRequests(
+    organizationId: OrganizationId,
+    sql: string,
+    values: string[],
+  ): Promise<readonly ScheduleChangeRequest[]> {
+    return runInPgReadSnapshot(this.pool, () =>
+      readScheduleChangeRequestsBatch(getPgExecutor(this.pool), organizationId, sql, values),
     );
   }
 }

@@ -2,10 +2,11 @@ import {
   replaceEncounter,
   withoutRounds,
   withRoundEncounters,
+  type ActiveEncounterPlacement,
   type FixturePlan,
   type FixturePlanRepository,
 } from "@futrob/scheduling";
-import type { CompetitionId, OrganizationId } from "@futrob/shared-kernel";
+import type { CompetitionId, EncounterId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import { versionKey } from "./fixture-plan-rows.ts";
 
 export class InMemoryFixturePlanRepository implements FixturePlanRepository {
@@ -44,6 +45,51 @@ export class InMemoryFixturePlanRepository implements FixturePlanRepository {
         plan.competitionId === competitionId &&
         plan.status === "active",
     );
+  }
+
+  async listActiveTeamIds(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+  ): Promise<readonly TeamId[]> {
+    const plans = await this.listActive(organizationId, competitionId);
+    return [
+      ...new Set(
+        plans
+          .flatMap((plan) => plan.stages)
+          .flatMap((stage) => stage.rounds)
+          .flatMap((round) => round.encounters)
+          .flatMap((encounter) => [encounter.home, encounter.away])
+          .flatMap((slot) => (slot.kind === "team" ? [slot.teamId] : [])),
+      ),
+    ];
+  }
+
+  async findActiveEncounterPlacement(input: {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+    readonly encounterId: EncounterId;
+  }): Promise<ActiveEncounterPlacement | null> {
+    const plans = (await this.listActive(input.organizationId, input.competitionId)).sort(
+      (left, right) => left.generationVersion - right.generationVersion,
+    );
+    for (const plan of plans) {
+      const total = plan.stages.reduce((sum, stage) => sum + stage.rounds.length, 0);
+      for (const stage of plan.stages) {
+        for (const round of stage.rounds) {
+          const encounter = round.encounters.find(
+            (candidate) => candidate.id === input.encounterId,
+          );
+          if (encounter) {
+            return {
+              roundNumber: round.number,
+              totalRounds: total > 0 ? total : null,
+              resolutionMode: encounter.series?.resolutionMode ?? null,
+            };
+          }
+        }
+      }
+    }
+    return null;
   }
 
   async containsEncounter(

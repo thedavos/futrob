@@ -2,6 +2,7 @@ import type { GamePlatform, PlayerGameAccount } from "../entities/player-game-ac
 
 export interface PlayerGameAccountRepository {
   findById(id: string): Promise<PlayerGameAccount | null>;
+  findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]>;
   listByProfile(playerProfileId: string): Promise<PlayerGameAccount[]>;
   /** Accounts whose normalized identifier matches; used to resolve invitation recipients. */
   findByNormalizedIdentifier(normalizedIdentifier: string): Promise<PlayerGameAccount[]>;

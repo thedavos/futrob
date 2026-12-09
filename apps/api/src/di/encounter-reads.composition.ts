@@ -8,7 +8,6 @@ import { GetEncounterViewUseCase } from "@/application/scheduling/get-encounter-
 import { GetMyNextEncounterUseCase } from "@/application/scheduling/get-my-next-encounter.use-case.ts";
 import { ListCompetitionEncountersUseCase } from "@/application/scheduling/list-competition-encounters.use-case.ts";
 import type { CompetitionsModule } from "./competitions.module.ts";
-import type { GameDataModule } from "./game-data.module.ts";
 import type { ResultsModule } from "./results.module.ts";
 import type { SchedulingModule } from "./scheduling.module.ts";
 import type { TeamsModule } from "./teams.module.ts";
@@ -18,17 +17,19 @@ export function createEncounterReads(input: {
   readonly clock: ClockPort;
   readonly competitions: CompetitionsModule;
   readonly teams: TeamsModule;
-  readonly gameData: GameDataModule;
+  readonly readCachedExternalClub: EncounterSummaryDependencies["readCachedExternalClub"];
   readonly scheduling: SchedulingModule;
   readonly results: ResultsModule;
 }) {
-  const { clock, competitions, teams, gameData, scheduling } = input;
+  const { clock, competitions, teams, scheduling } = input;
+  const teamNames = {
+    findByIds: teams.repositories.teams.findByIds.bind(teams.repositories.teams),
+  };
   const encounterSummaryDeps: EncounterSummaryDependencies = {
     competitions: competitions.repository,
-    teams: { findById: teams.repositories.teams.findById.bind(teams.repositories.teams) },
+    teams: teamNames,
     connections: teams.repositories.connections,
-    getExternalClub: (providerKey, request) =>
-      gameData.getExternalClub.execute(providerKey, request),
+    readCachedExternalClub: input.readCachedExternalClub,
     fixturePlans: scheduling.fixturePlans,
   };
   return {
@@ -49,16 +50,16 @@ export function createEncounterReads(input: {
       clock,
       competitions: competitions.repository,
       fixturePlans: scheduling.fixturePlans,
-      teams: encounterSummaryDeps.teams,
+      teams: teamNames,
       officialResults: input.results.officialResultReader,
     }),
     getCurrentCompetitionFixture: new GetCurrentCompetitionFixtureViewUseCase({
       currentFixture: scheduling.getCurrentFixture,
-      teams: encounterSummaryDeps.teams,
+      teams: teamNames,
     }),
     previewCompetitionFixture: new PreviewCompetitionFixtureViewUseCase({
       generate: scheduling.generateFixture,
-      teams: encounterSummaryDeps.teams,
+      teams: teamNames,
     }),
   };
 }

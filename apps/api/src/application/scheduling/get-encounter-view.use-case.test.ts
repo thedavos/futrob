@@ -9,10 +9,9 @@ import {
   type TeamId,
 } from "@futrob/shared-kernel";
 import {
-  asFixtureRoundId,
   asFixtureStageId,
+  type ActiveEncounterPlacement,
   type EncounterScheduleSnapshot,
-  type FixturePlan,
 } from "@futrob/scheduling";
 import {
   GetEncounterViewUseCase,
@@ -26,7 +25,6 @@ const encounterId = asEncounterId("encounter-1");
 const homeTeamId = asTeamId("team-home");
 const awayTeamId = asTeamId("team-away");
 const stageId = asFixtureStageId("stage-1");
-const roundId = asFixtureRoundId("round-1");
 
 const snapshot: EncounterScheduleSnapshot = {
   encounterId,
@@ -39,61 +37,16 @@ const snapshot: EncounterScheduleSnapshot = {
   officialMatchCount: 2,
 };
 
-function plan(): FixturePlan {
+function placement(): ActiveEncounterPlacement {
   return {
-    id: "plan-1",
-    revision: 1,
-    status: "active",
-    generationKey: "key",
-    generationFingerprint: "fp",
-    organizationId,
-    competitionId,
-    rulesVersion: 1,
-    generationVersion: 1,
-    format: "knockout",
-    timeZone: "America/Lima",
-    homeAndAway: false,
-    seed: [homeTeamId, awayTeamId],
-    stages: [
-      {
-        id: stageId,
-        kind: "knockout",
-        order: 1,
-        rounds: [
-          {
-            id: roundId,
-            stageId,
-            number: 1,
-            scheduledStartAt: snapshot.scheduledStartAt,
-            encounters: [
-              {
-                id: encounterId,
-                stageId,
-                roundId,
-                order: 1,
-                home: { kind: "team", teamId: homeTeamId },
-                away: { kind: "team", teamId: awayTeamId },
-                scheduledStartAt: snapshot.scheduledStartAt,
-                officialMatchCount: 2,
-                series: {
-                  id: "series-1",
-                  resolutionMode: "aggregate_score",
-                  officialMatches: [
-                    { id: asOfficialMatchSlotId("slot-1"), slot: 1 },
-                    { id: asOfficialMatchSlotId("slot-2"), slot: 2 },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-      },
-    ],
+    roundNumber: 1,
+    totalRounds: 1,
+    resolutionMode: "aggregate_score",
   };
 }
 
 function dependencies(
-  plans: FixturePlan[],
+  activePlacement: ActiveEncounterPlacement | null,
   approvedResult: ApprovedResultSource | null = null,
   selectionUpdatedAt: Date | null = null,
 ): GetEncounterViewDependencies {
@@ -104,25 +57,28 @@ function dependencies(
   return {
     competitions: { findById: async () => null },
     teams: {
-      findById: async (_organization, teamId) => {
-        const name = names.get(teamId);
-        return name
-          ? {
-              id: teamId,
-              organizationId,
-              name,
-              createdAt: new Date("2026-08-01T00:00:00.000Z"),
-              createdByActorId: asActorId("actor-1"),
-              creationKey: null,
-            }
-          : null;
-      },
+      findByIds: async (_organization, teamIds) =>
+        teamIds.flatMap((teamId) => {
+          const name = names.get(teamId);
+          return name
+            ? [
+                {
+                  id: teamId,
+                  organizationId,
+                  name,
+                  createdAt: new Date("2026-08-01T00:00:00.000Z"),
+                  createdByActorId: asActorId("actor-1"),
+                  creationKey: null,
+                },
+              ]
+            : [];
+        }),
     },
     connections: { findByTeam: async () => null },
-    getExternalClub: async () => {
+    readCachedExternalClub: async () => {
       throw new Error("Teams without a connection need no club lookup");
     },
-    fixturePlans: { listActive: async () => plans },
+    fixturePlans: { findActiveEncounterPlacement: async () => activePlacement },
     officialMatches: {
       listByEncounter: async () => [
         { slot: 2, scheduledStartAt: new Date("2026-09-16T22:30:00.000Z") },
@@ -136,7 +92,7 @@ function dependencies(
 
 describe("GetEncounterViewUseCase", () => {
   it("reads the series resolution mode and keeps a moved slot's own start", async () => {
-    const view = await new GetEncounterViewUseCase(dependencies([plan()])).execute(snapshot);
+    const view = await new GetEncounterViewUseCase(dependencies(placement())).execute(snapshot);
 
     expect({
       resolutionMode: view?.resolutionMode,
@@ -197,7 +153,7 @@ describe("GetEncounterViewUseCase", () => {
     };
     const approvedAt = new Date("2026-09-17T07:30:00.000Z");
     const view = await new GetEncounterViewUseCase(
-      dependencies([plan()], approved, approvedAt),
+      dependencies(placement(), approved, approvedAt),
     ).execute(snapshot);
 
     expect(view?.score).toEqual([
@@ -218,7 +174,7 @@ describe("GetEncounterViewUseCase", () => {
       })),
     };
     const official = await new GetEncounterViewUseCase(
-      dependencies([plan()], unattributable),
+      dependencies(placement(), unattributable),
     ).execute(snapshot);
 
     expect({ score: official?.score, approvedResultId: official?.approvedResultId }).toEqual({
@@ -228,7 +184,7 @@ describe("GetEncounterViewUseCase", () => {
   });
 
   it("leaves the resolution mode unknown when the Encounter is in no active plan", async () => {
-    const view = await new GetEncounterViewUseCase(dependencies([])).execute(snapshot);
+    const view = await new GetEncounterViewUseCase(dependencies(null)).execute(snapshot);
 
     expect({ resolutionMode: view?.resolutionMode, home: view?.home.name }).toEqual({
       resolutionMode: null,

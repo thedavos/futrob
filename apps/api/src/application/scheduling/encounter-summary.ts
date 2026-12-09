@@ -1,23 +1,11 @@
 import type { Competition } from "@futrob/competitions";
+import type { ExternalClub, GameDataProviderKey, GetExternalClubInput } from "@futrob/game-data";
 import type {
-  ExternalClub,
-  GameDataProviderKey,
-  GetExternalClubInput,
-  ProviderError,
-} from "@futrob/game-data";
-import type {
+  ActiveEncounterPlacement,
   EncounterScheduleSnapshot,
-  FixtureEncounter,
-  FixturePlan,
   SeriesResolutionMode,
 } from "@futrob/scheduling";
-import type {
-  CompetitionId,
-  EncounterId,
-  OrganizationId,
-  Result,
-  TeamId,
-} from "@futrob/shared-kernel";
+import type { CompetitionId, EncounterId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type { ExternalClubConnection, Team } from "@futrob/teams";
 
 export type EncounterSide = {
@@ -54,20 +42,22 @@ export type EncounterSummaryDependencies = {
     ): Promise<{ readonly competition: Competition } | null>;
   };
   readonly teams: {
-    findById(organizationId: OrganizationId, teamId: TeamId): Promise<Team | null>;
+    findByIds(organizationId: OrganizationId, teamIds: readonly TeamId[]): Promise<readonly Team[]>;
   };
   readonly connections: {
     findByTeam(teamId: TeamId): Promise<ExternalClubConnection | null>;
   };
-  readonly getExternalClub: (
+  /** Non-blocking persisted provider metadata lookup; null falls back to connection name + null crest. */
+  readonly readCachedExternalClub: (
     providerKey: GameDataProviderKey,
     input: GetExternalClubInput,
-  ) => Promise<Result<ExternalClub, ProviderError>>;
+  ) => Promise<ExternalClub | null>;
   readonly fixturePlans: {
-    listActive(
-      organizationId: OrganizationId,
-      competitionId: CompetitionId,
-    ): Promise<FixturePlan[]>;
+    findActiveEncounterPlacement(input: {
+      readonly organizationId: OrganizationId;
+      readonly competitionId: CompetitionId;
+      readonly encounterId: EncounterId;
+    }): Promise<ActiveEncounterPlacement | null>;
   };
 };
 
@@ -76,19 +66,21 @@ export async function summarizeEncounter(
   deps: EncounterSummaryDependencies,
   snapshot: EncounterScheduleSnapshot,
 ): Promise<EncounterSummary | null> {
-  const draft = await deps.competitions.findById(snapshot.organizationId, snapshot.competitionId);
-  const [homeTeam, awayTeam] = await Promise.all([
-    deps.teams.findById(snapshot.organizationId, snapshot.homeTeamId),
-    deps.teams.findById(snapshot.organizationId, snapshot.awayTeamId),
+  const [draft, teams, placement] = await Promise.all([
+    deps.competitions.findById(snapshot.organizationId, snapshot.competitionId),
+    deps.teams.findByIds(snapshot.organizationId, [snapshot.homeTeamId, snapshot.awayTeamId]),
+    deps.fixturePlans.findActiveEncounterPlacement({
+      organizationId: snapshot.organizationId,
+      competitionId: snapshot.competitionId,
+      encounterId: snapshot.encounterId,
+    }),
   ]);
+  const teamsById = new Map(teams.map((team) => [team.id, team]));
+  const homeTeam = teamsById.get(snapshot.homeTeamId);
+  const awayTeam = teamsById.get(snapshot.awayTeamId);
   if (!homeTeam || !awayTeam) return null;
 
-  const [home, away, plans] = await Promise.all([
-    side(deps, homeTeam),
-    side(deps, awayTeam),
-    deps.fixturePlans.listActive(snapshot.organizationId, snapshot.competitionId),
-  ]);
-  const placement = placementIn(plans, snapshot.encounterId);
+  const [home, away] = await Promise.all([side(deps, homeTeam), side(deps, awayTeam)]);
 
   return {
     encounterId: snapshot.encounterId,
@@ -98,8 +90,8 @@ export async function summarizeEncounter(
       name: draft?.competition.name ?? snapshot.competitionId,
       timeZone: draft?.competition.timeZone ?? "UTC",
     },
-    round: placement ? placement.round : null,
-    resolutionMode: placement?.encounter.series?.resolutionMode ?? null,
+    round: placement ? { number: placement.roundNumber, total: placement.totalRounds } : null,
+    resolutionMode: placement?.resolutionMode ?? null,
     scheduledStartAt: snapshot.scheduledStartAt,
     officialMatchCount: snapshot.officialMatchCount,
     home,
@@ -128,36 +120,15 @@ async function clubFromConnection(
     gameEdition: connection.gameEdition,
     imageUrl: null,
   };
-  const resolved = await deps.getExternalClub(connection.providerKey, {
+  const persisted = await deps.readCachedExternalClub(connection.providerKey, {
     externalClubId: connection.externalClubId,
     platform: connection.platform,
     gameEdition: connection.gameEdition,
   });
-  if (!resolved.isOk()) return fallback;
+  if (!persisted) return fallback;
   return {
-    ...resolved.value,
-    name: resolved.value.name || fallback.name,
-    imageUrl: resolved.value.imageUrl,
+    ...persisted,
+    name: persisted.name || fallback.name,
+    imageUrl: persisted.imageUrl,
   };
-}
-
-function placementIn(
-  plans: readonly FixturePlan[],
-  encounterId: EncounterId,
-): {
-  readonly round: { readonly number: number; readonly total: number | null };
-  readonly encounter: FixtureEncounter;
-} | null {
-  for (const plan of plans) {
-    const total = plan.stages.reduce((sum, stage) => sum + stage.rounds.length, 0);
-    for (const stage of plan.stages) {
-      for (const round of stage.rounds) {
-        const encounter = round.encounters.find((candidate) => candidate.id === encounterId);
-        if (encounter) {
-          return { round: { number: round.number, total: total > 0 ? total : null }, encounter };
-        }
-      }
-    }
-  }
-  return null;
 }

@@ -19,6 +19,11 @@ export interface CompetitionRosterMembershipRepository {
     competitionId: CompetitionId,
   ): Promise<CompetitionRosterMembership | null>;
   listByPlayerProfile(playerProfileId: string): Promise<readonly CompetitionRosterMembership[]>;
+  listByCompetitionAndPlayers(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    playerProfileIds: readonly string[],
+  ): Promise<readonly CompetitionRosterMembership[]>;
   listByTeam(
     organizationId: OrganizationId,
     competitionId: CompetitionId,

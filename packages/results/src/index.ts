@@ -11,6 +11,8 @@ export {
   type AdministrativeResultKind,
   type AdministrativeResultOrigin,
   type OfficialResult,
+  type OfficialResultScoreSlot,
+  type OfficialResultScoreSummary,
   type OfficialResultSlotSnapshot,
   type OfficialResultSlotSource,
   type OfficialResultStatus,

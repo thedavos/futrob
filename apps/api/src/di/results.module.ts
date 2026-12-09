@@ -91,6 +91,8 @@ export function createResultsModule(input: {
     getById: (officialResultId) => results.findById(officialResultId),
     listByCompetition: (competitionId, organizationId) =>
       results.listByCompetition(competitionId, organizationId),
+    listScoresByCompetition: (competitionId, organizationId) =>
+      results.listScoresByCompetition(competitionId, organizationId),
   };
 
   const selectionDeps = {

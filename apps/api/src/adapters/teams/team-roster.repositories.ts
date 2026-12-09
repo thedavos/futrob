@@ -1,14 +1,4 @@
-import { rosterMembershipRoleSchema } from "@futrob/api-contracts";
-import {
-  asActorId,
-  asCompetitionId,
-  asOrganizationId,
-  asTeamId,
-  type ActorId,
-  type CompetitionId,
-  type OrganizationId,
-  type TeamId,
-} from "@futrob/shared-kernel";
+import type { ActorId, CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type {
   ActiveTeamPreference,
   ActiveTeamPreferenceRepository,
@@ -19,6 +9,7 @@ import type {
 } from "@futrob/teams";
 import type { Pool } from "pg";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
+import { rehydratePreference, rehydrateRoster, rehydrateTeam } from "./team-roster-rows.ts";
 
 export class InMemoryTeamRepository implements TeamRepository {
   readonly rows = new Map<TeamId, Team>();
@@ -26,6 +17,17 @@ export class InMemoryTeamRepository implements TeamRepository {
   async findById(organizationId: OrganizationId, teamId: TeamId): Promise<Team | null> {
     const team = this.rows.get(teamId) ?? null;
     return team?.organizationId === organizationId ? team : null;
+  }
+
+  async findByIds(
+    organizationId: OrganizationId,
+    teamIds: readonly TeamId[],
+  ): Promise<readonly Team[]> {
+    const unique = [...new Set(teamIds)];
+    return unique.flatMap((teamId) => {
+      const team = this.rows.get(teamId);
+      return team?.organizationId === organizationId ? [team] : [];
+    });
   }
 
   async findByCreationKey(creationKey: string): Promise<Team | null> {
@@ -97,6 +99,21 @@ export class InMemoryCompetitionRosterMembershipRepository implements Competitio
     return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
   }
 
+  async listByCompetitionAndPlayers(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    playerProfileIds: readonly string[],
+  ): Promise<readonly CompetitionRosterMembership[]> {
+    if (playerProfileIds.length === 0) return [];
+    const wanted = new Set(playerProfileIds);
+    return [...this.rows.values()].filter(
+      (row) =>
+        row.organizationId === organizationId &&
+        row.competitionId === competitionId &&
+        wanted.has(row.playerProfileId),
+    );
+  }
+
   async listByTeam(
     organizationId: OrganizationId,
     competitionId: CompetitionId,
@@ -150,6 +167,20 @@ export class PostgresTeamRepository implements TeamRepository {
       [teamId, organizationId],
     );
     return result.rows[0] ? rehydrateTeam(result.rows[0]) : null;
+  }
+
+  async findByIds(
+    organizationId: OrganizationId,
+    teamIds: readonly TeamId[],
+  ): Promise<readonly Team[]> {
+    const unique = [...new Set(teamIds)];
+    if (unique.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, organization_id, name, created_at, created_by_actor_id, creation_key
+       FROM teams WHERE organization_id = $1 AND id = ANY($2::text[])`,
+      [organizationId, unique],
+    );
+    return result.rows.map(rehydrateTeam);
   }
 
   async findByCreationKey(creationKey: string): Promise<Team | null> {
@@ -262,6 +293,25 @@ export class PostgresCompetitionRosterMembershipRepository implements Competitio
     return result.rows.map(rehydrateRoster);
   }
 
+  async listByCompetitionAndPlayers(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    playerProfileIds: readonly string[],
+  ): Promise<readonly CompetitionRosterMembership[]> {
+    const unique = [...new Set(playerProfileIds)];
+    if (unique.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, organization_id, competition_id, team_id, player_profile_id,
+              game_account_id, role, created_at
+       FROM competition_roster_memberships
+       WHERE organization_id = $1
+         AND competition_id = $2
+         AND player_profile_id = ANY($3::text[])`,
+      [organizationId, competitionId, unique],
+    );
+    return result.rows.map(rehydrateRoster);
+  }
+
   async listByTeam(
     organizationId: OrganizationId,
     competitionId: CompetitionId,
@@ -346,56 +396,4 @@ export class PostgresActiveTeamPreferenceRepository implements ActiveTeamPrefere
     );
     return rehydratePreference(result.rows[0]);
   }
-}
-
-function rehydrateTeam(row: {
-  id: string;
-  organization_id: string;
-  name: string;
-  created_at: Date | string;
-  created_by_actor_id: string;
-  creation_key: string | null;
-}): Team {
-  return {
-    id: asTeamId(row.id),
-    organizationId: asOrganizationId(row.organization_id),
-    name: row.name,
-    createdAt: new Date(row.created_at),
-    createdByActorId: asActorId(row.created_by_actor_id),
-    creationKey: row.creation_key,
-  };
-}
-
-function rehydrateRoster(row: {
-  id: string;
-  organization_id: string;
-  competition_id: string;
-  team_id: string;
-  player_profile_id: string;
-  game_account_id: string | null;
-  role: string;
-  created_at: Date | string;
-}): CompetitionRosterMembership {
-  return {
-    id: row.id,
-    organizationId: asOrganizationId(row.organization_id),
-    competitionId: asCompetitionId(row.competition_id),
-    teamId: asTeamId(row.team_id),
-    playerProfileId: row.player_profile_id,
-    gameAccountId: row.game_account_id,
-    role: rosterMembershipRoleSchema.parse(row.role),
-    createdAt: new Date(row.created_at),
-  };
-}
-
-function rehydratePreference(row: {
-  actor_id: string;
-  roster_membership_id: string;
-  updated_at: Date | string;
-}): ActiveTeamPreference {
-  return {
-    actorId: asActorId(row.actor_id),
-    rosterMembershipId: row.roster_membership_id,
-    updatedAt: new Date(row.updated_at),
-  };
 }

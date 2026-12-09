@@ -200,6 +200,18 @@ export class MemoryOfficialResults implements OfficialResultRepository {
     return this.rows.filter((row) => row.competitionId === competitionId);
   }
 
+  async listScoresByCompetition(
+    competitionId: OfficialResult["competitionId"],
+    organizationId?: OfficialResult["organizationId"],
+  ) {
+    return this.rows.filter(
+      (row) =>
+        row.competitionId === competitionId &&
+        (organizationId === undefined || row.organizationId === organizationId) &&
+        row.status === "approved",
+    );
+  }
+
   async listByEncounter(encounterId: EncounterId) {
     return this.rows.filter((row) => row.encounterId === encounterId);
   }
