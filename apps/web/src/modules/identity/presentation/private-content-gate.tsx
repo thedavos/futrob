@@ -154,6 +154,12 @@ export function PrivateContentGate({
     if (read.kind === "failed") {
       setStatus("failed");
     } else if (read.kind === "unsettled") {
+      // The change ended while the request was out, and its notice may have gone unheeded
+      // before this tab knew it was waiting: ask again now.
+      if (readIdentityEpoch()?.pending === false) {
+        void confirm();
+        return;
+      }
       // The change's end, refused or not, asks again. If its tab closed mid-request, nothing
       // will: ask once it counts as abandoned.
       abandonedChangeTimer.current = setTimeout(

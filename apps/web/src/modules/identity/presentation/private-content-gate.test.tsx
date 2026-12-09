@@ -197,6 +197,20 @@ async function anotherTabStartsSigningIn() {
   return beginIdentityChange(new QueryClient(), clock);
 }
 
+/** Runs `end` and waits until its notice has reached every listener of this tab. */
+async function refusalDelivered(end: () => void) {
+  // Created after the gate's channel, so it hears the notice after the gate does.
+  const probe = new BroadcastChannel("futrob:identity-changed");
+  const delivered = new Promise<void>((resolve) => {
+    probe.onmessage = () => resolve();
+  });
+  await act(async () => {
+    end();
+    await delivered;
+  });
+  probe.close();
+}
+
 /** The server ends the session (revoked elsewhere, expired); no tab of this browser knows. */
 function serverRevokesSession() {
   sessionUser = null;
@@ -361,6 +375,25 @@ describe("private content when the tab comes back", () => {
 
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
     expect(sessionChecks).toBe(checks + 1);
+  });
+
+  it("asks again at once when another tab's sign-in ended while the check was out", async () => {
+    await openTab();
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+
+    await leaveTab();
+    const signingIn = await anotherTabStartsSigningIn();
+    const checks = sessionChecks;
+    const answerFirstCheck = holdNextSessionCheck();
+    comeBack();
+
+    // The refusal reaches this tab before it learns it has a change to wait for.
+    await refusalDelivered(() => signingIn.finish({ changed: false }));
+    await answerFirstCheck();
+
+    // The check that overlapped the change, then one more right away, not after the timer.
+    expect(sessionChecks).toBe(checks + 2);
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
   });
 
   it("leaves a visible screen alone when another tab's sign-in is refused", async () => {
