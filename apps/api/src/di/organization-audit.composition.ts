@@ -1,4 +1,4 @@
-import { GAME_DATA_AUDIT_SQL } from "@/adapters/game-data/game-data-audit.source.ts";
+import { GAME_DATA_AUDIT_BRANCHES } from "@/adapters/game-data/game-data-audit.source.ts";
 import { InMemoryProviderSyncJobRepository } from "@/adapters/game-data/jobs/in-memory-provider-sync-job.repository.ts";
 import {
   ListOrganizationAuditUseCase,
@@ -24,17 +24,23 @@ import {
   InMemoryOperationAuditRepository,
   PostgresOperationAuditRepository,
 } from "@/adapters/organizations/operation-audit.repository.ts";
-import { ORGANIZATION_AUDIT_SQL } from "@/adapters/organizations/organization-audit.source.ts";
-import { AUTHORIZATION_AUDIT_SQL } from "@/adapters/authorization/authorization-audit.source.ts";
-import { COMPETITION_AUDIT_SQL } from "@/adapters/competitions/competition-audit.source.ts";
-import { TEAM_AUDIT_SQL } from "@/adapters/teams/team-audit.source.ts";
+import {
+  ORGANIZATION_CREATED_AUDIT_BRANCH,
+  createOrganizationOperationAuditBranch,
+} from "@/adapters/organizations/organization-audit.source.ts";
+import { AUTHORIZATION_AUDIT_BRANCHES } from "@/adapters/authorization/authorization-audit.source.ts";
+import { COMPETITION_AUDIT_BRANCHES } from "@/adapters/competitions/competition-audit.source.ts";
+import { TEAM_AUDIT_BRANCHES } from "@/adapters/teams/team-audit.source.ts";
 import {
   FIXTURE_AUDIT_ACTIONS,
-  SCHEDULING_AUDIT_SQL,
+  SCHEDULING_AUDIT_BRANCHES,
 } from "@/adapters/scheduling/scheduling-audit.source.ts";
-import { ResultsAuditSource } from "@/adapters/results/results-audit.source.ts";
-import { BILLING_AUDIT_SQL } from "@/adapters/billing/billing-audit.source.ts";
-import { NOTIFICATION_AUDIT_SQL } from "@/adapters/notifications/notification-audit.source.ts";
+import {
+  RESULTS_AUDIT_BRANCHES,
+  ResultsAuditSource,
+} from "@/adapters/results/results-audit.source.ts";
+import { BILLING_AUDIT_BRANCHES } from "@/adapters/billing/billing-audit.source.ts";
+import { NOTIFICATION_AUDIT_BRANCHES } from "@/adapters/notifications/notification-audit.source.ts";
 import {
   UnifiedOrganizationAuditReader,
   filterAuditEntries,
@@ -81,18 +87,37 @@ export function createOrganizationAudit(
     ? new PostgresOperationAuditRepository(ports.pool)
     : memoryOperations;
   const pool = ports.pool;
+  const dedicatedBranchGroups = [
+    [ORGANIZATION_CREATED_AUDIT_BRANCH],
+    AUTHORIZATION_AUDIT_BRANCHES,
+    COMPETITION_AUDIT_BRANCHES,
+    TEAM_AUDIT_BRANCHES,
+    SCHEDULING_AUDIT_BRANCHES,
+    BILLING_AUDIT_BRANCHES,
+    NOTIFICATION_AUDIT_BRANCHES,
+    GAME_DATA_AUDIT_BRANCHES,
+    RESULTS_AUDIT_BRANCHES,
+  ];
+  const organizationOperationBranch = createOrganizationOperationAuditBranch({
+    excludedActions: dedicatedBranchGroups.flatMap((group) =>
+      group.flatMap((branch) => branch.actions ?? []),
+    ),
+    excludedActionPrefixes: dedicatedBranchGroups.flatMap((group) =>
+      group.flatMap((branch) => (branch.actionPrefix ? [branch.actionPrefix] : [])),
+    ),
+  });
   const sources: readonly OrganizationAuditSourcePort[] = pool
     ? [
         ...[
-          ORGANIZATION_AUDIT_SQL,
-          AUTHORIZATION_AUDIT_SQL,
-          COMPETITION_AUDIT_SQL,
-          TEAM_AUDIT_SQL,
-          SCHEDULING_AUDIT_SQL,
-          BILLING_AUDIT_SQL,
-          NOTIFICATION_AUDIT_SQL,
-          GAME_DATA_AUDIT_SQL,
-        ].map((sql) => new PostgresAuditSource(pool, sql)),
+          [ORGANIZATION_CREATED_AUDIT_BRANCH, organizationOperationBranch],
+          AUTHORIZATION_AUDIT_BRANCHES,
+          COMPETITION_AUDIT_BRANCHES,
+          TEAM_AUDIT_BRANCHES,
+          SCHEDULING_AUDIT_BRANCHES,
+          BILLING_AUDIT_BRANCHES,
+          NOTIFICATION_AUDIT_BRANCHES,
+          GAME_DATA_AUDIT_BRANCHES,
+        ].map((branches) => new PostgresAuditSource(pool, branches)),
         new ResultsAuditSource(pool),
       ]
     : [memoryOperations, { read: (query) => readMemorySources(query, modules) }];

@@ -1,7 +1,21 @@
-export const TEAM_AUDIT_SQL = `
-  SELECT '03:team:' || id AS id, organization_id, NULL::text AS competition_id,
-    created_by_actor_id AS actor_id, 'teams.created'::text AS action,
-    NULL::text AS reason, created_at AS occurred_at, NULL::text AS request_id,
-    'team'::text AS object_type, id AS object_id, name AS object_label,
-    NULL::text AS object_href FROM teams
-`;
+import type { AuditSqlBranch } from "@/adapters/persistence/postgres-audit-source.ts";
+
+export const TEAM_AUDIT_BRANCHES: readonly AuditSqlBranch[] = [
+  {
+    from: "teams",
+    actions: ["teams.created"],
+    columns: {
+      id: "'03:team:' || id",
+      organizationId: "organization_id",
+      competitionId: null,
+      actorId: "created_by_actor_id",
+      action: "'teams.created'::text",
+      reason: null,
+      occurredAt: "created_at",
+      requestId: null,
+      objectType: "'team'::text",
+      objectId: "id",
+      objectLabel: "name",
+    },
+  },
+];

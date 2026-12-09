@@ -65,6 +65,7 @@ export const proposalRowSchema = z.object({
 
 export const decisionRowSchema = z.object({
   id: pgTextSchema,
+  request_id: pgTextSchema,
   proposal_id: pgTextSchema,
   request_version: z.coerce.number().int().positive(),
   kind: z.enum(["consent", "rejection"]),

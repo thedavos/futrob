@@ -63,6 +63,10 @@ class Accounts implements PlayerGameAccountRepository {
   async findById(id: string) {
     return this.rows.find((row) => row.id === id) ?? null;
   }
+  async findByIds(ids: readonly string[]) {
+    const wanted = new Set(ids);
+    return this.rows.filter((row) => wanted.has(row.id));
+  }
   async listByProfile(playerProfileId: string) {
     return this.rows.filter((row) => row.playerProfileId === playerProfileId);
   }

@@ -6,7 +6,7 @@ import type {
   OfficialMatchSelection,
   OfficialSelectionProposal,
 } from "../entities/official-match-selection.ts";
-import type { OfficialResult } from "../entities/official-result.ts";
+import type { OfficialResult, OfficialResultScoreSummary } from "../entities/official-result.ts";
 
 /**
  * Reference ownership changes applied with a transition. A reference is owned by
@@ -82,5 +82,9 @@ export interface OfficialResultRepository {
     competitionId: CompetitionId,
     organizationId?: OrganizationId,
   ): Promise<OfficialResult[]>;
+  listScoresByCompetition(
+    competitionId: CompetitionId,
+    organizationId?: OrganizationId,
+  ): Promise<OfficialResultScoreSummary[]>;
   listByEncounter(encounterId: EncounterId): Promise<OfficialResult[]>;
 }

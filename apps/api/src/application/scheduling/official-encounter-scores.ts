@@ -1,4 +1,4 @@
-import { encounterOrientedScore, type OfficialResult } from "@futrob/results";
+import { encounterOrientedScore, type OfficialResultScoreSummary } from "@futrob/results";
 import type { EncounterId, TeamId } from "@futrob/shared-kernel";
 import type { PairedEncounter } from "./paired-encounters.ts";
 
@@ -8,7 +8,7 @@ export interface OrientedEncounterScore {
 }
 
 export type OfficialResultScoreSource = Pick<
-  OfficialResult,
+  OfficialResultScoreSummary,
   "encounterId" | "revision" | "status" | "slots"
 >;
 

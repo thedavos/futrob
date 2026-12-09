@@ -103,16 +103,17 @@ async function list(
     },
     fixturePlans: { listActive: async () => [plan(f, encounters)] },
     teams: {
-      findById: async (organizationId, id) => ({
-        id,
-        organizationId,
-        name: String(id),
-        createdAt: RBAC_MATRIX_NOW,
-        createdByActorId: actorId,
-        creationKey: null,
-      }),
+      findByIds: async (organizationId, ids) =>
+        ids.map((id) => ({
+          id,
+          organizationId,
+          name: String(id),
+          createdAt: RBAC_MATRIX_NOW,
+          createdByActorId: actorId,
+          creationKey: null,
+        })),
     },
-    officialResults: { listByCompetition: async () => [] },
+    officialResults: { listScoresByCompetition: async () => [] },
   });
   const result = await useCase.execute({
     actorId,

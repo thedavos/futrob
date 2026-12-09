@@ -229,6 +229,7 @@ export const en: Catalog = {
   "profile.gamesError": "We could not load your game accounts.",
   "profile.gameData": "Manage game data",
   "profile.statistics": "View my statistics",
+  "profile.shortcuts": "Profile shortcuts",
   "account.retry": "Try again",
   "account.saving": "Saving\u2026",
   "account.close": "Close",

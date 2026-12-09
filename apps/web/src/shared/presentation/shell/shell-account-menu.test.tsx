@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -13,7 +13,8 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { SidebarProvider, TooltipProvider } from "@futrob/ui";
-import { ProfileEditor } from "@/modules/identity/presentation/account/profile-editor.tsx";
+import { PlayerProfilePage } from "@/modules/identity/presentation/account/player-profile-page.tsx";
+import { playerGameAccountFixture } from "@/modules/teams/presentation/player-story-fixtures.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { ShellAccountDialogsProvider } from "@/shared/presentation/shell/shell-account-dialogs.tsx";
@@ -28,9 +29,21 @@ vi.mock("@/modules/identity/auth-client.ts", () => ({
   authClient: {
     useSession: () => ({
       data: { user: { id: "user-1", name: "Alex", email: "alex@example.test" } },
+      isPending: false,
+      refetch: async () => undefined,
     }),
+    updateUser: async () => ({ error: null }),
     changePassword: vi.fn(),
   },
+}));
+vi.mock("@/modules/teams/presentation/player-queries.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/teams/presentation/player-queries.ts")>()),
+  useMyPlayerProfileQuery: () => ({
+    isPending: false,
+    isError: false,
+    data: { gameAccounts: [playerGameAccountFixture()] },
+    refetch: async () => undefined,
+  }),
 }));
 vi.mock("@/shared/presentation/permissions/index.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/presentation/permissions/index.ts")>()),
@@ -40,16 +53,30 @@ vi.mock("@/modules/notifications/presentation/shell-pending-queue.tsx", () => ({
   ShellPendingQueue: () => null,
 }));
 
+/** jsdom lacks matchMedia: one switchable `(min-width: 48rem)` answer for every query. */
+const viewport = {
+  wide: false,
+  listeners: new Set<() => void>(),
+  cross(wide: boolean) {
+    viewport.wide = wide;
+    for (const listener of viewport.listeners) listener();
+    window.dispatchEvent(new Event("resize"));
+  },
+};
+
 beforeEach(() => {
   isSuperuser.mockReturnValue({ allowed: false });
   vi.stubGlobal("PointerEvent", MouseEvent);
-  // The settings dialog reads its layout from matchMedia, which jsdom lacks.
+  viewport.wide = false;
+  viewport.listeners.clear();
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({
-      matches: true,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
+      get matches() {
+        return viewport.wide;
+      },
+      addEventListener: (_: string, listener: () => void) => viewport.listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => viewport.listeners.delete(listener),
     })),
   );
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
@@ -97,7 +124,7 @@ function Shell() {
   );
 }
 
-function renderMobileShell() {
+function renderMobileShell(initialEntry = "/player") {
   const root = createRootRoute({ component: Shell });
   const home = createRoute({
     getParentRoute: () => root,
@@ -107,15 +134,12 @@ function renderMobileShell() {
   const profile = createRoute({
     getParentRoute: () => root,
     path: "/player/profile",
-    component: () => (
-      <>
-        <h1>Mi perfil</h1>
-        <ProfileEditor
-          identity={{ name: "Alex", email: "alex@example.test" }}
-          save={async () => undefined}
-        />
-      </>
-    ),
+    component: PlayerProfilePage,
+  });
+  const gameAccounts = createRoute({
+    getParentRoute: () => root,
+    path: "/player/game-accounts",
+    component: () => <h1>Datos de juego</h1>,
   });
   const matches = createRoute({
     getParentRoute: () => root,
@@ -133,8 +157,15 @@ function renderMobileShell() {
     component: () => <h1>Planes y solicitudes</h1>,
   });
   const router = createRouter({
-    routeTree: root.addChildren([home, profile, matches, providerHealth, billingAdmin]),
-    history: createMemoryHistory({ initialEntries: ["/player"] }),
+    routeTree: root.addChildren([
+      home,
+      profile,
+      gameAccounts,
+      matches,
+      providerHealth,
+      billingAdmin,
+    ]),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
   });
   render(
     <I18nProvider initialLocale="es">
@@ -157,18 +188,75 @@ async function openAccountMenu() {
 }
 
 describe("account menu in mobile navigation", () => {
-  it("closes the navigation sheet when opening Profile and exposes its form", async () => {
+  it("opens Profile over the navigation sheet, keeping the URL and its filters", async () => {
+    const router = renderMobileShell("/player/matches?tab=all");
+    const user = await openAccountMenu();
+    await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mi perfil" });
+    expect(router.state.location.pathname).toBe("/player/matches");
+    expect(router.state.location.searchStr).toBe("?tab=all");
+    expect(within(dialog).getByRole("textbox", { name: "Nombre visible" })).toHaveValue("Alex");
+    expect(within(dialog).getByText("davos282")).toBeVisible();
+    // One popup for both presentations: the breakpoint is CSS, not a component swap.
+    expect(dialog).toHaveAttribute("data-slot", "adaptive-dialog-content");
+  });
+
+  it("closes Profile with Escape and returns focus to the account menu in the sheet", async () => {
+    renderMobileShell();
+    const user = await openAccountMenu();
+    await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
+    await screen.findByRole("dialog", { name: "Mi perfil" });
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Mi perfil" })).not.toBeInTheDocument(),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Navegación" });
+    await waitFor(() =>
+      expect(within(sheet).getByRole("button", { name: "Abrir menú de cuenta" })).toHaveFocus(),
+    );
+  });
+
+  it("keeps the typed name and focus when the viewport crosses md", async () => {
+    renderMobileShell();
+    const user = await openAccountMenu();
+    await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mi perfil" });
+    const name = within(dialog).getByRole("textbox", { name: "Nombre visible" });
+    await user.clear(name);
+    await user.type(name, "Alex Ruiz");
+
+    act(() => viewport.cross(true));
+    expect(screen.getByRole("dialog", { name: "Mi perfil" })).toBe(dialog);
+    expect(within(dialog).getByRole("textbox", { name: "Nombre visible" })).toBe(name);
+    expect(name).toHaveValue("Alex Ruiz");
+    expect(name).toHaveFocus();
+
+    act(() => viewport.cross(false));
+    expect(name).toHaveValue("Alex Ruiz");
+    expect(name).toHaveFocus();
+  });
+
+  it("closes Profile and the navigation sheet when following a shortcut", async () => {
     const router = renderMobileShell();
     const user = await openAccountMenu();
     await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/player/profile"));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Navegación" })).not.toBeInTheDocument(),
+    const dialog = await screen.findByRole("dialog", { name: "Mi perfil" });
+    await user.click(within(dialog).getByRole("link", { name: "Gestionar datos de juego" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/player/game-accounts"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await screen.findByRole("heading", { name: "Datos de juego" })).toBeVisible();
+  });
+
+  it("still serves /player/profile as a direct page with the same content", async () => {
+    renderMobileShell("/player/profile");
+    expect(await screen.findByRole("heading", { name: "Mi perfil", level: 1 })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Nombre visible" })).toHaveValue("Alex");
+    expect(screen.getByText("davos282")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Ver mis estadísticas" })).toHaveAttribute(
+      "href",
+      "/player/statistics",
     );
-    expect(await screen.findByRole("heading", { name: "Mi perfil" })).toBeVisible();
-    const name = screen.getByRole("textbox", { name: "Nombre visible" });
-    await user.click(name);
-    expect(name).toHaveFocus();
+    expect(screen.queryByRole("dialog", { name: "Mi perfil" })).not.toBeInTheDocument();
   });
 
   it("preserves navigation and restores account focus after closing settings", async () => {

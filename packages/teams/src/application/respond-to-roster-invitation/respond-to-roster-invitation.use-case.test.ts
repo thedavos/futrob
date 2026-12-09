@@ -37,6 +37,10 @@ class Teams implements TeamRepository {
       this.rows.find((row) => row.id === teamId && row.organizationId === organizationId) ?? null
     );
   }
+  async findByIds(organizationId: Team["organizationId"], teamIds: readonly Team["id"][]) {
+    const wanted = new Set(teamIds);
+    return this.rows.filter((row) => row.organizationId === organizationId && wanted.has(row.id));
+  }
   async findByCreationKey() {
     return null;
   }
@@ -50,6 +54,10 @@ class Rosters implements CompetitionRosterMembershipRepository {
   rows: CompetitionRosterMembership[] = [];
   async findById(id: string) {
     return this.rows.find((row) => row.id === id) ?? null;
+  }
+  async findByIds(ids: readonly string[]) {
+    const wanted = new Set(ids);
+    return this.rows.filter((row) => wanted.has(row.id));
   }
   async findByIdInScope(
     organizationId: CompetitionRosterMembership["organizationId"],
@@ -93,6 +101,19 @@ class Rosters implements CompetitionRosterMembershipRepository {
   }
   async listByPlayerProfile() {
     return [];
+  }
+  async listByCompetitionAndPlayers(
+    organizationId: CompetitionRosterMembership["organizationId"],
+    competitionId: CompetitionRosterMembership["competitionId"],
+    playerProfileIds: readonly string[],
+  ) {
+    const wanted = new Set(playerProfileIds);
+    return this.rows.filter(
+      (row) =>
+        row.organizationId === organizationId &&
+        row.competitionId === competitionId &&
+        wanted.has(row.playerProfileId),
+    );
   }
   async listByTeam(
     organizationId: CompetitionRosterMembership["organizationId"],
@@ -170,6 +191,10 @@ class Accounts implements PlayerGameAccountRepository {
   rows: PlayerGameAccount[] = [];
   async findById(id: string) {
     return this.rows.find((row) => row.id === id) ?? null;
+  }
+  async findByIds(ids: readonly string[]) {
+    const wanted = new Set(ids);
+    return this.rows.filter((row) => wanted.has(row.id));
   }
   async listByProfile(playerProfileId: string) {
     return this.rows.filter((row) => row.playerProfileId === playerProfileId);

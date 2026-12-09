@@ -109,18 +109,6 @@ export class PostgresPlayerGameAccountRepository
 {
   constructor(private readonly pool: Pool) {}
 
-  async findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]> {
-    if (ids.length === 0) return [];
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT id, player_profile_id, identifier, normalized_identifier,
-              provider_external_player_id, platform, game_edition, created_at
-       FROM player_game_accounts
-       WHERE id = ANY($1::text[])`,
-      [[...new Set(ids)]],
-    );
-    return result.rows.map(rehydrateAccount);
-  }
-
   async findByCorrelations(input: {
     readonly platforms: readonly GamePlatform[];
     readonly gameEditions: readonly string[];
@@ -161,6 +149,19 @@ export class PostgresPlayerGameAccountRepository
     );
     const row = result.rows[0];
     return row ? rehydrateAccount(row) : null;
+  }
+
+  async findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, player_profile_id, identifier, normalized_identifier,
+              provider_external_player_id, platform, game_edition, created_at
+       FROM player_game_accounts
+       WHERE id = ANY($1::text[])`,
+      [unique],
+    );
+    return result.rows.map(rehydrateAccount);
   }
 
   async listByProfile(playerProfileId: string): Promise<PlayerGameAccount[]> {

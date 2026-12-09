@@ -1,13 +1,43 @@
-export const ORGANIZATION_AUDIT_SQL = `
-  SELECT '01:organization:' || id AS id, id AS organization_id,
-    NULL::text AS competition_id, created_by_actor_id AS actor_id,
-    'organizations.created'::text AS action, NULL::text AS reason,
-    created_at AS occurred_at, NULL::text AS request_id,
-    'organization'::text AS object_type, id AS object_id, name AS object_label,
-    NULL::text AS object_href
-  FROM organizations
-  UNION ALL
-  SELECT '60:operation:' || id, organization_id, competition_id, actor_id, action,
-    reason, occurred_at, request_id, object_type, object_id, object_label, NULL::text
-  FROM organization_operation_audit
-`;
+import type { AuditSqlBranch } from "@/adapters/persistence/postgres-audit-source.ts";
+
+export const ORGANIZATION_CREATED_AUDIT_BRANCH: AuditSqlBranch = {
+  from: "organizations",
+  actions: ["organizations.created"],
+  columns: {
+    id: "'01:organization:' || id",
+    organizationId: "id",
+    competitionId: null,
+    actorId: "created_by_actor_id",
+    action: "'organizations.created'::text",
+    reason: null,
+    occurredAt: "created_at",
+    requestId: null,
+    objectType: "'organization'::text",
+    objectId: "id",
+    objectLabel: "name",
+  },
+};
+
+export function createOrganizationOperationAuditBranch(exclusions: {
+  readonly excludedActions: readonly string[];
+  readonly excludedActionPrefixes: readonly string[];
+}): AuditSqlBranch {
+  return {
+    from: "organization_operation_audit",
+    excludedActions: exclusions.excludedActions,
+    excludedActionPrefixes: exclusions.excludedActionPrefixes,
+    columns: {
+      id: "'60:operation:' || id",
+      organizationId: "organization_id",
+      competitionId: "competition_id",
+      actorId: "actor_id",
+      action: "action",
+      reason: "reason",
+      occurredAt: "occurred_at",
+      requestId: "request_id",
+      objectType: "object_type",
+      objectId: "object_id",
+      objectLabel: "object_label",
+    },
+  };
+}

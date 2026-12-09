@@ -193,6 +193,20 @@
   translate: var(--sheet-exit-translate, 0 100%);
 }
 
+/* Adaptive dialog: slides up as a bottom sheet below md, scales in as a dialog from md. */
+[data-slot="adaptive-dialog-content"][data-starting-style],
+[data-slot="adaptive-dialog-content"][data-ending-style] {
+  translate: 0 100%;
+}
+
+@media (min-width: 48rem) {
+  [data-slot="adaptive-dialog-content"][data-starting-style],
+  [data-slot="adaptive-dialog-content"][data-ending-style] {
+    translate: none;
+    scale: 0.95;
+  }
+}
+
 [data-slot="select-trigger"] svg {
   pointer-events: none;
   flex-shrink: 0;

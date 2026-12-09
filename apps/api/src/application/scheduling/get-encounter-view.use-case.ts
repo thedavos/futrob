@@ -19,7 +19,6 @@ import {
 } from "./encounter-summary.ts";
 import {
   officialEncounterScore,
-  type OfficialResultScoreSource,
   type OrientedEncounterScore,
 } from "./official-encounter-scores.ts";
 
@@ -37,8 +36,10 @@ export type EncounterView = EncounterSummary & {
 };
 
 /** The active approved revision; its id stays readable even when its score is not. */
-export type ApprovedResultSource = OfficialResultScoreSource &
-  Pick<OfficialResult, "administrativeDecision"> & { readonly id: string };
+export type ApprovedResultSource = Pick<
+  OfficialResult,
+  "id" | "encounterId" | "revision" | "status" | "slots" | "administrativeDecision"
+>;
 
 export type GetEncounterViewDependencies = EncounterSummaryDependencies & {
   readonly officialMatches: {

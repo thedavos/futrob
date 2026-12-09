@@ -11,9 +11,10 @@ import {
   type PublicTeamDirectoryPort,
   type PublicTeamIdentity,
 } from "@futrob/public-portal";
-import type { FixturePlan, FixturePlanRepository } from "@futrob/scheduling";
+import type { FixturePlanRepository } from "@futrob/scheduling";
 import type { CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type {
+  CompetitionRosterMembership,
   CompetitionRosterMembershipRepository,
   PlayerGameAccountRepository,
   TeamRepository,
@@ -31,9 +32,12 @@ export function publicTeamRef(competitionId: CompetitionId, teamId: TeamId): str
 export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
   constructor(
     private readonly deps: {
-      readonly teams: Pick<TeamRepository, "findById">;
-      readonly entries: Pick<CompetitionEntryRepository, "listByCompetition">;
-      readonly fixturePlans: Pick<FixturePlanRepository, "listActive">;
+      readonly teams: Pick<TeamRepository, "findByIds">;
+      readonly entries: Pick<
+        CompetitionEntryRepository,
+        "listApprovedTeamIdsByCompetition" | "listByCompetition"
+      >;
+      readonly fixturePlans: Pick<FixturePlanRepository, "listActiveTeamIds">;
     },
   ) {}
 
@@ -47,15 +51,16 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
     teamIds: readonly TeamId[],
   ): Promise<ReadonlyMap<TeamId, PublicTeamIdentity>> {
     const unique = [...new Set(teamIds)];
-    const teams = await Promise.all(
-      unique.map((teamId) => this.deps.teams.findById(scope.organizationId, teamId)),
-    );
+    if (unique.length === 0) return new Map();
+    const teams = await this.deps.teams.findByIds(scope.organizationId, unique);
+    const byId = new Map(teams.map((team) => [team.id, team]));
     return new Map(
-      teams.flatMap((team): [TeamId, PublicTeamIdentity][] =>
-        team
+      unique.flatMap((teamId): [TeamId, PublicTeamIdentity][] => {
+        const team = byId.get(teamId);
+        return team
           ? [[team.id, { name: team.name, ref: publicTeamRef(scope.competitionId, team.id) }]]
-          : [],
-      ),
+          : [];
+      }),
     );
   }
 
@@ -63,11 +68,11 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
     scope: PublicCompetitionScope,
     ref: string,
   ): Promise<(PublicTeamIdentity & { readonly teamId: TeamId }) | null> {
-    const [approved, plans] = await Promise.all([
+    const [approved, fixtureTeams] = await Promise.all([
       this.approvedTeamIds(scope),
-      this.deps.fixturePlans.listActive(scope.organizationId, scope.competitionId),
+      this.deps.fixturePlans.listActiveTeamIds(scope.organizationId, scope.competitionId),
     ]);
-    const teamId = [...approved, ...plans.flatMap(fixtureTeamIds)].find(
+    const teamId = [...approved, ...fixtureTeams].find(
       (candidate) => publicTeamRef(scope.competitionId, candidate) === ref,
     );
     if (!teamId) return null;
@@ -75,7 +80,13 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
     return identity ? { teamId, ...identity } : null;
   }
 
-  private async approvedTeamIds(scope: PublicCompetitionScope): Promise<TeamId[]> {
+  private async approvedTeamIds(scope: PublicCompetitionScope): Promise<readonly TeamId[]> {
+    if (this.deps.entries.listApprovedTeamIdsByCompetition) {
+      return this.deps.entries.listApprovedTeamIdsByCompetition(
+        scope.organizationId,
+        scope.competitionId,
+      );
+    }
     const entries =
       (await this.deps.entries.listByCompetition?.(scope.organizationId, scope.competitionId)) ??
       [];
@@ -83,57 +94,80 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
   }
 }
 
-function fixtureTeamIds(plan: FixturePlan): TeamId[] {
-  return plan.stages
-    .flatMap((stage) => stage.rounds)
-    .flatMap((round) => round.encounters)
-    .flatMap((encounter) => [encounter.home, encounter.away])
-    .flatMap((slot) => (slot.kind === "team" ? [slot.teamId] : []));
-}
-
 /** A player's public name is the game account declared on their roster in this competition. */
 export class RosterPublicPlayerDirectory implements PublicPlayerDirectoryPort {
   constructor(
     private readonly rosters: Pick<
       CompetitionRosterMembershipRepository,
-      "findByTeamPlayerCompetition" | "findByPlayerAndCompetition" | "listByTeam"
+      "listByCompetitionAndPlayers" | "listByTeam"
     >,
-    private readonly accounts: Pick<PlayerGameAccountRepository, "findById">,
+    private readonly accounts: Pick<PlayerGameAccountRepository, "findByIds">,
   ) {}
 
   async namesOf(
     scope: PublicCompetitionScope,
     players: readonly { readonly playerProfileId: string; readonly teamId: TeamId | null }[],
   ): Promise<ReadonlyMap<string, string>> {
-    const named = await Promise.all(
-      players.map(async ({ playerProfileId, teamId }): Promise<[string, string][]> => {
-        const membership = teamId
-          ? await this.rosters.findByTeamPlayerCompetition(
-              teamId,
-              playerProfileId,
-              scope.competitionId,
-            )
-          : await this.rosters.findByPlayerAndCompetition(playerProfileId, scope.competitionId);
-        if (!membership?.gameAccountId || membership.organizationId !== scope.organizationId) {
-          return [];
-        }
-        const account = await this.accounts.findById(membership.gameAccountId);
-        return account ? [[playerProfileId, account.identifier]] : [];
-      }),
+    if (players.length === 0) return new Map();
+    const playerProfileIds = [...new Set(players.map((player) => player.playerProfileId))];
+    const memberships = await this.rosters.listByCompetitionAndPlayers(
+      scope.organizationId,
+      scope.competitionId,
+      playerProfileIds,
     );
-    return new Map(named.flat());
+    const byPlayer = new Map<string, CompetitionRosterMembership>();
+    const byTeamPlayer = new Map<string, CompetitionRosterMembership>();
+    for (const membership of memberships) {
+      if (membership.organizationId !== scope.organizationId) continue;
+      if (!byPlayer.has(membership.playerProfileId)) {
+        byPlayer.set(membership.playerProfileId, membership);
+      }
+      byTeamPlayer.set(`${membership.teamId}:${membership.playerProfileId}`, membership);
+    }
+
+    const matched: { readonly playerProfileId: string; readonly gameAccountId: string }[] = [];
+    for (const { playerProfileId, teamId } of players) {
+      const membership = teamId
+        ? byTeamPlayer.get(`${teamId}:${playerProfileId}`)
+        : byPlayer.get(playerProfileId);
+      if (membership?.gameAccountId) {
+        matched.push({ playerProfileId, gameAccountId: membership.gameAccountId });
+      }
+    }
+    if (matched.length === 0) return new Map();
+
+    const accountIds = [...new Set(matched.map((item) => item.gameAccountId))];
+    const accounts = await this.accounts.findByIds(accountIds);
+    const identifierByAccountId = new Map(
+      accounts.map((account) => [account.id, account.identifier]),
+    );
+    const names = new Map<string, string>();
+    for (const { playerProfileId, gameAccountId } of matched) {
+      const identifier = identifierByAccountId.get(gameAccountId);
+      if (identifier !== undefined) names.set(playerProfileId, identifier);
+    }
+    return names;
   }
 
   async rosterNamesOf(scope: PublicCompetitionScope, teamId: TeamId): Promise<readonly string[]> {
     const roster = await this.rosters.listByTeam(scope.organizationId, scope.competitionId, teamId);
-    const names = await Promise.all(
-      roster.map(async (membership) => {
-        if (!membership.gameAccountId) return [];
-        const account = await this.accounts.findById(membership.gameAccountId);
-        return account ? [account.identifier] : [];
-      }),
+    const accountIds = [
+      ...new Set(
+        roster.flatMap((membership) =>
+          membership.gameAccountId ? [membership.gameAccountId] : [],
+        ),
+      ),
+    ];
+    if (accountIds.length === 0) return [];
+    const accounts = await this.accounts.findByIds(accountIds);
+    const identifierByAccountId = new Map(
+      accounts.map((account) => [account.id, account.identifier]),
     );
-    return names.flat();
+    return roster.flatMap((membership) => {
+      if (!membership.gameAccountId) return [];
+      const identifier = identifierByAccountId.get(membership.gameAccountId);
+      return identifier !== undefined ? [identifier] : [];
+    });
   }
 }
 

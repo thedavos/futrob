@@ -307,7 +307,10 @@ export function createMatchOperations(input: MatchOperationsInput) {
     clock,
     competitions,
     teams,
-    gameData,
+    readCachedExternalClub: (providerKey, request) =>
+      providerKey === eaProvider.key
+        ? eaProvider.readCachedClubInfo(request)
+        : Promise.resolve(null),
     scheduling,
     results,
   });

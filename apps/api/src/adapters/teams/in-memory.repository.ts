@@ -72,13 +72,6 @@ export class InMemoryPlayerGameAccountRepository
 {
   readonly rows = new Map<string, PlayerGameAccount>();
 
-  async findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]> {
-    return [...new Set(ids)].flatMap((id) => {
-      const row = this.rows.get(id);
-      return row ? [row] : [];
-    });
-  }
-
   async findByCorrelations(input: {
     readonly platforms: readonly PlayerGameAccount["platform"][];
     readonly gameEditions: readonly string[];
@@ -97,6 +90,14 @@ export class InMemoryPlayerGameAccountRepository
 
   async findById(id: string): Promise<PlayerGameAccount | null> {
     return this.rows.get(id) ?? null;
+  }
+
+  async findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]> {
+    const unique = [...new Set(ids)];
+    return unique.flatMap((id) => {
+      const account = this.rows.get(id);
+      return account ? [account] : [];
+    });
   }
 
   async listByProfile(playerProfileId: string): Promise<PlayerGameAccount[]> {

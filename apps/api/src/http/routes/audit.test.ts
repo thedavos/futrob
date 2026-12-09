@@ -7,7 +7,13 @@ import {
 import { buildAppWithModules, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { asActorId, asCompetitionId, asOrganizationId, asEncounterId } from "@futrob/shared-kernel";
-import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import {
+  ORGANIZATION_PERMISSION,
+  type OrganizationAuditEntry,
+  type OrganizationAuditReadQuery,
+  type OrganizationAuditSourcePort,
+} from "@futrob/organizations";
+import { UnifiedOrganizationAuditReader } from "@/application/organizations/unified-organization-audit.reader.ts";
 import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
 import { onboardingCompetition } from "@/http/http-app.harness.ts";
 
@@ -413,5 +419,88 @@ describe("organization audit HTTP", () => {
     });
     expect(denied.isOk()).toBe(true);
     expect((await app.request(path, { headers: serviceHeaders(owner) })).status).toBe(403);
+  });
+
+  it("routes audit reads by action and bounds shared concurrency across concurrent callers", async () => {
+    const organizationId = asOrganizationId("org-concurrency");
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const touched: string[] = [];
+    const gates: (() => void)[] = [];
+
+    const makeSource = (name: string, action: string): OrganizationAuditSourcePort => ({
+      supportsAction: (candidate) => candidate === action,
+      async read(_query: OrganizationAuditReadQuery): Promise<readonly OrganizationAuditEntry[]> {
+        touched.push(name);
+        inFlight += 1;
+        peakInFlight = Math.max(peakInFlight, inFlight);
+        await new Promise<void>((resolve) => {
+          gates.push(resolve);
+        });
+        inFlight -= 1;
+        return [
+          {
+            id: `${name}:1`,
+            organizationId,
+            competitionId: null,
+            actorId: null,
+            actorName: null,
+            action,
+            reason: null,
+            occurredAt: new Date("2026-11-10T10:00:00.000Z"),
+            requestId: null,
+            object: { type: "organization", id: organizationId, label: null, href: null },
+          },
+        ];
+      },
+    });
+
+    const sources = Array.from({ length: 9 }, (_, index) =>
+      makeSource(`source-${index}`, `domain.action_${index}`),
+    );
+    const reader = new UnifiedOrganizationAuditReader(
+      sources,
+      { listByActorIds: async () => [] },
+      { maxConcurrency: 3 },
+    );
+
+    // Filtered read hits only the matching source.
+    const filteredPromise = reader.read({
+      organizationId,
+      action: "domain.action_4",
+      limit: 10,
+      accessibleCompetitionIds: [],
+    });
+    expect(touched).toEqual(["source-4"]);
+    expect(peakInFlight).toBe(1);
+    gates.shift()?.();
+    const filtered = await filteredPromise;
+    expect(filtered.entries.map((entry) => entry.id)).toEqual(["source-4:1"]);
+
+    // Two concurrent unfiltered reads across 9 sources (18 tasks) stay <= 3 shared in-flight.
+    touched.length = 0;
+    peakInFlight = 0;
+    const first = reader.read({
+      organizationId,
+      limit: 25,
+      accessibleCompetitionIds: [],
+    });
+    const second = reader.read({
+      organizationId,
+      limit: 25,
+      accessibleCompetitionIds: [],
+    });
+
+    while (gates.length > 0) {
+      expect(peakInFlight).toBeLessThanOrEqual(3);
+      gates.shift()?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    const [pageA, pageB] = await Promise.all([first, second]);
+    expect(peakInFlight).toBe(3);
+    expect(touched).toHaveLength(18);
+    expect(pageA.entries).toHaveLength(9);
+    expect(pageB.entries).toHaveLength(9);
   });
 });

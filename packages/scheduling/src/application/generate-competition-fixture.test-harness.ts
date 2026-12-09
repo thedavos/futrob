@@ -76,6 +76,46 @@ export class FixturePlans implements FixturePlanRepository {
     );
   }
 
+  async listActiveTeamIds(organizationId: string, competitionId: string) {
+    const plans = await this.listActive(organizationId, competitionId);
+    return [
+      ...new Set(
+        plans
+          .flatMap((plan) => plan.stages)
+          .flatMap((stage) => stage.rounds)
+          .flatMap((round) => round.encounters)
+          .flatMap((encounter) => [encounter.home, encounter.away])
+          .flatMap((slot) => (slot.kind === "team" ? [slot.teamId] : [])),
+      ),
+    ];
+  }
+
+  async findActiveEncounterPlacement(
+    input: Parameters<FixturePlanRepository["findActiveEncounterPlacement"]>[0],
+  ) {
+    const plans = (await this.listActive(input.organizationId, input.competitionId)).sort(
+      (left, right) => left.generationVersion - right.generationVersion,
+    );
+    for (const plan of plans) {
+      const total = plan.stages.reduce((sum, stage) => sum + stage.rounds.length, 0);
+      for (const stage of plan.stages) {
+        for (const round of stage.rounds) {
+          const encounter = round.encounters.find(
+            (candidate) => candidate.id === input.encounterId,
+          );
+          if (encounter) {
+            return {
+              roundNumber: round.number,
+              totalRounds: total > 0 ? total : null,
+              resolutionMode: encounter.series?.resolutionMode ?? null,
+            };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   async save(plan: FixturePlan) {
     const existing = await this.findByGenerationVersion(
       plan.organizationId,

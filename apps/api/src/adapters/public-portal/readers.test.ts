@@ -61,7 +61,7 @@ function slot(
 function readers(slots: readonly OfficialResultSlotSnapshot[]) {
   const result = buildResult(scope, encounterId, asActorId("actor-1"), { slots: [...slots] });
   const fixturePlans = { listActive: async () => [plan] };
-  const officialResults = { listByCompetition: async () => [result] };
+  const officialResults = { listScoresByCompetition: async () => [result] };
   return {
     result,
     calendar: new SchedulingPublicCalendarReader(fixturePlans, officialResults),
@@ -146,7 +146,7 @@ describe("public bracket winner", () => {
     const result = buildResult(scope, encounterId, asActorId("actor-1"), { slots });
     const reader = new SchedulingPublicBracketReader(
       { listActive: async () => [withSeries] },
-      { listByCompetition: async () => [result] },
+      { listScoresByCompetition: async () => [result] },
     );
     const tree = await reader.read(scope);
     return tree?.stages[0]?.rounds[0]?.encounters[0]?.winner;

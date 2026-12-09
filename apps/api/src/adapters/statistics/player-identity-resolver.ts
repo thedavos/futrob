@@ -9,6 +9,7 @@ import {
   type CompetitionRosterMembership,
   type PlayerGameAccount,
   type PlayerGameAccountBatchReader,
+  type PlayerGameAccountRepository,
 } from "@futrob/teams";
 import { asCompetitionId, type GamePlatform } from "@futrob/shared-kernel";
 
@@ -42,7 +43,8 @@ interface Correlation {
 export class TeamsPlayerIdentityResolver implements PlayerIdentityResolverPort {
   constructor(
     private readonly rosters: CompetitionRosterBatchReader,
-    private readonly accounts: PlayerGameAccountBatchReader,
+    private readonly accounts: Pick<PlayerGameAccountRepository, "findByIds"> &
+      PlayerGameAccountBatchReader,
   ) {}
 
   async resolveMany(

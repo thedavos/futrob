@@ -26,7 +26,7 @@ export type CompetitionFixtureView = {
 };
 
 type TeamNames = {
-  findById(organizationId: OrganizationId, teamId: TeamId): Promise<Team | null>;
+  findByIds(organizationId: OrganizationId, teamIds: readonly TeamId[]): Promise<readonly Team[]>;
 };
 
 /**
@@ -85,10 +85,14 @@ async function namesOf(
   organizationId: OrganizationId,
   fixture: FixturePlan,
 ): Promise<NamedTeams> {
-  const found = await Promise.all(
-    placedTeamIds(fixture).map((teamId) => teams.findById(organizationId, teamId)),
-  );
-  return found.flatMap((team) => (team ? [{ teamId: team.id, name: team.name }] : []));
+  const ids = placedTeamIds(fixture);
+  if (ids.length === 0) return [];
+  const found = await teams.findByIds(organizationId, ids);
+  const byId = new Map(found.map((team) => [team.id, team.name]));
+  return ids.flatMap((teamId) => {
+    const name = byId.get(teamId);
+    return name !== undefined ? [{ teamId, name }] : [];
+  });
 }
 
 function placedTeamIds(fixture: FixturePlan): TeamId[] {

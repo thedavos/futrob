@@ -16,7 +16,6 @@ export interface CompetitionRosterBatchReader {
 }
 
 export interface PlayerGameAccountBatchReader {
-  findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]>;
   /**
    * Accounts on one of `platforms` and `gameEditions` whose provider id is among
    * `providerExternalPlayerIds` or whose normalized identifier is among `normalizedIdentifiers`.
