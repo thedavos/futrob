@@ -340,6 +340,10 @@ describe("fetchAuthSessionActorId", () => {
 });
 
 describe("fetchAuthSession", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("returns actorId and trimmed userName from a single get-session call", async () => {
     const fetchMock = vi.fn<AuthServiceBinding["fetch"]>(
       async () =>
@@ -398,5 +402,45 @@ describe("fetchAuthSession", () => {
     expect(first).toEqual({ actorId: "actor-1", userName: "Alex" });
     expect(second).toEqual(first);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares one get-session call across bindings recreated from the same configuration", async () => {
+    let release!: () => void;
+    const upstreamReady = new Promise<void>((resolve) => (release = resolve));
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("boom", { status: 500 }))
+      .mockImplementation(async () => {
+        await upstreamReady;
+        return Response.json({ user: { name: "Alex" }, actorId: "actor-1" });
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    const bindings = {
+      FUTROB_AUTH_BASE_URL: "https://auth.futrob.test",
+      AUTH_PROXY_SECRET: "proxy-secret",
+    };
+    const request = new Request("http://localhost:3000/api/v1/players/me");
+
+    await expect(fetchAuthSession(request, authServiceFromBindings(bindings)!)).rejects.toThrow(
+      AuthServiceUnavailableError,
+    );
+    const concurrent = Promise.all([
+      fetchAuthSession(request, authServiceFromBindings(bindings)!),
+      fetchAuthSession(request, authServiceFromBindings(bindings)!),
+    ]);
+    release();
+    const [first, second] = await concurrent;
+    const later = await fetchAuthSession(request, authServiceFromBindings(bindings)!);
+    const otherSecret = await fetchAuthSession(
+      request,
+      authServiceFromBindings({ ...bindings, AUTH_PROXY_SECRET: "rotated-secret" })!,
+    );
+
+    expect(first).toEqual({ actorId: "actor-1", userName: "Alex" });
+    expect(second).toBe(first);
+    expect(later).toBe(first);
+    expect(otherSecret).toEqual(first);
+    // The failed call, one shared retry, and one for the other configuration.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
