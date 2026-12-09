@@ -7,6 +7,18 @@ export { Logo } from "./logo";
 export type { LogoProps } from "./logo";
 
 export { ActionBar, ActionBarEnd, ActionBarStart } from "./components/action-bar";
+export {
+  AdaptiveDialog,
+  AdaptiveDialogBody,
+  AdaptiveDialogClose,
+  AdaptiveDialogContent,
+  AdaptiveDialogDescription,
+  AdaptiveDialogFooter,
+  AdaptiveDialogHeader,
+  AdaptiveDialogTitle,
+  AdaptiveDialogTrigger,
+} from "./components/adaptive-dialog";
+export type { AdaptiveDialogContentProps } from "./components/adaptive-dialog";
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export type { AlertElevation, AlertVariant } from "./components/alert";
 export {

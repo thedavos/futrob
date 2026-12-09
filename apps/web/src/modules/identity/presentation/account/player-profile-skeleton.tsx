@@ -77,8 +77,28 @@ const bones = stylex.create({
   accountItem: {
     display: "flex",
     minWidth: 0,
+    alignItems: "center",
+    gap: "0.75rem",
+    minHeight: "var(--control-height-touch)",
+  },
+  accountCopy: {
+    display: "flex",
+    minWidth: 0,
+    flexGrow: 1,
     flexDirection: "column",
     gap: "0.25rem",
+  },
+  platform: {
+    width: "1.25rem",
+    height: "1.25rem",
+    flexShrink: 0,
+    borderRadius: "var(--corner-sm)",
+  },
+  edition: {
+    width: "3.5rem",
+    height: "1.25rem",
+    flexShrink: 0,
+    borderRadius: "var(--corner-full)",
   },
 });
 
@@ -116,8 +136,12 @@ export function PlayerProfileAccountsSkeleton() {
       <ul aria-hidden="true" {...applyStyles(styles.section)}>
         {ACCOUNT_ROWS.map((index) => (
           <li key={index} {...applyStyles(bones.accountItem)}>
-            <Skeleton {...applyStyles(bones.identifier)} />
-            <Skeleton {...applyStyles(bones.accountMeta)} />
+            <Skeleton {...applyStyles(bones.platform)} />
+            <div {...applyStyles(bones.accountCopy)}>
+              <Skeleton {...applyStyles(bones.identifier)} />
+              <Skeleton {...applyStyles(bones.accountMeta)} />
+            </div>
+            <Skeleton {...applyStyles(bones.edition)} />
           </li>
         ))}
       </ul>

@@ -9,6 +9,7 @@ import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { ProfileEditor } from "./profile-editor.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 import { PlayerProfilePageView } from "./player-profile-page.tsx";
+import { ProfileDialogView } from "./profile-dialog.tsx";
 import { readyPlayerProfileFixture } from "@/modules/teams/presentation/player-story-fixtures.ts";
 import { PlayerStoryShell } from "@/modules/teams/presentation/player-story-shell.tsx";
 import type { AccountDeletionStatusDto } from "@futrob/api-contracts";
@@ -378,5 +379,181 @@ export const AccountsLoading: Story = {
     expectSkeletonBones(canvasElement);
     await expect(canvas.findByLabelText("Nombre visible")).resolves.toHaveValue("Alex García");
     await expect(canvas.queryByText("davos282")).toBeNull();
+  },
+};
+
+/* Profile overlay: the account menu entry. Centered dialog from md, bottom sheet below. */
+
+type ProfileStatesArgs = Pick<
+  ComponentProps<typeof PlayerProfilePageView>,
+  "identity" | "accounts"
+>;
+
+function ProfileDialogExample({
+  identity,
+  accounts,
+  locale,
+}: ProfileStatesArgs & { readonly locale?: Locale }) {
+  return (
+    <>
+      <LiveStatusRegion />
+      <PlayerStoryShell
+        initialPath="/player/matches"
+        locale={locale}
+        routes={[
+          {
+            path: "/player/matches",
+            component: () => (
+              <ProfileDialogView
+                accounts={accounts}
+                identity={identity}
+                onOpenChange={() => undefined}
+                open
+              />
+            ),
+          },
+          { path: "/player/game-accounts", component: () => <p>Datos de juego</p> },
+          { path: "/player/statistics", component: () => <p>Mis estadísticas</p> },
+        ]}
+        state={PROFILE_STORY_STATE}
+      />
+    </>
+  );
+}
+
+const phone360 = {
+  viewport: {
+    options: {
+      galaxyS20: {
+        name: "Galaxy S20",
+        styles: { width: "360px", height: "800px" },
+        type: "mobile",
+      },
+    },
+  },
+};
+
+async function profileDialog(canvasElement: HTMLElement) {
+  const body = within(canvasElement.ownerDocument.body);
+  const dialog = await body.findByRole("dialog", { name: "Mi perfil" });
+  return { dialog, scope: within(dialog) };
+}
+
+async function expectProfileOverlay(canvasElement: HTMLElement) {
+  const { dialog, scope } = await profileDialog(canvasElement);
+  await expect(scope.getByRole("heading", { name: "Cuentas de juego" })).toBeVisible();
+  for (const name of ["Gestionar datos de juego", "Ver mis estadísticas"]) {
+    const link = scope.getByRole("link", { name });
+    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(
+    canvasElement.ownerDocument.defaultView?.getComputedStyle(dialog).borderTopWidth,
+  ).toBe("0px");
+  return { dialog, scope };
+}
+
+function expectBottomSheet(dialog: HTMLElement, width: number) {
+  const view = dialog.ownerDocument.defaultView!;
+  expect(view.innerWidth).toBe(width);
+  const rect = dialog.getBoundingClientRect();
+  expect(Math.round(rect.width)).toBe(width);
+  expect(Math.round(rect.bottom)).toBe(view.innerHeight);
+  expect(rect.height).toBeLessThanOrEqual(view.innerHeight * 0.85 + 1);
+}
+
+const emptyAccounts = { status: "ready" as const, items: [] };
+const failedAccounts = { status: "error" as const, retry: () => undefined };
+
+export const ProfileOverlay: Story = {
+  name: "Profile overlay",
+  parameters: { layout: "fullscreen" },
+  render: () => <ProfileDialogExample accounts={readyAccounts} identity={readyIdentity} />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectProfileOverlay(canvasElement);
+    await expect(scope.getByLabelText("Nombre visible")).toHaveValue("Alex García");
+    await expect(scope.getByText("davos282")).toBeVisible();
+    await expect(scope.getByText("PlayStation")).toBeVisible();
+    await expect(scope.getAllByText("FC 26").length).toBeGreaterThan(0);
+  },
+};
+
+export const ProfileOverlayMobile: Story = {
+  name: "Profile overlay · 390",
+  parameters: { layout: "fullscreen", ...phone390 },
+  globals: { viewport: { value: "iphone12", isRotated: false } },
+  render: () => <ProfileDialogExample accounts={readyAccounts} identity={readyIdentity} />,
+  play: async ({ canvasElement }) => {
+    const { dialog } = await expectProfileOverlay(canvasElement);
+    expectBottomSheet(dialog, 390);
+  },
+};
+
+export const ProfileOverlayNarrow: Story = {
+  name: "Profile overlay · 360",
+  parameters: { layout: "fullscreen", ...phone360 },
+  globals: { viewport: { value: "galaxyS20", isRotated: false } },
+  render: () => <ProfileDialogExample accounts={readyAccounts} identity={readyIdentity} />,
+  play: async ({ canvasElement }) => {
+    const { dialog } = await expectProfileOverlay(canvasElement);
+    expectBottomSheet(dialog, 360);
+  },
+};
+
+export const ProfileOverlayLoading: Story = {
+  name: "Profile overlay · cargando",
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <ProfileDialogExample accounts={{ status: "pending" }} identity={{ status: "pending" }} />
+  ),
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectProfileOverlay(canvasElement);
+    await expect(scope.queryByLabelText("Nombre visible")).toBeNull();
+    await expect(
+      within(canvasElement.ownerDocument.body).findByRole("status", {
+        name: "Cargando tu perfil…",
+      }),
+    ).resolves.toBeInTheDocument();
+  },
+};
+
+export const ProfileOverlayEmpty: Story = {
+  name: "Profile overlay · sin cuentas",
+  parameters: { layout: "fullscreen", ...phone390 },
+  globals: { viewport: { value: "iphone12", isRotated: false } },
+  render: () => <ProfileDialogExample accounts={emptyAccounts} identity={readyIdentity} />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectProfileOverlay(canvasElement);
+    await expect(scope.getByText("Todavía no has añadido una cuenta de juego.")).toBeVisible();
+  },
+};
+
+export const ProfileOverlayError: Story = {
+  name: "Profile overlay · error",
+  parameters: { layout: "fullscreen" },
+  render: () => <ProfileDialogExample accounts={failedAccounts} identity={{ status: "error" }} />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectProfileOverlay(canvasElement);
+    await expect(scope.getByText("No pudimos cargar tus cuentas de juego.")).toBeVisible();
+    await expect(scope.getByRole("button", { name: "Reintentar" })).toBeVisible();
+    await expect(
+      scope.getByText("No pudimos cargar tu cuenta. Vuelve a intentarlo."),
+    ).toBeVisible();
+  },
+};
+
+export const ProfileOverlayEnglish: Story = {
+  name: "Profile overlay · EN",
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <ProfileDialogExample accounts={readyAccounts} identity={readyIdentity} locale="en" />
+  ),
+  play: async ({ canvasElement }) => {
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole("dialog", {
+      name: "My profile",
+    });
+    await expect(within(dialog).getByRole("link", { name: "Manage game data" })).toBeVisible();
+    await expect(
+      within(dialog).getByRole("navigation", { name: "Profile shortcuts" }),
+    ).toBeVisible();
   },
 };

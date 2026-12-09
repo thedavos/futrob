@@ -230,6 +230,7 @@ export const es = {
   "profile.gamesError": "No pudimos cargar tus cuentas de juego.",
   "profile.gameData": "Gestionar datos de juego",
   "profile.statistics": "Ver mis estadísticas",
+  "profile.shortcuts": "Accesos directos del perfil",
   "account.retry": "Reintentar",
   "account.saving": "Guardando…",
   "account.close": "Cerrar",
