@@ -1,7 +1,9 @@
 -- Email outbox indexes (#402), separate from 0077 so DROP INDEX's ACCESS EXCLUSIVE
 -- lock on email_outbox is not held while other tables' indexes wait on writers.
--- The replacement builds first under a temporary name (reads and claimDue keep
--- working); the exclusive swap runs last and takes only the commit.
+-- Both CREATE INDEX statements hold a SHARE lock until commit: reads continue, but
+-- writes (enqueueing email, claimDue's UPDATE) wait for both builds. The
+-- replacement builds under a temporary name so the ACCESS EXCLUSIVE swap, which
+-- also blocks reads, only lasts from the swap to the commit.
 
 -- Account deletion clears messages by recipient, and ON DELETE CASCADE from actors.
 CREATE INDEX IF NOT EXISTS email_outbox_recipient_index
