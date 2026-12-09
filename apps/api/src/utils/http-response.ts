@@ -10,6 +10,8 @@ export function jsonResponse(data: JsonSerializable, status = 200): Response {
       // Fresh headers every call — a shared object gets mutated by
       // @hono/node-server when it assigns Content-Length, which then
       // leaks across requests and truncates larger JSON bodies.
+      // `hono/compress` reads this length to leave small bodies alone and removes it when it
+      // encodes, so a compressed response never carries the uncompressed length.
       "content-length": String(Buffer.byteLength(body)),
     },
   });

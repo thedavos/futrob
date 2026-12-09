@@ -1,6 +1,7 @@
 import { registerAuditRoutes } from "@/http/routes/audit.ts";
 import { registerStatisticsRebuildRoutes } from "@/http/routes/statistics-rebuild.ts";
 import { registerScheduleChangeExpiryRoutes } from "@/http/routes/schedule-change-expiry.ts";
+import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -89,6 +90,9 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const allowedOrigins = new Set(resolveCorsOrigins());
 
+  // gzip/deflate negotiated from Accept-Encoding, with `Vary: Accept-Encoding`. Bodies under
+  // 1 KiB (by the Content-Length `jsonResponse` sets) stay uncompressed.
+  app.use(compress());
   app.use(
     "/api/v1/*",
     cors({

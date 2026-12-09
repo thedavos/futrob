@@ -42,6 +42,24 @@ describe("auth app", () => {
     expect(forwarded?.headers.get(PROXY_SECRET_HEADER)).toBeNull();
   });
 
+  it("gzips Better Auth responses when the client accepts it", async () => {
+    const session = { actorId: "actor-1", user: { name: "Jugadora ".repeat(40) } };
+    const { app: server } = app({ handleAuth: async () => Response.json(session) });
+
+    const gzip = await server.request("/api/auth/get-session", {
+      headers: { "Accept-Encoding": "gzip" },
+    });
+    const identity = await server.request("/api/auth/get-session");
+
+    expect(gzip.headers.get("content-encoding")).toBe("gzip");
+    expect(gzip.headers.get("vary")).toBe("Accept-Encoding");
+    expect(gzip.headers.get("content-length")).toBeNull();
+    const decoded = gzip.body!.pipeThrough(new DecompressionStream("gzip"));
+    expect(await new Response(decoded).json()).toEqual(session);
+    expect(identity.headers.get("content-encoding")).toBeNull();
+    expect(await identity.json()).toEqual(session);
+  });
+
   it("answers 404 outside /api/auth and /meta/health", async () => {
     const { app: server, handleAuth } = app();
     expect((await server.request("/api/v1/players")).status).toBe(404);
