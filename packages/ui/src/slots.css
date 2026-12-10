@@ -207,6 +207,24 @@
   }
 }
 
+/* Toast: follows the finger while swiped, rises in from below and leaves the way it came. */
+[data-slot="toast"] {
+  translate: var(--toast-swipe-movement-x, 0) var(--toast-swipe-movement-y, 0);
+}
+
+[data-slot="toast"][data-starting-style],
+[data-slot="toast"][data-ending-style] {
+  translate: 0 0.75rem;
+}
+
+[data-slot="toast"][data-ending-style][data-swipe-direction="right"] {
+  translate: calc(var(--toast-swipe-movement-x, 0px) + 100%) 0;
+}
+
+[data-slot="toast"][data-limited] {
+  display: none;
+}
+
 [data-slot="select-trigger"] svg {
   pointer-events: none;
   flex-shrink: 0;

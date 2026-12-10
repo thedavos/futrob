@@ -15,6 +15,7 @@ import {
   TextLink,
   typography,
   useCopyToClipboard,
+  useToast,
 } from "@futrob/ui";
 import type { ReactNode } from "react";
 import {
@@ -50,9 +51,21 @@ export function ExploreCompetitionCard({
 }) {
   const { locale, t } = useI18n();
   const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const toast = useToast();
   const actions = EXPLORE_ACTIONS[relation];
   const { competition, organization, approvedTeamCount } = item;
   const shareUrl = exploreCompetitionShareUrl(competition.id);
+
+  async function share() {
+    // The region announces the toast; the icon swap is the visual echo on the button.
+    if (await copyToClipboard(shareUrl)) {
+      toast.show({
+        id: "explore-share-link",
+        title: t("player.competitions.explore.card.shareCopied"),
+        variant: "success",
+      });
+    }
+  }
   const scheduleLabel = competitionScheduleLabel(competition.schedule, locale, t);
 
   return (
@@ -109,19 +122,14 @@ export function ExploreCompetitionCard({
           </Button>
         ) : null}
         {actions.share ? (
-          <>
-            <Button
-              aria-label={t("player.competitions.explore.card.share")}
-              onClick={() => void copyToClipboard(shareUrl)}
-              size="icon"
-              variant="outline"
-            >
-              {isCopied ? <CheckIcon aria-hidden /> : <ShareNetworkIcon aria-hidden />}
-            </Button>
-            <span aria-live="polite" {...applyStyles(styles.srOnly)}>
-              {isCopied ? t("player.competitions.explore.card.shareCopied") : ""}
-            </span>
-          </>
+          <Button
+            aria-label={t("player.competitions.explore.card.share")}
+            onClick={() => void share()}
+            size="icon"
+            variant="outline"
+          >
+            {isCopied ? <CheckIcon aria-hidden /> : <ShareNetworkIcon aria-hidden />}
+          </Button>
         ) : null}
         {actions.manage ? (
           <TextLink

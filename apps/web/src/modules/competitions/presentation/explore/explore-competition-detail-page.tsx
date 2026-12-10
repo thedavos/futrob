@@ -28,8 +28,9 @@ import {
   TextLink,
   typography,
   useCopyToClipboard,
+  useToast,
 } from "@futrob/ui";
-import { ShareNetworkIcon } from "@phosphor-icons/react";
+import { CheckIcon, ShareNetworkIcon } from "@phosphor-icons/react";
 import trophyUrl from "@/assets/trophy.webp";
 import { CompetitionsClientError } from "@/modules/competitions/presentation/competitions-browser-client.ts";
 import { useExploreCompetitionQuery } from "@/modules/competitions/presentation/competition-queries.ts";
@@ -62,6 +63,17 @@ export function ExploreCompetitionDetailPage({
 }) {
   const { locale, t } = useI18n();
   const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const toast = useToast();
+  async function share(url: string) {
+    // The label stays put; the toast region announces the copy once.
+    if (await copyToClipboard(url)) {
+      toast.show({
+        id: "explore-share-link",
+        title: t("player.competitions.detail.shareCopied"),
+        variant: "success",
+      });
+    }
+  }
   const query = useExploreCompetitionQuery(competitionId);
   const membershipsQuery = useMyMembershipsQuery();
   const item = query.data;
@@ -133,15 +145,11 @@ export function ExploreCompetitionDetailPage({
             <PageHeaderActions>
               <div {...applyStyles(styles.detailActions)}>
                 <Button
-                  onClick={() =>
-                    void copyToClipboard(exploreCompetitionShareUrl(item.competition.id))
-                  }
+                  onClick={() => void share(exploreCompetitionShareUrl(item.competition.id))}
                   variant="outline"
                 >
-                  <ShareNetworkIcon aria-hidden />
-                  {isCopied
-                    ? t("player.competitions.detail.shareCopied")
-                    : t("player.competitions.detail.share")}
+                  {isCopied ? <CheckIcon aria-hidden /> : <ShareNetworkIcon aria-hidden />}
+                  {t("player.competitions.detail.share")}
                 </Button>
                 {actions.manage ? (
                   <TextLink
