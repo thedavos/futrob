@@ -28,9 +28,14 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import type { AuditFilters } from "./audit-filters.tsx";
 import { auditActionBadgeMeta, auditActionLabel, auditObjectMeta } from "./audit-labels.ts";
-import { auditActorInitials, auditHeadline, auditObjectLabel } from "./audit-narrative.ts";
+import {
+  auditActorInitials,
+  auditHeadline,
+  auditObjectLabel,
+  auditRelativeTime,
+} from "./audit-narrative.ts";
 import { AuditTechnicalDetails } from "./audit-technical-details.tsx";
-import { AUDIT_DETAIL_TRIGGER, AuditTime } from "./audit-table.tsx";
+import { AUDIT_DETAIL_TRIGGER } from "./audit-table.tsx";
 import { styles } from "./audit.styles.ts";
 
 /** The control that opened this event, when it is still on screen (desktop row or phone card). */
@@ -164,7 +169,11 @@ function AuditDetailContent({
             {auditActionLabel(entry.action, t)}
           </Badge>
           <Caption as="span">
-            <AuditTime now={now} occurredAt={entry.occurredAt} />
+            {/* Plain text: the exact time is the description below, and a focusable tooltip
+                here would take the sheet's initial focus. */}
+            <time dateTime={entry.occurredAt}>
+              {auditRelativeTime(entry.occurredAt, now, locale)}
+            </time>
           </Caption>
         </div>
         <SheetTitle>{headline}</SheetTitle>
@@ -184,7 +193,7 @@ function AuditDetailContent({
               ) : (
                 <Text tone="default">{objectLabel}</Text>
               )}
-              <Caption>· {objectMeta.label}</Caption>
+              {entry.object.label ? <Caption>· {objectMeta.label}</Caption> : null}
             </div>
           </section>
 

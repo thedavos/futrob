@@ -266,10 +266,11 @@ export const styles = stylex.create({
     borderTopStyle: "solid",
     borderTopColor: colors.border,
   },
+  // The sheet is at most 28rem wide: the pager and «Abrir recurso» never share a row.
   sheetFooter: {
-    flexDirection: { default: "column", [media.sm]: "row" },
-    alignItems: { default: "stretch", [media.sm]: "center" },
-    justifyContent: "space-between",
+    flexDirection: { default: "column", [media.sm]: "column" },
+    alignItems: "stretch",
+    justifyContent: "flex-start",
   },
   sheetPager: {
     display: "flex",

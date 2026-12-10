@@ -106,6 +106,7 @@ export const en: Catalog = {
   "audit.objectType.actor": "Member",
   "audit.objectType.billing": "Plan & usage",
   "audit.objectType.organization": "Organization",
+  "audit.objectType.syncJob": "Sync",
   "audit.objectType.other": "Resource",
   "audit.table.label": "Audit history",
   "audit.column.date": "Date",

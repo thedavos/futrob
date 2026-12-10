@@ -106,6 +106,7 @@ export const es = {
   "audit.objectType.actor": "Miembro",
   "audit.objectType.billing": "Plan y uso",
   "audit.objectType.organization": "Organización",
+  "audit.objectType.syncJob": "Sincronización",
   "audit.objectType.other": "Recurso",
   "audit.table.label": "Historial de auditoría",
   "audit.column.date": "Fecha",

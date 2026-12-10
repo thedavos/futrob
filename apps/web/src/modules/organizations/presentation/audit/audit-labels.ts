@@ -340,6 +340,7 @@ const OBJECT_TYPE_META = {
   actor: { labelKey: "audit.objectType.actor", icon: UserIcon },
   billing: { labelKey: "audit.objectType.billing", icon: TicketIcon },
   organization: { labelKey: "audit.objectType.organization", icon: BuildingsIcon },
+  sync_job: { labelKey: "audit.objectType.syncJob", icon: BroadcastIcon },
 } as const satisfies Record<
   string,
   { readonly labelKey: ParameterlessMessageKey; readonly icon: Icon }

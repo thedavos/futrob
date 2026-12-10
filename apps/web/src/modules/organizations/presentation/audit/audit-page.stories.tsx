@@ -315,6 +315,21 @@ async function expectSheetSide(dialog: HTMLElement) {
   });
 }
 
+/** The pager and «Abrir recurso» never cover each other, at any width. */
+async function expectFooterFits(dialog: HTMLElement) {
+  const sheet = within(dialog);
+  const next = sheet.getByRole("button", { name: /^(Siguiente|Next)$/ }).getBoundingClientRect();
+  const open = sheet
+    .getByRole("link", { name: /^(Abrir recurso|Open resource)$/ })
+    .getBoundingClientRect();
+  const apart =
+    next.right <= open.left ||
+    open.right <= next.left ||
+    next.bottom <= open.top ||
+    open.bottom <= next.top;
+  await expect(apart).toBe(true);
+}
+
 export const DetailSheet: Story = {
   name: "Detalle en Sheet",
   args: { competition: true },
@@ -322,6 +337,7 @@ export const DetailSheet: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openDetail(canvasElement, "Sanción revocada");
     await expectSheetSide(dialog);
+    await expectFooterFits(dialog);
     const sheet = within(dialog);
     await expect(
       sheet.getByRole("heading", { name: "María Torres revocó una sanción" }),
@@ -378,6 +394,7 @@ export const DetailPhone360: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openDetail(canvasElement, "Sanción revocada");
     await expectSheetSide(dialog);
+    await expectFooterFits(dialog);
     const next = within(dialog).getByRole("button", { name: "Siguiente" });
     await expect(next.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(next.getBoundingClientRect().right).toBeLessThanOrEqual(360);

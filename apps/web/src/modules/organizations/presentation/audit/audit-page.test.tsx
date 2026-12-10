@@ -244,6 +244,10 @@ it("names an unlabelled object by its kind, never by its ID", async () => {
   await user.click(within(table).getByRole("button", { name: "Ver detalle de Sanción impuesta" }));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Sanción sin nombre")).toBeTruthy();
+  // The kind is already in the name: no «· Sanción» after it.
+  expect(within(dialog).queryByText("· Sanción")).toBeNull();
+  // Initial focus lands on a control, not on a tooltip trigger.
+  expect(document.activeElement?.tagName).not.toBe("TIME");
   expect(within(dialog).queryByRole("link", { name: "Abrir recurso" })).toBeNull();
 });
 
