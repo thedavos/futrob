@@ -74,10 +74,12 @@ Tras provisionar staging, cambiar su `required` a `"true"` en el workflow.
 3. **Corregir la causa** (API caído, secreto desalineado, contrato roto, proveedor). Un job `dead`
    requiere revisión según `apps/api/README.md` (Operación). Si el runner responde `409` (job ya
    terminado), el consumidor confirma el mensaje sin efectos.
-4. **Redrive.** Volver a publicar el cuerpo (`{ "jobId": "…", "requestId": "…" }`) en
-   `futrob-job-queue`, desde el dashboard (Queues → `futrob-job-queue` → Messages → **Send**) o con
-   la API REST (`POST /accounts/{account_id}/queues/{queue_id}/messages`). Repetir un job es seguro:
-   el claim y la finalización están protegidos por el token de lease.
+4. **Redrive en la cola del mismo entorno que la DLQ:** `futrob-job-dlq` → `futrob-job-queue`;
+   `futrob-job-dlq-staging` → `futrob-job-queue-staging`. Un mensaje en la cola de otro entorno
+   busca el job en otra API, recibe `409` y se confirma sin ejecutar nada. Volver a publicar el
+   cuerpo (`{ "jobId": "…", "requestId": "…" }`) desde el dashboard (Queues → cola → Messages →
+   **Send**) o con la API REST (`POST /accounts/{account_id}/queues/{queue_id}/messages`). Repetir
+   un job es seguro: el claim y la finalización están protegidos por el token de lease.
 5. **Comprobar el estado durable.** `queue.batch.completed` no basta: también aparece cuando el
    API pide reintentar. Buscar en Workers Logs `queue.message.settled jobId=<id>` y leer `status`:
    - `succeeded`: el job terminó. Seguir con el paso 6.
@@ -89,7 +91,7 @@ Tras provisionar staging, cambiar su `required` a `"true"` en el workflow.
      `apps/api/README.md` (Operación) antes de vaciar la DLQ.
    - `conflict` (`409`): otro proceso ya lo resolvió; comprobar su `status` en el
      `queue.message.settled` anterior o en los logs del API.
-6. **Vaciar la DLQ.** Solo con `status=succeeded`, o con la intervención de un `dead` registrada,
+6. **Vaciar la DLQ** de ese entorno. Solo con `status=succeeded`, o con la intervención de un `dead` registrada,
    confirmar (_Acknowledge_) el mensaje en la DLQ. La alerta vuelve a verde en la siguiente
    ejecución.
 
@@ -107,25 +109,38 @@ runner responde 500 de forma persistente se reintentan tres veces, registran
 La alerta y el redrive solo se pueden probar contra Cloudflare, en staging. Un `jobId` inexistente
 no sirve: el runner responde `409` y el consumidor lo confirma en la primera entrega.
 
-1. Crear un job desechable persistido en el API de staging:
+Todo ocurre en staging: el Worker `futrob-web-staging`, su API, `futrob-job-queue-staging` y
+`futrob-job-dlq-staging`. Nunca publicar ni confirmar mensajes en las colas de producción
+(`futrob-job-queue`, `futrob-job-dlq`): el consumidor de producción no encuentra el job de staging,
+recibe `409` y confirma el mensaje sin ejecutar nada.
+
+1. **Pausar los Cron de staging** (dashboard → Workers → `futrob-web-staging` → Settings →
+   Trigger events, eliminar ambos Cron). Así `run-next` no reclama el job de prueba antes que el
+   consumidor y el redrive demuestra la ejecución que causa la Queue.
+2. **Crear un job desechable persistido** en el API de staging:
    `POST https://api.staging.futrob.app/api/v1/internal/game-data/sync-jobs` con
    `INTERNAL_JOB_SECRET` y un cuerpo válido (`organizationId` de una organización de prueba,
    `providerKey: "ea-clubs"`, club, plataforma, edición, tipo de partido y `maxResultCount`).
-   Anotar `id` y `requestId` de la respuesta (`status: queued`).
-2. Provocar un fallo controlado: fijar con `wrangler secret put INTERNAL_JOB_SECRET --env staging`
-   un valor distinto del del API. El runner responde `401` a cada
-   entrega. Los Cron de staging también fallarán mientras dure la prueba.
-3. Publicar `{ "jobId": "<id>", "requestId": "<requestId>" }` en `futrob-job-queue-staging`.
-4. Registrar: las cuatro líneas `queue.message.failed jobId=<id>` en Workers Logs, los cuatro
-   eventos de Sentry con `job_id=<id>`, el mensaje en `futrob-job-dlq-staging` (dashboard →
-   Messages → List) y la ejecución fallida de `Job DLQ Backlog` para esa cola (con
-   `required: "true"` en staging).
-5. Restablecer `INTERNAL_JOB_SECRET` al valor del API de staging y comprobar que el siguiente
-   `* * * * *` registra los siete jobs sin `scheduled.job.failed`, y que `7 * * * *` ejecuta
-   `account_deletion`.
-6. Hacer el redrive (pasos 4 a 6 de arriba): `queue.message.settled jobId=<id> status=…`,
-   confirmar el mensaje de la DLQ y verificar que la siguiente ejecución de `Job DLQ Backlog`
-   mide `backlog_count=0`.
+   Anotar `id`, `requestId` y el estado pendiente de la respuesta (`status: queued`).
+3. **Provocar un fallo controlado:** fijar con `wrangler secret put INTERNAL_JOB_SECRET --env staging`
+   un valor distinto del del API de staging. El runner responde `401` a cada entrega.
+4. **Publicar** `{ "jobId": "<id>", "requestId": "<requestId>" }` en `futrob-job-queue-staging`.
+5. **Registrar el fallo:** las cuatro líneas `queue.message.failed jobId=<id>` en los Workers Logs
+   de `futrob-web-staging`, los cuatro eventos de Sentry (`environment:staging`, `job_id=<id>`), el
+   mensaje en `futrob-job-dlq-staging` (dashboard → Messages → List) y la ejecución fallida de
+   `Job DLQ Backlog` para `futrob-job-dlq-staging` (con `required: "true"`).
+6. **Restablecer** `INTERNAL_JOB_SECRET` del Worker de staging al valor de su API. Con los Cron
+   pausados, el job sigue `queued`: ningún proceso lo ha ejecutado aún.
+7. **Redrive en staging:** volver a publicar el mismo cuerpo en `futrob-job-queue-staging`.
+   Registrar en los logs de `futrob-web-staging` `queue.message.settled jobId=<id> status=…` y, en
+   los logs del API de staging, el `POST /internal/game-data/sync-jobs/<id>/run` con
+   `X-Request-ID=<requestId>` que lo ejecutó. Con `status=succeeded`, confirmar (_Acknowledge_)
+   solo la copia en `futrob-job-dlq-staging` y comprobar que la siguiente ejecución de
+   `Job DLQ Backlog` mide `backlog_count=0` para esa cola.
+8. **Reactivar y verificar los Cron** (paso aparte): restaurar `* * * * *` y `7 * * * *`
+   (`npm run deploy:staging -w @futrob/web` los vuelve a declarar) y comprobar que el siguiente
+   `* * * * *` registra los siete jobs sin `scheduled.job.failed` contra el API de staging, y que
+   `7 * * * *` ejecuta `account_deletion`.
 
 ## Entorno staging
 
