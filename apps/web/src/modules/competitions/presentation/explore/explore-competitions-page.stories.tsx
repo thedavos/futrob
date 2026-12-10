@@ -333,7 +333,8 @@ export const ShareCopiesLink: Story = {
     const canvas = within(canvasElement);
     const share = await canvas.findAllByRole("button", { name: "Compartir competición" });
     await userEvent.click(share[0]!);
-    await expect(await canvas.findByText("Enlace copiado")).toBeVisible();
+    const region = within(document.body).getByRole("region", { name: "Notificaciones" });
+    await waitFor(() => expect(within(region).getByText("Enlace copiado")).toBeVisible());
     expect(writeText).toHaveBeenCalled();
   },
 };

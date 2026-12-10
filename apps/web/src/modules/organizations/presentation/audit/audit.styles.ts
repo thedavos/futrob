@@ -8,27 +8,6 @@ export const styles = stylex.create({
     minWidth: 0,
     gap: "1rem",
   },
-  toolbar: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.5rem",
-    minWidth: 0,
-  },
-  selectField: {
-    width: {
-      default: "100%",
-      [media.sm]: "auto",
-    },
-    minWidth: {
-      default: 0,
-      [media.sm]: "12rem",
-    },
-    maxWidth: {
-      default: "100%",
-      [media.sm]: "16rem",
-    },
-  },
   customActorField: {
     display: "flex",
     alignItems: "flex-start",

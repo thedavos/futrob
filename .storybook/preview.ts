@@ -1,10 +1,23 @@
 import type { Preview } from "@storybook/react-vite";
 
+import { createElement } from "react";
 import "../packages/ui/src/storybook.css";
+import { ToastProvider } from "../packages/ui/src/components/toast/index.ts";
 import { loadCatalog } from "../apps/web/src/shared/presentation/i18n/catalogs.ts";
 import { futrobTheme, palette } from "./futrob-theme.ts";
 
 const preview: Preview = {
+  decorators: [
+    // Product stories show toasts like the app does; Toast stories mount their own provider.
+    (Story, context) =>
+      context.parameters.toast === false
+        ? createElement(Story)
+        : createElement(
+            ToastProvider,
+            { closeLabel: "Cerrar aviso", label: "Notificaciones" },
+            createElement(Story),
+          ),
+  ],
   loaders: [
     async () => {
       await Promise.all([loadCatalog("es"), loadCatalog("en")]);

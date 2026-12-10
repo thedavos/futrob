@@ -221,6 +221,8 @@ export type { TableAlign, TableCellProps, TableHeadProps, TableProps } from "./c
 export { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "./components/tabs";
 export type { TabsProps, TabsVariant } from "./components/tabs";
 export { Textarea } from "./components/textarea";
+export { ToastProvider, useToast } from "./components/toast";
+export type { ToastAction, ToastOptions, ToastVariant } from "./components/toast";
 export type { TextareaProps } from "./components/textarea";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip";
 export { useCopyToClipboard } from "./hooks/use-copy-to-clipboard";

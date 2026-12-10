@@ -157,14 +157,6 @@ export const styles = stylex.create({
   view: {
     flexGrow: 1,
   },
-  srOnly: {
-    position: "absolute",
-    width: 1,
-    height: 1,
-    overflow: "hidden",
-    clipPath: "inset(50%)",
-    whiteSpace: "nowrap",
-  },
   participating: {
     color: colors.mutedForeground,
   },

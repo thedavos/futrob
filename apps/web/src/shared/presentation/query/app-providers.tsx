@@ -4,6 +4,7 @@ import "@futrob/ui/styles/media.stylex";
 import "@futrob/ui/styles/tokens.stylex";
 import { useState, type ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { AppToastProvider } from "@/shared/presentation/app-toast-provider.tsx";
 import { createAppQueryClient } from "./create-query-client.ts";
 import { useForgetIdentityFromOtherTabs } from "./identity-change.ts";
 
@@ -20,5 +21,9 @@ export function AppProviders({
   const queryClient = providedQueryClient ?? fallbackQueryClient;
   useForgetIdentityFromOtherTabs(queryClient);
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AppToastProvider>{children}</AppToastProvider>
+    </QueryClientProvider>
+  );
 }

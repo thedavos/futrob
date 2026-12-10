@@ -172,8 +172,12 @@ export function useUpdateCompetitionDraftMutation(organizationId: string, compet
     scope: draftScope(organizationId, competitionId),
     mutationFn: (input: UpdateCompetitionDraftRequest) =>
       updateCompetitionDraft(organizationId, competitionId, input),
-    onSuccess: (draft) => {
-      queryClient.setQueryData(queryKeys.competitions.draft(organizationId, competitionId), draft);
+    onSuccess: async (draft) => {
+      const queryKey = queryKeys.competitions.draft(organizationId, competitionId);
+      // A read that started before this save would land later with the older draft. Only this
+      // key: the rules view nests under it and keeps its own read.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, draft);
     },
   });
 }

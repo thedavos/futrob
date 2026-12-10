@@ -1,4 +1,5 @@
-import { Fragment, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -25,6 +26,10 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
+import {
+  DirtyFormScopeProvider,
+  useChildDirtyFormScope,
+} from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { AccountChip } from "./account-chip.tsx";
 import { defaultAccountAuth, type AccountAuth } from "./account-auth.ts";
@@ -237,10 +242,15 @@ type SettingsDialogProps = {
   readonly profile?: ProfileStates;
 };
 
+type ShortcutHandler = (event: MouseEvent<HTMLAnchorElement>) => void;
+
 /**
  * Account: one adaptive popup for Profile, Preferences, Security, Sessions and Delete. From `md`
  * a rail lists the sections beside the open one; below it the popup is a bottom sheet with
  * scrolling tabs. Every section stays mounted, so switching keeps what was typed.
+ *
+ * Escape, the backdrop, the close button and a Profile shortcut all leave the popup. With an
+ * unsaved name they ask first, and a shortcut only navigates once the edit is discarded.
  */
 export function SettingsDialog({
   open,
@@ -254,33 +264,65 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   const { t } = useI18n();
   const auth = { ...defaultAccountAuth, ...authOverrides };
-  const navigateAway = () => {
+  const scope = useChildDirtyFormScope();
+  const router = useRouter({ warn: false });
+  const leave = () => {
     onNavigate?.();
     onOpenChange(false);
   };
-  const shared = { auth, contextLabel, initialSection, onNavigate: navigateAway };
+  const followShortcut: ShortcutHandler = (event) => {
+    if (!scope.isDirty()) {
+      leave();
+      return;
+    }
+    // Closing first would unmount the editor and its guard, so the draft would vanish unasked.
+    event.preventDefault();
+    const href = event.currentTarget.getAttribute("href");
+    // Another page also leaves the page's own forms behind: one question covers all of them.
+    const afterDiscard =
+      href && router && leavesPage(href, router.state.location.pathname)
+        ? scope.store.afterDiscardAll
+        : scope.afterDiscard;
+    afterDiscard(() => {
+      leave();
+      if (href && router) void router.navigate({ href, ignoreBlocker: true });
+    });
+  };
+  const shared = { auth, contextLabel, initialSection, onNavigate: followShortcut };
   return (
-    <AdaptiveDialog onOpenChange={onOpenChange} open={open}>
+    <AdaptiveDialog
+      onOpenChange={(next) => {
+        if (next) onOpenChange(true);
+        else scope.afterDiscard(() => onOpenChange(false));
+      }}
+      open={open}
+    >
       <AdaptiveDialogContent
         className={styles.popup}
         closeLabel={t("account.close")}
         finalFocus={finalFocus}
       >
         {/* The popup unmounts on close: every section, and the Profile queries, start clean. */}
-        {profile ? (
-          <AccountPanes {...shared} profile={profile} />
-        ) : (
-          <ConnectedAccountPanes {...shared} />
-        )}
+        <DirtyFormScopeProvider scope={scope}>
+          {profile ? (
+            <AccountPanes {...shared} profile={profile} />
+          ) : (
+            <ConnectedAccountPanes {...shared} />
+          )}
+        </DirtyFormScopeProvider>
       </AdaptiveDialogContent>
     </AdaptiveDialog>
   );
 }
 
+function leavesPage(href: string, pathname: string): boolean {
+  return new URL(href, window.location.origin).pathname !== pathname;
+}
+
 type PanesProps = {
   readonly auth: AccountAuth;
   readonly initialSection: AccountSection;
-  readonly onNavigate: () => void;
+  readonly onNavigate: ShortcutHandler;
   readonly contextLabel?: string;
 };
 

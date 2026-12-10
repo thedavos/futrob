@@ -37,7 +37,20 @@ import {
   type AuditFilters,
 } from "./audit-filters.tsx";
 import { AuditLoadingSkeleton } from "./audit-loading.tsx";
-import { isAuditForbidden, isAuditRefusal, useOrganizationAuditQuery } from "./audit-queries.ts";
+import {
+  auditCursors,
+  auditFiltersFromSearch,
+  auditPreviousSkipsPages,
+  auditSearchAtPage,
+  auditSearchFromFilters,
+  type AuditSearch,
+} from "./audit-search.ts";
+import {
+  isAuditCursorRefused,
+  isAuditForbidden,
+  isAuditRefusal,
+  useOrganizationAuditQuery,
+} from "./audit-queries.ts";
 import { AuditTable } from "./audit-table.tsx";
 import { styles } from "./audit.styles.ts";
 
@@ -46,6 +59,8 @@ export type AuditPageState =
   | { readonly kind: "denied" }
   | { readonly kind: "competitionDenied" }
   | { readonly kind: "error"; readonly retry: () => void }
+  /** The URL names a page the API no longer accepts; Retry would ask for it again. */
+  | { readonly kind: "pageExpired"; readonly firstPage: () => void }
   | {
       readonly kind: "ready";
       readonly data: ListOrganizationAuditResponse;
@@ -54,9 +69,20 @@ export type AuditPageState =
 
 type Scope = { readonly organizationId: string; readonly competitionId?: string };
 
-export function AuditPageRoute(scope: Scope) {
-  const [filters, setFilters] = useState<AuditFilters>({});
-  const [cursors, setCursors] = useState<readonly string[]>([]);
+/** Filters reset scroll-free in place; a new page starts at the top. */
+export type AuditSearchChange = "filters" | "page";
+
+export function AuditPageRoute({
+  search,
+  onSearchChange,
+  ...scope
+}: Scope & {
+  /** Validated by the route (`auditSearchSchema`); the URL is the only filter state. */
+  readonly search: AuditSearch;
+  readonly onSearchChange: (next: AuditSearch, change: AuditSearchChange) => void;
+}) {
+  const filters = auditFiltersFromSearch(search);
+  const cursors = auditCursors(search);
   const queryClient = useQueryClient();
   const access = useCan(scope, ORGANIZATION_PERMISSION.auditTrailRead);
   const membershipsAccess = useCan(
@@ -114,9 +140,14 @@ export function AuditPageRoute(scope: Scope) {
                 data: query.data,
                 refreshError: query.isError ? () => void query.refetch() : undefined,
               }
-            : query.isError
-              ? { kind: "error", retry: () => void query.refetch() }
-              : { kind: "loading" };
+            : query.isError && cursors.length > 0 && isAuditCursorRefused(query.error)
+              ? {
+                  kind: "pageExpired",
+                  firstPage: () => onSearchChange(auditSearchAtPage(search, []), "page"),
+                }
+              : query.isError
+                ? { kind: "error", retry: () => void query.refetch() }
+                : { kind: "loading" };
 
   return (
     <AuditPageView
@@ -125,13 +156,11 @@ export function AuditPageRoute(scope: Scope) {
       competitionOptions={competitionOptions}
       state={state}
       filters={filters}
-      onFilter={(next) => {
-        setFilters(next);
-        setCursors([]);
-      }}
-      onNext={(cursor) => setCursors((current) => [...current, cursor])}
-      onPrevious={() => setCursors((current) => current.slice(0, -1))}
+      onFilter={(next) => onSearchChange(auditSearchFromFilters(next), "filters")}
+      onNext={(cursor) => onSearchChange(auditSearchAtPage(search, [...cursors, cursor]), "page")}
+      onPrevious={() => onSearchChange(auditSearchAtPage(search, cursors.slice(0, -1)), "page")}
       canPrevious={cursors.length > 0}
+      previousToFirst={auditPreviousSkipsPages(search)}
     />
   );
 }
@@ -147,6 +176,7 @@ export function AuditPageView({
   onNext,
   onPrevious,
   canPrevious,
+  previousToFirst = false,
 }: Scope & {
   readonly state: AuditPageState;
   readonly filters: AuditFilters;
@@ -156,6 +186,8 @@ export function AuditPageView({
   readonly onNext: (cursor: string) => void;
   readonly onPrevious: () => void;
   readonly canPrevious: boolean;
+  /** Earlier pages were dropped from the history, so going back lands on page one. */
+  readonly previousToFirst?: boolean;
 }) {
   const { t } = useI18n();
   const [selectedEntry, setSelectedEntry] = useState<OrganizationAuditEntryDto | null>(null);
@@ -197,6 +229,15 @@ export function AuditPageView({
         {loading ? <AuditLoadingSkeleton /> : null}
         {state.kind === "error" ? (
           <RetryAlert message={t("audit.loadError")} retry={state.retry} t={t} />
+        ) : null}
+        {state.kind === "pageExpired" ? (
+          <RetryAlert
+            actionLabel={t("audit.firstPage")}
+            message={t("audit.pageExpired.message")}
+            retry={state.firstPage}
+            t={t}
+            variant="warning"
+          />
         ) : null}
         {state.kind === "denied" ? (
           <AccessDeniedState
@@ -274,7 +315,7 @@ export function AuditPageView({
                 {filtered ? (
                   <EmptyStateActions>
                     <Button onClick={() => onFilter({})} type="button" variant="outline">
-                      {t("audit.filter.clear")}
+                      {t("filters.clear")}
                     </Button>
                   </EmptyStateActions>
                 ) : null}
@@ -284,7 +325,7 @@ export function AuditPageView({
               <Caption>{t("audit.order")}</Caption>
               <div {...applyStyles(styles.paginationActions)}>
                 <Button dense onClick={onPrevious} disabled={!canPrevious} variant="outline">
-                  {t("audit.previous")}
+                  {t(previousToFirst ? "audit.firstPage" : "audit.previous")}
                 </Button>
                 <Button
                   dense

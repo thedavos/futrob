@@ -22,6 +22,7 @@ import {
 import { BuildingsIcon, CaretDownIcon, TrophyIcon } from "@phosphor-icons/react";
 import { CreateOrganizationForm } from "@/modules/organizations/presentation/create-organization-form.tsx";
 import { OrganizationAvatar } from "@/modules/organizations/presentation/organization-avatar.tsx";
+import { useAfterDiscard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   WORKSPACE_SELECTION_KIND,
@@ -136,6 +137,7 @@ export function WorkspaceSelector({
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { t } = useI18n();
   const [dialog, setDialog] = useState<CompetitionHostDialog>({ kind: "closed" });
+  const afterDiscard = useAfterDiscard();
 
   const trigger = applyStyles(styles.trigger);
   const caret = applyStyles(styles.caret);
@@ -149,17 +151,24 @@ export function WorkspaceSelector({
       : model.clubs[0];
   const personalLabel = selectedClub?.name ?? t("shell.workspace.addClub");
 
+  // Ask before the selection changes: a club switch on /player changes context without a route
+  // change, so the router's blocker alone would never see it. Once confirmed, the navigation
+  // skips the blocker so the question is not asked twice.
   function choose(next: WorkspaceSelection) {
-    onSelect(next);
-    void navigate({ to: pathForWorkspaceSelection(next) });
+    afterDiscard(() => {
+      onSelect(next);
+      void navigate({ to: pathForWorkspaceSelection(next), ignoreBlocker: true });
+    });
   }
 
   function chooseClub(externalClubId: string) {
     const next = personalWorkspaceSelection(externalClubId);
-    onSelect(next);
-    if (!pathname.startsWith("/player")) {
-      void navigate({ to: pathForWorkspaceSelection(next) });
-    }
+    afterDiscard(() => {
+      onSelect(next);
+      if (!pathname.startsWith("/player")) {
+        void navigate({ to: pathForWorkspaceSelection(next), ignoreBlocker: true });
+      }
+    });
   }
 
   function handleCreateCompetition() {

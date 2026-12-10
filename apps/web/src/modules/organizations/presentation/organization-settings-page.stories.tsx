@@ -173,6 +173,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<StoryArgs>;
 
+/** Saved confirmations are toasts, rendered in the notifications region outside the canvas. */
+function toastRegion() {
+  return within(within(document.body).getByRole("region", { name: "Notificaciones" }));
+}
+
 const CREST = new File(
   [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
   "crest.png",
@@ -319,7 +324,7 @@ export const SaveChanges: Story = {
     await userEvent.clear(name);
     await userEvent.type(name, "Liga del Norte");
     await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
-    await expect(await canvas.findByText("Cambios guardados.")).toBeVisible();
+    await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
     await waitFor(() =>
       expect(canvas.getByRole("button", { name: "Guardar cambios" })).toBeDisabled(),
     );
@@ -337,7 +342,7 @@ export const SlugTaken: Story = {
     await expect(await canvas.findByText("Ese slug ya está en uso.")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Usar «liga-sur-2»" }));
     await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
-    await expect(await canvas.findByText("Cambios guardados.")).toBeVisible();
+    await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
   },
 };
 
@@ -350,7 +355,7 @@ export const SlugConflictOnSave: Story = {
     await userEvent.type(slug, "liga-sur");
     await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
     await expect(await canvas.findByText("Ese slug ya está en uso.")).toBeVisible();
-    await expect(canvas.queryByText("Cambios guardados.")).toBeNull();
+    await expect(toastRegion().queryByText("Cambios guardados.")).toBeNull();
   },
 };
 
@@ -373,7 +378,7 @@ export const UploadLogo: Story = {
     await canvas.findByLabelText("Slug");
     await userEvent.upload(fileInput(canvasElement), CREST);
     await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
-    await expect(await canvas.findByText("Cambios guardados.")).toBeVisible();
+    await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
   },
 };
 
@@ -398,7 +403,24 @@ export const RemoveLogo: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Quitar escudo" }));
     await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
-    await expect(await canvas.findByText("Cambios guardados.")).toBeVisible();
+    await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
     await waitFor(() => expect(canvas.queryByRole("button", { name: "Quitar escudo" })).toBeNull());
+  },
+};
+
+export const UnsavedChangesPrompt: Story = {
+  name: "Cambios sin guardar",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = await canvas.findByLabelText("Nombre de la organización");
+    await userEvent.type(name, " 2");
+    await userEvent.click(canvas.getByRole("link", { name: "Auditoría" }));
+    const prompt = await within(document.body).findByRole("alertdialog", {
+      name: "¿Descartar los cambios sin guardar?",
+    });
+    await waitFor(() => expect(prompt).toBeVisible());
+    await userEvent.click(within(prompt).getByRole("button", { name: "Seguir editando" }));
+    await waitFor(() => expect(within(document.body).queryByRole("alertdialog")).toBeNull());
+    await expect(name).toHaveValue("Liga Story 2");
   },
 };

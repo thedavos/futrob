@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import type { PlayerGameAccountDto } from "@futrob/api-contracts";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
@@ -116,7 +117,7 @@ export function ProfileContent({
   onNavigate,
   headingLevel = "h2",
 }: ProfileStates & {
-  readonly onNavigate?: () => void;
+  readonly onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
   readonly headingLevel?: "h2" | "h3";
 }) {
   const { t } = useI18n();

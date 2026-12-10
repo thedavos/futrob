@@ -17,6 +17,11 @@ import { media } from "@futrob/ui/styles/media.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
+  competitionDisputesSearchSchema,
+  disputeFiltersFromSearch,
+  disputeSearchFromFilters,
+} from "./competition-disputes-filters.ts";
+import {
   CompetitionDisputesPageView,
   type CompetitionDisputesState,
 } from "./competition-disputes-page.tsx";
@@ -78,21 +83,32 @@ type StoryArgs = {
   readonly scenario: Scenario;
   readonly locale: Locale;
   readonly narrow?: boolean;
+  /** Query string the queue opens with, as a shared link would carry it. */
+  readonly search?: string;
 };
 
-function ListStory({ locale, narrow = false, scenario }: StoryArgs) {
+function ListStory({ locale, narrow = false, scenario, search = "" }: StoryArgs) {
   const router = useMemo(() => {
     const rootRoute = createRootRoute({ component: Outlet });
     const listRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: "/orgs/$orgId/competitions/$competitionId/disputes",
-      component: () => (
-        <CompetitionDisputesPageView
-          competitionId="competition-1"
-          organizationId="org-1"
-          state={STATES[scenario]}
-        />
-      ),
+      validateSearch: competitionDisputesSearchSchema,
+      component: function DisputesStoryPage() {
+        const query = listRoute.useSearch();
+        const navigate = listRoute.useNavigate();
+        return (
+          <CompetitionDisputesPageView
+            competitionId="competition-1"
+            filters={disputeFiltersFromSearch(query)}
+            onFiltersChange={(next) => {
+              void navigate({ replace: true, search: disputeSearchFromFilters(next) });
+            }}
+            organizationId="org-1"
+            state={STATES[scenario]}
+          />
+        );
+      },
     });
     const encounterRoute = createRoute({
       getParentRoute: () => rootRoute,
@@ -102,10 +118,10 @@ function ListStory({ locale, narrow = false, scenario }: StoryArgs) {
     return createRouter({
       routeTree: rootRoute.addChildren([listRoute, encounterRoute]),
       history: createMemoryHistory({
-        initialEntries: ["/orgs/org-1/competitions/competition-1/disputes"],
+        initialEntries: [`/orgs/org-1/competitions/competition-1/disputes${search}`],
       }),
     });
-  }, [scenario]);
+  }, [scenario, search]);
   return (
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
@@ -126,7 +142,9 @@ const meta = {
     },
     locale: { control: "inline-radio", options: ["es", "en"] },
   },
-  render: (args) => <ListStory key={`${args.scenario}-${args.locale}`} {...args} />,
+  render: (args) => (
+    <ListStory key={`${args.scenario}-${args.locale}-${args.search ?? ""}`} {...args} />
+  ),
 } satisfies Meta<StoryArgs>;
 
 export default meta;
@@ -187,6 +205,48 @@ export const ReadyPhone: Story = {
 };
 
 export const Empty: Story = { name: "Sin disputas", args: { scenario: "empty" } };
+
+/** Filters live in the URL: the chip mirrors `?status=…` and removing it widens the queue. */
+export const Filtered: Story = {
+  name: "Filtrado por estado",
+  args: { search: "?status=disputed" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chip = await canvas.findByRole("button", { name: "Quitar filtro Estado: En disputa" });
+    await expect(
+      canvas.queryByRole("link", { name: /Club Atlético Halcones del Pacífico/ }),
+    ).toBeNull();
+    await userEvent.click(chip);
+    await expect(
+      await canvas.findByRole("link", { name: /Club Atlético Halcones del Pacífico/ }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Limpiar filtros" })).toBeNull();
+  },
+};
+
+export const FilteredEmpty: Story = {
+  name: "Filtrado sin resultados",
+  args: { search: "?status=organizer_review&team=team-2" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("heading", { name: "Sin disputas con estos filtros" }),
+    ).toBeVisible();
+  },
+};
+
+export const FilteredPhone: Story = {
+  name: "Filtrado · 360",
+  args: { search: "?status=disputed&team=team-1" },
+  ...phone360,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chip = await canvas.findByRole("button", { name: /Quitar filtro Equipo/ });
+    await expect(chip.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+  },
+};
 
 export const Loading: Story = {
   name: "Cargando",

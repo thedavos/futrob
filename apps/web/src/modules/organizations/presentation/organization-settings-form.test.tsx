@@ -2,6 +2,7 @@
 
 import { QueryClient } from "@tanstack/react-query";
 import {
+  createBrowserHistory,
   createMemoryHistory,
   createRootRoute,
   createRoute,
@@ -9,7 +10,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   OrganizationProfileDto,
@@ -20,6 +21,7 @@ import type {
 } from "@futrob/api-contracts";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { futrobApiError } from "@futrob/sdk/testing";
+import { AppToastProvider } from "@/shared/presentation/app-toast-provider.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
@@ -94,9 +96,11 @@ afterEach(() => {
 function renderForm(stored: OrganizationProfileDto = profile, canEdit = true) {
   return render(
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
-      <QueryTestProvider>
-        <OrganizationSettingsForm canEdit={canEdit} profile={stored} />
-      </QueryTestProvider>
+      <AppToastProvider>
+        <QueryTestProvider>
+          <OrganizationSettingsForm canEdit={canEdit} profile={stored} />
+        </QueryTestProvider>
+      </AppToastProvider>
     </I18nProvider>,
   );
 }
@@ -320,6 +324,41 @@ function createPageQueryClient(organizationId: string, canEdit = true, canAudit 
   return client;
 }
 
+function renderSettingsPage(router: ReturnType<typeof settingsRouter>) {
+  const client = createPageQueryClient(profile.organizationId, true, true);
+  return render(
+    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <AppToastProvider>
+        <QueryTestProvider client={client}>
+          <RouterProvider router={router} />
+        </QueryTestProvider>
+      </AppToastProvider>
+    </I18nProvider>,
+  );
+}
+
+function settingsRouter(
+  history = createMemoryHistory({
+    initialEntries: [`/orgs/${profile.organizationId}/settings`],
+  }),
+) {
+  const root = createRootRoute({ component: Outlet });
+  const settingsRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/settings",
+    component: () => <OrganizationSettingsPage organizationId={profile.organizationId} />,
+  });
+  const auditRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/settings/audit",
+    component: () => <h1>Historial de auditoría</h1>,
+  });
+  return createRouter({
+    routeTree: root.addChildren([settingsRoute, auditRoute]),
+    history,
+  });
+}
+
 describe("OrganizationSettingsPage", () => {
   it("announces loading once through the layout's live region, outside aria-busy, and clears it when the profile loads", async () => {
     let resolveProfile!: (value: OrganizationProfileDto) => void;
@@ -334,9 +373,11 @@ describe("OrganizationSettingsPage", () => {
     const { container } = render(
       <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
         <LiveStatusRegion />
-        <QueryTestProvider client={client}>
-          <OrganizationSettingsPage organizationId={profile.organizationId} />
-        </QueryTestProvider>
+        <AppToastProvider>
+          <QueryTestProvider client={client}>
+            <OrganizationSettingsPage organizationId={profile.organizationId} />
+          </QueryTestProvider>
+        </AppToastProvider>
       </I18nProvider>,
     );
 
@@ -374,9 +415,11 @@ describe("OrganizationSettingsPage", () => {
     const renderPage = (organizationId: string, locale: Locale = "en") => (
       <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
         <LiveStatusRegion />
-        <QueryTestProvider client={client}>
-          <OrganizationSettingsPage organizationId={organizationId} />
-        </QueryTestProvider>
+        <AppToastProvider>
+          <QueryTestProvider client={client}>
+            <OrganizationSettingsPage organizationId={organizationId} />
+          </QueryTestProvider>
+        </AppToastProvider>
       </I18nProvider>
     );
 
@@ -397,6 +440,99 @@ describe("OrganizationSettingsPage", () => {
       "aria-busy",
       "true",
     );
+  });
+
+  it("asks before leaving with unsaved edits and keeps them when the user stays", async () => {
+    mocks.getProfile.mockResolvedValue(profile);
+    const client = createPageQueryClient(profile.organizationId, true, true);
+    const router = settingsRouter();
+    render(
+      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <AppToastProvider>
+          <QueryTestProvider client={client}>
+            <RouterProvider router={router} />
+          </QueryTestProvider>
+        </AppToastProvider>
+      </I18nProvider>,
+    );
+
+    const name = await screen.findByRole("textbox", { name: "Nombre de la organización" });
+    fireEvent.change(name, { target: { value: "Liga del Norte" } });
+    fireEvent.click(screen.getByRole("link", { name: "Auditoría" }));
+
+    const prompt = await screen.findByRole("alertdialog", {
+      name: "¿Descartar los cambios sin guardar?",
+    });
+    fireEvent.click(within(prompt).getByRole("button", { name: "Seguir editando" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(router.state.location.pathname).toBe(`/orgs/${profile.organizationId}/settings`);
+    expect(screen.getByRole("textbox", { name: "Nombre de la organización" })).toHaveValue(
+      "Liga del Norte",
+    );
+  });
+
+  it("lets a saved form go without asking", async () => {
+    mocks.getProfile.mockResolvedValue(profile);
+    mocks.updateProfile.mockResolvedValueOnce({ ...profile, name: "Liga del Norte" });
+    renderSettingsPage(settingsRouter());
+
+    const name = await screen.findByRole("textbox", { name: "Nombre de la organización" });
+    fireEvent.change(name, { target: { value: "Liga del Norte" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(
+      await within(screen.getByRole("region", { name: "Notificaciones" })).findByText(
+        "Cambios guardados.",
+      ),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("link", { name: "Auditoría" }));
+    expect(await screen.findByRole("heading", { name: "Historial de auditoría" })).toBeVisible();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("leaves once the user discards the unsaved edits", async () => {
+    mocks.getProfile.mockResolvedValue(profile);
+    renderSettingsPage(settingsRouter());
+
+    fireEvent.change(await screen.findByRole("textbox", { name: "Nombre de la organización" }), {
+      target: { value: "Otra liga" },
+    });
+    fireEvent.click(screen.getByRole("link", { name: "Auditoría" }));
+    const prompt = await screen.findByRole("alertdialog");
+    fireEvent.click(within(prompt).getByRole("button", { name: "Descartar cambios" }));
+
+    expect(await screen.findByRole("heading", { name: "Historial de auditoría" })).toBeVisible();
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("arms the browser's reload prompt only while edits are unsaved", async () => {
+    mocks.getProfile.mockResolvedValue(profile);
+    window.history.replaceState(null, "", `/orgs/${profile.organizationId}/settings`);
+    const client = createPageQueryClient(profile.organizationId, true, true);
+    render(
+      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <AppToastProvider>
+          <QueryTestProvider client={client}>
+            <RouterProvider router={settingsRouter(createBrowserHistory())} />
+          </QueryTestProvider>
+        </AppToastProvider>
+      </I18nProvider>,
+    );
+    const unload = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    const name = await screen.findByRole("textbox", { name: "Nombre de la organización" });
+    expect(unload()).toBe(false);
+
+    fireEvent.change(name, { target: { value: "Liga del Norte" } });
+    await waitFor(() => expect(unload()).toBe(true));
+
+    fireEvent.change(name, { target: { value: "Liga Norte" } });
+    await waitFor(() => expect(unload()).toBe(false));
   });
 
   it("navigates to the audit log via the SPA router without a full page reload", async () => {
@@ -422,9 +558,11 @@ describe("OrganizationSettingsPage", () => {
 
     render(
       <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
-        <QueryTestProvider client={client}>
-          <RouterProvider router={router} />
-        </QueryTestProvider>
+        <AppToastProvider>
+          <QueryTestProvider client={client}>
+            <RouterProvider router={router} />
+          </QueryTestProvider>
+        </AppToastProvider>
       </I18nProvider>,
     );
 

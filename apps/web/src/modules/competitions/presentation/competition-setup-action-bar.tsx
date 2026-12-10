@@ -14,6 +14,10 @@ const styles = stylex.create({
   separator: {
     color: colors.border,
   },
+  unsaved: {
+    color: colors.mutedForeground,
+    whiteSpace: "nowrap",
+  },
 });
 
 export type CompetitionSetupRegistrationAction = {
@@ -33,6 +37,8 @@ export type CompetitionSetupActionBarProps = {
   readonly canGoBack: boolean;
   readonly canContinue: boolean;
   readonly canSave: boolean;
+  /** Edits not saved yet: a quiet note beside the step, next to «Guardar borrador». */
+  readonly dirty?: boolean;
   /** Which control started the save in flight, so only that one reads "Guardando…". */
   readonly saving: "draft" | "continue" | null;
   readonly busy: boolean;
@@ -48,8 +54,12 @@ export function CompetitionSetupActionBarStart({
   total,
   canGoBack,
   busy,
+  dirty = false,
   onBack,
-}: Pick<CompetitionSetupActionBarProps, "step" | "total" | "canGoBack" | "busy" | "onBack">) {
+}: Pick<
+  CompetitionSetupActionBarProps,
+  "step" | "total" | "canGoBack" | "busy" | "dirty" | "onBack"
+>) {
   const { t } = useI18n();
   const label = applyStyles(typography.label, styles.step);
   const separator = applyStyles(styles.separator);
@@ -62,6 +72,11 @@ export function CompetitionSetupActionBarStart({
       <Button dense disabled={!canGoBack || busy} onClick={onBack} type="button" variant="outline">
         {t("competitions.setup.back")}
       </Button>
+      {dirty ? (
+        <span data-slot="setup-unsaved" {...applyStyles(typography.caption, styles.unsaved)}>
+          {t("dirtyForm.unsaved")}
+        </span>
+      ) : null}
     </>
   );
 }
@@ -139,6 +154,7 @@ export function CompetitionSetupActionBarRegistration(props: CompetitionSetupAct
         <CompetitionSetupActionBarStart
           busy={props.busy}
           canGoBack={props.canGoBack}
+          dirty={props.dirty}
           onBack={props.onBack}
           step={props.step}
           total={props.total}

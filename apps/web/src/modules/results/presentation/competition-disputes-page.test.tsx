@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ListCompetitionDisputesResponse } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import {
+  NO_DISPUTE_FILTERS,
+  type CompetitionDisputesFilters,
+} from "./competition-disputes-filters.ts";
 import { CompetitionDisputesRoute } from "./competition-disputes-page.tsx";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -77,12 +81,28 @@ function serve(...responses: Array<() => Response>) {
 const failure = (status: number, code: string) =>
   Response.json({ code, messageKey: `errors.${code}` }, { status });
 
-function renderRoute(locale: "es" | "en" = "es") {
+/** Holds the filters the way the route's search does, so changes re-render the queue. */
+function FilteredRoute({ initial }: { readonly initial: CompetitionDisputesFilters }) {
+  const [filters, setFilters] = useState(initial);
+  return (
+    <CompetitionDisputesRoute
+      competitionId="competition-1"
+      filters={filters}
+      onFiltersChange={setFilters}
+      organizationId="org-1"
+    />
+  );
+}
+
+function renderRoute(
+  locale: "es" | "en" = "es",
+  filters: CompetitionDisputesFilters = NO_DISPUTE_FILTERS,
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale={locale}>
-        <CompetitionDisputesRoute competitionId="competition-1" organizationId="org-1" />
+        <FilteredRoute initial={filters} />
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -181,5 +201,57 @@ describe("Competition disputes list", () => {
         name: "Revisar la disputa de Pijadores FC vs Equipo sin nombre disponible",
       }),
     ).toBeTruthy();
+  });
+
+  it("narrows the queue by status and Team, with a chip per applied filter", async () => {
+    const user = userEvent.setup();
+    serve(() => Response.json(queue));
+    renderRoute();
+
+    await screen.findByRole("link", { name: /Sobrenaturales vs Pijadores FC/ });
+    await user.click(screen.getByRole("combobox", { name: "Estado" }));
+    await user.click(await screen.findByRole("option", { name: "Revisión del organizador" }));
+
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Quitar filtro Estado: Revisión del organizador" }),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole("combobox", { name: "Equipo" }));
+    await user.click(await screen.findByRole("option", { name: "Pijadores FC" }));
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+
+    await user.click(
+      screen.getByRole("button", { name: "Quitar filtro Estado: Revisión del organizador" }),
+    );
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Quitar filtro Equipo: Pijadores FC" })).toBeTruthy();
+  });
+
+  it("says when filters match no case and clears them from the empty state", async () => {
+    const user = userEvent.setup();
+    serve(() =>
+      Response.json({ ...queue, disputes: queue.disputes.filter((d) => d.status === "disputed") }),
+    );
+    renderRoute("es", { status: "organizer_review", teamId: null });
+
+    expect(await screen.findByText("Sin disputas con estos filtros")).toBeTruthy();
+    expect(screen.queryByText("No hay disputas pendientes")).toBeNull();
+    const clear = screen.getAllByRole("button", { name: "Limpiar filtros" });
+    await user.click(clear.at(-1)!);
+
+    expect(
+      await screen.findByRole("link", { name: /Pijadores FC vs Equipo sin nombre disponible/ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Limpiar filtros" })).toBeNull();
+  });
+
+  it("ignores a Team from a stale link that is no longer in the queue", async () => {
+    serve(() => Response.json(queue));
+    renderRoute("es", { status: null, teamId: "team-gone" });
+
+    await screen.findByRole("link", { name: /Sobrenaturales vs Pijadores FC/ });
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Quitar filtro/ })).toBeNull();
   });
 });

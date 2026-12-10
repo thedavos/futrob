@@ -10,7 +10,7 @@ Authenticated players browse published competitions across organizations, filter
 - `explore-empty-none` shows `Aún no hay competiciones publicadas` when the catalog is empty without filters.
 - `explore-detail` opens `/player/competitions/$competitionId` from `Ver competición`.
 - `explore-unlisted` hides a competition from every list: on the organizer overview `/orgs/$orgId/competitions/$competitionId`, card `Visibilidad en Explorar`, switch `Mostrar en Explorar`. Off reads `Oculta de Explorar: solo quien tenga el enlace podrá verla.`; the detail URL still opens.
-- `explore-share` copies that detail URL and shows `Enlace copiado` on the card.
+- `explore-share` copies that detail URL and confirms with toast `Enlace copiado`.
 
 ## How to get to it (user POV)
 
@@ -40,5 +40,5 @@ Preconditions:
 - Unknown or draft ids must be opened as `/player/competitions/<id>`. A bare `/competitions/<id>` is a different generic `Not Found`, not `Competición no disponible`.
 - `draft` and `archived` never appear, even with a guessed id.
 - `Gestionar` appears only for organizer/staff of the owning organization. `Tu equipo participa` is presentational; the manage route still authorizes.
-- There is no toast system. Card share confirmation is `Enlace copiado` in an `aria-live` region that is visually hidden (`srOnly`). The detail header control is labeled `Compartir` and swaps its visible label to `Enlace copiado` after a successful clipboard write; a clipboard-permission miss leaves the label as `Compartir`.
+- Share confirmation is the toast `Enlace copiado` in region `Notificaciones` (the app-wide `Toast` viewport, `aria-live=polite`), from the card and from the detail header `Compartir`. The header icon swaps to a check after a successful clipboard write; a clipboard-permission miss shows no toast.
 - Self-registration is out of this seed. A competition in `registration` can show an apply form on detail for a visitor; organizer `Gestionar` hides that form. Do not treat a published detail with `Gestionar` as proof of apply.

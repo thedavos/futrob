@@ -36,7 +36,8 @@ function formatDayShort(day: string, locale: string): string {
   }).format(parsed);
 }
 
-function dateSummaryLabel(filters: AuditFilters, locale: string, t: Translator): string {
+/** The applied range as the trigger and its filter chip read it. */
+export function auditDateSummary(filters: AuditFilters, locale: string, t: Translator): string {
   const fromDay = filters.from?.slice(0, 10);
   const toDay = filters.to?.slice(0, 10);
   if (!fromDay && !toDay) return t("audit.filter.dates");
@@ -135,7 +136,7 @@ export function AuditDateFilter({
         }
       >
         <CalendarDotsIcon aria-hidden="true" size={16} />
-        <span>{dateSummaryLabel(filters, locale, t)}</span>
+        <span>{auditDateSummary(filters, locale, t)}</span>
       </PopoverTrigger>
       <PopoverContent align="start" className={styles.datePopover}>
         <div {...applyStyles(styles.presetRow)}>

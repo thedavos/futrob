@@ -6,8 +6,9 @@ import type {
   OrganizationProfileDto,
   UpdateOrganizationProfileRequest,
 } from "@futrob/api-contracts";
-import { Alert, AlertDescription, applyStyles, Button } from "@futrob/ui";
+import { applyStyles, Button, useToast } from "@futrob/ui";
 import { FutrobApiError } from "@futrob/sdk";
+import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useFocusWhenIdle } from "@/shared/presentation/forms/use-focus-when-idle.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -52,13 +53,13 @@ export function OrganizationSettingsForm({
   canEdit,
 }: Readonly<{ profile: OrganizationProfileDto; canEdit: boolean }>) {
   const { t } = useI18n();
+  const toast = useToast();
   // The last saved profile; edits are compared against it, whatever the parent re-renders with.
   const [stored, setStored] = useState(profile);
   const [value, setValue] = useState(() => initialValue(profile));
   const [errors, setErrors] = useState<OrganizationProfileErrors>({});
   const [slugSuggestion, setSlugSuggestion] = useState<string | null>(null);
   const [alert, setAlert] = useState<SupportError | null>(null);
-  const [saved, setSaved] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const slugRef = useRef<HTMLInputElement>(null);
   const checkSlug = useCheckOrganizationSlugMutation();
@@ -76,7 +77,6 @@ export function OrganizationSettingsForm({
 
   function change(next: Partial<OrganizationProfileValue>) {
     setValue((current) => ({ ...current, ...next }));
-    setSaved(false);
     setErrors((current) => ({
       name: next.name === undefined ? current.name : null,
       slug: next.slug === undefined ? current.slug : null,
@@ -103,7 +103,6 @@ export function OrganizationSettingsForm({
     setAlert(null);
     setErrors({});
     setSlugSuggestion(null);
-    setSaved(false);
 
     if (name.length === 0 || name.length > ORGANIZATION_NAME_MAX_LENGTH) {
       setErrors({
@@ -160,17 +159,24 @@ export function OrganizationSettingsForm({
 
     setStored(current);
     setValue(initialValue(current));
-    setSaved(true);
+    toast.show({
+      id: "organization-settings-saved",
+      title: t("organizations.settings.saved"),
+      variant: "success",
+    });
+  }
+
+  function discard() {
+    setValue(initialValue(stored));
+    setErrors({});
+    setSlugSuggestion(null);
+    setAlert(null);
   }
 
   return (
     <form {...form} aria-busy={busy} noValidate onSubmit={(event) => void submit(event)}>
+      <DirtyFormGuard dirty={canEdit && dirty} onDiscard={discard} />
       {alert ? <SupportErrorAlert error={alert} /> : null}
-      {saved ? (
-        <Alert variant="success">
-          <AlertDescription>{t("organizations.settings.saved")}</AlertDescription>
-        </Alert>
-      ) : null}
 
       <OrganizationProfileFields
         currentLogo={stored.logo}

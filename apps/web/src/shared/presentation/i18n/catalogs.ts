@@ -63,6 +63,8 @@ export interface MessageParamsByKey {
   readonly "audit.correlation": { readonly id: string };
   readonly "audit.detail.openFor": { readonly action: string };
   readonly "audit.detail.copyLabel": { readonly field: string };
+  readonly "filters.chip": { readonly name: string; readonly value: string };
+  readonly "filters.remove": { readonly filter: string };
   readonly "audit.filter.dateRangeSummary": { readonly from: string; readonly to: string };
   readonly "audit.filter.dateFromSummary": { readonly from: string };
   readonly "audit.filter.dateToSummary": { readonly to: string };

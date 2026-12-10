@@ -12,15 +12,20 @@ const styles = stylex.create({
   },
 });
 
-/** A failed read with its Retry action; pages pick the copy and whether it is a warning. */
+/**
+ * A failed read with its Retry action; pages pick the copy and whether it is a warning.
+ * `actionLabel` names a recovery that is not a plain retry (back to the first page).
+ */
 export function RetryAlert({
   message,
   retry,
+  actionLabel,
   t,
   variant = "destructive",
 }: {
   readonly message: string;
   readonly retry: () => void;
+  readonly actionLabel?: string;
   readonly t: Translator;
   readonly variant?: "destructive" | "warning";
 }) {
@@ -29,7 +34,7 @@ export function RetryAlert({
       <AlertDescription {...applyStyles(styles.row)}>
         <span>{message}</span>
         <Button onClick={retry} variant="secondary">
-          {t("common.retry")}
+          {actionLabel ?? t("common.retry")}
         </Button>
       </AlertDescription>
     </Alert>

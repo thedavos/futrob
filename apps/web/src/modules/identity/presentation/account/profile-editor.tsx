@@ -11,6 +11,7 @@ import {
   Caption,
   Input,
 } from "@futrob/ui";
+import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { initialsFromName } from "@/shared/presentation/initials-from-name.ts";
 import { styles } from "./account.styles.ts";
@@ -40,6 +41,8 @@ export function ProfileEditor({
   const [name, setName] = useState(identity.name);
   const [savedName, setSavedName] = useState(identity.name);
   const mutation = useMutation({ mutationFn: save, onSuccess: (_, value) => setSavedName(value) });
+  // A failed save keeps the typed name, and with it the guard.
+  const dirty = name.trim() !== savedName;
   return (
     <form
       onSubmit={(event) => {
@@ -47,6 +50,13 @@ export function ProfileEditor({
         if (name.trim()) mutation.mutate(name.trim());
       }}
     >
+      <DirtyFormGuard
+        dirty={dirty}
+        onDiscard={() => {
+          setName(savedName);
+          mutation.reset();
+        }}
+      />
       <SettingsGroup
         footer={
           <>
@@ -63,7 +73,7 @@ export function ProfileEditor({
             <div {...applyStyles(styles.actions)}>
               <Button
                 aria-busy={mutation.isPending}
-                disabled={mutation.isPending || !name.trim() || name.trim() === savedName}
+                disabled={mutation.isPending || !name.trim() || !dirty}
                 type="submit"
               >
                 {t(mutation.isPending ? "account.saving" : "profile.save")}
