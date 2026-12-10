@@ -76,7 +76,6 @@ export class DispatchEmailsUseCase {
     const batch: DispatchBatch = {
       contacts: new Map(contactRows.map((contact) => [contact.actorId, contact])),
       emailAllowed: new Map(),
-      sentSinceRead: false,
       preferences: new Map(
         storedPreferences.map((preferences) => [preferences.actorId, Promise.resolve(preferences)]),
       ),
@@ -112,7 +111,7 @@ export class DispatchEmailsUseCase {
       : await this.currentPreferencesOf(delivery.recipientActorId, batch);
     if (!critical && !preferences.nonCriticalEmail) return skipped(EMAIL_SKIP_REASON.optedOut);
     // A started send keeps its request: the idempotency key belongs to that exact body.
-    if (delivery.message) return this.send(delivery, delivery.message, batch);
+    if (delivery.message) return this.send(delivery, delivery.message);
 
     const rendered = renderEmail({
       intent: delivery.intent,
@@ -127,15 +126,13 @@ export class DispatchEmailsUseCase {
       ...rendered,
       idempotencyKey: `email-delivery/${delivery.id}`,
     });
-    return this.send(delivery, message, batch);
+    return this.send(delivery, message);
   }
 
   private async send(
     delivery: EmailDelivery,
     message: EmailMessage,
-    batch: DispatchBatch,
   ): Promise<EmailDeliveryOutcome> {
-    batch.sentSinceRead = true;
     const sent = await this.deps.sender.send(message);
     const at = this.deps.clock.now();
     if (sent.isOk()) return { kind: "sent", providerMessageId: sent.value.providerMessageId, at };
@@ -154,15 +151,13 @@ export class DispatchEmailsUseCase {
   }
 
   /**
-   * Preferences as they stand right before a non-critical send. The batch read is current
-   * until the first send; after one, an opt-out saved meanwhile must still stop this email
-   * (ADR-0031), so its recipient is read again.
+   * Preferences as they stand right before a non-critical send: an opt-out saved at any point
+   * after the batch read must still stop this email (ADR-0031), so its recipient is read again.
    */
   private async currentPreferencesOf(
     actorId: ActorId,
     batch: DispatchBatch,
   ): Promise<EmailPreferences> {
-    if (!batch.sentSinceRead) return this.preferencesOf(actorId, batch);
     const current = await this.deps.preferences.findByActor(actorId);
     if (!current) return this.preferencesOf(actorId, batch);
     batch.preferences.set(actorId, Promise.resolve(current));
@@ -189,8 +184,6 @@ interface DispatchBatch {
   readonly contacts: ReadonlyMap<ActorId, EmailContact>;
   readonly emailAllowed: Map<OrganizationId, Promise<boolean>>;
   readonly preferences: Map<ActorId, Promise<EmailPreferences>>;
-  /** Whether any email went to the provider since `preferences` was read. */
-  sentSinceRead: boolean;
 }
 
 const OUTCOME_TOTAL = {

@@ -1,6 +1,7 @@
 import { asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { EmailIntent } from "../domain/entities/email-intent.ts";
+import { defaultEmailPreferences } from "../domain/entities/email-preferences.ts";
 import type { EnqueueEmailsInput } from "./enqueue-emails/enqueue-emails.use-case.ts";
 import { CAPTAIN, ORGANIZER, ORG_A, STAFF, emailHarness } from "./email-memory.test-support.ts";
 
@@ -318,6 +319,46 @@ describe("email notifications", () => {
     expect(rows.map((row) => [row.status, row.skipReason])).toEqual([
       ["sent", null],
       ["skipped", "opted_out"],
+    ]);
+  });
+
+  it("skips a non-critical email whose recipient opts out after the batch read, before any send", async () => {
+    const h = emailHarness();
+    await h.enqueue.execute({
+      eventId: "entry:1",
+      organizationId: ORG_A,
+      actorId: PROPOSER,
+      audiences: [
+        {
+          audience: {
+            organizationId: ORG_A,
+            competitionId: CMP,
+            audience: "actor",
+            audienceId: ORGANIZER,
+          },
+          intent: registration,
+        },
+      ],
+    });
+    const stored = await h.preferences.insertIfAbsent(
+      defaultEmailPreferences({
+        actorId: ORGANIZER,
+        unsubscribeToken: "tok-organizer",
+        now: h.clock.current,
+      }),
+    );
+    const findByActors = h.preferences.findByActors.bind(h.preferences);
+    vi.spyOn(h.preferences, "findByActors").mockImplementation(async (actorIds) => {
+      const read = await findByActors(actorIds);
+      // The recipient opts out while the batch is still preparing its first email.
+      expect((await h.unsubscribe.execute({ token: stored.unsubscribeToken })).isOk()).toBe(true);
+      return read;
+    });
+
+    expect(await h.dispatch.execute()).toEqual({ sent: 0, retried: 0, failed: 0, skipped: 1 });
+    expect(h.sender.inbox).toEqual([]);
+    expect((await h.outbox.listByEvent("entry:1")).map((row) => row.skipReason)).toEqual([
+      "opted_out",
     ]);
   });
 
