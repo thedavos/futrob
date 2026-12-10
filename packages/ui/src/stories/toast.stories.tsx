@@ -156,7 +156,8 @@ export const WithAction: Story = {
     // Base UI hides the close button from assistive tech until the stack expands (hover, focus).
     await userEvent.hover(toasts()[0]!);
     const close = await within(region).findByRole("button", { name: "Cerrar aviso" });
-    await expect(close.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    // Layout height: the toast's enter transform scales its box by a fraction of a pixel.
+    await expect(close.offsetHeight).toBeGreaterThanOrEqual(44);
     await waitFor(() => expect(action).toBeVisible());
   },
 };
