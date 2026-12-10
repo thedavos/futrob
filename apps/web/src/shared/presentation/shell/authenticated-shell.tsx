@@ -140,7 +140,7 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
       onCollapsedChange={onCollapsedChange}
     >
       <ShellActionBarProvider>
-        <ShellAccountDialogsProvider>
+        <ShellAccountDialogsProvider contextLabel={identityLabel}>
           <a href="#app-main" {...applyStyles(styles.skipLink)}>
             {t("shell.skipToContent")}
           </a>
