@@ -174,6 +174,9 @@ export function useAddCompetitionParticipantMutation(
         queryClient.invalidateQueries({
           queryKey: queryKeys.competitions.participants(organizationId, competitionId),
         }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.competitions.byOrganization(organizationId),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.competitions.teams(organizationId) }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
@@ -192,6 +195,9 @@ export function useRemoveCompetitionParticipantMutation(
     Promise.all([
       queryClient.invalidateQueries({
         queryKey: queryKeys.competitions.participants(organizationId, competitionId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.competitions.byOrganization(organizationId),
       }),
       queryClient.invalidateQueries({
         queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),

@@ -13,6 +13,10 @@ import { FutrobApiError } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { onProductUnauthorizedFor } from "@/modules/identity/session-lifecycle";
 import { getSession } from "@/modules/identity/session-store";
+import {
+  fetchMatchCenterQueryValue,
+  type MatchCenterQueryValue,
+} from "@/modules/match-center/use-match-center";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
@@ -97,27 +101,26 @@ export function useEncounterScheduleChanges({
 }): EncounterScheduleChanges {
   const generation = useSessionGeneration();
   const client = useQueryClient();
-  const matchCenterQuery = useQuery({
-    queryKey: mobileQueryKeys.matchCenter(generation, organizationId, encounterId),
+  const matchCenterKey = mobileQueryKeys.matchCenter(generation, organizationId, encounterId);
+  const matchCenterQuery = useQuery<MatchCenterQueryValue>({
+    queryKey: matchCenterKey,
     queryFn: ({ signal }) =>
-      read(() =>
-        getFutrobClient().encounters.getMatchCenter(organizationId, encounterId, { signal }),
-      ),
+      read(() => fetchMatchCenterQueryValue(organizationId, encounterId, signal)),
     retry: (attempt, error) => !isRefusal(error) && attempt < 2,
   });
-  const matchCenter = matchCenterQuery.data;
+  const refused = matchCenterQuery.data?.kind === "refused";
+  const matchCenter = matchCenterQuery.data?.kind === "ok" ? matchCenterQuery.data.data : undefined;
   const view = matchCenter?.encounter;
   const belongsHere = view?.competition.id === competitionId;
 
   const encounter: EncounterState = (() => {
+    if (refused) return { kind: "not_found" };
     if (matchCenterQuery.isError && !view) {
-      return isRefusal(matchCenterQuery.error)
-        ? { kind: "not_found" }
-        : {
-            kind: "error",
-            retry: () => void matchCenterQuery.refetch(),
-            retrying: matchCenterQuery.isFetching,
-          };
+      return {
+        kind: "error",
+        retry: () => void matchCenterQuery.refetch(),
+        retrying: matchCenterQuery.isFetching,
+      };
     }
     if (!view) return { kind: "loading" };
     if (!belongsHere) return { kind: "not_found" };
@@ -125,14 +128,13 @@ export function useEncounterScheduleChanges({
   })();
 
   const changes: ScheduleChangesState = (() => {
+    if (refused) return { kind: "forbidden" };
     if (matchCenterQuery.isError && !matchCenter) {
-      return isRefusal(matchCenterQuery.error)
-        ? { kind: "forbidden" }
-        : {
-            kind: "error",
-            retry: () => void matchCenterQuery.refetch(),
-            retrying: matchCenterQuery.isFetching,
-          };
+      return {
+        kind: "error",
+        retry: () => void matchCenterQuery.refetch(),
+        retrying: matchCenterQuery.isFetching,
+      };
     }
     if (!matchCenter || !belongsHere) return { kind: "loading" };
     if (matchCenter.scheduleChanges.status === "forbidden") return { kind: "forbidden" };

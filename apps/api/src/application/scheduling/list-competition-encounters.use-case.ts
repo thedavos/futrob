@@ -53,6 +53,13 @@ export type CompetitionEncounter = {
   readonly administrativeKind: AdministrativeResultKind | null;
 };
 
+export type CompetitionEncounterCursorKey = {
+  readonly scheduledStartAt: Date;
+  readonly stageOrder: number;
+  readonly roundNumber: number;
+  readonly encounterId: EncounterId;
+};
+
 export type CompetitionEncounters = {
   readonly competition: {
     readonly id: CompetitionId;
@@ -60,6 +67,8 @@ export type CompetitionEncounters = {
     readonly timeZone: string;
   };
   readonly encounters: readonly CompetitionEncounter[];
+  /** Present when paginated: true when another readable encounter follows this page. */
+  readonly hasMore?: boolean;
 };
 
 export type ListCompetitionEncountersDependencies = {
@@ -88,14 +97,43 @@ export type ListCompetitionEncountersDependencies = {
       readonly (OfficialResultScoreSource &
         Partial<Pick<OfficialResult, "administrativeDecision">>)[]
     >;
+    listScoresByEncounters?(
+      competitionId: CompetitionId,
+      encounterIds: readonly EncounterId[],
+      organizationId?: OrganizationId,
+    ): Promise<
+      readonly (OfficialResultScoreSource &
+        Partial<Pick<OfficialResult, "administrativeDecision">>)[]
+    >;
   };
 };
+
+function compareCursorKeys(
+  left: CompetitionEncounterCursorKey,
+  right: CompetitionEncounterCursorKey,
+): number {
+  return (
+    compareTime(left.scheduledStartAt, right.scheduledStartAt) ||
+    left.stageOrder - right.stageOrder ||
+    left.roundNumber - right.roundNumber ||
+    (left.encounterId < right.encounterId ? -1 : left.encounterId > right.encounterId ? 1 : 0)
+  );
+}
+
+function keyOfPaired(entry: PairedEncounter): CompetitionEncounterCursorKey {
+  return {
+    scheduledStartAt: entry.encounter.scheduledStartAt,
+    stageOrder: entry.stage.order,
+    roundNumber: entry.round.number,
+    encounterId: entry.encounter.id,
+  };
+}
 
 /**
  * The Encounters of the competition's active fixture with both Teams known that the
  * actor may read. Every Encounter is decided on its own scope, so a specific deny
- * hides it even from staff, in one batched decision. Null hides a missing or
- * unreadable competition.
+ * hides it even from staff. When paginated, cursor filtering and authorization run in
+ * bounded chunks so only the page's Teams and official scores are loaded (#406).
  */
 export class ListCompetitionEncountersUseCase {
   constructor(private readonly deps: ListCompetitionEncountersDependencies) {}
@@ -104,6 +142,10 @@ export class ListCompetitionEncountersUseCase {
     readonly actorId: ActorId;
     readonly organizationId: OrganizationId;
     readonly competitionId: CompetitionId;
+    readonly pagination?: {
+      readonly limit: number;
+      readonly after?: CompetitionEncounterCursorKey;
+    };
   }): Promise<CompetitionEncounters | null> {
     const draft = await this.deps.competitions.findById(input.organizationId, input.competitionId);
     if (!draft) return null;
@@ -113,13 +155,53 @@ export class ListCompetitionEncountersUseCase {
       input.organizationId,
       input.competitionId,
     );
-    const paired = plans.flatMap(pairedEncounters);
-    const decisions = await this.deps.authorization.decideEach({
-      actorId: input.actorId,
-      permission: ENCOUNTER_PERMISSION.read,
-      scopes: paired.map((entry) => ({ ...scope, encounterId: entry.encounter.id })),
-    });
-    const readable = paired.filter((_, index) => decisions[index]?.allowed === true);
+    const orderedPaired = plans
+      .flatMap(pairedEncounters)
+      .sort((left, right) => compareCursorKeys(keyOfPaired(left), keyOfPaired(right)));
+
+    const pagination = input.pagination;
+    const candidates = pagination?.after
+      ? orderedPaired.filter(
+          (entry) => compareCursorKeys(keyOfPaired(entry), pagination.after!) > 0,
+        )
+      : orderedPaired;
+
+    let readable: PairedEncounter[];
+    let hasMore: boolean | undefined;
+
+    if (pagination) {
+      const target = pagination.limit + 1;
+      readable = [];
+      let cursorIndex = 0;
+      while (readable.length < target && cursorIndex < candidates.length) {
+        const needed = target - readable.length;
+        const chunk = candidates.slice(cursorIndex, cursorIndex + needed);
+        cursorIndex += chunk.length;
+        const decisions = await this.deps.authorization.decideEach({
+          actorId: input.actorId,
+          permission: ENCOUNTER_PERMISSION.read,
+          scopes: chunk.map((entry) => ({ ...scope, encounterId: entry.encounter.id })),
+        });
+        for (let i = 0; i < chunk.length; i += 1) {
+          if (decisions[i]?.allowed === true) {
+            readable.push(chunk[i]!);
+          }
+        }
+      }
+      hasMore = readable.length > pagination.limit;
+      readable = readable.slice(0, pagination.limit);
+    } else {
+      const decisions =
+        candidates.length > 0
+          ? await this.deps.authorization.decideEach({
+              actorId: input.actorId,
+              permission: ENCOUNTER_PERMISSION.read,
+              scopes: candidates.map((entry) => ({ ...scope, encounterId: entry.encounter.id })),
+            })
+          : [];
+      readable = candidates.filter((_, index) => decisions[index]?.allowed === true);
+    }
+
     if (readable.length === 0) {
       const competitionRead = await this.deps.authorization.decide({
         actorId: input.actorId,
@@ -129,9 +211,21 @@ export class ListCompetitionEncountersUseCase {
       if (!competitionRead.allowed) return null;
     }
 
+    const encounterIds = readable.map((entry) => entry.encounter.id);
     const [names, results] = await Promise.all([
       this.teamNames(input.organizationId, readable),
-      this.deps.officialResults.listScoresByCompetition(input.competitionId, input.organizationId),
+      encounterIds.length === 0
+        ? Promise.resolve([])
+        : pagination && this.deps.officialResults.listScoresByEncounters
+          ? this.deps.officialResults.listScoresByEncounters(
+              input.competitionId,
+              encounterIds,
+              input.organizationId,
+            )
+          : this.deps.officialResults.listScoresByCompetition(
+              input.competitionId,
+              input.organizationId,
+            ),
     ]);
     const official = new Map<EncounterId, (typeof results)[number]>();
     for (const result of results) {
@@ -174,20 +268,22 @@ export class ListCompetitionEncountersUseCase {
       },
     );
 
-    return {
+    const sorted = encounters.sort(
+      (a, b) =>
+        compareTime(a.scheduledStartAt, b.scheduledStartAt) ||
+        a.round.stage.order - b.round.stage.order ||
+        a.round.number - b.round.number ||
+        (a.encounterId < b.encounterId ? -1 : a.encounterId > b.encounterId ? 1 : 0),
+    );
+    const base = {
       competition: {
         id: input.competitionId,
         name: draft.competition.name,
         timeZone: draft.competition.timeZone,
       },
-      encounters: encounters.sort(
-        (a, b) =>
-          compareTime(a.scheduledStartAt, b.scheduledStartAt) ||
-          a.round.stage.order - b.round.stage.order ||
-          a.round.number - b.round.number ||
-          (a.encounterId < b.encounterId ? -1 : a.encounterId > b.encounterId ? 1 : 0),
-      ),
+      encounters: sorted,
     };
+    return hasMore !== undefined ? { ...base, hasMore } : base;
   }
 
   private async teamNames(

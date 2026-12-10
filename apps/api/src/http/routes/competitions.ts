@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Hono } from "hono";
 import type { ListOrganizationCompetitionsResponse } from "@futrob/api-contracts";
 import {
+  DEFAULT_CURSOR_PAGE_LIMIT,
   applyToCompetitionResponseSchema,
   getMyCompetitionApplicationResponseSchema,
   createCompetitionDraftResponseSchema,
@@ -49,11 +50,9 @@ import {
 } from "@/http/mappers/competition-entry.ts";
 import { registerCompetitionStatisticsRoutes } from "@/http/routes/competition-statistics.ts";
 import {
-  compareLex,
   decodeCursorToken,
   encodeCursorToken,
   invalidCursorResponse,
-  paginateOrderedItems,
 } from "@/http/routes/cursor-pagination.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 import { requireApiPermission } from "@/http/require-api-permission.ts";
@@ -327,39 +326,39 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
       scope: { organizationId },
     });
     if (forbidden) return forbidden;
-    const teams = await deps.modules.teams.listByOrganization.execute({ organizationId });
-    const ordered = [...teams].sort(
-      (left, right) => left.name.localeCompare(right.name) || compareLex(left.id, right.id),
-    );
-    const page = paginateOrderedItems({
-      items: ordered,
-      limit: query.limit,
-      cursor: query.cursor,
-      keyOf: (team) => ({ name: team.name, id: team.id }),
-      compareKey: (left, right) =>
-        left.name.localeCompare(right.name) || compareLex(left.id, right.id),
-      decodeCursor: (raw) => {
-        const parsed = decodeCursorToken(raw, organizationTeamCursorSchema);
-        if (!parsed || parsed.organizationId !== params.organizationId) return null;
-        return { name: parsed.name, id: asTeamId(parsed.id) };
-      },
-      encodeCursor: (key) =>
-        encodeCursorToken({
-          v: 1,
-          organizationId: params.organizationId,
-          name: key.name,
-          id: key.id,
+    const isPaginated = query.limit !== undefined || query.cursor !== undefined;
+    if (isPaginated && deps.modules.teams.repositories.teams.listByOrganizationPage) {
+      let after: { readonly name: string; readonly id: ReturnType<typeof asTeamId> } | undefined;
+      if (query.cursor !== undefined) {
+        const parsed = decodeCursorToken(query.cursor, organizationTeamCursorSchema);
+        if (!parsed || parsed.organizationId !== params.organizationId) {
+          return invalidCursorResponse();
+        }
+        after = { name: parsed.name, id: asTeamId(parsed.id) };
+      }
+      const page = await deps.modules.teams.repositories.teams.listByOrganizationPage(
+        organizationId,
+        { limit: query.limit ?? DEFAULT_CURSOR_PAGE_LIMIT, after },
+      );
+      const last = page.items.at(-1);
+      const nextCursor =
+        page.hasMore && last
+          ? encodeCursorToken({
+              v: 1,
+              organizationId: params.organizationId,
+              name: last.name,
+              id: last.id,
+            })
+          : null;
+      return jsonResponse(
+        listOrganizationTeamsResponseSchema.parse({
+          teams: page.items.map(teamDto),
+          nextCursor,
         }),
-    });
-    if (page.kind === "invalid_cursor") return invalidCursorResponse();
-    const teamDtos = page.items.map(teamDto);
-    return jsonResponse(
-      listOrganizationTeamsResponseSchema.parse(
-        page.kind === "paginated"
-          ? { teams: teamDtos, nextCursor: page.nextCursor }
-          : { teams: teamDtos },
-      ),
-    );
+      );
+    }
+    const teams = await deps.modules.teams.listByOrganization.execute({ organizationId });
+    return jsonResponse(listOrganizationTeamsResponseSchema.parse({ teams: teams.map(teamDto) }));
   });
 
   secured.openapi(getCompetitionDraftRoute, async (c) => {

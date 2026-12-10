@@ -206,6 +206,19 @@ describe("competition standings OpenAPI contract", () => {
       }),
     });
     expect(grantStats.status).toBe(200);
+    const captainStandingsRes = await app.request(URL, {
+      headers: serviceHeaders(PERFORMANCE_HOME_CAPTAIN),
+    });
+    expect(captainStandingsRes.status).toBe(200);
+    const captainStandings = getCompetitionStandingsResponseSchema.parse(
+      await captainStandingsRes.json(),
+    );
+    // Both statistical rows remain, while rival teamName stays null without teams.roster.read.
+    expect(captainStandings.standings?.rows.map((row) => [row.teamId, row.teamName])).toEqual([
+      ["team-a", "team-a"],
+      ["team-b", null],
+    ]);
+
     const captainRes = await app.request(rankingsUrl, {
       headers: serviceHeaders(PERFORMANCE_HOME_CAPTAIN),
     });
@@ -219,6 +232,30 @@ describe("competition standings OpenAPI contract", () => {
         teamName: null,
         playerDisplayName: null,
       }),
+    ]);
+
+    // Explicitly denying competitions.participants.read hides all standings team names while
+    // keeping every statistical row intact (ADR-0017 parity with team-management).
+    const denyParticipants = await app.request("/api/v1/authorization/grants", {
+      method: "PUT",
+      headers: serviceHeaders("actor-1"),
+      body: JSON.stringify({
+        targetActorId: PERFORMANCE_HOME_CAPTAIN,
+        organizationId: performanceScope.organizationId,
+        competitionId: performanceScope.competitionId,
+        permission: "competitions.participants.read",
+        effect: "deny",
+        scopeType: "competition",
+        scopeId: performanceScope.competitionId,
+      }),
+    });
+    expect(denyParticipants.status).toBe(200);
+    const deniedNamesStandings = getCompetitionStandingsResponseSchema.parse(
+      await (await app.request(URL, { headers: serviceHeaders(PERFORMANCE_HOME_CAPTAIN) })).json(),
+    );
+    expect(deniedNamesStandings.standings?.rows.map((row) => [row.teamId, row.teamName])).toEqual([
+      ["team-a", null],
+      ["team-b", null],
     ]);
 
     // Cursor pagination: page 1 -> page 2 -> done; cursor without kind -> 400; stale revision -> 409.

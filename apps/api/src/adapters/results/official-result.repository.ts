@@ -93,6 +93,24 @@ export class InMemoryOfficialResultRepository implements OfficialResultRepositor
       .map(projectOfficialResultScoreSummary);
   }
 
+  async listScoresByEncounters(
+    competitionId: CompetitionId,
+    encounterIds: readonly EncounterId[],
+    organizationId?: OrganizationId,
+  ): Promise<OfficialResultScoreSummary[]> {
+    if (encounterIds.length === 0) return [];
+    const wanted = new Set(encounterIds);
+    return this.rows
+      .filter(
+        (row) =>
+          row.competitionId === competitionId &&
+          wanted.has(row.encounterId) &&
+          (organizationId === undefined || row.organizationId === organizationId) &&
+          row.status === "approved",
+      )
+      .map(projectOfficialResultScoreSummary);
+  }
+
   async listByEncounter(encounterId: EncounterId): Promise<OfficialResult[]> {
     return this.rows
       .filter((row) => row.encounterId === encounterId)
@@ -236,6 +254,48 @@ export class PostgresOfficialResultRepository implements OfficialResultRepositor
          AND r.status = 'approved'
        ORDER BY r.encounter_id, r.revision`,
       [competitionId, organizationId ?? null],
+    );
+    return result.rows.map((row) =>
+      rehydrateOfficialResultScoreSummary(officialResultScoreRowSchema.parse(row)),
+    );
+  }
+
+  async listScoresByEncounters(
+    competitionId: CompetitionId,
+    encounterIds: readonly EncounterId[],
+    organizationId?: OrganizationId,
+  ): Promise<OfficialResultScoreSummary[]> {
+    if (encounterIds.length === 0) return [];
+    const unique = [...new Set(encounterIds)];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT
+         r.encounter_id,
+         r.revision,
+         r.status,
+         r.administrative_kind,
+         r.administrative_winning_team_id,
+         COALESCE(
+           (
+             SELECT jsonb_agg(
+               jsonb_build_object(
+                 'officialSlot', slot->'officialSlot',
+                 'homeTeamId', slot->'homeTeamId',
+                 'awayTeamId', slot->'awayTeamId',
+                 'homeGoals', slot->'homeGoals',
+                 'awayGoals', slot->'awayGoals'
+               )
+             )
+             FROM jsonb_array_elements(r.slots) AS slot
+           ),
+           '[]'::jsonb
+         ) AS score_slots
+       FROM official_results AS r
+       WHERE r.competition_id = $1
+         AND r.encounter_id = ANY($2::text[])
+         AND ($3::text IS NULL OR r.organization_id = $3)
+         AND r.status = 'approved'
+       ORDER BY r.encounter_id, r.revision`,
+      [competitionId, unique, organizationId ?? null],
     );
     return result.rows.map((row) =>
       rehydrateOfficialResultScoreSummary(officialResultScoreRowSchema.parse(row)),

@@ -14,7 +14,10 @@ import {
   PortalError,
   PortalNotFound,
 } from "@/modules/public-portal/presentation/public-portal-states.tsx";
-import { getPublicPortalCompetition } from "@/modules/public-portal/server/public-portal.functions.ts";
+import {
+  getPublicPortalCompetition,
+  getPublicPortalCover,
+} from "@/modules/public-portal/server/public-portal.functions.ts";
 import { getSiteOrigin } from "@/shared/infrastructure/seo/site-origin.ts";
 import { NOINDEX_META } from "@/shared/infrastructure/seo/crawl-policy.ts";
 import { rootLocaleFromMatches } from "@/shared/presentation/i18n/localized-head.ts";
@@ -27,9 +30,26 @@ import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
  */
 export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
   preload: false,
-  loader: async ({ params }) => {
+  loader: async ({ location, params }) => {
     const ref = parsePortalRef(params);
     if (!ref) throw notFound();
+    // On a cold load of the cover index route, read `/cover` once and hand it down to
+    // the index loader via `parentMatchPromise` instead of calling both `/competition` and `/cover`.
+    if (portalSectionAt(ref, location.pathname) === "cover") {
+      const coverRead = await getPublicPortalCover({ data: ref });
+      if (coverRead.status === "not_found") throw notFound();
+      if (coverRead.status === "error") throw new Error(PORTAL_UNAVAILABLE);
+      const { competition } = coverRead.data;
+      return {
+        ref,
+        competition,
+        progress: competition.progress ?? null,
+        championName: competition.championName ?? null,
+        origin: getSiteOrigin(),
+        initialCover: coverRead.data,
+      };
+    }
+
     const competitionRead = await getPublicPortalCompetition({ data: ref });
     if (competitionRead.status === "not_found") throw notFound();
     if (competitionRead.status === "error") throw new Error(PORTAL_UNAVAILABLE);
@@ -41,6 +61,7 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
       progress: competition.progress ?? null,
       championName: competition.championName ?? null,
       origin: getSiteOrigin(),
+      initialCover: null,
     };
   },
   head: ({ loaderData, matches }) => {

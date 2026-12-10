@@ -6,7 +6,9 @@ import {
   type CompetitionStandingSnapshotDto,
   type RankingSnapshotDto,
 } from "@futrob/api-contracts";
+import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { asCompetitionId, asOrganizationId, asTeamId, TaggedError } from "@futrob/shared-kernel";
+import { TEAM_PERMISSION } from "@futrob/teams";
 import {
   COMPETITION_STANDING_FORMULA_VERSION,
   LEGACY_COMPETITION_STANDING_FORMULA_VERSION,
@@ -60,10 +62,11 @@ export function registerCompetitionStatisticsRoutes(
     const params = c.req.valid("param");
     const organizationId = asOrganizationId(params.organizationId);
     const competitionId = asCompetitionId(params.competitionId);
+    const actorId = c.get("actorId");
     let standings;
     try {
       standings = await deps.modules.statistics.useCases.getCompetitionStandings.execute({
-        actorId: c.get("actorId"),
+        actorId,
         organizationId,
         competitionId,
       });
@@ -81,11 +84,34 @@ export function registerCompetitionStatisticsRoutes(
         ),
       ];
       if (teamIds.length > 0) {
-        const teams = await deps.modules.teams.repositories.teams.findByIds(
-          organizationId,
-          teamIds,
-        );
-        teamNameById = new Map(teams.map((team) => [team.id, team.name]));
+        // Preserve ADR-0017 team-management visibility: require participantsRead on the
+        // competition and rosterRead per team so rival names never leak into standings.
+        const participantsDecision = await deps.modules.authorization.port.decide({
+          actorId,
+          permission: COMPETITION_PERMISSION.participantsRead,
+          scope: { organizationId, competitionId },
+        });
+        if (participantsDecision.allowed) {
+          const rosterDecisions = await deps.modules.authorization.port.decideEach({
+            actorId,
+            permission: TEAM_PERMISSION.rosterRead,
+            scopes: teamIds.map((teamId) => ({
+              organizationId,
+              competitionId,
+              teamId,
+            })),
+          });
+          const visibleTeamIds = teamIds.filter(
+            (_teamId, index) => rosterDecisions[index]?.allowed === true,
+          );
+          if (visibleTeamIds.length > 0) {
+            const teams = await deps.modules.teams.repositories.teams.findByIds(
+              organizationId,
+              visibleTeamIds,
+            );
+            teamNameById = new Map(teams.map((team) => [team.id, team.name]));
+          }
+        }
       }
     }
     const tablesWithNames = standings

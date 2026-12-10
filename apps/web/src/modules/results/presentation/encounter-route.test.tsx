@@ -281,6 +281,34 @@ describe("Encounter page", () => {
     ).toBeTruthy();
   });
 
+  it("shows a retryable error instead of forbidden when candidates return unavailable (#406)", async () => {
+    serve({
+      [MATCH_CENTER_PATH]: () =>
+        Response.json({
+          encounter: encounterView(),
+          candidates: { status: "unavailable" },
+          scheduleChanges: {
+            status: "ready",
+            data: { requests: [], creation: { blockedReason: null, teams: [], scopes: [] } },
+          },
+          providerSync: null,
+          access: { homeCanPropose: false, awayCanPropose: false, canApproveResults: false },
+          teamSelections: {
+            home: { status: "not_applicable" },
+            away: { status: "not_applicable" },
+          },
+          operatorSelection: { status: "not_applicable" },
+        }),
+    });
+    renderEncounter();
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Cuervos FC vs Maderas FC" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Candidatos restringidos")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
+
   it("drops cached candidates once a later read is refused", async () => {
     const user = userEvent.setup();
     const queryClient = newQueryClient();

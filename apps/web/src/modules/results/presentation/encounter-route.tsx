@@ -122,6 +122,9 @@ function EncounterBody({
         : { kind: "loading" };
     }
     if (matchCenter.candidates.status === "forbidden") return { kind: "forbidden" };
+    if (matchCenter.candidates.status === "unavailable") {
+      return { kind: "error", retry: () => void matchCenterQuery.refetch() };
+    }
     return {
       kind: "ready",
       data: matchCenter.candidates.data,

@@ -7,6 +7,7 @@ import {
 } from "@futrob/api-contracts";
 import type { ProviderSyncSummary } from "@futrob/game-data";
 import {
+  CandidateDataUnavailable,
   OfficialSelectionForbidden,
   RESULT_PERMISSION,
   type ListEncounterCandidatesOutput,
@@ -116,6 +117,9 @@ export function registerMatchCenterRoutes(app: Hono, deps: AppDeps): void {
       if (candidatesResult.isErr()) {
         if (OfficialSelectionForbidden.is(candidatesResult.error)) {
           return { status: "forbidden" as const };
+        }
+        if (CandidateDataUnavailable.is(candidatesResult.error)) {
+          return { status: "unavailable" as const };
         }
         return { status: "forbidden" as const };
       }

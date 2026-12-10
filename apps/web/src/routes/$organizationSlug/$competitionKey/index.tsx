@@ -18,7 +18,17 @@ interface CoverLoaderData {
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/")({
   preload: false,
-  loader: async ({ params }): Promise<CoverLoaderData> => {
+  loader: async ({ params, parentMatchPromise }): Promise<CoverLoaderData> => {
+    const parentMatch = await parentMatchPromise;
+    const preloadedCover = parentMatch.loaderData?.initialCover ?? null;
+    if (preloadedCover) {
+      const { rankings } = preloadedCover;
+      return {
+        cover: preloadedCover,
+        failed: false,
+        leaders: coverLeadersFromRankings([rankings.scorer, rankings.assister, rankings.rating]),
+      };
+    }
     const coverRead = sectionRead(await getPublicPortalCover({ data: params }));
     if (coverRead.status === "error") {
       return { cover: null, failed: true, leaders: [] };

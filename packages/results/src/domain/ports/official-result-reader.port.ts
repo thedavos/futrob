@@ -17,4 +17,9 @@ export interface OfficialResultReaderPort {
     competitionId: CompetitionId,
     organizationId?: OrganizationId,
   ): Promise<OfficialResultScoreSummary[]>;
+  listScoresByEncounters?(
+    competitionId: CompetitionId,
+    encounterIds: readonly EncounterId[],
+    organizationId?: OrganizationId,
+  ): Promise<OfficialResultScoreSummary[]>;
 }

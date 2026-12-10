@@ -123,7 +123,7 @@ function useWorkspaceSelectionState() {
 
   const organizationCompetitions = useQueries({
     queries: organizationPortfolioIds.map((organizationId) => ({
-      queryKey: queryKeys.competitions.byOrganization(organizationId),
+      queryKey: queryKeys.competitions.byOrganizationSelector(organizationId),
       queryFn: () => listOrganizationCompetitions(organizationId),
     })),
     combine: (results) => results.flatMap((query) => query.data?.competitions ?? []),

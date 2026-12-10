@@ -26340,6 +26340,20 @@
                 "required": [
                   "status"
                 ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unavailable"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ]
               }
             ]
           },

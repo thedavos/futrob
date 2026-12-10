@@ -17807,6 +17807,14 @@ components:
                     - forbidden
               required:
                 - status
+            - type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - unavailable
+              required:
+                - status
         scheduleChanges:
           oneOf:
             - type: object

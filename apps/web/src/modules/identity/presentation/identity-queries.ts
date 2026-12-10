@@ -62,9 +62,10 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
       queryClient.setQueryData(queryKeys.players.me(), data.player);
       queryClient.setQueryData(queryKeys.players.meTeams(), data.teams);
       for (const group of data.organizationCompetitions) {
-        queryClient.setQueryData(queryKeys.competitions.byOrganization(group.organizationId), {
-          competitions: group.competitions,
-        });
+        queryClient.setQueryData(
+          queryKeys.competitions.byOrganizationSelector(group.organizationId),
+          { competitions: group.competitions },
+        );
       }
       if (data.initialAccess) {
         queryClient.setQueryData(

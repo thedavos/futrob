@@ -124,6 +124,9 @@ export const queryKeys = {
       [...queryKeys.competitions.all, "explore", "application", competitionId] as const,
     byOrganization: (organizationId: string) =>
       [...queryKeys.competitions.all, "by-organization", organizationId] as const,
+    /** Basic selector portfolio seeded by `/me/bootstrap`; under `byOrganization` so mutations invalidate it too. */
+    byOrganizationSelector: (organizationId: string) =>
+      [...queryKeys.competitions.byOrganization(organizationId), "selector"] as const,
     draft: (organizationId: string, competitionId: string) =>
       [...queryKeys.competitions.all, "draft", organizationId, competitionId] as const,
     /** Read-only rules view; nested under the draft so draft invalidations refresh it too. */

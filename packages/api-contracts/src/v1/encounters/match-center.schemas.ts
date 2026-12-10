@@ -15,6 +15,7 @@ export const matchCenterCandidatesSectionSchema = z.discriminatedUnion("status",
     data: listEncounterCandidatesResponseSchema,
   }),
   z.object({ status: z.literal("forbidden") }),
+  z.object({ status: z.literal("unavailable") }),
 ]);
 export type MatchCenterCandidatesSectionDto = z.infer<typeof matchCenterCandidatesSectionSchema>;
 
@@ -67,6 +68,7 @@ export const getMatchCenterReadSchema = getMatchCenterResponseSchema.extend({
       data: listEncounterCandidatesReadSchema,
     }),
     z.object({ status: z.literal("forbidden") }),
+    z.object({ status: z.literal("unavailable") }),
   ]),
 });
 

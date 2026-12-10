@@ -314,6 +314,9 @@ export function useDecideTeamEntryMutation(
         queryClient.invalidateQueries({
           queryKey: queryKeys.competitions.participants(organizationId, competitionId),
         }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.competitions.byOrganization(organizationId),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),
       ]);
     },

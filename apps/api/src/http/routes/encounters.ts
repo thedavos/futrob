@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  DEFAULT_CURSOR_PAGE_LIMIT,
   encounterProviderSyncSchema,
   encounterScheduleSnapshotSchema,
   encounterViewSchema,
@@ -16,13 +17,7 @@ import {
   officialMatchSchedules,
   type EncounterScheduleSnapshot,
 } from "@futrob/scheduling";
-import {
-  asCompetitionId,
-  asEncounterId,
-  asOrganizationId,
-  asTeamId,
-  compareTime,
-} from "@futrob/shared-kernel";
+import { asCompetitionId, asEncounterId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import type { Hono } from "hono";
 import type { AppDeps } from "@/app.ts";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
@@ -39,11 +34,9 @@ import {
   upsertEncounterScheduleSnapshotRoute,
 } from "@/http/openapi/routes/encounters.ts";
 import {
-  compareLex,
   decodeCursorToken,
   encodeCursorToken,
   invalidCursorResponse,
-  paginateOrderedItems,
 } from "@/http/routes/cursor-pagination.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
@@ -206,10 +199,39 @@ export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
   secured.openapi(listCompetitionEncountersRoute, async (c) => {
     const params = c.req.valid("param");
     const query = c.req.valid("query");
+    const isPaginated = query.limit !== undefined || query.cursor !== undefined;
+    let after:
+      | {
+          readonly scheduledStartAt: Date;
+          readonly stageOrder: number;
+          readonly roundNumber: number;
+          readonly encounterId: ReturnType<typeof asEncounterId>;
+        }
+      | undefined;
+    if (query.cursor !== undefined) {
+      const parsed = decodeCursorToken(query.cursor, competitionEncounterCursorSchema);
+      if (
+        !parsed ||
+        parsed.organizationId !== params.organizationId ||
+        parsed.competitionId !== params.competitionId
+      ) {
+        return invalidCursorResponse();
+      }
+      after = {
+        scheduledStartAt: new Date(parsed.scheduledStartAt),
+        stageOrder: parsed.stageOrder,
+        roundNumber: parsed.roundNumber,
+        encounterId: asEncounterId(parsed.encounterId),
+      };
+    }
+
     const list = await deps.modules.listCompetitionEncounters.execute({
       actorId: c.get("actorId"),
       organizationId: asOrganizationId(params.organizationId),
       competitionId: asCompetitionId(params.competitionId),
+      pagination: isPaginated
+        ? { limit: query.limit ?? DEFAULT_CURSOR_PAGE_LIMIT, after }
+        : undefined,
     });
     if (!list) {
       return apiErrorResponse(404, {
@@ -217,58 +239,27 @@ export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
         messageKey: "errors.competitions.not_found",
       });
     }
-    const page = paginateOrderedItems({
-      items: list.encounters,
-      limit: query.limit,
-      cursor: query.cursor,
-      keyOf: (encounter) => ({
-        scheduledStartAt: encounter.scheduledStartAt,
-        stageOrder: encounter.round.stage.order,
-        roundNumber: encounter.round.number,
-        encounterId: encounter.encounterId,
-      }),
-      compareKey: (left, right) =>
-        compareTime(left.scheduledStartAt, right.scheduledStartAt) ||
-        left.stageOrder - right.stageOrder ||
-        left.roundNumber - right.roundNumber ||
-        compareLex(left.encounterId, right.encounterId),
-      decodeCursor: (raw) => {
-        const parsed = decodeCursorToken(raw, competitionEncounterCursorSchema);
-        if (
-          !parsed ||
-          parsed.organizationId !== params.organizationId ||
-          parsed.competitionId !== params.competitionId
-        ) {
-          return null;
-        }
-        return {
-          scheduledStartAt: new Date(parsed.scheduledStartAt),
-          stageOrder: parsed.stageOrder,
-          roundNumber: parsed.roundNumber,
-          encounterId: asEncounterId(parsed.encounterId),
-        };
-      },
-      encodeCursor: (key) =>
-        encodeCursorToken({
-          v: 1,
-          organizationId: params.organizationId,
-          competitionId: params.competitionId,
-          scheduledStartAt: key.scheduledStartAt.toISOString(),
-          stageOrder: key.stageOrder,
-          roundNumber: key.roundNumber,
-          encounterId: key.encounterId,
-        }),
-    });
-    if (page.kind === "invalid_cursor") return invalidCursorResponse();
     const dto = competitionEncountersDto({
       competition: list.competition,
-      encounters: page.items,
+      encounters: list.encounters,
     });
-    const payload: ReturnType<typeof competitionEncountersDto> & { nextCursor?: string | null } = {
-      ...dto,
-    };
-    if (page.kind === "paginated") payload.nextCursor = page.nextCursor;
-    return jsonResponse(listCompetitionEncountersResponseSchema.parse(payload));
+    if (!isPaginated) {
+      return jsonResponse(listCompetitionEncountersResponseSchema.parse(dto));
+    }
+    const last = list.encounters.at(-1);
+    const nextCursor =
+      list.hasMore && last
+        ? encodeCursorToken({
+            v: 1,
+            organizationId: params.organizationId,
+            competitionId: params.competitionId,
+            scheduledStartAt: last.scheduledStartAt.toISOString(),
+            stageOrder: last.round.stage.order,
+            roundNumber: last.round.number,
+            encounterId: last.encounterId,
+          })
+        : null;
+    return jsonResponse(listCompetitionEncountersResponseSchema.parse({ ...dto, nextCursor }));
   });
 
   secured.openapi(getEncounterScheduleSnapshotRoute, async (c) => {

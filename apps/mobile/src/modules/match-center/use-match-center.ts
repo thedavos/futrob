@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   EncounterViewDto,
+  GetMatchCenterResponse,
   ListEncounterCandidatesResponse,
   MatchCenterSelectionSectionDto,
   OfficialSelectionCommandResponse,
@@ -77,6 +78,32 @@ const retryUnlessRefused = (attempt: number, error: Error) =>
   !isSelectionRefusal(error) && attempt < 2;
 
 /**
+ * A confirmed access refusal (401/403/404) is stored as the query's resolved value (ADR-0012),
+ * overwriting any prior cached dossier so a subsequent transient 503 can never resurrect it.
+ */
+export type MatchCenterQueryValue =
+  | { readonly kind: "ok"; readonly data: GetMatchCenterResponse }
+  | { readonly kind: "refused" };
+
+export async function fetchMatchCenterQueryValue(
+  organizationId: string,
+  encounterId: string,
+  signal: AbortSignal | undefined,
+): Promise<MatchCenterQueryValue> {
+  try {
+    const data = await getFutrobClient().encounters.getMatchCenter(organizationId, encounterId, {
+      signal,
+    });
+    return { kind: "ok", data };
+  } catch (error) {
+    if (error instanceof Error && isSelectionRefusal(error)) {
+      return { kind: "refused" };
+    }
+    throw error;
+  }
+}
+
+/**
  * The Match Center of one Encounter loaded in one composite request (`GET /match-center`, #406):
  * encounter view, candidates, batched section/team/operator capabilities and official selection
  * dossiers return together while every mutation still re-authorizes on the server.
@@ -94,14 +121,15 @@ export function useMatchCenter({
   const queryClient = useQueryClient();
   const [chosenSide, setChosenSide] = useState<TeamSide | null>(null);
 
-  const matchCenterQuery = useQuery({
-    queryKey: mobileQueryKeys.matchCenter(generation, organizationId, encounterId),
-    queryFn: ({ signal }) =>
-      getFutrobClient().encounters.getMatchCenter(organizationId, encounterId, { signal }),
+  const matchCenterKey = mobileQueryKeys.matchCenter(generation, organizationId, encounterId);
+  const matchCenterQuery = useQuery<MatchCenterQueryValue>({
+    queryKey: matchCenterKey,
+    queryFn: ({ signal }) => fetchMatchCenterQueryValue(organizationId, encounterId, signal),
     retry: retryUnlessRefused,
   });
 
-  const matchCenter = matchCenterQuery.data;
+  const refused = matchCenterQuery.data?.kind === "refused";
+  const matchCenter = matchCenterQuery.data?.kind === "ok" ? matchCenterQuery.data.data : undefined;
   const view = matchCenter?.encounter;
   const belongsHere = view?.competition.id === competitionId;
 
@@ -209,14 +237,13 @@ export function useMatchCenter({
   });
 
   const encounter: EncounterState = (() => {
+    if (refused) return { kind: "not_found" };
     if (matchCenterQuery.isError && !view) {
-      return isSelectionRefusal(matchCenterQuery.error)
-        ? { kind: "not_found" }
-        : {
-            kind: "error",
-            retry: () => void matchCenterQuery.refetch(),
-            retrying: matchCenterQuery.isFetching,
-          };
+      return {
+        kind: "error",
+        retry: () => void matchCenterQuery.refetch(),
+        retrying: matchCenterQuery.isFetching,
+      };
     }
     if (!view) return { kind: "loading" };
     if (!belongsHere) return { kind: "not_found" };
@@ -224,6 +251,7 @@ export function useMatchCenter({
   })();
 
   const candidates: CandidatesState = (() => {
+    if (refused) return { kind: "forbidden" };
     if (!belongsHere || !matchCenter) {
       if (matchCenterQuery.isError) {
         return {
@@ -236,6 +264,13 @@ export function useMatchCenter({
     }
     if (matchCenter.candidates.status === "forbidden") {
       return { kind: "forbidden" };
+    }
+    if (matchCenter.candidates.status === "unavailable") {
+      return {
+        kind: "error",
+        retry: () => void matchCenterQuery.refetch(),
+        retrying: matchCenterQuery.isFetching,
+      };
     }
     return {
       kind: "ready",
