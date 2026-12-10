@@ -2,6 +2,14 @@
 
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -233,6 +241,97 @@ describe("continuing through the competition setup", () => {
       ),
     ).toBeTruthy();
     expect(currentStep()).toContain("Reglas");
+  });
+});
+
+describe("guarding an unsaved competition draft", () => {
+  const nameField = () => screen.getByLabelText("Nombre de la competición");
+
+  it("marks edits as unsaved, keeps them when a save fails and clears the mark once saved", async () => {
+    renderSetup("information");
+    await screen.findByRole("heading", { name: "Configurar competición" });
+    expect(screen.queryByText("Cambios sin guardar")).toBeNull();
+
+    fireEvent.change(nameField(), { target: { value: "Liga Renombrada" } });
+    expect(await screen.findByText("Cambios sin guardar")).toBeTruthy();
+
+    updateCompetitionDraft.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
+    expect(
+      await screen.findByText(
+        "No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.",
+      ),
+    ).toBeTruthy();
+    expect(nameField()).toHaveValue("Liga Renombrada");
+    expect(screen.getByText("Cambios sin guardar")).toBeTruthy();
+
+    updateCompetitionDraft.mockResolvedValueOnce({
+      ...leagueDraft,
+      competition: { ...leagueDraft.competition, name: "Liga Renombrada" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() => expect(screen.queryByText("Cambios sin guardar")).toBeNull());
+  });
+
+  it("moves between steps freely but asks before leaving the wizard", async () => {
+    deferredSave();
+    const root = createRootRoute({ component: Outlet });
+    const setupRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/competitions/$competitionId/setup",
+      validateSearch: (search: Record<string, unknown>) => ({
+        step: (search.step as CompetitionSetupStep | undefined) ?? "information",
+      }),
+      component: function SetupRoute() {
+        const { step } = setupRoute.useSearch();
+        const navigate = setupRoute.useNavigate();
+        return (
+          <>
+            <CompetitionSetupPage
+              competitionId="competition-1"
+              currentStep={step}
+              onStepChange={(next) => void navigate({ search: { step: next } })}
+              organizationId="org-1"
+            />
+            <ShellActionBarHost />
+          </>
+        );
+      },
+    });
+    const orgRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId",
+      component: () => <h1>Inicio de organización</h1>,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([setupRoute, orgRoute]),
+      history: createMemoryHistory({
+        initialEntries: ["/orgs/org-1/competitions/competition-1/setup"],
+      }),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <QueryClientProvider client={queryClient}>
+          <ShellActionBarProvider>
+            <RouterProvider router={router} />
+          </ShellActionBarProvider>
+        </QueryClientProvider>
+      </I18nProvider>,
+    );
+
+    fireEvent.change(await screen.findByLabelText("Nombre de la competición"), {
+      target: { value: "Liga Renombrada" },
+    });
+    await continueFromStep();
+    await waitFor(() => expect(currentStep()).toContain("Formato"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    void router.navigate({ to: "/orgs/$orgId", params: { orgId: "org-1" } });
+    expect(
+      await screen.findByRole("alertdialog", { name: "¿Descartar los cambios sin guardar?" }),
+    ).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/orgs/org-1/competitions/competition-1/setup");
   });
 });
 

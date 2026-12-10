@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type MouseEvent } from "react";
 import type { PlayerGameAccountDto } from "@futrob/api-contracts";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
@@ -141,7 +141,7 @@ export function ProfileContent({
   identity,
   accounts,
   onNavigate,
-}: ProfileStates & { readonly onNavigate?: () => void }) {
+}: ProfileStates & { readonly onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
   const { t } = useI18n();
   const gamesHeading = useId();
   const loading = identity.status === "pending" || accounts.status === "pending";

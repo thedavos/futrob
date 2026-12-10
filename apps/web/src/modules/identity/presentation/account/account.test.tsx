@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState, type ReactNode } from "react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -10,6 +18,7 @@ import {
   useLiveStatus,
 } from "@/shared/presentation/live-status-region.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { ProfileDialogView } from "./profile-dialog.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 import {
@@ -69,6 +78,94 @@ describe("personal account", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Perfil guardado");
     expect(save.mock.calls.at(-1)?.[0]).toBe("Alex García");
     expect(screen.getByLabelText("Correo de la cuenta")).toHaveAttribute("readonly");
+  });
+});
+
+describe("profile overlay with an unsaved name", () => {
+  function renderOverlay() {
+    const root = createRootRoute({ component: Outlet });
+    const matches = createRoute({
+      getParentRoute: () => root,
+      path: "/player/matches",
+      component: function Harness() {
+        const [open, setOpen] = useState(true);
+        return (
+          <ProfileDialogView
+            accounts={{ status: "ready", items: [] }}
+            identity={{
+              status: "ready",
+              user: { name: "Alex", email: "alex@example.test" },
+              save: async () => undefined,
+            }}
+            onOpenChange={setOpen}
+            open={open}
+          />
+        );
+      },
+    });
+    const gameAccounts = createRoute({
+      getParentRoute: () => root,
+      path: "/player/game-accounts",
+      component: () => <h1>Datos de juego</h1>,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([matches, gameAccounts]),
+      history: createMemoryHistory({ initialEntries: ["/player/matches"] }),
+    });
+    frame(<RouterProvider router={router} />);
+    return router;
+  }
+
+  async function typeName(name: string) {
+    fireEvent.change(await screen.findByLabelText("Nombre visible"), { target: { value: name } });
+  }
+
+  it("asks before closing, and closing again after discarding lets it go", async () => {
+    renderOverlay();
+    await typeName("Alex García");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    const prompt = await screen.findByRole("alertdialog", {
+      name: "¿Descartar los cambios sin guardar?",
+    });
+    fireEvent.click(within(prompt).getByRole("button", { name: "Seguir editando" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByRole("dialog", { name: "Mi perfil" })).toBeTruthy();
+    expect(screen.getByLabelText("Nombre visible")).toHaveValue("Alex García");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Descartar cambios",
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mi perfil" })).toBeNull());
+  });
+
+  it("follows a shortcut only after the edit is discarded", async () => {
+    const router = renderOverlay();
+    await typeName("Alex García");
+
+    fireEvent.click(screen.getByRole("link", { name: "Gestionar datos de juego" }));
+    const prompt = await screen.findByRole("alertdialog");
+    expect(router.state.location.pathname).toBe("/player/matches");
+
+    fireEvent.click(within(prompt).getByRole("button", { name: "Descartar cambios" }));
+
+    expect(await screen.findByRole("heading", { name: "Datos de juego" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/player/game-accounts");
+    expect(screen.queryByRole("dialog", { name: "Mi perfil" })).toBeNull();
+  });
+
+  it("closes without asking when nothing changed", async () => {
+    renderOverlay();
+    await screen.findByLabelText("Nombre visible");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mi perfil" })).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
 

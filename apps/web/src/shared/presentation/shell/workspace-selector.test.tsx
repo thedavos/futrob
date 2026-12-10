@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { WorkspaceSelector } from "./workspace-selector.tsx";
 import { WORKSPACE_SELECTION_KIND, type WorkspaceSelection } from "./workspace-selection.ts";
@@ -15,6 +16,9 @@ const routerMocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => routerMocks.navigate,
+  // No router: the dirty-form guard falls back to the exits that never change route.
+  useRouter: () => undefined,
+  useBlocker: () => ({ status: "idle" }),
   useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => string }) =>
     select({ location: { pathname: routerMocks.pathname } }),
 }));
@@ -44,6 +48,8 @@ function renderSelector(
   options: {
     readonly onSelect?: (selection: WorkspaceSelection) => void;
     readonly selection?: WorkspaceSelection;
+    /** Renders an unsaved form next to the selector. */
+    readonly dirtyForm?: { readonly onDiscard: () => void };
   } = {},
 ) {
   const client = new QueryClient({
@@ -59,6 +65,9 @@ function renderSelector(
           onSelect={options.onSelect ?? vi.fn<() => void>()}
           selection={options.selection ?? { kind: WORKSPACE_SELECTION_KIND.personal }}
         />
+        {options.dirtyForm ? (
+          <DirtyFormGuard dirty onDiscard={options.dirtyForm.onDiscard} />
+        ) : null}
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -210,5 +219,82 @@ describe("WorkspaceSelector", () => {
     expect(await screen.findByText("Sin competiciones todavía")).toBeTruthy();
     expect(screen.getByText("Sin clubes todavía")).toBeTruthy();
     expect(screen.getByText("Sin organizaciones todavía")).toBeTruthy();
+  });
+
+  describe("with unsaved edits on screen", () => {
+    const clubs = buildWorkspaceSelectorModel({
+      memberships: [{ organizationId: "org-1", name: "Acme", role: "organizer" }],
+      competitions: [],
+      associatedClubs: [
+        { name: "Fera", imageUrl: null, externalClubId: "club-1" },
+        { name: "Night Owls", imageUrl: null, externalClubId: "club-2" },
+      ],
+    });
+
+    it("asks before switching club on /player, which changes context without navigating", async () => {
+      routerMocks.pathname = "/player/profile";
+      const onSelect = vi.fn<(selection: WorkspaceSelection) => void>();
+      const onDiscard = vi.fn<() => void>();
+      renderSelector(clubs, {
+        onSelect,
+        selection: { kind: WORKSPACE_SELECTION_KIND.personal, externalClubId: "club-1" },
+        dirtyForm: { onDiscard },
+      });
+
+      screen.getAllByRole("button")[0]!.click();
+      (await screen.findByLabelText("Night Owls, Jugador")).click();
+
+      const prompt = await screen.findByRole("alertdialog", {
+        name: "¿Descartar los cambios sin guardar?",
+      });
+      expect(onSelect).not.toHaveBeenCalled();
+
+      fireEvent.click(within(prompt).getByRole("button", { name: "Descartar cambios" }));
+
+      await waitFor(() =>
+        expect(onSelect).toHaveBeenCalledWith({
+          kind: WORKSPACE_SELECTION_KIND.personal,
+          externalClubId: "club-2",
+        }),
+      );
+      expect(onDiscard).toHaveBeenCalledOnce();
+      expect(routerMocks.navigate).not.toHaveBeenCalled();
+    });
+
+    it("keeps the current workspace and the edits when the user keeps editing", async () => {
+      const onSelect = vi.fn<(selection: WorkspaceSelection) => void>();
+      const onDiscard = vi.fn<() => void>();
+      renderSelector(clubs, { onSelect, dirtyForm: { onDiscard } });
+
+      screen.getAllByRole("button")[0]!.click();
+      (await screen.findByLabelText("Acme, Organizador")).click();
+      const prompt = await screen.findByRole("alertdialog");
+      fireEvent.click(within(prompt).getByRole("button", { name: "Seguir editando" }));
+
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(onDiscard).not.toHaveBeenCalled();
+      expect(routerMocks.navigate).not.toHaveBeenCalled();
+    });
+
+    it("navigates past the route blocker once the user discards, so it asks only once", async () => {
+      const onSelect = vi.fn<(selection: WorkspaceSelection) => void>();
+      renderSelector(clubs, { onSelect, dirtyForm: { onDiscard: vi.fn<() => void>() } });
+
+      screen.getAllByRole("button")[0]!.click();
+      (await screen.findByLabelText("Acme, Organizador")).click();
+      fireEvent.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", {
+          name: "Descartar cambios",
+        }),
+      );
+
+      await waitFor(() => expect(routerMocks.navigate).toHaveBeenCalledOnce());
+      expect(routerMocks.navigate).toHaveBeenCalledWith({
+        to: "/orgs/org-1",
+        ignoreBlocker: true,
+      });
+      expect(onSelect).toHaveBeenCalledOnce();
+    });
   });
 });

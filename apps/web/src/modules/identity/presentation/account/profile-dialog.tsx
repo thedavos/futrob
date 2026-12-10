@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { useRouter } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import {
   AdaptiveDialog,
@@ -10,6 +11,10 @@ import {
   type AdaptiveDialogContentProps,
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
+import {
+  DirtyFormScopeProvider,
+  useChildDirtyFormScope,
+} from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { ProfileContent, useProfileStates, type ProfileStates } from "./profile-content.tsx";
 
@@ -30,8 +35,10 @@ type ProfileDialogProps = {
 export function ProfileDialog(props: ProfileDialogProps) {
   return (
     <ProfileDialogFrame {...props}>
-      {/* Mounted only while open, so the profile queries never run behind a closed menu. */}
-      <ConnectedProfileContent onNavigate={() => navigateAway(props)} />
+      {(onNavigate) => (
+        // Mounted only while open, so the profile queries never run behind a closed menu.
+        <ConnectedProfileContent onNavigate={onNavigate} />
+      )}
     </ProfileDialogFrame>
   );
 }
@@ -44,24 +51,57 @@ export function ProfileDialogView({
 }: ProfileDialogProps & ProfileStates) {
   return (
     <ProfileDialogFrame {...props}>
-      <ProfileContent
-        accounts={accounts}
-        identity={identity}
-        onNavigate={() => navigateAway(props)}
-      />
+      {(onNavigate) => (
+        <ProfileContent accounts={accounts} identity={identity} onNavigate={onNavigate} />
+      )}
     </ProfileDialogFrame>
   );
 }
 
+type ShortcutHandler = (event: MouseEvent<HTMLAnchorElement>) => void;
+
+/**
+ * Escape, the backdrop, the close button and a shortcut all leave the overlay. With an unsaved
+ * name they ask first, and a shortcut only navigates once the edit is discarded.
+ */
 function ProfileDialogFrame({
   open,
   onOpenChange,
+  onNavigate,
   finalFocus,
   children,
-}: ProfileDialogProps & { readonly children: ReactNode }) {
+}: ProfileDialogProps & { readonly children: (onNavigate: ShortcutHandler) => ReactNode }) {
   const { t } = useI18n();
+  const scope = useChildDirtyFormScope();
+  const router = useRouter({ warn: false });
+
+  function leave() {
+    onNavigate?.();
+    onOpenChange(false);
+  }
+
+  const followShortcut: ShortcutHandler = (event) => {
+    if (!scope.isDirty()) {
+      leave();
+      return;
+    }
+    // Closing first would unmount the editor and its guard, so the draft would vanish unasked.
+    event.preventDefault();
+    const href = event.currentTarget.getAttribute("href");
+    scope.afterDiscard(() => {
+      leave();
+      if (href && router) void router.navigate({ href, ignoreBlocker: true });
+    });
+  };
+
   return (
-    <AdaptiveDialog onOpenChange={onOpenChange} open={open}>
+    <AdaptiveDialog
+      onOpenChange={(next) => {
+        if (next) onOpenChange(true);
+        else scope.afterDiscard(() => onOpenChange(false));
+      }}
+      open={open}
+    >
       <AdaptiveDialogContent
         closeLabel={t("account.close")}
         className={styles.popup}
@@ -71,17 +111,14 @@ function ProfileDialogFrame({
           <AdaptiveDialogTitle>{t("profile.title")}</AdaptiveDialogTitle>
           <AdaptiveDialogDescription>{t("profile.description")}</AdaptiveDialogDescription>
         </AdaptiveDialogHeader>
-        <AdaptiveDialogBody className={styles.body}>{children}</AdaptiveDialogBody>
+        <AdaptiveDialogBody className={styles.body}>
+          <DirtyFormScopeProvider scope={scope}>{children(followShortcut)}</DirtyFormScopeProvider>
+        </AdaptiveDialogBody>
       </AdaptiveDialogContent>
     </AdaptiveDialog>
   );
 }
 
-function ConnectedProfileContent({ onNavigate }: { readonly onNavigate: () => void }) {
+function ConnectedProfileContent({ onNavigate }: { readonly onNavigate: ShortcutHandler }) {
   return <ProfileContent {...useProfileStates()} onNavigate={onNavigate} />;
-}
-
-function navigateAway({ onNavigate, onOpenChange }: ProfileDialogProps) {
-  onNavigate?.();
-  onOpenChange(false);
 }

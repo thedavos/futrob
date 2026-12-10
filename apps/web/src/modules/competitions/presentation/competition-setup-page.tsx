@@ -19,6 +19,7 @@ import type {
 } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import { useCompetitionTeamClubNamesQuery } from "@/modules/teams/presentation/competition-team-queries.ts";
@@ -40,6 +41,7 @@ import {
   CompetitionSetupSkeleton,
 } from "./competition-setup-skeleton.tsx";
 import { styles } from "./competition-setup-page.styles.ts";
+import { draftKey, savedDraftInput, toUpdateInput } from "./competition-setup-draft.ts";
 import { useCompetitionEntryInvitations } from "./entry-invitations/use-competition-entry-invitations.tsx";
 import {
   profileFieldsFromCompetition,
@@ -109,6 +111,8 @@ export function CompetitionSetupPage({
   const [form, setForm] = useState<UpdateCompetitionDraftRequest | null>(null);
   const [continueInput, setContinueInput] = useState<UpdateCompetitionDraftRequest | null>(null);
   const [pendingFormat, setPendingFormat] = useState<CompetitionFormatDto | null>(null);
+  // What the server last accepted, as the request a save would send: edits compare against it.
+  const [savedKey, setSavedKey] = useState<string | null>(null);
   const draft = draftQuery.data ?? null;
 
   if (draft && form === null) {
@@ -116,6 +120,9 @@ export function CompetitionSetupPage({
   }
   if (draft && profile === null) {
     setProfile(profileFieldsFromCompetition(draft.competition));
+  }
+  if (draft && savedKey === null) {
+    setSavedKey(draftKey(savedDraftInput(draft)));
   }
   const clubs = clubNames.data ?? {};
   const approvedParticipantCount =
@@ -127,6 +134,13 @@ export function CompetitionSetupPage({
   const registrationOpen = status === "registration";
   const readOnly = status !== "draft" || !canUpdate;
   const participantsLocked = status !== "draft" && status !== "registration";
+  // Steps share one route, so moving between them keeps the draft; leaving the wizard asks.
+  const dirty =
+    !readOnly &&
+    form !== null &&
+    profile !== null &&
+    savedKey !== null &&
+    draftKey({ ...form, ...toTeamsAndSchedule(profile) }) !== savedKey;
   const confirmingContinue = update.isPending && update.variables === continueInput;
   const busy =
     confirmingContinue || remove.isPending || publish.isPending || registration.isPending;
@@ -151,18 +165,31 @@ export function CompetitionSetupPage({
   }
   function save() {
     const input = readOnly ? null : savedInput();
-    if (input) update.mutate(input);
+    if (input) update.mutate(input, { onSuccess: () => setSavedKey(draftKey(input)) });
+  }
+  function discardEdits() {
+    if (!draft) return;
+    setForm(toUpdateInput(draft));
+    setProfile(profileFieldsFromCompetition(draft.competition));
+    setProfileError(null);
   }
   function continueNext() {
     const mode = readOnly ? "none" : continueSave[currentStep];
     if (mode === "none") return move(1);
     const input = savedInput();
     if (!input) return;
+    const markSaved = () => setSavedKey(draftKey(input));
     if (mode === "confirmed") {
       setContinueInput(input);
-      return update.mutate(input, { onSuccess: () => move(1) });
+      return update.mutate(input, {
+        onSuccess: () => {
+          markSaved();
+          move(1);
+        },
+      });
     }
-    update.mutate(input);
+    // A failed background save leaves the draft dirty, so it is still guarded and saved next time.
+    update.mutate(input, { onSuccess: markSaved });
     move(1);
   }
   function move(delta: -1 | 1) {
@@ -192,6 +219,7 @@ export function CompetitionSetupPage({
     <>
       <CompetitionSetupLoadingStatus active={false} />
       <main {...applyStyles(styles.main)}>
+        <DirtyFormGuard dirty={dirty} onDiscard={discardEdits} />
         <PageHeader>
           <div {...applyStyles(styles.titleRow)}>
             <PageHeaderTitle className={setupTitle.className} style={setupTitle.style} truncate>
@@ -309,6 +337,7 @@ export function CompetitionSetupPage({
           canContinue={currentStep !== "review"}
           canGoBack={currentStep !== "information"}
           canSave={!readOnly}
+          dirty={dirty}
           onBack={() => move(-1)}
           onContinue={continueNext}
           onSave={save}
@@ -363,22 +392,6 @@ function registrationKey(open: boolean, pending: boolean): ParameterlessMessageK
     : "competitions.setup.registration.open";
 }
 
-function toUpdateInput(draft: CompetitionDraftDto): UpdateCompetitionDraftRequest {
-  return {
-    name: draft.competition.name,
-    gameEdition: draft.competition.gameEdition,
-    platform: draft.competition.platform,
-    region: draft.competition.region,
-    timeZone: draft.competition.timeZone,
-    format: draft.competition.format,
-    rules: {
-      regularStage: draft.rules.regularStage,
-      knockoutStage: draft.rules.knockoutStage,
-      maxRosterSize: draft.rules.maxRosterSize,
-      rankingEligibility: draft.rules.rankingEligibility,
-    },
-  };
-}
 function rulesForFormat(format: CompetitionFormatDto): UpdateCompetitionDraftRequest["rules"] {
   const regularStage = format === "knockout" ? null : defaultRules(1, "independent_matches");
   const knockoutStage =
