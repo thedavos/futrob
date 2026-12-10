@@ -10,10 +10,18 @@ import {
   type ReactNode,
 } from "react";
 import { useSidebar } from "@futrob/ui";
-import { ProfileDialog } from "@/modules/identity/presentation/account/profile-dialog.tsx";
-import { SettingsDialog } from "@/modules/identity/presentation/account/settings-dialog.tsx";
+import {
+  SettingsDialog,
+  type AccountSection,
+} from "@/modules/identity/presentation/account/settings-dialog.tsx";
 
+/** The account menu entries that open the Account dialog, each on its own section. */
 export type ShellAccountDialog = "profile" | "settings";
+
+const DIALOG_SECTIONS = {
+  profile: "profile",
+  settings: "preferences",
+} as const satisfies Record<ShellAccountDialog, AccountSection>;
 
 /** Where an account menu lives: the sidebar, or the navigation sheet on mobile. */
 export type ShellAccountMenuSurface = "sidebar" | "sheet";
@@ -35,11 +43,20 @@ interface ShellAccountDialogsValue {
 const ShellAccountDialogsContext = createContext<ShellAccountDialogsValue | null>(null);
 
 /**
- * Owns the account dialogs above the sidebar: saving a sidebar layout remounts the account
+ * Owns the Account dialog above the sidebar: saving a sidebar layout remounts the account
  * menu in its new region, and an open dialog has to outlive that move.
  */
-export function ShellAccountDialogsProvider({ children }: { readonly children: ReactNode }) {
-  const [dialog, setDialog] = useState<ShellAccountDialog | null>(null);
+export function ShellAccountDialogsProvider({
+  children,
+  contextLabel,
+}: {
+  readonly children: ReactNode;
+  /** The active space, shown with the account at the foot of the dialog's rail. */
+  readonly contextLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  // Kept while the popup animates out, so the closing dialog does not jump sections.
+  const [section, setSection] = useState<AccountSection>("preferences");
   const returnFocus = useRef<HTMLElement | null>(null);
   const returnSurface = useRef<ShellAccountMenuSurface | null>(null);
   /** Set when a Profile shortcut navigates: focus then stays on the new page. */
@@ -51,7 +68,8 @@ export function ShellAccountDialogsProvider({ children }: { readonly children: R
         navigating.current = false;
         returnFocus.current = trigger;
         returnSurface.current = surface;
-        setDialog(next);
+        setSection(DIALOG_SECTIONS[next]);
+        setOpen(true);
       },
       claimTrigger: (trigger, surface) => {
         if (trigger && surface === returnSurface.current && !returnFocus.current?.isConnected) {
@@ -62,14 +80,14 @@ export function ShellAccountDialogsProvider({ children }: { readonly children: R
     [],
   );
 
-  const onOpenChange = useCallback((open: boolean) => {
-    if (!open) setDialog(null);
+  const onOpenChange = useCallback((next: boolean) => {
+    if (!next) setOpen(false);
   }, []);
   const onNavigate = useCallback(() => {
     navigating.current = true;
     setOpenMobile(false);
   }, [setOpenMobile]);
-  const profileFinalFocus = useCallback(
+  const finalFocus = useCallback(
     () => (navigating.current ? false : (returnFocus.current ?? true)),
     [],
   );
@@ -77,16 +95,13 @@ export function ShellAccountDialogsProvider({ children }: { readonly children: R
   return (
     <ShellAccountDialogsContext value={value}>
       {children}
-      <ProfileDialog
-        finalFocus={profileFinalFocus}
+      <SettingsDialog
+        contextLabel={contextLabel}
+        finalFocus={finalFocus}
+        initialSection={section}
         onNavigate={onNavigate}
         onOpenChange={onOpenChange}
-        open={dialog === "profile"}
-      />
-      <SettingsDialog
-        onOpenChange={onOpenChange}
-        open={dialog === "settings"}
-        returnFocus={returnFocus}
+        open={open}
       />
     </ShellAccountDialogsContext>
   );

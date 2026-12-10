@@ -1,6 +1,6 @@
 # Futrob — Design
 
-**Estado:** contrato único de diseño. **Actualizado:** 2026-12-09.
+**Estado:** contrato único de diseño. **Actualizado:** 2026-12-10.
 **Alcance:** marketing, producto web, portal público y aplicación nativa.
 
 Este documento reúne identidad, arquitectura de información, composición, componentes,
@@ -992,22 +992,33 @@ En el footer de la sidebar (diseño Navegación) o en su cabecera (diseño Con p
 El trigger de cuenta ajusta su ancho al avatar, nombre y caret; el hover y el foco cubren ese
 control, sin extenderse al espacio libre de la fila.
 
-- **Perfil** abre un `AdaptiveDialog` sobre la vista actual (diálogo desde `md`, sheet
-  inferior por debajo) sin cambiar la URL ni los filtros. Permite consultar y guardar el
-  nombre visible con Better Auth, ver la identidad de acceso y el avatar existente o iniciales
-  derivadas. El correo se presenta como solo lectura. Lista las cuentas de juego como filas con
-  logo de plataforma, identificador, nombre de plataforma y badge `outline` de edición; los
-  estados son cargando (skeleton), error con «Reintentar» y vacío. Debajo, filas de acceso
-  directo con icono y chevron a Datos de juego y Mis estadísticas (≥ 44 px); seguir una cierra
-  el overlay y la navegación móvil. Escape y cerrar devuelven el foco al disparador del menú.
-  CTA principal: «Guardar perfil». No ofrece subida de avatar ni edición de campos sin soporte
-  de backend. `/player/profile` sigue siendo la entrada directa con el mismo contenido
-  compartido (`ProfileContent`), y es el retorno de la confirmación de cambio de correo.
-- **Configuración** abre un diálogo con idioma ES/EN persistido mediante cookie del
-  navegador, diseño de la sidebar persistido en la cuenta y cambio opcional de contraseña con Better Auth. El cambio de contraseña
-  revoca las otras sesiones. CTA: «Guardar cambios». Un fallo de idioma posterior a
-  cambiar la contraseña informa de ese resultado parcial. Las preferencias de
-  notificaciones requieren persistencia y entrega operativa antes de ofrecer controles.
+- **Perfil** y **Configuración** abren el mismo diálogo `Cuenta` (`AdaptiveDialog`) sobre la
+  vista actual, en la sección Perfil o Preferencias, sin cambiar la URL ni los filtros. Desde
+  `md` es un split-pane: rail izquierdo sobre `sidebar` con grupos Personal (Perfil,
+  Preferencias), Acceso (Seguridad, Sesiones) y Peligro (Eliminar cuenta), iconos Phosphor
+  `regular`, sección activa con barra de 2 px `primary` y chip de usuario (avatar, nombre y
+  contexto activo) al pie. La cabecera es un breadcrumb `Cuenta / <Sección>` alineado con la
+  `×`; no hay botón «Cerrar» en el pie. Por debajo de `md` es una sheet inferior con tabs
+  horizontales desplazables de 44 px. Cruzar `md` no remonta el contenido: conserva lo escrito y
+  el foco. Elegir una sección mueve el foco a su panel; Escape y cerrar devuelven el foco al
+  disparador del menú, aunque se haya movido al cambiar la barra lateral.
+- Cada sección se compone con `SettingsGroup` (título, descripción y filas sobre `surface`) y
+  `SettingRow` (etiqueta y ayuda a la izquierda, control a la derecha desde `md`; apiladas por
+  debajo). Los controles guardan al cambiar, sin CTA de grupo: `Select` de Idioma, `ChoiceGroup`
+  `pill` de Barra lateral y `Switch` de Avisos informativos por email, cuya ayuda aclara que los
+  avisos críticos y las acciones pendientes siempre llegan. Idioma y avisos comparten el bloqueo
+  `EMAIL_PREFERENCES_WRITE_KEY`; mientras un guardado propio está en curso el control queda
+  `readOnly` para conservar el foco.
+- **Perfil** permite guardar el nombre visible con Better Auth y muestra avatar o iniciales y el
+  correo en solo lectura. Lista las cuentas EA vinculadas como filas con logo de plataforma,
+  identificador y badge `outline` de edición; estados cargando (skeleton), error con
+  «Reintentar» y vacío. Debajo, accesos directos (≥ 44 px) a Datos de juego y Mis estadísticas;
+  seguir uno cierra el overlay y la navegación móvil. No ofrece subida de avatar.
+  `/player/profile` sigue siendo la entrada directa con el mismo `ProfileContent` y es el retorno
+  de la confirmación de cambio de correo.
+- **Seguridad** cambia correo y contraseña con Better Auth; el cambio de contraseña revoca las
+  otras sesiones. **Sesiones** lista dispositivos con «Esta sesión» y revocación. **Eliminar
+  cuenta** enumera qué se borra y qué se conserva y confirma antes de programar el borrado.
 - Contáctanos y Enviar feedback se retiran del menú hasta que exista un canal operativo. Configuración no crea una ruta de página.
 
 La navegación y los diálogos usan destinos tipados. Abrirlos conserva el espacio activo,

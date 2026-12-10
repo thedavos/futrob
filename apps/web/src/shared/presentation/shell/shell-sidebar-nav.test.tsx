@@ -156,17 +156,17 @@ describe("shell sidebar layouts", () => {
         await within(container()).findByRole("button", { name: "Abrir menú de cuenta" }),
       );
       await user.click(await screen.findByRole("menuitem", { name: "Configuración" }));
-      const layout = await screen.findByRole("combobox", { name: "Barra lateral" });
-      await waitFor(() => expect(layout).toBeEnabled());
-      await user.click(layout);
-      await user.click(await screen.findByRole("option", { name: "Con pendientes" }));
+      const layout = await screen.findByRole("radiogroup", { name: "Barra lateral" });
+      const pendingQueue = within(layout).getByRole("radio", { name: "Con pendientes" });
+      await waitFor(() => expect(pendingQueue).toBeEnabled());
+      await user.click(pendingQueue);
 
       expect(await screen.findByText("Guardado.")).toBeVisible();
       const settings = screen.getByRole("dialog", { name: "Cuenta" });
       expect(settings).toBeVisible();
       expect(within(container()).getByText("Pendientes")).toBeInTheDocument();
 
-      await user.click(within(settings).getAllByRole("button", { name: "Cerrar" })[0]);
+      await user.click(within(settings).getByRole("button", { name: "Cerrar" }));
       await waitFor(() =>
         expect(
           within(container()).getByRole("button", { name: "Abrir menú de cuenta", hidden: true }),
