@@ -17,6 +17,10 @@ import { PlayerProfilePage } from "@/modules/identity/presentation/account/playe
 import { playerGameAccountFixture } from "@/modules/teams/presentation/player-story-fixtures.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import {
+  DEFAULT_SIDEBAR_LAYOUT,
+  useActorPreferencesQuery,
+} from "@/modules/identity/presentation/identity-queries.ts";
 import { ShellAccountDialogsProvider } from "@/shared/presentation/shell/shell-account-dialogs.tsx";
 import { DesktopSidebar, MobileNav } from "./shell-sidebar-nav.tsx";
 import { buildWorkspaceSelectorModel } from "./workspace-selector-model.ts";
@@ -80,7 +84,21 @@ beforeEach(() => {
     })),
   );
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  savedLayout = "navigation";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: unknown, init: RequestInit = {}) => {
+      if (String(url) === "/api/v1/identity/preferences") {
+        if (init.method === "PUT") savedLayout = JSON.parse(String(init.body)).sidebarLayout;
+        return Response.json({ sidebarLayout: savedLayout });
+      }
+      return Response.json({ code: "test.unrouted" }, { status: 500 });
+    }),
+  );
 });
+
+/** The layout the API answers with; a PUT changes it, as the account preference would. */
+let savedLayout = "navigation";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -95,6 +113,8 @@ const model = buildWorkspaceSelectorModel({
 
 function Shell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // As in the real shell: saving a layout in Account moves the account menu while it is open.
+  const sidebarLayout = useActorPreferencesQuery().data?.sidebarLayout ?? DEFAULT_SIDEBAR_LAYOUT;
   return (
     <SidebarProvider>
       <ShellAccountDialogsProvider>
@@ -106,7 +126,7 @@ function Shell() {
           onSelect={() => undefined}
           pathname={pathname}
           selection={{ kind: "personal" }}
-          sidebarLayout="navigation"
+          sidebarLayout={sidebarLayout}
         />
         <MobileNav
           allowedPermissions={new Set()}
@@ -115,7 +135,7 @@ function Shell() {
           onSelect={() => undefined}
           pathname={pathname}
           selection={{ kind: "personal" }}
-          sidebarLayout="navigation"
+          sidebarLayout={sidebarLayout}
           title="Alex"
         />
         <Outlet />
@@ -188,11 +208,15 @@ async function openAccountMenu() {
 }
 
 describe("account menu in mobile navigation", () => {
-  it("opens Profile over the navigation sheet, keeping the URL and its filters", async () => {
+  it("opens Account on Profile over the navigation sheet, keeping the URL and its filters", async () => {
     const router = renderMobileShell("/player/matches?tab=all");
     const user = await openAccountMenu();
     await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
-    const dialog = await screen.findByRole("dialog", { name: "Mi perfil" });
+    const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
+    expect(within(dialog).getByRole("tab", { name: "Perfil" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(router.state.location.pathname).toBe("/player/matches");
     expect(router.state.location.searchStr).toBe("?tab=all");
     expect(within(dialog).getByRole("textbox", { name: "Nombre visible" })).toHaveValue("Alex");
@@ -205,10 +229,10 @@ describe("account menu in mobile navigation", () => {
     renderMobileShell();
     const user = await openAccountMenu();
     await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
-    await screen.findByRole("dialog", { name: "Mi perfil" });
+    await screen.findByRole("dialog", { name: "Cuenta" });
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Mi perfil" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Cuenta" })).not.toBeInTheDocument(),
     );
     const sheet = await screen.findByRole("dialog", { name: "Navegación" });
     await waitFor(() =>
@@ -220,13 +244,13 @@ describe("account menu in mobile navigation", () => {
     renderMobileShell();
     const user = await openAccountMenu();
     await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
-    const dialog = await screen.findByRole("dialog", { name: "Mi perfil" });
+    const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
     const name = within(dialog).getByRole("textbox", { name: "Nombre visible" });
     await user.clear(name);
     await user.type(name, "Alex Ruiz");
 
     act(() => viewport.cross(true));
-    expect(screen.getByRole("dialog", { name: "Mi perfil" })).toBe(dialog);
+    expect(screen.getByRole("dialog", { name: "Cuenta" })).toBe(dialog);
     expect(within(dialog).getByRole("textbox", { name: "Nombre visible" })).toBe(name);
     expect(name).toHaveValue("Alex Ruiz");
     expect(name).toHaveFocus();
@@ -240,7 +264,7 @@ describe("account menu in mobile navigation", () => {
     const router = renderMobileShell();
     const user = await openAccountMenu();
     await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
-    const dialog = await screen.findByRole("dialog", { name: "Mi perfil" });
+    const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
     await user.click(within(dialog).getByRole("link", { name: "Gestionar datos de juego" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/player/game-accounts"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -256,7 +280,7 @@ describe("account menu in mobile navigation", () => {
       "href",
       "/player/statistics",
     );
-    expect(screen.queryByRole("dialog", { name: "Mi perfil" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Cuenta" })).not.toBeInTheDocument();
   });
 
   it("preserves navigation and restores account focus after closing settings", async () => {
@@ -264,10 +288,43 @@ describe("account menu in mobile navigation", () => {
     const user = await openAccountMenu();
     await user.click(await screen.findByRole("menuitem", { name: "Configuración" }));
     const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
+    expect(within(dialog).getByRole("tab", { name: "Preferencias" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(router.state.location.pathname).toBe("/player");
-    await user.click(within(dialog).getAllByRole("button", { name: "Cerrar" })[0]);
+    await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     const sheet = await screen.findByRole("dialog", { name: "Navegación" });
     expect(sheet).toBeVisible();
+    await waitFor(() =>
+      expect(within(sheet).getByRole("button", { name: "Abrir menú de cuenta" })).toHaveFocus(),
+    );
+  });
+
+  it("returns focus to the moved account menu after changing the sidebar layout", async () => {
+    renderMobileShell();
+    const user = await openAccountMenu();
+    const before = within(await screen.findByRole("dialog", { name: "Navegación" })).getByRole(
+      "button",
+      { name: "Abrir menú de cuenta" },
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Configuración" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
+    const pending = within(dialog).getByRole("radio", { name: "Con pendientes" });
+    await waitFor(() => expect(pending).not.toHaveAttribute("data-disabled"));
+
+    await user.click(pending);
+    expect(await within(dialog).findByText("Guardado.")).toBeVisible();
+    // The layout moved the account menu to the sheet's header; the dialog stayed put.
+    await waitFor(() => expect(before).not.toBeInTheDocument());
+    expect(pending).toBeChecked();
+    expect(pending).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Cuenta" })).not.toBeInTheDocument(),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Navegación" });
     await waitFor(() =>
       expect(within(sheet).getByRole("button", { name: "Abrir menú de cuenta" })).toHaveFocus(),
     );

@@ -9,14 +9,13 @@ import {
   AvatarImage,
   Button,
   Caption,
-  Field,
-  FieldLabel,
   Input,
 } from "@futrob/ui";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { initialsFromName } from "@/shared/presentation/initials-from-name.ts";
 import { styles } from "./account.styles.ts";
+import { SettingRow, SettingsGroup } from "./setting-row.tsx";
 
 export type ProfileIdentity = {
   readonly name: string;
@@ -27,12 +26,14 @@ export type ProfileIdentity = {
 export function ProfileEditor({
   identity,
   save,
+  headingLevel = "h2",
 }: {
   readonly identity: ProfileIdentity;
   readonly save: (name: string) => Promise<void>;
+  readonly headingLevel?: "h2" | "h3";
 }) {
   const { t } = useI18n();
-  // Page and overlay can both be mounted (Profile opened from the menu on /player/profile).
+  // Page and overlay can both be mounted (Account opened from the menu on /player/profile).
   const id = useId();
   const nameId = `${id}-name`;
   const emailId = `${id}-email`;
@@ -44,7 +45,6 @@ export function ProfileEditor({
   const dirty = name.trim() !== savedName;
   return (
     <form
-      {...applyStyles(styles.stack)}
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim()) mutation.mutate(name.trim());
@@ -57,58 +57,72 @@ export function ProfileEditor({
           mutation.reset();
         }}
       />
-      <div {...applyStyles(styles.row)}>
-        <Avatar {...applyStyles(styles.avatar)}>
-          {identity.image ? <AvatarImage alt="" src={identity.image} /> : null}
-          <AvatarFallback>{initialsFromName(name)}</AvatarFallback>
-        </Avatar>
-        <Caption>{t("profile.initialsHint")}</Caption>
-      </div>
-      <Field>
-        <FieldLabel htmlFor={nameId}>{t("profile.name")}</FieldLabel>
-        <Input
-          autoComplete="nickname"
-          disabled={mutation.isPending}
-          id={nameId}
-          maxLength={100}
-          onChange={(event) => {
-            setName(event.target.value);
-            mutation.reset();
-          }}
-          required
-          value={name}
+      <SettingsGroup
+        footer={
+          <>
+            {mutation.isError ? (
+              <Alert role="alert" variant="destructive">
+                <AlertDescription>{t("profile.error")}</AlertDescription>
+              </Alert>
+            ) : null}
+            {mutation.isSuccess ? (
+              <div role="status">
+                <Caption>{t("profile.saved")}</Caption>
+              </div>
+            ) : null}
+            <div {...applyStyles(styles.actions)}>
+              <Button
+                aria-busy={mutation.isPending}
+                disabled={mutation.isPending || !name.trim() || !dirty}
+                type="submit"
+              >
+                {t(mutation.isPending ? "account.saving" : "profile.save")}
+              </Button>
+            </div>
+          </>
+        }
+        headingLevel={headingLevel}
+        title={t("profile.groupIdentity")}
+      >
+        <SettingRow
+          description={t("profile.initialsHint")}
+          label={t("profile.avatar")}
+          leading={
+            <Avatar {...applyStyles(styles.avatar)}>
+              {identity.image ? <AvatarImage alt="" src={identity.image} /> : null}
+              <AvatarFallback>{initialsFromName(name)}</AvatarFallback>
+            </Avatar>
+          }
         />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={emailId}>{t("profile.email")}</FieldLabel>
-        <Input
-          aria-describedby={emailHintId}
-          id={emailId}
-          readOnly
-          type="email"
-          value={identity.email}
-        />
-        <Caption id={emailHintId}>{t("profile.identityHint")}</Caption>
-      </Field>
-      {mutation.isError ? (
-        <Alert role="alert" variant="destructive">
-          <AlertDescription>{t("profile.error")}</AlertDescription>
-        </Alert>
-      ) : null}
-      {mutation.isSuccess ? (
-        <p role="status">
-          <Caption>{t("profile.saved")}</Caption>
-        </p>
-      ) : null}
-      <div {...applyStyles(styles.actions)}>
-        <Button
-          aria-busy={mutation.isPending}
-          disabled={mutation.isPending || !name.trim() || !dirty}
-          type="submit"
+        <SettingRow htmlFor={nameId} label={t("profile.name")}>
+          <Input
+            autoComplete="nickname"
+            disabled={mutation.isPending}
+            id={nameId}
+            maxLength={100}
+            onChange={(event) => {
+              setName(event.target.value);
+              mutation.reset();
+            }}
+            required
+            value={name}
+          />
+        </SettingRow>
+        <SettingRow
+          description={t("profile.identityHint")}
+          descriptionId={emailHintId}
+          htmlFor={emailId}
+          label={t("profile.email")}
         >
-          {t(mutation.isPending ? "account.saving" : "profile.save")}
-        </Button>
-      </div>
+          <Input
+            aria-describedby={emailHintId}
+            id={emailId}
+            readOnly
+            type="email"
+            value={identity.email}
+          />
+        </SettingRow>
+      </SettingsGroup>
     </form>
   );
 }

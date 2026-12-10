@@ -1,7 +1,13 @@
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useState, type ComponentProps, type ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { expect, userEvent, within } from "storybook/test";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Button, applyStyles } from "@futrob/ui";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
@@ -9,13 +15,13 @@ import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { ProfileEditor } from "./profile-editor.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 import { PlayerProfilePageView } from "./player-profile-page.tsx";
-import { ProfileDialogView } from "./profile-dialog.tsx";
 import { readyPlayerProfileFixture } from "@/modules/teams/presentation/player-story-fixtures.ts";
 import { PlayerStoryShell } from "@/modules/teams/presentation/player-story-shell.tsx";
 import type { AccountDeletionStatusDto } from "@futrob/api-contracts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { AccountAuth } from "./account-auth.ts";
 import type { AccountSection } from "./settings-dialog.tsx";
+import type { ProfileStates } from "./profile-content.tsx";
 import { styles } from "./account.styles.ts";
 
 const READY_DELETION: AccountDeletionStatusDto = {
@@ -74,58 +80,123 @@ const storyAuth: Partial<AccountAuth> = {
   changePassword: async () => ({ error: { message: "Story password rejected" } }),
 };
 
+type EmailPreferencesState = "ready" | "loading" | "error";
+
 function Frame({
   children,
   locale = "es",
   deletion = READY_DELETION,
+  emailPreferences = "ready",
 }: {
   children: ReactNode;
   locale?: Locale;
   deletion?: AccountDeletionStatusDto;
+  emailPreferences?: EmailPreferencesState;
 }) {
   const [client] = useState(() => {
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { staleTime: Infinity, retry: false },
+        mutations: { retry: false },
+      },
     });
     queryClient.setQueryData(queryKeys.identity.accountDeletion(), deletion);
     queryClient.setQueryData(queryKeys.identity.preferences(), { sidebarLayout: "navigation" });
-    queryClient.setQueryData(queryKeys.notifications.emailPreferences(), {
-      locale,
-      nonCriticalEmail: true,
-    });
+    // Otherwise the query asks the API, which the story stubs as pending or failing.
+    if (emailPreferences === "ready") {
+      queryClient.setQueryData(queryKeys.notifications.emailPreferences(), {
+        locale,
+        nonCriticalEmail: true,
+      });
+    }
     return queryClient;
   });
   return (
     <QueryClientProvider client={client}>
-      <I18nProvider initialLocale={locale}>
+      <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
         <div {...applyStyles(styles.page)}>{children}</div>
       </I18nProvider>
     </QueryClientProvider>
   );
 }
 
+/** Profile links need a router; its root renders the story whatever the path. */
+const StoryContent = createContext<ReactNode>(null);
+
+function StoryRoot() {
+  return <>{useContext(StoryContent)}</>;
+}
+
+function StoryRouter({ children }: { children: ReactNode }) {
+  const [router] = useState(() =>
+    createRouter({
+      routeTree: createRootRoute({ component: StoryRoot }),
+      history: createMemoryHistory({ initialEntries: ["/player/matches?tab=all"] }),
+    }),
+  );
+  return (
+    <StoryContent value={children}>
+      <RouterProvider router={router} />
+    </StoryContent>
+  );
+}
+
+const readyIdentity = {
+  status: "ready" as const,
+  user: { name: "Alex García", email: "alex@example.test" },
+  save: async () => undefined,
+};
+
+const readyAccounts = {
+  status: "ready" as const,
+  items: readyPlayerProfileFixture().gameAccounts,
+};
+
+const readyProfile: ProfileStates = { identity: readyIdentity, accounts: readyAccounts };
+
 function SettingsExample({
   locale = "es",
   deletion,
+  emailPreferences,
   initialSection,
+  profile = readyProfile,
 }: {
   locale?: Locale;
   deletion?: AccountDeletionStatusDto;
+  emailPreferences?: EmailPreferencesState;
   initialSection?: AccountSection;
+  profile?: ProfileStates;
+}) {
+  return (
+    <Frame deletion={deletion} emailPreferences={emailPreferences} locale={locale}>
+      <LiveStatusRegion />
+      <StoryRouter>
+        <SettingsStage initialSection={initialSection} profile={profile} />
+      </StoryRouter>
+    </Frame>
+  );
+}
+
+function SettingsStage({
+  initialSection,
+  profile,
+}: {
+  initialSection?: AccountSection;
+  profile: ProfileStates;
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <Frame deletion={deletion} locale={locale}>
-      <Button onClick={() => setOpen(true)}>Settings</Button>
-      {open ? (
-        <SettingsDialog
-          auth={storyAuth}
-          initialSection={initialSection}
-          onOpenChange={setOpen}
-          open
-        />
-      ) : null}
-    </Frame>
+    <>
+      <Button onClick={() => setOpen(true)}>Cuenta</Button>
+      <SettingsDialog
+        auth={storyAuth}
+        contextLabel="Espacio personal"
+        initialSection={initialSection}
+        onOpenChange={setOpen}
+        open={open}
+        profile={profile}
+      />
+    </>
   );
 }
 
@@ -156,12 +227,6 @@ export const SaveError: Story = {
     </Frame>
   ),
 };
-export const Settings: Story = { render: () => <SettingsExample /> };
-export const SettingsEnglish: Story = { render: () => <SettingsExample locale="en" /> };
-export const SettingsDeletionBlocked: Story = {
-  render: () => <SettingsExample deletion={BLOCKED_DELETION} initialSection="delete" />,
-};
-
 const PROFILE_STORY_STATE = {
   profile: readyPlayerProfileFixture(),
   teams: { teams: [], activeRosterMembershipId: null },
@@ -170,17 +235,6 @@ const PROFILE_STORY_STATE = {
   setActiveTeam: "success" as const,
   acceptRosterInvitation: "success" as const,
   respondToRosterInvitation: "success" as const,
-};
-
-const readyIdentity = {
-  status: "ready" as const,
-  user: { name: "Alex García", email: "alex@example.test" },
-  save: async () => undefined,
-};
-
-const readyAccounts = {
-  status: "ready" as const,
-  items: readyPlayerProfileFixture().gameAccounts,
 };
 
 function ProfilePageExample({
@@ -211,7 +265,9 @@ function ProfilePageExample({
 
 async function expectProfileChrome(canvas: ReturnType<typeof within>) {
   await expect(canvas.findByRole("heading", { name: "Mi perfil" })).resolves.toBeVisible();
-  await expect(canvas.findByRole("heading", { name: "Cuentas de juego" })).resolves.toBeVisible();
+  await expect(
+    canvas.findByRole("heading", { name: "Cuentas EA vinculadas" }),
+  ).resolves.toBeVisible();
   await expect(canvas.getByRole("link", { name: "Gestionar datos de juego" })).toBeVisible();
   await expect(canvas.getByRole("link", { name: "Ver mis estadísticas" })).toBeVisible();
 }
@@ -382,44 +438,9 @@ export const AccountsLoading: Story = {
   },
 };
 
-/* Profile overlay: the account menu entry. Centered dialog from md, bottom sheet below. */
+/* Account dialog: a rail beside the section from md, a bottom sheet with scrolling tabs below. */
 
-type ProfileStatesArgs = Pick<
-  ComponentProps<typeof PlayerProfilePageView>,
-  "identity" | "accounts"
->;
-
-function ProfileDialogExample({
-  identity,
-  accounts,
-  locale,
-}: ProfileStatesArgs & { readonly locale?: Locale }) {
-  return (
-    <>
-      <LiveStatusRegion />
-      <PlayerStoryShell
-        initialPath="/player/matches"
-        locale={locale}
-        routes={[
-          {
-            path: "/player/matches",
-            component: () => (
-              <ProfileDialogView
-                accounts={accounts}
-                identity={identity}
-                onOpenChange={() => undefined}
-                open
-              />
-            ),
-          },
-          { path: "/player/game-accounts", component: () => <p>Datos de juego</p> },
-          { path: "/player/statistics", component: () => <p>Mis estadísticas</p> },
-        ]}
-        state={PROFILE_STORY_STATE}
-      />
-    </>
-  );
-}
+const SECTION_TABS = ["Perfil", "Preferencias", "Seguridad", "Sesiones", "Eliminar cuenta"];
 
 const phone360 = {
   viewport: {
@@ -433,19 +454,20 @@ const phone360 = {
   },
 };
 
-async function profileDialog(canvasElement: HTMLElement) {
-  const body = within(canvasElement.ownerDocument.body);
-  const dialog = await body.findByRole("dialog", { name: "Mi perfil" });
+async function accountDialog(canvasElement: HTMLElement, name = "Cuenta") {
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole("dialog", { name });
+  // Visibility checks wait for the opening transition to finish.
+  const view = canvasElement.ownerDocument.defaultView!;
+  await waitFor(() => expect(view.getComputedStyle(dialog).opacity).toBe("1"));
   return { dialog, scope: within(dialog) };
 }
 
-async function expectProfileOverlay(canvasElement: HTMLElement) {
-  const { dialog, scope } = await profileDialog(canvasElement);
-  await expect(scope.getByRole("heading", { name: "Cuentas de juego" })).toBeVisible();
-  for (const name of ["Gestionar datos de juego", "Ver mis estadísticas"]) {
-    const link = scope.getByRole("link", { name });
-    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-  }
+/** Five tabs, the popup without a border and one close control: the corner ×. */
+async function expectAccountChrome(canvasElement: HTMLElement, section: string) {
+  const { dialog, scope } = await accountDialog(canvasElement);
+  await expect(scope.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(SECTION_TABS);
+  await expect(scope.getByRole("tab", { name: section })).toHaveAttribute("aria-selected", "true");
+  await expect(scope.getAllByRole("button", { name: "Cerrar" })).toHaveLength(1);
   await expect(
     canvasElement.ownerDocument.defaultView?.getComputedStyle(dialog).borderTopWidth,
   ).toBe("0px");
@@ -461,78 +483,109 @@ function expectBottomSheet(dialog: HTMLElement, width: number) {
   expect(rect.height).toBeLessThanOrEqual(view.innerHeight * 0.85 + 1);
 }
 
-const emptyAccounts = { status: "ready" as const, items: [] };
-const failedAccounts = { status: "error" as const, retry: () => undefined };
+function expectTouchTabs(scope: ReturnType<typeof within>) {
+  for (const tab of scope.getAllByRole("tab")) {
+    expect(tab.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+}
 
-export const ProfileOverlay: Story = {
-  name: "Profile overlay",
+/** Answers one API request the story makes; everything else goes to the real fetch. */
+function stubApi(
+  method: "GET" | "PUT",
+  path: string,
+  answer: (body: unknown) => Promise<Response>,
+) {
+  return () => {
+    const original = window.fetch;
+    window.fetch = async (input, init) => {
+      if ((init?.method ?? "GET") === method && String(input).includes(path)) {
+        return answer(init?.body ? JSON.parse(String(init.body)) : undefined);
+      }
+      return original(input, init);
+    };
+    return () => {
+      window.fetch = original;
+    };
+  };
+}
+
+const EMAIL_PREFERENCES_PATH = "/notifications/email-preferences";
+
+export const Settings: Story = {
+  name: "Account · Preferencias",
   parameters: { layout: "fullscreen" },
-  render: () => <ProfileDialogExample accounts={readyAccounts} identity={readyIdentity} />,
+  render: () => <SettingsExample />,
   play: async ({ canvasElement }) => {
-    const { scope } = await expectProfileOverlay(canvasElement);
+    const { scope } = await expectAccountChrome(canvasElement, "Preferencias");
+    await expect(scope.getByText("Personal")).toBeVisible();
+    await expect(scope.getByText("Espacio personal")).toBeVisible();
+    await expect(scope.getByRole("combobox", { name: "Idioma" })).toHaveTextContent("Español");
+    const layout = scope.getByRole("radiogroup", { name: "Barra lateral" });
+    await expect(within(layout).getByRole("radio", { name: "Navegación" })).toBeChecked();
+    await expect(
+      scope.getByRole("switch", { name: "Avisos informativos por email" }),
+    ).toBeChecked();
+    await expect(scope.getByText(/Los avisos críticos y las acciones pendientes/)).toBeVisible();
+  },
+};
+
+export const SettingsProfile: Story = {
+  name: "Account · Perfil",
+  parameters: { layout: "fullscreen" },
+  render: () => <SettingsExample initialSection="profile" />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Perfil");
     await expect(scope.getByLabelText("Nombre visible")).toHaveValue("Alex García");
+    await expect(scope.getByRole("heading", { name: "Cuentas EA vinculadas" })).toBeVisible();
     await expect(scope.getByText("davos282")).toBeVisible();
-    await expect(scope.getByText("PlayStation")).toBeVisible();
-    await expect(scope.getAllByText("FC 26").length).toBeGreaterThan(0);
+    for (const name of ["Gestionar datos de juego", "Ver mis estadísticas"]) {
+      const link = scope.getByRole("link", { name });
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
   },
 };
 
-export const ProfileOverlayMobile: Story = {
-  name: "Profile overlay · 390",
-  parameters: { layout: "fullscreen", ...phone390 },
-  globals: { viewport: { value: "iphone12", isRotated: false } },
-  render: () => <ProfileDialogExample accounts={readyAccounts} identity={readyIdentity} />,
-  play: async ({ canvasElement }) => {
-    const { dialog } = await expectProfileOverlay(canvasElement);
-    expectBottomSheet(dialog, 390);
-  },
-};
-
-export const ProfileOverlayNarrow: Story = {
-  name: "Profile overlay · 360",
-  parameters: { layout: "fullscreen", ...phone360 },
-  globals: { viewport: { value: "galaxyS20", isRotated: false } },
-  render: () => <ProfileDialogExample accounts={readyAccounts} identity={readyIdentity} />,
-  play: async ({ canvasElement }) => {
-    const { dialog } = await expectProfileOverlay(canvasElement);
-    expectBottomSheet(dialog, 360);
-  },
-};
-
-export const ProfileOverlayLoading: Story = {
-  name: "Profile overlay · cargando",
+export const SettingsProfileLoading: Story = {
+  name: "Account · Perfil cargando",
   parameters: { layout: "fullscreen" },
+  beforeEach: stubApi("GET", EMAIL_PREFERENCES_PATH, () => new Promise<Response>(() => undefined)),
   render: () => (
-    <ProfileDialogExample accounts={{ status: "pending" }} identity={{ status: "pending" }} />
+    <SettingsExample
+      emailPreferences="loading"
+      initialSection="profile"
+      profile={{ identity: { status: "pending" }, accounts: { status: "pending" } }}
+    />
   ),
   play: async ({ canvasElement }) => {
-    const { scope } = await expectProfileOverlay(canvasElement);
+    const { scope } = await expectAccountChrome(canvasElement, "Perfil");
     await expect(scope.queryByLabelText("Nombre visible")).toBeNull();
     await expect(
       within(canvasElement.ownerDocument.body).findByRole("status", {
         name: "Cargando tu perfil…",
       }),
     ).resolves.toBeInTheDocument();
+    await userEvent.click(scope.getByRole("tab", { name: "Preferencias" }));
+    await expect(
+      scope.getByRole("switch", { name: "Avisos informativos por email" }),
+    ).toHaveAttribute("data-disabled");
+    await waitFor(() => expect(scope.getByText(/Cargando…/)).toBeVisible());
   },
 };
 
-export const ProfileOverlayEmpty: Story = {
-  name: "Profile overlay · sin cuentas",
-  parameters: { layout: "fullscreen", ...phone390 },
-  globals: { viewport: { value: "iphone12", isRotated: false } },
-  render: () => <ProfileDialogExample accounts={emptyAccounts} identity={readyIdentity} />,
-  play: async ({ canvasElement }) => {
-    const { scope } = await expectProfileOverlay(canvasElement);
-    await expect(scope.getByText("Todavía no has añadido una cuenta de juego.")).toBeVisible();
-  },
-};
-
-export const ProfileOverlayError: Story = {
-  name: "Profile overlay · error",
+export const SettingsProfileError: Story = {
+  name: "Account · Perfil con error",
   parameters: { layout: "fullscreen" },
-  render: () => <ProfileDialogExample accounts={failedAccounts} identity={{ status: "error" }} />,
+  render: () => (
+    <SettingsExample
+      initialSection="profile"
+      profile={{
+        identity: { status: "error" },
+        accounts: { status: "error", retry: () => undefined },
+      }}
+    />
+  ),
   play: async ({ canvasElement }) => {
-    const { scope } = await expectProfileOverlay(canvasElement);
+    const { scope } = await expectAccountChrome(canvasElement, "Perfil");
     await expect(scope.getByText("No pudimos cargar tus cuentas de juego.")).toBeVisible();
     await expect(scope.getByRole("button", { name: "Reintentar" })).toBeVisible();
     await expect(
@@ -541,19 +594,167 @@ export const ProfileOverlayError: Story = {
   },
 };
 
-export const ProfileOverlayEnglish: Story = {
-  name: "Profile overlay · EN",
+export const SettingsProfileEmpty: Story = {
+  name: "Account · Perfil sin cuentas",
   parameters: { layout: "fullscreen" },
   render: () => (
-    <ProfileDialogExample accounts={readyAccounts} identity={readyIdentity} locale="en" />
+    <SettingsExample
+      initialSection="profile"
+      profile={{ identity: readyIdentity, accounts: { status: "ready", items: [] } }}
+    />
   ),
   play: async ({ canvasElement }) => {
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole("dialog", {
-      name: "My profile",
-    });
-    await expect(within(dialog).getByRole("link", { name: "Manage game data" })).toBeVisible();
+    const { scope } = await expectAccountChrome(canvasElement, "Perfil");
+    await expect(scope.getByText("Todavía no has añadido una cuenta de juego.")).toBeVisible();
+  },
+};
+
+export const SettingsSaved: Story = {
+  name: "Account · avisos guardados",
+  parameters: { layout: "fullscreen" },
+  beforeEach: stubApi("PUT", EMAIL_PREFERENCES_PATH, async (body) => Response.json(body)),
+  render: () => <SettingsExample />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Preferencias");
+    const notices = scope.getByRole("switch", { name: "Avisos informativos por email" });
+    await userEvent.click(notices);
+    await expect(await scope.findByText("Guardado.")).toBeVisible();
+    await expect(notices).not.toBeChecked();
+    await expect(notices).toHaveFocus();
+  },
+};
+
+export const SettingsSaveError: Story = {
+  name: "Account · barra lateral sin guardar",
+  parameters: { layout: "fullscreen" },
+  beforeEach: stubApi("PUT", "/identity/preferences", async () =>
+    Response.json({ code: "api.internal" }, { status: 500 }),
+  ),
+  render: () => <SettingsExample />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Preferencias");
+    await userEvent.click(scope.getByRole("radio", { name: "Con pendientes" }));
+    await expect(await scope.findByRole("alert")).toHaveTextContent("Sigue la anterior");
+    await expect(scope.getByRole("radio", { name: "Navegación" })).toBeChecked();
+  },
+};
+
+export const SettingsNoticesUnavailable: Story = {
+  name: "Account · avisos no disponibles",
+  parameters: { layout: "fullscreen" },
+  beforeEach: stubApi("GET", EMAIL_PREFERENCES_PATH, async () =>
+    Response.json({ code: "api.internal" }, { status: 500 }),
+  ),
+  render: () => <SettingsExample emailPreferences="error" />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Preferencias");
+    await expect(await scope.findByText(/No disponible ahora/)).toBeVisible();
     await expect(
-      within(dialog).getByRole("navigation", { name: "Profile shortcuts" }),
+      scope.getByRole("switch", { name: "Avisos informativos por email" }),
+    ).toHaveAttribute("data-disabled");
+  },
+};
+
+export const SettingsSecurity: Story = {
+  name: "Account · Seguridad",
+  parameters: { layout: "fullscreen" },
+  render: () => <SettingsExample initialSection="security" />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Seguridad");
+    await expect(scope.getByRole("heading", { name: "Credenciales" })).toBeVisible();
+    await expect(await scope.findByText("Entras con alex@example.test.")).toBeVisible();
+    await expect(scope.getByLabelText("Correo nuevo")).toBeVisible();
+    await expect(scope.getByRole("button", { name: "Cambiar contraseña" })).toBeVisible();
+  },
+};
+
+export const SettingsSessions: Story = {
+  name: "Account · Sesiones",
+  parameters: { layout: "fullscreen" },
+  render: () => <SettingsExample initialSection="sessions" />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Sesiones");
+    await expect(scope.getByRole("heading", { name: "Sesiones activas" })).toBeVisible();
+    await expect(
+      await scope.findByRole("button", { name: "Cerrar la sesión de App de Futrob" }),
     ).toBeVisible();
+    await expect(scope.getByText("Esta sesión")).toBeVisible();
+  },
+};
+
+export const SettingsDeletion: Story = {
+  name: "Account · Eliminar cuenta",
+  parameters: { layout: "fullscreen" },
+  render: () => <SettingsExample initialSection="delete" />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Eliminar cuenta");
+    await expect(scope.getByRole("heading", { name: "Zona de peligro" })).toBeVisible();
+    await expect(scope.getByRole("button", { name: "Eliminar cuenta" })).toBeVisible();
+  },
+};
+
+export const SettingsDeletionBlocked: Story = {
+  name: "Account · Eliminar cuenta con bloqueos",
+  parameters: { layout: "fullscreen" },
+  render: () => <SettingsExample deletion={BLOCKED_DELETION} initialSection="delete" />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Eliminar cuenta");
+    await expect(scope.getByText(/Liga Norte/)).toBeVisible();
+    await expect(scope.getByText(/Halcones FC/)).toBeVisible();
+    await expect(scope.queryByRole("button", { name: "Eliminar cuenta" })).toBeNull();
+  },
+};
+
+export const SettingsEnglish: Story = {
+  name: "Account · EN",
+  parameters: { layout: "fullscreen" },
+  render: () => <SettingsExample initialSection="profile" locale="en" />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await accountDialog(canvasElement, "Account");
+    await expect(scope.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Profile",
+      "Preferences",
+      "Security",
+      "Sessions",
+      "Delete account",
+    ]);
+    await expect(scope.getByRole("heading", { name: "Linked EA accounts" })).toBeVisible();
+    await userEvent.click(scope.getByRole("tab", { name: "Preferences" }));
+    // Base UI reveals the chosen panel on its next render, not within the click.
+    await waitFor(() =>
+      expect(scope.getByRole("switch", { name: "Informational emails" })).toBeVisible(),
+    );
+  },
+};
+
+export const SettingsMobile: Story = {
+  name: "Account · Preferencias · 390",
+  parameters: { layout: "fullscreen", ...phone390 },
+  globals: { viewport: { value: "iphone12", isRotated: false } },
+  render: () => <SettingsExample />,
+  play: async ({ canvasElement }) => {
+    const { dialog, scope } = await expectAccountChrome(canvasElement, "Preferencias");
+    expectBottomSheet(dialog, 390);
+    expectTouchTabs(scope);
+    // The rail's group labels and account chip are desktop-only.
+    await expect(scope.getByText("Personal")).not.toBeVisible();
+    await expect(scope.getByText("Espacio personal")).not.toBeVisible();
+    const notices = scope.getByRole("switch", { name: "Avisos informativos por email" });
+    await expect(notices.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    expectNoHorizontalOverflow(canvasElement);
+  },
+};
+
+export const SettingsProfileNarrow: Story = {
+  name: "Account · Perfil · 360",
+  parameters: { layout: "fullscreen", ...phone360 },
+  globals: { viewport: { value: "galaxyS20", isRotated: false } },
+  render: () => <SettingsExample initialSection="profile" />,
+  play: async ({ canvasElement }) => {
+    const { dialog, scope } = await expectAccountChrome(canvasElement, "Perfil");
+    expectBottomSheet(dialog, 360);
+    expectTouchTabs(scope);
+    await expect(scope.getByLabelText("Nombre visible")).toBeVisible();
+    expectNoHorizontalOverflow(canvasElement);
   },
 };

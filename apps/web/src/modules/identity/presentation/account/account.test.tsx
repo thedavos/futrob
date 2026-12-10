@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -9,7 +10,6 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -19,9 +19,9 @@ import {
 } from "@/shared/presentation/live-status-region.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
-import { ProfileDialogView } from "./profile-dialog.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
-import { SettingsDialog } from "./settings-dialog.tsx";
+import { SettingsDialog, type AccountSection } from "./settings-dialog.tsx";
+import type { ProfileStates } from "./profile-content.tsx";
 import {
   PlayerProfileAccountsSkeleton,
   PlayerProfileIdentitySkeleton,
@@ -33,22 +33,37 @@ import {
   readIdentityEpoch,
 } from "@/shared/presentation/query/identity-change.ts";
 
+/** jsdom lacks matchMedia: one switchable `(min-width: 48rem)` answer, wide by default. */
+const viewport = {
+  wide: true,
+  listeners: new Set<() => void>(),
+  cross(wide: boolean) {
+    viewport.wide = wide;
+    for (const listener of viewport.listeners) listener();
+  },
+};
+
 beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("PointerEvent", MouseEvent);
-  // Wide layout: section navigation beside the panel.
+  viewport.wide = true;
+  viewport.listeners.clear();
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({
-      matches: true,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
+      get matches() {
+        return viewport.wide;
+      },
+      addEventListener: (_: string, listener: () => void) => viewport.listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => viewport.listeners.delete(listener),
     })),
   );
+  vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 });
 afterEach(() => {
   cleanup();
   resetLiveStatus();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 function frame(
@@ -82,7 +97,7 @@ describe("personal account", () => {
   });
 });
 
-describe("profile overlay with an unsaved name", () => {
+describe("account dialog with an unsaved profile name", () => {
   /** `pageForm`: the page under the overlay also holds an unsaved form. */
   function renderOverlay(pageForm?: { readonly onDiscard: () => void }) {
     const root = createRootRoute({ component: Outlet });
@@ -94,15 +109,12 @@ describe("profile overlay with an unsaved name", () => {
         return (
           <>
             {pageForm ? <DirtyFormGuard dirty onDiscard={pageForm.onDiscard} /> : null}
-            <ProfileDialogView
-              accounts={{ status: "ready", items: [] }}
-              identity={{
-                status: "ready",
-                user: { name: "Alex", email: "alex@example.test" },
-                save: async () => undefined,
-              }}
+            <SettingsDialog
+              auth={fakeAuth()}
+              initialSection="profile"
               onOpenChange={setOpen}
               open={open}
+              profile={PROFILE}
             />
           </>
         );
@@ -116,6 +128,9 @@ describe("profile overlay with an unsaved name", () => {
     const router = createRouter({
       routeTree: root.addChildren([matches, gameAccounts]),
       history: createMemoryHistory({ initialEntries: ["/player/matches"] }),
+    });
+    stubApi({
+      "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
     });
     frame(<RouterProvider router={router} />);
     return router;
@@ -136,7 +151,7 @@ describe("profile overlay with an unsaved name", () => {
     fireEvent.click(within(prompt).getByRole("button", { name: "Seguir editando" }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    expect(screen.getByRole("dialog", { name: "Mi perfil" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Cuenta" })).toBeTruthy();
     expect(screen.getByLabelText("Nombre visible")).toHaveValue("Alex García");
 
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
@@ -145,7 +160,7 @@ describe("profile overlay with an unsaved name", () => {
         name: "Descartar cambios",
       }),
     );
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mi perfil" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull());
   });
 
   it("follows a shortcut only after the edit is discarded", async () => {
@@ -160,7 +175,7 @@ describe("profile overlay with an unsaved name", () => {
 
     expect(await screen.findByRole("heading", { name: "Datos de juego" })).toBeTruthy();
     expect(router.state.location.pathname).toBe("/player/game-accounts");
-    expect(screen.queryByRole("dialog", { name: "Mi perfil" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
   });
 
   it("asks once for the page's form and the overlay's when a shortcut leaves the page", async () => {
@@ -197,7 +212,7 @@ describe("profile overlay with an unsaved name", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mi perfil" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull());
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
@@ -267,26 +282,62 @@ function fakeAuth(overrides: Partial<AccountAuth> = {}): AccountAuth {
   };
 }
 
-function openAccount(auth: AccountAuth, persistLocale?: (locale: string) => Promise<void>) {
-  return frame(<SettingsDialog auth={auth} onOpenChange={() => undefined} open />, persistLocale);
+const PROFILE: ProfileStates = {
+  identity: {
+    status: "ready",
+    user: { name: "Alex", email: "alex@example.test" },
+    save: async () => undefined,
+  },
+  accounts: { status: "ready", items: [] },
+};
+
+/** Profile shortcuts are router links; the root renders the dialog whatever the path. */
+async function openAccount(
+  auth: AccountAuth,
+  persistLocale?: (locale: string) => Promise<void>,
+  initialSection?: AccountSection,
+) {
+  const dialog = (
+    <SettingsDialog
+      auth={auth}
+      contextLabel="Espacio personal"
+      initialSection={initialSection}
+      onOpenChange={() => undefined}
+      open
+      profile={PROFILE}
+    />
+  );
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => dialog }),
+    history: createMemoryHistory({ initialEntries: ["/player"] }),
+  });
+  const view = frame(<RouterProvider router={router} />, persistLocale);
+  await screen.findByRole("dialog", { name: "Cuenta" });
+  return view;
 }
 
 describe("account dialog", () => {
-  it("offers four sections, keeps what was typed when switching and has no global save", async () => {
+  it("offers five grouped sections, keeps what was typed when switching and has no global save", async () => {
     const changePassword = vi.fn(async () => ({ error: null }));
     stubApi({
       "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
       "/api/v1/identity/account/deletion": () => Response.json(ACTIVE),
     });
-    openAccount(fakeAuth({ changePassword }));
+    await openAccount(fakeAuth({ changePassword }));
     const user = userEvent.setup();
 
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Perfil",
       "Preferencias",
       "Seguridad",
       "Sesiones",
       "Eliminar cuenta",
     ]);
+    expect(screen.getByRole("tab", { name: "Preferencias" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("Espacio personal")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Seguridad" }));
     await user.type(screen.getByLabelText("Contraseña actual"), "current-password");
     await user.click(screen.getByRole("tab", { name: "Sesiones" }));
@@ -296,7 +347,47 @@ describe("account dialog", () => {
     expect(changePassword).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /Guardar/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Cambiar contraseña" })).toBeVisible();
-    expect(screen.getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0);
+    // The corner × is the only way out; no footer button repeats it.
+    expect(screen.getAllByRole("button", { name: "Cerrar" })).toHaveLength(1);
+  });
+
+  it("opens on Profile, with the breadcrumb naming the section", async () => {
+    stubApi({
+      "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+    });
+    await openAccount(fakeAuth(), undefined, "profile");
+    const dialog = screen.getByRole("dialog", { name: "Cuenta" });
+    expect(within(dialog).getByRole("tab", { name: "Perfil" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(within(dialog).getByLabelText("Nombre visible")).toHaveValue("Alex");
+    expect(within(dialog).getByRole("heading", { name: "Cuentas EA vinculadas" })).toBeVisible();
+    expect(within(dialog).getByText("Perfil", { selector: "span" })).toBeInTheDocument();
+  });
+
+  it("keeps typed text, focus and the section when the viewport crosses md", async () => {
+    stubApi({
+      "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+    });
+    viewport.wide = false;
+    await openAccount(fakeAuth(), undefined, "security");
+    const tabs = screen.getByRole("tablist", { name: "Secciones de la cuenta" });
+    expect(tabs).toHaveAttribute("data-orientation", "horizontal");
+    const user = userEvent.setup();
+    const current = screen.getByLabelText("Contraseña actual");
+    await user.type(current, "old-pass");
+
+    act(() => viewport.cross(true));
+    expect(tabs).toHaveAttribute("data-orientation", "vertical");
+    expect(screen.getByLabelText("Contraseña actual")).toBe(current);
+    expect(current).toHaveValue("old-pass");
+    expect(current).toHaveFocus();
+
+    act(() => viewport.cross(false));
+    expect(current).toHaveValue("old-pass");
+    expect(current).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "Seguridad" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("rejects mismatched passwords before contacting auth", async () => {
@@ -304,7 +395,7 @@ describe("account dialog", () => {
       "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
     });
     const changePassword = vi.fn();
-    openAccount(fakeAuth({ changePassword }));
+    await openAccount(fakeAuth({ changePassword }));
     fireEvent.change(screen.getByLabelText("Contraseña actual"), {
       target: { value: "current-password" },
     });
@@ -329,7 +420,7 @@ describe("account dialog", () => {
       duringRotation = readIdentityEpoch();
       return { error: null };
     });
-    openAccount(fakeAuth({ changePassword }));
+    await openAccount(fakeAuth({ changePassword }));
     fireEvent.change(screen.getByLabelText("Contraseña actual"), { target: { value: "old-pass" } });
     fireEvent.change(screen.getByLabelText("Nueva contraseña"), {
       target: { value: "new-password" },
@@ -355,7 +446,7 @@ describe("account dialog", () => {
       "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
     });
     const changeEmail = vi.fn(async () => ({ error: null }));
-    openAccount(fakeAuth({ changeEmail }));
+    await openAccount(fakeAuth({ changeEmail }));
     expect(await screen.findByText("Entras con alex@example.test.")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Correo nuevo"), {
@@ -381,7 +472,7 @@ describe("account dialog", () => {
       "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
     });
     const persist = vi.fn().mockResolvedValue(undefined);
-    openAccount(fakeAuth(), persist);
+    await openAccount(fakeAuth(), persist);
     const user = userEvent.setup();
     await user.click(screen.getByRole("combobox", { name: "Idioma" }));
     await user.click(await screen.findByRole("option", { name: "English" }));
@@ -391,11 +482,12 @@ describe("account dialog", () => {
 
   describe("sidebar layout", () => {
     async function chooseWithPendingItems() {
-      const layout = screen.getByRole("combobox", { name: "Barra lateral" });
-      await waitFor(() => expect(layout).toBeEnabled());
+      const layout = screen.getByRole("radiogroup", { name: "Barra lateral" });
+      await waitFor(() => expect(layout).not.toHaveAttribute("aria-disabled", "true"));
       const user = userEvent.setup();
-      await user.click(layout);
-      await user.click(await screen.findByRole("option", { name: "Con pendientes" }));
+      const choice = within(layout).getByRole("radio", { name: "Con pendientes" });
+      await user.click(choice);
+      return choice;
     }
 
     it("saves the chosen layout to the account on selection", async () => {
@@ -403,14 +495,17 @@ describe("account dialog", () => {
         "GET /api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
         "PUT /api/v1/identity/preferences": () => Response.json({ sidebarLayout: "pending-queue" }),
       });
-      openAccount(fakeAuth());
+      await openAccount(fakeAuth());
 
-      await chooseWithPendingItems();
+      const choice = await chooseWithPendingItems();
 
       expect(await screen.findByText("Guardado.")).toBeVisible();
       expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([
         { sidebarLayout: "pending-queue" },
       ]);
+      // Saving never disables the group, so the chosen pill keeps keyboard focus.
+      expect(choice).toBeChecked();
+      expect(choice).toHaveFocus();
     });
 
     it("keeps the previous layout and says so when saving fails", async () => {
@@ -419,26 +514,22 @@ describe("account dialog", () => {
         "PUT /api/v1/identity/preferences": () =>
           Response.json({ code: "api.internal" }, { status: 500 }),
       });
-      openAccount(fakeAuth());
+      await openAccount(fakeAuth());
 
       await chooseWithPendingItems();
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Sigue la anterior");
-      expect(screen.getByRole("combobox", { name: "Barra lateral" })).toHaveTextContent(
-        "Navegación",
-      );
+      expect(screen.getByRole("radio", { name: "Navegación" })).toBeChecked();
     });
   });
 
   describe("email notifications", () => {
-    async function chooseOnlyActions() {
-      const email = screen.getByRole("combobox", { name: "Avisos por email" });
-      await waitFor(() => expect(email).toHaveTextContent("Todos los avisos"));
-      const user = userEvent.setup();
-      await user.click(email);
-      await user.click(
-        await screen.findByRole("option", { name: "Solo los que piden una acción" }),
-      );
+    const notices = () => screen.getByRole("switch", { name: "Avisos informativos por email" });
+
+    async function turnOffNotices() {
+      await waitFor(() => expect(notices()).toBeChecked());
+      expect(notices()).not.toHaveAttribute("data-disabled");
+      await userEvent.setup().click(notices());
     }
 
     it("turns off non-critical email on selection, in the dialog's language", async () => {
@@ -449,9 +540,9 @@ describe("account dialog", () => {
         "PUT /api/v1/notifications/email-preferences": () =>
           Response.json({ locale: "es", nonCriticalEmail: false }),
       });
-      openAccount(fakeAuth());
+      await openAccount(fakeAuth());
 
-      await chooseOnlyActions();
+      await turnOffNotices();
 
       expect(await screen.findByText("Guardado.")).toBeVisible();
       expect(
@@ -469,14 +560,12 @@ describe("account dialog", () => {
         "PUT /api/v1/notifications/email-preferences": () =>
           Response.json({ code: "api.internal" }, { status: 500 }),
       });
-      openAccount(fakeAuth());
+      await openAccount(fakeAuth());
 
-      await chooseOnlyActions();
+      await turnOffNotices();
 
       expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos guardar los avisos");
-      expect(screen.getByRole("combobox", { name: "Avisos por email" })).toHaveTextContent(
-        "Todos los avisos",
-      );
+      expect(notices()).toBeChecked();
     });
 
     it("keeps a pending opt-out when the language is changed before it is saved", async () => {
@@ -491,11 +580,11 @@ describe("account dialog", () => {
           }),
       });
       const persist = vi.fn().mockResolvedValue(undefined);
-      openAccount(fakeAuth(), persist);
+      await openAccount(fakeAuth(), persist);
       const emailPuts = () =>
         calls.filter((call) => call.method === "PUT" && call.path.includes("email-preferences"));
 
-      await chooseOnlyActions();
+      await turnOffNotices();
       await waitFor(() => expect(emailPuts()).toHaveLength(1));
       const language = screen.getByRole("combobox", { name: "Idioma" });
       expect(language).toBeDisabled();
@@ -508,9 +597,7 @@ describe("account dialog", () => {
       expect(emailPuts().map((call) => call.body)).toEqual([
         { locale: "es", nonCriticalEmail: false },
       ]);
-      expect(screen.getByRole("combobox", { name: "Avisos por email" })).toHaveTextContent(
-        "Solo los que piden una acción",
-      );
+      expect(notices()).not.toBeChecked();
     });
 
     it("keeps a pending opt-out when another setting changes before the language", async () => {
@@ -526,16 +613,15 @@ describe("account dialog", () => {
           }),
       });
       const persist = vi.fn().mockResolvedValue(undefined);
-      openAccount(fakeAuth(), persist);
+      await openAccount(fakeAuth(), persist);
       const emailPuts = () =>
         calls.filter((call) => call.method === "PUT" && call.path.includes("email-preferences"));
 
-      await chooseOnlyActions();
+      await turnOffNotices();
       await waitFor(() => expect(emailPuts()).toHaveLength(1));
       // Changing the sidebar resets the notices mutation while its PUT is still in flight.
       const user = userEvent.setup();
-      await user.click(screen.getByRole("combobox", { name: "Barra lateral" }));
-      await user.click(await screen.findByRole("option", { name: "Con pendientes" }));
+      await user.click(screen.getByRole("radio", { name: "Con pendientes" }));
       expect(await screen.findByText("Guardado.")).toBeVisible();
       const language = screen.getByRole("combobox", { name: "Idioma" });
       expect(language).toBeDisabled();
@@ -548,9 +634,7 @@ describe("account dialog", () => {
       expect(emailPuts().map((call) => call.body)).toEqual([
         { locale: "es", nonCriticalEmail: false },
       ]);
-      expect(screen.getByRole("combobox", { name: "Avisos por email" })).toHaveTextContent(
-        "Solo los que piden una acción",
-      );
+      expect(notices()).not.toBeChecked();
     });
 
     it("re-saves the email language when the language changes", async () => {
@@ -561,9 +645,8 @@ describe("account dialog", () => {
         "PUT /api/v1/notifications/email-preferences": () =>
           Response.json({ locale: "en", nonCriticalEmail: false }),
       });
-      openAccount(fakeAuth(), async () => undefined);
-      const email = screen.getByRole("combobox", { name: "Avisos por email" });
-      await waitFor(() => expect(email).toHaveTextContent("Solo los que piden una acción"));
+      await openAccount(fakeAuth(), async () => undefined);
+      await waitFor(() => expect(notices()).not.toBeChecked());
       const user = userEvent.setup();
       await user.click(screen.getByRole("combobox", { name: "Idioma" }));
       await user.click(await screen.findByRole("option", { name: "English" }));
@@ -578,12 +661,62 @@ describe("account dialog", () => {
     });
   });
 
+  describe("consecutive language and notice saves", () => {
+    it("ignores the switch while the language re-saves email, then saves in the new language", async () => {
+      let finishLanguageEmail: () => void = () => undefined;
+      const calls = stubApi({
+        "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+        "GET /api/v1/notifications/email-preferences": () =>
+          Response.json({ locale: "es", nonCriticalEmail: true }),
+        "PUT /api/v1/notifications/email-preferences": (init) => {
+          const body = JSON.parse(String(init.body));
+          // The first PUT is the language re-save; hold it to try the switch meanwhile.
+          return body.locale === "en" && body.nonCriticalEmail
+            ? new Promise<Response>((resolve) => {
+                finishLanguageEmail = () => resolve(Response.json(body));
+              })
+            : Response.json(body);
+        },
+      });
+      await openAccount(fakeAuth(), async () => undefined);
+      const emailPuts = () =>
+        calls
+          .filter((call) => call.method === "PUT" && call.path.includes("email-preferences"))
+          .map((call) => call.body);
+      const notices = () => screen.getByRole("switch", { name: "Informational emails" });
+      const user = userEvent.setup();
+      await waitFor(() =>
+        expect(screen.getByRole("switch", { name: "Avisos informativos por email" })).toBeChecked(),
+      );
+
+      await user.click(screen.getByRole("combobox", { name: "Idioma" }));
+      await user.click(await screen.findByRole("option", { name: "English" }));
+      await waitFor(() => expect(emailPuts()).toHaveLength(1));
+      expect(notices()).toHaveAttribute("data-readonly");
+      await user.click(notices());
+      expect(emailPuts()).toEqual([{ locale: "en", nonCriticalEmail: true }]);
+      expect(notices()).toBeChecked();
+
+      finishLanguageEmail();
+      await waitFor(() => expect(notices()).not.toHaveAttribute("data-readonly"));
+      await user.click(notices());
+      await waitFor(() =>
+        expect(emailPuts()).toEqual([
+          { locale: "en", nonCriticalEmail: true },
+          { locale: "en", nonCriticalEmail: false },
+        ]),
+      );
+      await waitFor(() => expect(notices()).not.toBeChecked());
+      expect(notices()).toHaveFocus();
+    });
+  });
+
   it("lists sessions with this one first and signs another device out", async () => {
     stubApi({
       "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
     });
     const revokeSession = vi.fn(async () => ({ error: null }));
-    openAccount(fakeAuth({ revokeSession }));
+    await openAccount(fakeAuth({ revokeSession }));
     const user = userEvent.setup();
     await user.click(screen.getByRole("tab", { name: "Sesiones" }));
 
@@ -620,7 +753,7 @@ describe("account dialog", () => {
             ],
           }),
       });
-      openAccount(fakeAuth());
+      await openAccount(fakeAuth());
       await openDelete();
 
       expect(await screen.findByText(/único organizador de Liga Norte/)).toBeVisible();
@@ -644,7 +777,7 @@ describe("account dialog", () => {
               ),
       });
       const signOut = vi.fn(async () => undefined);
-      openAccount(fakeAuth({ signOut }));
+      await openAccount(fakeAuth({ signOut }));
       const user = await openDelete();
 
       await user.click(await screen.findByRole("button", { name: "Eliminar cuenta" }));

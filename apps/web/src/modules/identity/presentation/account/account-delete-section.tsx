@@ -15,14 +15,12 @@ import {
   applyStyles,
   Body,
   Button,
-  Caption,
   Field,
   FieldLabel,
   Input,
-  SectionTitle,
   Skeleton,
 } from "@futrob/ui";
-import type { AccountDeletionBlockerDto, AccountDeletionStatusDto } from "@futrob/api-contracts";
+import type { AccountDeletionBlockerDto } from "@futrob/api-contracts";
 import {
   FutrobApiError,
   accountDeletionAvailability,
@@ -35,6 +33,7 @@ import { beginIdentityChange } from "@/shared/presentation/query/identity-change
 import type { AccountAuth } from "./account-auth.ts";
 import { useAccountDeletionQuery, useRequestAccountDeletionMutation } from "./account-queries.ts";
 import { styles } from "./account.styles.ts";
+import { SettingRow, SettingsGroup } from "./setting-row.tsx";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export function blockerCopy(blocker: AccountDeletionBlockerDto, t: Translator): string {
@@ -61,71 +60,65 @@ export function DeleteAccountSection({
   const { t, locale } = useI18n();
   const status = useAccountDeletionQuery(active);
   const format = getDateTimeFormat(locale, { dateStyle: "long" });
+  const availability = status.data ? accountDeletionAvailability(status.data) : null;
   return (
-    <section aria-labelledby="settings-delete-title" {...applyStyles(styles.section)}>
-      <SectionTitle id="settings-delete-title">{t("settings.section.delete")}</SectionTitle>
-      <Body>{t("settings.deleteIntro")}</Body>
-      <div {...applyStyles(styles.section)}>
-        <Body weight="semibold">{t("settings.deleteRemovedTitle")}</Body>
-        <Caption>{t("settings.deleteRemoved")}</Caption>
-        <Body weight="semibold">{t("settings.deleteKeptTitle")}</Body>
-        <Caption>{t("settings.deleteKept")}</Caption>
-      </div>
-      {status.isPending ? (
-        <div aria-busy="true" aria-label={t("settings.deleteLoading")} role="status">
-          <Skeleton {...applyStyles(styles.skeleton)} />
-        </div>
-      ) : status.isError ? (
-        <Alert role="alert" variant="destructive">
-          <AlertDescription>{t("settings.deleteStatusError")}</AlertDescription>
-          <Button onClick={() => void status.refetch()} type="button" variant="outline">
-            {t("account.retry")}
-          </Button>
-        </Alert>
-      ) : (
-        <DeletionAvailability auth={auth} format={format} status={status.data} />
-      )}
-    </section>
+    <SettingsGroup
+      description={t("settings.deleteIntro")}
+      footer={
+        status.isPending ? (
+          <div aria-busy="true" aria-label={t("settings.deleteLoading")} role="status">
+            <Skeleton {...applyStyles(styles.skeleton)} />
+          </div>
+        ) : status.isError ? (
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{t("settings.deleteStatusError")}</AlertDescription>
+            <Button onClick={() => void status.refetch()} type="button" variant="outline">
+              {t("account.retry")}
+            </Button>
+          </Alert>
+        ) : availability?.kind === "scheduled" ? (
+          <div role="status">
+            <Body>
+              {t("settings.deleteScheduled", { date: format.format(availability.scheduledFor) })}
+            </Body>
+          </div>
+        ) : availability?.kind === "blocked" ? (
+          <Alert variant="warning">
+            <AlertTitle>{t("settings.deleteBlockedTitle")}</AlertTitle>
+            <AlertDescription>
+              <ul>
+                {availability.blockers.map((blocker) => (
+                  <li
+                    key={
+                      blocker.kind === "sole-organizer" ? blocker.organizationId : blocker.teamId
+                    }
+                  >
+                    {blockerCopy(blocker, t)}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        ) : null
+      }
+      title={t("settings.groupDanger")}
+    >
+      <SettingRow
+        description={t("settings.deleteRemoved")}
+        label={t("settings.deleteRemovedTitle")}
+      />
+      <SettingRow description={t("settings.deleteKept")} label={t("settings.deleteKeptTitle")} />
+      <SettingRow
+        control="fit"
+        description={t("settings.deleteRowHint")}
+        label={t("settings.section.delete")}
+      >
+        {availability?.kind === "available" ? (
+          <ConfirmDeletion auth={auth} format={format} />
+        ) : null}
+      </SettingRow>
+    </SettingsGroup>
   );
-}
-
-function DeletionAvailability({
-  auth,
-  format,
-  status,
-}: {
-  readonly auth: AccountAuth;
-  readonly format: Intl.DateTimeFormat;
-  readonly status: AccountDeletionStatusDto;
-}) {
-  const { t } = useI18n();
-  const availability = accountDeletionAvailability(status);
-  if (availability.kind === "scheduled") {
-    return (
-      <p role="status">
-        <Body>
-          {t("settings.deleteScheduled", { date: format.format(availability.scheduledFor) })}
-        </Body>
-      </p>
-    );
-  }
-  if (availability.kind === "blocked") {
-    return (
-      <Alert variant="warning">
-        <AlertTitle>{t("settings.deleteBlockedTitle")}</AlertTitle>
-        <AlertDescription>
-          <ul>
-            {availability.blockers.map((blocker) => (
-              <li key={blocker.kind === "sole-organizer" ? blocker.organizationId : blocker.teamId}>
-                {blockerCopy(blocker, t)}
-              </li>
-            ))}
-          </ul>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-  return <ConfirmDeletion auth={auth} format={format} />;
 }
 
 type DeleteFailure = "wrong-password" | "blocked" | "failed";

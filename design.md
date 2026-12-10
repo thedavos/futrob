@@ -213,27 +213,6 @@ No inventar tamaños fuera de la rampa (`text-xs`…`text-7xl`) ni un `Text` con
 Cada campo debe tener nombre accesible, descripción/error asociado y estado inválido visible.
 Los formularios muestran validación junto al campo y un resumen solo cuando aporta contexto.
 
-**Cambios sin guardar.** Un formulario editable monta `DirtyFormGuard`
-(`apps/web/src/shared/presentation/forms/`) con su propio `dirty` (valor actual distinto del
-último guardado) y un `onDiscard` que restaura ese valor guardado:
-
-- Cambiar de página o volver atrás abre un `AlertDialog` «¿Descartar los cambios sin guardar?»
-  con «Seguir editando» (cancelar, foco inicial) y «Descartar cambios» (`destructive`). Recargar
-  o cerrar la pestaña usa el aviso nativo del navegador (`beforeunload`), activo solo mientras
-  hay cambios. Un cambio de search en la misma página (paso del wizard, filtros) no pregunta.
-- Las salidas que no cambian de ruta preguntan igual antes de aplicarse: el selector de contexto
-  (incluido elegir otro club en `/player`, que no navega) y cerrar el overlay de Perfil o seguir
-  uno de sus accesos directos. Se registran con `useAfterDiscard`; un overlay crea su propio
-  ámbito con `DirtyFormScopeProvider` para preguntar solo por sus formularios.
-- Con varios formularios sucios responde un único diálogo; descartar al salir los restaura todos.
-- Un guardado fallido conserva el borrador y sigue protegido; solo un guardado correcto lo limpia.
-- Formularios largos con barra de acciones (wizard de competición) muestran además «Cambios sin
-  guardar» como `typography.caption` discreto junto a las acciones, sin color de alerta.
-
-**Confirmación.** Un guardado correcto o una acción transitoria (enlace copiado) se confirma con
-`Toast`, no con un `Alert` inline que empuja el formulario. Errores de campo y fallos bloqueantes
-siguen inline junto a su control o en el `Alert` del formulario.
-
 ### Navegación
 
 - `Tabs` con variantes cerradas `line` (indicador lineal, default) y `pills` (segmento relleno).
@@ -305,21 +284,6 @@ de tabla van en 500. Toda tabla debe tener encabezados y una representación mó
   escrito y el foco sobreviven al cruce de `md`. No alternar `<Dialog>` y `<Sheet>` con JS para el
   mismo contenido. Cerrar y filas de acción miden al menos 44 px.
 - `Tooltip`: sombra suave sin ring (no lleva borde).
-- `Toast` / `ToastProvider` / `useToast` (Base UI Toast): avisos breves y transitorios. Un único
-  `ToastProvider` por app (en web, `AppToastProvider` dentro de `AppProviders`); Storybook lo
-  añade como decorador global. El viewport es fijo abajo (`z.toast`, gutter de 16 px en móvil,
-  24rem desde `sm`, respeta `safe-area-inset-bottom`) y apila como máximo 3; los más antiguos
-  quedan limitados, no se pierden. Cada aviso usa `elevation.md` sin borde, `surface` de
-  popover, `corner-xl`, icono Phosphor `regular` por variante (`default` | `success` |
-  `warning` | `destructive`), título, descripción opcional, una acción opcional
-  (`Button outline dense`) y cerrar de 44 px. Duración 5 s (8 s con acción). Un `id` estable
-  reemplaza el aviso anterior en lugar de apilar duplicados. Entra y sale con `opacity` +
-  `translate` y duraciones de token (0 ms con `prefers-reduced-motion`); se puede descartar
-  deslizando hacia abajo o a la derecha.
-  - Accesibilidad: el viewport es la región viva (`role=region`, `aria-live=polite`, nombre
-    «Notificaciones»); `destructive` sube a prioridad alta (`role=alert`). No repetir el mismo
-    texto en `LiveStatusRegion` ni en otra región viva: cada aviso se anuncia una vez.
-  - No usar para errores de campo, fallos que exigen acción ni estados persistentes de la página.
 
 Base UI debe conservar focus trap, restauración de foco, Escape y asociación de título y
 descripción. No mezclar borde + sombra en el mismo elemento.
@@ -402,28 +366,6 @@ Una primitiva nueva o una variante modificada requiere:
 | Celdas numéricas                            | `Score` con escala de tabla            | Alineación compartida con el encabezado; nunca tamaño de KPI dentro de una fila.                       |
 | Explicación                                 | `Body` / `typography.body`             | Lectura; longitud cómoda, sin reducir tamaño para forzar una composición.                              |
 | Fecha, muestra, unidad, ayuda               | `Caption` / `StatHint`                 | Contexto secundario cerca del dato al que pertenece.                                                   |
-
-### Barra de filtros {#barra-de-filtros}
-
-Las listas filtrables (Enfrentamientos, Auditoría, Disputas, Competiciones) usan la URL como
-fuente de verdad: la ruta declara `validateSearch` con un esquema Zod tolerante
-(`.optional().catch(undefined)`), la página deriva los filtros del search y cada cambio navega
-con `replace: true` y `resetScroll: false`. Así Volver desde el detalle, recargar o compartir el
-enlace reabre el mismo corte, página y scroll. Un valor inválido o caducado (rango de fechas
-invertido, equipo que ya no está) se ignora en lugar de mostrar un vacío falso. Cambiar un
-filtro reinicia la paginación.
-
-`FilterBar` (`apps/web/src/shared/presentation/filters/`) compone:
-
-- Un `form` con nombre accesible («Filtrar auditoría») y los controles envueltos en
-  `FilterBarField`: ancho completo en móvil, 12–16rem desde `sm`.
-- Un chip `secondary dense` por filtro aplicado, «Nombre: valor» con `X`, nombre accesible
-  «Quitar filtro Nombre: valor» y truncado por elipsis; la lista se llama «Filtros activos».
-  Al quitar uno, el foco pasa al chip que ocupa su lugar o vuelve a los controles.
-- «Limpiar filtros» (`ghost dense`) solo cuando hay chips.
-
-Vacío filtrado: `EmptyState` propio («Sin disputas con estos filtros») con «Limpiar filtros»,
-distinto del vacío de primera visita, que no muestra la barra.
 
 Una sección responde una pregunta y tiene título, contenido y contexto cuando aporta significado.
 Compartir bordes de alineación; el padre es dueño del gap. Ritmo de referencia: 4 px entre
@@ -882,9 +824,6 @@ Solo un ítem está activo. El club elegido es el ítem activo del espacio perso
 
 Visitas posteriores pueden recordar la última selección en el cliente. La URL y el selector se mantienen alineados.
 
-Con un formulario sin guardar, elegir otro ítem pregunta antes de aplicar el cambio (también el
-cambio de club, que no navega); ver [Cambios sin guardar](#formularios).
-
 #### Onboarding autenticado
 
 Después del registro, el usuario pasa directamente por onboarding: al ser una cuenta nueva no se
@@ -1053,24 +992,36 @@ En el footer de la sidebar (diseño Navegación) o en su cabecera (diseño Con p
 El trigger de cuenta ajusta su ancho al avatar, nombre y caret; el hover y el foco cubren ese
 control, sin extenderse al espacio libre de la fila.
 
-- **Perfil** abre un `AdaptiveDialog` sobre la vista actual (diálogo desde `md`, sheet
-  inferior por debajo) sin cambiar la URL ni los filtros. Permite consultar y guardar el
-  nombre visible con Better Auth, ver la identidad de acceso y el avatar existente o iniciales
-  derivadas. El correo se presenta como solo lectura. Lista las cuentas de juego como filas con
-  logo de plataforma, identificador, nombre de plataforma y badge `outline` de edición; los
-  estados son cargando (skeleton), error con «Reintentar» y vacío. Debajo, filas de acceso
-  directo con icono y chevron a Datos de juego y Mis estadísticas (≥ 44 px); seguir una cierra
-  el overlay y la navegación móvil. Escape y cerrar devuelven el foco al disparador del menú.
-  Con el nombre editado sin guardar, cerrar o seguir un acceso directo pregunta antes
-  («Seguir editando» / «Descartar cambios»).
-  CTA principal: «Guardar perfil». No ofrece subida de avatar ni edición de campos sin soporte
-  de backend. `/player/profile` sigue siendo la entrada directa con el mismo contenido
-  compartido (`ProfileContent`), y es el retorno de la confirmación de cambio de correo.
-- **Configuración** abre un diálogo con idioma ES/EN persistido mediante cookie del
-  navegador, diseño de la sidebar persistido en la cuenta y cambio opcional de contraseña con Better Auth. El cambio de contraseña
-  revoca las otras sesiones. CTA: «Guardar cambios». Un fallo de idioma posterior a
-  cambiar la contraseña informa de ese resultado parcial. Las preferencias de
-  notificaciones requieren persistencia y entrega operativa antes de ofrecer controles.
+- **Perfil** y **Configuración** abren el mismo diálogo `Cuenta` (`AdaptiveDialog`) sobre la
+  vista actual, en la sección Perfil o Preferencias, sin cambiar la URL ni los filtros. Desde
+  `md` es un split-pane: rail izquierdo sobre `sidebar` con grupos Personal (Perfil,
+  Preferencias), Acceso (Seguridad, Sesiones) y Peligro (Eliminar cuenta), iconos Phosphor
+  `regular`, sección activa con barra de 2 px `primary` y chip de usuario (avatar, nombre y
+  contexto activo) al pie. La cabecera es un breadcrumb `Cuenta / <Sección>` alineado con la
+  `×`; no hay botón «Cerrar» en el pie. Por debajo de `md` es una sheet inferior con tabs
+  horizontales desplazables de 44 px. Cruzar `md` no remonta el contenido: conserva lo escrito y
+  el foco. Elegir una sección mueve el foco a su panel; Escape y cerrar devuelven el foco al
+  disparador del menú, aunque se haya movido al cambiar la barra lateral.
+- Cada sección se compone con `SettingsGroup` (título, descripción y filas sobre `surface`) y
+  `SettingRow` (etiqueta y ayuda a la izquierda, control a la derecha desde `md`; apiladas por
+  debajo). Los controles guardan al cambiar, sin CTA de grupo: `Select` de Idioma, `ChoiceGroup`
+  `pill` de Barra lateral y `Switch` de Avisos informativos por email, cuya ayuda aclara que los
+  avisos críticos y las acciones pendientes siempre llegan. Idioma y avisos comparten el bloqueo
+  `EMAIL_PREFERENCES_WRITE_KEY`; mientras un guardado propio está en curso el control queda
+  `readOnly` para conservar el foco.
+- **Perfil** permite guardar el nombre visible con Better Auth y muestra avatar o iniciales y el
+  correo en solo lectura. Lista las cuentas EA vinculadas como filas con logo de plataforma,
+  identificador y badge `outline` de edición; estados cargando (skeleton), error con
+  «Reintentar» y vacío. Debajo, accesos directos (≥ 44 px) a Datos de juego y Mis estadísticas;
+  seguir uno cierra el overlay y la navegación móvil. Con el nombre editado sin guardar, cerrar
+  el diálogo o seguir un acceso directo pregunta antes («Seguir editando» / «Descartar
+  cambios»); un acceso que cambia de página pregunta una sola vez por todos los formularios sin
+  guardar, también los de la página de debajo. No ofrece subida de avatar.
+  `/player/profile` sigue siendo la entrada directa con el mismo `ProfileContent` y es el retorno
+  de la confirmación de cambio de correo.
+- **Seguridad** cambia correo y contraseña con Better Auth; el cambio de contraseña revoca las
+  otras sesiones. **Sesiones** lista dispositivos con «Esta sesión» y revocación. **Eliminar
+  cuenta** enumera qué se borra y qué se conserva y confirma antes de programar el borrado.
 - Contáctanos y Enviar feedback se retiran del menú hasta que exista un canal operativo. Configuración no crea una ruta de página.
 
 La navegación y los diálogos usan destinos tipados. Abrirlos conserva el espacio activo,

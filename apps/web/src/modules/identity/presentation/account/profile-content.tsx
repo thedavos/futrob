@@ -1,18 +1,9 @@
-import { useId, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import type { PlayerGameAccountDto } from "@futrob/api-contracts";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import { CaretRightIcon, ChartBarIcon, GameControllerIcon } from "@phosphor-icons/react";
-import {
-  Alert,
-  AlertDescription,
-  applyStyles,
-  Badge,
-  Button,
-  Caption,
-  SectionTitle,
-  Text,
-} from "@futrob/ui";
+import { Alert, AlertDescription, applyStyles, Badge, Button, Caption } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useMyPlayerProfileQuery } from "@/modules/teams/presentation/player-queries.ts";
@@ -26,7 +17,7 @@ import {
   PlayerProfileAccountsSkeleton,
   PlayerProfileIdentitySkeleton,
 } from "./player-profile-skeleton.tsx";
-import { styles as accountStyles } from "./account.styles.ts";
+import { SettingRow, SettingsGroup } from "./setting-row.tsx";
 
 export type ProfileIdentityState =
   | { readonly status: "pending" | "error" }
@@ -81,30 +72,12 @@ const styles = stylex.create({
     padding: 0,
     listStyle: "none",
   },
-  accountRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: "0.75rem",
-    minWidth: 0,
-    minHeight: "var(--control-height-touch)",
-    paddingBlock: "0.5rem",
-    borderBottomWidth: { default: 1, ":last-child": 0 },
-    borderBottomStyle: "solid",
-    borderBottomColor: colors.border,
-  },
   platform: {
     width: "1.25rem",
     height: "1.25rem",
     flexShrink: 0,
     color: colors.mutedForeground,
   },
-  accountCopy: {
-    display: "flex",
-    flexDirection: "column",
-    flexGrow: 1,
-    minWidth: 0,
-  },
-  badge: { flexShrink: 0 },
   linkRow: {
     display: "flex",
     alignItems: "center",
@@ -134,91 +107,102 @@ const styles = stylex.create({
 });
 
 /**
- * Profile body: name editor, linked EA accounts and shortcuts. `onNavigate` runs before a
- * shortcut navigates, so an overlay can close itself first.
+ * Profile body: visible identity, linked EA accounts and shortcuts. `onNavigate` runs before a
+ * shortcut navigates, so an overlay can close itself first. `headingLevel` follows the page
+ * (`h2` under its `h1`) or the Account dialog (`h3` under its title).
  */
 export function ProfileContent({
   identity,
   accounts,
   onNavigate,
-}: ProfileStates & { readonly onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+  headingLevel = "h2",
+}: ProfileStates & {
+  readonly onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  readonly headingLevel?: "h2" | "h3";
+}) {
   const { t } = useI18n();
-  const gamesHeading = useId();
   const loading = identity.status === "pending" || accounts.status === "pending";
   useLiveStatus(loading ? t("profile.loading") : "");
+  const ready = accounts.status === "ready" && accounts.items.length > 0;
   return (
     <>
       {identity.status === "pending" ? (
         <PlayerProfileIdentitySkeleton />
       ) : identity.status === "ready" ? (
-        <ProfileEditor identity={identity.user} save={identity.save} />
+        <ProfileEditor headingLevel={headingLevel} identity={identity.user} save={identity.save} />
       ) : (
         <Alert role="alert" variant="destructive">
           <AlertDescription>{t("profile.loadError")}</AlertDescription>
         </Alert>
       )}
-      <section {...applyStyles(accountStyles.section)} aria-labelledby={gamesHeading}>
-        <SectionTitle id={gamesHeading}>{t("profile.games")}</SectionTitle>
-        {accounts.status === "pending" ? (
-          <PlayerProfileAccountsSkeleton />
-        ) : accounts.status === "error" ? (
-          <Alert variant="destructive">
-            <AlertDescription>{t("profile.gamesError")}</AlertDescription>
-            <Button onClick={accounts.retry} variant="outline">
-              {t("account.retry")}
-            </Button>
-          </Alert>
-        ) : accounts.items.length ? (
-          <ul {...applyStyles(styles.list)}>
-            {accounts.items.map((account) => (
-              <GameAccountRow account={account} key={account.id} />
-            ))}
-          </ul>
-        ) : (
-          <Caption>{t("profile.gamesEmpty")}</Caption>
-        )}
-        <nav aria-label={t("profile.shortcuts")}>
-          <ul {...applyStyles(styles.list)}>
-            <li>
-              <Link
-                onClick={onNavigate}
-                to="/player/game-accounts"
-                {...applyStyles(styles.linkRow)}
-              >
-                <GameControllerIcon aria-hidden {...applyStyles(styles.linkIcon)} />
-                <span {...applyStyles(styles.linkLabel)}>{t("profile.gameData")}</span>
-                <CaretRightIcon aria-hidden {...applyStyles(styles.chevron)} />
-              </Link>
-            </li>
-            <li>
-              <Link onClick={onNavigate} to="/player/statistics" {...applyStyles(styles.linkRow)}>
-                <ChartBarIcon aria-hidden {...applyStyles(styles.linkIcon)} />
-                <span {...applyStyles(styles.linkLabel)}>{t("profile.statistics")}</span>
-                <CaretRightIcon aria-hidden {...applyStyles(styles.chevron)} />
-              </Link>
-            </li>
-          </ul>
-        </nav>
-      </section>
+      <SettingsGroup
+        footer={
+          <>
+            {accounts.status === "pending" ? (
+              <PlayerProfileAccountsSkeleton />
+            ) : accounts.status === "error" ? (
+              <Alert variant="destructive">
+                <AlertDescription>{t("profile.gamesError")}</AlertDescription>
+                <Button onClick={accounts.retry} variant="outline">
+                  {t("account.retry")}
+                </Button>
+              </Alert>
+            ) : ready ? null : (
+              <Caption>{t("profile.gamesEmpty")}</Caption>
+            )}
+            <nav aria-label={t("profile.shortcuts")}>
+              <ul {...applyStyles(styles.list)}>
+                <li>
+                  <Link
+                    onClick={onNavigate}
+                    to="/player/game-accounts"
+                    {...applyStyles(styles.linkRow)}
+                  >
+                    <GameControllerIcon aria-hidden {...applyStyles(styles.linkIcon)} />
+                    <span {...applyStyles(styles.linkLabel)}>{t("profile.gameData")}</span>
+                    <CaretRightIcon aria-hidden {...applyStyles(styles.chevron)} />
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    onClick={onNavigate}
+                    to="/player/statistics"
+                    {...applyStyles(styles.linkRow)}
+                  >
+                    <ChartBarIcon aria-hidden {...applyStyles(styles.linkIcon)} />
+                    <span {...applyStyles(styles.linkLabel)}>{t("profile.statistics")}</span>
+                    <CaretRightIcon aria-hidden {...applyStyles(styles.chevron)} />
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+          </>
+        }
+        headingLevel={headingLevel}
+        list
+        title={t("profile.games")}
+      >
+        {ready
+          ? accounts.items.map((account) => <GameAccountRow account={account} key={account.id} />)
+          : null}
+      </SettingsGroup>
     </>
   );
 }
 
 function GameAccountRow({ account }: { readonly account: PlayerGameAccountDto }) {
-  const platform = platformLabel(account.platform);
   const logo = applyStyles(styles.platform);
   return (
-    <li {...applyStyles(styles.accountRow)}>
-      <PlatformLogo className={logo.className} platform={account.platform} style={logo.style} />
-      <span {...applyStyles(styles.accountCopy)}>
-        <Text as="span" truncate weight="medium">
-          {account.identifier}
-        </Text>
-        <Caption>{platform}</Caption>
-      </span>
-      <Badge className={styles.badge} variant="outline">
-        {formatProviderGameEdition(account.gameEdition)}
-      </Badge>
-    </li>
+    <SettingRow
+      as="li"
+      control="fit"
+      description={platformLabel(account.platform)}
+      label={account.identifier}
+      leading={
+        <PlatformLogo className={logo.className} platform={account.platform} style={logo.style} />
+      }
+    >
+      <Badge variant="outline">{formatProviderGameEdition(account.gameEdition)}</Badge>
+    </SettingRow>
   );
 }
