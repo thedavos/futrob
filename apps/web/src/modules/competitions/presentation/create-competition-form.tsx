@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Alert, AlertDescription, applyStyles, Button, Form, typography } from "@futrob/ui";
+import { applyStyles, Button, Form, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
@@ -29,6 +29,7 @@ import {
   type CompetitionDraftFieldsValue,
   validateCompetitionDraftFields,
 } from "@/modules/competitions/presentation/validate-competition-draft-input.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 const styles = stylex.create({
   form: {
@@ -214,16 +215,11 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
       ) : null}
       {planGate ? <PlanUpsellAlert code={planGate} organizationId={organizationId} /> : null}
       {organizationZone.blocked === "error" ? (
-        <Alert variant="destructive">
-          <AlertDescription>{t("competitions.create.timeZoneUnavailable")}</AlertDescription>
-          <Button
-            onClick={() => void organizationProfile.refetch()}
-            type="button"
-            variant="outline"
-          >
-            {t("common.retry")}
-          </Button>
-        </Alert>
+        <RetryAlert
+          message={t("competitions.create.timeZoneUnavailable")}
+          retry={() => void organizationProfile.refetch()}
+          t={t}
+        />
       ) : null}
 
       <CompetitionDraftFields

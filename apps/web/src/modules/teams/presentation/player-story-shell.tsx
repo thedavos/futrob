@@ -13,6 +13,7 @@ import { applyProps, typography, useExternalSync } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { searchStoryExternalClubs } from "@/modules/game-data/presentation/game-data-story-client.ts";
 import { configureExternalClubSearch } from "@/modules/game-data/presentation/search-external-clubs.ts";
@@ -62,11 +63,14 @@ export function PlayerStoryShell({
   initialPath,
   routes,
   locale = "es",
+  liveRegion = false,
 }: {
   readonly state: PlayerStoryState;
   readonly initialPath: string;
   readonly routes: readonly PlayerStoryRoute[];
   readonly locale?: Locale;
+  /** Mount the layout's `LiveStatusRegion`, for pages that announce through `PageScaffold`. */
+  readonly liveRegion?: boolean;
 }) {
   const client = useMemo(() => {
     configurePlayerStory(state);
@@ -106,6 +110,7 @@ export function PlayerStoryShell({
   return (
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
+        {liveRegion ? <LiveStatusRegion /> : null}
         <div {...applyProps(undefined, undefined, styles.frame)}>
           <RouterProvider router={router} />
         </div>

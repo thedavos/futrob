@@ -1,15 +1,21 @@
 import type { Permission } from "@futrob/shared-kernel";
+import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { WORKSPACE_SELECTION_KIND, type WorkspaceSelection } from "./workspace-selection.ts";
 
+export type ShellCommandId = "accept-invite" | "associate-club";
+
 export type ShellCommand = {
-  readonly id: string;
-  readonly label: string;
+  readonly id: ShellCommandId;
+  readonly labelKey: ParameterlessMessageKey;
   readonly disabled?: boolean;
-  readonly href?: string;
   readonly variant?: "default" | "outline" | "link";
   readonly requiredPermission?: Permission;
 };
 
+/**
+ * The route's contextual commands. Desktop shows them in the command bar; below `md` they
+ * join the shell action bar. One list serves both, filtered by the actor's permissions.
+ */
 export function commandsFor(
   pathname: string,
   selection: WorkspaceSelection,
@@ -23,10 +29,15 @@ export function commandsFor(
     commands = [];
   } else if (pathname.startsWith("/player/competitions")) {
     commands = [
-      { id: "accept-invite", label: "Aceptar invitación", disabled: false, variant: "link" },
+      {
+        id: "accept-invite",
+        labelKey: "shell.commands.acceptInvite",
+        disabled: false,
+        variant: "link",
+      },
     ];
   } else if (pathname.startsWith("/player/ea-clubs")) {
-    commands = [{ id: "associate-club", label: "Añadir club", disabled: false }];
+    commands = [{ id: "associate-club", labelKey: "shell.workspace.addClub", disabled: false }];
   } else {
     commands = [];
   }

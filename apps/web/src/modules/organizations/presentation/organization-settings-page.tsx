@@ -2,30 +2,17 @@
 
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import {
-  Alert,
-  AlertDescription,
-  applyStyles,
-  Button,
-  PageHeader,
-  PageHeaderDescription,
-  PageHeaderTitle,
-  TextLink,
-} from "@futrob/ui";
+import { Alert, AlertDescription, applyStyles, TextLink } from "@futrob/ui";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
-import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import { OrganizationSettingsForm } from "./organization-settings-form.tsx";
 import { useOrganizationProfileQuery } from "./organization-queries.ts";
 import { OrganizationSettingsFormSkeleton } from "./organization-settings-skeleton.tsx";
 
 const styles = stylex.create({
-  main: {
-    width: "100%",
-    maxWidth: "36rem",
-    marginInline: "auto",
-  },
   body: {
     marginTop: "1rem",
     display: "flex",
@@ -50,16 +37,13 @@ export function OrganizationSettingsPage({ organizationId }: { readonly organiza
   const caps = useCapabilities({ organizationId }, SETTINGS_CAPABILITIES);
   const readOnly = !caps.loading && !caps.update;
   const loading = profileQuery.isPending;
-  const loadingLabel = t("organizations.settings.loading");
 
   return (
-    <main {...applyStyles(styles.main)}>
-      <LoadingStatus message={loading ? loadingLabel : ""} />
-      <PageHeader>
-        <PageHeaderTitle>{t("organizations.settings.title")}</PageHeaderTitle>
-        <PageHeaderDescription>{t("organizations.settings.description")}</PageHeaderDescription>
-      </PageHeader>
-
+    <PageScaffold
+      loading={loading ? t("organizations.settings.loading") : null}
+      page="organization.settings"
+      width="narrow"
+    >
       <div {...applyStyles(styles.body)}>
         {caps.audit ? (
           <TextLink
@@ -80,12 +64,11 @@ export function OrganizationSettingsPage({ organizationId }: { readonly organiza
           {...applyStyles(styles.profile)}
         >
           {profileQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertDescription>{t("organizations.settings.loadFailed")}</AlertDescription>
-              <Button onClick={() => void profileQuery.refetch()} type="button" variant="outline">
-                {t("common.retry")}
-              </Button>
-            </Alert>
+            <RetryAlert
+              message={t("organizations.settings.loadFailed")}
+              retry={() => void profileQuery.refetch()}
+              t={t}
+            />
           ) : null}
 
           {loading ? <OrganizationSettingsFormSkeleton showSubmit={!readOnly} /> : null}
@@ -99,6 +82,6 @@ export function OrganizationSettingsPage({ organizationId }: { readonly organiza
           ) : null}
         </div>
       </div>
-    </main>
+    </PageScaffold>
   );
 }

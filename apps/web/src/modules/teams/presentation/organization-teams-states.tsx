@@ -9,8 +9,6 @@ import {
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import {
-  Alert,
-  AlertDescription,
   applyStyles,
   Button,
   Caption,
@@ -28,6 +26,7 @@ import {
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { OrganizationTeamsKpis } from "./organization-teams-kpis.tsx";
 import { pageStyles } from "./organization-teams.styles.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 export function OrganizationTeamsForbidden({
   organizationId,
@@ -170,16 +169,7 @@ export function OrganizationTeamsFilterUnavailable({
 
 export function OrganizationTeamsError({ onRetry }: { readonly onRetry: () => void }) {
   const { t } = useI18n();
-  return (
-    <div {...applyStyles(pageStyles.feedback)}>
-      <Alert variant="destructive">
-        <AlertDescription>{t("org.teams.error")}</AlertDescription>
-      </Alert>
-      <Button onClick={onRetry} type="button" variant="outline">
-        {t("common.retry")}
-      </Button>
-    </div>
-  );
+  return <RetryAlert message={t("org.teams.error")} retry={onRetry} t={t} />;
 }
 
 export function OrganizationTeamsEmpty({

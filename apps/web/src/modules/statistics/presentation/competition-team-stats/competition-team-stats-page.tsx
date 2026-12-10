@@ -145,7 +145,7 @@ export function CompetitionTeamStatsPageView({
   const collator = new Intl.Collator(intlLocale, { sensitivity: "base", numeric: true });
 
   return (
-    <PageScaffold page="competition.stats">
+    <PageScaffold page="competition.stats" width="wide">
       {(() => {
         switch (state.kind) {
           case "loading":

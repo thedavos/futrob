@@ -3,8 +3,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Alert,
-  AlertDescription,
   applyStyles,
   Badge,
   Breadcrumb,
@@ -49,6 +47,7 @@ import { ExploreCompetitionApplication } from "./explore-competition-application
 import { styles } from "./explore-competitions-page.styles.ts";
 import { exploreCompetitionShareUrl } from "./explore-search.ts";
 import { EXPLORE_ACTIONS, exploreViewerRelation } from "./explore-viewer-relation.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 export function ExploreCompetitionDetailPage({
   application = null,
@@ -124,14 +123,11 @@ export function ExploreCompetitionDetailPage({
       {query.isPending ? <DetailSkeleton /> : null}
       {notFound ? <DetailNotFound /> : null}
       {query.isError && !notFound ? (
-        <Alert variant="destructive">
-          <AlertDescription {...applyStyles(styles.error)}>
-            <span>{t("player.competitions.detail.error")}</span>
-            <Button onClick={() => void query.refetch()} variant="secondary">
-              {t("player.competitions.explore.retry")}
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <RetryAlert
+          message={t("player.competitions.detail.error")}
+          retry={() => void query.refetch()}
+          t={t}
+        />
       ) : null}
       {item ? (
         <>

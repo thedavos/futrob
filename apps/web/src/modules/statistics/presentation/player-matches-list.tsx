@@ -3,9 +3,6 @@
 import type { ReactNode } from "react";
 import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
 import {
-  Alert,
-  AlertDescription,
-  Button,
   ChoiceGroup,
   ChoiceGroupItem,
   EmptyState,
@@ -51,6 +48,7 @@ import {
   type MatchSortOrder,
   type PlayerMatchesView,
 } from "./player-match-view.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 export type SectionStatus = "pending" | "error" | "ready";
 
@@ -317,16 +315,7 @@ export function SectionError({
   readonly onRetry: () => void;
   readonly t: Translator;
 }) {
-  return (
-    <Alert variant="destructive">
-      <AlertDescription {...applyStyles(styles.error)}>
-        <span>{message}</span>
-        <Button onClick={onRetry} variant="secondary">
-          {t("player.retry")}
-        </Button>
-      </AlertDescription>
-    </Alert>
-  );
+  return <RetryAlert message={message} retry={onRetry} t={t} />;
 }
 
 export function sectionStatus(query: {

@@ -7,6 +7,7 @@ import type { GetMyPlayerProfileResponse, GetMyTeamsResponse } from "@futrob/api
 import { futrobApiError } from "@futrob/sdk/testing";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { PlayerCompetitionsPage } from "./player-competitions-page.tsx";
 import { playerExternalClubFixture, playerProfileFixture } from "./player-story-fixtures.ts";
@@ -41,6 +42,7 @@ vi.mock("@tanstack/react-router", () => ({
 function renderPage(locale: Locale = "es") {
   return render(
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
+      <LiveStatusRegion />
       <QueryTestProvider>
         <PlayerCompetitionsPage />
       </QueryTestProvider>
@@ -132,7 +134,7 @@ describe("PlayerCompetitionsPage", () => {
     expect(screen.getByText("¿Buscas otro club?", { exact: false })).toBeTruthy();
   });
 
-  it("reserves the competition list layout and announces loading after mounting the status region", async () => {
+  it("reserves the competition list layout and announces loading once through the layout's live region", async () => {
     let resolveTeams: (value: GetMyTeamsResponse) => void = () => undefined;
     getMyTeams.mockReturnValue(
       new Promise((resolve) => {
@@ -144,7 +146,6 @@ describe("PlayerCompetitionsPage", () => {
     renderPage();
 
     const status = screen.getByRole("status");
-    expect(status).toBeEmptyDOMElement();
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveAttribute("aria-atomic", "true");
     expect(screen.getByRole("main").getAttribute("aria-busy")).toBeNull();

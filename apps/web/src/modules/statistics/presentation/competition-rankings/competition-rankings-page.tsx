@@ -123,7 +123,7 @@ export function CompetitionRankingsPageView({
   const loadingMessage = isLoading ? t("competition.rankings.loading") : "";
 
   return (
-    <PageScaffold page="competition.rankings">
+    <PageScaffold page="competition.rankings" width="wide">
       <LoadingStatus message={loadingMessage} />
       <div aria-busy={isLoading || undefined} {...applyStyles(styles.content)}>
         {(() => {

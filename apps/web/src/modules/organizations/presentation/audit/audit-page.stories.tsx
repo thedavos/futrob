@@ -9,6 +9,8 @@ import { applyStyles } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
+import { withStubRouter } from "@/shared/presentation/stub-router.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { AuditPageView, type AuditPageState } from "./audit-page.tsx";
@@ -187,6 +189,7 @@ function AuditStory({
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
+        <LiveStatusRegion />
         <div {...applyStyles(styles.frame, narrow && styles.narrow)}>
           <AuditPageView
             actorOptions={actorOptions}
@@ -213,6 +216,7 @@ function AuditStory({
 const meta = {
   title: "Product/Organizer/Organization/Audit",
   parameters: { layout: "fullscreen" },
+  decorators: [withStubRouter],
   args: { scenario: "ready", locale: "es", onFilter: fn(), onRetry: fn() },
   argTypes: {
     scenario: {
@@ -338,6 +342,10 @@ export const LoadingNarrow: Story = {
 export const Denied: Story = {
   name: "Sin permiso",
   args: { scenario: "denied", competition: true },
+  play: async ({ canvasElement }) => {
+    const exit = within(canvasElement).getByRole("link", { name: "Volver al resumen" });
+    await expect(exit).toHaveAttribute("href", "/orgs/org-1/competitions/competition-1");
+  },
 };
 export const Error: Story = {
   name: "Error con recuperación",

@@ -16,6 +16,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { OrganizationSettingsPage } from "./organization-settings-page.tsx";
@@ -133,6 +134,7 @@ function SettingsStoryShell(args: StoryArgs) {
   return (
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale={args.locale} persistLocale={async () => undefined}>
+        <LiveStatusRegion />
         <div {...applyStyles(styles.frame)}>
           <RouterProvider router={router} />
         </div>

@@ -136,13 +136,6 @@ export const styles = stylex.create({
   skeleton: {
     height: "9rem",
   },
-  error: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.75rem",
-  },
 });
 
 export const listTypography = {

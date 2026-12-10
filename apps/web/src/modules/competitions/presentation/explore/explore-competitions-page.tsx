@@ -2,8 +2,6 @@
 
 import { Link } from "@tanstack/react-router";
 import {
-  Alert,
-  AlertDescription,
   applyStyles,
   Breadcrumb,
   BreadcrumbItem,
@@ -34,6 +32,7 @@ import {
   type ExploreCompetitionsSearch,
 } from "./explore-search.ts";
 import { exploreViewerRelation } from "./explore-viewer-relation.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 export function PlayerCompetitionsExplorePage({
   search,
@@ -90,14 +89,11 @@ export function PlayerCompetitionsExplorePage({
         />
         {showSkeleton ? <ExploreCompetitionsSkeleton /> : null}
         {showError ? (
-          <Alert variant="destructive">
-            <AlertDescription {...applyStyles(styles.error)}>
-              <span>{t("player.competitions.explore.error")}</span>
-              <Button onClick={() => void query.refetch()} variant="secondary">
-                {t("player.competitions.explore.retry")}
-              </Button>
-            </AlertDescription>
-          </Alert>
+          <RetryAlert
+            message={t("player.competitions.explore.error")}
+            retry={() => void query.refetch()}
+            t={t}
+          />
         ) : null}
         {showEmpty ? (
           <ExploreCompetitionsEmpty
