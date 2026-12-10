@@ -131,15 +131,19 @@ recibe `409` y confirma el mensaje sin ejecutar nada.
    de `futrob-web-staging`, los cuatro eventos de Sentry (`environment:staging`, `job_id=<id>`), el
    mensaje en `futrob-job-dlq-staging` (dashboard → Messages → List) y la ejecución fallida de
    `Job DLQ Backlog` para `futrob-job-dlq-staging` (con `required: "true"`).
-6. **Restablecer** `INTERNAL_JOB_SECRET` del Worker de staging al valor de su API. Justo antes de
-   republicar, confirmar que el job sigue `queued`: los logs del API de staging no muestran ningún
-   `run-next` ni `POST …/sync-jobs/<id>/run` con éxito para ese `id` desde su creación (los cuatro
-   intentos del paso 5 respondieron `401` sin reclamarlo).
+6. **Restablecer** `INTERNAL_JOB_SECRET` del Worker de staging al valor de su API. Los logs HTTP no
+   prueban el estado (registran ruta y código, no el job), así que, justo antes de republicar, leer
+   el ledger de staging en solo lectura:
+   `SELECT status, attempt FROM provider_sync_jobs WHERE id = '<id>';` debe devolver
+   `queued` con `attempt = 0`. Si no, el job ya lo ejecutó otro proceso: la prueba no vale; crear
+   otro job y repetir.
 7. **Redrive en staging:** volver a publicar el mismo cuerpo en `futrob-job-queue-staging`.
    Registrar en los logs de `futrob-web-staging` `queue.message.settled jobId=<id> status=…` y, en
    los logs del API de staging, el `POST /internal/game-data/sync-jobs/<id>/run` con
    `X-Request-ID=<requestId>` que lo ejecutó: la transición de `queued` a `succeeded` debe venir de
-   esa petición del consumidor, no de una lectura de un estado ya terminal. Con `status=succeeded`, confirmar (_Acknowledge_)
+   esa petición del consumidor, no de una lectura de un estado ya terminal. Leer de nuevo el ledger
+   (`status = 'succeeded'`, `attempt = 1`) y comprobar en los logs del API de staging que no hubo
+   ninguna llamada a `run-next` entre la lectura del paso 6 y este paso. Con `status=succeeded`, confirmar (_Acknowledge_)
    solo la copia en `futrob-job-dlq-staging` y comprobar que la siguiente ejecución de
    `Job DLQ Backlog` mide `backlog_count=0` para esa cola.
 8. **Reactivar y verificar los Cron** (paso aparte): restaurar `* * * * *` y `7 * * * *`
