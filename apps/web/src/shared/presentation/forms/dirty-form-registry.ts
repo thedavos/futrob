@@ -29,6 +29,11 @@ export interface DirtyFormStore {
   readonly discardAll: () => void;
   readonly add: (entry: DirtyFormEntry) => () => void;
   readonly ask: (entries: readonly DirtyFormEntry[]) => Promise<boolean>;
+  /**
+   * Runs `action` now when no form is dirty, or after one confirmation that discards them all:
+   * for an exit that leaves the page while an overlay holds its own form.
+   */
+  readonly afterDiscardAll: (action: () => void) => void;
 }
 
 export interface DirtyFormScope {
@@ -57,6 +62,16 @@ export function createDirtyFormStore(): DirtyFormStore {
     emit();
   }
 
+  function ask(scoped: readonly DirtyFormEntry[]): Promise<boolean> {
+    if (scoped.length === 0) return Promise.resolve(true);
+    // A newer question replaces an unanswered one; the older action does not run.
+    settle(false);
+    return new Promise((resolve) => {
+      prompt = { presenter: scoped.at(-1)!, entries: scoped, resolve };
+      emit();
+    });
+  }
+
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -81,13 +96,10 @@ export function createDirtyFormStore(): DirtyFormStore {
         emit();
       };
     },
-    ask(scoped) {
-      if (scoped.length === 0) return Promise.resolve(true);
-      // A newer question replaces an unanswered one; the older action does not run.
-      settle(false);
-      return new Promise((resolve) => {
-        prompt = { presenter: scoped.at(-1)!, entries: scoped, resolve };
-        emit();
+    ask,
+    afterDiscardAll(action) {
+      void ask([...entries]).then((discarded) => {
+        if (discarded) action();
       });
     },
   };

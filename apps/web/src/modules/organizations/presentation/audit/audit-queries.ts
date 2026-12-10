@@ -12,6 +12,11 @@ export function isAuditRefusal(error: Error | null): boolean {
   );
 }
 
+/** The API refuses a cursor it did not issue for these filters (hand-edited or stale link). */
+export function isAuditCursorRefused(error: Error | null): boolean {
+  return error instanceof FutrobApiError && error.status === 400;
+}
+
 export function isAuditForbidden(error: Error | null): boolean {
   return error instanceof FutrobApiError && error.status === 403;
 }

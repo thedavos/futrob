@@ -88,7 +88,12 @@ function ProfileDialogFrame({
     // Closing first would unmount the editor and its guard, so the draft would vanish unasked.
     event.preventDefault();
     const href = event.currentTarget.getAttribute("href");
-    scope.afterDiscard(() => {
+    // Another page also leaves the page's own forms behind: one question covers all of them.
+    const afterDiscard =
+      href && router && leavesPage(href, router.state.location.pathname)
+        ? scope.store.afterDiscardAll
+        : scope.afterDiscard;
+    afterDiscard(() => {
       leave();
       if (href && router) void router.navigate({ href, ignoreBlocker: true });
     });
@@ -117,6 +122,10 @@ function ProfileDialogFrame({
       </AdaptiveDialogContent>
     </AdaptiveDialog>
   );
+}
+
+function leavesPage(href: string, pathname: string): boolean {
+  return new URL(href, window.location.origin).pathname !== pathname;
 }
 
 function ConnectedProfileContent({ onNavigate }: { readonly onNavigate: ShortcutHandler }) {

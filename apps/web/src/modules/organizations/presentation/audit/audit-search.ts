@@ -5,6 +5,12 @@ import type { AuditFilters } from "./audit-filters.tsx";
 const instant = z.string().datetime({ offset: true });
 
 /**
+ * Pages «Anterior» can walk back through. Past it the oldest cursor gives way, so «Siguiente»
+ * keeps going and the page shown is always the last one; going far enough back lands on page one.
+ */
+const PAGE_HISTORY = 50;
+
+/**
  * Audit filters and the page reached live in the URL, so Back from an affected resource, a
  * reload or a shared link reopen the same read. A stale or hand-edited value is dropped, never
  * sent to the API.
@@ -16,7 +22,12 @@ export const auditSearchSchema = z.object({
   from: instant.optional().catch(undefined),
   to: instant.optional().catch(undefined),
   /** Cursors of the pages walked through, first to last; the last one is the page shown. */
-  pages: z.array(z.string().min(1).max(2048)).min(1).max(50).optional().catch(undefined),
+  pages: z
+    .array(z.string().min(1).max(2048))
+    .min(1)
+    .transform((pages) => pages.slice(-PAGE_HISTORY))
+    .optional()
+    .catch(undefined),
 });
 
 export type AuditSearch = z.infer<typeof auditSearchSchema>;
@@ -49,5 +60,5 @@ export function auditCursors(search: AuditSearch): readonly string[] {
 }
 
 export function auditSearchAtPage(search: AuditSearch, pages: readonly string[]): AuditSearch {
-  return { ...search, pages: pages.length ? [...pages] : undefined };
+  return { ...search, pages: pages.length ? pages.slice(-PAGE_HISTORY) : undefined };
 }

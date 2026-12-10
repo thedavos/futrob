@@ -43,7 +43,12 @@ import {
   auditSearchFromFilters,
   type AuditSearch,
 } from "./audit-search.ts";
-import { isAuditForbidden, isAuditRefusal, useOrganizationAuditQuery } from "./audit-queries.ts";
+import {
+  isAuditCursorRefused,
+  isAuditForbidden,
+  isAuditRefusal,
+  useOrganizationAuditQuery,
+} from "./audit-queries.ts";
 import { AuditTable } from "./audit-table.tsx";
 import { styles } from "./audit.styles.ts";
 
@@ -52,6 +57,8 @@ export type AuditPageState =
   | { readonly kind: "denied" }
   | { readonly kind: "competitionDenied" }
   | { readonly kind: "error"; readonly retry: () => void }
+  /** The URL names a page the API no longer accepts; Retry would ask for it again. */
+  | { readonly kind: "pageExpired"; readonly firstPage: () => void }
   | {
       readonly kind: "ready";
       readonly data: ListOrganizationAuditResponse;
@@ -131,9 +138,14 @@ export function AuditPageRoute({
                 data: query.data,
                 refreshError: query.isError ? () => void query.refetch() : undefined,
               }
-            : query.isError
-              ? { kind: "error", retry: () => void query.refetch() }
-              : { kind: "loading" };
+            : query.isError && cursors.length > 0 && isAuditCursorRefused(query.error)
+              ? {
+                  kind: "pageExpired",
+                  firstPage: () => onSearchChange(auditSearchAtPage(search, []), "page"),
+                }
+              : query.isError
+                ? { kind: "error", retry: () => void query.refetch() }
+                : { kind: "loading" };
 
   return (
     <AuditPageView
@@ -205,6 +217,15 @@ export function AuditPageView({
         {loading ? <AuditLoadingSkeleton /> : null}
         {state.kind === "error" ? (
           <RetryAlert message={t("audit.loadError")} retry={state.retry} t={t} />
+        ) : null}
+        {state.kind === "pageExpired" ? (
+          <RetryAlert
+            actionLabel={t("audit.pageExpired.firstPage")}
+            message={t("audit.pageExpired.message")}
+            retry={state.firstPage}
+            t={t}
+            variant="warning"
+          />
         ) : null}
         {state.kind === "denied" ? (
           <EmptyState>

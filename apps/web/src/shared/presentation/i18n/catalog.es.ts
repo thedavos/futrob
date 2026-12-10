@@ -138,6 +138,9 @@ export const es = {
   "audit.loading": "Cargando auditoría",
   "audit.loadError": "No pudimos cargar la auditoría.",
   "audit.refreshError": "No pudimos actualizar la auditoría. Ves la última lectura correcta.",
+  "audit.pageExpired.message":
+    "Esta página del historial ya no está disponible. Tus filtros se mantienen.",
+  "audit.pageExpired.firstPage": "Ir a la primera página",
   "audit.denied.title": "Auditoría no disponible",
   "audit.denied.description": "Necesitas permiso para consultar la auditoría de esta organización.",
   "audit.denied.backToCompetition": "Volver al resumen",

@@ -16,7 +16,7 @@ import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { AuditFilterOption, AuditFilters } from "./audit-filters.tsx";
 import { AuditPageRoute, AuditPageView } from "./audit-page.tsx";
-import { auditSearchSchema } from "./audit-search.ts";
+import { auditSearchAtPage, auditSearchSchema } from "./audit-search.ts";
 
 const entry = {
   id: "sanction:1",
@@ -360,6 +360,8 @@ function serveAudit(options?: {
   readonly initialEntry?: string;
   readonly deniedCompetitionId?: string;
   readonly deniedStatus?: number;
+  /** A cursor the API refuses, as it does one it did not issue for these filters. */
+  readonly refusedCursor?: string;
   readonly seed?: (client: QueryClient) => void;
 }) {
   const calls: URL[] = [];
@@ -391,6 +393,11 @@ function serveAudit(options?: {
           return Response.json(
             { code: "authorization.forbidden", messageKey: "errors.authorization.forbidden" },
             { status: denied ? 403 : (options?.deniedStatus ?? 403) },
+          );
+        if (options?.refusedCursor && url.searchParams.get("cursor") === options.refusedCursor)
+          return Response.json(
+            { code: "api.validation_error", messageKey: "errors.api.validation_error" },
+            { status: 400 },
           );
         return Response.json({
           entries: [{ ...entry, id: url.searchParams.get("cursor") ?? "first" }],
@@ -575,4 +582,34 @@ it("removes one filter from its chip, back to the first page, and keeps the othe
       screen.getByRole("button", { name: "Quitar filtro Actor: María Torres" }),
     ),
   );
+});
+
+it("offers the first page, filters kept, when a link names a page the API refuses", async () => {
+  const user = userEvent.setup();
+  const { calls, router } = serveAudit({
+    refusedCursor: "stale",
+    initialEntry: "/orgs/org-1/settings/audit?action=sanctions.imposed&pages=%5B%22stale%22%5D",
+  });
+  await screen.findByText(
+    "Esta página del historial ya no está disponible. Tus filtros se mantienen.",
+  );
+  expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Ir a la primera página" }));
+
+  await screen.findByRole("table", { name: "Historial de auditoría" });
+  expect(router.state.location.search).toEqual({ action: "sanctions.imposed" });
+  expect(calls.at(-1)?.searchParams.has("cursor")).toBe(false);
+  expect(calls.at(-1)?.searchParams.get("action")).toBe("sanctions.imposed");
+});
+
+it("keeps paging forward past the page history, showing the page just reached", () => {
+  const walked = Array.from({ length: 50 }, (_, index) => `page-${index + 2}`);
+  const next = auditSearchAtPage({ actor: "actor-organizer" }, [...walked, "page-52"]);
+  expect(next.actor).toBe("actor-organizer");
+  expect(next.pages).toHaveLength(50);
+  expect(next.pages?.at(-1)).toBe("page-52");
+
+  const shared = auditSearchSchema.parse({ pages: [...walked, "page-52"] });
+  expect(shared.pages).toEqual(next.pages);
 });

@@ -111,18 +111,16 @@ export function CompetitionSetupPage({
   const [form, setForm] = useState<UpdateCompetitionDraftRequest | null>(null);
   const [continueInput, setContinueInput] = useState<UpdateCompetitionDraftRequest | null>(null);
   const [pendingFormat, setPendingFormat] = useState<CompetitionFormatDto | null>(null);
-  // What the server last accepted, as the request a save would send: edits compare against it.
-  const [savedKey, setSavedKey] = useState<string | null>(null);
   const draft = draftQuery.data ?? null;
+  // What the server last accepted, as the request a save would send: edits compare against it.
+  // Every successful save writes its response to this query, whichever `mutate` call sent it.
+  const savedKey = draft ? draftKey(savedDraftInput(draft)) : null;
 
   if (draft && form === null) {
     setForm(toUpdateInput(draft));
   }
   if (draft && profile === null) {
     setProfile(profileFieldsFromCompetition(draft.competition));
-  }
-  if (draft && savedKey === null) {
-    setSavedKey(draftKey(savedDraftInput(draft)));
   }
   const clubs = clubNames.data ?? {};
   const approvedParticipantCount =
@@ -165,7 +163,7 @@ export function CompetitionSetupPage({
   }
   function save() {
     const input = readOnly ? null : savedInput();
-    if (input) update.mutate(input, { onSuccess: () => setSavedKey(draftKey(input)) });
+    if (input) update.mutate(input);
   }
   function discardEdits() {
     if (!draft) return;
@@ -178,18 +176,12 @@ export function CompetitionSetupPage({
     if (mode === "none") return move(1);
     const input = savedInput();
     if (!input) return;
-    const markSaved = () => setSavedKey(draftKey(input));
     if (mode === "confirmed") {
       setContinueInput(input);
-      return update.mutate(input, {
-        onSuccess: () => {
-          markSaved();
-          move(1);
-        },
-      });
+      return update.mutate(input, { onSuccess: () => move(1) });
     }
     // A failed background save leaves the draft dirty, so it is still guarded and saved next time.
-    update.mutate(input, { onSuccess: markSaved });
+    update.mutate(input);
     move(1);
   }
   function move(delta: -1 | 1) {

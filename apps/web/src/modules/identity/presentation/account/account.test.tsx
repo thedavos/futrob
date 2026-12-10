@@ -18,6 +18,7 @@ import {
   useLiveStatus,
 } from "@/shared/presentation/live-status-region.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { ProfileDialogView } from "./profile-dialog.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
@@ -82,7 +83,8 @@ describe("personal account", () => {
 });
 
 describe("profile overlay with an unsaved name", () => {
-  function renderOverlay() {
+  /** `pageForm`: the page under the overlay also holds an unsaved form. */
+  function renderOverlay(pageForm?: { readonly onDiscard: () => void }) {
     const root = createRootRoute({ component: Outlet });
     const matches = createRoute({
       getParentRoute: () => root,
@@ -90,16 +92,19 @@ describe("profile overlay with an unsaved name", () => {
       component: function Harness() {
         const [open, setOpen] = useState(true);
         return (
-          <ProfileDialogView
-            accounts={{ status: "ready", items: [] }}
-            identity={{
-              status: "ready",
-              user: { name: "Alex", email: "alex@example.test" },
-              save: async () => undefined,
-            }}
-            onOpenChange={setOpen}
-            open={open}
-          />
+          <>
+            {pageForm ? <DirtyFormGuard dirty onDiscard={pageForm.onDiscard} /> : null}
+            <ProfileDialogView
+              accounts={{ status: "ready", items: [] }}
+              identity={{
+                status: "ready",
+                user: { name: "Alex", email: "alex@example.test" },
+                save: async () => undefined,
+              }}
+              onOpenChange={setOpen}
+              open={open}
+            />
+          </>
         );
       },
     });
@@ -156,6 +161,34 @@ describe("profile overlay with an unsaved name", () => {
     expect(await screen.findByRole("heading", { name: "Datos de juego" })).toBeTruthy();
     expect(router.state.location.pathname).toBe("/player/game-accounts");
     expect(screen.queryByRole("dialog", { name: "Mi perfil" })).toBeNull();
+  });
+
+  it("asks once for the page's form and the overlay's when a shortcut leaves the page", async () => {
+    const onDiscard = vi.fn<() => void>();
+    const router = renderOverlay({ onDiscard });
+    await typeName("Alex García");
+    const shortcut = () => screen.getByRole("link", { name: "Gestionar datos de juego" });
+
+    fireEvent.click(shortcut());
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Seguir editando",
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(router.state.location.pathname).toBe("/player/matches");
+    expect(screen.getByLabelText("Nombre visible")).toHaveValue("Alex García");
+    expect(onDiscard).not.toHaveBeenCalled();
+
+    fireEvent.click(shortcut());
+    expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Descartar cambios" }),
+    );
+
+    expect(await screen.findByRole("heading", { name: "Datos de juego" })).toBeTruthy();
+    expect(onDiscard).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("closes without asking when nothing changed", async () => {

@@ -273,6 +273,45 @@ describe("guarding an unsaved competition draft", () => {
     await waitFor(() => expect(screen.queryByText("Cambios sin guardar")).toBeNull());
   });
 
+  it("compares edits with the last save the server accepted", async () => {
+    const saves: {
+      resolve: (draft: CompetitionDraftDto) => void;
+      reject: (error: Error) => void;
+    }[] = [];
+    updateCompetitionDraft.mockImplementation(
+      () => new Promise((resolve, reject) => void saves.push({ resolve, reject })),
+    );
+    renderSetup("information");
+    fireEvent.change(await screen.findByLabelText("Nombre de la competición"), {
+      target: { value: "Liga Renombrada" },
+    });
+    await continueFromStep();
+    await waitFor(() => expect(currentStep()).toContain("Formato"));
+    await continueFromStep();
+    await waitFor(() => expect(currentStep()).toContain("Reglas"));
+
+    // Draft saves run one after another: the second waits for the first.
+    await waitFor(() => expect(saves).toHaveLength(1));
+    saves[0]!.resolve({
+      ...leagueDraft,
+      competition: { ...leagueDraft.competition, name: "Liga Renombrada" },
+    });
+    await waitFor(() => expect(saves).toHaveLength(2));
+    saves[1]!.reject(new Error("offline"));
+    expect(
+      await screen.findByText(
+        "No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.",
+      ),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Anterior" }));
+    fireEvent.click(screen.getByRole("button", { name: "Anterior" }));
+    await waitFor(() => expect(currentStep()).toContain("Información"));
+    // The server now holds the first save's name, so going back to the original is an edit.
+    fireEvent.change(nameField(), { target: { value: leagueDraft.competition.name } });
+    expect(await screen.findByText("Cambios sin guardar")).toBeTruthy();
+  });
+
   it("moves between steps freely but asks before leaving the wizard", async () => {
     deferredSave();
     const root = createRootRoute({ component: Outlet });
