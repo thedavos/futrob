@@ -3,14 +3,25 @@ import {
   type PlayerExternalClubAssociation,
   type PlayerExternalClubAssociationRepository,
   type PlayerGameAccount,
+  type PlayerGameAccountBatchReader,
   type PlayerGameAccountRepository,
   type PlayerProfile,
+  type PlayerProfileBatchReader,
   type PlayerProfileRepository,
 } from "@futrob/teams";
 import { compareByTime, TIME_SORT_DIRECTION, type ActorId } from "@futrob/shared-kernel";
 
-export class InMemoryPlayerProfileRepository implements PlayerProfileRepository {
+export class InMemoryPlayerProfileRepository
+  implements PlayerProfileRepository, PlayerProfileBatchReader
+{
   readonly rows = new Map<string, PlayerProfile>();
+
+  async findByIds(playerProfileIds: readonly string[]): Promise<readonly PlayerProfile[]> {
+    return [...new Set(playerProfileIds)].flatMap((id) => {
+      const row = this.rows.get(id);
+      return row ? [row] : [];
+    });
+  }
 
   async findById(playerProfileId: string): Promise<PlayerProfile | null> {
     return this.rows.get(playerProfileId) ?? null;
@@ -56,8 +67,26 @@ export class InMemoryPlayerExternalClubAssociationRepository implements PlayerEx
   }
 }
 
-export class InMemoryPlayerGameAccountRepository implements PlayerGameAccountRepository {
+export class InMemoryPlayerGameAccountRepository
+  implements PlayerGameAccountRepository, PlayerGameAccountBatchReader
+{
   readonly rows = new Map<string, PlayerGameAccount>();
+
+  async findByCorrelations(input: {
+    readonly platforms: readonly PlayerGameAccount["platform"][];
+    readonly gameEditions: readonly string[];
+    readonly providerExternalPlayerIds: readonly string[];
+    readonly normalizedIdentifiers: readonly string[];
+  }): Promise<readonly PlayerGameAccount[]> {
+    return [...this.rows.values()].filter(
+      (row) =>
+        input.platforms.includes(row.platform) &&
+        input.gameEditions.includes(row.gameEdition) &&
+        ((row.providerExternalPlayerId !== null &&
+          input.providerExternalPlayerIds.includes(row.providerExternalPlayerId)) ||
+          input.normalizedIdentifiers.includes(row.normalizedIdentifier)),
+    );
+  }
 
   async findById(id: string): Promise<PlayerGameAccount | null> {
     return this.rows.get(id) ?? null;

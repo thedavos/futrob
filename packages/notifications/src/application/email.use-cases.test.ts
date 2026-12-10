@@ -1,6 +1,7 @@
 import { asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { EmailIntent } from "../domain/entities/email-intent.ts";
+import { defaultEmailPreferences } from "../domain/entities/email-preferences.ts";
 import type { EnqueueEmailsInput } from "./enqueue-emails/enqueue-emails.use-case.ts";
 import { CAPTAIN, ORGANIZER, ORG_A, STAFF, emailHarness } from "./email-memory.test-support.ts";
 
@@ -280,6 +281,87 @@ describe("email notifications", () => {
     ]);
   });
 
+  it("skips the next non-critical email of a batch once the recipient opts out during it", async () => {
+    const h = emailHarness();
+    for (const eventId of ["entry:1", "entry:2"]) {
+      await h.enqueue.execute({
+        eventId,
+        organizationId: ORG_A,
+        actorId: PROPOSER,
+        audiences: [
+          {
+            audience: {
+              organizationId: ORG_A,
+              competitionId: CMP,
+              audience: "actor",
+              audienceId: ORGANIZER,
+            },
+            intent: registration,
+          },
+        ],
+      });
+    }
+    const send = h.sender.send.bind(h.sender);
+    vi.spyOn(h.sender, "send").mockImplementation(async (message) => {
+      const sent = await send(message);
+      // The recipient follows the link of the first email before the second one goes out.
+      const token = h.preferences.rows.get(ORGANIZER)?.unsubscribeToken ?? "";
+      expect((await h.unsubscribe.execute({ token })).isOk()).toBe(true);
+      return sent;
+    });
+
+    expect(await h.dispatch.execute()).toEqual({ sent: 1, retried: 0, failed: 0, skipped: 1 });
+
+    const rows = [
+      ...(await h.outbox.listByEvent("entry:1")),
+      ...(await h.outbox.listByEvent("entry:2")),
+    ];
+    expect(rows.map((row) => [row.status, row.skipReason])).toEqual([
+      ["sent", null],
+      ["skipped", "opted_out"],
+    ]);
+  });
+
+  it("skips a non-critical email whose recipient opts out after the batch read, before any send", async () => {
+    const h = emailHarness();
+    await h.enqueue.execute({
+      eventId: "entry:1",
+      organizationId: ORG_A,
+      actorId: PROPOSER,
+      audiences: [
+        {
+          audience: {
+            organizationId: ORG_A,
+            competitionId: CMP,
+            audience: "actor",
+            audienceId: ORGANIZER,
+          },
+          intent: registration,
+        },
+      ],
+    });
+    const stored = await h.preferences.insertIfAbsent(
+      defaultEmailPreferences({
+        actorId: ORGANIZER,
+        unsubscribeToken: "tok-organizer",
+        now: h.clock.current,
+      }),
+    );
+    const findByActors = h.preferences.findByActors.bind(h.preferences);
+    vi.spyOn(h.preferences, "findByActors").mockImplementation(async (actorIds) => {
+      const read = await findByActors(actorIds);
+      // The recipient opts out while the batch is still preparing its first email.
+      expect((await h.unsubscribe.execute({ token: stored.unsubscribeToken })).isOk()).toBe(true);
+      return read;
+    });
+
+    expect(await h.dispatch.execute()).toEqual({ sent: 0, retried: 0, failed: 0, skipped: 1 });
+    expect(h.sender.inbox).toEqual([]);
+    expect((await h.outbox.listByEvent("entry:1")).map((row) => row.skipReason)).toEqual([
+      "opted_out",
+    ]);
+  });
+
   it("rejects an unknown unsubscribe token", async () => {
     const h = emailHarness();
     const result = await h.unsubscribe.execute({ token: "forged" });
@@ -320,6 +402,25 @@ describe("email notifications", () => {
     const html = h.sender.inbox[0]?.html ?? "";
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt; propuso");
     expect(html).not.toContain("<img");
+  });
+
+  it("reads each plan and the preferences once per batch, storing defaults once per recipient", async () => {
+    const h = emailHarness();
+    await h.enqueue.execute(proposalFact());
+    await h.enqueue.execute(proposalFact({ eventId: "proposal:prp-2" }));
+    const findByActor = vi.spyOn(h.preferences, "findByActor");
+    const findByActors = vi.spyOn(h.preferences, "findByActors");
+    const insertIfAbsent = vi.spyOn(h.preferences, "insertIfAbsent");
+
+    expect(await h.dispatch.execute()).toEqual({ sent: 4, retried: 0, failed: 0, skipped: 2 });
+
+    expect(h.planReads).toEqual([ORG_A]);
+    expect(findByActors).toHaveBeenCalledTimes(1);
+    expect(findByActor).not.toHaveBeenCalled();
+    expect(insertIfAbsent.mock.calls.map(([row]) => row.actorId).sort()).toEqual(
+      [CAPTAIN, ORGANIZER].sort(),
+    );
+    expect(new Set(h.sender.inbox.map((message) => message.to)).size).toBe(2);
   });
 
   it("isolates organizations: a free organization does not block email of a paid one", async () => {

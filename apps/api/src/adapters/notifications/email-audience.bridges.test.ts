@@ -1,17 +1,25 @@
 import { EnqueueEmailsUseCase } from "@futrob/notifications";
 import { RESULT_PERMISSION } from "@futrob/results";
-import { asCompetitionId } from "@futrob/shared-kernel";
+import { asCompetitionId, type ActorId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import {
   createRbacMatrixFixture,
   RBAC_MATRIX_NOW,
 } from "@/adapters/authorization/rbac-matrix.fixture.ts";
+import { ALL_PERMISSIONS } from "@/adapters/authorization/contextual-authorization.adapter.ts";
+import { OrganizationAudienceAccessAdapter } from "@/adapters/authorization/organization-audience-access.ts";
+import type { RbacScopeKey } from "@/adapters/authorization/rbac-matrix.fixture.ts";
+import { InMemoryOrganizationRosterActorReader } from "@/adapters/teams/organization-roster-actor.reader.ts";
 import { ActivityAudienceEmailRecipients } from "./email-audience.bridges.ts";
 import { InMemoryEmailOutboxRepository } from "./email-outbox.in-memory.repository.ts";
 
 async function setup() {
   const fixture = await createRbacMatrixFixture();
   const outbox = new InMemoryEmailOutboxRepository();
+  const audienceAccess = new OrganizationAudienceAccessAdapter({
+    ...fixture.sources,
+    rosters: new InMemoryOrganizationRosterActorReader(fixture.rosters, fixture.profiles),
+  });
   let next = 0;
   const enqueue = new EnqueueEmailsUseCase({
     outbox,
@@ -19,7 +27,7 @@ async function setup() {
       memberships: fixture.organizationMemberships,
       rosters: fixture.rosters,
       profiles: fixture.profiles,
-      authorization: fixture.authorization,
+      audienceAccess,
     }),
     clock: { now: () => RBAC_MATRIX_NOW },
     ids: { generate: () => `delivery-${++next}` },
@@ -63,7 +71,7 @@ async function setup() {
       createdAt: RBAC_MATRIX_NOW,
       updatedAt: RBAC_MATRIX_NOW,
     });
-  return { fixture, outbox, disputeToOrganization, delegateReviewInCompA };
+  return { fixture, audienceAccess, outbox, disputeToOrganization, delegateReviewInCompA };
 }
 
 describe("ActivityAudienceEmailRecipients", () => {
@@ -155,5 +163,64 @@ describe("ActivityAudienceEmailRecipients", () => {
         .map((delivery) => delivery.recipientActorId)
         .sort(),
     ).toEqual([fixture.actors.organizer, fixture.actors.organizationStaff].sort());
+  });
+
+  it("decides a whole audience as each member's own decision would, every permission and scope", async () => {
+    const { fixture, audienceAccess, delegateReviewInCompA } = await setup();
+    await delegateReviewInCompA();
+    await fixture.grants.upsert({
+      id: "deny-result-approve-sibling",
+      organizationId: fixture.ids.orgA,
+      actorId: fixture.actors.organizer,
+      permission: RESULT_PERMISSION.resultApprove,
+      effect: "deny",
+      scopeType: "competition",
+      scopeId: fixture.ids.compSibling,
+      grantedByActorId: fixture.actors.organizer,
+      reason: null,
+      createdAt: RBAC_MATRIX_NOW,
+      updatedAt: RBAC_MATRIX_NOW,
+    });
+    const scopes: readonly RbacScopeKey[] = [
+      "orgA",
+      "orgA.compA",
+      "orgA.compSibling",
+      "orgB",
+      "orgB.compB",
+    ];
+    const mismatches: string[] = [];
+
+    for (const key of scopes) {
+      const scope = fixture.scope(key);
+      const organizationId = scope.organizationId ?? fixture.ids.orgA;
+      const members = await fixture.organizationMemberships.listByOrganization(organizationId, 500);
+      for (const permission of ALL_PERMISSIONS) {
+        const expected: ActorId[] = [];
+        for (const member of members) {
+          const decision = await fixture.authorization.decide({
+            actorId: member.actorId,
+            permission,
+            scope,
+          });
+          if (decision.allowed) expected.push(member.actorId);
+        }
+        const actual = await audienceAccess.allowedMembers({
+          members,
+          permission,
+          scope: { organizationId, competitionId: scope.competitionId ?? null },
+        });
+        if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+          mismatches.push(`${key} ${permission}: ${actual.join(",")} != ${expected.join(",")}`);
+        }
+      }
+    }
+
+    expect(mismatches).toEqual([]);
+  });
+
+  it("emails nobody of an organization audience in a competition that does not exist", async () => {
+    const { disputeToOrganization } = await setup();
+
+    expect(await disputeToOrganization("event-unknown", "missing-competition")).toEqual([]);
   });
 });

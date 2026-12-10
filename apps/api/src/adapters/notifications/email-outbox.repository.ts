@@ -119,33 +119,43 @@ export class PostgresEmailOutboxRepository implements EmailOutboxRepository {
   constructor(private readonly pool: Pool) {}
 
   async enqueue(deliveries: readonly EmailDelivery[]): Promise<void> {
-    const executor = getPgExecutor(this.pool);
-    for (const delivery of deliveries) {
-      await executor.query(
-        `INSERT INTO email_outbox (${COLUMNS})
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, $15,
-           $16::jsonb)
-         ON CONFLICT (event_id, channel, recipient_actor_id) DO NOTHING`,
-        [
-          delivery.id,
-          delivery.eventId,
-          delivery.channel,
-          delivery.organizationId,
-          delivery.recipientActorId,
-          delivery.intent.template,
-          JSON.stringify(delivery.intent),
-          delivery.status,
-          delivery.attempts,
-          delivery.nextAttemptAt,
-          delivery.lastError,
-          delivery.skipReason,
-          delivery.providerMessageId,
-          delivery.createdAt,
-          delivery.settledAt,
-          delivery.message && JSON.stringify(delivery.message),
-        ],
-      );
-    }
+    if (deliveries.length === 0) return;
+    // Every recipient in one statement (#403). The unique key still keeps one email per
+    // event, channel and recipient: a replayed fact inserts nothing.
+    await getPgExecutor(this.pool).query(
+      `INSERT INTO email_outbox (${COLUMNS})
+       SELECT id, event_id, channel, organization_id, recipient_actor_id, template,
+              intent::jsonb, status, attempts, next_attempt_at, last_error, skip_reason,
+              provider_message_id, created_at, settled_at, message::jsonb
+       FROM UNNEST(
+         $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[],
+         $8::text[], $9::int[], $10::timestamptz[], $11::text[], $12::text[], $13::text[],
+         $14::timestamptz[], $15::timestamptz[], $16::text[]
+       ) AS input(
+         id, event_id, channel, organization_id, recipient_actor_id, template, intent, status,
+         attempts, next_attempt_at, last_error, skip_reason, provider_message_id, created_at,
+         settled_at, message
+       )
+       ON CONFLICT (event_id, channel, recipient_actor_id) DO NOTHING`,
+      [
+        deliveries.map((delivery) => delivery.id),
+        deliveries.map((delivery) => delivery.eventId),
+        deliveries.map((delivery) => delivery.channel),
+        deliveries.map((delivery) => delivery.organizationId),
+        deliveries.map((delivery) => delivery.recipientActorId),
+        deliveries.map((delivery) => delivery.intent.template),
+        deliveries.map((delivery) => JSON.stringify(delivery.intent)),
+        deliveries.map((delivery) => delivery.status),
+        deliveries.map((delivery) => delivery.attempts),
+        deliveries.map((delivery) => delivery.nextAttemptAt.toISOString()),
+        deliveries.map((delivery) => delivery.lastError),
+        deliveries.map((delivery) => delivery.skipReason),
+        deliveries.map((delivery) => delivery.providerMessageId),
+        deliveries.map((delivery) => delivery.createdAt.toISOString()),
+        deliveries.map((delivery) => delivery.settledAt?.toISOString() ?? null),
+        deliveries.map((delivery) => delivery.message && JSON.stringify(delivery.message)),
+      ],
+    );
   }
 
   async claimDue(input: {

@@ -16,7 +16,7 @@ import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 import { idRowSchema, planRowSchema, rehydratePlan } from "./fixture-plan-rows.ts";
 import {
   bumpFixturePlanRevision,
-  insertFixtureEncounter,
+  insertFixtureEncounters,
   syncFixtureEncounterSeries,
 } from "./fixture-plan.writes.ts";
 
@@ -213,33 +213,50 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
         throw new Error("Fixture generation version conflict without a persisted plan");
       return { plan: existing, created: false };
     }
-    for (const stage of plan.stages) {
+    // One statement per table, whatever the size of the plan (#403).
+    if (plan.stages.length > 0) {
       await executor.query(
         `INSERT INTO fixture_stages (id, fixture_plan_id, organization_id, competition_id, kind, stage_order)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [stage.id, plan.id, plan.organizationId, plan.competitionId, stage.kind, stage.order],
+         SELECT id, $2, $3, $4, kind, stage_order
+         FROM UNNEST($1::text[], $5::text[], $6::int[]) AS input(id, kind, stage_order)`,
+        [
+          plan.stages.map((stage) => stage.id),
+          plan.id,
+          plan.organizationId,
+          plan.competitionId,
+          plan.stages.map((stage) => stage.kind),
+          plan.stages.map((stage) => stage.order),
+        ],
       );
-      for (const round of stage.rounds) {
-        await executor.query(
-          `INSERT INTO fixture_rounds (
-             id, fixture_plan_id, stage_id, organization_id, competition_id, round_number,
-             scheduled_start_at
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [
-            round.id,
-            plan.id,
-            stage.id,
-            plan.organizationId,
-            plan.competitionId,
-            round.number,
-            round.scheduledStartAt.toISOString(),
-          ],
-        );
-        for (const encounter of round.encounters) {
-          await insertFixtureEncounter(executor, plan, encounter);
-        }
-      }
     }
+    const rounds = plan.stages.flatMap((stage) =>
+      stage.rounds.map((round) => ({ stageId: stage.id, round })),
+    );
+    if (rounds.length > 0) {
+      await executor.query(
+        `INSERT INTO fixture_rounds (
+           id, fixture_plan_id, stage_id, organization_id, competition_id, round_number,
+           scheduled_start_at
+         )
+         SELECT id, $2, stage_id, $3, $4, round_number, scheduled_start_at
+         FROM UNNEST($1::text[], $5::text[], $6::int[], $7::timestamptz[])
+           AS input(id, stage_id, round_number, scheduled_start_at)`,
+        [
+          rounds.map(({ round }) => round.id),
+          plan.id,
+          plan.organizationId,
+          plan.competitionId,
+          rounds.map(({ stageId }) => stageId),
+          rounds.map(({ round }) => round.number),
+          rounds.map(({ round }) => round.scheduledStartAt.toISOString()),
+        ],
+      );
+    }
+    await insertFixtureEncounters(
+      executor,
+      plan,
+      rounds.flatMap(({ round }) => round.encounters),
+    );
     return { plan, created: true };
   }
 
@@ -297,9 +314,11 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
       organizationId: input.organizationId,
       competitionId: input.competitionId,
     };
-    for (const encounter of input.encounters) {
-      if (!existing.has(encounter.id)) await insertFixtureEncounter(executor, scope, encounter);
-    }
+    await insertFixtureEncounters(
+      executor,
+      scope,
+      input.encounters.filter((encounter) => !existing.has(encounter.id)),
+    );
     return this.findById(input.organizationId, input.competitionId, input.fixturePlanId);
   }
 

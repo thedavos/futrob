@@ -16,7 +16,10 @@ import {
 } from "@futrob/notifications";
 import type { MembershipRepository } from "@futrob/organizations";
 import type { EncounterReaderPort } from "@futrob/results";
-import type { CompetitionRosterMembershipRepository, PlayerProfileRepository } from "@futrob/teams";
+import type {
+  CompetitionRosterMembershipRepository,
+  PlayerProfileBatchReader,
+} from "@futrob/teams";
 import type {
   AuthorizationPort,
   ClockPort,
@@ -24,11 +27,13 @@ import type {
   TransactionPort,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
+import { OrganizationAudienceAccessAdapter } from "@/adapters/authorization/organization-audience-access.ts";
 import { InMemoryActivityEntryRepository } from "@/adapters/notifications/activity-entry.in-memory.repository.ts";
 import { PostgresActivityEntryRepository } from "@/adapters/notifications/activity-entry.repository.ts";
 import {
   ActivityAudienceEmailRecipients,
   BillingEmailChannelAccess,
+  type OrganizationAudienceAccess,
 } from "@/adapters/notifications/email-audience.bridges.ts";
 import { InMemoryEmailOutboxRepository } from "@/adapters/notifications/email-outbox.in-memory.repository.ts";
 import { PostgresEmailOutboxRepository } from "@/adapters/notifications/email-outbox.repository.ts";
@@ -54,6 +59,7 @@ import {
 } from "@/application/notifications/schedule-change-activity.ts";
 import { SelectionActivityProjector } from "@/application/notifications/selection-activity.ts";
 import type { CompetitionsModule } from "./competitions.module.ts";
+import type { OrganizationsModule } from "./organizations.module.ts";
 import type { SchedulingModule } from "./scheduling.module.ts";
 import type { TeamsModule } from "./teams.module.ts";
 
@@ -109,10 +115,11 @@ export const LOCAL_EMAIL_SETTINGS: EmailSettings = {
 export interface EmailSources {
   readonly memberships: MembershipRepository;
   readonly rosters: CompetitionRosterMembershipRepository;
-  readonly profiles: PlayerProfileRepository;
+  readonly profiles: PlayerProfileBatchReader;
   readonly contacts: EmailContactsPort;
   readonly entitlements: ResolveOrganizationEntitlementsUseCase;
-  readonly authorization: AuthorizationPort;
+  /** Who of an organization's members reads its feed, decided in one batch (#403). */
+  readonly audienceAccess: OrganizationAudienceAccess;
 }
 
 export function createNotificationsModule(input: {
@@ -207,25 +214,34 @@ export interface ActivityFeed {
 
 export type ActivityEmailSources = Pick<
   EmailSources,
-  "memberships" | "contacts" | "entitlements" | "authorization"
+  "memberships" | "contacts" | "entitlements" | "audienceAccess"
 >;
 
 /** Picks the email sources the activity feed needs from the composed modules. */
 export function activityEmailSources(modules: {
-  readonly organizations: { readonly repositories: { readonly memberships: MembershipRepository } };
+  readonly organizations: OrganizationsModule;
+  readonly competitions: CompetitionsModule;
+  readonly teams: TeamsModule;
   readonly identity: { readonly contacts: EmailContactsPort };
   readonly billing: {
     readonly useCases: {
       readonly resolveOrganizationEntitlements: ResolveOrganizationEntitlementsUseCase;
     };
   };
-  readonly authorization: { readonly port: AuthorizationPort };
 }): ActivityEmailSources {
+  const repositories = modules.organizations.repositories;
   return {
-    memberships: modules.organizations.repositories.memberships,
+    memberships: repositories.memberships,
     contacts: modules.identity.contacts,
     entitlements: modules.billing.useCases.resolveOrganizationEntitlements,
-    authorization: modules.authorization.port,
+    audienceAccess: new OrganizationAudienceAccessAdapter({
+      organizations: repositories.organizations,
+      competitions: modules.competitions.repository,
+      competitionMemberships: modules.competitions.membershipRepository,
+      rosters: modules.teams.repositories.rosterActors,
+      grants: repositories.grants,
+      platformRoles: repositories.platformRoles,
+    }),
   };
 }
 

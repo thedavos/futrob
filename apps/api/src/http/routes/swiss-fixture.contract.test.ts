@@ -254,6 +254,11 @@ describe("Swiss fixture HTTP contract", () => {
         },
       ],
     });
+    // Approval projects its result in the same transaction (ADR-0016).
+    const projected = await context.modules.statistics.useCases.projectOfficialResult.execute({
+      officialResultId: "swiss-sanction-result",
+    });
+    expect(projected.isOk()).toBe(true);
     const opponentTeamId = encounter.away.teamId;
     const imposed = await context.post("/sanctions", {
       target: { type: "team", teamId: encounter.home.teamId },

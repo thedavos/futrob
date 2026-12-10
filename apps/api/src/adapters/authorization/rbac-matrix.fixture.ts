@@ -80,6 +80,7 @@ export type RbacMatrixIds = {
 
 export type RbacMatrixFixture = {
   readonly authorization: ContextualAuthorizationAdapter;
+  readonly sources: ConstructorParameters<typeof ContextualAuthorizationAdapter>[0];
   readonly entries: InMemoryCompetitionEntryRepository;
   readonly encounters: InMemoryEncounterScheduleRepository;
   readonly organizationMemberships: InMemoryMembershipRepository;
@@ -324,7 +325,7 @@ export async function createRbacMatrixFixture(): Promise<RbacMatrixFixture> {
     });
   }
 
-  const authorization = new ContextualAuthorizationAdapter({
+  const sources: RbacMatrixFixture["sources"] = {
     organizations: organizationRepository,
     organizationMemberships,
     competitionMemberships,
@@ -336,7 +337,7 @@ export async function createRbacMatrixFixture(): Promise<RbacMatrixFixture> {
     grants: store.grants,
     platformRoles: store.platformRoles,
     encounters,
-  });
+  };
 
   const scope = (key: RbacScopeKey): AuthorizationScope => {
     switch (key) {
@@ -407,7 +408,8 @@ export async function createRbacMatrixFixture(): Promise<RbacMatrixFixture> {
   };
 
   return {
-    authorization,
+    authorization: new ContextualAuthorizationAdapter(sources),
+    sources,
     entries,
     encounters,
     organizationMemberships,

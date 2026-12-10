@@ -189,6 +189,9 @@ function contract(
       });
       expect(await preferences.findByUnsubscribeToken("forged")).toBeNull();
       expect(await preferences.findByActor(BETO as ActorId)).toBeNull();
+      expect(await preferences.findByActors([ANA, BETO as ActorId, ANA])).toEqual([
+        await preferences.findByActor(ANA),
+      ]);
     });
   });
 }

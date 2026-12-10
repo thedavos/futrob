@@ -11,6 +11,7 @@ import {
   ProjectOfficialResultUseCase,
   RebuildCompetitionRankingsUseCase,
   RebuildCompetitionStatisticsUseCase,
+  RefreshCompetitionStandingsUseCase,
   type CompetitionStandingSnapshotRepository,
   type PlayerIdentityResolverPort,
   type PlayerProfileLookupPort,
@@ -19,12 +20,15 @@ import {
   type CompetitionSwissStandingReaderPort,
   type RankingSnapshotRepository,
   type CompetitionPointDeductionReaderPort,
+  type EncounterStageReaderPort,
 } from "@futrob/statistics";
 import type { CompetitionEntryRepository, CompetitionRepository } from "@futrob/competitions";
 import type { EncounterReaderPort, OfficialResultReaderPort } from "@futrob/results";
 import type { CompetitionFixtureSourcePort, FixturePlanRepository } from "@futrob/scheduling";
 import type {
+  CompetitionRosterBatchReader,
   CompetitionRosterMembershipRepository,
+  PlayerGameAccountBatchReader,
   PlayerGameAccountRepository,
   PlayerProfileRepository,
 } from "@futrob/teams";
@@ -73,6 +77,7 @@ export type StatisticsModule = {
     rebuildTeamPerformanceRanking: RebuildTeamPerformanceRankingUseCase;
     projectOfficialResult: ProjectOfficialResultUseCase;
     rebuildCompetitionStatistics: RebuildCompetitionStatisticsUseCase;
+    refreshCompetitionStandings: RefreshCompetitionStandingsUseCase;
     rebuildCompetitionRankings: RebuildCompetitionRankingsUseCase;
     getMyPersonalStatistics: GetMyPersonalStatisticsUseCase;
     listMyMatchContributions: ListMyMatchContributionsUseCase;
@@ -94,8 +99,8 @@ export type StatisticsModule = {
 export function createStatisticsModule(deps: {
   pool: Pool | null;
   resultReader: OfficialResultReaderPort;
-  accounts: PlayerGameAccountRepository;
-  rosters: CompetitionRosterMembershipRepository;
+  accounts: PlayerGameAccountRepository & PlayerGameAccountBatchReader;
+  rosters: CompetitionRosterMembershipRepository & CompetitionRosterBatchReader;
   profiles: PlayerProfileRepository;
   competitions: Pick<CompetitionRepository, "findRulesByCompetitionId" | "findById">;
   entries: CompetitionEntryRepository;
@@ -104,6 +109,8 @@ export function createStatisticsModule(deps: {
   authorization: AuthorizationPort;
   performanceRankingAccess: PerformanceRankingAccessPort;
   encounterReader?: EncounterReaderPort;
+  /** Stages of many Encounters in one read, for the points rules of each (#403). */
+  encounterStages?: EncounterStageReaderPort;
   /** Active sanction deductions, applied by projection and rebuild alike (ADR-0028). */
   pointDeductions?: CompetitionPointDeductionReaderPort;
   transaction: TransactionPort;
@@ -127,6 +134,7 @@ export function createStatisticsModule(deps: {
       ? new InMemoryTeamMatchContributionRepository()
       : new PostgresTeamMatchContributionRepository(deps.pool, {
           encounterReader: deps.encounterReader,
+          encounterStages: deps.encounterStages,
           matchRules,
         });
   const teamCompetitionStats =
@@ -180,6 +188,7 @@ export function createStatisticsModule(deps: {
   const projectOfficialResult = new ProjectOfficialResultUseCase({
     officialResults: deps.resultReader,
     encounterReader: deps.encounterReader,
+    encounterStages: deps.encounterStages,
     identities,
     contributions,
     competitionStats,
@@ -228,7 +237,21 @@ export function createStatisticsModule(deps: {
         teamPerformanceSources,
         rebuildTeamPerformance,
         encounterReader: deps.encounterReader,
+        encounterStages: deps.encounterStages,
         eventPublisher: deps.eventPublisher,
+        transaction: deps.transaction,
+        clock,
+      }),
+      refreshCompetitionStandings: new RefreshCompetitionStandingsUseCase({
+        officialResults: deps.resultReader,
+        teamContributions,
+        standings,
+        matchRules,
+        pointDeductions: deps.pointDeductions,
+        standingStructure,
+        encounterReader: deps.encounterReader,
+        encounterStages: deps.encounterStages,
+        teamPerformanceLock,
         transaction: deps.transaction,
         clock,
       }),

@@ -4,7 +4,7 @@ import {
   type EncounterScheduleSnapshot,
   type OfficialResult,
 } from "@futrob/results";
-import { assertNever, type TeamId } from "@futrob/shared-kernel";
+import { assertNever, Panic, type TeamId } from "@futrob/shared-kernel";
 import type { PlayerMatchContribution } from "../../domain/entities/player-match-contribution.ts";
 import type {
   StandingResolutionMode,
@@ -187,79 +187,74 @@ async function buildPlayerContributions(
   officialResult: OfficialResult,
   encounter: EncounterScheduleSnapshot | null,
 ): Promise<PlayerMatchContribution[]> {
-  const contributions: PlayerMatchContribution[] = [];
-  for (const slot of officialResult.slots) {
+  const lines = officialResult.slots.flatMap((slot) =>
     // An administrative slot has no player lines (#356).
-    if (isAdministrativeSlot(slot)) continue;
-    // Identity lookups are independent per player; resolve them concurrently.
-    const resolutions = await Promise.all(
-      slot.players.map((player) =>
-        identities.resolve({
-          externalPlayerId: player.externalPlayerId,
-          platform: slot.platform,
-          gameEdition: slot.gameEdition,
-          organizationId: officialResult.organizationId,
-          competitionId: officialResult.competitionId,
-          teamId:
-            mapExternalClubToTeam({
-              externalClubId: player.externalClubId,
-              homeExternalClubId: slot.homeExternalClubId,
-              awayExternalClubId: slot.awayExternalClubId,
-              homeTeamId: encounter?.homeTeamId ?? null,
-              awayTeamId: encounter?.awayTeamId ?? null,
-            }) ?? undefined,
-        }),
-      ),
-    );
-    for (const [index, player] of slot.players.entries()) {
-      const teamId = mapExternalClubToTeam({
-        externalClubId: player.externalClubId,
-        homeExternalClubId: slot.homeExternalClubId,
-        awayExternalClubId: slot.awayExternalClubId,
-        homeTeamId: encounter?.homeTeamId ?? null,
-        awayTeamId: encounter?.awayTeamId ?? null,
-      });
-      const resolution = resolutions[index]!;
-      contributions.push({
-        id: playerContributionId({
-          officialResultId: officialResult.id,
-          revision: officialResult.revision,
-          officialSlot: slot.officialSlot,
-          externalPlayerId: player.externalPlayerId,
-        }),
+    isAdministrativeSlot(slot)
+      ? []
+      : slot.players.map((player) => ({
+          slot,
+          player,
+          teamId: mapExternalClubToTeam({
+            externalClubId: player.externalClubId,
+            homeExternalClubId: slot.homeExternalClubId,
+            awayExternalClubId: slot.awayExternalClubId,
+            homeTeamId: encounter?.homeTeamId ?? null,
+            awayTeamId: encounter?.awayTeamId ?? null,
+          }),
+        })),
+  );
+  // Every player of every slot in one call: the resolver batches its reads (#403).
+  const resolutions = await identities.resolveMany(
+    lines.map(({ slot, player, teamId }) => ({
+      externalPlayerId: player.externalPlayerId,
+      platform: slot.platform,
+      gameEdition: slot.gameEdition,
+      organizationId: officialResult.organizationId,
+      competitionId: officialResult.competitionId,
+      teamId: teamId ?? undefined,
+    })),
+  );
+  return lines.map(({ slot, player, teamId }, index): PlayerMatchContribution => {
+    const resolution = resolutions[index];
+    if (!resolution) throw new Panic("Identity resolver answered fewer players than asked");
+    return {
+      id: playerContributionId({
         officialResultId: officialResult.id,
         revision: officialResult.revision,
-        encounterId: officialResult.encounterId,
-        competitionId: officialResult.competitionId,
-        organizationId: officialResult.organizationId,
         officialSlot: slot.officialSlot,
-        playerProfileId: resolution.status === "matched" ? resolution.playerProfileId : null,
-        gameAccountId: resolution.status === "matched" ? resolution.gameAccountId : null,
-        teamId,
-        correlationStatus: resolution.status,
         externalPlayerId: player.externalPlayerId,
-        displayName: player.displayName,
-        externalClubId: player.externalClubId,
-        platform: slot.platform,
-        gameEdition: slot.gameEdition,
-        position: player.position,
-        minutesPlayed: player.minutesPlayed,
-        goals: player.goals,
-        assists: player.assists,
-        shots: player.shots,
-        passAttempts: player.passAttempts,
-        passesMade: player.passesMade,
-        tackleAttempts: player.tackleAttempts,
-        tacklesMade: player.tacklesMade,
-        saves: player.saves,
-        yellowCards: player.yellowCards,
-        redCards: player.redCards,
-        isMvp: player.isMvp,
-        rating: player.rating,
-      });
-    }
-  }
-  return contributions;
+      }),
+      officialResultId: officialResult.id,
+      revision: officialResult.revision,
+      encounterId: officialResult.encounterId,
+      competitionId: officialResult.competitionId,
+      organizationId: officialResult.organizationId,
+      officialSlot: slot.officialSlot,
+      playerProfileId: resolution.status === "matched" ? resolution.playerProfileId : null,
+      gameAccountId: resolution.status === "matched" ? resolution.gameAccountId : null,
+      teamId,
+      correlationStatus: resolution.status,
+      externalPlayerId: player.externalPlayerId,
+      displayName: player.displayName,
+      externalClubId: player.externalClubId,
+      platform: slot.platform,
+      gameEdition: slot.gameEdition,
+      position: player.position,
+      minutesPlayed: player.minutesPlayed,
+      goals: player.goals,
+      assists: player.assists,
+      shots: player.shots,
+      passAttempts: player.passAttempts,
+      passesMade: player.passesMade,
+      tackleAttempts: player.tackleAttempts,
+      tacklesMade: player.tacklesMade,
+      saves: player.saves,
+      yellowCards: player.yellowCards,
+      redCards: player.redCards,
+      isMvp: player.isMvp,
+      rating: player.rating,
+    };
+  });
 }
 
 function buildTeamContributions(

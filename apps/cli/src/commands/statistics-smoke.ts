@@ -102,6 +102,8 @@ async function smoke(): Promise<number> {
       findByPlayerProfile: (playerProfileId: string) =>
         Promise.resolve(playerProfileId === "profile_1" ? fakePersonalStats : null),
       deleteByPlayerProfile: () => Promise.resolve(),
+      upsertMany: () => Promise.resolve(),
+      deleteByPlayerProfiles: () => Promise.resolve(),
     },
     competitionStats: {
       upsert: (_stats: PlayerCompetitionStats) => Promise.resolve(),
@@ -109,6 +111,8 @@ async function smoke(): Promise<number> {
       listByPlayer: () => Promise.resolve([]),
       deleteByPlayerAndCompetition: () => Promise.resolve(),
       deleteByCompetition: () => Promise.resolve(),
+      upsertMany: () => Promise.resolve(),
+      deleteByPlayersAndCompetition: () => Promise.resolve(),
     },
     contributions: {
       saveMany: (_contributions: readonly PlayerMatchContribution[]) => Promise.resolve(),
@@ -116,6 +120,7 @@ async function smoke(): Promise<number> {
       deleteByEncounterRevision: () => Promise.resolve(),
       deleteByCompetition: () => Promise.resolve(),
       listByPlayerProfile: () => Promise.resolve([]),
+      listByPlayerProfiles: () => Promise.resolve([]),
       listByOfficialResult: () => Promise.resolve([]),
       listByEncounter: () => Promise.resolve([]),
       listByCompetition: () => Promise.resolve([]),

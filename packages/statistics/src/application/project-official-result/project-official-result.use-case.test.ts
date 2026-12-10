@@ -29,6 +29,7 @@ import type {
   PlayerCompetitionStats,
   PlayerCompetitionStatsRepository,
   PlayerIdentityResolution,
+  PlayerIdentityQuery,
   PlayerIdentityResolverPort,
   PlayerMatchContribution,
   PlayerMatchContributionRepository,
@@ -97,6 +98,12 @@ class ContributionRepository implements PlayerMatchContributionRepository {
 
   async listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]> {
     return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
+  }
+
+  async listByPlayerProfiles(playerProfileIds: readonly string[]) {
+    return [...this.rows.values()].filter(
+      (row) => row.playerProfileId !== null && playerProfileIds.includes(row.playerProfileId),
+    );
   }
 
   async listByOfficialResult(officialResultId: string): Promise<PlayerMatchContribution[]> {
@@ -174,6 +181,19 @@ class CompetitionStatsRepository implements PlayerCompetitionStatsRepository {
     this.rows.delete(`${playerProfileId}:${competitionId}`);
   }
 
+  async upsertMany(stats: readonly PlayerCompetitionStats[]): Promise<void> {
+    for (const row of stats) await this.upsert(row);
+  }
+
+  async deleteByPlayersAndCompetition(
+    playerProfileIds: readonly string[],
+    competitionId: PlayerCompetitionStats["competitionId"],
+  ): Promise<void> {
+    for (const playerProfileId of playerProfileIds) {
+      await this.deleteByPlayerAndCompetition(playerProfileId, competitionId);
+    }
+  }
+
   async deleteByCompetition(competitionId: PlayerCompetitionStats["competitionId"]): Promise<void> {
     for (const [key, row] of this.rows) {
       if (row.competitionId === competitionId) this.rows.delete(key);
@@ -194,6 +214,14 @@ class PersonalStatsRepository implements PlayerPersonalStatsRepository {
 
   async deleteByPlayerProfile(playerProfileId: string): Promise<void> {
     this.rows.delete(playerProfileId);
+  }
+
+  async upsertMany(stats: readonly PlayerPersonalStats[]): Promise<void> {
+    for (const row of stats) this.rows.set(row.playerProfileId, row);
+  }
+
+  async deleteByPlayerProfiles(playerProfileIds: readonly string[]): Promise<void> {
+    for (const playerProfileId of playerProfileIds) this.rows.delete(playerProfileId);
   }
 }
 
@@ -372,11 +400,13 @@ function makeHarness(input: {
       );
     },
   };
-  const identityInputs: Parameters<PlayerIdentityResolverPort["resolve"]>[0][] = [];
+  const identityInputs: PlayerIdentityQuery[] = [];
   const identities: PlayerIdentityResolverPort = {
-    async resolve(correlation) {
-      identityInputs.push(correlation);
-      return input.resolutions[correlation.externalPlayerId] ?? { status: "unmatched" };
+    async resolveMany(queries) {
+      identityInputs.push(...queries);
+      return queries.map(
+        (query) => input.resolutions[query.externalPlayerId] ?? { status: "unmatched" },
+      );
     },
   };
   const contributions = new ContributionRepository();
@@ -1296,8 +1326,8 @@ describe("ProjectOfficialResultUseCase", () => {
     const projectSecond = new ProjectOfficialResultUseCase({
       officialResults: harness.officialResults,
       identities: {
-        async resolve() {
-          return { status: "unmatched" };
+        async resolveMany(queries) {
+          return queries.map(() => ({ status: "unmatched" }));
         },
       },
       contributions: harness.contributions,
@@ -2177,9 +2207,9 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     const outcomes: string[] = [];
     const { rebuild, rankingRebuilds } = makeRebuild(harness, {
       identities: {
-        async resolve(correlation) {
-          if (correlation.externalPlayerId === "broken") throw failure;
-          return { status: "unmatched" };
+        async resolveMany(queries) {
+          if (queries.some((query) => query.externalPlayerId === "broken")) throw failure;
+          return queries.map(() => ({ status: "unmatched" }));
         },
       },
       transaction: {

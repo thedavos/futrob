@@ -2,6 +2,7 @@ import type { ActorId, CompetitionId, OrganizationId, TeamId } from "@futrob/sha
 import type {
   ActiveTeamPreference,
   ActiveTeamPreferenceRepository,
+  CompetitionRosterBatchReader,
   CompetitionRosterMembership,
   CompetitionRosterMembershipRepository,
   Team,
@@ -46,8 +47,16 @@ export class InMemoryTeamRepository implements TeamRepository {
   }
 }
 
-export class InMemoryCompetitionRosterMembershipRepository implements CompetitionRosterMembershipRepository {
+export class InMemoryCompetitionRosterMembershipRepository
+  implements CompetitionRosterMembershipRepository, CompetitionRosterBatchReader
+{
   readonly rows = new Map<string, CompetitionRosterMembership>();
+
+  async listByCompetitions(
+    competitionIds: readonly CompetitionId[],
+  ): Promise<readonly CompetitionRosterMembership[]> {
+    return [...this.rows.values()].filter((row) => competitionIds.includes(row.competitionId));
+  }
 
   async findById(id: string): Promise<CompetitionRosterMembership | null> {
     return this.rows.get(id) ?? null;
@@ -221,8 +230,25 @@ export class PostgresTeamRepository implements TeamRepository {
   }
 }
 
-export class PostgresCompetitionRosterMembershipRepository implements CompetitionRosterMembershipRepository {
+export class PostgresCompetitionRosterMembershipRepository
+  implements CompetitionRosterMembershipRepository, CompetitionRosterBatchReader
+{
   constructor(private readonly pool: Pool) {}
+
+  async listByCompetitions(
+    competitionIds: readonly CompetitionId[],
+  ): Promise<readonly CompetitionRosterMembership[]> {
+    if (competitionIds.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, organization_id, competition_id, team_id, player_profile_id,
+              game_account_id, role, created_at
+       FROM competition_roster_memberships
+       WHERE competition_id = ANY($1::text[])
+       ORDER BY created_at ASC`,
+      [[...new Set(competitionIds)]],
+    );
+    return result.rows.map(rehydrateRoster);
+  }
 
   async findById(id: string): Promise<CompetitionRosterMembership | null> {
     const result = await getPgExecutor(this.pool).query(

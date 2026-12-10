@@ -108,6 +108,12 @@ class SmokePreferences implements EmailPreferencesRepository {
   async findByActor(actorId: ActorId) {
     return this.rows.get(actorId) ?? null;
   }
+  async findByActors(actorIds: readonly ActorId[]) {
+    return actorIds.flatMap((actorId) => {
+      const row = this.rows.get(actorId);
+      return row ? [row] : [];
+    });
+  }
   async findByUnsubscribeToken(token: string) {
     return [...this.rows.values()].find((row) => row.unsubscribeToken === token) ?? null;
   }

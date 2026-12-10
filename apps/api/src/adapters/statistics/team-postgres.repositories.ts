@@ -2,6 +2,7 @@ import type {
   CompetitionMatchRulesReaderPort,
   CompetitionStandingSnapshot,
   CompetitionStandingSnapshotRepository,
+  EncounterStageReaderPort,
   RankingKind,
   RankingSnapshot,
   RankingSnapshotRepository,
@@ -34,6 +35,8 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
     private readonly pool: Pool,
     private readonly historicalResolution: {
       readonly encounterReader?: EncounterReaderPort;
+      /** Stages of every historical row's Encounter in one read (#403). */
+      readonly encounterStages?: EncounterStageReaderPort;
       readonly matchRules: CompetitionMatchRulesReaderPort;
     },
   ) {}
@@ -180,6 +183,7 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
       await historicalResolutionModeByEncounter({
         rows,
         encounterReader: this.historicalResolution.encounterReader,
+        encounterStages: this.historicalResolution.encounterStages,
         matchRules: this.historicalResolution.matchRules,
       }),
     );
@@ -311,24 +315,33 @@ export class PostgresRankingSnapshotRepository implements RankingSnapshotReposit
     snapshots: readonly RankingSnapshot[],
   ): Promise<void> {
     await this.deleteByCompetition(competitionId);
-    for (const snapshot of snapshots) {
-      await getPgExecutor(this.pool).query(
-        `INSERT INTO ranking_snapshots (
-           competition_id, organization_id, kind, formula_version, eligibility, rows,
-           source_revision_max, updated_at
-         ) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8)`,
-        [
-          snapshot.competitionId,
-          snapshot.organizationId,
-          snapshot.kind,
-          snapshot.formulaVersion,
-          JSON.stringify(snapshot.eligibility),
-          JSON.stringify(snapshot.rows),
-          snapshot.sourceRevisionMax,
-          snapshot.updatedAt.toISOString(),
-        ],
-      );
-    }
+    if (snapshots.length === 0) return;
+    // Every kind in one statement (#403): one array per column, unnested row by row.
+    await getPgExecutor(this.pool).query(
+      `INSERT INTO ranking_snapshots (
+         competition_id, organization_id, kind, formula_version, eligibility, rows,
+         source_revision_max, updated_at
+       )
+       SELECT competition_id, organization_id, kind, formula_version, eligibility::jsonb,
+              rows::jsonb, source_revision_max, updated_at
+       FROM UNNEST(
+         $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::int[],
+         $8::timestamptz[]
+       ) AS input(
+         competition_id, organization_id, kind, formula_version, eligibility, rows,
+         source_revision_max, updated_at
+       )`,
+      [
+        snapshots.map((snapshot) => snapshot.competitionId),
+        snapshots.map((snapshot) => snapshot.organizationId),
+        snapshots.map((snapshot) => snapshot.kind),
+        snapshots.map((snapshot) => snapshot.formulaVersion),
+        snapshots.map((snapshot) => JSON.stringify(snapshot.eligibility)),
+        snapshots.map((snapshot) => JSON.stringify(snapshot.rows)),
+        snapshots.map((snapshot) => snapshot.sourceRevisionMax),
+        snapshots.map((snapshot) => snapshot.updatedAt.toISOString()),
+      ],
+    );
   }
 
   async listByCompetition(competitionId: CompetitionId): Promise<RankingSnapshot[]> {

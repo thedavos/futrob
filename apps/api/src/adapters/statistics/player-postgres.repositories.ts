@@ -13,6 +13,7 @@ import type { Pool } from "pg";
 import {
   rehydrateCompetitionStats,
   rehydrateContribution,
+  matchedContributionFilters,
   rehydratePersonalStats,
 } from "@/adapters/statistics/player-postgres-rows.ts";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
@@ -151,12 +152,19 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
   }
 
   async listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]> {
+    return this.listByPlayerProfiles([playerProfileId]);
+  }
+
+  async listByPlayerProfiles(
+    playerProfileIds: readonly string[],
+  ): Promise<PlayerMatchContribution[]> {
+    if (playerProfileIds.length === 0) return [];
     const result = await getPgExecutor(this.pool).query(
       `SELECT *
        FROM player_match_contributions
-       WHERE player_profile_id = $1
-       ORDER BY competition_id, encounter_id, official_slot`,
-      [playerProfileId],
+       WHERE player_profile_id = ANY($1::text[])
+       ORDER BY player_profile_id, competition_id, encounter_id, official_slot`,
+      [[...new Set(playerProfileIds)]],
     );
     return result.rows.map(rehydrateContribution);
   }
@@ -239,12 +247,27 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
   constructor(private readonly pool: Pool) {}
 
   async upsert(stats: PlayerCompetitionStats): Promise<void> {
+    await this.upsertMany([stats]);
+  }
+
+  async upsertMany(stats: readonly PlayerCompetitionStats[]): Promise<void> {
+    if (stats.length === 0) return;
     await getPgExecutor(this.pool).query(
       `INSERT INTO player_competition_stats (
          player_profile_id, competition_id, organization_id,
          matches_played, minutes, totals, averages, per90, partial,
          source_revision_max, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11)
+       )
+       SELECT player_profile_id, competition_id, organization_id, matches_played, minutes,
+              totals::jsonb, averages::jsonb, per90::jsonb, partial::jsonb,
+              source_revision_max, updated_at
+       FROM UNNEST(
+         $1::text[], $2::text[], $3::text[], $4::int[], $5::float8[], $6::text[], $7::text[],
+         $8::text[], $9::text[], $10::int[], $11::timestamptz[]
+       ) AS input(
+         player_profile_id, competition_id, organization_id, matches_played, minutes, totals,
+         averages, per90, partial, source_revision_max, updated_at
+       )
        ON CONFLICT (player_profile_id, competition_id) DO UPDATE SET
          organization_id = EXCLUDED.organization_id,
          matches_played = EXCLUDED.matches_played,
@@ -256,18 +279,30 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
          source_revision_max = EXCLUDED.source_revision_max,
          updated_at = EXCLUDED.updated_at`,
       [
-        stats.playerProfileId,
-        stats.competitionId,
-        stats.organizationId,
-        stats.matchesPlayed,
-        stats.minutes,
-        JSON.stringify(stats.totals),
-        JSON.stringify(stats.averages),
-        JSON.stringify(stats.per90),
-        JSON.stringify(stats.partial),
-        stats.sourceRevisionMax,
-        stats.updatedAt.toISOString(),
+        stats.map((row) => row.playerProfileId),
+        stats.map((row) => row.competitionId),
+        stats.map((row) => row.organizationId),
+        stats.map((row) => row.matchesPlayed),
+        stats.map((row) => row.minutes),
+        stats.map((row) => JSON.stringify(row.totals)),
+        stats.map((row) => JSON.stringify(row.averages)),
+        stats.map((row) => JSON.stringify(row.per90)),
+        stats.map((row) => JSON.stringify(row.partial)),
+        stats.map((row) => row.sourceRevisionMax),
+        stats.map((row) => row.updatedAt.toISOString()),
       ],
+    );
+  }
+
+  async deleteByPlayersAndCompetition(
+    playerProfileIds: readonly string[],
+    competitionId: CompetitionId,
+  ): Promise<void> {
+    if (playerProfileIds.length === 0) return;
+    await getPgExecutor(this.pool).query(
+      `DELETE FROM player_competition_stats
+       WHERE player_profile_id = ANY($1::text[]) AND competition_id = $2`,
+      [[...playerProfileIds], competitionId],
     );
   }
 
@@ -300,10 +335,7 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
     playerProfileId: string,
     competitionId: CompetitionId,
   ): Promise<void> {
-    await getPgExecutor(this.pool).query(
-      `DELETE FROM player_competition_stats WHERE player_profile_id = $1 AND competition_id = $2`,
-      [playerProfileId, competitionId],
-    );
+    await this.deleteByPlayersAndCompetition([playerProfileId], competitionId);
   }
 
   async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
@@ -318,11 +350,25 @@ export class PostgresPlayerPersonalStatsRepository implements PlayerPersonalStat
   constructor(private readonly pool: Pool) {}
 
   async upsert(stats: PlayerPersonalStats): Promise<void> {
+    await this.upsertMany([stats]);
+  }
+
+  async upsertMany(stats: readonly PlayerPersonalStats[]): Promise<void> {
+    if (stats.length === 0) return;
     await getPgExecutor(this.pool).query(
       `INSERT INTO player_personal_stats (
          player_profile_id, matches_played, minutes, totals, averages, per90, partial,
          source_revision_max, updated_at
-       ) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9)
+       )
+       SELECT player_profile_id, matches_played, minutes, totals::jsonb, averages::jsonb,
+              per90::jsonb, partial::jsonb, source_revision_max, updated_at
+       FROM UNNEST(
+         $1::text[], $2::int[], $3::float8[], $4::text[], $5::text[], $6::text[], $7::text[],
+         $8::int[], $9::timestamptz[]
+       ) AS input(
+         player_profile_id, matches_played, minutes, totals, averages, per90, partial,
+         source_revision_max, updated_at
+       )
        ON CONFLICT (player_profile_id) DO UPDATE SET
          matches_played = EXCLUDED.matches_played,
          minutes = EXCLUDED.minutes,
@@ -333,16 +379,24 @@ export class PostgresPlayerPersonalStatsRepository implements PlayerPersonalStat
          source_revision_max = EXCLUDED.source_revision_max,
          updated_at = EXCLUDED.updated_at`,
       [
-        stats.playerProfileId,
-        stats.matchesPlayed,
-        stats.minutes,
-        JSON.stringify(stats.totals),
-        JSON.stringify(stats.averages),
-        JSON.stringify(stats.per90),
-        JSON.stringify(stats.partial),
-        stats.sourceRevisionMax,
-        stats.updatedAt.toISOString(),
+        stats.map((row) => row.playerProfileId),
+        stats.map((row) => row.matchesPlayed),
+        stats.map((row) => row.minutes),
+        stats.map((row) => JSON.stringify(row.totals)),
+        stats.map((row) => JSON.stringify(row.averages)),
+        stats.map((row) => JSON.stringify(row.per90)),
+        stats.map((row) => JSON.stringify(row.partial)),
+        stats.map((row) => row.sourceRevisionMax),
+        stats.map((row) => row.updatedAt.toISOString()),
       ],
+    );
+  }
+
+  async deleteByPlayerProfiles(playerProfileIds: readonly string[]): Promise<void> {
+    if (playerProfileIds.length === 0) return;
+    await getPgExecutor(this.pool).query(
+      `DELETE FROM player_personal_stats WHERE player_profile_id = ANY($1::text[])`,
+      [[...playerProfileIds]],
     );
   }
 
@@ -358,26 +412,6 @@ export class PostgresPlayerPersonalStatsRepository implements PlayerPersonalStat
   }
 
   async deleteByPlayerProfile(playerProfileId: string): Promise<void> {
-    await getPgExecutor(this.pool).query(
-      `DELETE FROM player_personal_stats WHERE player_profile_id = $1`,
-      [playerProfileId],
-    );
+    await this.deleteByPlayerProfiles([playerProfileId]);
   }
-}
-
-function matchedContributionFilters(input: MatchedPlayerContributionQuery) {
-  const params: unknown[] = [input.playerProfileId];
-  const filters = [`player_profile_id = $1`, `correlation_status = 'matched'`];
-  for (const [column, value] of [
-    ["competition_id", input.competitionId],
-    ["team_id", input.teamId],
-    ["game_edition", input.gameEdition],
-    ["platform", input.platform],
-    ["position", input.position],
-  ] as const) {
-    if (value === undefined) continue;
-    params.push(value);
-    filters.push(`${column} = $${params.length}`);
-  }
-  return { filters, params };
 }

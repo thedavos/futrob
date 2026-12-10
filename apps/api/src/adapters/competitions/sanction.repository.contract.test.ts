@@ -252,7 +252,7 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
       const existing = command === "revoke" ? await impose() : null;
       if (existing?.isErr()) throw existing.error;
       const before = await state();
-      const rebuild = modules.statistics.useCases.rebuildCompetitionStatistics;
+      const rebuild = modules.statistics.useCases.refreshCompetitionStandings;
       const writer = modules.notifications.writer;
       const originalRebuild = rebuild.execute.bind(rebuild);
       const originalRecord = writer.record.bind(writer);
@@ -365,8 +365,23 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
   it("rebuilds official matches plus active deductions identically and restores points on revocation", async () => {
     const { modules, scope, impose, state } = await composition();
     const before = await state();
+    const contributions = () =>
+      isolated.pool.query(
+        `SELECT id, revision FROM player_match_contributions
+         UNION ALL SELECT id, revision FROM team_match_contributions ORDER BY id`,
+      );
+    const projected = (await contributions()).rows;
+    // A deduction recomputes the tables only: no player or result is projected again (#403).
+    const reprojections = [
+      vi.spyOn(modules.statistics.useCases.rebuildCompetitionStatistics, "execute"),
+      vi.spyOn(modules.statistics.useCases.projectOfficialResult, "execute"),
+      vi.spyOn(modules.statistics.useCases.rebuildCompetitionRankings, "execute"),
+    ];
     const imposed = await impose();
     if (imposed.isErr()) throw imposed.error;
+    expect(reprojections.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
+    for (const spy of reprojections) spy.mockRestore();
+    expect((await contributions()).rows).toEqual(projected);
     const deducted = await state();
     const previous = before.standings?.tables[0]?.rows.find(
       (row) => row.teamId === performanceHome,

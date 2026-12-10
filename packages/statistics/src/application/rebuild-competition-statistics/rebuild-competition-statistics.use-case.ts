@@ -29,6 +29,7 @@ import type { PlayerPersonalStatsRepository } from "../../domain/ports/player-pe
 import type { TeamCompetitionStatsRepository } from "../../domain/ports/team-competition-stats.repository.ts";
 import type { TeamMatchContributionRepository } from "../../domain/ports/team-match-contribution.repository.ts";
 import type { CompetitionStandingStructureReaderPort } from "../../domain/ports/competition-standing-structure-reader.port.ts";
+import type { EncounterStageReaderPort } from "../../domain/ports/encounter-stage-reader.port.ts";
 import {
   saveCompetitionStandings,
   savePlayerAggregates,
@@ -70,6 +71,8 @@ export interface RebuildCompetitionStatisticsDependencies {
   /** Tables of the current fixture (#359); absent keeps one competition-wide table. */
   readonly standingStructure?: CompetitionStandingStructureReaderPort;
   readonly encounterReader?: EncounterReaderPort;
+  /** Stages of many Encounters in one read, for the points rules of each (#403). */
+  readonly encounterStages?: EncounterStageReaderPort;
   readonly rebuildRankings: Pick<RebuildCompetitionRankingsUseCase, "execute">;
   readonly teamPerformanceLock?: TeamPerformanceRankingLockPort;
   readonly teamPerformanceSources?: TeamPerformanceSourcePort;
@@ -198,26 +201,32 @@ export class RebuildCompetitionStatisticsUseCase {
     if (!organizationId) return;
 
     const updatedAt = this.deps.clock.now();
-    for (const playerProfileId of affectedPlayerProfiles) {
-      await savePlayerAggregates(this.deps, {
+    const personal = new Map<string, PlayerMatchContribution[]>();
+    const players = [...affectedPlayerProfiles];
+    for (const contribution of players.length === 0
+      ? []
+      : await this.deps.contributions.listByPlayerProfiles(players)) {
+      if (contribution.correlationStatus !== "matched" || contribution.playerProfileId === null) {
+        continue;
+      }
+      const list = personal.get(contribution.playerProfileId) ?? [];
+      list.push(contribution);
+      personal.set(contribution.playerProfileId, list);
+    }
+    await savePlayerAggregates(this.deps, {
+      competitionId,
+      organizationId,
+      players: players.map((playerProfileId) => ({
         playerProfileId,
-        competitionId,
-        organizationId,
         competitionContributions: current.filter(
           (contribution) =>
             contribution.correlationStatus === "matched" &&
             contribution.playerProfileId === playerProfileId,
         ),
-        personalContributions: (
-          await this.deps.contributions.listByPlayerProfile(playerProfileId)
-        ).filter(
-          (contribution) =>
-            contribution.correlationStatus === "matched" &&
-            contribution.playerProfileId === playerProfileId,
-        ),
-        updatedAt,
-      });
-    }
+        personalContributions: personal.get(playerProfileId) ?? [],
+      })),
+      updatedAt,
+    });
   }
 
   private async rebuildTeamAggregates(

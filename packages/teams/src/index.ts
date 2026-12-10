@@ -26,6 +26,11 @@ export {
 } from "./domain/policies/roster-capacity.ts";
 export type { PlayerProfileRepository } from "./domain/ports/player-profile.repository.ts";
 export type { PlayerGameAccountRepository } from "./domain/ports/player-game-account.repository.ts";
+export type {
+  CompetitionRosterBatchReader,
+  PlayerGameAccountBatchReader,
+  PlayerProfileBatchReader,
+} from "./domain/ports/batch-readers.port.ts";
 export type { PlayerExternalClubAssociationRepository } from "./domain/ports/player-external-club-association.repository.ts";
 export type { TeamRepository } from "./domain/ports/team.repository.ts";
 export type { CompetitionRosterMembershipRepository } from "./domain/ports/competition-roster-membership.repository.ts";

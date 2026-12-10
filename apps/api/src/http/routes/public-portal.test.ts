@@ -946,6 +946,11 @@ async function approve(
       },
     ],
   });
+  // Approval projects its result in the same transaction (ADR-0016).
+  const projected = await modules.statistics.useCases.projectOfficialResult.execute({
+    officialResultId: `official-result-secret-${encounter.id}`,
+  });
+  if (projected.isErr()) throw projected.error;
 }
 
 async function teamRefs(ctx: Setup): Promise<ReadonlyMap<string, string>> {
