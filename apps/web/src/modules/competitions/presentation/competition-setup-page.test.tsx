@@ -297,6 +297,40 @@ describe("guarding an unsaved competition draft", () => {
     expect(nameField()).toHaveValue("Liga Mía");
   });
 
+  it("keeps a confirmed save when a read that started before it lands afterwards", async () => {
+    const client = renderSetup("information");
+    await screen.findByRole("heading", { name: "Configurar competición" });
+    let resolveRead: (draft: CompetitionDraftDto) => void = () => {};
+    getCompetitionDraft.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      }),
+    );
+    void client.invalidateQueries({
+      queryKey: queryKeys.competitions.draft("org-1", "competition-1"),
+    });
+    await waitFor(() => expect(getCompetitionDraft).toHaveBeenCalledTimes(2));
+
+    fireEvent.change(nameField(), { target: { value: "Liga Renombrada" } });
+    updateCompetitionDraft.mockResolvedValueOnce({
+      ...leagueDraft,
+      competition: { ...leagueDraft.competition, name: "Liga Renombrada" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() => expect(screen.queryByText("Cambios sin guardar")).toBeNull());
+
+    // The older read arrives after the save was confirmed.
+    await act(async () => resolveRead(leagueDraft));
+
+    expect(nameField()).toHaveValue("Liga Renombrada");
+    expect(screen.queryByText("Cambios sin guardar")).toBeNull();
+    expect(
+      client.getQueryData<CompetitionDraftDto>(
+        queryKeys.competitions.draft("org-1", "competition-1"),
+      )?.competition.name,
+    ).toBe("Liga Renombrada");
+  });
+
   it("compares edits with the last save the server accepted", async () => {
     const saves: {
       resolve: (draft: CompetitionDraftDto) => void;

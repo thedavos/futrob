@@ -408,10 +408,12 @@ Una primitiva nueva o una variante modificada requiere:
 
 Las listas filtrables (Enfrentamientos, Auditoría, Disputas, Competiciones) usan la URL como
 fuente de verdad: la ruta declara `validateSearch` con un esquema Zod tolerante
-(`.optional().catch(undefined)`), la página deriva los filtros del search y cada cambio navega
-con `replace: true` y `resetScroll: false`. Así Volver desde el detalle, recargar o compartir el
-enlace reabre el mismo corte, página y scroll. Un valor inválido o caducado (rango de fechas
-invertido, equipo que ya no está) se ignora en lugar de mostrar un vacío falso. Cambiar un
+(`.optional().catch(undefined)`) y la página deriva los filtros del search. Un cambio de filtro
+navega con `replace: true` y `resetScroll: false`, sin mover la vista; cambiar de página
+(Auditoría) vuelve arriba. Recargar o abrir el enlace en otra sesión recupera filtros y página
+desde la URL; Volver desde el detalle recupera además el scroll, que guarda el historial de la
+sesión (`scrollRestoration` del router, `UX-NAV-005`). Un valor inválido o caducado (rango de
+fechas invertido, equipo que ya no está) se ignora en lugar de mostrar un vacío falso. Cambiar un
 filtro reinicia la paginación.
 
 `FilterBar` (`apps/web/src/shared/presentation/filters/`) compone:
