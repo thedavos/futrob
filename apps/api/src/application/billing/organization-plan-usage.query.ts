@@ -3,7 +3,6 @@ import type {
   OrganizationPlanOverview,
   BillingForbidden,
 } from "@futrob/billing";
-import { isActiveCompetitionStatus, type CompetitionRepository } from "@futrob/competitions";
 import type { StaffSeatHoldersPort } from "@futrob/organizations";
 import { ok, type ActorId, type OrganizationId, type Result } from "@futrob/shared-kernel";
 
@@ -19,7 +18,10 @@ export class OrganizationPlanUsageQuery {
   constructor(
     private readonly deps: {
       readonly plan: GetOrganizationPlanUseCase;
-      readonly competitions: Pick<CompetitionRepository, "listByOrganization">;
+      /** Counts with `ACTIVE_COMPETITION_STATUSES`, the statuses the plan limit counts. */
+      readonly activeCompetitions: {
+        countActive(organizationId: OrganizationId): Promise<number>;
+      };
       readonly staffSeatHolders: Pick<StaffSeatHoldersPort, "listHolders">;
     },
   ) {}
@@ -30,18 +32,13 @@ export class OrganizationPlanUsageQuery {
   }): Promise<Result<OrganizationPlanUsage, BillingForbidden>> {
     const overview = await this.deps.plan.execute(input);
     if (!overview.isOk()) return overview;
-    const [competitions, staffSeatHolders] = await Promise.all([
-      this.deps.competitions.listByOrganization(input.organizationId),
+    const [activeCompetitions, staffSeatHolders] = await Promise.all([
+      this.deps.activeCompetitions.countActive(input.organizationId),
       this.deps.staffSeatHolders.listHolders(input.organizationId),
     ]);
     return ok({
       ...overview.value,
-      usage: {
-        activeCompetitions: competitions.filter((competition) =>
-          isActiveCompetitionStatus(competition.status),
-        ).length,
-        staffMembers: staffSeatHolders.size,
-      },
+      usage: { activeCompetitions, staffMembers: staffSeatHolders.size },
     });
   }
 }

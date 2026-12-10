@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-09-22
-- Actualizada: 2026-11-25
+- Actualizada: 2026-12-09
 - Relacionado: [ADR-0004](/docs/adr/0004-multi-tenant-d1-scoping.md) · [ADR-0015](/docs/adr/0015-auth-extraction.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
 
@@ -29,7 +29,22 @@ Un listado que decide la misma capacidad sobre muchos scopes hermanos usa
 incluidos sus grants específicos, pero las lecturas compartidas (rol de plataforma,
 organización, competición, perfil, rosters, inscripciones, snapshots de Encounter y grants)
 se cargan una vez por petición. Un listado no sustituye la decisión de cada Encounter por
-la de su competición.
+la de su competición. Un listado paginado filtra por acceso antes de aplicar el cursor, así
+que las páginas y los cursores solo recorren scopes legibles, y carga detalles solo para la
+página resultante.
+
+Las lecturas de un scope que dependen solo del scope (rol de plataforma, organización,
+membresías, competición, equipo, inscripción, Encounter y perfil) se inician juntas; solo las
+lecturas de roster esperan al perfil y la inscripción del roster espera al roster. Dentro de
+una transacción las lecturas siguen una tras otra, porque comparten su única conexión. La
+precedencia y los motivos de denegación no cambian: se evalúan en el mismo orden.
+
+Dentro de una petición HTTP `GET`/`HEAD`, la autoridad resuelta para cada `(actor, scope)`
+(capas y grants) se memoriza para el resto de esa petición, así que varias decisiones o
+`EffectiveAccess` sobre el mismo scope leen Postgres una vez. Las peticiones que escriben y
+las decisiones dentro de una transacción (incluidas las de snapshot de lectura) no usan la
+memoria: una mutación de acceso en la misma petición nunca se decide con autoridad anterior.
+Una resolución fallida no queda memorizada y la memoria no cruza peticiones ni actores.
 
 ### Precedencia
 
@@ -95,7 +110,8 @@ El resolver y sus pruebas existen. La cobertura de cada caso de uso se comprueba
 flujo; este ADR no afirma que todo endpoint haya sido auditado.
 
 - [AuthorizationPort y AuthorizationBatchPort](/packages/shared-kernel/src/authorization.port.ts).
-- [Resolver y relaciones de scope](/apps/api/src/adapters/authorization/contextual-authorization.adapter.ts).
+- [Resolver y relaciones de scope](/apps/api/src/adapters/authorization/contextual-authorization.adapter.ts)
+  y [memoria por petición](/apps/api/src/context/authorization-request-memo.ts).
 - [Precedencia](/apps/api/src/adapters/authorization/contextual-resolution.ts).
 - [Pruebas de resolución](/apps/api/src/adapters/authorization/contextual-authorization.adapter.test.ts)
   y [matriz](/apps/api/src/adapters/authorization/rbac-matrix.test.ts).

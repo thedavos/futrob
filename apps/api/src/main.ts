@@ -16,7 +16,10 @@ import {
   styledConsoleCorrelationLogger,
 } from "@/context/styled-console-logger.ts";
 import { createModules } from "@/di/create-modules.ts";
-import { rateLimitSettingsFromEnv } from "@/di/rate-limits.composition.ts";
+import {
+  rateLimitSettingsFromEnv,
+  startRateLimitWindowPurge,
+} from "@/di/rate-limits.composition.ts";
 import { flushSentry, initSentry, registerGlobalSentryHandlers } from "@/observability/sentry.ts";
 import { loadDotEnvFile } from "@/utils/load-dotenv.ts";
 import { asActorId } from "@futrob/shared-kernel";
@@ -33,13 +36,16 @@ registerGlobalSentryHandlers();
 const pool = createPostgresPool(
   env.databaseUrl,
   (error) =>
-    apiConsoleLogger.error("postgres.pool.idle_error", { pool: "product", errorName: error.name }),
+    apiConsoleLogger.error("postgres.pool.connection_error", {
+      pool: "product",
+      errorName: error.name,
+    }),
   { max: env.dbPoolMax },
 );
 const rateLimitPool = createRateLimitPostgresPool({
   databaseUrl: env.databaseUrl,
-  onIdleError: (error) =>
-    apiConsoleLogger.error("postgres.pool.idle_error", {
+  onConnectionError: (error) =>
+    apiConsoleLogger.error("postgres.pool.connection_error", {
       pool: "rate_limit",
       errorName: error.name,
     }),
@@ -59,6 +65,9 @@ if (env.nodeEnv === "production" && !env.hasDedicatedBffSecret) {
   });
 }
 const { authInternal, verifyBearerSession } = createAuthIntegrationFromEnv(env, fetch);
+const rateLimit = rateLimitSettingsFromEnv(env.rateLimitFingerprintSecret, process.env, (error) =>
+  apiConsoleLogger.error(error.code, { variable: error.variable, reason: error.message }),
+);
 
 const modules = createModules({
   fetcher: fetch,
@@ -68,10 +77,15 @@ const modules = createModules({
   schedulingSystemActorId: env.schedulingSystemActorId,
   email,
   rateLimitPool,
-  rateLimit: rateLimitSettingsFromEnv(env.rateLimitFingerprintSecret, process.env, (error) =>
-    apiConsoleLogger.error(error.code, { variable: error.variable, reason: error.message }),
-  ),
+  rateLimit,
+  cachePlanCatalog: true,
   authInternal,
+});
+const rateLimitPurgeSchedule = startRateLimitWindowPurge({
+  pool: rateLimitPool,
+  clock: { now: () => new Date() },
+  settings: rateLimit,
+  onError: (error) => apiConsoleLogger.error("rate_limit.purge.failed", { errorName: error.name }),
 });
 if (env.initialSuperuserActorId) {
   try {
@@ -122,6 +136,7 @@ async function shutdown(signal: string): Promise<void> {
     new Promise<void>((resolve) => server.close(() => resolve())),
     new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_CLOSE_TIMEOUT_MS).unref()),
   ]);
+  await rateLimitPurgeSchedule?.stop().catch(() => undefined);
   await dbHealth.close().catch(() => undefined);
   await rateLimitPool?.end().catch(() => undefined);
   await flushSentry(SHUTDOWN_FLUSH_MS);

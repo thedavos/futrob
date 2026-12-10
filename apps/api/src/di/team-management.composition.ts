@@ -27,7 +27,10 @@ export function createTeamManagement(deps: {
         deps.competitions.entryRepository,
       ),
     },
-    teams: { find: deps.teams.repositories.teams.findById.bind(deps.teams.repositories.teams) },
+    teams: {
+      find: deps.teams.repositories.teams.findById.bind(deps.teams.repositories.teams),
+      findByIds: deps.teams.repositories.teams.findByIds.bind(deps.teams.repositories.teams),
+    },
     rosters: {
       list: deps.teams.repositories.rosters.listByTeam.bind(deps.teams.repositories.rosters),
     },

@@ -4,7 +4,10 @@ import {
   asCompetitionId,
   asOrganizationId,
   asTeamId,
+  type AuthorizationBatchPort,
+  type AuthorizationDecision,
   type AuthorizationPort,
+  type AuthorizationScope,
 } from "@futrob/shared-kernel";
 import type { CompetitionEntry } from "@futrob/competitions";
 import {
@@ -60,14 +63,21 @@ function dependencies(input?: {
   const teams = input?.teams ?? [team("team-1", "Barranco FC")];
   const entries = input?.entries ?? [entry("entry-1", "team-1")];
   const denied = new Set(input?.deniedTeamIds ?? []);
-  const authorization: AuthorizationPort = {
+  const decision = (
+    permission: AuthorizationDecision["permission"],
+    scope: AuthorizationScope,
+  ): AuthorizationDecision => ({
+    allowed: scope.teamId ? !denied.has(scope.teamId) : true,
+    permission,
+    scope,
+    reason: scope.teamId && denied.has(scope.teamId) ? "denied" : "allowed",
+  });
+  const authorization: AuthorizationPort & AuthorizationBatchPort = {
     async decide(request) {
-      return {
-        allowed: request.scope.teamId ? !denied.has(request.scope.teamId) : true,
-        permission: request.permission,
-        scope: request.scope,
-        reason: request.scope.teamId && denied.has(request.scope.teamId) ? "denied" : "allowed",
-      };
+      return decision(request.permission, request.scope);
+    },
+    async decideEach(request) {
+      return request.scopes.map((scope) => decision(request.permission, scope));
     },
     async getEffectiveAccess(request) {
       return { actorId: request.actorId, scope: request.scope, roles: [], permissions: [] };
@@ -90,6 +100,10 @@ function dependencies(input?: {
         teams.find(
           (candidate) => candidate.organizationId === organization && candidate.id === id,
         ) ?? null,
+      findByIds: async (organization, ids) =>
+        teams.filter(
+          (candidate) => candidate.organizationId === organization && ids.includes(candidate.id),
+        ),
     },
     rosters: { list: async () => input?.memberships ?? [] },
     rosterStates: { get: async () => input?.state ?? null },
@@ -149,6 +163,75 @@ describe("ListTeamRosterManagementUseCase", () => {
 
     const result = await useCase.execute({ actorId, organizationId, competitionId, limit: 25 });
     expect(result.items.map((item) => item.team.id)).toEqual(["team-1"]);
+  });
+});
+
+describe("ListTeamRosterManagementUseCase reads", () => {
+  it("decides every team in one batch and loads roster details only for the page", async () => {
+    const deps = dependencies({
+      teams: [
+        team("team-a", "Águilas"),
+        team("team-b", "Búhos"),
+        team("team-c", "Cóndores"),
+        team("team-d", "Delfines"),
+      ],
+      entries: [
+        entry("entry-a", "team-a"),
+        entry("entry-b", "team-b"),
+        entry("entry-c", "team-c"),
+        entry("entry-d", "team-d"),
+      ],
+      deniedTeamIds: ["team-b"],
+    });
+    const batches: (string | undefined)[][] = [];
+    const detailed: string[] = [];
+    const decideEach = deps.authorization.decideEach.bind(deps.authorization);
+    deps.authorization.decide = async () => {
+      throw new Error("The list must decide its teams in one batch");
+    };
+    deps.authorization.decideEach = async (request) => {
+      batches.push(request.scopes.map((scope) => scope.teamId));
+      return decideEach(request);
+    };
+    deps.rosters.list = async (_organization, _competition, teamId) => {
+      detailed.push(teamId);
+      return [];
+    };
+    deps.teams.find = async () => {
+      throw new Error("The list must read its teams in one batch");
+    };
+    const useCase = new ListTeamRosterManagementUseCase(deps);
+
+    const first = await useCase.execute({ actorId, organizationId, competitionId, limit: 2 });
+    const second = await useCase.execute({
+      actorId,
+      organizationId,
+      competitionId,
+      limit: 2,
+      cursor: first.nextCursor,
+    });
+
+    expect(batches).toEqual([
+      ["team-a", "team-b", "team-c", "team-d"],
+      ["team-a", "team-b", "team-c", "team-d"],
+    ]);
+    // The denied team never fills a page slot, so the cursor only spans readable teams.
+    expect(first.items.map((item) => item.team.id)).toEqual(["team-a", "team-c"]);
+    expect(second.items.map((item) => item.team.id)).toEqual(["team-d"]);
+    expect(second.nextCursor).toBeUndefined();
+    expect(detailed).toEqual(["team-a", "team-c", "team-d"]);
+  });
+
+  it("returns an empty page without deciding when the competition has no entries", async () => {
+    const deps = dependencies({ entries: [] });
+    deps.authorization.decideEach = async () => {
+      throw new Error("Nothing to decide");
+    };
+    const useCase = new ListTeamRosterManagementUseCase(deps);
+
+    await expect(
+      useCase.execute({ actorId, organizationId, competitionId, limit: 25 }),
+    ).resolves.toEqual({ items: [], nextCursor: undefined });
   });
 });
 

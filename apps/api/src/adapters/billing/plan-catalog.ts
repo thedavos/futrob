@@ -8,10 +8,11 @@ import {
   type OrganizationPlan,
   type PlanCatalogPort,
 } from "@futrob/billing";
+import type { ClockPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { parseJsonColumn } from "@/adapters/persistence/parse-json-column.ts";
-import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
+import { getPgExecutor, isInPgTransaction } from "@/adapters/persistence/pg-transaction.ts";
 
 const limitSchema = z.number().int().nonnegative().nullable();
 
@@ -71,37 +72,62 @@ function toActorAddOn(row: PlanRow): ActorAddOnPlan | null {
   };
 }
 
-/** Reads the catalog per call so a data change applies without a restart. */
+/** How long the API reuses the plan catalog before reading it again. */
+export const PLAN_CATALOG_CACHE_TTL_MS = 30_000;
+
+/**
+ * Reads `billing_plans`, a table of a few rows that changes by hand. With `cacheTtlMs` the
+ * whole table is reused for that long, so a catalog edit applies within it and without a
+ * restart. Subscriptions are never cached here. Inside a transaction the catalog is read
+ * from that transaction, so a write and its checks see the same catalog. Without
+ * `cacheTtlMs` every call reads, as tests expect.
+ */
 export class PostgresPlanCatalog implements PlanCatalogPort {
-  constructor(private readonly pool: Pool) {}
+  private cached: {
+    readonly expiresAtMs: number;
+    readonly rows: Promise<readonly PlanRow[]>;
+  } | null = null;
+
+  constructor(
+    private readonly pool: Pool,
+    private readonly cache: Readonly<{ cacheTtlMs: number; clock: ClockPort }> | null = null,
+  ) {}
 
   async findOrganizationPlan(key: OrganizationPlan["key"]) {
-    const row = await this.findRow(key);
+    const row = (await this.rows()).find((candidate) => candidate.key === key);
     return row ? toOrganizationPlan(row) : null;
   }
 
   async findActorAddOn(key: ActorAddOnPlan["key"]) {
-    const row = await this.findRow(key);
+    const row = (await this.rows()).find((candidate) => candidate.key === key);
     return row ? toActorAddOn(row) : null;
   }
 
   async listOrganizationPlans() {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT key, subject_type, version, entitlements FROM billing_plans
-       WHERE subject_type = 'organization'`,
-    );
-    const plans = result.rows
-      .map((row) => toOrganizationPlan(planRowSchema.parse(row)))
+    const plans = (await this.rows())
+      .map(toOrganizationPlan)
       .filter((plan): plan is OrganizationPlan => plan !== null);
     return sortByUpgradeOrder(plans);
   }
 
-  private async findRow(key: string): Promise<PlanRow | null> {
+  private rows(): Promise<readonly PlanRow[]> {
+    if (!this.cache || this.cache.cacheTtlMs <= 0 || isInPgTransaction()) return this.loadRows();
+    const nowMs = this.cache.clock.now().getTime();
+    if (this.cached && this.cached.expiresAtMs > nowMs) return this.cached.rows;
+    const rows = this.loadRows();
+    const entry = { expiresAtMs: nowMs + this.cache.cacheTtlMs, rows };
+    this.cached = entry;
+    rows.catch(() => {
+      if (this.cached === entry) this.cached = null;
+    });
+    return rows;
+  }
+
+  private async loadRows(): Promise<readonly PlanRow[]> {
     const result = await getPgExecutor(this.pool).query(
-      "SELECT key, subject_type, version, entitlements FROM billing_plans WHERE key = $1",
-      [key],
+      "SELECT key, subject_type, version, entitlements FROM billing_plans",
     );
-    return result.rows[0] ? planRowSchema.parse(result.rows[0]) : null;
+    return result.rows.map((row) => planRowSchema.parse(row));
   }
 }
 

@@ -9,10 +9,23 @@ export interface PostgresHealth {
 }
 
 /**
- * Receives errors of idle pooled connections (database restart, failover, network reset).
- * pg emits them as an `error` event; without a listener Node crashes the process.
+ * Receives errors of pooled connections that arrive outside a query: a database restart,
+ * failover or network reset, or Postgres ending a transaction left idle. pg emits them as
+ * an `error` event; without a listener Node crashes the process.
  */
-export type IdleConnectionErrorHandler = (error: Error) => void;
+export type ConnectionErrorHandler = (error: Error) => void;
+
+/**
+ * pg-pool listens for a connection's errors only while it sits idle in the pool. A
+ * checked-out connection emits on itself, for example when Postgres ends its transaction
+ * after `idle_in_transaction_session_timeout`; its next query then fails and its holder
+ * releases it with the error, which removes it from the pool.
+ */
+function reportConnectionErrors(pool: Pool, onError: ConnectionErrorHandler): void {
+  pool.on("error", onError);
+  pool.on("acquire", (client) => client.on("error", onError));
+  pool.on("release", (_error, client) => client.removeListener("error", onError));
+}
 
 export type ProductPoolLimits = Readonly<{
   /** Maximum pooled connections for product queries and transactions. */
@@ -23,13 +36,25 @@ export type ProductPoolLimits = Readonly<{
   statementTimeoutMillis: number;
   /** How long an idle connection stays open before closing. */
   idleTimeoutMillis: number;
+  /**
+   * Server side: longest a session may sit idle inside an open transaction before Postgres
+   * ends it, releasing its row and advisory locks. It bounds one gap between statements,
+   * not the whole transaction.
+   */
+  idleInTransactionTimeoutMillis: number;
 }>;
 
+/**
+ * The idle-in-transaction bound is twice the statement timeout: a transaction may wait
+ * for another pooled query (connection wait plus statement) between its own statements,
+ * but provider HTTP calls run outside transactions.
+ */
 export const DEFAULT_PRODUCT_POOL_LIMITS = {
   max: 15,
   connectionTimeoutMillis: 3_000,
   statementTimeoutMillis: 15_000,
   idleTimeoutMillis: 60_000,
+  idleInTransactionTimeoutMillis: 30_000,
 } as const satisfies ProductPoolLimits;
 
 /**
@@ -38,7 +63,7 @@ export const DEFAULT_PRODUCT_POOL_LIMITS = {
  */
 export function createPostgresPool(
   databaseUrl: string | undefined,
-  onIdleError: IdleConnectionErrorHandler,
+  onConnectionError: ConnectionErrorHandler,
   limits: Partial<ProductPoolLimits> = {},
 ): Pool | undefined {
   if (!databaseUrl) {
@@ -50,10 +75,11 @@ export function createPostgresPool(
     max: resolved.max,
     connectionTimeoutMillis: resolved.connectionTimeoutMillis,
     statement_timeout: resolved.statementTimeoutMillis,
+    idle_in_transaction_session_timeout: resolved.idleInTransactionTimeoutMillis,
     idleTimeoutMillis: resolved.idleTimeoutMillis,
     keepAlive: true,
   });
-  pool.on("error", onIdleError);
+  reportConnectionErrors(pool, onConnectionError);
   return pool;
 }
 
@@ -70,8 +96,9 @@ export type RateLimitPoolLimits = Readonly<{
 
 /**
  * The client-side bound of a whole check, network stalls included, is the limiter's
- * `RATE_LIMIT_CHECK_BUDGET_MS`; these limits only bound its parts. Not measured against
- * Railway or Neon.
+ * `RATE_LIMIT_CHECK_BUDGET_MS`; these limits only bound its parts. The row-lock wait is set
+ * by the check's own statement (`RATE_LIMIT_LOCK_TIMEOUT_MS`), because Neon's proxy drops
+ * startup parameters such as `statement_timeout`. Not measured against Railway or Neon.
  */
 export const RATE_LIMIT_POOL_LIMITS = {
   max: 5,
@@ -88,7 +115,7 @@ export const RATE_LIMIT_POOL_LIMITS = {
 export function createRateLimitPostgresPool(
   input: Readonly<{
     databaseUrl: string | undefined;
-    onIdleError: IdleConnectionErrorHandler;
+    onConnectionError: ConnectionErrorHandler;
     limits?: RateLimitPoolLimits;
     /** Postgres startup options, such as `-c search_path=...` in tests. */
     options?: string;
@@ -107,7 +134,7 @@ export function createRateLimitPostgresPool(
     keepAlive: true,
     options: input.options,
   });
-  pool.on("error", input.onIdleError);
+  reportConnectionErrors(pool, input.onConnectionError);
   return pool;
 }
 

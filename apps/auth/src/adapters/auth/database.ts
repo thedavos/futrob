@@ -13,6 +13,12 @@ export const DEFAULT_AUTH_DB_POOL_MAX = 10;
 export const AUTH_DB_CONNECTION_TIMEOUT_MS = 2_000;
 export const AUTH_DB_IDLE_TIMEOUT_MS = 60_000;
 export const AUTH_DB_STATEMENT_TIMEOUT_MS = 5_000;
+/**
+ * Longest one gap between statements of an open transaction. Actor provisioning holds an
+ * advisory lock in its transaction and makes no outside calls there, so twice the
+ * statement timeout ends only a stuck session and releases its lock and connection.
+ */
+export const AUTH_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS = 10_000;
 
 export interface AuthPoolOptions {
   readonly max?: number;
@@ -26,7 +32,7 @@ export interface AuthPoolOptions {
  */
 export function createAuthPool(
   connectionString: string,
-  onIdleError: (cause: Error) => void,
+  onConnectionError: (cause: Error) => void,
   options: AuthPoolOptions = {},
 ): Pool {
   const pool = new pg.Pool({
@@ -35,8 +41,22 @@ export function createAuthPool(
     connectionTimeoutMillis: AUTH_DB_CONNECTION_TIMEOUT_MS,
     idleTimeoutMillis: AUTH_DB_IDLE_TIMEOUT_MS,
     statement_timeout: AUTH_DB_STATEMENT_TIMEOUT_MS,
+    idle_in_transaction_session_timeout: AUTH_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS,
+    // Detects dead peers (failover, NAT reset) on idle sockets, like the API pools.
+    keepAlive: true,
   });
-  // An idle client that loses its connection emits here; without a listener Node exits.
-  pool.on("error", onIdleError);
+  reportConnectionErrors(pool, onConnectionError);
   return pool;
+}
+
+/**
+ * A connection that loses its server outside a query (restart, failover, a transaction
+ * Postgres ends for idling) emits `error`; without a listener Node exits. pg-pool listens
+ * only while the connection sits idle, so a checked-out one gets the handler too. Its next
+ * query then fails and its holder releases it with the error.
+ */
+function reportConnectionErrors(pool: Pool, onError: (cause: Error) => void): void {
+  pool.on("error", onError);
+  pool.on("acquire", (client) => client.on("error", onError));
+  pool.on("release", (_error, client) => client.removeListener("error", onError));
 }

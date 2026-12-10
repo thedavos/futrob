@@ -14,6 +14,12 @@ import type {
 import { Panic } from "@futrob/shared-kernel";
 import { ROSTER_ROLE_PERMISSIONS, type CompetitionRosterMembership } from "@futrob/teams";
 import type { EncounterScheduleSnapshot as EncounterAuthorizationSnapshot } from "@futrob/scheduling";
+import type { AuthorizationRequestMemo } from "@/context/authorization-request-memo.ts";
+import {
+  openAuthorizationRequestMemo,
+  readsMayOverlap,
+  resolveOncePerRequest,
+} from "./scope-resolution-memo.ts";
 
 import {
   ALL_PERMISSIONS,
@@ -28,6 +34,7 @@ import {
 } from "./contextual-resolution.ts";
 import {
   layerSources,
+  startScopeReads,
   type AuthorizationSources,
   type LayerSources,
 } from "./contextual-sources.ts";
@@ -43,8 +50,23 @@ type ResolvedLayers =
   | { readonly ok: true; readonly layers: readonly Layer[] }
   | { readonly ok: false; readonly reason: "scope-not-found" | "scope-mismatch" };
 
+type Grants = Awaited<ReturnType<AuthorizationSources["grants"]["listForActorAndScopes"]>>;
+
+/** Everything a decision on one scope needs: its layers and the actor's grants over them. */
+type ScopeResolution =
+  | { readonly ok: true; readonly layers: readonly Layer[]; readonly grants: Grants }
+  | { readonly ok: false; readonly reason: "scope-not-found" | "scope-mismatch" };
+
+export type ContextualAuthorizationOptions = Readonly<{
+  /** Defaults to the open read-only request's memo, never inside a transaction. */
+  requestMemo?: () => AuthorizationRequestMemo | undefined;
+}>;
+
 export class ContextualAuthorizationAdapter implements AuthorizationPort, AuthorizationBatchPort {
-  constructor(private readonly deps: AuthorizationSources) {}
+  constructor(
+    private readonly deps: AuthorizationSources,
+    private readonly options: ContextualAuthorizationOptions = {},
+  ) {}
 
   async decide(request: {
     readonly actorId: ActorId;
@@ -65,27 +87,18 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
     readonly permission: Permission;
     readonly scopes: readonly AuthorizationScope[];
   }): Promise<readonly AuthorizationDecision[]> {
-    if (input.scopes.length === 0) return [];
-    const sources = await this.sourcesFor(input.scopes);
-    const resolved = await Promise.all(
-      input.scopes.map((scope) => this.resolveLayers(input.actorId, scope, sources)),
-    );
-    const grants = await this.grantsFor(input.actorId, input.scopes, resolved);
+    const resolutions = await this.resolveScopes(input.actorId, input.scopes);
     return input.scopes.map((scope, index): AuthorizationDecision => {
-      const layers = resolved[index];
-      if (!layers?.ok) {
+      const resolution = resolutions[index];
+      if (!resolution?.ok) {
         return {
           allowed: false,
           permission: input.permission,
           scope,
-          reason: layers?.reason ?? "scope-not-found",
+          reason: resolution?.reason ?? "scope-not-found",
         };
       }
-      const result = resolvePermission(
-        input.permission,
-        layers.layers,
-        grants.get(scope.organizationId ?? null) ?? [],
-      );
+      const result = resolvePermission(input.permission, resolution.layers, resolution.grants);
       return {
         allowed: result.allowed,
         permission: input.permission,
@@ -100,13 +113,9 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
     readonly scope: AuthorizationScope;
     readonly permissions?: readonly Permission[];
   }): Promise<EffectiveAccess> {
-    const resolved = await this.resolveLayers(
-      input.actorId,
-      input.scope,
-      await this.sourcesFor([input.scope]),
-    );
+    const [resolved] = await this.resolveScopes(input.actorId, [input.scope]);
     const requested = uniquePermissions(input.permissions ?? ALL_PERMISSIONS);
-    if (!resolved.ok) {
+    if (!resolved?.ok) {
       return {
         actorId: input.actorId,
         scope: input.scope,
@@ -118,17 +127,12 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
         })),
       };
     }
-    const grants = await this.deps.grants.listForActorAndScopes(
-      input.actorId,
-      input.scope.organizationId ?? null,
-      resolved.layers.map(({ scopeType, scopeId }) => ({ scopeType, scopeId })),
-    );
     return {
       actorId: input.actorId,
       scope: input.scope,
       roles: resolved.layers.flatMap((layer) => layer.roles),
       permissions: requested.map((permission) => {
-        const result = resolvePermission(permission, resolved.layers, grants);
+        const result = resolvePermission(permission, resolved.layers, resolved.grants);
         return {
           permission,
           allowed: result.allowed,
@@ -136,6 +140,36 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
         };
       }),
     };
+  }
+
+  private resolveScopes(actorId: ActorId, scopes: readonly AuthorizationScope[]) {
+    if (scopes.length === 0) return Promise.resolve([]);
+    return resolveOncePerRequest({
+      memo: (this.options.requestMemo ?? openAuthorizationRequestMemo)(),
+      actorId,
+      scopes,
+      load: (missing) => this.loadScopes(actorId, missing),
+    });
+  }
+
+  private async loadScopes(
+    actorId: ActorId,
+    scopes: readonly AuthorizationScope[],
+  ): Promise<readonly ScopeResolution[]> {
+    const sources = await this.sourcesFor(scopes);
+    const resolved = await Promise.all(
+      scopes.map((scope) => this.resolveLayers(actorId, scope, sources)),
+    );
+    const grants = await this.grantsFor(actorId, scopes, resolved);
+    return scopes.map((scope, index): ScopeResolution => {
+      const layers = resolved[index];
+      if (!layers?.ok) return { ok: false, reason: layers?.reason ?? "scope-not-found" };
+      return {
+        ok: true,
+        layers: layers.layers,
+        grants: grants.get(scope.organizationId ?? null) ?? [],
+      };
+    });
   }
 
   /** Request-scoped reads: scopes sharing ancestors load them, and their Encounters, once. */
@@ -197,6 +231,7 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
       return { ok: false, reason: "scope-mismatch" };
     }
 
+    if (readsMayOverlap()) await startScopeReads(sources, actorId, scope);
     const layers: Layer[] = [];
     const superuser = await sources.superuser(actorId);
     layers.push({

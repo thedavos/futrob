@@ -10,7 +10,12 @@ import type {
   PlatformRoleRepository,
 } from "@futrob/organizations";
 import type { EncounterScheduleSnapshot as EncounterAuthorizationSnapshot } from "@futrob/scheduling";
-import type { ActorId, EncounterId, OrganizationId } from "@futrob/shared-kernel";
+import type {
+  ActorId,
+  AuthorizationScope,
+  EncounterId,
+  OrganizationId,
+} from "@futrob/shared-kernel";
 import type {
   CompetitionRosterMembershipRepository,
   PlayerProfileRepository,
@@ -91,6 +96,32 @@ export function layerSources(
         deps.rosters.listByPlayerProfile(...args),
     ),
   };
+}
+
+/**
+ * Starts together every read a scope implies on its own, so resolving its layers in
+ * precedence order then finds them loaded. Only the roster reads wait, for the profile.
+ */
+export async function startScopeReads(
+  sources: LayerSources,
+  actorId: ActorId,
+  scope: AuthorizationScope,
+): Promise<void> {
+  const { organizationId, competitionId, teamId, encounterId } = scope;
+  await Promise.all([
+    sources.superuser(actorId),
+    organizationId && sources.organization(organizationId),
+    organizationId && sources.organizationMembership(organizationId, actorId),
+    organizationId && competitionId && sources.competition(organizationId, competitionId),
+    organizationId && competitionId && sources.competitionMembership(competitionId, actorId),
+    encounterId && sources.encounter(encounterId),
+    organizationId && teamId && sources.team(organizationId, teamId),
+    organizationId &&
+      competitionId &&
+      teamId &&
+      sources.entry(organizationId, competitionId, teamId),
+    (competitionId || teamId || encounterId) && sources.profile(actorId),
+  ]);
 }
 
 function once<Args extends readonly string[], Result>(
