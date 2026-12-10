@@ -24,10 +24,7 @@ export function mapLeaderboardEntryToExternalClub(
     name,
     platform: entry.platform ?? input.platform,
     gameEdition: input.gameEdition,
-    imageUrl: buildEaClubCrestUrl(
-      input.gameEdition,
-      crestAssetIdFromCustomKit(fromInfo?.customKit),
-    ),
+    ...crestOf(input.gameEdition, fromInfo?.customKit),
   };
 }
 
@@ -41,8 +38,17 @@ export function mapClubInfoToExternalClub(
     name: info.name,
     platform: input.platform,
     gameEdition: input.gameEdition,
-    imageUrl: buildEaClubCrestUrl(input.gameEdition, crestAssetIdFromCustomKit(info.customKit)),
+    ...crestOf(input.gameEdition, info.customKit),
   };
+}
+
+/** The club's crest comes only from its `customKit`; EA returns it for clubs without matches too. */
+function crestOf(
+  gameEdition: string,
+  customKit: { readonly crestAssetId?: string } | undefined,
+): Pick<ExternalClub, "crestAssetId" | "imageUrl"> {
+  const crestAssetId = crestAssetIdFromCustomKit(customKit);
+  return { crestAssetId, imageUrl: buildEaClubCrestUrl(gameEdition, crestAssetId) };
 }
 
 function pickHomeAway(

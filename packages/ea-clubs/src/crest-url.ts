@@ -13,20 +13,34 @@ const EA_CLUB_CREST_CDN_BY_EDITION: ReadonlyMap<string, string> = new Map([
   ],
 ]);
 
+/** EA crest asset ids are decimal numbers; anything else never reaches a URL. */
+const CREST_ASSET_ID = /^[0-9]{1,20}$/;
+
+/** A crest asset id in EA's format, trimmed, or null. */
+export function parseEaCrestAssetId(value: string | null | undefined): string | null {
+  const id = value?.trim();
+  return id && CREST_ASSET_ID.test(id) ? id : null;
+}
+
+/** `"FC 26"`, `" fc26 "` and `"FC26"` all name the same edition. */
+function editionKey(gameEdition: string): string {
+  return gameEdition.replace(/\s+/g, "").toLowerCase();
+}
+
 export function buildEaClubCrestUrl(
   gameEdition: string,
   crestAssetId: string | null | undefined,
 ): string | null {
-  const id = crestAssetId?.trim();
+  const id = parseEaCrestAssetId(crestAssetId);
   if (!id) return null;
-  const baseUrl = EA_CLUB_CREST_CDN_BY_EDITION.get(gameEdition.trim().toLowerCase());
+  const baseUrl = EA_CLUB_CREST_CDN_BY_EDITION.get(editionKey(gameEdition));
   if (!baseUrl) return null;
   return `${baseUrl}/fcweb/crests/256x256/l${id}.png`;
 }
 
+/** The club's own crest from `customKit`, never the real-team `TEAM` fallback of match payloads. */
 export function crestAssetIdFromCustomKit(
   customKit: { readonly crestAssetId?: string } | null | undefined,
 ): string | null {
-  const id = customKit?.crestAssetId?.trim();
-  return id && id.length > 0 ? id : null;
+  return parseEaCrestAssetId(customKit?.crestAssetId);
 }

@@ -19,7 +19,11 @@ export {
   type EaPlayerMatchStats,
   type EaClubMatch,
 } from "./schemas.ts";
-export { buildEaClubCrestUrl, crestAssetIdFromCustomKit } from "./crest-url.ts";
+export {
+  buildEaClubCrestUrl,
+  crestAssetIdFromCustomKit,
+  parseEaCrestAssetId,
+} from "./crest-url.ts";
 export {
   mapLeaderboardEntryToExternalClub,
   mapClubInfoToExternalClub,

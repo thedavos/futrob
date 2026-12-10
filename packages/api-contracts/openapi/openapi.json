@@ -4543,6 +4543,41 @@
         ]
       }
     },
+    "/internal/teams/external-club-crests/run": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Lookups made in this run, by outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunExternalClubCrestChecksResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "runExternalClubCrestChecks",
+        "tags": [
+          "teams"
+        ],
+        "summary": "Store the EA crest of connected clubs that still have none",
+        "description": "Service-only Cron runner authenticated with the internal bearer secret. Asks EA `/clubs/info` for a small batch of EA club connections without a crest whose last lookup is older than an hour, never-checked first, and stores `customKit.crestAssetId` only while the team is still connected to the same provider, club, edition and platform. A failure leaves the connection as it was for a later run. The public team page shows only crests stored this way (ADR-0024). Retry converges.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/me/bootstrap": {
       "get": {
         "parameters": [
@@ -49503,6 +49538,39 @@
           "failed",
           "skipped"
         ]
+      },
+      "RunExternalClubCrestChecksResponse": {
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verified": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "withoutCrest": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unavailable": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "discarded": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "checked",
+          "verified",
+          "withoutCrest",
+          "unavailable",
+          "discarded"
+        ],
+        "additionalProperties": false
       },
       "RunScheduleChangeExpiryResponse": {
         "type": "object",

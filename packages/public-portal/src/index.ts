@@ -97,6 +97,7 @@ export {
 export type {
   PublicTeamDirectoryPort,
   PublicTeamIdentity,
+  PublicTeamProfileSource,
 } from "./domain/ports/public-team-directory.port.ts";
 export type {
   PublicOrganizationCompetitionSource,

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { CompetitionEntryRepository, CompetitionRepository } from "@futrob/competitions";
+import { buildEaClubCrestUrl } from "@futrob/ea-clubs";
 import type { OrganizationRepository } from "@futrob/organizations";
 import {
   asPublicCompetitionKey,
@@ -10,12 +11,15 @@ import {
   type PublicPlayerDirectoryPort,
   type PublicTeamDirectoryPort,
   type PublicTeamIdentity,
+  type PublicTeamProfileSource,
 } from "@futrob/public-portal";
 import type { FixturePlanRepository } from "@futrob/scheduling";
 import type { CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type {
   CompetitionRosterMembership,
   CompetitionRosterMembershipRepository,
+  ExternalClubConnection,
+  ExternalClubConnectionRepository,
   PlayerGameAccountRepository,
   TeamRepository,
 } from "@futrob/teams";
@@ -38,6 +42,8 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
         "listApprovedTeamIdsByCompetition" | "listByCompetition"
       >;
       readonly fixturePlans: Pick<FixturePlanRepository, "listActiveTeamIds">;
+      /** Read only for the stored provider crest; nothing a member declared. */
+      readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
     },
   ) {}
 
@@ -67,7 +73,7 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
   async findByRef(
     scope: PublicCompetitionScope,
     ref: string,
-  ): Promise<(PublicTeamIdentity & { readonly teamId: TeamId }) | null> {
+  ): Promise<PublicTeamProfileSource | null> {
     const [approved, fixtureTeams] = await Promise.all([
       this.approvedTeamIds(scope),
       this.deps.fixturePlans.listActiveTeamIds(scope.organizationId, scope.competitionId),
@@ -76,8 +82,12 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
       (candidate) => publicTeamRef(scope.competitionId, candidate) === ref,
     );
     if (!teamId) return null;
-    const identity = (await this.identitiesOf(scope, [teamId])).get(teamId);
-    return identity ? { teamId, ...identity } : null;
+    const [identities, connection] = await Promise.all([
+      this.identitiesOf(scope, [teamId]),
+      this.deps.connections.findByTeam(teamId),
+    ]);
+    const identity = identities.get(teamId);
+    return identity ? { teamId, ...identity, crestUrl: verifiedCrestUrl(connection) } : null;
   }
 
   private async approvedTeamIds(scope: PublicCompetitionScope): Promise<readonly TeamId[]> {
@@ -92,6 +102,15 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
       [];
     return entries.filter((entry) => entry.status === "approved").map((entry) => entry.teamId);
   }
+}
+
+/**
+ * The crest the server stored from EA `/clubs/info` for the connected club (ADR-0024). A crest
+ * URL a player sent with `player_external_club_associations` is never read here.
+ */
+function verifiedCrestUrl(connection: ExternalClubConnection | null): string | null {
+  if (connection?.providerKey !== "ea-clubs") return null;
+  return buildEaClubCrestUrl(connection.gameEdition, connection.crestAssetId);
 }
 
 /** A player's public name is the game account declared on their roster in this competition. */

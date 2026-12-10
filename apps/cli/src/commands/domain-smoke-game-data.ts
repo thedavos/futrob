@@ -19,6 +19,7 @@ function fakeClub(externalClubId: string, name: string): ExternalClub {
     platform: "common-gen5",
     gameEdition: "fc26",
     imageUrl: null,
+    crestAssetId: null,
   };
 }
 

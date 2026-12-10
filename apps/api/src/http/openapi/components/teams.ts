@@ -9,6 +9,7 @@ import {
   connectTeamExternalClubRequestSchema,
   teamExternalClubConnectionSchema,
   getTeamExternalClubResponseSchema,
+  runExternalClubCrestChecksResponseSchema,
   getMyTeamsResponseSchema,
   setActiveTeamRequestSchema,
   setActiveTeamResponseSchema,
@@ -44,6 +45,10 @@ export const TeamExternalClubConnection = namedSchema(
 export const GetTeamExternalClubResponse = namedSchema(
   "GetTeamExternalClubResponse",
   getTeamExternalClubResponseSchema,
+);
+export const RunExternalClubCrestChecksResponse = namedSchema(
+  "RunExternalClubCrestChecksResponse",
+  runExternalClubCrestChecksResponseSchema,
 );
 export const GetMyTeamsResponse = namedSchema("GetMyTeamsResponse", getMyTeamsResponseSchema);
 export const SetActiveTeamRequest = namedSchema("SetActiveTeamRequest", setActiveTeamRequestSchema);

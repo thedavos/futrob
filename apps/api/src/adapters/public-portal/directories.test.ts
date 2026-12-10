@@ -1,6 +1,7 @@
 import { asCompetitionId, asOrganizationId, asTeamId, type TeamId } from "@futrob/shared-kernel";
 import type { CompetitionRosterMembership, PlayerGameAccount, Team } from "@futrob/teams";
 import { describe, expect, it } from "vite-plus/test";
+import { InMemoryExternalClubConnectionRepository } from "@/adapters/teams/external-club-connection.repository.ts";
 import { RosterPublicPlayerDirectory, TeamsPublicTeamDirectory } from "./directories.ts";
 
 const scope = {
@@ -23,7 +24,9 @@ describe("public team directory", () => {
     let findByIdsCalls = 0;
     let approvedIdCalls = 0;
     let activeTeamIdCalls = 0;
+    const connections = new InMemoryExternalClubConnectionRepository();
     return {
+      connections,
       counts: () => ({ findByIdsCalls, approvedIdCalls, activeTeamIdCalls }),
       subject: new TeamsPublicTeamDirectory({
         teams: {
@@ -47,6 +50,7 @@ describe("public team directory", () => {
             return [teamA, teamB];
           },
         },
+        connections,
       }),
     };
   }
@@ -77,6 +81,7 @@ describe("public team directory", () => {
       teamId: teamA,
       name: "Alpha FC",
       ref: refOf(teamA),
+      crestUrl: null,
     });
     // In the fixture but not an approved entry.
     expect((await subject.findByRef(scope, refOf(teamB)))?.name).toBe("Beta FC");
@@ -86,6 +91,39 @@ describe("public team directory", () => {
     expect(await subject.findByRef(otherCompetition, refOf(teamA))).toBeNull();
     expect(counts().approvedIdCalls).toBe(5);
     expect(counts().activeTeamIdCalls).toBe(5);
+  });
+
+  it("builds the crest URL only from the crest stored from EA for the connected club", async () => {
+    const { subject, connections } = directory();
+    const ref = (await subject.identitiesOf(scope, [teamA])).get(teamA)?.ref ?? "missing";
+    const club = {
+      teamId: teamA,
+      providerKey: "ea-clubs" as const,
+      externalClubId: "10754",
+      externalClubName: "Fera",
+      gameEdition: "FC 26",
+      platform: "common-gen5",
+    };
+    await connections.upsert(club);
+    expect((await subject.findByRef(scope, ref))?.crestUrl).toBeNull();
+
+    const [request] = await connections.listDueForCrestCheck({
+      providerKeys: ["ea-clubs"],
+      checkedBefore: new Date("2026-12-10T12:00:00.000Z"),
+      limit: 1,
+    });
+    await connections.recordCrestCheck({
+      club: request!,
+      answer: { kind: "answered", crestAssetId: "99160122" },
+      checkedAt: new Date("2026-12-10T12:00:00.000Z"),
+    });
+    expect((await subject.findByRef(scope, ref))?.crestUrl).toBe(
+      "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160122.png",
+    );
+
+    // Switching club drops the crest of the previous one at once.
+    await connections.upsert({ ...club, externalClubId: "20001" });
+    expect((await subject.findByRef(scope, ref))?.crestUrl).toBeNull();
   });
 
   it("lists approved participants with their references in one team batch", async () => {

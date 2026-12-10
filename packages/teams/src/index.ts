@@ -1,4 +1,9 @@
-export type { ExternalClubConnection } from "./domain/entities/external-club-connection.ts";
+export {
+  isSameExternalClub,
+  type ExternalClubConnection,
+  type ExternalClubConnectionDraft,
+  type ExternalClubIdentity,
+} from "./domain/entities/external-club-connection.ts";
 export type { PlayerExternalClubAssociation } from "./domain/entities/player-external-club-association.ts";
 export type { PlayerProfile } from "./domain/entities/player-profile.ts";
 export type { Team } from "./domain/entities/team.ts";
@@ -41,6 +46,12 @@ export type {
 export type { CompetitionRosterStateRepository } from "./domain/ports/competition-roster-state.repository.ts";
 export type { ExternalClubConnectionRepository } from "./domain/ports/external-club-connection.repository.ts";
 export type { ExternalClubTeamReaderPort } from "./domain/ports/external-club-team-reader.port.ts";
+export type {
+  ExternalClubCrestAnswer,
+  ExternalClubCrestRepository,
+  ExternalClubCrestRequest,
+  ExternalClubCrestSourcePort,
+} from "./domain/ports/external-club-crest.port.ts";
 export type { RosterCapacityPort } from "./domain/ports/roster-capacity.port.ts";
 export type { RosterEntryGatePort } from "./domain/ports/roster-entry-gate.port.ts";
 export type {
@@ -164,6 +175,13 @@ export {
   type ConnectTeamExternalClubInput,
 } from "./application/connect-team-external-club/connect-team-external-club.use-case.ts";
 export { GetTeamExternalClubUseCase } from "./application/get-team-external-club/get-team-external-club.use-case.ts";
+export {
+  EXTERNAL_CLUB_CREST_BATCH_SIZE,
+  EXTERNAL_CLUB_CREST_RECHECK_MS,
+  VerifyTeamExternalClubCrestUseCase,
+  type ExternalClubCrestCheckOutcome,
+  type ExternalClubCrestCheckSummary,
+} from "./application/verify-team-external-club-crest/verify-team-external-club-crest.use-case.ts";
 export { ListRostersForPlayerUseCase } from "./application/list-rosters-for-player/list-rosters-for-player.use-case.ts";
 export {
   SetActiveTeamUseCase,

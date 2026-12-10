@@ -51,7 +51,10 @@ const row = (teamId: TeamId, position: number, points: number): PublicStandingsS
   form: ["win", "win"],
 });
 
-function useCase(overrides: { readonly status?: "draft" } = {}) {
+function useCase(
+  overrides: { readonly status?: "draft" } = {},
+  crests: ReadonlyMap<TeamId, string> = new Map(),
+) {
   const calendar = countingCalendar(async () => [
     {
       roundNumber: 2,
@@ -102,7 +105,7 @@ function useCase(overrides: { readonly status?: "draft" } = {}) {
     updatedAt: NOW,
   }));
   const players = roster(new Map([[BARRANCO, ["zeta_9", "AnaGol_10", "beto"]]]));
-  const teams = teamDirectory(TEAM_NAMES);
+  const teams = teamDirectory(TEAM_NAMES, undefined, crests);
   return {
     calendar,
     standings,
@@ -172,6 +175,21 @@ describe("GetPublicTeamUseCase", () => {
         },
       ],
     });
+  });
+
+  it("publishes the crest the directory verified with the provider", async () => {
+    const crestUrl =
+      "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160122.png";
+    const { subject } = useCase({}, new Map([[BARRANCO, crestUrl]]));
+
+    const barranco = await subject.execute({ key: PUBLIC_KEY, teamRef: "pub-ref-barranco-fc" });
+    const surquillo = await subject.execute({
+      key: PUBLIC_KEY,
+      teamRef: "pub-ref-surquillo-united",
+    });
+
+    expect(barranco.isOk() && barranco.value.crestUrl).toBe(crestUrl);
+    expect(surquillo.isOk() && surquillo.value.crestUrl).toBeNull();
   });
 
   it("carries no internal id of the team, competition or organization", async () => {

@@ -236,6 +236,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
 
   const gameData = createGameDataModule({
     providers: [eaProvider, new ManualGameDataAdapter()],
+    crestClubInfo: eaAdapter,
     ingestion: eaProvider,
     providerMatches,
     rawObservations,
@@ -288,6 +289,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     teams: teams.repositories.teams,
     rosters: teams.repositories.rosters,
     accounts: teams.repositories.accounts,
+    connections: teams.externalClubConnections,
   });
 
   encounterOpenSelection.bind(new ResultsOpenSelectionAdapter(results, activityFeed.selection));

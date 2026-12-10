@@ -205,6 +205,23 @@ export type ConnectTeamExternalClubResponse = z.infer<typeof connectTeamExternal
 export const getTeamExternalClubResponseSchema = teamExternalClubConnectionSchema.nullable();
 export type GetTeamExternalClubResponse = z.infer<typeof getTeamExternalClubResponseSchema>;
 
+/** Service-only Cron runner: EA crest lookups for connected clubs still without one (#399). */
+export const runExternalClubCrestChecksResponseSchema = z.strictObject({
+  /** Connections looked up in this run. */
+  checked: z.number().int().nonnegative(),
+  /** EA named a crest and it was stored. */
+  verified: z.number().int().nonnegative(),
+  /** EA answered without a crest. */
+  withoutCrest: z.number().int().nonnegative(),
+  /** EA failed; asked again on a later run. */
+  unavailable: z.number().int().nonnegative(),
+  /** The team switched club while EA answered; nothing was written. */
+  discarded: z.number().int().nonnegative(),
+});
+export type RunExternalClubCrestChecksResponse = z.infer<
+  typeof runExternalClubCrestChecksResponseSchema
+>;
+
 export const playerTeamMembershipSchema = z.object({
   membership: competitionRosterMembershipSchema,
   team: teamSchema,

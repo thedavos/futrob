@@ -29,6 +29,7 @@ describe("ea-clubs schemas and mappers", () => {
         name: "Fera Enjaulada",
         platform: "common-gen5",
         gameEdition: "fc26",
+        crestAssetId: "99160122",
         imageUrl:
           "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160122.png",
       },
@@ -45,9 +46,27 @@ describe("ea-clubs schemas and mappers", () => {
       name: "Fera Enjaulada",
       platform: "common-gen5",
       gameEdition: "fc26",
+      crestAssetId: "99160122",
       imageUrl:
         "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160122.png",
     });
+  });
+
+  it("takes the club crest only from a valid customKit id", () => {
+    const parsed = eaClubInfoMapSchema.parse(clubInfoFixture);
+    const info = parsed["10754"]!;
+    const withoutKit = mapClubInfoToExternalClub({ ...info, customKit: undefined }, context);
+    expect(withoutKit).toMatchObject({ crestAssetId: null, imageUrl: null });
+
+    const malformed = mapClubInfoToExternalClub(
+      { ...info, customKit: { ...info.customKit, crestAssetId: "99160122/../x" } },
+      context,
+    );
+    expect(malformed).toMatchObject({ crestAssetId: null, imageUrl: null });
+
+    expect(mapClubInfoToExternalClub(info, { ...context, gameEdition: "FC 26" }).imageUrl).toBe(
+      "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160122.png",
+    );
   });
 
   it("parses an empty object as no matches", () => {

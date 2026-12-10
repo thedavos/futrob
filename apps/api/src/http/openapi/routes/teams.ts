@@ -13,6 +13,7 @@ import {
   GetTeamExternalClubResponse,
   ListRosterResponse,
   RosterState,
+  RunExternalClubCrestChecksResponse,
   SetActiveTeamRequest,
   SetActiveTeamResponse,
   Team,
@@ -155,6 +156,22 @@ export const connectCompetitionTeamExternalClubRoute = defineRoute({
   body: ConnectTeamExternalClubRequest,
   success: { status: 200, description: "Persisted connection", schema: TeamExternalClubConnection },
   errors: [400, 401, 403, 404],
+});
+
+export const runExternalClubCrestChecksRoute = defineRoute({
+  method: "post",
+  path: "/internal/teams/external-club-crests/run",
+  operationId: "runExternalClubCrestChecks",
+  tags: ["teams"],
+  summary: "Store the EA crest of connected clubs that still have none",
+  description:
+    "Service-only Cron runner authenticated with the internal bearer secret. Asks EA `/clubs/info` for a small batch of EA club connections without a crest whose last lookup is older than an hour, never-checked first, and stores `customKit.crestAssetId` only while the team is still connected to the same provider, club, edition and platform. A failure leaves the connection as it was for a later run. The public team page shows only crests stored this way (ADR-0024). Retry converges.",
+  success: {
+    status: 200,
+    description: "Lookups made in this run, by outcome",
+    schema: RunExternalClubCrestChecksResponse,
+  },
+  errors: [401],
 });
 
 export const createRosterInvitationRoute = defineRoute({

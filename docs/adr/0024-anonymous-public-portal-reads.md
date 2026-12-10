@@ -3,7 +3,7 @@
 - Estado: Aceptada
 - Fecha: 2026-10-29 (actualizada 2026-11-10: URL pública y portal web; 2026-12-07: portada
   subida, deducciones, fichas de equipo y de organización, #368; 2026-12-10: `include=progress,champion`
-  y lectura compuesta `.../cover`, #406)
+  y lectura compuesta `.../cover`, #406; escudo de equipo verificado por EA, #399)
 - Relacionado: [ADR-0004](/docs/adr/0004-multi-tenant-d1-scoping.md) · [ADR-0005](/docs/adr/0005-typed-private-api.md) · [ADR-0018](/docs/adr/0018-authenticated-competition-discovery.md) · [ADR-0022](/docs/adr/0022-organization-profile-and-logo.md)
 - Extiende: ADR-0005 (un grupo de rutas anónimo de primera parte, junto al contrato privado) y ADR-0018 (la lectura anónima que aquel dejó fuera)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
@@ -91,16 +91,47 @@ estable, distinta en cada competición y no revela el id; no necesita secreto ni
 solo resuelve equipos que el portal ya nombra (participantes aprobados y equipos del fixture
 activo). Solo `TeamsPublicTeamDirectory` sabe calcularla; los casos de uso la tratan como opaca y
 sus pruebas usan referencias distintas del id. La ficha de equipo proyecta el nombre,
-`crestUrl: null` (ver más abajo), las cuentas de juego declaradas en la plantilla (orden alfabético; un jugador sin cuenta se
+`crestUrl` (solo el escudo verificado por EA, ver más abajo), las cuentas de juego declaradas en la plantilla (orden alfabético; un jugador sin cuenta se
 omite), sus resultados oficiales aprobados y sus filas de tabla con fase y grupo. Una referencia
 que no nombra un equipo de la competición responde `404 public_portal.team_not_found`.
 
-**Escudo de equipo: solo con procedencia del proveedor.** El único escudo guardado hoy es el
-`imageUrl` que un jugador envió al vincular un club (`player_external_club_associations`). Aunque
-apunte al CDN de EA, el id de asset lo eligió el jugador, así que el portal no lo publica: la ficha
-y las tarjetas responden `crestUrl: null` y la web muestra las iniciales. El campo sigue en el
-contrato para cuando el servidor guarde el escudo que obtiene de EA (por ejemplo, el `crestAssetId`
-del club al sincronizar partidos); entonces el adapter lo proyectará desde ese dato.
+**Escudo de equipo: solo con procedencia del proveedor (#399).** El dominio del CDN solo dice
+dónde se aloja una imagen; la procedencia la da quién obtuvo el id. El `imageUrl` que un jugador
+envió al vincular un club (`player_external_club_associations`) nunca se publica, aunque coincida
+con el CDN de EA del club conectado: el id de asset lo eligió el jugador.
+
+El portal publica solo el escudo que el servidor leyó de EA para el club conectado:
+
+- **Fuente.** `customKit.crestAssetId` de `/clubs/info`, consultado por el adapter de EA
+  (`EaClubsGameDataAdapter.getClubInfo`, única salida a EA según ADR-0013). Responde aunque el
+  club aún no tenga partidos. Nunca se usa el `TEAM` de los partidos (el id del equipo real que el
+  mapeador de partidos usa como respaldo) ni entrada de un miembro. `@futrob/ea-clubs` solo acepta
+  ids decimales (`parseEaCrestAssetId`) y normaliza la edición (`"FC 26"` → `fc26`) al construir
+  la URL con `buildEaClubCrestUrl`.
+- **Dato persistido.** `team_external_club_connections.crest_asset_id` (migración 0079, `CHECK`
+  de dígitos) en `ExternalClubConnection.crestAssetId`. Un capitán no lo declara: guardar el mismo
+  club (proveedor, club, edición y plataforma) lo conserva; conectar otro lo pone a `null` en la
+  misma escritura. Cada guardado es una nueva `crest_revision` con `crest_pending` activo y
+  `crest_checked_at` a `null`: la consulta queda pendiente para ese guardado.
+- **Cuándo se consulta.** Solo en lote, fuera de cualquier petición: vincular o cambiar de club
+  guarda la conexión y responde sin esperar a EA. El Cron del Worker llama cada minuto a
+  `POST /api/v1/internal/teams/external-club-crests/run` (secreto interno), que consulta hasta 5
+  conexiones EA pendientes o sin escudo, primero las nunca consultadas desde su guardado. Solo una
+  respuesta de EA resuelve la consulta pendiente; un fallo deja el escudo almacenado (la ficha
+  sigue mostrando el verificado) y la consulta pendiente, que se repite al cabo de una hora
+  (`crest_checked_at`), igual que una conexión sin escudo. Un escudo verificado y respondido no se
+  vuelve a consultar hasta el siguiente guardado. La CLI lo expone como `team-crests-run`. La
+  consulta va al adapter de EA sin la caché de respuestas del proveedor: esa caché sirve una
+  entrada vencida cuando falla el refresco, y un escudo verificado debe venir de una respuesta
+  vigente de EA.
+- **Guarda de concurrencia.** La escritura es un compare-and-set sobre la revisión y
+  `(provider_key, external_club_id, game_edition, platform)` leídos antes de preguntar a EA, y no
+  acepta una consulta anterior a la última registrada: la respuesta tardía del club anterior, o la
+  de un guardado anterior del mismo club, no modifica la fila.
+- **Proyección.** `TeamsPublicTeamDirectory.findByRef` construye `crestUrl` con
+  `buildEaClubCrestUrl(gameEdition, crestAssetId)` desde ese dato; sin escudo verificado responde
+  `null` y la web muestra las iniciales. Por ahora solo la ficha de equipo lo publica; tabla, lista
+  de equipos y portada siguen sin escudo hasta valorarlo.
 
 **Ficha de organización.** `/{organizationSlug}` publica el nombre, el escudo y las competiciones
 visibles con `exploreListing: listed`, por `updatedAt` descendente. Una organización que guardó
@@ -208,7 +239,8 @@ prueba contra Postgres real ni contra Cloudflare en esta revisión**.
   ficha de equipo sin email, actor, organización, motivo de reprogramación, partido EA no oficial
   ni id de equipo, rutas de media con 401 sin servicio y 404 para preset, borrador y slug
   desconocido, y forma idéntica sin `include`. La ficha de un equipo cuyo jugador declaró la URL
-  exacta del CDN de EA para el club conectado sigue respondiendo `crestUrl: null`. Pruebas del
+  exacta del CDN de EA para el club conectado sigue respondiendo `crestUrl: null` (#399 mantiene
+  esa prueba). Pruebas del
   adapter de referencia ([directorios](/apps/api/src/adapters/public-portal/directories.ts)).
 - Rastreo (SEO-01): `apps/web/src/routes/robots[.]txt.ts`, `sitemap[.]xml.ts` y la
   [política de rastreo](/apps/web/src/shared/infrastructure/seo/crawl-policy.ts). El portal emite
@@ -226,8 +258,23 @@ prueba contra Postgres real ni contra Cloudflare en esta revisión**.
 No verificado en #368: las fichas y la resolución de media contra Postgres real (los adapters
 usan los repositorios existentes, sin migración), el streaming de R2 en un Worker desplegado y
 una disputa abierta real en la prueba de la ficha de equipo (el caso de uso no lee disputas; la
-prueba solo comprueba que ninguna clave `dispute` llega al cuerpo). La ficha de equipo no
-muestra escudo hasta que el servidor guarde uno verificado por el proveedor.
+prueba solo comprueba que ninguna clave `dispute` llega al cuerpo).
+
+- #399 (2026-12-10): prueba HTTP anónima en memoria con un EA simulado: con `/clubs/info`
+  retenido, la vinculación responde 200 con la conexión guardada y `crestUrl: null` sin preguntar
+  a EA; el lote del Cron guarda después `99160122` (`"FC 26"`) de un club sin partidos y la ficha
+  publica la URL del CDN; al cambiar de club con EA fallando el escudo queda en `null`, la
+  respuesta tardía del club anterior se descarta, el lote no repite antes de una hora y después
+  guarda el escudo del club nuevo; si EA cambia después el escudo, volver a guardar el mismo
+  club mantiene el verificado hasta que el lote guarda el nuevo, también cuando la primera
+  consulta tras el guardado falla (se repite a la hora) o cuando una respuesta en curso del
+  guardado anterior llega después (se descarta y el lote vuelve a preguntar); con una entrada de
+  caché vencida y EA respondiendo 500 el lote
+  registra el fallo y no publica nada hasta que EA responde; un id `../l1` o un club sin escudo
+  dejan `null`. Las escrituras condicionales y la migración 0079 se probaron en memoria y contra
+  un Postgres propio (esquema aislado; `apps/api/src/adapters/teams/repositories.test.ts`). En
+  local, contra EA real, `team-crests-run` guardó el escudo de un club conectado y la ficha lo
+  publicó. No se probó con el Cron de Cloudflare desplegado.
 
 Pendiente: perfiles públicos de jugadores (requiere un nombre público propio; hoy el ranking y la
 plantilla usan la cuenta de juego declarada), referencia pública de encuentro (deep links a un

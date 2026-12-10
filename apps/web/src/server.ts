@@ -9,6 +9,7 @@ import { recoverConfirmationExpiry } from "@/workers/results-confirmation-expiry
 import { remindUpcomingMatches } from "@/workers/notifications-upcoming-match.worker.ts";
 import { dispatchDueEmails } from "@/workers/notifications-email-dispatch.worker.ts";
 import { runDueAccountDeletions } from "@/workers/identity-account-deletion.worker.ts";
+import { runExternalClubCrestChecks } from "@/workers/teams-external-club-crests.worker.ts";
 import {
   enqueueDueProviderSyncs,
   recoverNextProviderSyncJob,
@@ -119,6 +120,15 @@ const worker = {
         captureWorkerError(cause, {
           handler: "scheduled",
           job: "email_dispatch",
+          cron: controller.cron,
+        });
+      }),
+    );
+    context.waitUntil(
+      runExternalClubCrestChecks(deps).catch((cause) => {
+        captureWorkerError(cause, {
+          handler: "scheduled",
+          job: "external_club_crests",
           cron: controller.cron,
         });
       }),

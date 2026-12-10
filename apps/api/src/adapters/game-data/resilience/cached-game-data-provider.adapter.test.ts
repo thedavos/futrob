@@ -17,6 +17,7 @@ const club: ExternalClub = {
   platform: "common-gen5",
   gameEdition: "fc26",
   imageUrl: null,
+  crestAssetId: null,
 };
 
 describe("CachedGameDataProviderAdapter", () => {

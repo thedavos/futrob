@@ -24,6 +24,7 @@ import {
   type ProviderHealthPort,
   type AutomaticProviderSyncAccessPort,
 } from "@futrob/game-data";
+import { VerifyTeamExternalClubCrestUseCase } from "@futrob/teams";
 import type {
   AuthorizationPort,
   ClockPort,
@@ -39,6 +40,7 @@ import { AssociateSyncedProviderMatches } from "@/application/game-data/associat
 import { EncounterProviderSyncFlow } from "@/application/game-data/encounter-provider-sync.flow.ts";
 import type { CandidateNotices } from "@/application/notifications/ea-candidates-activity.ts";
 import { InMemoryGameDataProviderRegistry } from "@/adapters/game-data/internal.ts";
+import { GameDataExternalClubCrestSource } from "@/adapters/teams/external-club-crest.source.ts";
 import {
   createRequestCorrelation,
   runWithPersistedJobCorrelation,
@@ -46,13 +48,21 @@ import {
 
 export interface GameDataModuleDependencies {
   readonly providers: readonly GameDataProviderPort[];
+  /**
+   * Live, uncached club info for crest verification (#399): the response cache serves a stale
+   * entry when a refresh fails, which must never become a published crest.
+   */
+  readonly crestClubInfo: Pick<GameDataProviderPort, "key" | "getClubInfo">;
   readonly ingestion: ProviderMatchIngestionPort;
   readonly providerMatches: ProviderMatchRepository;
   readonly rawObservations: RawObservationRepository;
   readonly jobs: ProviderSyncJobRepository;
   readonly pool: Pool | undefined;
   readonly scheduling: Pick<SchedulingModule, "encounters" | "officialMatches" | "encounterWindow">;
-  readonly teams: Pick<TeamsModule, "externalClubConnections" | "externalClubTeams">;
+  readonly teams: Pick<
+    TeamsModule,
+    "externalClubConnections" | "externalClubCrests" | "externalClubTeams"
+  >;
   readonly results: Pick<ResultsModule, "associateEncounterCandidates">;
   /** Tells both Teams when a sync first finds EA matches for their Encounter. */
   readonly candidates: CandidateNotices;
@@ -99,6 +109,16 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
   return {
     searchExternalClubs: new SearchExternalClubsUseCase(registry),
     getExternalClub: new GetExternalClubUseCase(registry),
+    /**
+     * Stores the crest EA names for a team's connected club (`/clubs/info`) from the Cron batch,
+     * never inside a connection request; the public team page publishes only this crest
+     * (ADR-0024).
+     */
+    verifyTeamExternalClubCrest: new VerifyTeamExternalClubCrestUseCase({
+      crests: deps.teams.externalClubCrests,
+      source: new GameDataExternalClubCrestSource(deps.crestClubInfo),
+      clock: deps.clock,
+    }),
     getRecentProviderMatches: new GetRecentProviderMatchesUseCase(registry),
     listPlayerRecentProviderMatches: new ListPlayerRecentProviderMatchesUseCase(registry),
     getPlayerRecentProviderMatch: new GetPlayerRecentProviderMatchUseCase(registry),

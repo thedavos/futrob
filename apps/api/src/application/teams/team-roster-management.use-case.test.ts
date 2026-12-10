@@ -263,6 +263,7 @@ describe("GetTeamRosterManagementUseCase", () => {
           externalClubName: "Fera",
           platform: "common-gen5",
           gameEdition: "FC 26",
+          crestAssetId: null,
         },
         accounts: [
           {

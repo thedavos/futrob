@@ -37,11 +37,13 @@ describe.skipIf(!databaseUrl)("0051 deadline upgrade retains immutable legacy hi
     }
     const previous = await migrateIsolatedSchema(isolated.pool, directory);
     expect(previous.applied.at(-1)).toBe("0049_provider_sync_ingestion_checkpoint.sql");
-    // The current competition adapter reads and writes competition columns from 0057 and 0070.
-    // Those changes do not alter the pre-0051 deadline rows under test.
+    // The current competition adapter reads and writes competition columns from 0057 and 0070,
+    // and the club connection adapter the crest columns from 0079. Those changes do not alter
+    // the pre-0051 deadline rows under test.
     for (const file of [
       "0057_competition_ranking_eligibility.sql",
       "0070_competition_explore_listing.sql",
+      "0079_team_external_club_crest.sql",
     ])
       await copyFile(resolve(MIGRATIONS_DIRECTORY, file), resolve(directory, file));
     await migrateIsolatedSchema(isolated.pool, directory);

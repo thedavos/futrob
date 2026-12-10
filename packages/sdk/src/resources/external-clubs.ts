@@ -2,9 +2,11 @@ import {
   connectTeamExternalClubRequestSchema,
   connectTeamExternalClubResponseSchema,
   getTeamExternalClubResponseSchema,
+  runExternalClubCrestChecksResponseSchema,
   type ConnectTeamExternalClubRequest,
   type ConnectTeamExternalClubResponse,
   type GetTeamExternalClubResponse,
+  type RunExternalClubCrestChecksResponse,
 } from "@futrob/api-contracts";
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
@@ -56,6 +58,21 @@ export function createTeamExternalClubsResource(http: HttpClient) {
         method: "GET",
         options,
         parse: (data) => getTeamExternalClubResponseSchema.parse(data),
+      });
+    },
+
+    /**
+     * Service-only (internal secret): stores the EA crest of a batch of connected clubs that
+     * still have none, never-checked first (Cron entry point, #399).
+     */
+    async runCrestChecks(
+      options: RequestOptions = {},
+    ): Promise<RunExternalClubCrestChecksResponse> {
+      return http.request({
+        path: "/internal/teams/external-club-crests/run",
+        method: "POST",
+        options,
+        parse: (data) => runExternalClubCrestChecksResponseSchema.parse(data),
       });
     },
   };

@@ -1,4 +1,13 @@
-import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import { ProviderTimeout } from "@futrob/game-data";
+import {
+  asActorId,
+  asCompetitionId,
+  asOrganizationId,
+  asTeamId,
+  err,
+  ok,
+  type Result,
+} from "@futrob/shared-kernel";
 import { unwrapErr } from "@futrob/test-support";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -13,7 +22,12 @@ import { TEAM_PERMISSION } from "../domain/policies/team-permissions.ts";
 import type { ActiveTeamPreference } from "../domain/entities/active-team-preference.ts";
 import type { CompetitionRosterMembership } from "../domain/entities/competition-roster-membership.ts";
 import type { CompetitionRosterState } from "../domain/entities/competition-roster-state.ts";
-import type { ExternalClubConnection } from "../domain/entities/external-club-connection.ts";
+import {
+  isSameExternalClub,
+  type ExternalClubConnection,
+  type ExternalClubConnectionDraft,
+  type ExternalClubIdentity,
+} from "../domain/entities/external-club-connection.ts";
 import type { PlayerGameAccount } from "../domain/entities/player-game-account.ts";
 import type { PlayerProfile } from "../domain/entities/player-profile.ts";
 import type { Team } from "../domain/entities/team.ts";
@@ -21,6 +35,10 @@ import type { ActiveTeamPreferenceRepository } from "../domain/ports/active-team
 import type { CompetitionRosterMembershipRepository } from "../domain/ports/competition-roster-membership.repository.ts";
 import type { CompetitionRosterStateRepository } from "../domain/ports/competition-roster-state.repository.ts";
 import type { ExternalClubConnectionRepository } from "../domain/ports/external-club-connection.repository.ts";
+import type {
+  ExternalClubCrestRepository,
+  ExternalClubCrestSourcePort,
+} from "../domain/ports/external-club-crest.port.ts";
 import type { PlayerGameAccountRepository } from "../domain/ports/player-game-account.repository.ts";
 import type { PlayerProfileRepository } from "../domain/ports/player-profile.repository.ts";
 import type { RosterCapacityPort } from "../domain/ports/roster-capacity.port.ts";
@@ -42,6 +60,10 @@ import { GetTeamExternalClubUseCase } from "./get-team-external-club/get-team-ex
 import { ListRostersForPlayerUseCase } from "./list-rosters-for-player/list-rosters-for-player.use-case.ts";
 import { OpenRosterUseCase } from "./open-roster/open-roster.use-case.ts";
 import { SetActiveTeamUseCase } from "./set-active-team/set-active-team.use-case.ts";
+import {
+  EXTERNAL_CLUB_CREST_RECHECK_MS,
+  VerifyTeamExternalClubCrestUseCase,
+} from "./verify-team-external-club-crest/verify-team-external-club-crest.use-case.ts";
 
 class Teams implements TeamRepository {
   rows: Team[] = [];
@@ -184,14 +206,81 @@ class Capacity implements RosterCapacityPort {
   }
 }
 
-class Connections implements ExternalClubConnectionRepository {
+class Connections implements ExternalClubConnectionRepository, ExternalClubCrestRepository {
   rows = new Map<string, ExternalClubConnection>();
+  checks = new Map<string, { revision: number; pending: boolean; checkedAt: Date | null }>();
   async findByTeam(teamId: ExternalClubConnection["teamId"]) {
     return this.rows.get(teamId) ?? null;
   }
-  async upsert(connection: ExternalClubConnection) {
-    this.rows.set(connection.teamId, connection);
-    return connection;
+  async upsert(draft: ExternalClubConnectionDraft) {
+    const previous = this.rows.get(draft.teamId);
+    const same = previous !== undefined && isSameExternalClub(previous, draft);
+    const revision = (this.checks.get(draft.teamId)?.revision ?? 0) + 1;
+    this.checks.set(draft.teamId, { revision, pending: true, checkedAt: null });
+    const saved = { ...draft, crestAssetId: same ? previous.crestAssetId : null };
+    this.rows.set(draft.teamId, saved);
+    return saved;
+  }
+  async listDueForCrestCheck(
+    input: Parameters<ExternalClubCrestRepository["listDueForCrestCheck"]>[0],
+  ) {
+    return [...this.rows.values()]
+      .filter((row) => input.providerKeys.includes(row.providerKey))
+      .flatMap((row) => {
+        const check = this.checks.get(row.teamId);
+        if (!check || !(check.pending || row.crestAssetId === null)) return [];
+        if (check.checkedAt && check.checkedAt >= input.checkedBefore) return [];
+        return [{ ...row, revision: check.revision }];
+      })
+      .slice(0, input.limit);
+  }
+  async recordCrestCheck(input: Parameters<ExternalClubCrestRepository["recordCrestCheck"]>[0]) {
+    const current = this.rows.get(input.club.teamId);
+    const check = this.checks.get(input.club.teamId);
+    if (!current || !check || !isSameExternalClub(current, input.club)) return false;
+    if (check.revision !== input.club.revision) return false;
+    const answered = input.answer.kind === "answered";
+    this.checks.set(current.teamId, {
+      revision: check.revision,
+      pending: check.pending && !answered,
+      checkedAt: input.checkedAt,
+    });
+    if (input.answer.kind === "answered") {
+      this.rows.set(current.teamId, { ...current, crestAssetId: input.answer.crestAssetId });
+    }
+    return true;
+  }
+}
+
+/** Answers like EA `/clubs/info`, one club at a time, and can hold an answer back. */
+class CrestSource implements ExternalClubCrestSourcePort {
+  readonly providerKeys = ["ea-clubs"] as const;
+  readonly asked: ExternalClubIdentity[] = [];
+  crests = new Map<string, string | null>();
+  failing = false;
+  /** While set, an answer waits for it, as a slow provider would. */
+  gate: Promise<void> | null = null;
+  private notifyAsked: (() => void) | null = null;
+  waitUntilAsked(): Promise<void> {
+    return new Promise((resolve) => {
+      this.notifyAsked = resolve;
+    });
+  }
+  async crestAssetIdOf(club: ExternalClubIdentity) {
+    this.asked.push(club);
+    this.notifyAsked?.();
+    if (this.gate) await this.gate;
+    if (this.failing) {
+      return err(
+        new ProviderTimeout({
+          code: "game_data.ea_clubs_timeout",
+          message: "EA did not answer",
+          path: "/clubs/info",
+          cause: "timeout",
+        }),
+      ) as Result<string | null, ProviderTimeout>;
+    }
+    return ok(this.crests.get(club.externalClubId) ?? null);
   }
 }
 
@@ -912,5 +1001,202 @@ describe("team and roster use cases", () => {
       teamId: team.value.id,
     });
     expect(found?.externalClubId).toBe("club-123");
+  });
+});
+
+describe("VerifyTeamExternalClubCrestUseCase", () => {
+  const teamId = asTeamId("team-crest");
+  const clubA = {
+    teamId,
+    providerKey: "ea-clubs" as const,
+    externalClubId: "111",
+    externalClubName: "Club A",
+    gameEdition: "FC 26",
+    platform: "common-gen5",
+  };
+  const clubB = { ...clubA, externalClubId: "222", externalClubName: "Club B" };
+
+  function setup() {
+    const connections = new Connections();
+    const source = new CrestSource();
+    let now = new Date("2026-12-10T12:00:00.000Z");
+    const clock = { now: () => now };
+    const verify = new VerifyTeamExternalClubCrestUseCase({
+      crests: connections,
+      source,
+      clock,
+    });
+    return {
+      connections,
+      source,
+      verify,
+      advance: (ms: number) => {
+        now = new Date(now.getTime() + ms);
+      },
+    };
+  }
+
+  const summary = (
+    outcome: Partial<Record<"verified" | "withoutCrest" | "unavailable" | "discarded", number>>,
+  ) => ({
+    checked: Object.values(outcome).reduce((total, count) => total + count, 0),
+    verified: 0,
+    withoutCrest: 0,
+    unavailable: 0,
+    discarded: 0,
+    ...outcome,
+  });
+
+  it("stores the crest EA names for a club without matches", async () => {
+    // Given a team just connected to a club whose /clubs/info names crest 99160122
+    const { connections, source, verify } = setup();
+    source.crests.set("111", "99160122");
+    await connections.upsert(clubA);
+
+    // When the batch runs (a never-checked connection goes first)
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+
+    // Then the connection keeps EA's crest id, and is not asked again
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("99160122");
+    expect(await verify.verifyDue()).toEqual(summary({}));
+  });
+
+  it("clears the crest on switching club", async () => {
+    // Given club A with a verified crest
+    const { connections, source, verify } = setup();
+    source.crests.set("111", "111");
+    await connections.upsert(clubA);
+    await verify.verifyDue();
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
+
+    // When the team switches to club B, the crest is cleared in the same write
+    expect((await connections.upsert(clubB)).crestAssetId).toBeNull();
+
+    // Then club B is due at once and gets its own crest
+    source.crests.set("222", "222");
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
+  });
+
+  it("discards a late answer for the club the team switched away from", async () => {
+    // Given a lookup for club A that EA has not answered yet
+    const { connections, source, verify } = setup();
+    source.crests.set("111", "111");
+    await connections.upsert(clubA);
+    let release!: () => void;
+    source.gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const asked = source.waitUntilAsked();
+    const inFlight = verify.verifyDue();
+    await asked;
+
+    // When the team switches to club B and only then EA answers for club A
+    expect((await connections.upsert(clubB)).crestAssetId).toBeNull();
+    release();
+
+    // Then club A's answer writes nothing, and the next batch stores club B's crest
+    expect(await inFlight).toEqual(summary({ discarded: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBeNull();
+    source.gate = null;
+    source.crests.set("222", "222");
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
+  });
+
+  it("keeps the crest when the same club is saved again, and checks it once more", async () => {
+    // Given club A with a verified crest, whose crest EA has since changed
+    const { connections, source, verify, advance } = setup();
+    source.crests.set("111", "99160122");
+    await connections.upsert(clubA);
+    await verify.verifyDue();
+    source.crests.set("111", "55501");
+    advance(EXTERNAL_CLUB_CREST_RECHECK_MS + 1);
+    expect(await verify.verifyDue()).toEqual(summary({}));
+
+    // When the team saves the same club again, the verified crest stays meanwhile
+    const saved = await connections.upsert({ ...clubA, externalClubName: "Club A renamed" });
+    expect(saved.crestAssetId).toBe("99160122");
+
+    // Then the next batch asks EA again and stores its current crest
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("55501");
+    expect(await verify.verifyDue()).toEqual(summary({}));
+  });
+
+  it("keeps a re-saved club due until EA answers for that save", async () => {
+    // Given club A with a verified crest, saved again while EA fails
+    const { connections, source, verify, advance } = setup();
+    source.crests.set("111", "99160122");
+    await connections.upsert(clubA);
+    await verify.verifyDue();
+    source.crests.set("111", "55501");
+    source.failing = true;
+    await connections.upsert(clubA);
+
+    // When the lookup fails, the verified crest stays and the lookup is due again later
+    expect(await verify.verifyDue()).toEqual(summary({ unavailable: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("99160122");
+    expect(await verify.verifyDue()).toEqual(summary({}));
+
+    // Then once EA recovers and the recheck is due, EA's current crest is stored
+    source.failing = false;
+    advance(EXTERNAL_CLUB_CREST_RECHECK_MS + 1);
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("55501");
+  });
+
+  it("discards an answer for an earlier save of the same club", async () => {
+    // Given a lookup for club A that EA has not answered yet
+    const { connections, source, verify } = setup();
+    source.crests.set("111", "99160122");
+    await connections.upsert(clubA);
+    let release!: () => void;
+    source.gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const asked = source.waitUntilAsked();
+    const inFlight = verify.verifyDue();
+    await asked;
+
+    // When the same club is saved again before EA answers
+    await connections.upsert({ ...clubA, externalClubName: "Club A renamed" });
+    release();
+
+    // Then that answer does not settle the later save, and the next batch asks again
+    expect(await inFlight).toEqual(summary({ discarded: 1 }));
+    source.gate = null;
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+    expect(await verify.verifyDue()).toEqual(summary({}));
+  });
+
+  it("leaves the crest null when EA fails and asks again once the recheck is due", async () => {
+    // Given EA times out
+    const { connections, source, verify, advance } = setup();
+    source.failing = true;
+    await connections.upsert(clubA);
+
+    // When the crest is looked up
+    expect(await verify.verifyDue()).toEqual(summary({ unavailable: 1 }));
+
+    // Then the connection stays without a crest and is not asked again right away
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBeNull();
+    expect(await verify.verifyDue()).toEqual(summary({}));
+
+    // And once the recheck is due and EA answers, the crest is stored
+    source.failing = false;
+    source.crests.set("111", "99160122");
+    advance(EXTERNAL_CLUB_CREST_RECHECK_MS + 1);
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("99160122");
+  });
+
+  it("backfills connections never checked and skips other providers", async () => {
+    const { connections, source, verify } = setup();
+    await connections.upsert(clubA);
+    await connections.upsert({ ...clubB, teamId: asTeamId("team-manual"), providerKey: "manual" });
+
+    expect(await verify.verifyDue()).toEqual(summary({ withoutCrest: 1 }));
+    expect(source.asked.map((club) => club.teamId)).toEqual([teamId]);
   });
 });
