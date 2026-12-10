@@ -18,6 +18,7 @@ import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { createAppQueryClient } from "@/shared/presentation/query/create-query-client.ts";
 import { useOrganizationCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import { listOrganizationCompetitions } from "@/modules/competitions/presentation/competitions-browser-client.ts";
+import { invalidateOrganizationCompetitions } from "@/modules/competitions/presentation/organization-competitions-cache.ts";
 import { useMeBootstrapQuery } from "@/modules/identity/presentation/identity-queries.ts";
 import { useCompetitionTeamNamesQuery } from "@/modules/statistics/presentation/competition-team-stats/competition-team-stats-queries.ts";
 import {
@@ -540,5 +541,101 @@ describe("changing a roster role", () => {
       "/api/v1/me/bootstrap",
       "/api/v1/organizations/org-1/competitions",
     ]);
+  });
+});
+
+describe("refreshing the organization's competitions after a change (#406)", () => {
+  const draft = { ...organizationCompetitionFixture, id: "comp-draft", status: "draft" as const };
+  const listOf = (...competitions: readonly CompetitionDto[]) =>
+    Response.json({ competitions, organizationTeamsCount: 1 });
+
+  /** Every competitions read waits until the test answers it, in any order. */
+  function deferredCompetitionReads() {
+    const reads: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            reads.push(resolve);
+          }),
+      ),
+    );
+    return reads;
+  }
+
+  function mountSelectorAndInicio() {
+    const queryClient = createAppQueryClient();
+    // `/me/bootstrap` seeded the shell selector's basic portfolio.
+    queryClient.setQueryData(queryKeys.competitions.byOrganizationSelector("org-1"), {
+      competitions: [organizationCompetitionFixture],
+    });
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    // Read `data` while rendering, as the shell does, so TanStack re-renders on data changes.
+    const selector = renderHook(
+      () => {
+        const { data, refetch } = useQuery({
+          queryKey: queryKeys.competitions.byOrganizationSelector("org-1"),
+          queryFn: () => listOrganizationCompetitions("org-1"),
+        });
+        return { data, refetch };
+      },
+      { wrapper },
+    );
+    const inicio = renderHook(
+      () => {
+        const { data, isSuccess } = useOrganizationCompetitionsQuery("org-1");
+        return { data, isSuccess };
+      },
+      { wrapper },
+    );
+    return { queryClient, selector, inicio };
+  }
+
+  const selectorIds = (data: { competitions: readonly CompetitionDto[] } | undefined) =>
+    data?.competitions.map((competition) => competition.id);
+
+  it("reads the selector itself when Inicio unmounts during its refetch", async () => {
+    const reads = deferredCompetitionReads();
+    const { queryClient, selector, inicio } = mountSelectorAndInicio();
+    await waitFor(() => expect(reads).toHaveLength(1));
+    reads[0]!(listOf(organizationCompetitionFixture));
+    await waitFor(() => expect(inicio.result.current.isSuccess).toBe(true));
+
+    const refreshed = invalidateOrganizationCompetitions(queryClient, "org-1");
+    await waitFor(() => expect(reads).toHaveLength(2));
+    inicio.unmount();
+    await waitFor(() => expect(reads).toHaveLength(3));
+    reads[2]!(listOf(organizationCompetitionFixture, draft));
+    await act(() => refreshed);
+    reads[1]!(listOf(organizationCompetitionFixture));
+
+    await waitFor(() =>
+      expect(selectorIds(selector.result.current.data)).toEqual(["comp-1", "comp-draft"]),
+    );
+  });
+
+  it("drops a selector read started before the change and keeps Inicio's fresh list", async () => {
+    const reads = deferredCompetitionReads();
+    const { queryClient, selector, inicio } = mountSelectorAndInicio();
+    await waitFor(() => expect(reads).toHaveLength(1));
+    reads[0]!(listOf(organizationCompetitionFixture));
+    await waitFor(() => expect(inicio.result.current.isSuccess).toBe(true));
+    void selector.result.current.refetch();
+    await waitFor(() => expect(reads).toHaveLength(2));
+
+    const refreshed = invalidateOrganizationCompetitions(queryClient, "org-1");
+    await waitFor(() => expect(reads).toHaveLength(3));
+    reads[1]!(listOf(organizationCompetitionFixture));
+    reads[2]!(listOf(organizationCompetitionFixture, draft));
+    await act(() => refreshed);
+
+    await waitFor(() => {
+      expect(selectorIds(selector.result.current.data)).toEqual(["comp-1", "comp-draft"]);
+      expect(inicio.result.current.data?.competitions).toHaveLength(2);
+    });
+    expect(reads).toHaveLength(3);
   });
 });
