@@ -119,5 +119,12 @@ productiva para ocultarlo. Sí se verificaron los Workers de auth/BFF en desarro
 y la recuperación real de API después de reiniciar. Falta validar el artefacto
 compilado en el entorno de Workers antes de desplegar.
 
+Actualización (#380): el probe falló en otro punto además de `events`: el Worker llamaba a
+`fetch` como método de `deps` y workerd lanza `Illegal invocation`, así que ningún Cron llegaba al
+API. `npm run smoke:worker` arranca ahora el artefacto compilado en workerd y recorre SSR, BFF,
+ambos Cron y la Queue contra un API stub local; con el build actual no aparece
+`Calling require for "events"`. Queda pendiente validar Cron y Queue en staging contra su propia API
+(`docs/operations/job-queue-dlq.md`).
+
 Walkover es intención de Scheduling. Su oficialización, notificaciones y QA dedicada
 del backlog quedan fuera de esta entrega. No se hizo merge ni despliegue.

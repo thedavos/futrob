@@ -7,6 +7,13 @@
   "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
   "main": "src/server.ts",
   "upload_source_maps": true,
+  // Workers Logs: keeps `queue.message.*` and `scheduled.job.*` console events searchable in
+  // the dashboard. Sentry still receives the defects (src/observability/sentry.ts).
+  "observability": { "enabled": true },
+  // Secrets (per Worker, so `futrob-web-staging` keeps its own): AUTH_PROXY_SECRET,
+  // BFF_SERVICE_SECRET, INTERNAL_JOB_SECRET, SENTRY_DSN. Set them with
+  // `wrangler secret put <NAME> [--env staging]`. `secrets.required` is not declared because it
+  // would stop local dev from loading other `.dev.vars` keys such as ENVIRONMENT.
   "vars": {
     "APP_BASE_URL": "https://futrob.app",
     // Local `apps/web/.dev.vars` overrides this to development so Sentry stays off.
@@ -15,6 +22,8 @@
     "FUTROB_API_BASE_URL": "https://api.futrob.app/api/v1",
     // apps/auth (Node). Local override in apps/web/.dev.vars. AUTH_PROXY_SECRET is a secret.
     "FUTROB_AUTH_BASE_URL": "https://auth.futrob.app",
+    // Cap for each Cron/Queue POST to the product API (src/workers/internal-job.ts).
+    "INTERNAL_JOB_TIMEOUT_MS": "30000",
   },
   "r2_buckets": [
     {
@@ -22,8 +31,10 @@
       "bucket_name": "futrob-media",
     },
   ],
+  // Each expression must have a job list in src/bootstrap/scheduled-jobs.ts, which dispatches
+  // by `controller.cron`: every minute for the operational runners, hourly for account deletion.
   "triggers": {
-    "crons": ["* * * * *"],
+    "crons": ["* * * * *", "7 * * * *"],
   },
   "queues": {
     "producers": [
@@ -37,8 +48,52 @@
         "queue": "futrob-job-queue",
         "max_batch_size": 10,
         "max_retries": 3,
+        // Nothing consumes the DLQ: messages wait there for inspection and manual redrive
+        // (docs/operations/job-queue-dlq.md); .github/workflows/job-dlq-backlog.yml alerts.
         "dead_letter_queue": "futrob-job-dlq",
       },
     ],
+  },
+  "env": {
+    // `npm run deploy:staging -w @futrob/web` builds with CLOUDFLARE_ENV=staging (the Vite plugin
+    // picks the environment at build time) and deploys `futrob-web-staging`, its own Worker,
+    // against the staging product API and auth. Bindings, vars and triggers are not inherited,
+    // so every resource below is staging's own.
+    "staging": {
+      "observability": { "enabled": true },
+      "vars": {
+        "APP_BASE_URL": "https://staging.futrob.app",
+        "NODE_ENV": "production",
+        "SENTRY_ENVIRONMENT": "staging",
+        "FUTROB_API_BASE_URL": "https://api.staging.futrob.app/api/v1",
+        "FUTROB_AUTH_BASE_URL": "https://auth.staging.futrob.app",
+        "INTERNAL_JOB_TIMEOUT_MS": "30000",
+      },
+      "r2_buckets": [
+        {
+          "binding": "MEDIA_BUCKET",
+          "bucket_name": "futrob-media-staging",
+        },
+      ],
+      "triggers": {
+        "crons": ["* * * * *", "7 * * * *"],
+      },
+      "queues": {
+        "producers": [
+          {
+            "binding": "JOB_QUEUE",
+            "queue": "futrob-job-queue-staging",
+          },
+        ],
+        "consumers": [
+          {
+            "queue": "futrob-job-queue-staging",
+            "max_batch_size": 10,
+            "max_retries": 3,
+            "dead_letter_queue": "futrob-job-dlq-staging",
+          },
+        ],
+      },
+    },
   },
 }

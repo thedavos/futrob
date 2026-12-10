@@ -1,3 +1,4 @@
+import { postInternalJob, type InternalJobDeps } from "./internal-job.ts";
 import { runAccountDeletionResponseSchema } from "@futrob/api-contracts";
 
 /**
@@ -7,15 +8,8 @@ import { runAccountDeletionResponseSchema } from "@futrob/api-contracts";
 const runResultSchema = runAccountDeletionResponseSchema.partial({ revocationsFailed: true });
 
 /** Wakes the product API to anonymize accounts whose deletion grace period ended (ADR-0030). */
-export async function runDueAccountDeletions(deps: {
-  readonly fetcher: typeof fetch;
-  readonly apiBaseUrl: string;
-  readonly internalJobSecret: string;
-}): Promise<void> {
-  const response = await deps.fetcher(
-    `${deps.apiBaseUrl.replace(/\/$/, "")}/internal/identity/account-deletion/run`,
-    { method: "POST", headers: { Authorization: `Bearer ${deps.internalJobSecret}` } },
-  );
+export async function runDueAccountDeletions(deps: InternalJobDeps): Promise<void> {
+  const response = await postInternalJob(deps, "/internal/identity/account-deletion/run");
   if (!response.ok) throw new Error(`Account deletion run returned ${response.status}`);
   // The run still deletes every other account; rejecting afterwards only reports the partial
   // failure to the Cron error boundary, so a persistent auth outage does not look healthy.

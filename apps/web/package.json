@@ -8,6 +8,7 @@
     "build": "node ../../scripts/fetch-satoshi-fonts.mjs && cross-env NODE_ENV=production vp build",
     "preview": "vp preview",
     "deploy": "npm run build && wrangler deploy",
+    "deploy:staging": "cross-env CLOUDFLARE_ENV=staging npm run build && wrangler deploy",
     "cf-typegen": "wrangler types",
     "format": "vp fmt",
     "lint": "vp lint",

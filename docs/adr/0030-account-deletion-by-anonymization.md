@@ -36,12 +36,13 @@ job termina el borrado, sin volver a mirar bloqueos, porque la persona ya no tie
 credenciales para resolverlos. Esa cancelación tardía responde 409
 (`identity.account_deletion_in_progress`, `AccountDeletionInProgress`). Si `apps/auth` no
 confirma la revocación de sesiones al solicitar, `deletion_sessions_revoked_at` queda nulo:
-el job la reintenta en cada ejecución y no inicia el borrado de esa cuenta hasta
+el job la reintenta en cada ejecución (cada hora) y no inicia el borrado de esa cuenta hasta
 confirmarla. Un fallo de revocación solo detiene esa cuenta; el job sigue con las demás y lo
 cuenta en `revocationsFailed`; el Cron del Worker reporta ese fallo parcial a su límite de
 errores (Sentry) aunque el resto del lote haya terminado.
 
-El vencimiento se calcula con `ClockPort`. El job lo dispara el Cron del Worker web contra
+El vencimiento se calcula con `ClockPort`. El job lo dispara el Cron horario del Worker web
+(`7 * * * *`, ver `docs/operations/job-queue-dlq.md`) contra
 `POST /internal/identity/account-deletion/run` en `apps/api`.
 
 ### Reautenticación y límite con `apps/auth`

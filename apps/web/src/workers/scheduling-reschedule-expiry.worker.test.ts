@@ -15,7 +15,11 @@ describe("Cron schedule-change expiry wake-up", () => {
     expect(sent).toEqual([
       {
         url: "https://api.futrob.test/api/v1/internal/scheduling/reschedule-expiry/run",
-        init: { method: "POST", headers: { Authorization: "Bearer reschedule-expiry-secret" } },
+        init: {
+          method: "POST",
+          headers: { Authorization: "Bearer reschedule-expiry-secret" },
+          signal: expect.any(AbortSignal),
+        },
       },
     ]);
   });

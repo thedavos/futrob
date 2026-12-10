@@ -15,7 +15,11 @@ describe("Cron upcoming match reminders", () => {
     expect(sent).toEqual([
       {
         url: "https://api.futrob.test/api/v1/internal/notifications/upcoming-matches/run",
-        init: { method: "POST", headers: { Authorization: "Bearer reminder-secret" } },
+        init: {
+          method: "POST",
+          headers: { Authorization: "Bearer reminder-secret" },
+          signal: expect.any(AbortSignal),
+        },
       },
     ]);
   });

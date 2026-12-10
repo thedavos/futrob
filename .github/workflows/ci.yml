@@ -105,3 +105,16 @@ jobs:
           # Per-file gzip cap for non-entry JS. Vendor chunk groups are
           # defined in apps/web/vite.config.ts.
           BUNDLE_LAZY_GZIP_KIB: "120"
+      # The budget only measures dist/client. This boots dist/server in workerd and drives SSR,
+      # a BFF route, both Cron triggers and the Queue consumer against a local stub API.
+      - name: Boot the compiled Worker (SSR, BFF, scheduled, queue)
+        run: npm run smoke:worker
+        env:
+          SMOKE_LOG_FILE: ${{ runner.temp }}/worker-smoke.log
+      - name: Upload Worker smoke log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-smoke-log
+          path: ${{ runner.temp }}/worker-smoke.log
+          if-no-files-found: ignore

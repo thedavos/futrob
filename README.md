@@ -156,6 +156,7 @@ Los valores y ajustes opcionales de rate limits están documentados en `apps/api
 | `npm run test:coverage`                                               | Tests con cobertura.                                             |
 | `npm run build`                                                       | Build de web.                                                    |
 | `npm run bundle:budget`                                               | Comprobar presupuestos del bundle tras el build.                 |
+| `npm run smoke:worker`                                                | Arrancar el Worker compilado: SSR, BFF, Cron y Queue.            |
 | `npm run storybook`                                                   | Catálogo de componentes en `:6006`.                              |
 | `npm run storybook:build`                                             | Build estático de Storybook.                                     |
 | `npm run start -w @futrob/mobile`                                     | Iniciar Metro para móvil.                                        |
