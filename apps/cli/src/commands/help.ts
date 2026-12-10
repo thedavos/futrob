@@ -88,6 +88,7 @@ Integración (requieren npm run dev; auth: FUTROB_INTERNAL_JOB_SECRET + --actor)
   sync-job-enqueue <orgId> <clubId> [--platform playstation] [--edition fc27] [--match-type club_match] [--max 10]
   sync-job-run <jobId>
   sync-job-run-next
+  team-crests-run         Guarda escudos EA (/clubs/info) de clubes conectados sin escudo
   provider-health [providerKey]
   plans                   Catálogo público de planes
   org-plan <orgId>        Plan efectivo, uso y cupo de sync del mes

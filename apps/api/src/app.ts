@@ -1,6 +1,7 @@
 import { registerAuditRoutes } from "@/http/routes/audit.ts";
 import { registerStatisticsRebuildRoutes } from "@/http/routes/statistics-rebuild.ts";
 import { registerScheduleChangeExpiryRoutes } from "@/http/routes/schedule-change-expiry.ts";
+import { registerExternalClubCrestRoutes } from "@/http/routes/external-club-crests.ts";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { Hono } from "hono";
@@ -147,6 +148,7 @@ export function createApp(deps: AppDeps): Hono {
   registerUpcomingMatchReminderRoutes(v1, deps);
   registerAccountDeletionJobRoutes(v1, deps);
   registerScheduleChangeExpiryRoutes(v1, deps);
+  registerExternalClubCrestRoutes(v1, deps);
   registerCandidateRecalculationRoutes(v1, deps);
   registerRateLimitRoutes(v1, deps);
   registerPublicEntryInvitationRoutes(v1, deps);

@@ -89,6 +89,7 @@ export function refOfName(name: string): string {
 export function teamDirectory(
   names: ReadonlyMap<TeamId, string>,
   participants: readonly string[] = [...names.values()],
+  crests: ReadonlyMap<TeamId, string> = new Map(),
 ): PublicTeamDirectoryPort & { readonly calls: number } {
   const state = { calls: 0 };
   const identity = (name: string) => ({ name, ref: refOfName(name) });
@@ -112,7 +113,9 @@ export function teamDirectory(
     async findByRef(_scope, ref) {
       state.calls += 1;
       for (const [teamId, name] of names) {
-        if (refOfName(name) === ref) return { teamId, ...identity(name) };
+        if (refOfName(name) === ref) {
+          return { teamId, ...identity(name), crestUrl: crests.get(teamId) ?? null };
+        }
       }
       return null;
     },

@@ -87,6 +87,7 @@ function connection(teamId: TeamId, name: string): ExternalClubConnection {
     externalClubName: name,
     gameEdition: "fc26",
     platform: "common-gen5",
+    crestAssetId: null,
   };
 }
 
@@ -98,6 +99,7 @@ function club(teamId: TeamId, name: string, imageUrl: string | null): ExternalCl
     platform: "common-gen5",
     gameEdition: "fc26",
     imageUrl,
+    crestAssetId: null,
   };
 }
 

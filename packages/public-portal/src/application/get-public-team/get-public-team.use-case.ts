@@ -71,7 +71,7 @@ export class GetPublicTeamUseCase {
     return ok({
       ref: team.ref,
       name: team.name,
-      crestUrl: null,
+      crestUrl: team.crestUrl,
       roster: [...roster]
         .sort((a, b) => collator.compare(a, b))
         .map((playerName) => ({ playerName })),

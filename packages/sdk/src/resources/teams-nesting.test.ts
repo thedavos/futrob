@@ -109,6 +109,32 @@ describe("teams resource structure", () => {
     ]);
   });
 
+  it("runs the crest checks on the internal route and parses the strict summary", async () => {
+    const calls: Array<{ url: string; method: string | undefined }> = [];
+    const summary = { checked: 2, verified: 1, withoutCrest: 0, unavailable: 1, discarded: 0 };
+    const client = createFutrobClient({
+      baseUrl: "https://api.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        calls.push({ url: requestUrl(input), method: init?.method });
+        return Response.json(summary);
+      }),
+    });
+
+    await expect(client.teams.runExternalClubCrestChecks()).resolves.toEqual(summary);
+    expect(calls).toEqual([
+      {
+        url: "https://api.example.com/api/v1/internal/teams/external-club-crests/run",
+        method: "POST",
+      },
+    ]);
+
+    const leaky = createFutrobClient({
+      baseUrl: "https://api.example.com/api/v1",
+      fetchImpl: mockFetch(async () => Response.json({ ...summary, crestAssetId: "1" })),
+    });
+    await expect(leaky.teams.externalClubs.runCrestChecks()).rejects.toThrow();
+  });
+
   it("forwards per-request options through both surfaces", async () => {
     const signals: Array<AbortSignal | null | undefined> = [];
     const traces: Array<string | null> = [];

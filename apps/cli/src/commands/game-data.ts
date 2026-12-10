@@ -13,6 +13,7 @@ const USAGE = `Uso:
   npm run cli -- sync-job-enqueue <orgId> <externalClubId> [--platform playstation] [--edition fc27] [--match-type club_match] [--max 10]
   npm run cli -- sync-job-run <jobId>
   npm run cli -- sync-job-run-next
+  npm run cli -- team-crests-run
   npm run cli -- provider-health [providerKey=ea-clubs]`;
 
 function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
@@ -108,6 +109,27 @@ export function syncJobRunNext(raw: string[]): Effect.Effect<number, CliError> {
       printJson(job);
     } else {
       print(`Job ${job.id}: status=${job.status} attempt=${job.attempt}/${job.maxAttempts}`);
+    }
+    return 0;
+  });
+}
+
+/**
+ * Runs the Cron batch that stores EA crests (`/clubs/info`) of connected clubs still without one
+ * (#399). Needs the internal job secret, like `sync-job-run-next`.
+ */
+export function teamCrestsRun(raw: string[]): Effect.Effect<number, CliError> {
+  return Effect.gen(function* () {
+    const common = parseCommon(raw);
+    const summary = yield* apiCall(configOf(common), (client) =>
+      client.teams.runExternalClubCrestChecks(),
+    );
+    if (common.json) {
+      printJson(summary);
+    } else {
+      print(
+        `Escudos: revisados=${summary.checked} verificados=${summary.verified} sin_escudo=${summary.withoutCrest} no_disponible=${summary.unavailable} descartados=${summary.discarded}`,
+      );
     }
     return 0;
   });

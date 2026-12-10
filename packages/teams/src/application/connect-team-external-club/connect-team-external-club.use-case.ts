@@ -10,7 +10,10 @@ import {
   type TeamId,
 } from "@futrob/shared-kernel";
 import type { GameDataProviderKey } from "@futrob/game-data";
-import type { ExternalClubConnection } from "../../domain/entities/external-club-connection.ts";
+import type {
+  ExternalClubConnection,
+  ExternalClubConnectionDraft,
+} from "../../domain/entities/external-club-connection.ts";
 import type { ExternalClubConnectedEvent } from "../../domain/events/team.events.ts";
 import {
   TeamNotFound,
@@ -67,7 +70,8 @@ export class ConnectTeamExternalClubUseCase {
       );
     }
 
-    const connection: ExternalClubConnection = {
+    // The crest is not declared: switching club clears it, and only the provider can set it.
+    const connection: ExternalClubConnectionDraft = {
       teamId: input.teamId,
       providerKey: input.providerKey,
       externalClubId: input.externalClubId,

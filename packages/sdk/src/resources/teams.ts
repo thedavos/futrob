@@ -187,6 +187,10 @@ export function createTeamsResource(http: HttpClient) {
       options: RequestOptions = {},
     ) => externalClubs.retrieve(organizationId, competitionId, teamId, options),
 
+    /** Service-only: stores EA crests of connected clubs still without one (#399). */
+    runExternalClubCrestChecks: (options: RequestOptions = {}) =>
+      externalClubs.runCrestChecks(options),
+
     createRosterInvitation: (
       organizationId: string,
       competitionId: string,

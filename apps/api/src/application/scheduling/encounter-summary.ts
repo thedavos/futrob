@@ -119,6 +119,7 @@ async function clubFromConnection(
     platform: connection.platform,
     gameEdition: connection.gameEdition,
     imageUrl: null,
+    crestAssetId: connection.crestAssetId,
   };
   const persisted = await deps.readCachedExternalClub(connection.providerKey, {
     externalClubId: connection.externalClubId,

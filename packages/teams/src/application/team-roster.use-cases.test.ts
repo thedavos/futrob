@@ -1,4 +1,13 @@
-import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import { ProviderTimeout } from "@futrob/game-data";
+import {
+  asActorId,
+  asCompetitionId,
+  asOrganizationId,
+  asTeamId,
+  err,
+  ok,
+  type Result,
+} from "@futrob/shared-kernel";
 import { unwrapErr } from "@futrob/test-support";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -13,7 +22,12 @@ import { TEAM_PERMISSION } from "../domain/policies/team-permissions.ts";
 import type { ActiveTeamPreference } from "../domain/entities/active-team-preference.ts";
 import type { CompetitionRosterMembership } from "../domain/entities/competition-roster-membership.ts";
 import type { CompetitionRosterState } from "../domain/entities/competition-roster-state.ts";
-import type { ExternalClubConnection } from "../domain/entities/external-club-connection.ts";
+import {
+  isSameExternalClub,
+  type ExternalClubConnection,
+  type ExternalClubConnectionDraft,
+  type ExternalClubIdentity,
+} from "../domain/entities/external-club-connection.ts";
 import type { PlayerGameAccount } from "../domain/entities/player-game-account.ts";
 import type { PlayerProfile } from "../domain/entities/player-profile.ts";
 import type { Team } from "../domain/entities/team.ts";
@@ -21,6 +35,10 @@ import type { ActiveTeamPreferenceRepository } from "../domain/ports/active-team
 import type { CompetitionRosterMembershipRepository } from "../domain/ports/competition-roster-membership.repository.ts";
 import type { CompetitionRosterStateRepository } from "../domain/ports/competition-roster-state.repository.ts";
 import type { ExternalClubConnectionRepository } from "../domain/ports/external-club-connection.repository.ts";
+import type {
+  ExternalClubCrestRepository,
+  ExternalClubCrestSourcePort,
+} from "../domain/ports/external-club-crest.port.ts";
 import type { PlayerGameAccountRepository } from "../domain/ports/player-game-account.repository.ts";
 import type { PlayerProfileRepository } from "../domain/ports/player-profile.repository.ts";
 import type { RosterCapacityPort } from "../domain/ports/roster-capacity.port.ts";
@@ -42,6 +60,10 @@ import { GetTeamExternalClubUseCase } from "./get-team-external-club/get-team-ex
 import { ListRostersForPlayerUseCase } from "./list-rosters-for-player/list-rosters-for-player.use-case.ts";
 import { OpenRosterUseCase } from "./open-roster/open-roster.use-case.ts";
 import { SetActiveTeamUseCase } from "./set-active-team/set-active-team.use-case.ts";
+import {
+  EXTERNAL_CLUB_CREST_RECHECK_MS,
+  VerifyTeamExternalClubCrestUseCase,
+} from "./verify-team-external-club-crest/verify-team-external-club-crest.use-case.ts";
 
 class Teams implements TeamRepository {
   rows: Team[] = [];
@@ -184,14 +206,58 @@ class Capacity implements RosterCapacityPort {
   }
 }
 
-class Connections implements ExternalClubConnectionRepository {
+class Connections implements ExternalClubConnectionRepository, ExternalClubCrestRepository {
   rows = new Map<string, ExternalClubConnection>();
+  checkedAt = new Map<string, Date>();
   async findByTeam(teamId: ExternalClubConnection["teamId"]) {
     return this.rows.get(teamId) ?? null;
   }
-  async upsert(connection: ExternalClubConnection) {
-    this.rows.set(connection.teamId, connection);
-    return connection;
+  async upsert(draft: ExternalClubConnectionDraft) {
+    const previous = this.rows.get(draft.teamId);
+    const same = previous !== undefined && isSameExternalClub(previous, draft);
+    if (!same) this.checkedAt.delete(draft.teamId);
+    const saved = { ...draft, crestAssetId: same ? previous.crestAssetId : null };
+    this.rows.set(draft.teamId, saved);
+    return saved;
+  }
+  async listDueForCrestCheck(
+    input: Parameters<ExternalClubCrestRepository["listDueForCrestCheck"]>[0],
+  ) {
+    return [...this.rows.values()]
+      .filter((row) => row.crestAssetId === null && input.providerKeys.includes(row.providerKey))
+      .filter((row) => (this.checkedAt.get(row.teamId) ?? new Date(0)) < input.checkedBefore)
+      .slice(0, input.limit);
+  }
+  async recordCrestCheck(input: Parameters<ExternalClubCrestRepository["recordCrestCheck"]>[0]) {
+    const current = this.rows.get(input.club.teamId);
+    if (!current || !isSameExternalClub(current, input.club)) return false;
+    this.checkedAt.set(input.club.teamId, input.checkedAt);
+    if (input.answer.kind === "answered") {
+      this.rows.set(current.teamId, { ...current, crestAssetId: input.answer.crestAssetId });
+    }
+    return true;
+  }
+}
+
+/** Answers like EA `/clubs/info`, one club at a time, and can hold an answer back. */
+class CrestSource implements ExternalClubCrestSourcePort {
+  readonly providerKeys = ["ea-clubs"] as const;
+  readonly asked: ExternalClubIdentity[] = [];
+  crests = new Map<string, string | null>();
+  failing = false;
+  async crestAssetIdOf(club: ExternalClubIdentity) {
+    this.asked.push(club);
+    if (this.failing) {
+      return err(
+        new ProviderTimeout({
+          code: "game_data.ea_clubs_timeout",
+          message: "EA did not answer",
+          path: "/clubs/info",
+          cause: "timeout",
+        }),
+      ) as Result<string | null, ProviderTimeout>;
+    }
+    return ok(this.crests.get(club.externalClubId) ?? null);
   }
 }
 
@@ -912,5 +978,136 @@ describe("team and roster use cases", () => {
       teamId: team.value.id,
     });
     expect(found?.externalClubId).toBe("club-123");
+  });
+});
+
+describe("VerifyTeamExternalClubCrestUseCase", () => {
+  const teamId = asTeamId("team-crest");
+  const clubA = {
+    teamId,
+    providerKey: "ea-clubs" as const,
+    externalClubId: "111",
+    externalClubName: "Club A",
+    gameEdition: "FC 26",
+    platform: "common-gen5",
+  };
+  const clubB = { ...clubA, externalClubId: "222", externalClubName: "Club B" };
+
+  function setup() {
+    const connections = new Connections();
+    const source = new CrestSource();
+    let now = new Date("2026-12-10T12:00:00.000Z");
+    const clock = { now: () => now };
+    const verify = new VerifyTeamExternalClubCrestUseCase({
+      connections,
+      crests: connections,
+      source,
+      clock,
+    });
+    return {
+      connections,
+      source,
+      verify,
+      advance: (ms: number) => {
+        now = new Date(now.getTime() + ms);
+      },
+    };
+  }
+
+  it("stores the crest EA names for a club without matches", async () => {
+    // Given a team connected to a club whose /clubs/info names crest 99160122
+    const { connections, source, verify } = setup();
+    source.crests.set("111", "99160122");
+    await connections.upsert(clubA);
+
+    // When the server looks the crest up after the connection
+    const outcome = await verify.verifyTeam(teamId);
+
+    // Then the connection keeps EA's crest id
+    expect(outcome).toBe("verified");
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("99160122");
+  });
+
+  it("clears the crest on switching club and drops a late answer for the old club", async () => {
+    // Given club A with a verified crest
+    const { connections, source, verify } = setup();
+    source.crests.set("111", "111");
+    await connections.upsert(clubA);
+    await verify.verifyTeam(teamId);
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
+
+    // When the team switches to club B, the crest is cleared in the same write
+    const switched = await connections.upsert(clubB);
+    expect(switched.crestAssetId).toBeNull();
+
+    // And a lookup for club A that was already in flight lands late
+    const late = await connections.recordCrestCheck({
+      club: clubA,
+      answer: { kind: "answered", crestAssetId: "111" },
+      checkedAt: new Date("2026-12-10T12:00:01.000Z"),
+    });
+
+    // Then it is discarded, and a later successful lookup stores club B's crest
+    expect(late).toBe(false);
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBeNull();
+    source.crests.set("222", "222");
+    expect(await verify.verifyTeam(teamId)).toBe("verified");
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
+  });
+
+  it("keeps the crest when the same club is saved again", async () => {
+    const { connections, source, verify } = setup();
+    source.crests.set("111", "99160122");
+    await connections.upsert(clubA);
+    await verify.verifyTeam(teamId);
+
+    const saved = await connections.upsert({ ...clubA, externalClubName: "Club A renamed" });
+
+    expect(saved.crestAssetId).toBe("99160122");
+  });
+
+  it("leaves the crest null when EA fails and asks again once the recheck is due", async () => {
+    // Given EA times out
+    const { connections, source, verify, advance } = setup();
+    source.failing = true;
+    await connections.upsert(clubA);
+
+    // When the crest is looked up
+    expect(await verify.verifyTeam(teamId)).toBe("unavailable");
+
+    // Then the connection stays without a crest and is not asked again right away
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBeNull();
+    expect((await verify.verifyDue()).checked).toBe(0);
+
+    // And once the recheck is due and EA answers, the crest is stored
+    source.failing = false;
+    source.crests.set("111", "99160122");
+    advance(EXTERNAL_CLUB_CREST_RECHECK_MS + 1);
+    expect(await verify.verifyDue()).toEqual({
+      checked: 1,
+      verified: 1,
+      withoutCrest: 0,
+      unavailable: 0,
+      discarded: 0,
+    });
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("99160122");
+  });
+
+  it("backfills connections never checked and skips other providers", async () => {
+    const { connections, source, verify } = setup();
+    await connections.upsert(clubA);
+    await connections.upsert({ ...clubB, teamId: asTeamId("team-manual"), providerKey: "manual" });
+
+    const summary = await verify.verifyDue();
+
+    expect(summary).toEqual({
+      checked: 1,
+      verified: 0,
+      withoutCrest: 1,
+      unavailable: 0,
+      discarded: 0,
+    });
+    expect(source.asked.map((club) => club.teamId)).toEqual([teamId]);
+    expect(await verify.verifyTeam(asTeamId("team-manual"))).toBeNull();
   });
 });

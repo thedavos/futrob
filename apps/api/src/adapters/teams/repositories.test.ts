@@ -1,9 +1,14 @@
-import { asActorId } from "@futrob/shared-kernel";
-import type { PlayerGameAccountRepository } from "@futrob/teams";
+import { asActorId, asTeamId } from "@futrob/shared-kernel";
+import type {
+  ExternalClubConnectionRepository,
+  ExternalClubCrestRepository,
+  PlayerGameAccountRepository,
+} from "@futrob/teams";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { asPgPool } from "@/adapters/persistence/pg-test-double.ts";
 import {
   createIsolatedSchema,
+  insertTenant,
   type IsolatedSchema,
   migrateIsolatedSchema,
 } from "@/testing/isolated-schema.ts";
@@ -18,6 +23,10 @@ import {
   PostgresPlayerGameAccountRepository,
   PostgresPlayerProfileRepository,
 } from "./postgres.repository.ts";
+import {
+  InMemoryExternalClubConnectionRepository,
+  PostgresExternalClubConnectionRepository,
+} from "./external-club-connection.repository.ts";
 
 const createdAt = new Date("2026-07-31T12:00:00.000Z");
 
@@ -354,5 +363,145 @@ describe.each(correlationCases)("%s findByCorrelation", (_name, createRepository
       await find({ providerExternalPlayerId: "provider-23", normalizedIdentifier: "provider23" }),
     ).toEqual([declared.id, linked.id].sort());
     expect(await find({})).toEqual([]);
+  });
+});
+
+type ClubConnections = ExternalClubConnectionRepository & ExternalClubCrestRepository;
+
+async function postgresConnections(): Promise<ClubConnections> {
+  if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+  const schema = await createIsolatedSchema(databaseUrl, "teams_crest");
+  schemas.push(schema);
+  await migrateIsolatedSchema(schema.pool);
+  await insertTenant(schema.pool, "org-crest", "competition-crest");
+  for (const teamId of ["team-a", "team-b"]) {
+    await schema.pool.query(
+      `INSERT INTO teams (id, organization_id, name, created_at, created_by_actor_id)
+       VALUES ($1, 'org-crest', $1, $2, 'tenant-organizer')`,
+      [teamId, createdAt],
+    );
+  }
+  return new PostgresExternalClubConnectionRepository(schema.pool);
+}
+
+const crestCases: Array<[string, () => Promise<ClubConnections>]> = [
+  ["in-memory", async () => new InMemoryExternalClubConnectionRepository()],
+];
+if (databaseUrl) crestCases.push(["Postgres", postgresConnections]);
+
+describe.each(crestCases)("%s external club crest", (_name, createRepository) => {
+  const teamId = asTeamId("team-a");
+  const clubA = {
+    teamId,
+    providerKey: "ea-clubs" as const,
+    externalClubId: "111",
+    externalClubName: "Club A",
+    gameEdition: "FC 26",
+    platform: "common-gen5",
+  };
+  const clubB = { ...clubA, externalClubId: "222", externalClubName: "Club B" };
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 10, 12, minute));
+  const answered = (crestAssetId: string | null) => ({ kind: "answered" as const, crestAssetId });
+
+  it("stores a crest only for the club still connected, clearing it on switching club", async () => {
+    const connections = await createRepository();
+    expect((await connections.upsert(clubA)).crestAssetId).toBeNull();
+    expect(
+      await connections.recordCrestCheck({
+        club: clubA,
+        answer: answered("111"),
+        checkedAt: at(1),
+      }),
+    ).toBe(true);
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
+
+    // Saving the same club again (a rename) keeps the verified crest.
+    expect((await connections.upsert({ ...clubA, externalClubName: "A" })).crestAssetId).toBe(
+      "111",
+    );
+
+    // Switching club clears it in the same write, and a late answer for club A changes nothing.
+    expect((await connections.upsert(clubB)).crestAssetId).toBeNull();
+    expect(
+      await connections.recordCrestCheck({
+        club: clubA,
+        answer: answered("111"),
+        checkedAt: at(2),
+      }),
+    ).toBe(false);
+    for (const changed of [
+      { ...clubB, gameEdition: "FC 27" },
+      { ...clubB, platform: "pc" },
+      { ...clubB, providerKey: "manual" as const },
+    ]) {
+      expect(
+        await connections.recordCrestCheck({
+          club: changed,
+          answer: answered("9"),
+          checkedAt: at(2),
+        }),
+      ).toBe(false);
+    }
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBeNull();
+
+    expect(
+      await connections.recordCrestCheck({
+        club: clubB,
+        answer: answered("222"),
+        checkedAt: at(3),
+      }),
+    ).toBe(true);
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
+  });
+
+  it("keeps the crest when the provider fails and ignores an answer older than the last one", async () => {
+    const connections = await createRepository();
+    await connections.upsert(clubA);
+    await connections.recordCrestCheck({ club: clubA, answer: answered("111"), checkedAt: at(5) });
+
+    expect(
+      await connections.recordCrestCheck({
+        club: clubA,
+        answer: { kind: "unavailable" },
+        checkedAt: at(6),
+      }),
+    ).toBe(true);
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
+    expect(
+      await connections.recordCrestCheck({ club: clubA, answer: answered(null), checkedAt: at(4) }),
+    ).toBe(false);
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
+  });
+
+  it("lists connections without a crest that are due, never-checked first", async () => {
+    const connections = await createRepository();
+    const other = { ...clubB, teamId: asTeamId("team-b") };
+    await connections.upsert(clubA);
+    await connections.upsert(other);
+    await connections.recordCrestCheck({ club: clubA, answer: answered(null), checkedAt: at(10) });
+    const due = (checkedBefore: Date, limit = 10) =>
+      connections.listDueForCrestCheck({ providerKeys: ["ea-clubs"], checkedBefore, limit });
+
+    expect((await due(at(5))).map((club) => club.teamId)).toEqual(["team-b"]);
+    expect((await due(at(11))).map((club) => club.teamId)).toEqual(["team-b", "team-a"]);
+    expect(await due(at(11), 1)).toEqual([
+      {
+        teamId: "team-b",
+        providerKey: "ea-clubs",
+        externalClubId: "222",
+        gameEdition: "FC 26",
+        platform: "common-gen5",
+      },
+    ]);
+    expect(
+      await connections.listDueForCrestCheck({
+        providerKeys: ["manual"],
+        checkedBefore: at(11),
+        limit: 10,
+      }),
+    ).toEqual([]);
+
+    await connections.recordCrestCheck({ club: other, answer: answered("222"), checkedAt: at(11) });
+    expect((await due(at(59))).map((club) => club.teamId)).toEqual(["team-a"]);
   });
 });

@@ -31,6 +31,7 @@ import {
   type CompetitionRosterMembershipRepository,
   type CompetitionRosterStateRepository,
   type ExternalClubConnectionRepository,
+  type ExternalClubCrestRepository,
   type ExternalClubTeamReaderPort,
   type PlayerExternalClubAssociationRepository,
   type PlayerDirectoryReader,
@@ -109,7 +110,7 @@ export function createTeamsModule(input: {
   let rosterActors: OrganizationRosterActorReader;
   let preferences: ActiveTeamPreferenceRepository;
   let rosterStates: CompetitionRosterStateRepository;
-  let connections: ExternalClubConnectionRepository;
+  let connections: ExternalClubConnectionRepository & ExternalClubCrestRepository;
   let rosterInvitations: RosterInvitationRepository;
   let rosterInvitationTokens: RosterInvitationTokenPort;
   let rosterMutations: RosterMutationPort;
@@ -279,6 +280,8 @@ export function createTeamsModule(input: {
       authorization: input.authorization,
     }),
     externalClubConnections: connections,
+    /** Provider-verified crests of connected clubs (ADR-0024), written only by the server. */
+    externalClubCrests: connections,
     externalClubTeams,
     /** Roster write exclusion, shared with commands that freeze a roster (entry rejection). */
     rosterMutations,

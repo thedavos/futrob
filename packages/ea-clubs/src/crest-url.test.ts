@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildEaClubCrestUrl, crestAssetIdFromCustomKit } from "./crest-url.ts";
+import {
+  buildEaClubCrestUrl,
+  crestAssetIdFromCustomKit,
+  parseEaCrestAssetId,
+} from "./crest-url.ts";
 
 describe("buildEaClubCrestUrl", () => {
   it("builds the FC26 crest CDN URL", () => {
@@ -23,8 +27,24 @@ describe("buildEaClubCrestUrl", () => {
     expect(buildEaClubCrestUrl("constructor", "99160122")).toBeNull();
   });
 
+  it("normalizes editions written with a space or in upper case", () => {
+    const expected = buildEaClubCrestUrl("fc26", "99160122");
+    expect(expected).not.toBeNull();
+    expect(buildEaClubCrestUrl("FC 26", "99160122")).toBe(expected);
+    expect(buildEaClubCrestUrl(" Fc 26 ", "99160122")).toBe(expected);
+  });
+
+  it("rejects crest ids that are not decimal asset ids", () => {
+    for (const id of ["99160122.png", "../l1", "1 2", "12a", "-1", "１２", "1".repeat(21)]) {
+      expect(buildEaClubCrestUrl("fc26", id)).toBeNull();
+      expect(parseEaCrestAssetId(id)).toBeNull();
+    }
+    expect(parseEaCrestAssetId(" 99160122 ")).toBe("99160122");
+  });
+
   it("reads crestAssetId from customKit", () => {
     expect(crestAssetIdFromCustomKit({ crestAssetId: "99160122" })).toBe("99160122");
+    expect(crestAssetIdFromCustomKit({ crestAssetId: "javascript:alert(1)" })).toBeNull();
     expect(crestAssetIdFromCustomKit(undefined)).toBeNull();
   });
 });

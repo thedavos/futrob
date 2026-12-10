@@ -179,8 +179,9 @@ export interface PublicTeamProfile {
   readonly ref: string;
   readonly name: string;
   /**
-   * Always null for now: the only crest on record is the URL a player sent when linking the club,
-   * which is not provider-verified (ADR-0024), so the page shows the initials avatar.
+   * The connected club's crest, only when the server read it from the provider (EA
+   * `/clubs/info`); null otherwise, and the page shows the initials avatar. A crest URL a
+   * player sent when linking a club is never published, even on EA's CDN (ADR-0024).
    */
   readonly crestUrl: string | null;
   /** Alphabetical; a roster player without a declared game account is left out. */

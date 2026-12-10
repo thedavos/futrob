@@ -22,8 +22,15 @@ export interface PublicTeamDirectoryPort {
    * The team behind a reference, among those the portal already names: approved participants
    * and teams of the active fixture. Null for anything else.
    */
-  findByRef(
-    scope: PublicCompetitionScope,
-    ref: string,
-  ): Promise<(PublicTeamIdentity & { readonly teamId: TeamId }) | null>;
+  findByRef(scope: PublicCompetitionScope, ref: string): Promise<PublicTeamProfileSource | null>;
+}
+
+/** A team of the competition as its public page needs it. */
+export interface PublicTeamProfileSource extends PublicTeamIdentity {
+  readonly teamId: TeamId;
+  /**
+   * The crest of the club the team is connected to, only when the server read it from the
+   * provider itself (EA `/clubs/info`); null otherwise. Never a URL a member declared (ADR-0024).
+   */
+  readonly crestUrl: string | null;
 }

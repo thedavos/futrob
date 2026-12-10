@@ -78,6 +78,7 @@ import {
   syncJobEnqueue,
   syncJobRun,
   syncJobRunNext,
+  teamCrestsRun,
 } from "./commands/game-data.ts";
 import { compInviteLink, compInviteTeam, entryInviteAccept } from "./commands/entry-invitations.ts";
 import { myMatches, myNextEncounter, myStats, playerMe } from "./commands/players.ts";
@@ -185,6 +186,7 @@ const commands = {
   "billing-smoke": (args) => billingSmoke(args),
   "sync-job-run": (args) => syncJobRun(args),
   "sync-job-run-next": (args) => syncJobRunNext(args),
+  "team-crests-run": (args) => teamCrestsRun(args),
   "provider-health": (args) => providerHealth(args),
 
   "player-me": (args) => playerMe(args),

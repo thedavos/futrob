@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { err, ok, type ClockPort, type IdGeneratorPort, type Result } from "@futrob/shared-kernel";
-import { externalClubSchema } from "@futrob/api-contracts";
+import { externalClubSchema as externalClubWireSchema } from "@futrob/api-contracts";
 import { z } from "zod";
 import {
   ProviderRefreshInProgress,
@@ -20,6 +20,14 @@ import { logCorrelatedInfo } from "@/context/request-correlation.ts";
 
 const REFRESH_LEASE_MS = 45_000;
 const FOLLOWER_POLL_MS = 50;
+
+/**
+ * Cached club metadata: the wire fields plus the provider crest id, which never goes on the wire.
+ * Entries cached before the crest id existed read as without crest.
+ */
+const externalClubSchema = externalClubWireSchema.extend({
+  crestAssetId: z.string().nullable().catch(null),
+});
 
 export class CachedGameDataProviderAdapter
   implements GameDataProviderPort, ProviderMatchIngestionPort
