@@ -20,7 +20,7 @@ import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { AuditFilterOption, AuditFilters } from "./audit-filters.tsx";
 import { auditActionGroups } from "./audit-labels.ts";
-import { auditHeadline } from "./audit-narrative.ts";
+import { AUDIT_SYSTEM_DECIDED_ACTIONS, auditHeadline } from "./audit-narrative.ts";
 import { AuditPageRoute, AuditPageView } from "./audit-page.tsx";
 import { auditPreviousSkipsPages, auditSearchAtPage, auditSearchSchema } from "./audit-search.ts";
 
@@ -222,9 +222,9 @@ it.each(["es", "en"] as const)(
     for (const action of actions) {
       const headline = auditHeadline({ ...entry, action }, t);
       expect(headline).not.toMatch(/audit\.|\{actor\}|billing\.|results\./);
-      if (!["results.confirmation_expired", "game_data.sync_completed"].includes(action)) {
-        expect(headline).toContain("María Torres");
-      }
+      // A decision the system took names no one, even with an actor on record.
+      if (AUDIT_SYSTEM_DECIDED_ACTIONS.has(action)) expect(headline).not.toContain("María Torres");
+      else expect(headline).toContain("María Torres");
     }
   },
 );
@@ -246,9 +246,49 @@ it("names an unlabelled object by its kind, never by its ID", async () => {
   expect(within(dialog).getByText("Sanción sin nombre")).toBeTruthy();
   // The kind is already in the name: no «· Sanción» after it.
   expect(within(dialog).queryByText("· Sanción")).toBeNull();
-  // Initial focus lands on a control, not on a tooltip trigger.
-  expect(document.activeElement?.tagName).not.toBe("TIME");
+  // The sheet opens on its headline, so the body starts at the top on short screens.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(dialog).getByRole("heading", { level: 2 })),
+  );
   expect(within(dialog).queryByRole("link", { name: "Abrir recurso" })).toBeNull();
+});
+
+it("keeps the person who started an operation out of a decision the system took", async () => {
+  const user = userEvent.setup();
+  show({
+    kind: "ready",
+    data: {
+      entries: [{ ...entry, action: "results.integrity_review_required", reason: null }],
+      nextCursor: null,
+    },
+  });
+  await user.click(
+    screen.getAllByRole("button", { name: "Ver detalle de Revisión de integridad requerida" })[0]!,
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "La selección pasó a revisión de integridad",
+  });
+  expect(within(dialog).getByRole("heading", { name: "Iniciado por" })).toBeTruthy();
+  expect(within(dialog).queryByRole("heading", { name: "Actor" })).toBeNull();
+  expect(within(dialog).getByText("María Torres")).toBeTruthy();
+});
+
+it("names the event's competition in the organization history, and copies the UTC instant", async () => {
+  const user = userEvent.setup();
+  show(
+    { kind: "ready", data: { entries: [entry], nextCursor: null } },
+    { competitionOptions: [{ id: "competition-1", label: "Torneo Verano 25" }] },
+  );
+  await user.click(screen.getAllByRole("button", { name: "Ver detalle de Sanción impuesta" })[0]!);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("heading", { name: "Competición" })).toBeTruthy();
+  expect(within(dialog).getByRole("link", { name: "Torneo Verano 25" })).toHaveAttribute(
+    "href",
+    "/orgs/org-1/competitions/competition-1",
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Detalles técnicos" }));
+  await user.click(within(dialog).getByRole("button", { name: "Copiar Fecha UTC" }));
+  expect(await navigator.clipboard.readText()).toBe(entry.occurredAt);
 });
 
 it("writes the headline in English", async () => {
@@ -340,6 +380,7 @@ it("keeps the competition fixed on its own audit: no competition shortcut, and n
   expect(within(dialog).queryByRole("button", { name: "Filtrar por esta competición" })).toBeNull();
   expect(within(dialog).queryByRole("button", { name: "Filtrar por este actor" })).toBeNull();
   expect(within(dialog).queryByRole("heading", { name: "Acotar el historial" })).toBeNull();
+  expect(within(dialog).queryByRole("heading", { name: "Competición" })).toBeNull();
 });
 
 it("leads the organization audit back to its settings and keeps the competition audit without a trail", () => {

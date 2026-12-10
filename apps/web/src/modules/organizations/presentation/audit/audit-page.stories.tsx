@@ -395,6 +395,9 @@ export const DetailPhone360: Story = {
     const dialog = await openDetail(canvasElement, "Sanción revocada");
     await expectSheetSide(dialog);
     await expectFooterFits(dialog);
+    // Opens on the headline: the body is not scrolled past the affected object.
+    await expect(within(dialog).getByRole("heading", { level: 2 })).toHaveFocus();
+    await expect(dialog.querySelector("[data-slot='sheet-body']")?.scrollTop).toBe(0);
     const next = within(dialog).getByRole("button", { name: "Siguiente" });
     await expect(next.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(next.getBoundingClientRect().right).toBeLessThanOrEqual(360);

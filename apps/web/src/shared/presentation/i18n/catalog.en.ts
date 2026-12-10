@@ -165,12 +165,9 @@ export const en: Catalog = {
   "audit.narrative.disputeOpened": ({ actor }) => `${actor} opened a dispute`,
   "audit.narrative.resultVoided": ({ actor }) => `${actor} voided the result`,
   "audit.narrative.selectionRejected": ({ actor }) => `${actor} rejected the selection`,
-  "audit.narrative.referenceReuseRejected": ({ actor }) =>
-    `${actor} rejected an already used match`,
-  "audit.narrative.integrityReviewRequired": ({ actor }) =>
-    `${actor} requested an integrity review`,
-  "audit.narrative.legacyReviewRequired": ({ actor }) =>
-    `${actor} requested a review of an earlier selection`,
+  "audit.narrative.referenceReuseRejected": "An already used match was rejected",
+  "audit.narrative.integrityReviewRequired": "The selection went to integrity review",
+  "audit.narrative.legacyReviewRequired": "An earlier selection went to organizer review",
   "audit.narrative.reviewStarted": ({ actor }) => `${actor} started the review`,
   "audit.narrative.returnedToSelection": ({ actor }) => `${actor} reopened the selection`,
   "audit.narrative.confirmationExpired": "The selection confirmation expired",
@@ -235,6 +232,8 @@ export const en: Catalog = {
   "audit.detail.navigation": "Browse events",
   "audit.detail.unnamedObject": ({ type }) => `Unnamed ${String(type).toLowerCase()}`,
   "audit.detail.unnamedActor": "No name on record",
+  "audit.detail.triggeredBy": "Triggered by",
+  "audit.detail.competition": "Competition",
 
   "bracket.documentTitle": "Bracket",
   "bracket.loading": "Loading the bracket",

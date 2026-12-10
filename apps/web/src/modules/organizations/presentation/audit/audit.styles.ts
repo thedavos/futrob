@@ -223,6 +223,11 @@ export const styles = stylex.create({
     minWidth: 0,
   },
   /* Detail Sheet */
+  // The title takes the sheet's initial focus programmatically; it is not a control.
+  sheetTitle: {
+    outlineWidth: 0,
+    outlineStyle: "none",
+  },
   sheetHeaderMeta: {
     display: "flex",
     flexWrap: "wrap",

@@ -435,7 +435,10 @@ Un filtro poco frecuente (el ID exacto de un actor en Auditoría) va detrás de 
 **Detalle de una fila (Auditoría).** Una sola `Sheet side="adaptive"` por página, abierta por ID de
 la fila visible; si la fila deja la página, se cierra. Cabecera: badge de acción, fecha relativa y
 un titular narrativo localizado («María Torres impuso una sanción») con alternativas legibles
-cuando falta el nombre; nunca un ID como título. Las secciones opcionales (motivo) se omiten en
+cuando falta el nombre; nunca un ID como título. Una transición que decide el sistema durante la
+operación de otra persona (revisión de integridad, partido ya utilizado) o por sí mismo
+(vencimiento, sincronización) lleva un titular sin sujeto, y el actor registrado aparece como
+«Iniciado por». El foco inicial va al titular, no al primer control. Las secciones opcionales (motivo) se omiten en
 lugar de mostrar «Sin motivo». Las acciones rápidas reutilizan el mismo cambio de filtros que la
 barra y no ofrecen el filtro que la ruta fija. Los IDs van en un `Collapsible` «Detalles técnicos»
 cerrado, con copia individual y «Copiar referencia». El pie ofrece «Anterior»/«Siguiente» sobre las

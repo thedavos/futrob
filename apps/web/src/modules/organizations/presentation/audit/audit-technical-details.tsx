@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { CaretDownIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import type { OrganizationAuditEntryDto } from "@futrob/api-contracts";
 import {
@@ -51,11 +52,21 @@ function CopyButton({
   );
 }
 
-function TechnicalValue({ label, value }: { readonly label: string; readonly value: string }) {
+function TechnicalValue({
+  label,
+  value,
+  children,
+}: {
+  readonly label: string;
+  /** What the copy button puts on the clipboard. */
+  readonly value: string;
+  /** What the row shows, when it is not `value` itself. */
+  readonly children?: ReactNode;
+}) {
   const { t } = useI18n();
   return (
     <div {...applyStyles(styles.copyValueRow)}>
-      <code {...applyStyles(styles.monoValue)}>{value}</code>
+      {children ?? <code {...applyStyles(styles.monoValue)}>{value}</code>}
       <CopyButton
         copiedLabel={t("audit.detail.copied")}
         key={value}
@@ -132,7 +143,10 @@ export function AuditTechnicalDetails({ entry }: { readonly entry: OrganizationA
             <MetaItem>
               <MetaTerm>{t("audit.detail.occurredAtUtc")}</MetaTerm>
               <MetaValue>
-                <time dateTime={entry.occurredAt}>{utc} UTC</time>
+                {/* Shows the readable UTC time; copies the exact ISO instant. */}
+                <TechnicalValue label={t("audit.detail.occurredAtUtc")} value={entry.occurredAt}>
+                  <time dateTime={entry.occurredAt}>{utc} UTC</time>
+                </TechnicalValue>
               </MetaValue>
             </MetaItem>
           </MetaList>

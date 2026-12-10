@@ -166,12 +166,9 @@ export const es = {
   "audit.narrative.disputeOpened": ({ actor }) => `${actor} abrió una disputa`,
   "audit.narrative.resultVoided": ({ actor }) => `${actor} anuló el resultado`,
   "audit.narrative.selectionRejected": ({ actor }) => `${actor} rechazó la selección`,
-  "audit.narrative.referenceReuseRejected": ({ actor }) =>
-    `${actor} rechazó un partido ya utilizado`,
-  "audit.narrative.integrityReviewRequired": ({ actor }) =>
-    `${actor} pidió una revisión de integridad`,
-  "audit.narrative.legacyReviewRequired": ({ actor }) =>
-    `${actor} pidió revisar una selección anterior`,
+  "audit.narrative.referenceReuseRejected": "Se rechazó un partido ya utilizado",
+  "audit.narrative.integrityReviewRequired": "La selección pasó a revisión de integridad",
+  "audit.narrative.legacyReviewRequired": "Una selección anterior pasó a revisión del organizador",
   "audit.narrative.reviewStarted": ({ actor }) => `${actor} inició la revisión`,
   "audit.narrative.returnedToSelection": ({ actor }) => `${actor} reabrió la selección`,
   "audit.narrative.confirmationExpired": "Venció la confirmación de la selección",
@@ -238,6 +235,8 @@ export const es = {
   "audit.detail.navigation": "Recorrer eventos",
   "audit.detail.unnamedObject": ({ type }) => `${type} sin nombre`,
   "audit.detail.unnamedActor": "Sin nombre registrado",
+  "audit.detail.triggeredBy": "Iniciado por",
+  "audit.detail.competition": "Competición",
 
   "bracket.documentTitle": "Bracket",
   "bracket.loading": "Cargando el cuadro",

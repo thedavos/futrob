@@ -41,6 +41,19 @@ export function auditObjectLabel(entry: OrganizationAuditEntryDto, t: Translator
   return t("audit.detail.unnamedObject", { type: auditObjectMeta(entry.object.type, t).label });
 }
 
+/**
+ * Transitions the system decides while someone else's operation runs (a flagged confirmation, a
+ * match already claimed, a migrated proposal) or on its own (an expiry, a finished sync). Their
+ * headline names no one: the actor on record only started the operation.
+ */
+export const AUDIT_SYSTEM_DECIDED_ACTIONS: ReadonlySet<string> = new Set([
+  "results.integrity_review_required",
+  "results.reference_reuse_rejected",
+  "results.legacy_review_required",
+  "results.confirmation_expired",
+  "game_data.sync_completed",
+]);
+
 /** «María Torres impuso una sanción»: who did what, in the reader's language. */
 export function auditHeadline(entry: OrganizationAuditEntryDto, t: Translator): string {
   const actor = auditActorSubject(entry, t);

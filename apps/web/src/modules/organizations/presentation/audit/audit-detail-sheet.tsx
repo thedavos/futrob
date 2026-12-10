@@ -1,7 +1,13 @@
 "use client";
 
-import { useId } from "react";
-import { ArrowUpRightIcon, CaretLeftIcon, CaretRightIcon, UserIcon } from "@phosphor-icons/react";
+import { useId, useRef, type RefObject } from "react";
+import {
+  ArrowUpRightIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  TrophyIcon,
+  UserIcon,
+} from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { OrganizationAuditEntryDto } from "@futrob/api-contracts";
 import {
@@ -29,6 +35,7 @@ import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import type { AuditFilters } from "./audit-filters.tsx";
 import { auditActionBadgeMeta, auditActionLabel, auditObjectMeta } from "./audit-labels.ts";
 import {
+  AUDIT_SYSTEM_DECIDED_ACTIONS,
   auditActorInitials,
   auditHeadline,
   auditObjectLabel,
@@ -82,12 +89,16 @@ export function AuditDetailSheet({
 }) {
   const { t } = useI18n();
   const positionId = useId();
+  // Open on the headline: it names the event, and the body stays scrolled to the top on short
+  // screens instead of jumping to the first control.
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   return (
     <Sheet open={open && entry !== null} onOpenChange={(next) => (!next ? onClose() : undefined)}>
       <SheetContent
         closeLabel={t("audit.detail.close")}
         finalFocus={() => (entry ? detailTrigger(entry.id) : null)}
+        initialFocus={titleRef}
         side="adaptive"
       >
         {entry ? (
@@ -103,6 +114,7 @@ export function AuditDetailSheet({
             onPrevious={onPrevious}
             position={position}
             positionId={positionId}
+            titleRef={titleRef}
           />
         ) : null}
       </SheetContent>
@@ -122,6 +134,7 @@ function AuditDetailContent({
   onNext,
   onClose,
   onFilter,
+  titleRef,
 }: {
   readonly entry: OrganizationAuditEntryDto;
   readonly now: Date;
@@ -134,6 +147,7 @@ function AuditDetailContent({
   readonly onNext?: () => void;
   readonly onClose: () => void;
   readonly onFilter: (filters: AuditFilters) => void;
+  readonly titleRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const { t, locale } = useI18n();
   const badgeMeta = auditActionBadgeMeta(entry.action);
@@ -176,7 +190,9 @@ function AuditDetailContent({
             </time>
           </Caption>
         </div>
-        <SheetTitle>{headline}</SheetTitle>
+        <SheetTitle className={styles.sheetTitle} ref={titleRef} tabIndex={-1}>
+          {headline}
+        </SheetTitle>
         <SheetDescription>
           <time dateTime={entry.occurredAt}>{exact}</time>
         </SheetDescription>
@@ -197,6 +213,25 @@ function AuditDetailContent({
             </div>
           </section>
 
+          {!competitionScoped && entry.competitionId && competitionName ? (
+            <section {...applyStyles(styles.sheetSection)}>
+              <SectionTitle as="h3">{t("audit.detail.competition")}</SectionTitle>
+              <div {...applyStyles(styles.objectCell)}>
+                <TrophyIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
+                <TextLink
+                  render={
+                    <Link
+                      params={{ orgId: entry.organizationId, competitionId: entry.competitionId }}
+                      to="/orgs/$orgId/competitions/$competitionId"
+                    />
+                  }
+                >
+                  {competitionName}
+                </TextLink>
+              </div>
+            </section>
+          ) : null}
+
           {entry.reason ? (
             <section {...applyStyles(styles.sheetSection)}>
               <SectionTitle as="h3">{t("audit.detail.reason")}</SectionTitle>
@@ -207,7 +242,13 @@ function AuditDetailContent({
           ) : null}
 
           <section {...applyStyles(styles.sheetSection)}>
-            <SectionTitle as="h3">{t("audit.detail.actor")}</SectionTitle>
+            <SectionTitle as="h3">
+              {t(
+                AUDIT_SYSTEM_DECIDED_ACTIONS.has(entry.action) && entry.actorId
+                  ? "audit.detail.triggeredBy"
+                  : "audit.detail.actor",
+              )}
+            </SectionTitle>
             <div {...applyStyles(styles.actorCell)}>
               <Avatar aria-hidden="true" className={styles.avatar}>
                 <AvatarFallback>
@@ -243,7 +284,6 @@ function AuditDetailContent({
                   <Button
                     dense
                     onClick={() => narrow({ ...filters, competitionId: narrowByCompetition })}
-                    title={competitionName}
                     type="button"
                     variant="outline"
                   >
