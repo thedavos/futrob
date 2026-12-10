@@ -413,12 +413,7 @@ export function auditObjectMeta(type: string, t: Translator): AuditObjectMeta {
   return { label: t("audit.objectType.other"), icon: InfoIcon };
 }
 
-export function auditActorInitials(name: string): string {
-  const parts = name
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part.length > 0);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]!.slice(0, 1)}${parts[1]!.slice(0, 1)}`.toUpperCase();
+/** The catalog label key of a known action, the one its narrative headline mirrors. */
+export function auditActionLabelKey(action: string): ParameterlessMessageKey | undefined {
+  return isKnownAuditAction(action) ? ACTION_CATALOG[action].labelKey : undefined;
 }

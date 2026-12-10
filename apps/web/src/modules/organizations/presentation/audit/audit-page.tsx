@@ -3,10 +3,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type {
-  ListOrganizationAuditResponse,
-  OrganizationAuditEntryDto,
-} from "@futrob/api-contracts";
+import type { ListOrganizationAuditResponse } from "@futrob/api-contracts";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import {
   applyStyles,
@@ -160,6 +157,8 @@ export function AuditPageRoute({
       onNext={(cursor) => onSearchChange(auditSearchAtPage(search, [...cursors, cursor]), "page")}
       onPrevious={() => onSearchChange(auditSearchAtPage(search, cursors.slice(0, -1)), "page")}
       canPrevious={cursors.length > 0}
+      // Once early pages were dropped from the URL the page number is no longer known.
+      page={search.trimmed ? undefined : cursors.length + 1}
       previousToFirst={auditPreviousSkipsPages(search)}
     />
   );
@@ -176,7 +175,9 @@ export function AuditPageView({
   onNext,
   onPrevious,
   canPrevious,
+  page,
   previousToFirst = false,
+  now = new Date(),
 }: Scope & {
   readonly state: AuditPageState;
   readonly filters: AuditFilters;
@@ -186,16 +187,28 @@ export function AuditPageView({
   readonly onNext: (cursor: string) => void;
   readonly onPrevious: () => void;
   readonly canPrevious: boolean;
+  /** One-based page shown, from the cursor history; unknown once early pages were dropped. */
+  readonly page?: number;
   /** Earlier pages were dropped from the history, so going back lands on page one. */
   readonly previousToFirst?: boolean;
+  /** The instant relative dates are read against. */
+  readonly now?: Date;
 }) {
   const { t } = useI18n();
-  const [selectedEntry, setSelectedEntry] = useState<OrganizationAuditEntryDto | null>(null);
+  // The sheet follows an event ID, never a stale copy: a page or filter change that drops the
+  // event closes it. `open` is separate so the content stays put while it animates closed.
+  const [detail, setDetail] = useState<{ readonly id: string; readonly open: boolean } | null>(
+    null,
+  );
   const filtered = hasAuditFilters(filters, competitionId);
   const entries = state.kind === "ready" ? state.data.entries : [];
   const loading = state.kind === "loading";
-  const activeDetail =
-    selectedEntry && entries.some((entry) => entry.id === selectedEntry.id) ? selectedEntry : null;
+  const detailIndex = detail ? entries.findIndex((entry) => entry.id === detail.id) : -1;
+  const detailEntry = detailIndex >= 0 ? entries[detailIndex]! : null;
+  const showEntry = (index: number) => setDetail({ id: entries[index]!.id, open: true });
+  const competitionName = detailEntry?.competitionId
+    ? competitionOptions.find((option) => option.id === detailEntry.competitionId)?.label
+    : undefined;
 
   return (
     <PageScaffold
@@ -296,8 +309,9 @@ export function AuditPageView({
             {entries.length ? (
               <AuditTable
                 entries={entries}
-                onSelect={setSelectedEntry}
-                selectedId={activeDetail?.id}
+                now={now}
+                onSelect={(entry) => setDetail({ id: entry.id, open: true })}
+                selectedId={detail?.open ? detailEntry?.id : undefined}
               />
             ) : (
               <EmptyState>
@@ -322,7 +336,15 @@ export function AuditPageView({
               </EmptyState>
             )}
             <div {...applyStyles(styles.pagination)}>
-              <Caption>{t("audit.order")}</Caption>
+              <Caption>
+                {entries.length > 0
+                  ? `${
+                      page === undefined
+                        ? t("audit.showing", { count: entries.length })
+                        : t("audit.showingPage", { count: entries.length, page })
+                    } · ${t("audit.order")}`
+                  : t("audit.order")}
+              </Caption>
               <div {...applyStyles(styles.paginationActions)}>
                 <Button dense onClick={onPrevious} disabled={!canPrevious} variant="outline">
                   {t(previousToFirst ? "audit.firstPage" : "audit.previous")}
@@ -340,10 +362,21 @@ export function AuditPageView({
               </div>
             </div>
             <AuditDetailSheet
-              activeActorFilter={filters.actorId}
-              entry={activeDetail}
-              onClose={() => setSelectedEntry(null)}
-              onFilterByActor={(actorId) => onFilter({ ...filters, actorId })}
+              competitionName={competitionName}
+              competitionScoped={Boolean(competitionId)}
+              entry={detailEntry}
+              filters={filters}
+              now={now}
+              onClose={() => setDetail((current) => current && { ...current, open: false })}
+              onFilter={onFilter}
+              onNext={
+                detailIndex >= 0 && detailIndex < entries.length - 1
+                  ? () => showEntry(detailIndex + 1)
+                  : undefined
+              }
+              onPrevious={detailIndex > 0 ? () => showEntry(detailIndex - 1) : undefined}
+              open={detail?.open === true}
+              position={detailEntry ? { index: detailIndex + 1, total: entries.length } : null}
             />
           </>
         ) : null}

@@ -1,6 +1,7 @@
 "use client";
 
 import { CaretRightIcon, UserIcon } from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
 import type { OrganizationAuditEntryDto } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -17,17 +18,49 @@ import {
   TableRow,
   Text,
   TextLink,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   vis,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { auditActionBadgeMeta, auditActionLabel, auditObjectMeta } from "./audit-labels.ts";
 import {
-  auditActionBadgeMeta,
-  auditActionLabel,
   auditActorInitials,
-  auditObjectMeta,
-} from "./audit-labels.ts";
+  auditActorLabel,
+  auditObjectLabel,
+  auditRelativeTime,
+} from "./audit-narrative.ts";
 import { styles } from "./audit.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+
+/** Marks the control that opened an event's detail, so closing the sheet returns focus there. */
+export const AUDIT_DETAIL_TRIGGER = "data-audit-detail-trigger";
+
+/** «hace 3 horas», with the exact local time on hover or focus. */
+export function AuditTime({
+  occurredAt,
+  now,
+}: {
+  readonly occurredAt: string;
+  readonly now: Date;
+}) {
+  const { locale } = useI18n();
+  const exact = getDateTimeFormat(locale, { dateStyle: "long", timeStyle: "medium" }).format(
+    new Date(occurredAt),
+  );
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<time dateTime={occurredAt} tabIndex={0} {...applyStyles(styles.relativeTime)} />}
+      >
+        <span aria-hidden="true">{auditRelativeTime(occurredAt, now, locale)}</span>
+        <span {...applyStyles(vis.srOnly)}>{exact}</span>
+      </TooltipTrigger>
+      <TooltipContent>{exact}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 function AuditActionBadge({ action }: { readonly action: string }) {
   const { t } = useI18n();
@@ -43,7 +76,7 @@ function AuditActionBadge({ action }: { readonly action: string }) {
 
 function AuditActor({ entry }: { readonly entry: OrganizationAuditEntryDto }) {
   const { t } = useI18n();
-  const label = entry.actorName ?? entry.actorId ?? t("audit.systemActor");
+  const label = auditActorLabel(entry, t);
   return (
     <div {...applyStyles(styles.actorCell)}>
       <Avatar aria-hidden="true" className={styles.avatar}>
@@ -66,12 +99,16 @@ function AuditObjectLink({ entry }: { readonly entry: OrganizationAuditEntryDto 
   const { t } = useI18n();
   const objectMeta = auditObjectMeta(entry.object.type, t);
   const ObjectIcon = objectMeta.icon;
-  const label = entry.object.label ?? entry.object.id;
+  const label = auditObjectLabel(entry, t);
   return (
     <div {...applyStyles(styles.objectCell)}>
       <ObjectIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
       {entry.object.href ? (
-        <TextLink href={entry.object.href} onClick={(event) => event.stopPropagation()}>
+        // The row opens the detail; following the resource must not open it as well.
+        <TextLink
+          onClick={(event) => event.stopPropagation()}
+          render={<Link to={entry.object.href} />}
+        >
           {label}
         </TextLink>
       ) : (
@@ -83,15 +120,17 @@ function AuditObjectLink({ entry }: { readonly entry: OrganizationAuditEntryDto 
 
 export function AuditTable({
   entries,
+  now,
   selectedId,
   onSelect,
 }: {
   readonly entries: readonly OrganizationAuditEntryDto[];
+  /** The instant relative dates are read against. */
+  readonly now: Date;
   readonly selectedId?: string | null;
   readonly onSelect: (entry: OrganizationAuditEntryDto) => void;
 }) {
-  const { t, locale } = useI18n();
-  const date = getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const { t } = useI18n();
 
   return (
     <>
@@ -120,9 +159,7 @@ export function AuditTable({
                   onClick={() => onSelect(entry)}
                 >
                   <TableCell className={styles.timeCell}>
-                    <time dateTime={entry.occurredAt}>
-                      {date.format(new Date(entry.occurredAt))}
-                    </time>
+                    <AuditTime now={now} occurredAt={entry.occurredAt} />
                   </TableCell>
                   <TableCell>
                     <AuditActionBadge action={entry.action} />
@@ -148,6 +185,7 @@ export function AuditTable({
                     <Button
                       aria-label={t("audit.detail.openFor", { action: actionLabel })}
                       dense
+                      {...{ [AUDIT_DETAIL_TRIGGER]: entry.id }}
                       onClick={(event) => {
                         event.stopPropagation();
                         onSelect(entry);
@@ -175,9 +213,7 @@ export function AuditTable({
                 <div {...applyStyles(styles.mobileRowTop)}>
                   <AuditActionBadge action={entry.action} />
                   <Caption as="span">
-                    <time dateTime={entry.occurredAt}>
-                      {date.format(new Date(entry.occurredAt))}
-                    </time>
+                    <AuditTime now={now} occurredAt={entry.occurredAt} />
                   </Caption>
                 </div>
                 <div {...applyStyles(styles.mobileRowMeta)}>
@@ -193,6 +229,7 @@ export function AuditTable({
                   <Button
                     aria-label={t("audit.detail.openFor", { action: actionLabel })}
                     dense
+                    {...{ [AUDIT_DETAIL_TRIGGER]: entry.id }}
                     onClick={() => onSelect(entry)}
                     type="button"
                     variant="ghost"

@@ -295,7 +295,11 @@ de tabla van en 500. Toda tabla debe tener encabezados y una representación mó
 
 - `Dialog` / `AlertDialog`: `elevation.lg` (sin border en el popup).
 - `Popover` / `SelectContent`: `elevation.md`.
-- `Sheet`: `elevation.lg` (sin border perimetral; divisores internos sí).
+- `Sheet`: `elevation.lg` (sin border perimetral; divisores internos sí). `side="adaptive"` es un
+  sheet inferior por debajo de `md` (ancho completo, `max-height: 85dvh`, esquinas superiores
+  `corner-xl`, `padding-bottom: env(safe-area-inset-bottom)`) y un panel derecho desde `md`
+  (28rem). Como `AdaptiveDialog`, el cambio es solo CSS: girar o redimensionar no desmonta el
+  contenido. Úsalo para el detalle de una fila de lista (Auditoría).
 - `AdaptiveDialog`: un único popup de Base UI que se presenta como diálogo centrado desde `md`
   (48rem, ancho máximo 32rem que el consumidor puede ampliar) y como sheet inferior por debajo:
   ancho completo, `max-height: 85dvh`, esquinas superiores `corner-xl`, tirador decorativo
@@ -424,6 +428,20 @@ filtro reinicia la paginación.
   «Quitar filtro Nombre: valor» y truncado por elipsis; la lista se llama «Filtros activos».
   Al quitar uno, el foco pasa al chip que ocupa su lugar o vuelve a los controles.
 - «Limpiar filtros» (`ghost dense`) solo cuando hay chips.
+
+Un filtro poco frecuente (el ID exacto de un actor en Auditoría) va detrás de un `Popover`
+«Búsqueda avanzada» en lugar de añadir una opción técnica al selector principal.
+
+**Detalle de una fila (Auditoría).** Una sola `Sheet side="adaptive"` por página, abierta por ID de
+la fila visible; si la fila deja la página, se cierra. Cabecera: badge de acción, fecha relativa y
+un titular narrativo localizado («María Torres impuso una sanción») con alternativas legibles
+cuando falta el nombre; nunca un ID como título. Las secciones opcionales (motivo) se omiten en
+lugar de mostrar «Sin motivo». Las acciones rápidas reutilizan el mismo cambio de filtros que la
+barra y no ofrecen el filtro que la ruta fija. Los IDs van en un `Collapsible` «Detalles técnicos»
+cerrado, con copia individual y «Copiar referencia». El pie ofrece «Anterior»/«Siguiente» sobre las
+filas visibles (sin atajos globales de flechas) y «Abrir recurso» como `<Link>`; cerrar devuelve
+el foco al «Ver detalle» de la fila mostrada. En la tabla, la fecha es relativa con la hora exacta
+en `Tooltip` al pasar o enfocar, y el pie de paginación dice «Mostrando N eventos · Página X».
 
 Vacío filtrado: `EmptyState` propio («Sin disputas con estos filtros») con «Limpiar filtros»,
 distinto del vacío de primera visita, que no muestra la barra.

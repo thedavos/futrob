@@ -116,6 +116,9 @@ const actorOptions = [
 
 const competitionOptions = [{ id: "competition-1", label: "Torneo Verano 25" }];
 
+/** Two hours after the newest event, so relative dates read the same on every run. */
+const NOW = new Date("2026-11-10T16:00:00.000Z");
+
 type Scenario =
   | "ready"
   | "empty"
@@ -206,6 +209,8 @@ function AuditStory({
             onNext={() => setPrevious(true)}
             onPrevious={() => setPrevious(false)}
             canPrevious={previous}
+            now={NOW}
+            page={previous ? 2 : 1}
           />
         </div>
       </I18nProvider>
@@ -266,21 +271,154 @@ export const Competition: Story = {
   },
 };
 
+const phone = (width: 360 | 390) =>
+  ({
+    globals: { viewport: { value: `phone${width}` } },
+    parameters: {
+      viewport: {
+        options: {
+          [`phone${width}`]: {
+            name: `Phone ${width}`,
+            styles: { width: `${width}px`, height: "800px" },
+          },
+        },
+      },
+    },
+  }) as const;
+
+async function openDetail(canvasElement: HTMLElement, action: string) {
+  const canvas = within(canvasElement);
+  const [trigger] = canvas
+    .getAllByRole("button", { name: `Ver detalle de ${action}` })
+    .filter((button) => button.getClientRects().length > 0);
+  await userEvent.click(trigger!);
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole("dialog");
+  await waitFor(() => expect(dialog).toBeVisible());
+  return dialog;
+}
+
+/** Bottom sheet below 48rem, right panel from it; waits out the entry animation. */
+async function expectSheetSide(dialog: HTMLElement) {
+  const view = dialog.ownerDocument.defaultView!;
+  const wide = view.matchMedia("(min-width: 48rem)").matches;
+  await waitFor(() => {
+    const box = dialog.getBoundingClientRect();
+    expect(Math.round(box.bottom)).toBe(view.innerHeight);
+    expect(Math.round(box.right)).toBe(view.innerWidth);
+    if (wide) {
+      expect(Math.round(box.top)).toBe(0);
+      expect(box.left).toBeGreaterThan(0);
+    } else {
+      expect(Math.round(box.left)).toBe(0);
+      expect(box.top).toBeGreaterThan(0);
+    }
+  });
+}
+
 export const DetailSheet: Story = {
   name: "Detalle en Sheet",
   args: { competition: true },
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const table = canvas.getByRole("table", { name: "Historial de auditoría" });
-    await userEvent.click(
-      within(table).getByRole("button", { name: "Ver detalle de Sanción revocada" }),
+    const dialog = await openDetail(canvasElement, "Sanción revocada");
+    await expectSheetSide(dialog);
+    const sheet = within(dialog);
+    await expect(
+      sheet.getByRole("heading", { name: "María Torres revocó una sanción" }),
+    ).toBeVisible();
+    await expect(sheet.getByText(/Apelación aceptada/)).toBeVisible();
+    await expect(sheet.queryByRole("button", { name: "Filtrar por esta competición" })).toBeNull();
+    await expect(sheet.queryByText("audit-request-2")).toBeNull();
+    await userEvent.click(sheet.getByRole("button", { name: "Detalles técnicos" }));
+    await waitFor(() => expect(sheet.getByText("audit-request-2")).toBeVisible());
+    await expect(sheet.getByText("sanctions.revoked")).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Copiar referencia" })).toBeVisible();
+  },
+};
+
+/** «Anterior» and «Siguiente» walk the rows on screen inside the one open sheet. */
+export const DetailNavigation: Story = {
+  name: "Detalle · recorrer eventos",
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const dialog = await openDetail(canvasElement, "Sanción revocada");
+    const pager = within(within(dialog).getByRole("navigation", { name: "Recorrer eventos" }));
+    await expect(pager.getByText("Evento 1 de 5")).toBeVisible();
+    await expect(pager.getByRole("button", { name: "Anterior" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
     );
+    await userEvent.click(pager.getByRole("button", { name: "Siguiente" }));
+    await expect(
+      within(dialog).getByRole("heading", { name: "Diego Ramírez abrió una disputa" }),
+    ).toBeVisible();
+    await expect(pager.getByText("Evento 2 de 5")).toBeVisible();
+    await userEvent.click(pager.getByRole("button", { name: "Siguiente" }));
+    // No reason recorded: the section is left out, not filled with a placeholder.
+    await expect(within(dialog).queryByRole("heading", { name: "Motivo" })).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Filtrar por esta competición" }),
+    );
+    await waitFor(() =>
+      expect(within(canvasElement.ownerDocument.body).queryByRole("dialog")).toBeNull(),
+    );
+    await expect(
+      within(canvasElement).getByRole("button", {
+        name: "Quitar filtro Competición: Torneo Verano 25",
+      }),
+    ).toBeVisible();
+  },
+};
+
+/** Phones get a bottom sheet whose pager and actions keep 44 px targets inside 360 px. */
+export const DetailPhone360: Story = {
+  name: "Detalle · 360",
+  args: { competition: true },
+  ...phone(360),
+  play: async ({ canvasElement }) => {
+    const dialog = await openDetail(canvasElement, "Sanción revocada");
+    await expectSheetSide(dialog);
+    const next = within(dialog).getByRole("button", { name: "Siguiente" });
+    await expect(next.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(next.getBoundingClientRect().right).toBeLessThanOrEqual(360);
+    await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+  },
+};
+
+export const DetailPhone390: Story = {
+  name: "Detail · EN 390",
+  args: { competition: true, locale: "en" },
+  ...phone(390),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [trigger] = canvas
+      .getAllByRole("button", { name: "View detail for Sanction revoked" })
+      .filter((button) => button.getClientRects().length > 0);
+    await userEvent.click(trigger!);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole("dialog", {
+      name: "María Torres revoked a sanction",
+    });
+    await expectSheetSide(dialog);
+  },
+};
+
+/** An exact actor ID waits behind «Búsqueda avanzada», out of the actor picker. */
+export const AdvancedActorSearch: Story = {
+  name: "Búsqueda avanzada por ID",
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    const dialog = await body.findByRole("dialog");
-    await waitFor(() => expect(dialog).toBeVisible());
-    await expect(within(dialog).getByText("audit-request-2")).toBeVisible();
-    await expect(within(dialog).getByText("sanctions.revoked")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Búsqueda avanzada" }));
+    await userEvent.type(
+      await body.findByRole("textbox", { name: "ID del actor" }),
+      "actor-former",
+    );
+    await userEvent.click(body.getByRole("button", { name: "Filtrar" }));
+    await expect(args.onFilter).toHaveBeenCalledWith({ actorId: "actor-former" });
+    await expect(
+      canvas.getByRole("button", { name: "Quitar filtro Actor: actor-former" }),
+    ).toBeVisible();
   },
 };
 

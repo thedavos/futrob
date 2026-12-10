@@ -100,7 +100,7 @@ export const Playground: Story = {
 export const Sides: Story = {
   render: () => (
     <div {...applyProps(undefined, undefined, styles.sides)}>
-      {(["left", "right", "top", "bottom"] as const).map((side) => (
+      {(["left", "right", "top", "bottom", "adaptive"] as const).map((side) => (
         <Sheet key={side}>
           <SheetTrigger render={<Button variant="outline" />}>{side}</SheetTrigger>
           <SheetContent side={side}>
@@ -117,5 +117,25 @@ export const Sides: Story = {
         </Sheet>
       ))}
     </div>
+  ),
+};
+
+/** Bottom sheet below `md` (48rem), right panel from `md`; resizing never remounts it. */
+export const Adaptive: Story = {
+  render: () => (
+    <Sheet>
+      <SheetTrigger render={<Button variant="outline" />}>Ver detalle</SheetTrigger>
+      <SheetContent side="adaptive">
+        <SheetHeader>
+          <SheetTitle>Detalle adaptable</SheetTitle>
+          <SheetDescription>Inferior en móvil y lateral desde tablet.</SheetDescription>
+        </SheetHeader>
+        <SheetBody>
+          <p {...applyProps(undefined, undefined, typography.caption, styles.muted)}>
+            El breakpoint es solo CSS: el foco y el scroll sobreviven al girar la pantalla.
+          </p>
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
   ),
 };
