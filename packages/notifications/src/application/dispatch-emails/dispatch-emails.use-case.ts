@@ -151,8 +151,8 @@ export class DispatchEmailsUseCase {
   }
 
   /**
-   * Preferences as they stand right before a non-critical send: an opt-out saved at any point
-   * after the batch read must still stop this email (ADR-0031), so its recipient is read again.
+   * Preferences as they stand before a non-critical email is pinned and sent: an opt-out saved
+   * after the batch read but before this read still stops it (ADR-0031).
    */
   private async currentPreferencesOf(
     actorId: ActorId,

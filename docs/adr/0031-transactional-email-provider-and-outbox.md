@@ -69,9 +69,10 @@ orientativos y deben confirmarse al contratar; no se hicieron pruebas de entrega
    `email` en `notificationChannels`. Cada lote consulta el plan una vez por organización y lee
    las preferencias de todos sus destinatarios en una consulta (#403); las de un destinatario
    sin fila se crean una sola vez y solo si un email las necesita. Un email no crítico vuelve a
-   leer las preferencias de su destinatario justo antes de enviarse, así que una baja hecha en
-   cualquier momento del lote lo detiene; los críticos, que no admiten baja, usan la lectura del
-   lote.
+   leer las preferencias de su destinatario antes de fijar y enviar el mensaje, así que lo
+   detiene cualquier baja ya guardada en ese momento, aunque llegue después de la lectura del
+   lote. Una baja guardada entre esa relectura y la llamada al proveedor no detiene ese email,
+   solo los siguientes. Los críticos, que no admiten baja, usan la lectura del lote.
 6. **Preferencias mínimas.** `notification_email_preferences` guarda idioma (`es`/`en`), el
    interruptor de email no crítico y un token de baja opaco. El email no crítico
    (inscripción, próximo partido, candidatos EA) lleva enlace de baja y `List-Unsubscribe`
