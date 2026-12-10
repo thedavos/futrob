@@ -1,6 +1,5 @@
-import type { ClockPort, TeamId } from "@futrob/shared-kernel";
+import type { ClockPort } from "@futrob/shared-kernel";
 import type { ExternalClubIdentity } from "../../domain/entities/external-club-connection.ts";
-import type { ExternalClubConnectionRepository } from "../../domain/ports/external-club-connection.repository.ts";
 import type {
   ExternalClubCrestAnswer,
   ExternalClubCrestRepository,
@@ -33,27 +32,19 @@ export interface ExternalClubCrestCheckSummary {
 
 /**
  * Stores the crest the provider itself names for a team's connected club (EA `/clubs/info`),
- * so the public portal can show it with provider provenance. The lookup never blocks or undoes
- * a connection: a failure leaves the crest null and the connection due for another lookup.
+ * so the public portal can show it with provider provenance. It runs in a batch outside any
+ * connection request, so the provider never delays or undoes a connection: a club just
+ * connected is never-checked and goes first, and a failure leaves the crest null until the
+ * next due lookup.
  */
 export class VerifyTeamExternalClubCrestUseCase {
   constructor(
     private readonly deps: {
-      readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
       readonly crests: ExternalClubCrestRepository;
       readonly source: ExternalClubCrestSourcePort;
       readonly clock: ClockPort;
     },
   ) {}
-
-  /** Looks up the crest of the club `teamId` is connected to now; null without a connection. */
-  async verifyTeam(teamId: TeamId): Promise<ExternalClubCrestCheckOutcome | null> {
-    const connection = await this.deps.connections.findByTeam(teamId);
-    if (!connection || !this.deps.source.providerKeys.includes(connection.providerKey)) {
-      return null;
-    }
-    return this.check(connection);
-  }
 
   /** Connections still without a crest whose last lookup is due, never-checked first. */
   async verifyDue(

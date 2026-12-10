@@ -236,6 +236,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
 
   const gameData = createGameDataModule({
     providers: [eaProvider, new ManualGameDataAdapter()],
+    crestClubInfo: eaAdapter,
     ingestion: eaProvider,
     providerMatches,
     rawObservations,

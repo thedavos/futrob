@@ -1344,9 +1344,17 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     }
   });
 
-  it("publishes only the crest EA names for the connected club, through connection, switch and retry (#399)", async () => {
-    // EA /clubs/info as the server sees it: crests by club, and a switch that makes it fail.
-    const ea = { crests: new Map<string, string>(), failing: false, asked: [] as string[] };
+  /**
+   * EA /clubs/info as the server sees it: crests by club, an outage (a 500 whose Retry-After
+   * stops the client from sleeping between attempts) and a switch that holds every answer open.
+   */
+  function crestProvider() {
+    const ea = {
+      crests: new Map<string, string>(),
+      failing: false,
+      held: null as Promise<void> | null,
+      asked: [] as string[],
+    };
     const fetcher: typeof fetch = async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       if (url.origin !== "https://provider.invalid" || url.pathname !== "/clubs/info") {
@@ -1354,7 +1362,10 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       }
       const clubId = url.searchParams.get("clubIds") ?? "";
       ea.asked.push(clubId);
-      if (ea.failing) return new Response("forbidden", { status: 403 });
+      if (ea.held) await ea.held;
+      if (ea.failing) {
+        return new Response("unavailable", { status: 500, headers: { "retry-after": "120" } });
+      }
       const crestAssetId = ea.crests.get(clubId);
       return Response.json({
         [clubId]: {
@@ -1364,13 +1375,16 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
         },
       });
     };
-    let now = new Date("2026-12-10T12:00:00.000Z");
-    const ctx = await setup({ publish: true, fetcher, clock: { now: () => now } });
+    return { ea, fetcher };
+  }
+
+  async function crestFixture(fetcher: typeof fetch, clock: { now(): Date }) {
+    const ctx = await setup({ publish: true, fetcher, clock });
     const [first] = await pairedEncounters(ctx);
     if (!first) throw new Error("fixture has no paired Encounter");
     const team = first.home;
     const ref = (await teamRefs(ctx)).get(await nameOf(ctx, team));
-    const connect = (externalClubId: string) =>
+    const connect = (externalClubId: string, gameEdition = "FC 26") =>
       ctx.privateRequest(`${ctx.base}/teams/${team}/external-club`, {
         method: "PUT",
         body: JSON.stringify({
@@ -1378,7 +1392,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
           externalClubId,
           externalClubName: `Club ${externalClubId}`,
           platform: "common-gen5",
-          gameEdition: "FC 26",
+          gameEdition,
         }),
       });
     const crestUrl = async () => {
@@ -1400,21 +1414,57 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       );
       return response.json();
     };
+    const connection = () => ctx.modules.teams.externalClubConnections.findByTeam(team);
+    return { ctx, team, connect, crestUrl, runCrestChecks, connection };
+  }
 
-    // Given a club with no matches yet whose /clubs/info names crest 99160122, in "FC 26"
-    ea.crests.set("10754", "99160122");
-    expect((await connect("10754")).status).toBe(200);
-    // Then the server stored EA's crest right after the connection and the page shows it.
-    expect(ea.asked).toEqual(["10754"]);
-    expect(await crestUrl()).toBe(
-      "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160122.png",
+  const crestOf = (assetId: string) =>
+    `https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l${assetId}.png`;
+  const checks = (counts: Partial<Record<string, number>> = {}) => ({
+    checked: 0,
+    verified: 0,
+    withoutCrest: 0,
+    unavailable: 0,
+    discarded: 0,
+    ...counts,
+  });
+
+  it("publishes only the crest EA names for the connected club, through connection, switch and retry (#399)", async () => {
+    const { ea, fetcher } = crestProvider();
+    let now = new Date("2026-12-10T12:00:00.000Z");
+    const { ctx, team, connect, crestUrl, runCrestChecks, connection } = await crestFixture(
+      fetcher,
+      { now: () => now },
     );
 
-    // When the team switches club while EA fails, the connection still saves without a crest.
+    // Given EA holds every /clubs/info answer open, for a club whose crest is 99160122 in "FC 26"
+    ea.crests.set("10754", "99160122");
+    let release = () => {};
+    ea.held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // When the organizer connects it, the PUT answers once the connection is saved: it never
+    // waits on EA, and the crest stays unknown until the Cron runner asks.
+    const connected = await connect("10754");
+    expect(connected.status).toBe(200);
+    expect(await connected.json()).toMatchObject({ externalClubId: "10754" });
+    expect(await connection()).toMatchObject({ externalClubId: "10754", crestAssetId: null });
+    expect(ea.asked).toEqual([]);
+    expect(await crestUrl()).toBeNull();
+
+    // Then the runner asks EA and stores its crest, and the page shows it.
+    const run = runCrestChecks();
+    release();
+    ea.held = null;
+    expect(await run).toEqual(checks({ checked: 1, verified: 1 }));
+    expect(ea.asked).toEqual(["10754"]);
+    expect(await crestUrl()).toBe(crestOf("99160122"));
+
+    // When the team switches club while EA is down, the connection saves without a crest.
     ea.failing = true;
-    const switched = await connect("20002");
-    expect(switched.status).toBe(200);
-    expect(await switched.json()).toMatchObject({ externalClubId: "20002" });
+    expect((await connect("20002")).status).toBe(200);
+    expect(await crestUrl()).toBeNull();
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, unavailable: 1 }));
     expect(await crestUrl()).toBeNull();
     // A late answer for the previous club cannot bring its crest back.
     expect(
@@ -1432,22 +1482,46 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     ).toBe(false);
     expect(await crestUrl()).toBeNull();
 
-    // The Cron runner leaves the failed lookup alone until the recheck is due…
+    // The runner leaves the failed lookup alone until the recheck is due…
     ea.failing = false;
     ea.crests.set("20002", "55501");
-    expect(await runCrestChecks()).toMatchObject({ checked: 0 });
+    expect(await runCrestChecks()).toEqual(checks());
     // …then stores the new club's crest.
     now = new Date(now.getTime() + 61 * 60 * 1000);
-    expect(await runCrestChecks()).toEqual({
-      checked: 1,
-      verified: 1,
-      withoutCrest: 0,
-      unavailable: 0,
-      discarded: 0,
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, verified: 1 }));
+    expect(await crestUrl()).toBe(crestOf("55501"));
+  });
+
+  it("does not publish a crest from an expired provider cache entry when EA fails (#399)", async () => {
+    const { ea, fetcher } = crestProvider();
+    let now = new Date("2026-12-10T12:00:00.000Z");
+    const { ctx, connect, crestUrl, runCrestChecks, connection } = await crestFixture(fetcher, {
+      now: () => now,
     });
-    expect(await crestUrl()).toBe(
-      "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l55501.png",
-    );
+    const clubInfo = () =>
+      ctx.privateRequest("/game-data/clubs/10754?platform=common-gen5&gameEdition=fc26");
+
+    // Given the provider cache holds club 10754 with crest 99160122
+    ea.crests.set("10754", "99160122");
+    expect((await clubInfo()).status).toBe(200);
+    expect(await connect("10754", "fc26")).toHaveProperty("status", 200);
+    // …and that entry is no longer fresh, only within its stale window, when EA starts failing.
+    now = new Date(now.getTime() + 6 * 60 * 1000);
+    ea.failing = true;
+    const stale = await clubInfo();
+    expect(stale.status).toBe(200);
+    expect(await stale.json()).toMatchObject({ externalClubId: "10754" });
+
+    // When the runner checks the club, it asks EA itself and keeps the failure.
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, unavailable: 1 }));
+    expect(await connection()).toMatchObject({ crestAssetId: null });
+    expect(await crestUrl()).toBeNull();
+
+    // Then, once EA recovers and the recheck is due, the crest is verified.
+    ea.failing = false;
+    now = new Date(now.getTime() + 61 * 60 * 1000);
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, verified: 1 }));
+    expect(await crestUrl()).toBe(crestOf("99160122"));
   });
 
   it("does not let an invalid EA crest id or a club without one reach the public page", async () => {
@@ -1461,27 +1535,15 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       const clubId = url.searchParams.get("clubIds") ?? "";
       return Response.json({ [clubId]: answers.get(clubId) });
     };
-    const ctx = await setup({ publish: true, fetcher });
-    const [first] = await pairedEncounters(ctx);
-    if (!first) throw new Error("fixture has no paired Encounter");
-    const ref = (await teamRefs(ctx)).get(await nameOf(ctx, first.home));
+    const { connect, crestUrl, runCrestChecks, connection } = await crestFixture(fetcher, {
+      now: () => new Date("2026-12-10T12:00:00.000Z"),
+    });
 
     for (const externalClubId of ["30003", "40004"]) {
-      const connected = await ctx.privateRequest(`${ctx.base}/teams/${first.home}/external-club`, {
-        method: "PUT",
-        body: JSON.stringify({
-          providerKey: "ea-clubs",
-          externalClubId,
-          externalClubName: `Club ${externalClubId}`,
-          platform: "common-gen5",
-          gameEdition: "fc26",
-        }),
-      });
-      expect(connected.status).toBe(200);
-      const connection = await ctx.modules.teams.externalClubConnections.findByTeam(first.home);
-      expect(connection).toMatchObject({ externalClubId, crestAssetId: null });
-      const page = await ctx.anonymous(`/${ctx.competitionId}/teams/${ref}`);
-      expect((await parseResponse(getPublicTeamResponseSchema, page)).team.crestUrl).toBeNull();
+      expect((await connect(externalClubId, "fc26")).status).toBe(200);
+      expect(await runCrestChecks()).toEqual(checks({ checked: 1, withoutCrest: 1 }));
+      expect(await connection()).toMatchObject({ externalClubId, crestAssetId: null });
+      expect(await crestUrl()).toBeNull();
     }
   });
 

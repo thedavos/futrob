@@ -49,13 +49,7 @@ describe.skipIf(!databaseUrl)("AC-E2E-001 audit journey", () => {
       pool: isolated.pool,
       clock,
       eaClubsBaseUrl: "https://example.test",
-      fetcher: async (input) => {
-        const url = new URL(input instanceof Request ? input.url : String(input));
-        // Connecting a club asks EA /clubs/info for its crest (#399); these clubs name none.
-        if (url.pathname.endsWith("/clubs/info")) {
-          const clubId = url.searchParams.get("clubIds") ?? "";
-          return Response.json({ [clubId]: { name: clubId, clubId } });
-        }
+      fetcher: async () => {
         providerCalls++;
         return Response.json(
           ["match-1", "match-2"].map((matchId, index) => ({

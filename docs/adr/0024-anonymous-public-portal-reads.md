@@ -112,12 +112,14 @@ El portal publica solo el escudo que el servidor leyó de EA para el club conect
   de dígitos) en `ExternalClubConnection.crestAssetId`. Un capitán no lo declara: guardar el mismo
   club (proveedor, club, edición y plataforma) lo conserva; conectar otro lo pone a `null` en la
   misma escritura.
-- **Cuándo se consulta.** Tras confirmar la vinculación, la API llama a
-  `VerifyTeamExternalClubCrestUseCase.verifyTeam`; un fallo de EA nunca bloquea ni deshace la
-  conexión. El Cron del Worker llama cada minuto a
-  `POST /api/v1/internal/teams/external-club-crests/run` (secreto interno), que rellena hasta 5
-  conexiones EA sin escudo, primero las nunca consultadas, y reintenta una consulta fallida o sin
-  escudo al cabo de una hora (`crest_checked_at`). La CLI lo expone como `team-crests-run`.
+- **Cuándo se consulta.** Solo en lote, fuera de cualquier petición: vincular o cambiar de club
+  guarda la conexión con el escudo en `null` y responde sin esperar a EA. El Cron del Worker llama
+  cada minuto a `POST /api/v1/internal/teams/external-club-crests/run` (secreto interno), que
+  consulta hasta 5 conexiones EA sin escudo, primero las nunca consultadas, y reintenta una
+  consulta fallida o sin escudo al cabo de una hora (`crest_checked_at`). Un fallo de EA deja la
+  conexión como estaba. La CLI lo expone como `team-crests-run`. La consulta va al adapter de EA
+  sin la caché de respuestas del proveedor: esa caché sirve una entrada vencida cuando falla el
+  refresco, y un escudo verificado debe venir de una respuesta vigente de EA.
 - **Guarda de concurrencia.** La escritura es un compare-and-set sobre
   `(provider_key, external_club_id, game_edition, platform)` leídos antes de preguntar a EA, y no
   acepta una consulta anterior a la última registrada: la respuesta tardía del club anterior no
@@ -254,14 +256,17 @@ usan los repositorios existentes, sin migración), el streaming de R2 en un Work
 una disputa abierta real en la prueba de la ficha de equipo (el caso de uso no lee disputas; la
 prueba solo comprueba que ninguna clave `dispute` llega al cuerpo).
 
-- #399 (2026-12-10): prueba HTTP anónima en memoria con un EA simulado: un club sin partidos cuyo
-  `/clubs/info` nombra `99160122` en `"FC 26"` publica la URL del CDN tras la vinculación; al
-  cambiar de club con EA fallando la vinculación responde 200 y `crestUrl: null`; la respuesta
-  tardía del club anterior se descarta; el Cron no repite antes de una hora y después guarda el
-  escudo del club nuevo; un id `../l1` o un club sin escudo dejan `null`. Las escrituras
-  condicionales y la migración 0079 se probaron en memoria y contra un Postgres propio (esquema
-  aislado; `apps/api/src/adapters/teams/repositories.test.ts`). No se probó contra EA real ni
-  con el Cron de Cloudflare desplegado.
+- #399 (2026-12-10): prueba HTTP anónima en memoria con un EA simulado: con `/clubs/info`
+  retenido, la vinculación responde 200 con la conexión guardada y `crestUrl: null` sin preguntar
+  a EA; el lote del Cron guarda después `99160122` (`"FC 26"`) de un club sin partidos y la ficha
+  publica la URL del CDN; al cambiar de club con EA fallando el escudo queda en `null`, la
+  respuesta tardía del club anterior se descarta, el lote no repite antes de una hora y después
+  guarda el escudo del club nuevo; con una entrada de caché vencida y EA respondiendo 500 el lote
+  registra el fallo y no publica nada hasta que EA responde; un id `../l1` o un club sin escudo
+  dejan `null`. Las escrituras condicionales y la migración 0079 se probaron en memoria y contra
+  un Postgres propio (esquema aislado; `apps/api/src/adapters/teams/repositories.test.ts`). En
+  local, contra EA real, `team-crests-run` guardó el escudo de un club conectado y la ficha lo
+  publicó. No se probó con el Cron de Cloudflare desplegado.
 
 Pendiente: perfiles públicos de jugadores (requiere un nombre público propio; hoy el ranking y la
 plantilla usan la cuenta de juego declarada), referencia pública de encuentro (deep links a un

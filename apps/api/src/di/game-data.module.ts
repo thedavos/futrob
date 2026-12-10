@@ -48,6 +48,11 @@ import {
 
 export interface GameDataModuleDependencies {
   readonly providers: readonly GameDataProviderPort[];
+  /**
+   * Live, uncached club info for crest verification (#399): the response cache serves a stale
+   * entry when a refresh fails, which must never become a published crest.
+   */
+  readonly crestClubInfo: Pick<GameDataProviderPort, "key" | "getClubInfo">;
   readonly ingestion: ProviderMatchIngestionPort;
   readonly providerMatches: ProviderMatchRepository;
   readonly rawObservations: RawObservationRepository;
@@ -101,19 +106,17 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     maxAttempts: deps.maxJobAttempts,
   });
 
-  const getExternalClub = new GetExternalClubUseCase(registry);
-
   return {
     searchExternalClubs: new SearchExternalClubsUseCase(registry),
-    getExternalClub,
+    getExternalClub: new GetExternalClubUseCase(registry),
     /**
-     * Stores the crest EA names for a team's connected club (`/clubs/info`), after a connection
-     * and from the Cron backfill; the public team page publishes only this crest (ADR-0024).
+     * Stores the crest EA names for a team's connected club (`/clubs/info`) from the Cron batch,
+     * never inside a connection request; the public team page publishes only this crest
+     * (ADR-0024).
      */
     verifyTeamExternalClubCrest: new VerifyTeamExternalClubCrestUseCase({
-      connections: deps.teams.externalClubConnections,
       crests: deps.teams.externalClubCrests,
-      source: new GameDataExternalClubCrestSource(getExternalClub),
+      source: new GameDataExternalClubCrestSource(deps.crestClubInfo),
       clock: deps.clock,
     }),
     getRecentProviderMatches: new GetRecentProviderMatchesUseCase(registry),

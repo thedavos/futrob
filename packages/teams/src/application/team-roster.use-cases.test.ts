@@ -245,8 +245,18 @@ class CrestSource implements ExternalClubCrestSourcePort {
   readonly asked: ExternalClubIdentity[] = [];
   crests = new Map<string, string | null>();
   failing = false;
+  /** While set, an answer waits for it, as a slow provider would. */
+  gate: Promise<void> | null = null;
+  private notifyAsked: (() => void) | null = null;
+  waitUntilAsked(): Promise<void> {
+    return new Promise((resolve) => {
+      this.notifyAsked = resolve;
+    });
+  }
   async crestAssetIdOf(club: ExternalClubIdentity) {
     this.asked.push(club);
+    this.notifyAsked?.();
+    if (this.gate) await this.gate;
     if (this.failing) {
       return err(
         new ProviderTimeout({
@@ -999,7 +1009,6 @@ describe("VerifyTeamExternalClubCrestUseCase", () => {
     let now = new Date("2026-12-10T12:00:00.000Z");
     const clock = { now: () => now };
     const verify = new VerifyTeamExternalClubCrestUseCase({
-      connections,
       crests: connections,
       source,
       clock,
@@ -1014,44 +1023,71 @@ describe("VerifyTeamExternalClubCrestUseCase", () => {
     };
   }
 
+  const summary = (
+    outcome: Partial<Record<"verified" | "withoutCrest" | "unavailable" | "discarded", number>>,
+  ) => ({
+    checked: Object.values(outcome).reduce((total, count) => total + count, 0),
+    verified: 0,
+    withoutCrest: 0,
+    unavailable: 0,
+    discarded: 0,
+    ...outcome,
+  });
+
   it("stores the crest EA names for a club without matches", async () => {
-    // Given a team connected to a club whose /clubs/info names crest 99160122
+    // Given a team just connected to a club whose /clubs/info names crest 99160122
     const { connections, source, verify } = setup();
     source.crests.set("111", "99160122");
     await connections.upsert(clubA);
 
-    // When the server looks the crest up after the connection
-    const outcome = await verify.verifyTeam(teamId);
+    // When the batch runs (a never-checked connection goes first)
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
 
-    // Then the connection keeps EA's crest id
-    expect(outcome).toBe("verified");
+    // Then the connection keeps EA's crest id, and is not asked again
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("99160122");
+    expect(await verify.verifyDue()).toEqual(summary({}));
   });
 
-  it("clears the crest on switching club and drops a late answer for the old club", async () => {
+  it("clears the crest on switching club", async () => {
     // Given club A with a verified crest
     const { connections, source, verify } = setup();
     source.crests.set("111", "111");
     await connections.upsert(clubA);
-    await verify.verifyTeam(teamId);
+    await verify.verifyDue();
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
 
     // When the team switches to club B, the crest is cleared in the same write
-    const switched = await connections.upsert(clubB);
-    expect(switched.crestAssetId).toBeNull();
+    expect((await connections.upsert(clubB)).crestAssetId).toBeNull();
 
-    // And a lookup for club A that was already in flight lands late
-    const late = await connections.recordCrestCheck({
-      club: clubA,
-      answer: { kind: "answered", crestAssetId: "111" },
-      checkedAt: new Date("2026-12-10T12:00:01.000Z"),
-    });
-
-    // Then it is discarded, and a later successful lookup stores club B's crest
-    expect(late).toBe(false);
-    expect((await connections.findByTeam(teamId))?.crestAssetId).toBeNull();
+    // Then club B is due at once and gets its own crest
     source.crests.set("222", "222");
-    expect(await verify.verifyTeam(teamId)).toBe("verified");
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
+  });
+
+  it("discards a late answer for the club the team switched away from", async () => {
+    // Given a lookup for club A that EA has not answered yet
+    const { connections, source, verify } = setup();
+    source.crests.set("111", "111");
+    await connections.upsert(clubA);
+    let release!: () => void;
+    source.gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const asked = source.waitUntilAsked();
+    const inFlight = verify.verifyDue();
+    await asked;
+
+    // When the team switches to club B and only then EA answers for club A
+    expect((await connections.upsert(clubB)).crestAssetId).toBeNull();
+    release();
+
+    // Then club A's answer writes nothing, and the next batch stores club B's crest
+    expect(await inFlight).toEqual(summary({ discarded: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBeNull();
+    source.gate = null;
+    source.crests.set("222", "222");
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
   });
 
@@ -1059,7 +1095,7 @@ describe("VerifyTeamExternalClubCrestUseCase", () => {
     const { connections, source, verify } = setup();
     source.crests.set("111", "99160122");
     await connections.upsert(clubA);
-    await verify.verifyTeam(teamId);
+    await verify.verifyDue();
 
     const saved = await connections.upsert({ ...clubA, externalClubName: "Club A renamed" });
 
@@ -1073,23 +1109,17 @@ describe("VerifyTeamExternalClubCrestUseCase", () => {
     await connections.upsert(clubA);
 
     // When the crest is looked up
-    expect(await verify.verifyTeam(teamId)).toBe("unavailable");
+    expect(await verify.verifyDue()).toEqual(summary({ unavailable: 1 }));
 
     // Then the connection stays without a crest and is not asked again right away
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBeNull();
-    expect((await verify.verifyDue()).checked).toBe(0);
+    expect(await verify.verifyDue()).toEqual(summary({}));
 
     // And once the recheck is due and EA answers, the crest is stored
     source.failing = false;
     source.crests.set("111", "99160122");
     advance(EXTERNAL_CLUB_CREST_RECHECK_MS + 1);
-    expect(await verify.verifyDue()).toEqual({
-      checked: 1,
-      verified: 1,
-      withoutCrest: 0,
-      unavailable: 0,
-      discarded: 0,
-    });
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("99160122");
   });
 
@@ -1098,16 +1128,7 @@ describe("VerifyTeamExternalClubCrestUseCase", () => {
     await connections.upsert(clubA);
     await connections.upsert({ ...clubB, teamId: asTeamId("team-manual"), providerKey: "manual" });
 
-    const summary = await verify.verifyDue();
-
-    expect(summary).toEqual({
-      checked: 1,
-      verified: 0,
-      withoutCrest: 1,
-      unavailable: 0,
-      discarded: 0,
-    });
+    expect(await verify.verifyDue()).toEqual(summary({ withoutCrest: 1 }));
     expect(source.asked.map((club) => club.teamId)).toEqual([teamId]);
-    expect(await verify.verifyTeam(asTeamId("team-manual"))).toBeNull();
   });
 });

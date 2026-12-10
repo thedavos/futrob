@@ -17,15 +17,8 @@ import {
 } from "@futrob/api-contracts";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
-import {
-  asActorId,
-  asCompetitionId,
-  asOrganizationId,
-  asTeamId,
-  type TeamId,
-} from "@futrob/shared-kernel";
+import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
-import { logCorrelatedError, logCorrelatedInfo } from "@/context/request-correlation.ts";
 import { failureToHttp } from "@/http/errors.ts";
 import {
   rosterInvitationInboxItemDto,
@@ -224,7 +217,6 @@ export function registerTeamRoutes(app: Hono, deps: AppDeps): void {
       gameEdition: parsed.gameEdition,
     });
     if (!result.isOk()) return failureToHttp(result.error);
-    await verifyConnectedClubCrest(deps, teamId);
     return jsonResponse(
       connectTeamExternalClubResponseSchema.parse(teamExternalClubDto(result.value)),
     );
@@ -261,7 +253,6 @@ export function registerTeamRoutes(app: Hono, deps: AppDeps): void {
       ...parsed,
     });
     if (!result.isOk()) return failureToHttp(result.error);
-    await verifyConnectedClubCrest(deps, teamId);
     return jsonResponse(
       connectTeamExternalClubResponseSchema.parse(teamExternalClubDto(result.value)),
     );
@@ -379,21 +370,4 @@ export function registerTeamRoutes(app: Hono, deps: AppDeps): void {
   });
 
   app.route("/", secured);
-}
-
-/**
- * Asks EA for the crest of the club just connected, after the connection committed (#399). It
- * never fails the connection: on any error the crest stays null and the Cron backfill
- * (`/internal/teams/external-club-crests/run`) asks again later.
- */
-async function verifyConnectedClubCrest(deps: AppDeps, teamId: TeamId): Promise<void> {
-  try {
-    const outcome = await deps.modules.gameData.verifyTeamExternalClubCrest.verifyTeam(teamId);
-    logCorrelatedInfo("teams.external_club_crest.checked", { teamId, outcome });
-  } catch (cause) {
-    logCorrelatedError("teams.external_club_crest.check_failed", {
-      teamId,
-      error: cause instanceof Error ? cause.message : String(cause),
-    });
-  }
 }
