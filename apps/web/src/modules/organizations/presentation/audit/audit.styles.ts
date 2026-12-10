@@ -107,11 +107,15 @@ export const styles = stylex.create({
     whiteSpace: "nowrap",
     maxWidth: "12rem",
   },
-  /** Text links in the sheet reach the 44 px touch target below `sm`, like `dense` controls. */
+  /** Text links in the sheet reach the 44 px touch target on phones and on any touch screen. */
   sheetLink: {
     display: "inline-flex",
     alignItems: "center",
-    minHeight: { default: null, [media.maxSm]: "var(--control-height-touch)" },
+    minHeight: {
+      default: null,
+      [media.maxSm]: "var(--control-height-touch)",
+      "@media (any-pointer: coarse)": "var(--control-height-touch)",
+    },
     minWidth: 0,
   },
   objectCell: {

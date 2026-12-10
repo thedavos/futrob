@@ -440,7 +440,8 @@ operación de otra persona (revisión de integridad, partido ya utilizado) o por
 (vencimiento, sincronización) lleva un titular sin sujeto, y el actor registrado aparece como
 «Iniciado por»; en la revisión de una propuesta migrada, ese actor es quien la propuso y aparece
 como «Propuesta original de». El foco inicial va al titular, no al primer control. Los enlaces de
-texto del panel miden al menos 44 px de alto en táctil. Las secciones opcionales (motivo) se omiten
+texto del panel miden al menos 44 px de alto en teléfono y con cualquier puntero táctil
+(`any-pointer: coarse`, también tabletas). Las secciones opcionales (motivo) se omiten
 en lugar de mostrar «Sin motivo». Si falta el nombre de la competición (sin acceso al catálogo), la
 sección muestra «Nombre no disponible» sin enlace, y el ID queda en los detalles técnicos. Las acciones rápidas reutilizan el mismo cambio de filtros que la
 barra y no ofrecen el filtro que la ruta fija. Los IDs van en un `Collapsible` «Detalles técnicos»
