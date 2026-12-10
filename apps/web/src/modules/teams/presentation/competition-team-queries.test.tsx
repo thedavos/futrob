@@ -617,6 +617,27 @@ describe("refreshing the organization's competitions after a change (#406)", () 
     );
   });
 
+  it("restarts Inicio's first read when it started before the change (#406)", async () => {
+    const reads = deferredCompetitionReads();
+    const { queryClient, selector, inicio } = mountSelectorAndInicio();
+    await waitFor(() => expect(reads).toHaveLength(1));
+    void selector.result.current.refetch();
+    await waitFor(() => expect(reads).toHaveLength(2));
+
+    const refreshed = invalidateOrganizationCompetitions(queryClient, "org-1");
+    await waitFor(() => expect(reads).toHaveLength(3));
+    reads[1]!(listOf(organizationCompetitionFixture, draft));
+    reads[0]!(listOf(organizationCompetitionFixture));
+    reads[2]!(listOf(organizationCompetitionFixture, draft));
+    await act(() => refreshed);
+
+    await waitFor(() => {
+      expect(selectorIds(selector.result.current.data)).toEqual(["comp-1", "comp-draft"]);
+      expect(selectorIds(inicio.result.current.data)).toEqual(["comp-1", "comp-draft"]);
+    });
+    expect(reads).toHaveLength(3);
+  });
+
   it("drops a selector read started before the change and keeps Inicio's fresh list", async () => {
     const reads = deferredCompetitionReads();
     const { queryClient, selector, inicio } = mountSelectorAndInicio();
