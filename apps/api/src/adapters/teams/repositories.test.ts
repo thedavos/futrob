@@ -403,36 +403,60 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
   const at = (minute: number) => new Date(Date.UTC(2026, 11, 10, 12, minute));
   const answered = (crestAssetId: string | null) => ({ kind: "answered" as const, crestAssetId });
 
-  it("stores a crest only for the club still connected, clearing it on switching club", async () => {
+  /** The lookup the batch would make now for `team`, as listed for its current save. */
+  async function requestFor(connections: ClubConnections, team = teamId) {
+    const due = await connections.listDueForCrestCheck({
+      providerKeys: ["ea-clubs", "manual"],
+      checkedBefore: at(59),
+      limit: 10,
+    });
+    const request = due.find((club) => club.teamId === team);
+    if (!request) throw new Error(`no crest lookup due for ${team}`);
+    return request;
+  }
+
+  it("stores a crest only for the save still connected, clearing it on switching club", async () => {
     const connections = await createRepository();
     expect((await connections.upsert(clubA)).crestAssetId).toBeNull();
+    const firstSave = await requestFor(connections);
     expect(
       await connections.recordCrestCheck({
-        club: clubA,
+        club: firstSave,
         answer: answered("111"),
         checkedAt: at(1),
       }),
     ).toBe(true);
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
 
-    // Saving the same club again (a rename) keeps the verified crest.
+    // Saving the same club again (a rename) keeps the verified crest, and an answer for the
+    // earlier save no longer counts.
     expect((await connections.upsert({ ...clubA, externalClubName: "A" })).crestAssetId).toBe(
       "111",
     );
+    expect(
+      await connections.recordCrestCheck({
+        club: firstSave,
+        answer: answered("999"),
+        checkedAt: at(2),
+      }),
+    ).toBe(false);
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
+    const renamed = await requestFor(connections);
 
     // Switching club clears it in the same write, and a late answer for club A changes nothing.
     expect((await connections.upsert(clubB)).crestAssetId).toBeNull();
     expect(
       await connections.recordCrestCheck({
-        club: clubA,
+        club: renamed,
         answer: answered("111"),
         checkedAt: at(2),
       }),
     ).toBe(false);
+    const switched = await requestFor(connections);
     for (const changed of [
-      { ...clubB, gameEdition: "FC 27" },
-      { ...clubB, platform: "pc" },
-      { ...clubB, providerKey: "manual" as const },
+      { ...switched, gameEdition: "FC 27" },
+      { ...switched, platform: "pc" },
+      { ...switched, providerKey: "manual" as const },
     ]) {
       expect(
         await connections.recordCrestCheck({
@@ -446,7 +470,7 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
 
     expect(
       await connections.recordCrestCheck({
-        club: clubB,
+        club: switched,
         answer: answered("222"),
         checkedAt: at(3),
       }),
@@ -454,31 +478,57 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
   });
 
-  it("keeps the crest when the provider fails and ignores an answer older than the last one", async () => {
+  it("keeps the crest and the lookup due when the provider fails, and ignores older answers", async () => {
     const connections = await createRepository();
     await connections.upsert(clubA);
-    await connections.recordCrestCheck({ club: clubA, answer: answered("111"), checkedAt: at(5) });
+    await connections.recordCrestCheck({
+      club: await requestFor(connections),
+      answer: answered("111"),
+      checkedAt: at(5),
+    });
+    await connections.upsert({ ...clubA, externalClubName: "A" });
+    const again = await requestFor(connections);
+    const due = (checkedBefore: Date) =>
+      connections.listDueForCrestCheck({ providerKeys: ["ea-clubs"], checkedBefore, limit: 10 });
 
     expect(
       await connections.recordCrestCheck({
-        club: clubA,
+        club: again,
         answer: { kind: "unavailable" },
         checkedAt: at(6),
       }),
     ).toBe(true);
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
+    // The failed lookup left the save unanswered: due again once the recheck is due.
+    expect(await due(at(6))).toEqual([]);
+    expect((await due(at(7))).map((club) => club.teamId)).toEqual(["team-a"]);
     expect(
-      await connections.recordCrestCheck({ club: clubA, answer: answered(null), checkedAt: at(4) }),
+      await connections.recordCrestCheck({ club: again, answer: answered(null), checkedAt: at(4) }),
     ).toBe(false);
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
+
+    // An answer settles it: a verified crest is not due again until the next save.
+    expect(
+      await connections.recordCrestCheck({
+        club: again,
+        answer: answered("112"),
+        checkedAt: at(8),
+      }),
+    ).toBe(true);
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("112");
+    expect(await due(at(59))).toEqual([]);
   });
 
-  it("lists connections without a crest that are due, never-checked first", async () => {
+  it("lists connections that are due, never-checked first", async () => {
     const connections = await createRepository();
     const other = { ...clubB, teamId: asTeamId("team-b") };
     await connections.upsert(clubA);
     await connections.upsert(other);
-    await connections.recordCrestCheck({ club: clubA, answer: answered(null), checkedAt: at(10) });
+    await connections.recordCrestCheck({
+      club: await requestFor(connections),
+      answer: answered(null),
+      checkedAt: at(10),
+    });
     const due = (checkedBefore: Date, limit = 10) =>
       connections.listDueForCrestCheck({ providerKeys: ["ea-clubs"], checkedBefore, limit });
 
@@ -491,6 +541,7 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
         externalClubId: "222",
         gameEdition: "FC 26",
         platform: "common-gen5",
+        revision: expect.any(Number),
       },
     ]);
     expect(
@@ -501,7 +552,11 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
       }),
     ).toEqual([]);
 
-    await connections.recordCrestCheck({ club: other, answer: answered("222"), checkedAt: at(11) });
+    await connections.recordCrestCheck({
+      club: await requestFor(connections, other.teamId),
+      answer: answered("222"),
+      checkedAt: at(11),
+    });
     expect((await due(at(59))).map((club) => club.teamId)).toEqual(["team-a"]);
 
     // Saving the club with a verified crest again keeps the crest and makes it due once more.
@@ -509,7 +564,11 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
       "222",
     );
     expect((await due(at(5))).map((club) => club.teamId)).toEqual(["team-b"]);
-    await connections.recordCrestCheck({ club: other, answer: answered("333"), checkedAt: at(12) });
+    await connections.recordCrestCheck({
+      club: await requestFor(connections, other.teamId),
+      answer: answered("333"),
+      checkedAt: at(12),
+    });
     expect((await connections.findByTeam(asTeamId("team-b")))?.crestAssetId).toBe("333");
     expect((await due(at(59))).map((club) => club.teamId)).toEqual(["team-a"]);
   });

@@ -1349,11 +1349,17 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
    * stops the client from sleeping between attempts) and a switch that holds every answer open.
    */
   function crestProvider() {
+    let onAsked = () => {};
     const ea = {
       crests: new Map<string, string>(),
       failing: false,
+      /** While set, EA answers with the crest it had when asked, once this settles. */
       held: null as Promise<void> | null,
       asked: [] as string[],
+      waitUntilAsked: () =>
+        new Promise<void>((resolve) => {
+          onAsked = resolve;
+        }),
     };
     const fetcher: typeof fetch = async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -1362,11 +1368,12 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       }
       const clubId = url.searchParams.get("clubIds") ?? "";
       ea.asked.push(clubId);
+      const crestAssetId = ea.crests.get(clubId);
+      onAsked();
       if (ea.held) await ea.held;
       if (ea.failing) {
         return new Response("unavailable", { status: 500, headers: { "retry-after": "120" } });
       }
-      const crestAssetId = ea.crests.get(clubId);
       return Response.json({
         [clubId]: {
           name: `Club ${clubId}`,
@@ -1466,16 +1473,16 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     expect(await crestUrl()).toBeNull();
     expect(await runCrestChecks()).toEqual(checks({ checked: 1, unavailable: 1 }));
     expect(await crestUrl()).toBeNull();
-    // A late answer for the previous club cannot bring its crest back.
+    // A late answer for the previous club cannot bring its crest back, even for the current save.
+    const [current] = await ctx.modules.teams.externalClubCrests.listDueForCrestCheck({
+      providerKeys: ["ea-clubs"],
+      checkedBefore: new Date(now.getTime() + 1),
+      limit: 1,
+    });
+    expect(current).toMatchObject({ teamId: team, externalClubId: "20002" });
     expect(
       await ctx.modules.teams.externalClubCrests.recordCrestCheck({
-        club: {
-          teamId: team,
-          providerKey: "ea-clubs",
-          externalClubId: "10754",
-          gameEdition: "FC 26",
-          platform: "common-gen5",
-        },
+        club: { ...current!, externalClubId: "10754" },
         answer: { kind: "answered", crestAssetId: "99160122" },
         checkedAt: now,
       }),
@@ -1500,6 +1507,49 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     expect(await crestUrl()).toBe(crestOf("55501"));
     expect(await runCrestChecks()).toEqual(checks({ checked: 1, verified: 1 }));
     expect(await crestUrl()).toBe(crestOf("77701"));
+  });
+
+  it("checks a club saved again until EA answers for that save (#399)", async () => {
+    const { ea, fetcher } = crestProvider();
+    let now = new Date("2026-12-10T12:00:00.000Z");
+    const { connect, crestUrl, runCrestChecks } = await crestFixture(fetcher, { now: () => now });
+    ea.crests.set("10754", "11101");
+    expect((await connect("10754")).status).toBe(200);
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, verified: 1 }));
+
+    // Given EA changed the crest and is down when the club is saved again
+    ea.crests.set("10754", "22202");
+    ea.failing = true;
+    expect((await connect("10754")).status).toBe(200);
+    // Then the failed lookup keeps the verified crest on the page…
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, unavailable: 1 }));
+    expect(await crestUrl()).toBe(crestOf("11101"));
+    expect(await runCrestChecks()).toEqual(checks());
+    // …and EA is asked again once the recheck is due.
+    ea.failing = false;
+    now = new Date(now.getTime() + 61 * 60 * 1000);
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, verified: 1 }));
+    expect(await crestUrl()).toBe(crestOf("22202"));
+
+    // Given a lookup in flight when the club is saved again and EA's crest changes
+    let release = () => {};
+    ea.held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    expect((await connect("10754")).status).toBe(200);
+    const asked = ea.waitUntilAsked();
+    const inFlight = runCrestChecks();
+    await asked;
+    ea.crests.set("10754", "33303");
+    expect((await connect("10754")).status).toBe(200);
+    release();
+    ea.held = null;
+    // Then the answer for the earlier save does not count for the later one…
+    expect(await inFlight).toEqual(checks({ checked: 1, discarded: 1 }));
+    expect(await crestUrl()).toBe(crestOf("22202"));
+    // …and the next run asks EA for it.
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, verified: 1 }));
+    expect(await crestUrl()).toBe(crestOf("33303"));
   });
 
   it("does not publish a crest from an expired provider cache entry when EA fails (#399)", async () => {

@@ -110,22 +110,24 @@ El portal publica solo el escudo que el servidor leyó de EA para el club conect
   la URL con `buildEaClubCrestUrl`.
 - **Dato persistido.** `team_external_club_connections.crest_asset_id` (migración 0079, `CHECK`
   de dígitos) en `ExternalClubConnection.crestAssetId`. Un capitán no lo declara: guardar el mismo
-  club (proveedor, club, edición y plataforma) lo conserva y lo deja pendiente de una nueva
-  consulta (`crest_checked_at` a `null`); conectar otro lo pone a `null` en la misma escritura.
+  club (proveedor, club, edición y plataforma) lo conserva; conectar otro lo pone a `null` en la
+  misma escritura. Cada guardado es una nueva `crest_revision` con `crest_pending` activo y
+  `crest_checked_at` a `null`: la consulta queda pendiente para ese guardado.
 - **Cuándo se consulta.** Solo en lote, fuera de cualquier petición: vincular o cambiar de club
-  guarda la conexión con el escudo en `null` y responde sin esperar a EA. El Cron del Worker llama
-  cada minuto a `POST /api/v1/internal/teams/external-club-crests/run` (secreto interno), que
-  consulta hasta 5 conexiones EA: primero las no consultadas desde que se guardaron (también una
-  que se vuelve a guardar con escudo verificado, que lo sigue mostrando hasta la respuesta de EA),
-  y reintenta una consulta fallida o sin escudo al cabo de una hora (`crest_checked_at`). Un
-  escudo verificado no se vuelve a consultar hasta que se guarde de nuevo la conexión. Un fallo de EA deja la
-  conexión como estaba. La CLI lo expone como `team-crests-run`. La consulta va al adapter de EA
-  sin la caché de respuestas del proveedor: esa caché sirve una entrada vencida cuando falla el
-  refresco, y un escudo verificado debe venir de una respuesta vigente de EA.
-- **Guarda de concurrencia.** La escritura es un compare-and-set sobre
+  guarda la conexión y responde sin esperar a EA. El Cron del Worker llama cada minuto a
+  `POST /api/v1/internal/teams/external-club-crests/run` (secreto interno), que consulta hasta 5
+  conexiones EA pendientes o sin escudo, primero las nunca consultadas desde su guardado. Solo una
+  respuesta de EA resuelve la consulta pendiente; un fallo deja el escudo almacenado (la ficha
+  sigue mostrando el verificado) y la consulta pendiente, que se repite al cabo de una hora
+  (`crest_checked_at`), igual que una conexión sin escudo. Un escudo verificado y respondido no se
+  vuelve a consultar hasta el siguiente guardado. La CLI lo expone como `team-crests-run`. La
+  consulta va al adapter de EA sin la caché de respuestas del proveedor: esa caché sirve una
+  entrada vencida cuando falla el refresco, y un escudo verificado debe venir de una respuesta
+  vigente de EA.
+- **Guarda de concurrencia.** La escritura es un compare-and-set sobre la revisión y
   `(provider_key, external_club_id, game_edition, platform)` leídos antes de preguntar a EA, y no
-  acepta una consulta anterior a la última registrada: la respuesta tardía del club anterior no
-  modifica la fila.
+  acepta una consulta anterior a la última registrada: la respuesta tardía del club anterior, o la
+  de un guardado anterior del mismo club, no modifica la fila.
 - **Proyección.** `TeamsPublicTeamDirectory.findByRef` construye `crestUrl` con
   `buildEaClubCrestUrl(gameEdition, crestAssetId)` desde ese dato; sin escudo verificado responde
   `null` y la web muestra las iniciales. Por ahora solo la ficha de equipo lo publica; tabla, lista
@@ -264,7 +266,10 @@ prueba solo comprueba que ninguna clave `dispute` llega al cuerpo).
   publica la URL del CDN; al cambiar de club con EA fallando el escudo queda en `null`, la
   respuesta tardía del club anterior se descarta, el lote no repite antes de una hora y después
   guarda el escudo del club nuevo; si EA cambia después el escudo, volver a guardar el mismo
-  club mantiene el verificado hasta que el lote guarda el nuevo; con una entrada de caché vencida y EA respondiendo 500 el lote
+  club mantiene el verificado hasta que el lote guarda el nuevo, también cuando la primera
+  consulta tras el guardado falla (se repite a la hora) o cuando una respuesta en curso del
+  guardado anterior llega después (se descarta y el lote vuelve a preguntar); con una entrada de
+  caché vencida y EA respondiendo 500 el lote
   registra el fallo y no publica nada hasta que EA responde; un id `../l1` o un club sin escudo
   dejan `null`. Las escrituras condicionales y la migración 0079 se probaron en memoria y contra
   un Postgres propio (esquema aislado; `apps/api/src/adapters/teams/repositories.test.ts`). En

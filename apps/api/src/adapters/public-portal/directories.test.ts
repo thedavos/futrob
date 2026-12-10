@@ -107,8 +107,13 @@ describe("public team directory", () => {
     await connections.upsert(club);
     expect((await subject.findByRef(scope, ref))?.crestUrl).toBeNull();
 
+    const [request] = await connections.listDueForCrestCheck({
+      providerKeys: ["ea-clubs"],
+      checkedBefore: new Date("2026-12-10T12:00:00.000Z"),
+      limit: 1,
+    });
     await connections.recordCrestCheck({
-      club,
+      club: request!,
       answer: { kind: "answered", crestAssetId: "99160122" },
       checkedAt: new Date("2026-12-10T12:00:00.000Z"),
     });

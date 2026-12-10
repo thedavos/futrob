@@ -6,6 +6,7 @@ import {
   type ExternalClubConnectionDraft,
   type ExternalClubConnectionRepository,
   type ExternalClubCrestRepository,
+  type ExternalClubCrestRequest,
   type ExternalClubIdentity,
   type ExternalClubTeamReaderPort,
   type TeamRepository,
@@ -13,11 +14,18 @@ import {
 import type { Pool } from "pg";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
+/** Where a connection's crest lookup stands: which save it is, and whether it was answered. */
+interface CrestCheckState {
+  readonly revision: number;
+  readonly pending: boolean;
+  readonly checkedAt: Date | null;
+}
+
 export class InMemoryExternalClubConnectionRepository
   implements ExternalClubConnectionRepository, ExternalClubCrestRepository
 {
   readonly rows = new Map<TeamId, ExternalClubConnection>();
-  private readonly crestCheckedAt = new Map<TeamId, Date>();
+  private readonly crestChecks = new Map<TeamId, CrestCheckState>();
 
   async findByTeam(teamId: TeamId): Promise<ExternalClubConnection | null> {
     return this.rows.get(teamId) ?? null;
@@ -26,7 +34,11 @@ export class InMemoryExternalClubConnectionRepository
   async upsert(draft: ExternalClubConnectionDraft): Promise<ExternalClubConnection> {
     const previous = this.rows.get(draft.teamId);
     const sameClub = previous !== undefined && isSameExternalClub(previous, draft);
-    this.crestCheckedAt.delete(draft.teamId);
+    this.crestChecks.set(draft.teamId, {
+      revision: (this.crestChecks.get(draft.teamId)?.revision ?? 0) + 1,
+      pending: true,
+      checkedAt: null,
+    });
     const connection: ExternalClubConnection = {
       teamId: draft.teamId,
       providerKey: draft.providerKey,
@@ -42,14 +54,15 @@ export class InMemoryExternalClubConnectionRepository
 
   async listDueForCrestCheck(
     input: Parameters<ExternalClubCrestRepository["listDueForCrestCheck"]>[0],
-  ): Promise<readonly ExternalClubIdentity[]> {
-    const checkedAt = (teamId: TeamId) => this.crestCheckedAt.get(teamId)?.getTime() ?? -Infinity;
+  ): Promise<readonly ExternalClubCrestRequest[]> {
+    const state = (teamId: TeamId) => this.crestChecks.get(teamId) ?? INITIAL_CREST_CHECK;
+    const checkedAt = (teamId: TeamId) => state(teamId).checkedAt?.getTime() ?? -Infinity;
     return [...this.rows.values()]
       .filter(
         (row) =>
           input.providerKeys.includes(row.providerKey) &&
-          (!this.crestCheckedAt.has(row.teamId) ||
-            (row.crestAssetId === null && checkedAt(row.teamId) < input.checkedBefore.getTime())),
+          (state(row.teamId).pending || row.crestAssetId === null) &&
+          checkedAt(row.teamId) < input.checkedBefore.getTime(),
       )
       .sort(
         (left, right) =>
@@ -57,23 +70,32 @@ export class InMemoryExternalClubConnectionRepository
           left.teamId.localeCompare(right.teamId),
       )
       .slice(0, input.limit)
-      .map(identityOf);
+      .map((row) => ({ ...identityOf(row), revision: state(row.teamId).revision }));
   }
 
   async recordCrestCheck(
     input: Parameters<ExternalClubCrestRepository["recordCrestCheck"]>[0],
   ): Promise<boolean> {
     const current = this.rows.get(input.club.teamId);
-    const lastCheck = this.crestCheckedAt.get(input.club.teamId);
+    const state = this.crestChecks.get(input.club.teamId) ?? INITIAL_CREST_CHECK;
     if (!current || !isSameExternalClub(current, input.club)) return false;
-    if (lastCheck && lastCheck > input.checkedAt) return false;
-    this.crestCheckedAt.set(current.teamId, input.checkedAt);
+    if (state.revision !== input.club.revision) return false;
+    if (state.checkedAt && state.checkedAt > input.checkedAt) return false;
+    const answered = input.answer.kind === "answered";
+    this.crestChecks.set(current.teamId, {
+      revision: state.revision,
+      pending: state.pending && !answered,
+      checkedAt: input.checkedAt,
+    });
     if (input.answer.kind === "answered") {
       this.rows.set(current.teamId, { ...current, crestAssetId: input.answer.crestAssetId });
     }
     return true;
   }
 }
+
+/** A row saved before crests existed: never checked, due at once. */
+const INITIAL_CREST_CHECK: CrestCheckState = { revision: 0, pending: true, checkedAt: null };
 
 /** In ON CONFLICT: the stored row (`connection`) names the same club as the new one. */
 const SAME_CLUB = `connection.provider_key = EXCLUDED.provider_key
@@ -99,8 +121,9 @@ export class PostgresExternalClubConnectionRepository
   }
 
   /**
-   * The crest survives only while the identity of the club is unchanged; every save clears the
-   * last lookup, so the batch checks the crest again without hiding the verified one meanwhile.
+   * The crest survives only while the identity of the club is unchanged. Every save is a new
+   * revision with a lookup pending, so the batch checks the crest again while the verified one
+   * stays on the page.
    */
   async upsert(connection: ExternalClubConnectionDraft): Promise<ExternalClubConnection> {
     const result = await getPgExecutor(this.pool).query(
@@ -115,7 +138,9 @@ export class PostgresExternalClubConnectionRepository
          game_edition = EXCLUDED.game_edition,
          platform = EXCLUDED.platform,
          crest_asset_id = CASE WHEN ${SAME_CLUB} THEN connection.crest_asset_id END,
-         crest_checked_at = NULL
+         crest_checked_at = NULL,
+         crest_revision = connection.crest_revision + 1,
+         crest_pending = TRUE
        RETURNING ${CONNECTION_COLUMNS}`,
       [
         connection.teamId,
@@ -131,23 +156,28 @@ export class PostgresExternalClubConnectionRepository
 
   async listDueForCrestCheck(
     input: Parameters<ExternalClubCrestRepository["listDueForCrestCheck"]>[0],
-  ): Promise<readonly ExternalClubIdentity[]> {
+  ): Promise<readonly ExternalClubCrestRequest[]> {
     if (input.providerKeys.length === 0 || input.limit <= 0) return [];
     const result = await getPgExecutor(this.pool).query(
-      `SELECT ${CONNECTION_COLUMNS}
+      `SELECT ${CONNECTION_COLUMNS}, crest_revision
        FROM team_external_club_connections
        WHERE provider_key = ANY($1::text[])
-         AND (crest_checked_at IS NULL OR (crest_asset_id IS NULL AND crest_checked_at < $2))
+         AND (crest_pending OR crest_asset_id IS NULL)
+         AND (crest_checked_at IS NULL OR crest_checked_at < $2)
        ORDER BY crest_checked_at ASC NULLS FIRST, team_id ASC
        LIMIT $3`,
       [input.providerKeys, input.checkedBefore, input.limit],
     );
-    return result.rows.map((row) => identityOf(rehydrate(row)));
+    return result.rows.map((row) => ({
+      ...identityOf(rehydrate(row)),
+      revision: Number(row.crest_revision),
+    }));
   }
 
   /**
-   * Compare-and-set on the club identity read before asking the provider: an answer for a club
-   * the team no longer has, or older than the last recorded lookup, changes nothing.
+   * Compare-and-set on the revision and club identity read before asking the provider: an
+   * answer for an earlier save, a club the team no longer has, or older than the last recorded
+   * lookup, changes nothing. Only an answer clears the pending lookup.
    */
   async recordCrestCheck(
     input: Parameters<ExternalClubCrestRepository["recordCrestCheck"]>[0],
@@ -156,8 +186,10 @@ export class PostgresExternalClubConnectionRepository
     const result = await getPgExecutor(this.pool).query(
       `UPDATE team_external_club_connections
        SET crest_asset_id = CASE WHEN $6::boolean THEN $7::text ELSE crest_asset_id END,
+           crest_pending = crest_pending AND NOT $6::boolean,
            crest_checked_at = $8
        WHERE team_id = $1
+         AND crest_revision = $9
          AND provider_key = $2
          AND external_club_id = $3
          AND game_edition = $4
@@ -172,6 +204,7 @@ export class PostgresExternalClubConnectionRepository
         answered,
         input.answer.kind === "answered" ? input.answer.crestAssetId : null,
         input.checkedAt,
+        input.club.revision,
       ],
     );
     return (result.rowCount ?? 0) > 0;

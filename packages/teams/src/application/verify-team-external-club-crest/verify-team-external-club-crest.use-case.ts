@@ -3,10 +3,14 @@ import type { ExternalClubIdentity } from "../../domain/entities/external-club-c
 import type {
   ExternalClubCrestAnswer,
   ExternalClubCrestRepository,
+  ExternalClubCrestRequest,
   ExternalClubCrestSourcePort,
 } from "../../domain/ports/external-club-crest.port.ts";
 
-/** A connection without a crest is asked again after this long, whatever the last answer. */
+/**
+ * A lookup that failed, or found no crest, is asked again after this long. A verified crest is
+ * asked again only once the connection is saved again.
+ */
 export const EXTERNAL_CLUB_CREST_RECHECK_MS = 60 * 60 * 1000;
 
 /** Connections looked up per `verifyDue` call, so a backlog never holds one run for long. */
@@ -19,7 +23,7 @@ export type ExternalClubCrestCheckOutcome =
   | "without_crest"
   /** The provider failed; the connection stays as it was and is asked again later. */
   | "unavailable"
-  /** The team switched club while the provider answered; nothing was written. */
+  /** The team saved or switched club while the provider answered; nothing was written. */
   | "discarded";
 
 export interface ExternalClubCrestCheckSummary {
@@ -34,8 +38,8 @@ export interface ExternalClubCrestCheckSummary {
  * Stores the crest the provider itself names for a team's connected club (EA `/clubs/info`),
  * so the public portal can show it with provider provenance. It runs in a batch outside any
  * connection request, so the provider never delays or undoes a connection: a club just
- * connected is never-checked and goes first, and a failure leaves the crest null until the
- * next due lookup.
+ * saved is never-checked and goes first, and a failure leaves the stored crest as it was
+ * until the next due lookup.
  */
 export class VerifyTeamExternalClubCrestUseCase {
   constructor(
@@ -46,7 +50,7 @@ export class VerifyTeamExternalClubCrestUseCase {
     },
   ) {}
 
-  /** Connections still without a crest whose last lookup is due, never-checked first. */
+  /** Connections whose lookup is due, never-checked first. */
   async verifyDue(
     limit: number = EXTERNAL_CLUB_CREST_BATCH_SIZE,
   ): Promise<ExternalClubCrestCheckSummary> {
@@ -67,7 +71,7 @@ export class VerifyTeamExternalClubCrestUseCase {
     };
   }
 
-  private async check(club: ExternalClubIdentity): Promise<ExternalClubCrestCheckOutcome> {
+  private async check(club: ExternalClubCrestRequest): Promise<ExternalClubCrestCheckOutcome> {
     const identity: ExternalClubIdentity = {
       teamId: club.teamId,
       providerKey: club.providerKey,
@@ -80,7 +84,7 @@ export class VerifyTeamExternalClubCrestUseCase {
       ? { kind: "answered", crestAssetId: looked.value }
       : { kind: "unavailable" };
     const recorded = await this.deps.crests.recordCrestCheck({
-      club: identity,
+      club: { ...identity, revision: club.revision },
       answer,
       checkedAt: this.deps.clock.now(),
     });

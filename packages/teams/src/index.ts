@@ -49,6 +49,7 @@ export type { ExternalClubTeamReaderPort } from "./domain/ports/external-club-te
 export type {
   ExternalClubCrestAnswer,
   ExternalClubCrestRepository,
+  ExternalClubCrestRequest,
   ExternalClubCrestSourcePort,
 } from "./domain/ports/external-club-crest.port.ts";
 export type { RosterCapacityPort } from "./domain/ports/roster-capacity.port.ts";
