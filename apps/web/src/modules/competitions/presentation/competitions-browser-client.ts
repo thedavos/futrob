@@ -197,9 +197,11 @@ export async function listMyAccessibleCompetitions(): Promise<ListAccessibleComp
 
 export async function listOrganizationCompetitions(
   organizationId: string,
+  options?: { readonly include?: "participants" },
 ): Promise<ListOrganizationCompetitionsResponse> {
+  const suffix = options?.include ? `?include=${encodeURIComponent(options.include)}` : "";
   return requestCompetitionsJson({
-    path: `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions`,
+    path: `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions${suffix}`,
     method: "GET",
     schema: listOrganizationCompetitionsResponseSchema,
     fallbackCode: "competitions.list_failed",

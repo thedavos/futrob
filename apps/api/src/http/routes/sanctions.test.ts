@@ -480,4 +480,54 @@ describe("apps/api http competition sanctions", () => {
       code: "competitions.sanction_target_not_found",
     });
   });
+
+  it("paginates competition and team sanctions with opt-in limit/cursor (#406)", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-sanction-page-organizer";
+    const { base, condorTeamId } = await sanctionableCompetition(app, organizer);
+    for (const reason of ["Falta 1", "Falta 2", "Falta 3"]) {
+      const created = await post(app, `${base}/sanctions`, organizer, {
+        target: { type: "team", teamId: condorTeamId },
+        type: "warning",
+        reason,
+      });
+      expect(created.status).toBe(201);
+    }
+
+    for (const endpoint of [`${base}/sanctions`, `${base}/teams/${condorTeamId}/sanctions`]) {
+      const legacy = await parseResponse(
+        listCompetitionSanctionsResponseSchema,
+        await app.request(endpoint, { headers: serviceHeaders(organizer) }),
+      );
+      expect(legacy.sanctions).toHaveLength(3);
+      expect(legacy.nextCursor).toBeUndefined();
+
+      const page1 = await parseResponse(
+        listCompetitionSanctionsResponseSchema,
+        await app.request(`${endpoint}?limit=2`, { headers: serviceHeaders(organizer) }),
+      );
+      expect(page1.sanctions).toHaveLength(2);
+      expect(typeof page1.nextCursor).toBe("string");
+
+      const page2 = await parseResponse(
+        listCompetitionSanctionsResponseSchema,
+        await app.request(`${endpoint}?limit=2&cursor=${encodeURIComponent(page1.nextCursor!)}`, {
+          headers: serviceHeaders(organizer),
+        }),
+      );
+      expect(page2.sanctions).toHaveLength(1);
+      expect(page2.nextCursor).toBeNull();
+      expect([...page1.sanctions, ...page2.sanctions].map((s) => s.id)).toEqual(
+        legacy.sanctions.map((s) => s.id),
+      );
+
+      expect(
+        (
+          await app.request(`${endpoint}?limit=2&cursor=invalid`, {
+            headers: serviceHeaders(organizer),
+          })
+        ).status,
+      ).toBe(400);
+    }
+  });
 });

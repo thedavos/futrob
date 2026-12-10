@@ -184,7 +184,8 @@ export class ListCompetitionEncountersUseCase {
         (a, b) =>
           compareTime(a.scheduledStartAt, b.scheduledStartAt) ||
           a.round.stage.order - b.round.stage.order ||
-          a.round.number - b.round.number,
+          a.round.number - b.round.number ||
+          (a.encounterId < b.encounterId ? -1 : a.encounterId > b.encounterId ? 1 : 0),
       ),
     };
   }

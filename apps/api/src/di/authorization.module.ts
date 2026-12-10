@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   DeleteAccessGrantUseCase,
+  GetEffectiveAccessBatchUseCase,
   GetEffectiveAccessUseCase,
   ListAccessGrantsUseCase,
   ListMemberAccessGrantsUseCase,
@@ -60,6 +61,7 @@ export function createAuthorizationModule(input: {
     port: authorization,
     requirePermission: new RequirePermissionUseCase(authorization),
     getEffectiveAccess: new GetEffectiveAccessUseCase(authorization),
+    getEffectiveAccessBatch: new GetEffectiveAccessBatchUseCase(authorization),
     listAccessibleCompetitions: new ListActorAccessibleCompetitionsUseCase({
       competitions: input.competitions.repository,
       competitionMemberships: input.competitions.membershipRepository,

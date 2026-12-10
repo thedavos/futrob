@@ -215,22 +215,22 @@ describe("switching accounts on one device", () => {
   it("never lets a response the previous account left pending reach the next account", async () => {
     const { ana, beto } = accounts();
     const api = installAccountsApi({ ana, beto });
-    const anaMemberships = Promise.withResolvers<Response>();
-    const served = api.routes["/organizations/mine"]!;
-    api.routes["/organizations/mine"] = (url, init) =>
+    const anaNextEncounter = Promise.withResolvers<Response>();
+    const served = api.routes["/players/me/next-encounter"]!;
+    api.routes["/players/me/next-encounter"] = (url, init) =>
       new Headers(init?.headers).get("Authorization") === `Bearer ${ana.token}`
-        ? anaMemberships.promise
+        ? anaNextEncounter.promise
         : served(url, init);
     await saveSession(ana);
     const user = userEvent.setup();
     renderSignedInApp();
 
-    await screen.findByRole("progressbar", { name: "Cargando…" });
+    await screen.findByRole("progressbar", { name: "Cargando tu actividad…" });
     await signOut(user);
     await signIn(user, beto);
     expect(await screen.findByText("1 invitación por responder")).toBeInTheDocument();
 
-    anaMemberships.resolve(Response.json({ memberships: ana.memberships }));
+    anaNextEncounter.resolve(Response.json({ encounter: null }));
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(screen.getByText("1 invitación por responder")).toBeInTheDocument();
@@ -240,22 +240,22 @@ describe("switching accounts on one device", () => {
   it("keeps the next account signed in when the previous account's request settles as 401", async () => {
     const { ana, beto } = accounts();
     const api = installAccountsApi({ ana, beto });
-    const anaMemberships = Promise.withResolvers<Response>();
-    const served = api.routes["/organizations/mine"]!;
-    api.routes["/organizations/mine"] = (url, init) =>
+    const anaNextEncounter = Promise.withResolvers<Response>();
+    const served = api.routes["/players/me/next-encounter"]!;
+    api.routes["/players/me/next-encounter"] = (url, init) =>
       new Headers(init?.headers).get("Authorization") === `Bearer ${ana.token}`
-        ? anaMemberships.promise
+        ? anaNextEncounter.promise
         : served(url, init);
     await saveSession(ana);
     const user = userEvent.setup();
     renderSignedInApp();
 
-    await screen.findByRole("progressbar", { name: "Cargando…" });
+    await screen.findByRole("progressbar", { name: "Cargando tu actividad…" });
     await signOut(user);
     await signIn(user, beto);
     expect(await screen.findByText("1 invitación por responder")).toBeInTheDocument();
 
-    anaMemberships.resolve(apiError(401));
+    anaNextEncounter.resolve(apiError(401));
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     await expect(getSession()).resolves.toMatchObject({ token: beto.token });

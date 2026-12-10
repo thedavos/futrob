@@ -1,6 +1,7 @@
 import {
   encounterScheduleSnapshotSchema,
   encounterViewSchema,
+  getMatchCenterResponseSchema,
   competitionEncounterSchema,
   listCompetitionEncountersResponseSchema,
   encounterCandidateTeamSchema,
@@ -25,6 +26,10 @@ export const EncounterScheduleSnapshot = namedSchema(
   encounterScheduleSnapshotSchema,
 );
 export const EncounterView = namedSchema("EncounterView", encounterViewSchema);
+export const GetMatchCenterResponse = namedSchema(
+  "GetMatchCenterResponse",
+  getMatchCenterResponseSchema,
+);
 export const CompetitionEncounter = namedSchema("CompetitionEncounter", competitionEncounterSchema);
 export const ListCompetitionEncountersResponse = namedSchema(
   "ListCompetitionEncountersResponse",

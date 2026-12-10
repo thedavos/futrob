@@ -17,6 +17,10 @@ export interface CompetitionEntryRepository {
     organizationId: OrganizationId,
     competitionId: CompetitionId,
   ): Promise<readonly CompetitionEntry[]>;
+  listByCompetitions?(
+    organizationId: OrganizationId,
+    competitionIds: readonly CompetitionId[],
+  ): Promise<readonly CompetitionEntry[]>;
   listApprovedTeamIdsByCompetition?(
     organizationId: OrganizationId,
     competitionId: CompetitionId,

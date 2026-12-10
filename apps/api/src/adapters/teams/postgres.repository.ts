@@ -176,6 +176,20 @@ export class PostgresPlayerGameAccountRepository
     return result.rows.map(rehydrateAccount);
   }
 
+  async listByProfiles(playerProfileIds: readonly string[]): Promise<readonly PlayerGameAccount[]> {
+    const unique = [...new Set(playerProfileIds)];
+    if (unique.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, player_profile_id, identifier, normalized_identifier,
+              provider_external_player_id, platform, game_edition, created_at
+       FROM player_game_accounts
+       WHERE player_profile_id = ANY($1::text[])
+       ORDER BY created_at ASC, id ASC`,
+      [unique],
+    );
+    return result.rows.map(rehydrateAccount);
+  }
+
   async findByNormalizedIdentifier(normalizedIdentifier: string): Promise<PlayerGameAccount[]> {
     const result = await getPgExecutor(this.pool).query(
       `SELECT id, player_profile_id, identifier, normalized_identifier,

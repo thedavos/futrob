@@ -8,15 +8,11 @@ import { useSessionGeneration } from "@/modules/query/session-query-client-provi
 async function loadWorkspaceOptions(signal: AbortSignal): Promise<WorkspaceOptions> {
   const client = getFutrobClient();
   try {
-    const [mine, competitions, profile] = await Promise.all([
-      client.organizations.listMine({ signal }),
-      client.competitions.listMine({ signal }),
-      client.players.getProfile({ signal }),
-    ]);
+    const bootstrap = await client.identity.getBootstrap({}, { signal });
     return buildWorkspaceOptions({
-      memberships: mine.memberships,
-      competitions: competitions.competitions,
-      externalClubs: profile.externalClubs,
+      memberships: bootstrap.memberships,
+      competitions: bootstrap.accessibleCompetitions,
+      externalClubs: bootstrap.player.externalClubs,
     });
   } catch (error) {
     if (error instanceof FutrobApiError && error.status === 401) {

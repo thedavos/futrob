@@ -352,7 +352,7 @@ describe("player home on /player", () => {
   it("cancels pending home reads on unmount so a late 401 changes nothing", async () => {
     const api = playerApi();
     const late = Promise.withResolvers<Response>();
-    const held = ["/players/me", "/players/me/next-encounter"];
+    const held = ["/players/me/next-encounter", "/players/me/roster-invitations"];
     for (const path of held) api.routes[path] = () => late.promise;
     renderApp("/player?club=club-cuervos");
 
@@ -362,7 +362,6 @@ describe("player home on /player", () => {
     cleanupApp();
     await act(async () => late.resolve(apiError(401)));
 
-    // The home and the context selector both read `/players/me`; every held read is cancelled.
     const pending = api.requests.filter((request) => held.includes(request.path));
     expect(new Set(pending.map((request) => request.path))).toEqual(new Set(held));
     expect(pending.every((request) => request.signal?.aborted)).toBe(true);

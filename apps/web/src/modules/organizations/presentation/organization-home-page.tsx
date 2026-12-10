@@ -47,7 +47,10 @@ export function OrganizationHomePage({ organizationId }: { readonly organization
   const { t } = useI18n();
   const profileQuery = useOrganizationProfileQuery(organizationId);
   const competitionsQuery = useOrganizationCompetitionsQuery(organizationId);
-  const teamsQuery = useOrganizationTeamsQuery(organizationId);
+  const serverTeamsCount = competitionsQuery.data?.organizationTeamsCount;
+  // Fallback for older API payloads without aggregate `organizationTeamsCount`.
+  const needTeamsFallback = competitionsQuery.isSuccess && serverTeamsCount === undefined;
+  const teamsQuery = useOrganizationTeamsQuery(organizationId, needTeamsFallback);
   const create = useCan({ organizationId }, COMPETITION_PERMISSION.update);
 
   const competitions = competitionsQuery.data?.competitions ?? [];
@@ -60,11 +63,14 @@ export function OrganizationHomePage({ organizationId }: { readonly organization
     if (competitionsQuery.isError) return "unavailable";
     return count;
   };
-  const teamsMetric: OrganizationHomeMetric = teamsQuery.isPending
-    ? "loading"
-    : teamsQuery.isError
-      ? "unavailable"
-      : teams.length;
+  const teamsMetric: OrganizationHomeMetric =
+    serverTeamsCount !== undefined
+      ? serverTeamsCount
+      : competitionsQuery.isPending || (needTeamsFallback && teamsQuery.isPending)
+        ? "loading"
+        : competitionsQuery.isError || (needTeamsFallback && teamsQuery.isError)
+          ? "unavailable"
+          : teams.length;
 
   return (
     <main {...applyStyles(styles.main)}>

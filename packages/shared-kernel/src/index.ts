@@ -45,6 +45,7 @@ export type {
   AuthorizationScope,
   AuthorizationScopeType,
   EffectiveAccess,
+  EffectiveAccessBatchItem,
   EffectivePermission,
   EffectiveRole,
   Permission,

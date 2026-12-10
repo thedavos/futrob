@@ -2,7 +2,8 @@
 
 - Estado: Aceptada
 - Fecha: 2026-10-29 (actualizada 2026-11-10: URL pública y portal web; 2026-12-07: portada
-  subida, deducciones, fichas de equipo y de organización, #368)
+  subida, deducciones, fichas de equipo y de organización, #368; 2026-12-10: `include=progress,champion`
+  y lectura compuesta `.../cover`, #406)
 - Relacionado: [ADR-0004](/docs/adr/0004-multi-tenant-d1-scoping.md) · [ADR-0005](/docs/adr/0005-typed-private-api.md) · [ADR-0018](/docs/adr/0018-authenticated-competition-discovery.md) · [ADR-0022](/docs/adr/0022-organization-profile-and-logo.md)
 - Extiende: ADR-0005 (un grupo de rutas anónimo de primera parte, junto al contrato privado) y ADR-0018 (la lectura anónima que aquel dejó fuera)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
@@ -21,7 +22,7 @@ servicio, y ADR-0018 dejó explícitamente fuera el portal anónimo.
 
 **Un grupo de rutas anónimo de primera parte.**
 `GET /api/v1/public/organizations/{organizationSlug}/competitions/{competitionKey}` y sus
-recursos `.../standings`, `.../calendar`, `.../teams`, `.../rules`, `.../bracket` y
+recursos `.../cover`, `.../standings`, `.../calendar`, `.../teams`, `.../rules`, `.../bracket` y
 `.../rankings/{kind}` no usan `createServiceAuthMiddleware`: no leen sesión ni secreto de
 servicio. Es un contrato para nuestras propias superficies (web, SSR, móvil), no
 una API de terceros: ADR-0005 sigue vigente para todo lo demás y las rutas privadas no cambian.
@@ -36,7 +37,7 @@ ids internos: es la fuente del `sitemap.xml` de la web (SEO-01). El caso de uso 
 la política de visibilidad, así que un lector que devuelva un borrador no lo publica.
 
 **La lógica vive en `@futrob/public-portal`**, no en la ruta ni en `statistics`.
-Los casos de uso (`GetPublicCompetitionUseCase`, `GetPublicStandingsUseCase`,
+Los casos de uso (`GetPublicCompetitionUseCase`, `GetPublicCoverUseCase`, `GetPublicStandingsUseCase`,
 `GetPublicCalendarUseCase`, `GetPublicTeamsUseCase`, `GetPublicTeamUseCase`,
 `GetPublicRulesUseCase`, `GetPublicBracketUseCase`, `GetPublicRankingsUseCase`,
 `GetPublicOrganizationUseCase`, `ResolvePublicMediaUseCase`) reciben una `PublicCompetitionKey`
@@ -72,11 +73,13 @@ competición.
 
 **Campos nuevos por opt-in.** Los clientes ya publicados validan las respuestas en modo estricto,
 así que un campo nuevo en un recurso existente solo se envía cuando se pide con `include`, una
-lista separada por comas (`publicIncludes`): `include=cover` añade `coverImageUrl` a la portada;
+lista separada por comas (`publicIncludes`): `include=cover` añade `coverImageUrl` a la portada y
+`include=progress,champion` añade el resumen de avance (`progress`) y `championName` (#406);
 `include=tables,deductions,team_refs` añade las tablas por fase, `pointsDeducted` y `teamRef` en
 cada fila (también en el espejo `rows`); `include=refs` añade `ref` a cada equipo. Sin `include`,
-la respuesta es idéntica a la anterior. Los recursos nuevos (fichas de equipo y organización)
-llevan todos sus campos.
+la respuesta es idéntica a la anterior. Los recursos nuevos (fichas de equipo, organización y
+lectura compuesta `.../cover`) llevan todos sus campos bajo la misma puerta de publicación,
+allowlist estricto y `PUBLIC_READ_CACHE_CONTROL`.
 
 **Deducciones.** `pointsDeducted` son los puntos que las sanciones activas restan (ADR-0028), ya
 descontados de `points`; una fila guardada antes de las deducciones vale 0. Nunca se publica la
@@ -196,7 +199,7 @@ prueba contra Postgres real ni contra Cloudflare en esta revisión**.
   [prueba HTTP anónima](/apps/api/src/http/routes/public-portal.test.ts).
 - [Adapters](/apps/api/src/adapters/public-portal/readers.ts) y
   [composición](/apps/api/src/di/public-portal.module.ts).
-- SDK: `client.publicPortal.{listCompetitions,getCompetition,getStandings,getCalendar,getTeams,getTeam,getOrganization,getRules,getBracket,getRanking}`
+- SDK: `client.publicPortal.{listCompetitions,getCompetition,getCover,getStandings,getCalendar,getTeams,getTeam,getOrganization,getRules,getBracket,getRanking}`
   y, solo para el Worker, `createPublicMediaResource` (`resolveOrganizationLogo`,
   `resolveCompetitionCover`).
 - #368 (2026-12-07): pruebas HTTP anónimas en memoria de portada subida (URL absoluta sin

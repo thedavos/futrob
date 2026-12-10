@@ -44,6 +44,21 @@ export const effectiveAccessSchema = z.object({
   permissions: z.array(effectivePermissionSchema),
 });
 
+export const EFFECTIVE_ACCESS_BATCH_MAX_ITEMS = 25;
+
+export const effectiveAccessBatchItemSchema = z.object({
+  scope: authorizationScopeSchema,
+  permissions: z.array(permissionSchema).min(1).max(200).optional(),
+});
+
+export const effectiveAccessBatchRequestSchema = z.object({
+  requests: z.array(effectiveAccessBatchItemSchema).min(1).max(EFFECTIVE_ACCESS_BATCH_MAX_ITEMS),
+});
+
+export const effectiveAccessBatchResponseSchema = z.object({
+  results: z.array(effectiveAccessSchema),
+});
+
 export const upsertAccessGrantRequestSchema = authorizationScopeSchema.extend({
   id: z.string().uuid().optional(),
   targetActorId: z.string().min(1),
@@ -128,6 +143,9 @@ export const platformRoleAssignmentSchema = z.object({
 export type PermissionDto = z.infer<typeof permissionSchema>;
 export type AuthorizationScopeDto = z.infer<typeof authorizationScopeSchema>;
 export type EffectiveAccessDto = z.infer<typeof effectiveAccessSchema>;
+export type EffectiveAccessBatchItemDto = z.infer<typeof effectiveAccessBatchItemSchema>;
+export type EffectiveAccessBatchRequest = z.infer<typeof effectiveAccessBatchRequestSchema>;
+export type EffectiveAccessBatchResponse = z.infer<typeof effectiveAccessBatchResponseSchema>;
 export type UpsertAccessGrantRequest = z.infer<typeof upsertAccessGrantRequestSchema>;
 export type AccessGrantDto = z.infer<typeof accessGrantSchema>;
 export type ListAccessGrantsQuery = z.infer<typeof listAccessGrantsQuerySchema>;

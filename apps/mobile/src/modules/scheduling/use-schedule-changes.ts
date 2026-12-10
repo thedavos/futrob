@@ -82,8 +82,9 @@ async function read<Result>(load: () => Promise<Result>): Promise<Result> {
 }
 
 /**
- * The Encounter and its schedule change requests, read like web's Encounter route: requests load
- * only once the Encounter is known to belong to the competition in the URL.
+ * The Encounter and its schedule change requests, sharing the composite Match Center query
+ * (`GET /match-center`, #406) so the Encounter screen performs a single read and refreshes
+ * header + schedule changes together.
  */
 export function useEncounterScheduleChanges({
   organizationId,
@@ -96,30 +97,26 @@ export function useEncounterScheduleChanges({
 }): EncounterScheduleChanges {
   const generation = useSessionGeneration();
   const client = useQueryClient();
-  const viewQuery = useQuery({
-    queryKey: mobileQueryKeys.encounterView(generation, organizationId, encounterId),
+  const matchCenterQuery = useQuery({
+    queryKey: mobileQueryKeys.matchCenter(generation, organizationId, encounterId),
     queryFn: ({ signal }) =>
-      read(() => getFutrobClient().encounters.getView(organizationId, encounterId, { signal })),
+      read(() =>
+        getFutrobClient().encounters.getMatchCenter(organizationId, encounterId, { signal }),
+      ),
     retry: (attempt, error) => !isRefusal(error) && attempt < 2,
   });
-  const view = viewQuery.data;
+  const matchCenter = matchCenterQuery.data;
+  const view = matchCenter?.encounter;
   const belongsHere = view?.competition.id === competitionId;
-  const listQuery = useQuery({
-    queryKey: mobileQueryKeys.scheduleChanges(generation, encounterId),
-    queryFn: ({ signal }) =>
-      read(() => getFutrobClient().encounters.listScheduleChangeRequests(encounterId, { signal })),
-    enabled: belongsHere,
-    retry: (attempt, error) => !isRefusal(error) && attempt < 2,
-  });
 
   const encounter: EncounterState = (() => {
-    if (viewQuery.isError && !view) {
-      return isRefusal(viewQuery.error)
+    if (matchCenterQuery.isError && !view) {
+      return isRefusal(matchCenterQuery.error)
         ? { kind: "not_found" }
         : {
             kind: "error",
-            retry: () => void viewQuery.refetch(),
-            retrying: viewQuery.isFetching,
+            retry: () => void matchCenterQuery.refetch(),
+            retrying: matchCenterQuery.isFetching,
           };
     }
     if (!view) return { kind: "loading" };
@@ -128,57 +125,56 @@ export function useEncounterScheduleChanges({
   })();
 
   const changes: ScheduleChangesState = (() => {
-    if (isRefusal(listQuery.error)) return { kind: "forbidden" };
-    if (listQuery.data) {
-      // Success or failure, the Encounter and the list must show what the server now holds.
-      const reread = () =>
-        Promise.all([
-          client.invalidateQueries({ queryKey: mobileQueryKeys.encounters(generation) }),
-          client.invalidateQueries({ queryKey: mobileQueryKeys.playerHomeAll(generation) }),
-        ]);
-      const run = async <Result>(command: () => Promise<Result>): Promise<void> => {
-        try {
-          await command();
-        } catch (error) {
-          // The form hears about the failure now; the reread must not hold it back.
-          void reread();
-          throw error;
-        }
-        await reread();
-      };
-      const api = getFutrobClient().encounters;
-      return {
-        kind: "ready",
-        requests: listQuery.data.requests,
-        creation: listQuery.data.creation,
-        refreshing: listQuery.isFetching || viewQuery.isFetching,
-        refreshFailed: listQuery.isRefetchError || viewQuery.isRefetchError,
-        // The header and the answer dialogs read the Encounter's schedule, so it rereads too.
-        refresh: () => {
-          void viewQuery.refetch();
-          void listQuery.refetch();
-        },
-        commands: {
-          create: (body) => run(() => api.createScheduleChangeRequest(encounterId, body)),
-          accept: (target, body) =>
-            run(() => api.acceptScheduleChangeProposal({ encounterId, ...target }, body)),
-          reject: (target, body) =>
-            run(() => api.rejectScheduleChangeProposal({ encounterId, ...target }, body)),
-          counter: (target, body) =>
-            run(() => api.counterScheduleChangeProposal({ encounterId, ...target }, body)),
-          resolve: (requestId, body) =>
-            run(() => api.resolveScheduleChangeRequest(encounterId, requestId, body)),
-        },
-      };
+    if (matchCenterQuery.isError && !matchCenter) {
+      return isRefusal(matchCenterQuery.error)
+        ? { kind: "forbidden" }
+        : {
+            kind: "error",
+            retry: () => void matchCenterQuery.refetch(),
+            retrying: matchCenterQuery.isFetching,
+          };
     }
-    if (listQuery.isError) {
-      return {
-        kind: "error",
-        retry: () => void listQuery.refetch(),
-        retrying: listQuery.isFetching,
-      };
-    }
-    return { kind: "loading" };
+    if (!matchCenter || !belongsHere) return { kind: "loading" };
+    if (matchCenter.scheduleChanges.status === "forbidden") return { kind: "forbidden" };
+    // Success or failure, the Encounter and the list must show what the server now holds.
+    const reread = () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: mobileQueryKeys.encounters(generation) }),
+        client.invalidateQueries({ queryKey: mobileQueryKeys.playerHomeAll(generation) }),
+      ]);
+    const run = async <Result>(command: () => Promise<Result>): Promise<void> => {
+      try {
+        await command();
+      } catch (error) {
+        // The form hears about the failure now; the reread must not hold it back.
+        void reread();
+        throw error;
+      }
+      await reread();
+    };
+    const api = getFutrobClient().encounters;
+    return {
+      kind: "ready",
+      requests: matchCenter.scheduleChanges.data.requests,
+      creation: matchCenter.scheduleChanges.data.creation,
+      refreshing: matchCenterQuery.isFetching,
+      refreshFailed: matchCenterQuery.isRefetchError,
+      // The header and the answer dialogs read the Encounter's schedule, so one refetch updates both.
+      refresh: () => {
+        void matchCenterQuery.refetch();
+      },
+      commands: {
+        create: (body) => run(() => api.createScheduleChangeRequest(encounterId, body)),
+        accept: (target, body) =>
+          run(() => api.acceptScheduleChangeProposal({ encounterId, ...target }, body)),
+        reject: (target, body) =>
+          run(() => api.rejectScheduleChangeProposal({ encounterId, ...target }, body)),
+        counter: (target, body) =>
+          run(() => api.counterScheduleChangeProposal({ encounterId, ...target }, body)),
+        resolve: (requestId, body) =>
+          run(() => api.resolveScheduleChangeRequest(encounterId, requestId, body)),
+      },
+    };
   })();
 
   return { encounter, changes };

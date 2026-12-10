@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   encounterProviderSyncSchema,
   encounterScheduleSnapshotSchema,
@@ -15,7 +16,13 @@ import {
   officialMatchSchedules,
   type EncounterScheduleSnapshot,
 } from "@futrob/scheduling";
-import { asCompetitionId, asEncounterId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import {
+  asCompetitionId,
+  asEncounterId,
+  asOrganizationId,
+  asTeamId,
+  compareTime,
+} from "@futrob/shared-kernel";
 import type { Hono } from "hono";
 import type { AppDeps } from "@/app.ts";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
@@ -31,7 +38,24 @@ import {
   requestEncounterProviderSyncRoute,
   upsertEncounterScheduleSnapshotRoute,
 } from "@/http/openapi/routes/encounters.ts";
+import {
+  compareLex,
+  decodeCursorToken,
+  encodeCursorToken,
+  invalidCursorResponse,
+  paginateOrderedItems,
+} from "@/http/routes/cursor-pagination.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
+
+const competitionEncounterCursorSchema = z.object({
+  v: z.literal(1),
+  organizationId: z.string().min(1),
+  competitionId: z.string().min(1),
+  scheduledStartAt: z.string().datetime(),
+  stageOrder: z.number().int(),
+  roundNumber: z.number().int(),
+  encounterId: z.string().min(1),
+});
 
 /**
  * The Encounter start is derived from the same slot read as `officialMatches`: an
@@ -181,6 +205,7 @@ export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
 
   secured.openapi(listCompetitionEncountersRoute, async (c) => {
     const params = c.req.valid("param");
+    const query = c.req.valid("query");
     const list = await deps.modules.listCompetitionEncounters.execute({
       actorId: c.get("actorId"),
       organizationId: asOrganizationId(params.organizationId),
@@ -192,9 +217,58 @@ export function registerEncounterRoutes(app: Hono, deps: AppDeps): void {
         messageKey: "errors.competitions.not_found",
       });
     }
-    return jsonResponse(
-      listCompetitionEncountersResponseSchema.parse(competitionEncountersDto(list)),
-    );
+    const page = paginateOrderedItems({
+      items: list.encounters,
+      limit: query.limit,
+      cursor: query.cursor,
+      keyOf: (encounter) => ({
+        scheduledStartAt: encounter.scheduledStartAt,
+        stageOrder: encounter.round.stage.order,
+        roundNumber: encounter.round.number,
+        encounterId: encounter.encounterId,
+      }),
+      compareKey: (left, right) =>
+        compareTime(left.scheduledStartAt, right.scheduledStartAt) ||
+        left.stageOrder - right.stageOrder ||
+        left.roundNumber - right.roundNumber ||
+        compareLex(left.encounterId, right.encounterId),
+      decodeCursor: (raw) => {
+        const parsed = decodeCursorToken(raw, competitionEncounterCursorSchema);
+        if (
+          !parsed ||
+          parsed.organizationId !== params.organizationId ||
+          parsed.competitionId !== params.competitionId
+        ) {
+          return null;
+        }
+        return {
+          scheduledStartAt: new Date(parsed.scheduledStartAt),
+          stageOrder: parsed.stageOrder,
+          roundNumber: parsed.roundNumber,
+          encounterId: asEncounterId(parsed.encounterId),
+        };
+      },
+      encodeCursor: (key) =>
+        encodeCursorToken({
+          v: 1,
+          organizationId: params.organizationId,
+          competitionId: params.competitionId,
+          scheduledStartAt: key.scheduledStartAt.toISOString(),
+          stageOrder: key.stageOrder,
+          roundNumber: key.roundNumber,
+          encounterId: key.encounterId,
+        }),
+    });
+    if (page.kind === "invalid_cursor") return invalidCursorResponse();
+    const dto = competitionEncountersDto({
+      competition: list.competition,
+      encounters: page.items,
+    });
+    const payload: ReturnType<typeof competitionEncountersDto> & { nextCursor?: string | null } = {
+      ...dto,
+    };
+    if (page.kind === "paginated") payload.nextCursor = page.nextCursor;
+    return jsonResponse(listCompetitionEncountersResponseSchema.parse(payload));
   });
 
   secured.openapi(getEncounterScheduleSnapshotRoute, async (c) => {

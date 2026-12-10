@@ -272,8 +272,9 @@ export function toOfficialSelectionCommandResponse(
 
 export function toCompetitionDisputesDto(
   list: CompetitionDisputes,
+  nextCursor?: string | null,
 ): ListCompetitionDisputesResponse {
-  return listCompetitionDisputesResponseSchema.parse({
+  const base = {
     competition: list.competition,
     disputes: list.disputes.map((row) => ({
       encounterId: row.encounterId,
@@ -292,5 +293,8 @@ export function toCompetitionDisputesDto(
           }
         : null,
     })),
-  });
+  };
+  return listCompetitionDisputesResponseSchema.parse(
+    nextCursor !== undefined ? { ...base, nextCursor } : base,
+  );
 }

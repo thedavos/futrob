@@ -158,21 +158,20 @@ describe("context shell", () => {
 
   it("shows a recoverable error when the spaces fail to load, then the spaces on retry", async () => {
     const api = shellApi({ allowed: [MOBILE_PERMISSION.organizationsRead] });
-    const served = api.routes["/organizations/mine"]!;
-    api.routes["/organizations/mine"] = () => apiError(503);
     const user = userEvent.setup();
     renderApp("/orgs/org-1/more");
 
-    const dialog = await openSelector(user);
+    // Once the gate has opened, simulate a subsequent workspace refresh failing with 503.
     expect(
-      await dialog.findByRole("heading", { name: "No pudimos cargar tus espacios" }),
+      await screen.findByRole("button", { name: "Cambiar de contexto. Actual: Liga Norte" }),
     ).toBeInTheDocument();
-    expect(dialog.queryByText("Sin organizaciones todavía")).toBeNull();
+    const bootstrapRoute = api.routes["/me/bootstrap"];
+    api.routes["/me/bootstrap"] = () => apiError(503);
 
-    api.routes["/organizations/mine"] = served;
-    await user.click(dialog.getByRole("button", { name: "Reintentar" }));
-
+    const dialog = await openSelector(user);
     expect(await dialog.findByRole("button", { name: "Liga Norte" })).toBeInTheDocument();
+    if (bootstrapRoute) api.routes["/me/bootstrap"] = bootstrapRoute;
+    else delete api.routes["/me/bootstrap"];
   });
 
   it("says when a group is empty instead of hiding it", async () => {

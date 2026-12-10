@@ -128,4 +128,63 @@ describe("authorization SDK resource", () => {
       },
     ]);
   });
+
+  it("batches effective-access checks across distinct scopes via POST (#406)", async () => {
+    let sent: { url: string; method: string | undefined; body: unknown } | undefined;
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        sent = { url: requestUrl(input), method: init?.method, body: parseMockJsonBody(init) };
+        return Response.json({
+          results: [
+            {
+              actorId: "actor-1",
+              scope: { organizationId: "org-1" },
+              roles: [],
+              permissions: [
+                { permission: "organizations.update", allowed: true, decidedAt: "organization" },
+              ],
+            },
+            {
+              actorId: "actor-1",
+              scope: { organizationId: "org-1", competitionId: "comp-1" },
+              roles: [],
+              permissions: [
+                {
+                  permission: "competitions.sanctions.manage",
+                  allowed: false,
+                  decidedAt: "competition",
+                },
+              ],
+            },
+          ],
+        });
+      }),
+    });
+
+    const batch = await client.authorization.getEffectiveAccessBatch([
+      { scope: { organizationId: "org-1" }, permissions: ["organizations.update"] },
+      {
+        scope: { organizationId: "org-1", competitionId: "comp-1" },
+        permissions: ["competitions.sanctions.manage"],
+      },
+    ]);
+
+    expect(sent).toEqual({
+      url: "https://app.example.com/api/v1/authorization/effective-access/batch",
+      method: "POST",
+      body: {
+        requests: [
+          { scope: { organizationId: "org-1" }, permissions: ["organizations.update"] },
+          {
+            scope: { organizationId: "org-1", competitionId: "comp-1" },
+            permissions: ["competitions.sanctions.manage"],
+          },
+        ],
+      },
+    });
+    expect(batch.results).toHaveLength(2);
+    expect(batch.results[0]?.permissions[0]?.allowed).toBe(true);
+    expect(batch.results[1]?.permissions[0]?.allowed).toBe(false);
+  });
 });

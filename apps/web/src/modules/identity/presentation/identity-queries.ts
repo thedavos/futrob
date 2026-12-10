@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ActorPreferencesDto,
+  GetMeBootstrapResponse,
   OnboardingStatusDto,
+  PermissionDto,
   SaveOnboardingProgressRequest,
   SidebarLayoutDto,
 } from "@futrob/api-contracts";
+import { SHELL_PERMISSIONS, normalizeAuthorizationScope } from "@/context/permissions.ts";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { identityBrowserClient } from "./identity-browser-client.ts";
 
@@ -14,6 +18,67 @@ export type SaveOnboardingProgressFn = (
 
 /** Shown until the account's preference loads, and if it cannot be loaded. */
 export const DEFAULT_SIDEBAR_LAYOUT: SidebarLayoutDto = "navigation";
+
+export interface MeBootstrapScopeInput {
+  readonly organizationId?: string;
+  readonly competitionId?: string;
+  readonly teamId?: string;
+  readonly permissions?: readonly PermissionDto[];
+}
+
+/**
+ * Loads the authenticated shell in one HTTP request (`GET /api/v1/me/bootstrap`) and seeds
+ * every individual shell Query cache entry so downstream hooks and invalidations stay in sync
+ * without firing redundant fan-out requests (#406).
+ */
+export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInput = {}) {
+  const queryClient = useQueryClient();
+  const normalizedScope = normalizeAuthorizationScope(scope);
+  return useQuery({
+    queryKey: [...queryKeys.identity.bootstrap(), normalizedScope] as const,
+    enabled,
+    queryFn: async ({ signal }): Promise<GetMeBootstrapResponse> => {
+      const data = await browserSdkClient().identity.getBootstrap(
+        {
+          organizationId: normalizedScope.organizationId,
+          competitionId: normalizedScope.competitionId,
+          teamId: normalizedScope.teamId,
+          permissions:
+            normalizedScope.organizationId ||
+            normalizedScope.competitionId ||
+            normalizedScope.teamId
+              ? (scope.permissions ?? SHELL_PERMISSIONS)
+              : undefined,
+        },
+        { signal },
+      );
+      queryClient.setQueryData(queryKeys.identity.accountDeletion(), data.deletion);
+      queryClient.setQueryData(queryKeys.identity.onboardingStatus(), data.onboarding);
+      queryClient.setQueryData(queryKeys.identity.preferences(), data.preferences);
+      queryClient.setQueryData(queryKeys.organizations.mine(), { memberships: data.memberships });
+      queryClient.setQueryData(queryKeys.competitions.mine(), {
+        competitions: data.accessibleCompetitions,
+      });
+      queryClient.setQueryData(queryKeys.players.me(), data.player);
+      queryClient.setQueryData(queryKeys.players.meTeams(), data.teams);
+      for (const group of data.organizationCompetitions) {
+        queryClient.setQueryData(queryKeys.competitions.byOrganization(group.organizationId), {
+          competitions: group.competitions,
+        });
+      }
+      if (data.initialAccess) {
+        queryClient.setQueryData(
+          queryKeys.authorization.effectiveAccess(
+            normalizeAuthorizationScope(data.initialAccess.scope),
+            SHELL_PERMISSIONS,
+          ),
+          data.initialAccess,
+        );
+      }
+      return data;
+    },
+  });
+}
 
 export function useActorPreferencesQuery() {
   return useQuery({

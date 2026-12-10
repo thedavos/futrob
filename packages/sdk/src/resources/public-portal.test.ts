@@ -287,4 +287,56 @@ describe("public portal SDK resource", () => {
       "https://app.example.com/api/v1/internal/public-media/organizations/liga-norte/logo",
     ]);
   });
+
+  it("supports opt-in progress/champion on getCompetition and composite getCover (#406)", async () => {
+    const urls: string[] = [];
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input) => {
+        const url = requestUrl(input);
+        urls.push(url);
+        if (url.endsWith("/cover")) {
+          return Response.json({
+            competition: {
+              ...competition,
+              progress: { official: 3, total: 6, percent: 50, completed: false },
+              championName: null,
+            },
+            standings: { rows: [], swiss: null, updatedAt: null },
+            calendar: { timeZone: "America/Lima", entries: [] },
+            rankings: {
+              scorer: { kind: "scorer", rows: [], updatedAt: null },
+              assister: { kind: "assister", rows: [], updatedAt: null },
+              rating: { kind: "rating", rows: [], updatedAt: null },
+            },
+          });
+        }
+        return Response.json({
+          competition: {
+            ...competition,
+            progress: { official: 3, total: 6, percent: 50, completed: false },
+            championName: "Barranco FC",
+          },
+        });
+      }),
+    });
+
+    const comp = await client.publicPortal.getCompetition(REF, {
+      include: ["cover", "progress", "champion"],
+    });
+    const cover = await client.publicPortal.getCover(REF);
+
+    expect(urls).toEqual([
+      "https://app.example.com/api/v1/public/organizations/liga-norte/competitions/copa?include=cover,progress,champion",
+      "https://app.example.com/api/v1/public/organizations/liga-norte/competitions/copa/cover",
+    ]);
+    expect(comp.competition.championName).toBe("Barranco FC");
+    expect(cover.competition.progress).toEqual({
+      official: 3,
+      total: 6,
+      percent: 50,
+      completed: false,
+    });
+    expect(Object.keys(cover.rankings).sort()).toEqual(["assister", "rating", "scorer"]);
+  });
 });

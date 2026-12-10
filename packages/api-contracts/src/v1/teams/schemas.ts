@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { competitionEntrySchema } from "../competitions/schemas.ts";
 import { gamePlatformSchema } from "../game-platform.ts";
+import { optInCursorPaginationQuerySchema } from "../pagination.ts";
 
 export { gamePlatformSchema };
 export type { GamePlatformDto } from "../game-platform.ts";
@@ -120,7 +121,14 @@ export type CreateTeamRequest = z.infer<typeof createTeamRequestSchema>;
 export const createTeamResponseSchema = teamSchema;
 export type CreateTeamResponse = z.infer<typeof createTeamResponseSchema>;
 
-export const listOrganizationTeamsResponseSchema = z.object({ teams: z.array(teamSchema) });
+export const listOrganizationTeamsQuerySchema = optInCursorPaginationQuerySchema;
+export type ListOrganizationTeamsQuery = z.infer<typeof listOrganizationTeamsQuerySchema>;
+
+export const listOrganizationTeamsResponseSchema = z.object({
+  teams: z.array(teamSchema),
+  /** Present when paginated with `limit` or `cursor`; null when no further rows remain. */
+  nextCursor: z.string().min(1).nullable().optional(),
+});
 export type ListOrganizationTeamsResponse = z.infer<typeof listOrganizationTeamsResponseSchema>;
 
 export const competitionRosterMembershipSchema = z.object({

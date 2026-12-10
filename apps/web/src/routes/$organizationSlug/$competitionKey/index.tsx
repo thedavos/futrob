@@ -1,5 +1,5 @@
-import type { GetPublicStandingsResponse } from "@futrob/api-contracts";
-import { createFileRoute, getRouteApi, useRouter } from "@tanstack/react-router";
+import type { GetPublicCoverResponse } from "@futrob/api-contracts";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import {
   coverLeadersFromRankings,
   PortalCoverView,
@@ -8,44 +8,26 @@ import {
 import { sectionRead } from "@/modules/public-portal/presentation/public-portal-route.tsx";
 import { PortalCoverLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import { PortalError } from "@/modules/public-portal/presentation/public-portal-states.tsx";
-import {
-  getPublicPortalRanking,
-  getPublicPortalStandings,
-} from "@/modules/public-portal/server/public-portal.functions.ts";
+import { getPublicPortalCover } from "@/modules/public-portal/server/public-portal.functions.ts";
 
 interface CoverLoaderData {
-  readonly standings: GetPublicStandingsResponse["standings"] | null;
-  readonly standingsFailed: boolean;
+  readonly cover: GetPublicCoverResponse | null;
+  readonly failed: boolean;
   readonly leaders: readonly CoverLeaderItem[];
 }
 
-const portalRoute = getRouteApi("/$organizationSlug/$competitionKey");
-
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/")({
-  // The Cover degrades failed slices into partial data, so skip hover preloads and caching.
   preload: false,
   loader: async ({ params }): Promise<CoverLoaderData> => {
-    // The calendar comes from the portal layout loader, which already read it for the hero.
-    const [standingsRead, scorerRead, assisterRead, ratingRead] = await Promise.all([
-      getPublicPortalStandings({ data: params }),
-      getPublicPortalRanking({ data: { ...params, kind: "scorer" } }),
-      getPublicPortalRanking({ data: { ...params, kind: "assister" } }),
-      getPublicPortalRanking({ data: { ...params, kind: "rating" } }),
-    ]);
-
-    // A 404 on any core slice means the competition is no longer public.
-    const standings = sectionRead(standingsRead);
-
-    const leaders = coverLeadersFromRankings([
-      scorerRead.status === "ready" ? scorerRead.data.ranking : null,
-      assisterRead.status === "ready" ? assisterRead.data.ranking : null,
-      ratingRead.status === "ready" ? ratingRead.data.ranking : null,
-    ]);
-
+    const coverRead = sectionRead(await getPublicPortalCover({ data: params }));
+    if (coverRead.status === "error") {
+      return { cover: null, failed: true, leaders: [] };
+    }
+    const { rankings } = coverRead.data;
     return {
-      standings: standings.status === "ready" ? standings.data.standings : null,
-      standingsFailed: standings.status === "error",
-      leaders,
+      cover: coverRead.data,
+      failed: false,
+      leaders: coverLeadersFromRankings([rankings.scorer, rankings.assister, rankings.rating]),
     };
   },
   pendingComponent: CoverPending,
@@ -57,20 +39,17 @@ function CoverPending() {
 }
 
 function PortalCoverRoute() {
-  const { leaders, standings, standingsFailed } = Route.useLoaderData();
+  const { cover, failed, leaders } = Route.useLoaderData();
   const portalRef = Route.useParams();
-  const { calendar } = portalRoute.useLoaderData();
   const router = useRouter();
   const retry = () => void router.invalidate();
-  // Only fail the whole Cover when neither the calendar nor the standings loaded.
-  if (calendar.status === "error" && standingsFailed) return <PortalError onRetry={retry} />;
+  if (failed || !cover) return <PortalError onRetry={retry} />;
   return (
     <PortalCoverView
-      calendar={calendar.status === "ready" ? calendar.data.calendar : null}
+      calendar={cover.calendar}
       leaders={leaders}
-      onCalendarRetry={calendar.status === "error" ? retry : undefined}
       portalRef={portalRef}
-      standings={standings}
+      standings={cover.standings}
     />
   );
 }

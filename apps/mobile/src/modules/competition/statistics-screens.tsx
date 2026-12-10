@@ -9,6 +9,7 @@ import {
   DEFAULT_RANKING_KIND,
   RANKING_KINDS,
   playoffCut,
+  rankingNamesFromSnapshots,
   rankingPlayerName,
   rankingTeamIds,
   selectRankingSnapshot,
@@ -16,6 +17,7 @@ import {
   standingsTableKey,
   standingsTableRows,
   standingsTables,
+  standingsTeamNamesFromSnapshot,
   swissStandingsProgress,
   type StandingsTableRow,
   type SwissStandingsProgress,
@@ -77,7 +79,12 @@ function StandingsTable({
   const copy = useCompetitionCopy();
   const query = useCompetitionStandings(scope, true);
   const snapshot = query.data && "standings" in query.data ? query.data.standings : null;
-  const names = useStandingsTeamNames(scope, !standingsAreEmpty(snapshot));
+  const serverNames = standingsTeamNamesFromSnapshot(snapshot);
+  const fallbackNames = useStandingsTeamNames(
+    scope,
+    !standingsAreEmpty(snapshot) && serverNames === null,
+  );
+  const names = serverNames ?? fallbackNames;
   return (
     <ReadState query={query} copy={copy.standings} forbidden={forbidden}>
       {({ standings }) => {
@@ -265,9 +272,21 @@ function Rankings({
   const copy = useCompetitionCopy();
   const [kind, setKind] = useState<RankingKindDto>(DEFAULT_RANKING_KIND);
   const query = useCompetitionRankings(scope, true);
-  const snapshot =
-    query.data && "rankings" in query.data ? selectRankingSnapshot(query.data, kind) : null;
-  const names = useRankingNames(scope, rankingTeamIds(snapshot));
+  const response = query.data && "rankings" in query.data ? query.data : null;
+  const snapshot = response ? selectRankingSnapshot(response, kind) : null;
+  const serverNames = response ? rankingNamesFromSnapshots(response) : null;
+  const fallbackNames = useRankingNames(
+    scope,
+    serverNames === null ? rankingTeamIds(snapshot) : [],
+  );
+  const names: RankingNamesState = serverNames
+    ? {
+        status: "ready",
+        names: serverNames.names,
+        restricted: serverNames.restricted !== "none",
+        retry: null,
+      }
+    : fallbackNames;
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>

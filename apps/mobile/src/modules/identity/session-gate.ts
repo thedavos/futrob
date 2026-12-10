@@ -1,5 +1,6 @@
 import {
   isOnboardingStepAllowed,
+  type GetMeBootstrapResponse,
   type OnboardingStatusDto,
   type PostAuthDestinationDto,
 } from "@futrob/api-contracts";
@@ -45,19 +46,26 @@ export function routeForPostAuthDestination(destination: PostAuthDestinationDto)
   }
 }
 
-/** Server onboarding state is consulted before membership-derived destination. */
+/**
+ * Server onboarding, account deletion and post-auth destination resolved in one request
+ * (`GET /me/bootstrap`, #406). Optionally reports the bootstrap payload so the caller can
+ * seed workspace/profile caches without extra round-trips.
+ */
 export async function resolveSessionGate(
   client: FutrobClient = getFutrobClient(),
+  onBootstrap?: (bootstrap: GetMeBootstrapResponse) => void,
 ): Promise<GateResult> {
   try {
     const session = await getSession();
     if (!session) return { kind: "login", route: LOGIN_ROUTE };
-    const status = await client.identity.getOnboardingStatus();
+    const bootstrap = await client.identity.getBootstrap();
+    onBootstrap?.(bootstrap);
+    const status = bootstrap.onboarding;
     if (!status.completed) {
       return { kind: "onboarding", route: routeForOnboardingStatus(status), status };
     }
     // Only finished accounts reach the account screens, so only they can be scheduled.
-    const deletion = accountDeletionGate(await client.identity.getAccountDeletion());
+    const deletion = accountDeletionGate(bootstrap.deletion);
     if (deletion.kind === "scheduled") {
       return {
         kind: "deletion-scheduled",
@@ -65,7 +73,7 @@ export async function resolveSessionGate(
         scheduledFor: deletion.scheduledFor,
       };
     }
-    const { destination } = await client.organizations.resolvePostAuthDestination();
+    const destination = bootstrap.postAuthDestination;
     if (destination.kind === "onboarding") {
       return { kind: "onboarding", route: ONBOARDING_ROUTE, status };
     }

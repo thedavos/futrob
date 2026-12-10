@@ -73,6 +73,11 @@ export interface AuthorizationPort {
   }): Promise<EffectiveAccess>;
 }
 
+export interface EffectiveAccessBatchItem {
+  readonly scope: AuthorizationScope;
+  readonly permissions?: readonly Permission[];
+}
+
 /**
  * Decides one permission over many sibling scopes, loading the context they share
  * once. Each decision equals `decide` on that scope, including its specific grants.
@@ -83,6 +88,10 @@ export interface AuthorizationBatchPort {
     readonly permission: Permission;
     readonly scopes: readonly AuthorizationScope[];
   }): Promise<readonly AuthorizationDecision[]>;
+  getEffectiveAccessBatch?(input: {
+    readonly actorId: ActorId;
+    readonly requests: readonly EffectiveAccessBatchItem[];
+  }): Promise<readonly EffectiveAccess[]>;
 }
 
 /** Serializes decisions with mutations that can change an actor's effective authority. */

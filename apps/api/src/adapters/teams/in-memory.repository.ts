@@ -104,6 +104,18 @@ export class InMemoryPlayerGameAccountRepository
     return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
   }
 
+  async listByProfiles(playerProfileIds: readonly string[]): Promise<readonly PlayerGameAccount[]> {
+    const profileSet = new Set(playerProfileIds);
+    if (profileSet.size === 0) return [];
+    return [...this.rows.values()]
+      .filter((row) => profileSet.has(row.playerProfileId))
+      .sort(
+        (a, b) =>
+          compareByTime((account: PlayerGameAccount) => account.createdAt)(a, b) ||
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+  }
+
   async findByNormalizedIdentifier(normalizedIdentifier: string): Promise<PlayerGameAccount[]> {
     return [...this.rows.values()].filter(
       (row) => row.normalizedIdentifier === normalizedIdentifier,

@@ -199,14 +199,20 @@ export function createStatisticsResource(http: HttpClient) {
         readonly organizationId: string;
         readonly competitionId: string;
         readonly kind?: GetCompetitionRankingsQuery["kind"];
+        readonly limit?: GetCompetitionRankingsQuery["limit"];
+        readonly cursor?: GetCompetitionRankingsQuery["cursor"];
       },
       options: RequestOptions = {},
     ): Promise<GetCompetitionRankingsResponse> {
       const parsed = getCompetitionRankingsQuerySchema.parse({
         kind: input.kind,
+        limit: input.limit,
+        cursor: input.cursor,
       });
       const search = new URLSearchParams();
       if (parsed.kind) search.set("kind", parsed.kind);
+      if (parsed.limit !== undefined) search.set("limit", String(parsed.limit));
+      if (parsed.cursor !== undefined) search.set("cursor", parsed.cursor);
       const queryString = search.toString();
       return http.request({
         path: `${apiPath("organizations", input.organizationId, "competitions", input.competitionId, "rankings")}${queryString ? `?${queryString}` : ""}`,

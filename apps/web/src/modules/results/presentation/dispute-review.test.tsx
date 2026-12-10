@@ -33,7 +33,50 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+const MATCH_CENTER = "/api/v1/organizations/org-1/encounters/encounter-1/match-center";
 const DOSSIER = "/api/v1/organizations/org-1/encounters/encounter-1/official-selection/disputes";
+
+function operatorSection(
+  approves: boolean,
+  dossier: OfficialSelectionViewDto | Response | "unavailable",
+) {
+  if (!approves) return { status: "not_applicable" as const };
+  if (dossier === "unavailable" || (dossier instanceof Response && !dossier.ok)) {
+    return { status: "forbidden" as const };
+  }
+  return { status: "ready" as const, data: dossier };
+}
+
+function matchCenterPayload(input: {
+  readonly encounter?: Record<string, unknown>;
+  readonly candidates?: unknown;
+  readonly approves?: boolean;
+  readonly speaksForBothForbidden?: boolean;
+  readonly dossier: OfficialSelectionViewDto | Response | "unavailable";
+}) {
+  const approves = input.approves ?? true;
+  return {
+    encounter: input.encounter ?? encounterView(),
+    candidates: {
+      status: "ready" as const,
+      data: input.candidates ?? readyCandidates([m1, m2, m3, m5]),
+    },
+    scheduleChanges: { status: "ready" as const, data: { requests: [], creation: noCreation } },
+    providerSync: null,
+    access: {
+      homeCanPropose: input.speaksForBothForbidden ?? false,
+      awayCanPropose: input.speaksForBothForbidden ?? false,
+      canApproveResults: approves,
+    },
+    teamSelections: input.speaksForBothForbidden
+      ? { home: { status: "forbidden" as const }, away: { status: "forbidden" as const } }
+      : {
+          home: { status: "not_applicable" as const },
+          away: { status: "not_applicable" as const },
+        },
+    operatorSelection: operatorSection(approves, input.dossier),
+  };
+}
 
 type Post = { readonly path: string; readonly body: Record<string, unknown> };
 type Handler = (post: Post) => Response | Promise<Response>;
@@ -43,8 +86,8 @@ let dossierReads: number;
 let approverAsked: boolean;
 
 /**
- * Stands in for the BFF: effective access, the Encounter, its candidates, the
- * operator's dossier and the review/resolve commands. The actor represents no Team.
+ * Stands in for the BFF: composite Match Center read (effective access, Encounter,
+ * candidates, operator's dossier) and the review/resolve commands.
  */
 function serve(config: {
   readonly approves: boolean;
@@ -56,32 +99,12 @@ function serve(config: {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://web.test");
       const method = init?.method ?? "GET";
-      if (url.pathname === "/api/v1/authorization/effective-access") {
-        const permission = url.searchParams.get("permissions") ?? "";
-        const approves = permission === "encounters.results.approve";
-        if (approves) approverAsked = true;
-        return Response.json({
-          actorId: "actor-operator",
-          scope: { organizationId: "org-1" },
-          roles: [],
-          permissions: [
-            { permission, allowed: approves && config.approves, decidedAt: "organization" },
-          ],
-        });
-      }
-      if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1") {
-        return Response.json(encounterView());
-      }
-      if (url.pathname === "/api/v1/encounters/encounter-1/candidates") {
-        return Response.json(readyCandidates([m1, m2, m3, m5]));
-      }
-      if (url.pathname === "/api/v1/encounters/encounter-1/schedule-change-requests") {
-        return Response.json({ requests: [], creation: noCreation });
-      }
-      if (url.pathname === DOSSIER && method === "GET") {
-        dossierReads += 1;
-        const view = config.dossier.current;
-        return view instanceof Response ? view.clone() : Response.json(view);
+      if (url.pathname === MATCH_CENTER && method === "GET") {
+        approverAsked = true;
+        if (config.approves) dossierReads += 1;
+        return Response.json(
+          matchCenterPayload({ approves: config.approves, dossier: config.dossier.current }),
+        );
       }
       if (url.pathname.startsWith(`${DOSSIER}/`) && method === "POST") {
         const post = {
@@ -524,31 +547,14 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
-        if (url.pathname === "/api/v1/authorization/effective-access") {
-          const permission = url.searchParams.get("permissions") ?? "";
-          return Response.json({
-            actorId: "actor-operator",
-            scope: { organizationId: "org-1" },
-            roles: [],
-            permissions: [{ permission, allowed: true, decidedAt: "organization" }],
-          });
-        }
-        if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1") {
-          return Response.json(encounterView());
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/candidates") {
-          return Response.json(readyCandidates([m1, m2, m3]));
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/schedule-change-requests") {
-          return Response.json({ requests: [], creation: noCreation });
-        }
-        if (
-          url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1/official-selection"
-        ) {
-          return failure(403, "results.official_selection_forbidden");
-        }
-        if (url.pathname === DOSSIER) {
-          return Response.json(resolvedByApproval());
+        if (url.pathname === MATCH_CENTER) {
+          return Response.json(
+            matchCenterPayload({
+              candidates: readyCandidates([m1, m2, m3]),
+              speaksForBothForbidden: true,
+              dossier: resolvedByApproval(),
+            }),
+          );
         }
         return failure(404, "api.not_found");
       }),
@@ -597,31 +603,15 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
-        if (url.pathname === "/api/v1/authorization/effective-access") {
-          const permission = url.searchParams.get("permissions") ?? "";
-          return Response.json({
-            actorId: "actor-operator",
-            scope: { organizationId: "org-1" },
-            roles: [],
-            permissions: [{ permission, allowed: true, decidedAt: "organization" }],
-          });
-        }
-        if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1") {
-          return Response.json(relinkedApprovedView);
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/candidates") {
-          return Response.json({ status: "clubs_not_connected", sides: ["away"] });
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/schedule-change-requests") {
-          return Response.json({ requests: [], creation: noCreation });
-        }
-        if (
-          url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1/official-selection"
-        ) {
-          return failure(403, "results.official_selection_forbidden");
-        }
-        if (url.pathname === DOSSIER) {
-          return Response.json(resolvedByApproval());
+        if (url.pathname === MATCH_CENTER) {
+          return Response.json(
+            matchCenterPayload({
+              encounter: relinkedApprovedView,
+              candidates: { status: "clubs_not_connected", sides: ["away"] },
+              speaksForBothForbidden: true,
+              dossier: resolvedByApproval(),
+            }),
+          );
         }
         return failure(404, "api.not_found");
       }),
@@ -673,40 +663,22 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
-        if (url.pathname === "/api/v1/authorization/effective-access") {
-          const permission = url.searchParams.get("permissions") ?? "";
-          return Response.json({
-            actorId: "actor-operator",
-            scope: { organizationId: "org-1" },
-            roles: [],
-            permissions: [{ permission, allowed: true, decidedAt: "organization" }],
-          });
-        }
-        if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1") {
+        if (url.pathname === MATCH_CENTER) {
           viewReads += 1;
-          return Response.json(voided ? encounterView({ score: null }) : approvedView);
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/candidates") {
-          return Response.json(readyCandidates([m1, m2, m3]));
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/schedule-change-requests") {
-          return Response.json({ requests: [], creation: noCreation });
-        }
-        if (
-          url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1/official-selection"
-        ) {
-          return failure(403, "results.official_selection_forbidden");
-        }
-        if (url.pathname === DOSSIER) {
           return Response.json(
-            voided
-              ? {
-                  ...approved,
-                  selection: { ...approved.selection!, status: "voided" },
-                  approvedResultId: null,
-                  allowedActions: [],
-                }
-              : approved,
+            matchCenterPayload({
+              encounter: voided ? encounterView({ score: null }) : approvedView,
+              candidates: readyCandidates([m1, m2, m3]),
+              speaksForBothForbidden: true,
+              dossier: voided
+                ? {
+                    ...approved,
+                    selection: { ...approved.selection!, status: "voided" },
+                    approvedResultId: null,
+                    allowedActions: [],
+                  }
+                : approved,
+            }),
           );
         }
         return failure(404, "api.not_found");
@@ -731,49 +703,31 @@ describe("Operator dispute review in the Match Center", () => {
     expect(viewReads).toBeGreaterThan(readsBeforeRefresh);
   });
 
-  it("Actualizar shows an Encounter approved elsewhere even when the dossier refresh fails", async () => {
+  it("Actualizar shows an Encounter approved elsewhere even when the dossier is restricted", async () => {
     const user = userEvent.setup();
     let approvedElsewhere = false;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
-        if (url.pathname === "/api/v1/authorization/effective-access") {
-          const permission = url.searchParams.get("permissions") ?? "";
-          return Response.json({
-            actorId: "actor-operator",
-            scope: { organizationId: "org-1" },
-            roles: [],
-            permissions: [{ permission, allowed: true, decidedAt: "organization" }],
-          });
-        }
-        if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1") {
+        if (url.pathname === MATCH_CENTER) {
           return Response.json(
-            approvedElsewhere
-              ? encounterView({
-                  score: [
-                    { homeGoals: 1, awayGoals: 0 },
-                    { homeGoals: 3, awayGoals: 3 },
-                  ],
-                  approvedResultId: "result-1",
-                  officialStateAt: "2026-09-17T09:00:00.000Z",
-                })
-              : encounterView({ score: null }),
+            matchCenterPayload({
+              encounter: approvedElsewhere
+                ? encounterView({
+                    score: [
+                      { homeGoals: 1, awayGoals: 0 },
+                      { homeGoals: 3, awayGoals: 3 },
+                    ],
+                    approvedResultId: "result-1",
+                    officialStateAt: "2026-09-17T09:00:00.000Z",
+                  })
+                : encounterView({ score: null }),
+              candidates: readyCandidates([m1, m2, m3]),
+              speaksForBothForbidden: true,
+              dossier: approvedElsewhere ? "unavailable" : reviewCase(),
+            }),
           );
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/candidates") {
-          return Response.json(readyCandidates([m1, m2, m3]));
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/schedule-change-requests") {
-          return Response.json({ requests: [], creation: noCreation });
-        }
-        if (
-          url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1/official-selection"
-        ) {
-          return failure(403, "results.official_selection_forbidden");
-        }
-        if (url.pathname === DOSSIER) {
-          return approvedElsewhere ? failure(503, "api.unavailable") : Response.json(reviewCase());
         }
         return failure(404, "api.not_found");
       }),
@@ -794,13 +748,11 @@ describe("Operator dispute review in the Match Center", () => {
     ).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: /^Expediente/ }));
     expect(
-      await screen.findByText(
-        "No pudimos actualizar el expediente. Los datos mostrados pueden haber cambiado.",
-      ),
+      await screen.findByText("No puedes revisar disputas de este enfrentamiento."),
     ).toBeTruthy();
   });
 
-  it("keeps a void seen in the dossier when later refreshes of both reads fail", async () => {
+  it("keeps a void seen in the dossier when later refreshes fail", async () => {
     const user = userEvent.setup();
     const approved = resolvedByApproval();
     let phase: "approved" | "voided" | "down" = "approved";
@@ -808,50 +760,32 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
-        if (url.pathname === "/api/v1/authorization/effective-access") {
-          const permission = url.searchParams.get("permissions") ?? "";
-          return Response.json({
-            actorId: "actor-operator",
-            scope: { organizationId: "org-1" },
-            roles: [],
-            permissions: [{ permission, allowed: true, decidedAt: "organization" }],
-          });
-        }
-        if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1") {
-          return phase === "approved"
-            ? Response.json(
-                encounterView({
-                  score: [
-                    { homeGoals: 1, awayGoals: 0 },
-                    { homeGoals: 3, awayGoals: 3 },
-                  ],
-                  approvedResultId: "result-1",
-                }),
-              )
-            : failure(503, "api.unavailable");
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/candidates") {
-          return Response.json(readyCandidates([m1, m2, m3]));
-        }
-        if (url.pathname === "/api/v1/encounters/encounter-1/schedule-change-requests") {
-          return Response.json({ requests: [], creation: noCreation });
-        }
-        if (
-          url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1/official-selection"
-        ) {
-          return failure(403, "results.official_selection_forbidden");
-        }
-        if (url.pathname === DOSSIER) {
+        if (url.pathname === MATCH_CENTER) {
           if (phase === "down") return failure(503, "api.unavailable");
           return Response.json(
-            phase === "voided"
-              ? {
-                  ...approved,
-                  selection: { ...approved.selection!, status: "voided" },
-                  approvedResultId: null,
-                  allowedActions: [],
-                }
-              : approved,
+            matchCenterPayload({
+              encounter:
+                phase === "approved"
+                  ? encounterView({
+                      score: [
+                        { homeGoals: 1, awayGoals: 0 },
+                        { homeGoals: 3, awayGoals: 3 },
+                      ],
+                      approvedResultId: "result-1",
+                    })
+                  : encounterView({ score: null }),
+              candidates: readyCandidates([m1, m2, m3]),
+              speaksForBothForbidden: true,
+              dossier:
+                phase === "voided"
+                  ? {
+                      ...approved,
+                      selection: { ...approved.selection!, status: "voided" },
+                      approvedResultId: null,
+                      allowedActions: [],
+                    }
+                  : approved,
+            }),
           );
         }
         return failure(404, "api.not_found");
@@ -867,15 +801,15 @@ describe("Operator dispute review in the Match Center", () => {
 
     phase = "voided";
     await user.click(screen.getByRole("button", { name: "Actualizar" }));
+    await waitFor(() => expect(official()).toBeNull());
+
+    phase = "down";
+    await user.click(screen.getByRole("button", { name: "Actualizar" }));
     expect(
       await screen.findByText(
         "No pudimos actualizar el enfrentamiento. Ves los últimos datos cargados.",
       ),
     ).toBeTruthy();
-    expect(official()).toBeNull();
-
-    phase = "down";
-    await user.click(screen.getByRole("button", { name: "Actualizar" }));
     await user.click(await screen.findByRole("tab", { name: /^Expediente/ }));
     expect(
       await screen.findByText(
@@ -886,7 +820,7 @@ describe("Operator dispute review in the Match Center", () => {
     expect(official()).toBeNull();
   });
 
-  describe("when the detail answers after the dossier in the same Actualizar", () => {
+  describe("reconciling detail and dossier on Actualizar", () => {
     /** The selection's persisted `updatedAt` at each step, which both reads carry. */
     const APPROVED_AT = "2026-09-17T03:10:00.000Z";
     const VOIDED_AT = "2026-09-17T08:00:00.000Z";
@@ -909,7 +843,7 @@ describe("Operator dispute review in the Match Center", () => {
       };
     };
 
-    /** The first reads answer at once; on refresh the detail waits for `release`. */
+    /** The first read answers at once; on refresh the composite waits for `release`. */
     function serveRefresh(next: {
       readonly dossier: OfficialSelectionViewDto | "unavailable";
       readonly detail: Record<string, unknown>;
@@ -936,37 +870,27 @@ describe("Operator dispute review in the Match Center", () => {
         "fetch",
         vi.fn(async (input: RequestInfo | URL) => {
           const url = new URL(String(input), "https://web.test");
-          if (url.pathname === "/api/v1/authorization/effective-access") {
-            const permission = url.searchParams.get("permissions") ?? "";
-            return Response.json({
-              actorId: "actor-operator",
-              scope: { organizationId: "org-1" },
-              roles: [],
-              permissions: [{ permission, allowed: true, decidedAt: "organization" }],
-            });
-          }
-          if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1") {
-            if (!refreshed) return Response.json(initial.detail);
+          if (url.pathname === MATCH_CENTER) {
+            if (!refreshed) {
+              return Response.json(
+                matchCenterPayload({
+                  encounter: initial.detail,
+                  candidates: readyCandidates([m1, m2, m3]),
+                  speaksForBothForbidden: true,
+                  dossier: initial.dossier,
+                }),
+              );
+            }
             if (down) return failure(503, "api.unavailable");
             await held;
-            return Response.json(next.detail);
-          }
-          if (url.pathname === "/api/v1/encounters/encounter-1/candidates") {
-            return Response.json(readyCandidates([m1, m2, m3]));
-          }
-          if (url.pathname === "/api/v1/encounters/encounter-1/schedule-change-requests") {
-            return Response.json({ requests: [], creation: noCreation });
-          }
-          if (
-            url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1/official-selection"
-          ) {
-            return failure(403, "results.official_selection_forbidden");
-          }
-          if (url.pathname === DOSSIER) {
-            if (!refreshed) return Response.json(initial.dossier);
-            return down || next.dossier === "unavailable"
-              ? failure(503, "api.unavailable")
-              : Response.json(next.dossier);
+            return Response.json(
+              matchCenterPayload({
+                encounter: next.detail,
+                candidates: readyCandidates([m1, m2, m3]),
+                speaksForBothForbidden: true,
+                dossier: next.dossier,
+              }),
+            );
           }
           return failure(404, "api.not_found");
         }),
@@ -976,7 +900,7 @@ describe("Operator dispute review in the Match Center", () => {
           refreshed = true;
           await user.click(screen.getByRole("button", { name: "Actualizar" }));
         },
-        /** Both reads fail from now on. */
+        /** Reads fail from now on. */
         goDown: () => {
           down = true;
         },
@@ -1005,7 +929,6 @@ describe("Operator dispute review in the Match Center", () => {
       ).toBeTruthy();
 
       await server.refresh(user);
-      await waitFor(() => expect(official()).toBeNull());
       server.release();
       await settled();
 

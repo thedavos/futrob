@@ -41,40 +41,38 @@ function serve(
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://web.test");
       const method = init?.method ?? "GET";
-      if (url.pathname === "/api/v1/authorization/effective-access") {
-        const permission = url.searchParams.get("permissions") ?? "";
-        return Response.json({
-          actorId: "actor-1",
-          scope: { organizationId: "org-1" },
-          roles: [],
-          permissions: [{ permission, allowed: true, decidedAt: "organization" }],
-        });
-      }
       const product = /^\/api\/v1\/organizations\/org-1\/encounters\/([^/]+)(\/.*)?$/.exec(
         url.pathname,
       );
-      const bff = /^\/api\/v1\/encounters\/([^/]+)\/(candidates|schedule-change-requests)$/.exec(
-        url.pathname,
-      );
-      if (bff) {
-        return bff[2] === "candidates"
-          ? Response.json(readyCandidates([m1, m2]))
-          : Response.json({ requests: [] });
-      }
       const encounterId = product?.[1] ?? "";
       const rest = product?.[2] ?? "";
       if (!product || !ENCOUNTERS[encounterId]) return failure(404, "api.not_found");
-      if (rest === "") {
-        return detail.fails
-          ? failure(detail.fails, detail.fails === 401 ? "auth.unauthenticated" : "api.unavailable")
-          : Response.json(ENCOUNTERS[encounterId]);
-      }
-      if (rest === "/official-selection" && method === "GET") {
-        const team = url.searchParams.get("actingTeamId");
-        return Response.json(teamView(team));
-      }
-      if (rest === "/official-selection/disputes" && method === "GET") {
-        return Response.json(reviewCase());
+      if (rest === "/match-center" && method === "GET") {
+        if (detail.fails) {
+          return failure(
+            detail.fails,
+            detail.fails === 401 ? "auth.unauthenticated" : "api.unavailable",
+          );
+        }
+        return Response.json({
+          encounter: ENCOUNTERS[encounterId],
+          candidates: { status: "ready", data: readyCandidates([m1, m2]) },
+          scheduleChanges: {
+            status: "ready",
+            data: { requests: [], creation: { blockedReason: null, teams: [], scopes: [] } },
+          },
+          providerSync: null,
+          access: {
+            homeCanPropose: true,
+            awayCanPropose: true,
+            canApproveResults: true,
+          },
+          teamSelections: {
+            home: { status: "ready", data: teamView("team-home") },
+            away: { status: "ready", data: teamView("team-away") },
+          },
+          operatorSelection: { status: "ready", data: reviewCase() },
+        });
       }
       if (rest === "/official-selection/proposals/proposal-1/reject" && method === "POST") {
         return reject[encounterId]?.() ?? failure(404, "api.not_found");

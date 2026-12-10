@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import type {
+  MatchCenterSelectionSectionDto,
   OfficialSelectionCommandResponse,
   OfficialSelectionViewDto,
 } from "@futrob/api-contracts";
@@ -41,23 +42,70 @@ function failureOf(error: Error): Failure {
  */
 export function useSelectionRead<Intent>({
   enabled,
+  preloaded,
+  preloadedRefreshing = false,
+  preloadedRefreshFailed = false,
+  onPreloadedRefresh,
   queryKey,
   read,
   send,
 }: {
   readonly enabled: boolean;
+  readonly preloaded?: MatchCenterSelectionSectionDto;
+  readonly preloadedRefreshing?: boolean;
+  readonly preloadedRefreshFailed?: boolean;
+  readonly onPreloadedRefresh?: () => Promise<void>;
   readonly queryKey: QueryKey;
   readonly read: (signal: AbortSignal) => Promise<OfficialSelectionViewDto>;
   readonly send: (attempt: Attempt<Intent>) => Promise<OfficialSelectionCommandResponse>;
 }): SelectionRead<Intent> {
   const queryClient = useQueryClient();
+  const useStandalone = preloaded === undefined;
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => read(signal),
-    enabled,
+    enabled: enabled && useStandalone,
     retry: shouldRetryQuery,
   });
-  const refresh = () => void query.refetch();
+
+  const reload = async () => {
+    if (onPreloadedRefresh) {
+      await onPreloadedRefresh();
+    } else {
+      await query.refetch();
+    }
+  };
+  const refresh = () => {
+    void reload();
+  };
+
+  if (!useStandalone) {
+    if (preloaded.status === "forbidden" || preloaded.status === "not_applicable") {
+      return { kind: "forbidden" };
+    }
+    return {
+      kind: "ready",
+      view: preloaded.data,
+      refreshing: preloadedRefreshing,
+      refreshFailed: preloadedRefreshFailed,
+      refresh,
+      submit: async (attempt): Promise<CommandOutcome> => {
+        try {
+          await send(attempt);
+        } catch (error) {
+          const failure = error instanceof Error ? failureOf(error) : "unknown";
+          if (failure === "conflict") await reload();
+          return {
+            ok: false,
+            failure,
+            code: error instanceof FutrobApiError ? error.code : null,
+          };
+        }
+        await queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all });
+        return { ok: true };
+      },
+    };
+  }
 
   if (query.isError && isRefusal(query.error)) return { kind: "forbidden" };
   if (query.data) {

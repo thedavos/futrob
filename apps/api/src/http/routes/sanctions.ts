@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   competitionSanctionSchema,
   listCompetitionSanctionsResponseSchema,
@@ -8,6 +9,7 @@ import {
   asCompetitionId,
   asOrganizationId,
   asTeamId,
+  compareTime,
   type OrganizationId,
   type TeamId,
 } from "@futrob/shared-kernel";
@@ -23,7 +25,23 @@ import {
   listTeamSanctionsRoute,
   revokeSanctionRoute,
 } from "@/http/openapi/routes/sanctions.ts";
+import {
+  compareLex,
+  decodeCursorToken,
+  encodeCursorToken,
+  invalidCursorResponse,
+  paginateOrderedItems,
+} from "@/http/routes/cursor-pagination.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
+
+const sanctionCursorSchema = z.object({
+  v: z.literal(1),
+  organizationId: z.string().min(1),
+  competitionId: z.string().min(1),
+  teamId: z.string().nullable(),
+  imposedAt: z.string().datetime(),
+  id: z.string().min(1),
+});
 
 type SecuredContext = Context<{ Variables: ServiceAuthVariables }>;
 
@@ -105,13 +123,53 @@ export function registerSanctionRoutes(app: Hono, deps: AppDeps): void {
   }
 
   secured.openapi(listCompetitionSanctionsRoute, async (c) => {
-    const input = scope(c, c.req.valid("param"));
+    const params = c.req.valid("param");
+    const query = c.req.valid("query");
+    const input = scope(c, params);
     const result = await sanctions.listByCompetition.execute(input);
     if (!result.isOk()) return failureToHttp(result.error);
+    const ordered = [...result.value].sort(
+      (left, right) =>
+        compareTime(right.imposedAt, left.imposedAt) || compareLex(right.id, left.id),
+    );
+    const page = paginateOrderedItems({
+      items: ordered,
+      limit: query.limit,
+      cursor: query.cursor,
+      keyOf: (sanction) => ({ imposedAt: sanction.imposedAt, id: sanction.id }),
+      // Newest first (`imposedAt DESC, id DESC`): later pages come strictly after cursor in this order.
+      compareKey: (left, right) =>
+        compareTime(right.imposedAt, left.imposedAt) || compareLex(right.id, left.id),
+      decodeCursor: (raw) => {
+        const parsed = decodeCursorToken(raw, sanctionCursorSchema);
+        if (
+          !parsed ||
+          parsed.organizationId !== params.organizationId ||
+          parsed.competitionId !== params.competitionId ||
+          parsed.teamId !== null
+        ) {
+          return null;
+        }
+        return { imposedAt: new Date(parsed.imposedAt), id: parsed.id };
+      },
+      encodeCursor: (key) =>
+        encodeCursorToken({
+          v: 1,
+          organizationId: params.organizationId,
+          competitionId: params.competitionId,
+          teamId: null,
+          imposedAt: key.imposedAt.toISOString(),
+          id: key.id,
+        }),
+    });
+    if (page.kind === "invalid_cursor") return invalidCursorResponse();
+    const sanctionsList = await toDtos(input.organizationId, page.items);
     return jsonResponse(
-      listCompetitionSanctionsResponseSchema.parse({
-        sanctions: await toDtos(input.organizationId, result.value),
-      }),
+      listCompetitionSanctionsResponseSchema.parse(
+        page.kind === "paginated"
+          ? { sanctions: sanctionsList, nextCursor: page.nextCursor }
+          : { sanctions: sanctionsList },
+      ),
     );
   });
 
@@ -152,16 +210,55 @@ export function registerSanctionRoutes(app: Hono, deps: AppDeps): void {
 
   secured.openapi(listTeamSanctionsRoute, async (c) => {
     const params = c.req.valid("param");
+    const query = c.req.valid("query");
     const input = scope(c, params);
+    const teamId = params.teamId ?? "";
     const result = await sanctions.listByTeam.execute({
       ...input,
-      teamId: asTeamId(params.teamId ?? ""),
+      teamId: asTeamId(teamId),
     });
     if (!result.isOk()) return failureToHttp(result.error);
+    const ordered = [...result.value].sort(
+      (left, right) =>
+        compareTime(right.imposedAt, left.imposedAt) || compareLex(right.id, left.id),
+    );
+    const page = paginateOrderedItems({
+      items: ordered,
+      limit: query.limit,
+      cursor: query.cursor,
+      keyOf: (sanction) => ({ imposedAt: sanction.imposedAt, id: sanction.id }),
+      compareKey: (left, right) =>
+        compareTime(right.imposedAt, left.imposedAt) || compareLex(right.id, left.id),
+      decodeCursor: (raw) => {
+        const parsed = decodeCursorToken(raw, sanctionCursorSchema);
+        if (
+          !parsed ||
+          parsed.organizationId !== params.organizationId ||
+          parsed.competitionId !== params.competitionId ||
+          parsed.teamId !== teamId
+        ) {
+          return null;
+        }
+        return { imposedAt: new Date(parsed.imposedAt), id: parsed.id };
+      },
+      encodeCursor: (key) =>
+        encodeCursorToken({
+          v: 1,
+          organizationId: params.organizationId,
+          competitionId: params.competitionId,
+          teamId,
+          imposedAt: key.imposedAt.toISOString(),
+          id: key.id,
+        }),
+    });
+    if (page.kind === "invalid_cursor") return invalidCursorResponse();
+    const sanctionsList = await toDtos(input.organizationId, page.items);
     return jsonResponse(
-      listCompetitionSanctionsResponseSchema.parse({
-        sanctions: await toDtos(input.organizationId, result.value),
-      }),
+      listCompetitionSanctionsResponseSchema.parse(
+        page.kind === "paginated"
+          ? { sanctions: sanctionsList, nextCursor: page.nextCursor }
+          : { sanctions: sanctionsList },
+      ),
     );
   });
 

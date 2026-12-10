@@ -3,6 +3,7 @@ import {
   completeOrganizationOnboardingResponseSchema,
   completePlayerOnboardingResponseSchema,
   createInvitationResponseSchema,
+  getMeBootstrapResponseSchema,
   getMyPlayerProfileResponseSchema,
   listMyMembershipsResponseSchema,
 } from "@futrob/api-contracts";
@@ -63,7 +64,7 @@ describe("apps/api http onboarding", () => {
       `/api/v1/organizations/${firstBody.organizationId}/competitions`,
       { headers: serviceHeaders(actor) },
     );
-    expect(await competitions.json()).toEqual({ competitions: [] });
+    expect(await competitions.json()).toEqual({ competitions: [], organizationTeamsCount: 0 });
 
     const mine = await app.request("/api/v1/organizations/mine", {
       headers: serviceHeaders(actor),
@@ -738,7 +739,10 @@ it("finishes the main organization path without a competition or game account an
   });
   expect(await (await read("/players/me")).json()).toMatchObject({ gameAccounts: [] });
   const competitionPath = `/organizations/${organization.organizationId}/competitions`;
-  expect(await (await read(competitionPath)).json()).toEqual({ competitions: [] });
+  expect(await (await read(competitionPath)).json()).toEqual({
+    competitions: [],
+    organizationTeamsCount: 0,
+  });
   const created = await app.request(`/api/v1${competitionPath}`, {
     method: "POST",
     headers: serviceHeaders(actor),
@@ -770,4 +774,48 @@ it("does not complete onboarding or create an organization when its time zone is
       await app.request("/api/v1/organizations/mine", { headers: serviceHeaders(actor) })
     ).json(),
   ).toEqual({ memberships: [] });
+});
+
+it("GET /api/v1/me/bootstrap aggregates shell bootstrap data and optional initialScope access (#406)", async () => {
+  const app = buildApp(stubFetch);
+  const actor = "actor-bootstrap-org";
+  const created = await app.request("/api/v1/identity/onboarding/organization", {
+    method: "POST",
+    headers: serviceHeaders(actor),
+    body: JSON.stringify({ name: "Liga Bootstrap", timeZone: "America/Lima" }),
+  });
+  expect(created.status).toBe(200);
+  const org = await parseResponse(completeOrganizationOnboardingResponseSchema, created);
+
+  const compRes = await app.request(`/api/v1/organizations/${org.organizationId}/competitions`, {
+    method: "POST",
+    headers: serviceHeaders(actor),
+    body: JSON.stringify(onboardingCompetition),
+  });
+  expect(compRes.status).toBe(201);
+
+  const bootRes = await app.request(
+    `/api/v1/me/bootstrap?organizationId=${org.organizationId}&permissions=organizations.update,competitions.sanctions.manage`,
+    { headers: serviceHeaders(actor) },
+  );
+  expect(bootRes.status).toBe(200);
+  const boot = await parseResponse(getMeBootstrapResponseSchema, bootRes);
+  expect(boot.onboarding.completed).toBe(true);
+  expect(boot.deletion.deletion.status).toBe("active");
+  expect(boot.postAuthDestination).toEqual({
+    kind: "organization",
+    organizationId: org.organizationId,
+  });
+  expect(boot.memberships).toHaveLength(1);
+  expect(boot.organizationCompetitions).toHaveLength(1);
+  expect(boot.organizationCompetitions[0]?.competitions).toHaveLength(1);
+  expect(boot.initialAccess?.permissions).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ permission: "organizations.update", allowed: true }),
+      expect.objectContaining({ permission: "competitions.sanctions.manage", allowed: true }),
+    ]),
+  );
+
+  // Unauthenticated caller receives 401.
+  expect((await app.request("/api/v1/me/bootstrap")).status).toBe(401);
 });

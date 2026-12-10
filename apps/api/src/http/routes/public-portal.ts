@@ -3,6 +3,7 @@ import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicCoverResponseSchema,
   getPublicOrganizationResponseSchema,
   getPublicRankingResponseSchema,
   getPublicRulesResponseSchema,
@@ -30,6 +31,7 @@ import {
   getPublicBracketRoute,
   getPublicCalendarRoute,
   getPublicCompetitionRoute,
+  getPublicCoverRoute,
   getPublicOrganizationRoute,
   getPublicRankingRoute,
   getPublicRulesRoute,
@@ -76,18 +78,75 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
 
   router.openapi(getPublicCompetitionRoute, async (c) => {
     const params = c.req.valid("param");
-    const result = await publicPortal.getCompetition.execute({ key: keyOf(params) });
+    const includes = publicIncludes(c.req.valid("query").include);
+    const result = await publicPortal.getCompetition.execute({
+      key: keyOf(params),
+      includeProgress: includes.has("progress"),
+      includeChampion: includes.has("champion"),
+    });
     if (!result.isOk()) return failureToHttp(result.error);
-    const { coverImage, ...portada } = result.value;
-    // Older clients validate the portada strictly, so `coverImageUrl` is sent only when asked for.
-    const coverImageUrl = publicIncludes(c.req.valid("query").include).has("cover")
+    const { coverImage, progress, championName, ...portada } = result.value;
+    // Older clients validate the portada strictly, so opt-in fields are sent only when asked for.
+    const coverImageUrl = includes.has("cover")
       ? mediaUrl(
           publicCompetitionCoverPath(params.organizationSlug, params.competitionKey),
           coverImage,
         )
       : undefined;
+    const competitionWire: typeof portada & {
+      coverImageUrl?: string | null;
+      progress?: typeof progress;
+      championName?: string | null;
+    } = { ...portada };
+    if (coverImageUrl !== undefined) competitionWire.coverImageUrl = coverImageUrl;
+    if (includes.has("progress")) competitionWire.progress = progress ?? null;
+    if (includes.has("champion")) competitionWire.championName = championName ?? null;
     return publicJsonResponse(
-      getPublicCompetitionResponseSchema.parse({ competition: { ...portada, coverImageUrl } }),
+      getPublicCompetitionResponseSchema.parse({ competition: competitionWire }),
+    );
+  });
+
+  router.openapi(getPublicCoverRoute, async (c) => {
+    const params = c.req.valid("param");
+    const result = await publicPortal.getCover.execute({ key: keyOf(params) });
+    if (!result.isOk()) return failureToHttp(result.error);
+    const { competition, standings, calendar, rankings } = result.value;
+    const { coverImage, ...portada } = competition;
+    const tables = standings.tables.map((table) => ({
+      ...table,
+      rows: table.rows.map((row) => standingRowToWire(row, TEAM_PAGE_ROW_FIELDS)),
+    }));
+    const rankingToWire = (ranking: typeof rankings.scorer) => ({
+      kind: ranking.kind,
+      rows: ranking.rows,
+      updatedAt: ranking.updatedAt ? ranking.updatedAt.toISOString() : null,
+    });
+    return publicJsonResponse(
+      getPublicCoverResponseSchema.parse({
+        competition: {
+          ...portada,
+          coverImageUrl: mediaUrl(
+            publicCompetitionCoverPath(params.organizationSlug, params.competitionKey),
+            coverImage,
+          ),
+        },
+        standings: {
+          tables,
+          rows: tables[0]?.rows ?? [],
+          swiss: standings.swiss,
+          qualifyingSpots: tables[0]?.qualifyingSpots ?? null,
+          updatedAt: standings.updatedAt ? standings.updatedAt.toISOString() : null,
+        },
+        calendar: {
+          timeZone: calendar.timeZone,
+          entries: calendar.entries.map((entry) => calendarEntryToWire(entry, true)),
+        },
+        rankings: {
+          scorer: rankingToWire(rankings.scorer),
+          assister: rankingToWire(rankings.assister),
+          rating: rankingToWire(rankings.rating),
+        },
+      }),
     );
   });
 

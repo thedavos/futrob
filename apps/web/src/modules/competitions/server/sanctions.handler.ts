@@ -1,6 +1,7 @@
 import {
   competitionSanctionSchema,
   imposeSanctionRequestSchema,
+  listCompetitionSanctionsQuerySchema,
   listCompetitionSanctionsResponseSchema,
   revokeSanctionRequestSchema,
 } from "@futrob/api-contracts";
@@ -13,6 +14,7 @@ import {
 import {
   apiErrorResponse,
   jsonResponse,
+  queryRecord,
   type JsonSerializable,
 } from "@/shared/infrastructure/http/api-response.ts";
 
@@ -30,9 +32,11 @@ export function handleListCompetitionSanctions(
   params: CompetitionParams,
   connect: ConnectProductApi,
 ): Promise<Response> {
+  const parsed = listCompetitionSanctionsQuerySchema.safeParse(queryRecord(new URL(request.url)));
+  if (!parsed.success) return Promise.resolve(validationError(parsed.error));
   return respond(request, connect, async (client) =>
     listCompetitionSanctionsResponseSchema.parse(
-      await client.sanctions.list(params.organizationId, params.competitionId),
+      await client.sanctions.list(params.organizationId, params.competitionId, parsed.data),
     ),
   );
 }
@@ -42,12 +46,15 @@ export function handleListTeamSanctions(
   params: CompetitionParams & Readonly<{ teamId: string }>,
   connect: ConnectProductApi,
 ): Promise<Response> {
+  const parsed = listCompetitionSanctionsQuerySchema.safeParse(queryRecord(new URL(request.url)));
+  if (!parsed.success) return Promise.resolve(validationError(parsed.error));
   return respond(request, connect, async (client) =>
     listCompetitionSanctionsResponseSchema.parse(
       await client.sanctions.listForTeam(
         params.organizationId,
         params.competitionId,
         params.teamId,
+        parsed.data,
       ),
     ),
   );

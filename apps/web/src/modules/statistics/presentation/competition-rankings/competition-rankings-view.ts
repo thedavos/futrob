@@ -5,6 +5,10 @@ import type {
   RankingRowDto,
   RankingSnapshotDto,
 } from "@futrob/api-contracts";
+import {
+  rankingNamesFromSnapshots as sdkRankingNamesFromSnapshots,
+  rankingPlayerName as sdkRankingPlayerName,
+} from "@futrob/sdk";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
@@ -103,12 +107,19 @@ export function rankingNamesFromTeams(
 
 /** A row with a Team is named only by that Team's roster; a row without one by any read roster. */
 export function rankingPlayerName(names: RankingNames, row: RankingRowDto): string | undefined {
-  if (row.teamId !== null) return names.playersByTeam.get(row.teamId)?.get(row.playerProfileId);
-  for (const roster of names.playersByTeam.values()) {
-    const name = roster.get(row.playerProfileId);
-    if (name !== undefined) return name;
-  }
-  return undefined;
+  return sdkRankingPlayerName(names, row);
+}
+
+/**
+ * Extracts names and restriction state directly from server-enriched ranking snapshots (#406).
+ * Returns `null` when the payload came from an older API without server-side name resolution.
+ */
+export function rankingNamesFromSnapshots(
+  response: GetCompetitionRankingsResponse,
+): Extract<RankingNamesState, { readonly status: "ready" }> | null {
+  const resolved = sdkRankingNamesFromSnapshots(response);
+  if (!resolved) return null;
+  return { status: "ready", names: resolved.names, restricted: resolved.restricted };
 }
 
 /** Teams whose roster read was refused: their rows stay unnamed. */

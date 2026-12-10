@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optInCursorPaginationQuerySchema } from "../pagination.ts";
 
 /** Shared with the domain (ADR-0028). */
 export const SANCTION_LIMITS = {
@@ -55,8 +56,13 @@ export const competitionSanctionSchema = z.object({
 });
 export type CompetitionSanctionDto = z.infer<typeof competitionSanctionSchema>;
 
+export const listCompetitionSanctionsQuerySchema = optInCursorPaginationQuerySchema;
+export type ListCompetitionSanctionsQuery = z.infer<typeof listCompetitionSanctionsQuerySchema>;
+
 export const listCompetitionSanctionsResponseSchema = z.object({
   sanctions: z.array(competitionSanctionSchema),
+  /** Present when paginated with `limit` or `cursor`; null when no further rows remain. */
+  nextCursor: z.string().min(1).nullable().optional(),
 });
 export type ListCompetitionSanctionsResponse = z.infer<
   typeof listCompetitionSanctionsResponseSchema

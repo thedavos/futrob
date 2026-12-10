@@ -1,4 +1,6 @@
 import {
+  effectiveAccessBatchRequestSchema,
+  effectiveAccessBatchResponseSchema,
   effectiveAccessSchema,
   accessGrantSchema,
   upsertAccessGrantRequestSchema,
@@ -11,6 +13,14 @@ import {
 import { namedSchema } from "@/http/openapi/named-schema.ts";
 
 export const EffectiveAccess = namedSchema("EffectiveAccess", effectiveAccessSchema);
+export const EffectiveAccessBatchRequest = namedSchema(
+  "EffectiveAccessBatchRequest",
+  effectiveAccessBatchRequestSchema,
+);
+export const EffectiveAccessBatchResponse = namedSchema(
+  "EffectiveAccessBatchResponse",
+  effectiveAccessBatchResponseSchema,
+);
 export const AccessGrant = namedSchema("AccessGrant", accessGrantSchema);
 export const UpsertAccessGrantRequest = namedSchema(
   "UpsertAccessGrantRequest",

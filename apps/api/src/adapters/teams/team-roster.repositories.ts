@@ -38,7 +38,15 @@ export class InMemoryTeamRepository implements TeamRepository {
   async listByOrganization(organizationId: OrganizationId) {
     return [...this.rows.values()]
       .filter((team) => team.organizationId === organizationId)
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  async countByOrganization(organizationId: OrganizationId): Promise<number> {
+    let count = 0;
+    for (const team of this.rows.values()) {
+      if (team.organizationId === organizationId) count += 1;
+    }
+    return count;
   }
 
   async save(team: Team): Promise<Team> {
@@ -223,10 +231,18 @@ export class PostgresTeamRepository implements TeamRepository {
   async listByOrganization(organizationId: OrganizationId) {
     const result = await getPgExecutor(this.pool).query(
       `SELECT id, organization_id, name, created_at, created_by_actor_id, creation_key
-       FROM teams WHERE organization_id = $1 ORDER BY name ASC`,
+       FROM teams WHERE organization_id = $1 ORDER BY name ASC, id ASC`,
       [organizationId],
     );
     return result.rows.map(rehydrateTeam);
+  }
+
+  async countByOrganization(organizationId: OrganizationId): Promise<number> {
+    const result = await getPgExecutor(this.pool).query<{ team_count: number }>(
+      `SELECT COUNT(*)::int AS team_count FROM teams WHERE organization_id = $1`,
+      [organizationId],
+    );
+    return result.rows[0]?.team_count ?? 0;
   }
 }
 

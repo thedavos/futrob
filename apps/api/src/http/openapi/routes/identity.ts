@@ -2,6 +2,7 @@ import { defineRoute, PLAN_GATED_DESCRIPTION } from "@/http/openapi/define-route
 import {
   AccountDeletionStatus,
   ActorPreferences,
+  GetMeBootstrapResponse,
   RunAccountDeletionResponse,
   CompleteInvitationOnboardingResponse,
   CompleteOrganizationOnboardingResponse,
@@ -13,11 +14,32 @@ import {
   completeInvitationOnboardingRequestSchema,
   completeOrganizationOnboardingRequestSchema,
   completePlayerOnboardingRequestSchema,
+  getMeBootstrapQuerySchema,
   inspectCompetitionInvitationRequestSchema,
   requestAccountDeletionRequestSchema,
   saveActorPreferencesRequestSchema,
   saveOnboardingProgressRequestSchema,
 } from "@futrob/api-contracts";
+
+export const getMeBootstrapRoute = defineRoute({
+  method: "get",
+  path: "/me/bootstrap",
+  operationId: "getMeBootstrap",
+  tags: ["identity"],
+  summary: "Bootstrap the authenticated shell in one request",
+  description:
+    "Returns account deletion state, onboarding status, UI preferences, post-auth destination, " +
+    "organization memberships, accessible competitions, staff/organizer organization competitions, " +
+    "player profile, player teams, and optional initial effective access for a requested scope.",
+  query: getMeBootstrapQuerySchema,
+  success: {
+    status: 200,
+    description: "Composite authenticated shell payload",
+    schema: GetMeBootstrapResponse,
+  },
+  errors: [400, 401, 404],
+  errorDescriptions: { 404: "The account was deleted (`identity.account_deleted`)" },
+});
 
 export const getActorPreferencesRoute = defineRoute({
   method: "get",

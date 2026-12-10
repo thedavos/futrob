@@ -3,6 +3,8 @@ import {
   changeCompetitionRoleRequestSchema,
   changeOrganizationRoleRequestSchema,
   competitionRoleAssignmentSchema,
+  effectiveAccessBatchRequestSchema,
+  effectiveAccessBatchResponseSchema,
   effectiveAccessSchema,
   listAccessGrantsQuerySchema,
   listAccessGrantsResponseSchema,
@@ -16,6 +18,8 @@ import {
   type ChangeOrganizationRoleRequest,
   type ChangeCompetitionRoleRequest,
   type CompetitionRoleAssignmentDto,
+  type EffectiveAccessBatchItemDto,
+  type EffectiveAccessBatchResponse,
   type EffectiveAccessDto,
   type ListAccessGrantsQuery,
   type ListAccessGrantsResponse,
@@ -43,6 +47,20 @@ export function createAuthorizationResource(http: HttpClient) {
         method: "GET",
         options,
         parse: (data) => effectiveAccessSchema.parse(data),
+      });
+    },
+
+    async getEffectiveAccessBatch(
+      requests: readonly EffectiveAccessBatchItemDto[],
+      options: RequestOptions = {},
+    ): Promise<EffectiveAccessBatchResponse> {
+      const body = effectiveAccessBatchRequestSchema.parse({ requests });
+      return http.request({
+        path: "/authorization/effective-access/batch",
+        method: "POST",
+        body,
+        options,
+        parse: (data) => effectiveAccessBatchResponseSchema.parse(data),
       });
     },
 

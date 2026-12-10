@@ -1,6 +1,8 @@
 import {
   encounterViewReadSchema,
+  listCompetitionDisputesQuerySchema,
   listCompetitionDisputesResponseSchema,
+  listCompetitionEncountersQuerySchema,
   listCompetitionEncountersReadSchema,
   listEncounterCandidatesReadSchema,
 } from "@futrob/api-contracts";
@@ -9,7 +11,12 @@ import {
   productApiBffErrorResponse,
   productApiBffErrorResponseForError,
 } from "@/context/product-api-bff-error-response.ts";
-import { jsonResponse, type JsonSerializable } from "@/shared/infrastructure/http/api-response.ts";
+import {
+  apiErrorResponse,
+  jsonResponse,
+  queryRecord,
+  type JsonSerializable,
+} from "@/shared/infrastructure/http/api-response.ts";
 
 /** Resolves the session actor and a product API client that speaks for it. */
 export type ConnectProductApi = (request: Request) => Promise<{ readonly client: FutrobClient }>;
@@ -31,29 +38,53 @@ export function handleGetEncounterView(
 }
 
 /** The competition's Encounters the session actor may open. */
-export function handleListCompetitionEncounters(
+export async function handleListCompetitionEncounters(
   request: Request,
   scope: Readonly<{ organizationId: string; competitionId: string }>,
   connect: ConnectProductApi,
 ): Promise<Response> {
+  const parsed = listCompetitionEncountersQuerySchema.safeParse(queryRecord(new URL(request.url)));
+  if (!parsed.success) {
+    return apiErrorResponse(400, {
+      code: "api.validation_error",
+      messageKey: "errors.api.validation_error",
+      details: { issues: parsed.error.issues },
+    });
+  }
   return respond(async () => {
     const { client } = await connect(request);
     return listCompetitionEncountersReadSchema.parse(
-      await client.encounters.listByCompetition(scope.organizationId, scope.competitionId),
+      await client.encounters.listByCompetition(
+        scope.organizationId,
+        scope.competitionId,
+        parsed.data,
+      ),
     );
   });
 }
 
 /** The competition's dispute queue, read as the session actor; operators only. */
-export function handleListCompetitionDisputes(
+export async function handleListCompetitionDisputes(
   request: Request,
   scope: Readonly<{ organizationId: string; competitionId: string }>,
   connect: ConnectProductApi,
 ): Promise<Response> {
+  const parsed = listCompetitionDisputesQuerySchema.safeParse(queryRecord(new URL(request.url)));
+  if (!parsed.success) {
+    return apiErrorResponse(400, {
+      code: "api.validation_error",
+      messageKey: "errors.api.validation_error",
+      details: { issues: parsed.error.issues },
+    });
+  }
   return respond(async () => {
     const { client } = await connect(request);
     return listCompetitionDisputesResponseSchema.parse(
-      await client.results.listCompetitionDisputes(scope.organizationId, scope.competitionId),
+      await client.results.listCompetitionDisputes(
+        scope.organizationId,
+        scope.competitionId,
+        parsed.data,
+      ),
     );
   });
 }

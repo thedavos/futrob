@@ -8,6 +8,7 @@ import {
   type GetPublicBracketResponse,
   type GetPublicCalendarResponse,
   type GetPublicCompetitionResponse,
+  type GetPublicCoverResponse,
   type GetPublicOrganizationResponse,
   type GetPublicRankingResponse,
   type GetPublicRulesResponse,
@@ -56,7 +57,17 @@ const refOf = (data: z.infer<typeof refInput>): PublicCompetitionRef => ({
 export const getPublicPortalCompetition = createServerFn({ method: "GET" })
   .validator(refInput)
   .handler(({ data }): Promise<PortalRead<GetPublicCompetitionResponse>> =>
-    readPublic((client) => client.publicPortal.getCompetition(refOf(data))),
+    readPublic((client) =>
+      client.publicPortal.getCompetition(refOf(data), {
+        include: ["cover", "progress", "champion"],
+      }),
+    ),
+  );
+
+export const getPublicPortalCover = createServerFn({ method: "GET" })
+  .validator(refInput)
+  .handler(({ data }): Promise<PortalRead<GetPublicCoverResponse>> =>
+    readPublic((client) => client.publicPortal.getCover(refOf(data))),
   );
 
 export const getPublicPortalCalendar = createServerFn({ method: "GET" })

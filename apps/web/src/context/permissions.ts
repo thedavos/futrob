@@ -1,6 +1,9 @@
 import {
+  effectiveAccessBatchResponseSchema,
   effectiveAccessSchema,
   type AuthorizationScopeDto,
+  type EffectiveAccessBatchItemDto,
+  type EffectiveAccessBatchResponse,
   type EffectiveAccessDto,
   type PermissionDto,
 } from "@futrob/api-contracts";
@@ -25,6 +28,7 @@ export const SHELL_PERMISSIONS = [
   COMPETITION_PERMISSION.publish,
   COMPETITION_PERMISSION.participantsRead,
   COMPETITION_PERMISSION.sanctionsRead,
+  COMPETITION_PERMISSION.sanctionsManage,
   TEAM_PERMISSION.read,
   TEAM_PERMISSION.create,
   TEAM_PERMISSION.rosterRead,
@@ -125,4 +129,19 @@ export async function getEffectiveAccess(
   });
   if (!response.ok) throw new EffectiveAccessHttpError(response.status);
   return effectiveAccessSchema.parse(await response.json());
+}
+
+export async function getEffectiveAccessBatch(
+  requests: readonly EffectiveAccessBatchItemDto[],
+): Promise<EffectiveAccessBatchResponse> {
+  const response = await fetch("/api/v1/authorization/effective-access/batch", {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ requests }),
+  });
+  if (!response.ok) throw new EffectiveAccessHttpError(response.status);
+  return effectiveAccessBatchResponseSchema.parse(await response.json());
 }

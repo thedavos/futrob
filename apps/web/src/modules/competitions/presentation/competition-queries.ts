@@ -108,10 +108,15 @@ export function useMyAccessibleCompetitionsQuery(enabled = true) {
   });
 }
 
-export function useOrganizationCompetitionsQuery(organizationId: string) {
+export function useOrganizationCompetitionsQuery(
+  organizationId: string,
+  options?: { readonly include?: "participants" },
+) {
+  const include = options?.include;
+  const baseKey = queryKeys.competitions.byOrganization(organizationId);
   return useQuery({
-    queryKey: queryKeys.competitions.byOrganization(organizationId),
-    queryFn: () => listOrganizationCompetitions(organizationId),
+    queryKey: include ? ([...baseKey, include] as const) : baseKey,
+    queryFn: () => listOrganizationCompetitions(organizationId, options),
     enabled: organizationId.length > 0,
   });
 }
@@ -128,10 +133,11 @@ export function useCompetitionParticipantsQuery(
   });
 }
 
-export function useOrganizationTeamsQuery(organizationId: string) {
+export function useOrganizationTeamsQuery(organizationId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.competitions.teams(organizationId),
     queryFn: () => listOrganizationTeams(organizationId),
+    enabled: enabled && organizationId.length > 0,
   });
 }
 

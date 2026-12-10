@@ -107,7 +107,10 @@ function matchCenterApi({
       state.selection = next;
       return Response.json(fx.commandResponse(next));
     };
-  const api = installFakeApi({
+  const viewPath = "/organizations/org-1/encounters/encounter-1";
+  const candidatesPath = "/encounters/encounter-1/candidates";
+  const scheduleChangesPath = "/encounters/encounter-1/schedule-change-requests";
+  const baseRoutes: Record<string, FakeRoute> = {
     "/identity/onboarding": json({
       completed: true,
       completedAt: "2026-09-01T00:00:00.000Z",
@@ -120,10 +123,10 @@ function matchCenterApi({
       destination: { kind: "personal" },
       memberships: [],
     }),
-    "/organizations/org-1/encounters/encounter-1": json(view),
-    "/encounters/encounter-1/candidates": json(candidates),
+    [viewPath]: json(view),
+    [candidatesPath]: json(candidates),
     // The rescheduling section shares the route; nobody here may request a change.
-    "/encounters/encounter-1/schedule-change-requests": json({
+    [scheduleChangesPath]: json({
       requests: [],
       creation: { blockedReason: null, teams: [], scopes: [] },
     }),
@@ -151,6 +154,54 @@ function matchCenterApi({
     ...Object.fromEntries(
       Object.entries(routes).filter(([path]) => path !== `${SELECTION}/disputes`),
     ),
+  };
+
+  const api = installFakeApi({
+    ...baseRoutes,
+    "/organizations/org-1/encounters/encounter-1/match-center": async (url, init) => {
+      const encounterRes = await api.routes[viewPath]!(new URL(viewPath, url.origin), init);
+      if (!encounterRes.ok) return encounterRes;
+      const encounter = (await encounterRes.json()) as EncounterViewDto;
+      const candidatesRes = await api.routes[candidatesPath]!(
+        new URL(candidatesPath, url.origin),
+        init,
+      );
+      const candidatesSection = candidatesRes.ok
+        ? { status: "ready" as const, data: await candidatesRes.json() }
+        : { status: "forbidden" as const };
+      const scheduleRes = await api.routes[scheduleChangesPath]!(
+        new URL(scheduleChangesPath, url.origin),
+        init,
+      );
+      const scheduleChangesSection = scheduleRes.ok
+        ? { status: "ready" as const, data: await scheduleRes.json() }
+        : { status: "forbidden" as const };
+      const homeSelection =
+        access.home === true
+          ? { status: "ready" as const, data: state.selection }
+          : { status: "not_applicable" as const };
+      const awaySelection =
+        access.away === true
+          ? { status: "ready" as const, data: state.selection }
+          : { status: "not_applicable" as const };
+      const operatorSelection =
+        access.approve === true
+          ? { status: "ready" as const, data: state.selection }
+          : { status: "not_applicable" as const };
+      return Response.json({
+        encounter,
+        candidates: candidatesSection,
+        scheduleChanges: scheduleChangesSection,
+        providerSync: null,
+        access: {
+          homeCanPropose: access.home === true,
+          awayCanPropose: access.away === true,
+          canApproveResults: access.approve === true,
+        },
+        teamSelections: { home: homeSelection, away: awaySelection },
+        operatorSelection,
+      });
+    },
   });
   return { api, state, sent, command };
 }

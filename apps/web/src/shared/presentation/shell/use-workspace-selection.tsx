@@ -1,6 +1,7 @@
 import { useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
+import { EFFECTIVE_ACCESS_BATCH_MAX_ITEMS } from "@futrob/api-contracts";
 import { ONBOARDING_PATH } from "@futrob/identity";
 import {
   listMyAccessibleCompetitions,
@@ -12,7 +13,13 @@ import {
   useMyPlayerProfileQuery,
   useMyTeamsQuery,
 } from "@/modules/teams/presentation/player-queries.ts";
-import { allowedFromCapabilityState, capabilityStateFromQuery } from "@/context/permissions.ts";
+import {
+  SHELL_PERMISSIONS,
+  allowedFromCapabilityState,
+  capabilityStateFromQuery,
+  getEffectiveAccessBatch,
+  normalizeAuthorizationScope,
+} from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   WORKSPACE_SELECTION_KIND,
@@ -281,10 +288,31 @@ function useWorkspaceSelectionState() {
     selection.kind !== WORKSPACE_SELECTION_KIND.personal && capability.status === "loading";
 
   const prefetchSelectableAccess = useCallback(() => {
-    for (const option of prefetchableWorkspaceSelections(selectorModel)) {
-      void queryClient.prefetchQuery(
-        workspaceAccessQueryOptions(workspaceAuthorizationScope(option, teamsQuery.data)),
-      );
+    const scopes = prefetchableWorkspaceSelections(selectorModel)
+      .map((option) =>
+        normalizeAuthorizationScope(workspaceAuthorizationScope(option, teamsQuery.data)),
+      )
+      .filter((scope) => {
+        const key = workspaceAccessQueryOptions(scope).queryKey;
+        const state = queryClient.getQueryState(key);
+        return !state?.data || state.isInvalidated;
+      });
+    if (scopes.length === 0) return;
+    for (let i = 0; i < scopes.length; i += EFFECTIVE_ACCESS_BATCH_MAX_ITEMS) {
+      const chunk = scopes.slice(i, i + EFFECTIVE_ACCESS_BATCH_MAX_ITEMS);
+      void getEffectiveAccessBatch(
+        chunk.map((scope) => ({ scope, permissions: [...SHELL_PERMISSIONS] })),
+      )
+        .then((response) => {
+          for (let j = 0; j < chunk.length; j += 1) {
+            const scope = chunk[j];
+            const result = response.results[j];
+            if (scope && result) {
+              queryClient.setQueryData(workspaceAccessQueryOptions(scope).queryKey, result);
+            }
+          }
+        })
+        .catch(() => undefined);
     }
   }, [queryClient, selectorModel, teamsQuery.data]);
 

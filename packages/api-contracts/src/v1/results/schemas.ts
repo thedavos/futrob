@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optInCursorPaginationQuerySchema } from "../pagination.ts";
 
 const providerMatchRefSchema = z.object({
   providerKey: z.enum(["ea-clubs", "manual", "screenshot-ocr"]),
@@ -178,6 +179,9 @@ export const competitionDisputeSchema = z.object({
     .nullable(),
 });
 
+export const listCompetitionDisputesQuerySchema = optInCursorPaginationQuerySchema;
+export type ListCompetitionDisputesQuery = z.infer<typeof listCompetitionDisputesQuerySchema>;
+
 /** Operator queue of a competition, the case that has waited longest first. */
 export const listCompetitionDisputesResponseSchema = z.object({
   competition: z.object({
@@ -186,6 +190,8 @@ export const listCompetitionDisputesResponseSchema = z.object({
     timeZone: z.string().min(1),
   }),
   disputes: z.array(competitionDisputeSchema),
+  /** Present when paginated with `limit` or `cursor`; null when no further rows remain. */
+  nextCursor: z.string().min(1).nullable().optional(),
 });
 
 export const officialSelectionAllowedActionSchema = z.enum([

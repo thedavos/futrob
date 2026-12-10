@@ -29,9 +29,11 @@ import {
   type ListEncounterCandidatesResponse,
   listCompetitionDisputesResponseSchema,
   type ListCompetitionDisputesResponse,
+  type OptInCursorPaginationQuery,
 } from "@futrob/api-contracts";
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
+import { cursorPaginationSuffix } from "../internal/pagination.ts";
 
 /** This SDK reads administrative results (#356); without it the API keeps the older values. */
 const ADMINISTRATIVE_INCLUDE = "include=administrative";
@@ -55,12 +57,14 @@ export function createResultsResource(http: HttpClient) {
     async listCompetitionDisputes(
       organizationId: string,
       competitionId: string,
-      options: RequestOptions = {},
+      options: RequestOptions & OptInCursorPaginationQuery = {},
     ): Promise<ListCompetitionDisputesResponse> {
+      const { limit, cursor, ...requestOptions } = options;
+      const suffix = cursorPaginationSuffix({ limit, cursor });
       return http.request({
-        path: apiPath("organizations", organizationId, "competitions", competitionId, "disputes"),
+        path: `${apiPath("organizations", organizationId, "competitions", competitionId, "disputes")}${suffix}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => listCompetitionDisputesResponseSchema.parse(data),
       });
     },

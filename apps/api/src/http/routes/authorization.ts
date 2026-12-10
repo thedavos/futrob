@@ -1,6 +1,7 @@
 import {
   accessGrantSchema,
   competitionRoleAssignmentSchema,
+  effectiveAccessBatchResponseSchema,
   effectiveAccessSchema,
   listAccessGrantsResponseSchema,
   listMemberAccessGrantsResponseSchema,
@@ -27,6 +28,7 @@ import {
   changeCompetitionRoleRoute,
   changeOrganizationRoleRoute,
   deleteAccessGrantRoute,
+  getEffectiveAccessBatchRoute,
   getEffectiveAccessRoute,
   listAccessGrantsRoute,
   listMemberAccessGrantsRoute,
@@ -46,6 +48,18 @@ export function registerAuthorizationRoutes(app: Hono, deps: AppDeps): void {
       permissions: parsed.permissions?.map((value) => toPermission(permissionSchema.parse(value))),
     });
     return jsonResponse(effectiveAccessSchema.parse(access));
+  });
+
+  secured.openapi(getEffectiveAccessBatchRoute, async (c) => {
+    const parsed = c.req.valid("json");
+    const results = await deps.modules.authorization.getEffectiveAccessBatch.execute({
+      actorId: c.get("actorId"),
+      requests: parsed.requests.map((item) => ({
+        scope: toScope(item.scope),
+        permissions: item.permissions?.map((value) => toPermission(permissionSchema.parse(value))),
+      })),
+    });
+    return jsonResponse(effectiveAccessBatchResponseSchema.parse({ results }));
   });
 
   secured.openapi(upsertAccessGrantRoute, async (c) => {

@@ -2,6 +2,7 @@ import type {
   CompetitionTeamManagementDetailResponse,
   GetCompetitionRankingsResponse,
   RankingKindDto,
+  RankingNamesRestrictionDto,
   RankingRowDto,
   RankingSnapshotDto,
 } from "@futrob/api-contracts";
@@ -60,12 +61,66 @@ export function rankingNamesFromTeams(
 
 /** A row with a Team is named only by that Team's roster; a row without one by any read roster. */
 export function rankingPlayerName(names: RankingNames, row: RankingRowDto): string | undefined {
+  if (row.playerDisplayName !== undefined) return row.playerDisplayName ?? undefined;
   if (row.teamId !== null) return names.playersByTeam.get(row.teamId)?.get(row.playerProfileId);
   for (const roster of names.playersByTeam.values()) {
     const name = roster.get(row.playerProfileId);
     if (name !== undefined) return name;
   }
   return undefined;
+}
+
+/**
+ * Extracts names and restriction state directly from server-enriched ranking snapshots (#406).
+ * Returns `null` when the payload came from an older API without server-side name resolution.
+ */
+export function rankingNamesFromSnapshots(
+  response: GetCompetitionRankingsResponse,
+): { readonly names: RankingNames; readonly restricted: RankingNamesRestrictionDto } | null {
+  if (response.rankings.length === 0) {
+    return {
+      names: { playersByTeam: new Map(), teams: new Map() },
+      restricted: "none",
+    };
+  }
+  if (!response.rankings.every((snapshot) => snapshot.namesRestricted !== undefined)) {
+    return null;
+  }
+  const teams = new Map<string, string>();
+  const playersByTeam = new Map<string, Map<string, string>>();
+  for (const snapshot of response.rankings) {
+    for (const row of snapshot.rows) {
+      if (row.teamId !== null) {
+        if (row.teamName) teams.set(row.teamId, row.teamName);
+        if (row.playerDisplayName) {
+          let roster = playersByTeam.get(row.teamId);
+          if (!roster) {
+            roster = new Map<string, string>();
+            playersByTeam.set(row.teamId, roster);
+          }
+          roster.set(row.playerProfileId, row.playerDisplayName);
+        }
+      }
+    }
+  }
+  let hasAnyRestriction = false;
+  let allRestricted = true;
+  let hasAnyTeams = false;
+  for (const snapshot of response.rankings) {
+    if (snapshot.rows.some((row) => row.teamId !== null)) {
+      hasAnyTeams = true;
+      if (snapshot.namesRestricted !== "all") allRestricted = false;
+      if (snapshot.namesRestricted === "some" || snapshot.namesRestricted === "all") {
+        hasAnyRestriction = true;
+      }
+    }
+  }
+  const restricted: RankingNamesRestrictionDto = !hasAnyRestriction
+    ? "none"
+    : hasAnyTeams && allRestricted
+      ? "all"
+      : "some";
+  return { names: { teams, playersByTeam }, restricted };
 }
 
 /** Teams across every computed kind, without repeats, so any kind's rows can be named. */

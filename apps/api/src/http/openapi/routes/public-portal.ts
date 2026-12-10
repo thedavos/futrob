@@ -13,6 +13,7 @@ import {
   GetPublicBracketResponse,
   GetPublicCalendarResponse,
   GetPublicCompetitionResponse,
+  GetPublicCoverResponse,
   GetPublicOrganizationResponse,
   GetPublicRankingResponse,
   GetPublicRulesResponse,
@@ -44,9 +45,12 @@ export const getPublicCompetitionRoute = defineRoute({
   tags: ["public-portal"],
   summary: "Read the sanitized portada of a published competition",
   description:
-    `${CACHE_NOTE} With \`include=cover\`, \`coverImageUrl\` is the absolute URL of the ` +
-    "uploaded cover on the web's public media route (by organization slug and competition key, " +
-    "never the storage key), or null for a preset; without it the field is omitted.",
+    `${CACHE_NOTE} \`include\` is a comma-separated list of opt-in fields (\`cover\`, \`progress\`, ` +
+    "`champion`). With `cover`, `coverImageUrl` is the absolute URL of the uploaded cover on " +
+    "the web's public media route (never the storage key), or null for a preset; with `progress`, " +
+    "`progress` carries the hero match progress summary; with `champion`, `championName` carries " +
+    "the finished competition's champion name (or null). Unrequested fields are omitted so older " +
+    "strict clients remain compatible.",
   public: true,
   params: publicKeyParams,
   query: getPublicCompetitionQuerySchema,
@@ -54,6 +58,28 @@ export const getPublicCompetitionRoute = defineRoute({
     status: 200,
     description: "Allowlisted portada fields",
     schema: GetPublicCompetitionResponse,
+  },
+  errors: [400, 404],
+  errorDescriptions: { 404: NOT_PUBLISHED },
+});
+
+export const getPublicCoverRoute = defineRoute({
+  method: "get",
+  path: `${BASE}/cover`,
+  operationId: "getPublicCover",
+  tags: ["public-portal"],
+  summary: "Read the complete public cover of a published competition in one request",
+  description:
+    `${CACHE_NOTE} Enforces the publication gate once and returns the hero summary ` +
+    "(`coverImageUrl`, `progress`, `championName`), official standings (with tables, deductions " +
+    "and team refs), calendar entries with administrative origin, and bounded individual leaders " +
+    "(`scorer`, `assister`, `rating`).",
+  public: true,
+  params: publicKeyParams,
+  success: {
+    status: 200,
+    description: "Allowlisted composite cover payload",
+    schema: GetPublicCoverResponse,
   },
   errors: [404],
   errorDescriptions: { 404: NOT_PUBLISHED },

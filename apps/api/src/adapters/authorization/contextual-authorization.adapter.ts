@@ -113,33 +113,52 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
     readonly scope: AuthorizationScope;
     readonly permissions?: readonly Permission[];
   }): Promise<EffectiveAccess> {
-    const [resolved] = await this.resolveScopes(input.actorId, [input.scope]);
-    const requested = uniquePermissions(input.permissions ?? ALL_PERMISSIONS);
-    if (!resolved?.ok) {
+    const [access] = await this.getEffectiveAccessBatch({
+      actorId: input.actorId,
+      requests: [{ scope: input.scope, permissions: input.permissions }],
+    });
+    if (!access) throw new Panic("getEffectiveAccessBatch returned no access for one scope");
+    return access;
+  }
+
+  async getEffectiveAccessBatch(input: {
+    readonly actorId: ActorId;
+    readonly requests: readonly {
+      readonly scope: AuthorizationScope;
+      readonly permissions?: readonly Permission[];
+    }[];
+  }): Promise<readonly EffectiveAccess[]> {
+    if (input.requests.length === 0) return [];
+    const resolutions = await this.resolveScopes(
+      input.actorId,
+      input.requests.map((request) => request.scope),
+    );
+    return input.requests.map((request, index): EffectiveAccess => {
+      const resolved = resolutions[index];
+      const requested = uniquePermissions(request.permissions ?? ALL_PERMISSIONS);
+      if (!resolved?.ok) {
+        const decidedAt = mostSpecificScope(request.scope);
+        return {
+          actorId: input.actorId,
+          scope: request.scope,
+          roles: [],
+          permissions: requested.map((permission) => ({ permission, allowed: false, decidedAt })),
+        };
+      }
       return {
         actorId: input.actorId,
-        scope: input.scope,
-        roles: [],
-        permissions: requested.map((permission) => ({
-          permission,
-          allowed: false,
-          decidedAt: mostSpecificScope(input.scope),
-        })),
+        scope: request.scope,
+        roles: resolved.layers.flatMap((layer) => layer.roles),
+        permissions: requested.map((permission) => {
+          const { allowed, decidedAt } = resolvePermission(
+            permission,
+            resolved.layers,
+            resolved.grants,
+          );
+          return { permission, allowed, decidedAt };
+        }),
       };
-    }
-    return {
-      actorId: input.actorId,
-      scope: input.scope,
-      roles: resolved.layers.flatMap((layer) => layer.roles),
-      permissions: requested.map((permission) => {
-        const result = resolvePermission(permission, resolved.layers, resolved.grants);
-        return {
-          permission,
-          allowed: result.allowed,
-          decidedAt: result.decidedAt,
-        };
-      }),
-    };
+    });
   }
 
   private resolveScopes(actorId: ActorId, scopes: readonly AuthorizationScope[]) {
@@ -395,19 +414,13 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
     }
     const memberships = await sources.rostersOfProfile(profile.id);
     return (
-      memberships.find((membership) => {
-        if (membership.organizationId !== scope.organizationId) return false;
-        if (scope.competitionId && membership.competitionId !== scope.competitionId) return false;
-        if (scope.teamId && membership.teamId !== scope.teamId) return false;
-        if (
-          encounter &&
-          membership.teamId !== encounter.homeTeamId &&
-          membership.teamId !== encounter.awayTeamId
-        ) {
-          return false;
-        }
-        return true;
-      }) ?? null
+      memberships.find(
+        (m) =>
+          m.organizationId === scope.organizationId &&
+          (!scope.competitionId || m.competitionId === scope.competitionId) &&
+          (!scope.teamId || m.teamId === scope.teamId) &&
+          (!encounter || m.teamId === encounter.homeTeamId || m.teamId === encounter.awayTeamId),
+      ) ?? null
     );
   }
 }

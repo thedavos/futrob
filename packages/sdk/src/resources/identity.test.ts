@@ -175,4 +175,41 @@ describe("createFutrobClient identity", () => {
     });
     expect(result.competitionName).toBe("Copa");
   });
+
+  it("reads composite GET /me/bootstrap with optional initialScope query params (#406)", async () => {
+    let requestedUrl = "";
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input) => {
+        requestedUrl = requestUrl(input);
+        return Response.json({
+          deletion: { deletion: { status: "active" }, blockers: [] },
+          onboarding: {
+            completed: true,
+            completedAt: "2026-09-01T00:00:00.000Z",
+            version: 1,
+            path: "player",
+            currentStep: null,
+          },
+          preferences: { sidebarLayout: "navigation" },
+          postAuthDestination: { kind: "personal" },
+          memberships: [],
+          accessibleCompetitions: [],
+          organizationCompetitions: [],
+          player: { profile: null, gameAccounts: [], externalClubs: [] },
+          teams: { teams: [], activeRosterMembershipId: null },
+        });
+      }),
+    });
+
+    const result = await client.identity.getBootstrap({
+      organizationId: "org-1",
+      permissions: ["organizations.update", "competitions.sanctions.manage"],
+    });
+
+    expect(requestedUrl).toBe(
+      "https://app.example.com/api/v1/me/bootstrap?organizationId=org-1&permissions=organizations.update%2Ccompetitions.sanctions.manage",
+    );
+    expect(result.onboarding.completed).toBe(true);
+  });
 });

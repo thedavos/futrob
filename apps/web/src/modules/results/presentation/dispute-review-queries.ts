@@ -1,5 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { EncounterViewDto, OfficialSelectionCommandResponse } from "@futrob/api-contracts";
+import type {
+  EncounterViewDto,
+  MatchCenterSelectionSectionDto,
+  OfficialSelectionCommandResponse,
+} from "@futrob/api-contracts";
 import { administrativeRequestOf } from "@futrob/sdk";
 import { RESULT_PERMISSION } from "@futrob/results";
 import { allowedPermissionSet, getEffectiveAccess } from "@/context/permissions.ts";
@@ -23,6 +27,10 @@ export function useDisputeReview({
   encounter,
   encounterId,
   organizationId,
+  preloaded,
+  preloadedRefreshing = false,
+  preloadedRefreshFailed = false,
+  onPreloadedRefresh,
 }: {
   /** Administrative result an entry point asked to open, already filled in (#356). */
   readonly administrativeEntry?: AdministrativeEntry | null;
@@ -30,20 +38,33 @@ export function useDisputeReview({
   readonly encounter: EncounterViewDto | undefined;
   readonly encounterId: string;
   readonly organizationId: string;
+  readonly preloaded?: {
+    readonly canApproveResults: boolean;
+    readonly selection: MatchCenterSelectionSectionDto;
+  };
+  readonly preloadedRefreshing?: boolean;
+  readonly preloadedRefreshFailed?: boolean;
+  readonly onPreloadedRefresh?: () => Promise<void>;
 }): DisputeReviewState {
+  const useStandalone = preloaded === undefined;
   const scope = { organizationId, competitionId: encounter?.competition.id, encounterId };
   const access = useQuery({
     queryKey: queryKeys.authorization.effectiveAccess(scope, APPROVES_RESULTS),
     queryFn: () => getEffectiveAccess(scope, APPROVES_RESULTS),
-    enabled: encounter !== undefined,
+    enabled: encounter !== undefined && useStandalone,
     staleTime: 30_000,
   });
-  const operates =
-    access.isSuccess && allowedPermissionSet(access.data).has(RESULT_PERMISSION.resultApprove);
+  const operates = useStandalone
+    ? access.isSuccess && allowedPermissionSet(access.data).has(RESULT_PERMISSION.resultApprove)
+    : preloaded.canApproveResults;
 
   const queryClient = useQueryClient();
   const read = useSelectionRead<ReviewIntent>({
     enabled: operates,
+    preloaded: !useStandalone ? preloaded.selection : undefined,
+    preloadedRefreshing,
+    preloadedRefreshFailed,
+    onPreloadedRefresh,
     queryKey: queryKeys.encounters.operatorSelection(organizationId, encounterId),
     read: (signal) =>
       officialSelectionBrowserClient().getOperatorOfficialSelection(organizationId, encounterId, {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { externalClubSchema } from "../game-data/schemas.ts";
+import { optInCursorPaginationQuerySchema } from "../pagination.ts";
 import {
   administrativeDecisionSchema,
   administrativeResultKindSchema,
@@ -392,6 +393,9 @@ export const competitionEncounterSchema = z.object({
   administrativeKind: administrativeResultKindSchema.nullable(),
 });
 
+export const listCompetitionEncountersQuerySchema = optInCursorPaginationQuerySchema;
+export type ListCompetitionEncountersQuery = z.infer<typeof listCompetitionEncountersQuerySchema>;
+
 /** Encounters of the competition's active fixture the actor may read, earliest first. */
 export const listCompetitionEncountersResponseSchema = z.object({
   competition: z.object({
@@ -400,6 +404,8 @@ export const listCompetitionEncountersResponseSchema = z.object({
     timeZone: z.string().min(1),
   }),
   encounters: z.array(competitionEncounterSchema),
+  /** Present when paginated with `limit` or `cursor`; null when no further rows remain. */
+  nextCursor: z.string().min(1).nullable().optional(),
 });
 
 /**

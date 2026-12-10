@@ -2,6 +2,7 @@ import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicCoverResponseSchema,
   getPublicOrganizationResponseSchema,
   getPublicRankingResponseSchema,
   getPublicRulesResponseSchema,
@@ -13,6 +14,7 @@ import {
   type GetPublicBracketResponse,
   type GetPublicCalendarResponse,
   type GetPublicCompetitionResponse,
+  type GetPublicCoverResponse,
   type GetPublicOrganizationResponse,
   type GetPublicRankingResponse,
   type GetPublicRulesResponse,
@@ -59,14 +61,29 @@ export function createPublicPortalResource(http: HttpClient) {
     },
     async getCompetition(
       ref: PublicCompetitionRef,
-      options: RequestOptions = {},
+      options: RequestOptions & {
+        readonly include?: readonly ("cover" | "progress" | "champion")[];
+      } = {},
     ): Promise<GetPublicCompetitionResponse> {
+      const { include = ["cover"], ...requestOptions } = options;
+      const suffix = include.length > 0 ? `?include=${include.join(",")}` : "";
       return http.request({
-        // The uploaded cover's public URL (#368); without it the API keeps the older shape.
-        path: `${path(ref)}?include=cover`,
+        // Opt-in fields (`cover`, `progress`, `champion`); unrequested fields stay omitted.
+        path: `${path(ref)}${suffix}`,
+        method: "GET",
+        options: requestOptions,
+        parse: (data) => getPublicCompetitionResponseSchema.parse(data),
+      });
+    },
+    async getCover(
+      ref: PublicCompetitionRef,
+      options: RequestOptions = {},
+    ): Promise<GetPublicCoverResponse> {
+      return http.request({
+        path: path(ref, "cover"),
         method: "GET",
         options,
-        parse: (data) => getPublicCompetitionResponseSchema.parse(data),
+        parse: (data) => getPublicCoverResponseSchema.parse(data),
       });
     },
     async getStandings(

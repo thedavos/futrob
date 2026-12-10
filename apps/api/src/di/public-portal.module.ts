@@ -2,6 +2,7 @@ import {
   GetPublicBracketUseCase,
   GetPublicCalendarUseCase,
   GetPublicCompetitionUseCase,
+  GetPublicCoverUseCase,
   GetPublicOrganizationUseCase,
   GetPublicRankingsUseCase,
   GetPublicRulesUseCase,
@@ -87,12 +88,31 @@ export function createPublicPortalModule(input: {
     clock: input.clock,
   });
   const calendar = new SchedulingPublicCalendarReader(input.fixturePlans, input.officialResults);
+  const bracket = new SchedulingPublicBracketReader(input.fixturePlans, input.officialResults);
+  const rankings = new StatisticsPublicRankingsReader(input.rankings);
   const players = new RosterPublicPlayerDirectory(input.rosters, input.accounts);
   return {
     listCompetitions: new ListPublicCompetitionsUseCase(
       new DiscoveryPublishedCompetitionDirectory(input.discovery, input.organizations),
     ),
-    getCompetition: new GetPublicCompetitionUseCase(competitions),
+    getCompetition: new GetPublicCompetitionUseCase({
+      competitions,
+      calendar,
+      standings,
+      bracket,
+      teams,
+      clock: input.clock,
+    }),
+    getCover: new GetPublicCoverUseCase({
+      competitions,
+      standings,
+      calendar,
+      bracket,
+      rankings,
+      players,
+      teams,
+      clock: input.clock,
+    }),
     getStandings: new GetPublicStandingsUseCase({ competitions, standings, teams }),
     getCalendar: new GetPublicCalendarUseCase({
       competitions,
@@ -117,13 +137,13 @@ export function createPublicPortalModule(input: {
     }),
     getBracket: new GetPublicBracketUseCase({
       competitions,
-      bracket: new SchedulingPublicBracketReader(input.fixturePlans, input.officialResults),
+      bracket,
       teams,
       clock: input.clock,
     }),
     getRankings: new GetPublicRankingsUseCase({
       competitions,
-      rankings: new StatisticsPublicRankingsReader(input.rankings),
+      rankings,
       players,
       teams,
     }),

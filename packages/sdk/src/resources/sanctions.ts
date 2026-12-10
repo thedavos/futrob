@@ -6,10 +6,12 @@ import {
   type CompetitionSanctionDto,
   type ImposeSanctionRequest,
   type ListCompetitionSanctionsResponse,
+  type OptInCursorPaginationQuery,
   type RevokeSanctionRequest,
 } from "@futrob/api-contracts";
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
+import { cursorPaginationSuffix } from "../internal/pagination.ts";
 
 /**
  * Competition sanctions (ADR-0028). Organizer and staff list, impose and revoke; the
@@ -24,12 +26,14 @@ export function createSanctionsResource(http: HttpClient) {
     async list(
       organizationId: string,
       competitionId: string,
-      options: RequestOptions = {},
+      options: RequestOptions & OptInCursorPaginationQuery = {},
     ): Promise<ListCompetitionSanctionsResponse> {
+      const { limit, cursor, ...requestOptions } = options;
+      const suffix = cursorPaginationSuffix({ limit, cursor });
       return http.request({
-        path: competition(organizationId, competitionId, "sanctions"),
+        path: `${competition(organizationId, competitionId, "sanctions")}${suffix}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => listCompetitionSanctionsResponseSchema.parse(data),
       });
     },
@@ -38,12 +42,14 @@ export function createSanctionsResource(http: HttpClient) {
       organizationId: string,
       competitionId: string,
       teamId: string,
-      options: RequestOptions = {},
+      options: RequestOptions & OptInCursorPaginationQuery = {},
     ): Promise<ListCompetitionSanctionsResponse> {
+      const { limit, cursor, ...requestOptions } = options;
+      const suffix = cursorPaginationSuffix({ limit, cursor });
       return http.request({
-        path: competition(organizationId, competitionId, "teams", teamId, "sanctions"),
+        path: `${competition(organizationId, competitionId, "teams", teamId, "sanctions")}${suffix}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => listCompetitionSanctionsResponseSchema.parse(data),
       });
     },
