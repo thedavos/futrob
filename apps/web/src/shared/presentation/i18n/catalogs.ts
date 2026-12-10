@@ -10,7 +10,17 @@ import type { es } from "./catalog.es.ts";
 export type MessageKey = keyof typeof es;
 export type Catalog = Readonly<{ [K in MessageKey]: Message }>;
 
-export interface MessageParamsByKey {
+/** Every `audit.narrative.*` headline names who acted, even when its copy leaves them out. */
+type AuditNarrativeParams = {
+  readonly [
+    K in Exclude<
+      Extract<MessageKey, `audit.narrative.${string}`>,
+      "audit.narrative.unknown" | "audit.narrative.someone" | "audit.narrative.unrecorded"
+    >
+  ]: { readonly actor: string };
+};
+
+export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "competitions.entryInvitation.shareText": { readonly name: string };
   readonly "competitions.entryInvitation.accept.alreadyEntered": { readonly name: string };
   readonly "competitions.entryInvitation.dialog.description": { readonly name: string };
@@ -63,6 +73,11 @@ export interface MessageParamsByKey {
   readonly "audit.correlation": { readonly id: string };
   readonly "audit.detail.openFor": { readonly action: string };
   readonly "audit.detail.copyLabel": { readonly field: string };
+  readonly "audit.detail.position": { readonly index: number; readonly total: number };
+  readonly "audit.detail.unnamedObject": { readonly type: string };
+  readonly "audit.narrative.unknown": { readonly actor: string; readonly action: string };
+  readonly "audit.showing": { readonly count: number };
+  readonly "audit.showingPage": { readonly count: number; readonly page: number };
   readonly "filters.chip": { readonly name: string; readonly value: string };
   readonly "filters.remove": { readonly filter: string };
   readonly "audit.filter.dateRangeSummary": { readonly from: string; readonly to: string };

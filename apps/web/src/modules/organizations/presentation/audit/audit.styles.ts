@@ -8,19 +8,6 @@ export const styles = stylex.create({
     minWidth: 0,
     gap: "1rem",
   },
-  customActorField: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "0.5rem",
-    width: {
-      default: "100%",
-      [media.sm]: "auto",
-    },
-    minWidth: {
-      default: 0,
-      [media.sm]: "18rem",
-    },
-  },
   selectContent: {
     maxHeight: "20rem",
     overflowY: "auto",
@@ -47,6 +34,11 @@ export const styles = stylex.create({
     borderColor: colors.primary,
     backgroundColor: "color-mix(in oklab, var(--primary) 8%, transparent)",
     color: colors.foreground,
+  },
+  advancedPopover: {
+    width: "min(22rem, calc(100vw - 2rem))",
+    display: "grid",
+    gap: "0.75rem",
   },
   datePopover: {
     width: "min(20rem, calc(100vw - 2rem))",
@@ -114,6 +106,17 @@ export const styles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     maxWidth: "12rem",
+  },
+  /** Text links in the sheet reach the 44 px touch target on phones and on any touch screen. */
+  sheetLink: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: {
+      default: null,
+      [media.maxSm]: "var(--control-height-touch)",
+      "@media (any-pointer: coarse)": "var(--control-height-touch)",
+    },
+    minWidth: 0,
   },
   objectCell: {
     display: "inline-flex",
@@ -196,11 +199,106 @@ export const styles = stylex.create({
     display: "flex",
     gap: "0.5rem",
   },
+  relativeTime: {
+    borderRadius: "var(--corner-sm)",
+    textDecorationLine: "underline",
+    textDecorationStyle: "dotted",
+    textDecorationColor: "color-mix(in oklab, currentColor 45%, transparent)",
+    textUnderlineOffset: "0.2em",
+    cursor: "default",
+    outlineWidth: 0,
+    outlineStyle: "none",
+    boxShadow: {
+      default: null,
+      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 45%, transparent)",
+    },
+  },
+  advancedTrigger: {
+    width: { default: "100%", [media.sm]: "auto" },
+    justifyContent: { default: "space-between", [media.sm]: "center" },
+  },
+  advancedTriggerActive: {
+    width: { default: "100%", [media.sm]: "auto" },
+    justifyContent: { default: "space-between", [media.sm]: "center" },
+    borderColor: colors.primary,
+    backgroundColor: "color-mix(in oklab, var(--primary) 8%, transparent)",
+    color: colors.foreground,
+  },
+  advancedForm: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "0.5rem",
+  },
+  advancedField: {
+    flexGrow: 1,
+    minWidth: 0,
+  },
   /* Detail Sheet */
-  sheetHeaderBadge: {
+  // The title takes the sheet's initial focus programmatically; it is not a control.
+  sheetTitle: {
+    outlineWidth: 0,
+    outlineStyle: "none",
+  },
+  sheetHeaderMeta: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.5rem 0.75rem",
+  },
+  quickActions: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "0.5rem",
+  },
+  technicalTrigger: {
+    fontWeight: 500,
+  },
+  technicalCaret: {
+    width: "1rem",
+    height: "1rem",
+    flexShrink: 0,
+    color: colors.mutedForeground,
+    transitionProperty: "rotate",
+    transitionDuration: "var(--duration-normal)",
+    rotate: {
+      default: "0deg",
+      ":is([data-panel-open] *)": "180deg",
+    },
+  },
+  technicalPanel: {
+    display: "grid",
+    gap: "0.75rem",
+    paddingTop: "0.75rem",
+    minWidth: 0,
+  },
+  referenceRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.5rem",
+    paddingTop: "0.75rem",
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: colors.border,
+  },
+  // The sheet is at most 28rem wide: the pager and «Abrir recurso» never share a row.
+  sheetFooter: {
+    flexDirection: { default: "column", [media.sm]: "column" },
+    alignItems: "stretch",
+    justifyContent: "flex-start",
+  },
+  sheetPager: {
     display: "flex",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: "0.5rem",
+    minWidth: 0,
+  },
+  sheetPosition: {
+    fontVariantNumeric: "tabular-nums",
+    whiteSpace: "nowrap",
+    textAlign: "center",
   },
   sheetBodyStack: {
     display: "grid",

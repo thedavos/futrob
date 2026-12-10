@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import {
   AUDIT_ACTOR_ID_MAX_LENGTH,
   type ListOrganizationAuditQuery,
@@ -9,9 +10,14 @@ import {
 import {
   applyStyles,
   Button,
+  Caption,
   Field,
   FieldError,
+  FieldLabel,
   Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
   SelectContent,
   SelectGroup,
@@ -42,7 +48,6 @@ export type AuditFilterOption = {
 };
 
 const ALL_VALUE = "__all__";
-const CUSTOM_ACTOR_VALUE = "__custom_actor__";
 
 export function hasAuditFilters(filters: AuditFilters, competitionId?: string): boolean {
   return Boolean(
@@ -70,9 +75,6 @@ export function AuditFilterForm({
   readonly onApply: (filters: AuditFilters) => void;
 }) {
   const { locale, t } = useI18n();
-  const [customActorOpen, setCustomActorOpen] = useState(false);
-  const [draftActorId, setDraftActorId] = useState("");
-  const [actorIdTooLong, setActorIdTooLong] = useState(false);
 
   const actorMap = new Map<string, string>();
   for (const option of actorOptions) {
@@ -116,7 +118,6 @@ export function AuditFilterForm({
   const actorSelectItems = [
     { value: ALL_VALUE, label: t("audit.filter.allActors") },
     ...[...actorMap].map(([value, label]) => ({ value, label })),
-    { value: CUSTOM_ACTOR_VALUE, label: t("audit.filter.actorById") },
   ];
   const competitionSelectItems = [
     { value: ALL_VALUE, label: t("audit.filter.allCompetitions") },
@@ -157,28 +158,8 @@ export function AuditFilterForm({
     });
   }
 
-  function applyCustomActor() {
-    const actorId = draftActorId.trim();
-    if (!actorId) return;
-    if (actorId.length > AUDIT_ACTOR_ID_MAX_LENGTH) {
-      setActorIdTooLong(true);
-      return;
-    }
-    setActorIdTooLong(false);
-    setCustomActorOpen(false);
-    setDraftActorId("");
-    onApply({ ...filters, actorId });
-  }
-
   return (
-    <FilterBar
-      chips={chips}
-      label={t("audit.filter.label")}
-      onClear={() => {
-        setCustomActorOpen(false);
-        onApply({});
-      }}
-    >
+    <FilterBar chips={chips} label={t("audit.filter.label")} onClear={() => onApply({})}>
       {!competitionId ? (
         <FilterBarField>
           <Select
@@ -238,13 +219,6 @@ export function AuditFilterForm({
         <Select
           items={actorSelectItems}
           onValueChange={(value) => {
-            if (value === CUSTOM_ACTOR_VALUE) {
-              setDraftActorId(filters.actorId ?? "");
-              setActorIdTooLong(false);
-              setCustomActorOpen(true);
-              return;
-            }
-            setCustomActorOpen(false);
             const nextActor = !value || value === ALL_VALUE ? undefined : value;
             onApply({ ...filters, actorId: nextActor });
           }}
@@ -263,47 +237,116 @@ export function AuditFilterForm({
         </Select>
       </FilterBarField>
 
-      {customActorOpen ? (
-        <div {...applyStyles(styles.customActorField)}>
-          <Field invalid={actorIdTooLong}>
-            <Input
-              aria-invalid={actorIdTooLong}
-              aria-label={t("audit.filter.actorIdInput")}
-              dense
-              name="actorId"
-              onChange={(event) => {
-                setDraftActorId(event.target.value);
-                setActorIdTooLong(false);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  applyCustomActor();
-                }
-                if (event.key === "Escape") setCustomActorOpen(false);
-              }}
-              placeholder={t("audit.filter.actorIdPlaceholder")}
-              value={draftActorId}
-            />
-            {actorIdTooLong ? (
-              <FieldError match>
-                {t("audit.filter.actorIdTooLong", { max: AUDIT_ACTOR_ID_MAX_LENGTH })}
-              </FieldError>
-            ) : null}
-          </Field>
-          <Button
-            dense
-            disabled={!draftActorId.trim()}
-            onClick={applyCustomActor}
-            type="button"
-            variant="secondary"
-          >
-            {t("audit.filter.applyActorId")}
-          </Button>
-        </div>
-      ) : null}
-
       <AuditDateFilter filters={filters} onApply={onApply} />
+      <AuditActorIdFilter
+        applied={Boolean(filters.actorId && actorMap.get(filters.actorId) === filters.actorId)}
+        filters={filters}
+        onApply={onApply}
+      />
     </FilterBar>
+  );
+}
+
+/**
+ * Exact actor ID, for someone no longer on the member list. Support and forensic reads need it
+ * rarely, so it waits behind «Búsqueda avanzada» instead of crowding the actor picker.
+ */
+function AuditActorIdFilter({
+  filters,
+  applied,
+  onApply,
+}: {
+  readonly filters: AuditFilters;
+  /** The applied actor came from an ID, not from the picker. */
+  readonly applied: boolean;
+  readonly onApply: (filters: AuditFilters) => void;
+}) {
+  const { t } = useI18n();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [tooLong, setTooLong] = useState(false);
+
+  function apply() {
+    const actorId = draft.trim();
+    if (!actorId) return;
+    if (actorId.length > AUDIT_ACTOR_ID_MAX_LENGTH) {
+      setTooLong(true);
+      return;
+    }
+    setOpen(false);
+    onApply({ ...filters, actorId });
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setDraft(applied ? (filters.actorId ?? "") : "");
+          setTooLong(false);
+        }
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            className={applied ? styles.advancedTriggerActive : styles.advancedTrigger}
+            dense
+            type="button"
+            variant="outline"
+          />
+        }
+      >
+        <MagnifyingGlassIcon aria-hidden="true" size={16} />
+        <span>{t("audit.filter.advanced")}</span>
+      </PopoverTrigger>
+      <PopoverContent align="start" className={styles.advancedPopover}>
+        <Field invalid={tooLong}>
+          <FieldLabel htmlFor={`${id}-actor`}>{t("audit.filter.actorIdInput")}</FieldLabel>
+          <div {...applyStyles(styles.advancedForm)}>
+            <div {...applyStyles(styles.advancedField)}>
+              <Input
+                aria-describedby={`${id}-hint`}
+                aria-invalid={tooLong}
+                autoComplete="off"
+                dense
+                id={`${id}-actor`}
+                name="actorId"
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  setTooLong(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    apply();
+                  }
+                }}
+                placeholder={t("audit.filter.actorIdPlaceholder")}
+                spellCheck={false}
+                value={draft}
+              />
+            </div>
+            <Button
+              dense
+              disabled={!draft.trim()}
+              onClick={apply}
+              type="button"
+              variant="secondary"
+            >
+              {t("audit.filter.applyActorId")}
+            </Button>
+          </div>
+          {tooLong ? (
+            <FieldError match>
+              {t("audit.filter.actorIdTooLong", { max: AUDIT_ACTOR_ID_MAX_LENGTH })}
+            </FieldError>
+          ) : null}
+        </Field>
+        <Caption id={`${id}-hint`}>{t("audit.filter.advancedHint")}</Caption>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -15,8 +15,12 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { loadCatalog } from "@/shared/presentation/i18n/catalogs.ts";
+import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { AuditFilterOption, AuditFilters } from "./audit-filters.tsx";
+import { auditActionGroups } from "./audit-labels.ts";
+import { AUDIT_SYSTEM_DECIDED_ACTIONS, auditHeadline } from "./audit-narrative.ts";
 import { AuditPageRoute, AuditPageView } from "./audit-page.tsx";
 import { auditPreviousSkipsPages, auditSearchAtPage, auditSearchSchema } from "./audit-search.ts";
 
@@ -40,6 +44,9 @@ const entry = {
 
 type ViewState = Parameters<typeof AuditPageView>[0]["state"];
 
+/** Two hours after `entry`. */
+const NOW = new Date("2026-11-10T14:00:00.000Z");
+
 function show(
   state: ViewState,
   options?: {
@@ -47,6 +54,8 @@ function show(
     readonly competitionId?: string;
     readonly actorOptions?: readonly AuditFilterOption[];
     readonly competitionOptions?: readonly AuditFilterOption[];
+    readonly locale?: "es" | "en";
+    readonly page?: number;
   },
 ) {
   const onFilter = vi.fn();
@@ -60,16 +69,18 @@ function show(
       competitionId={options?.competitionId}
       competitionOptions={options?.competitionOptions}
       filters={nextFilters}
+      now={NOW}
       onFilter={onFilter}
       onNext={onNext}
       onPrevious={onPrevious}
       organizationId="org-1"
+      page={options?.page}
       state={next}
     />
   );
   const result = render(view(state), {
     wrapper: ({ children }) => (
-      <I18nProvider initialLocale="es">
+      <I18nProvider initialLocale={options?.locale ?? "es"}>
         <StubRouterProvider>
           <LiveStatusRegion />
           {children}
@@ -105,36 +116,304 @@ it("shows actor, action, reason and a link to the affected object without raw UU
   expect(screen.queryByRole("button", { name: /editar|eliminar/i })).toBeNull();
 });
 
-it("renders a subtle dash instead of repeating no-reason text in the table and reveals full forensic metadata in the detail sheet", async () => {
+it("renders a subtle dash instead of repeating no-reason text in the table", () => {
+  show({
+    kind: "ready",
+    data: { entries: [{ ...entry, id: "entry:2", reason: null }], nextCursor: null },
+  });
+  const table = screen.getByRole("table", { name: "Historial de auditoría" });
+  expect(within(table).getByLabelText("Sin motivo registrado")).toHaveTextContent("—");
+});
+
+it("dates each event relatively, with the exact local time for hover, focus and screen readers", () => {
+  show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
+  const table = screen.getByRole("table", { name: "Historial de auditoría" });
+  const time = table.querySelector("time");
+  expect(time).toHaveAttribute("dateTime", entry.occurredAt);
+  expect(time).toHaveAttribute("tabindex", "0");
+  expect(within(time!).getByText("hace 2 horas")).toHaveAttribute("aria-hidden", "true");
+  expect(time?.textContent).toMatch(/10 de noviembre de 2026/);
+});
+
+it("counts the rows shown and names the page", () => {
+  show({ kind: "ready", data: { entries: [entry], nextCursor: "cursor-2" } }, { page: 2 });
+  expect(screen.getByText("Mostrando 1 evento · Página 2 · Más recientes primero")).toBeTruthy();
+  cleanup();
+
+  show({
+    kind: "ready",
+    data: { entries: [entry, { ...entry, id: "entry:2" }], nextCursor: null },
+  });
+  expect(screen.getByText("Mostrando 2 eventos · Más recientes primero")).toBeTruthy();
+});
+
+it("tells what happened in a headline and keeps the technical details folded until asked", async () => {
   const user = userEvent.setup();
-  const { onFilter } = show({
+  show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
+  const table = screen.getByRole("table", { name: "Historial de auditoría" });
+  await user.click(within(table).getByRole("button", { name: "Ver detalle de Sanción impuesta" }));
+  const dialog = await screen.findByRole("dialog", { name: "María Torres impuso una sanción" });
+  expect(within(dialog).getByText("Alineación indebida")).toBeTruthy();
+  expect(within(dialog).getByRole("link", { name: "Cóndor FC" })).toHaveAttribute(
+    "href",
+    entry.object.href,
+  );
+  expect(within(dialog).queryByText("actor-organizer")).toBeNull();
+  expect(within(dialog).queryByText("req-1")).toBeNull();
+
+  const technical = within(dialog).getByRole("button", { name: "Detalles técnicos" });
+  expect(technical).toHaveAttribute("aria-expanded", "false");
+  await user.click(technical);
+  expect(within(dialog).getByText("actor-organizer")).toBeTruthy();
+  expect(within(dialog).getByText("req-1")).toBeTruthy();
+  expect(within(dialog).getByText("sanctions.imposed")).toBeTruthy();
+  expect(within(dialog).getByText("sanction:sanction-1")).toBeTruthy();
+
+  await user.click(within(dialog).getByRole("button", { name: "Copiar ID de correlación" }));
+  expect(await navigator.clipboard.readText()).toBe("req-1");
+  await user.click(within(dialog).getByRole("button", { name: "Copiar referencia" }));
+  expect(await navigator.clipboard.readText()).toBe(
+    [
+      "ID del evento: sanction:1",
+      "Clave de acción: sanctions.imposed",
+      "Fecha UTC: 2026-11-10T12:00:00.000Z",
+      "ID del actor: actor-organizer",
+      "ID de correlación: req-1",
+      "ID del objeto: sanction:sanction-1",
+      "ID de la competición: competition-1",
+    ].join("\n"),
+  );
+  expect(within(dialog).getByRole("button", { name: "Referencia copiada" })).toBeTruthy();
+});
+
+it("shows the reason only when one was recorded", async () => {
+  const user = userEvent.setup();
+  show({
+    kind: "ready",
+    data: { entries: [{ ...entry, reason: null, requestId: null }], nextCursor: null },
+  });
+  await user.click(screen.getAllByRole("button", { name: "Ver detalle de Sanción impuesta" })[0]!);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).queryByRole("heading", { name: "Motivo" })).toBeNull();
+  expect(within(dialog).queryByText("Sin motivo registrado")).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Detalles técnicos" }));
+  expect(within(dialog).getByText("No registrado")).toBeTruthy();
+});
+
+it.each([
+  [{ actorName: null }, "Alguien impuso una sanción"],
+  [{ actorName: null, actorId: null }, "Un actor no registrado impuso una sanción"],
+  [{ action: "billing.custom_reset" }, "María Torres registró la acción «billing.custom_reset»"],
+])("falls back to a readable headline when a name is missing (%o)", async (patch, headline) => {
+  const user = userEvent.setup();
+  show({ kind: "ready", data: { entries: [{ ...entry, ...patch }], nextCursor: null } });
+  await user.click(screen.getAllByRole("button", { name: /^Ver detalle de / })[0]!);
+  expect(await screen.findByRole("dialog", { name: headline })).toBeTruthy();
+});
+
+it.each(["es", "en"] as const)(
+  "gives every known action a %s headline that names the actor",
+  async (locale) => {
+    await loadCatalog(locale);
+    const t = createTranslator(locale);
+    const actions = auditActionGroups(t, { competitionScoped: false }).flatMap((group) =>
+      group.items.map((item) => item.value),
+    );
+    expect(actions.length).toBeGreaterThan(40);
+    for (const action of actions) {
+      const headline = auditHeadline({ ...entry, action }, t);
+      expect(headline).not.toMatch(/audit\.|\{actor\}|billing\.|results\./);
+      // A decision the system took names no one, even with an actor on record.
+      if (AUDIT_SYSTEM_DECIDED_ACTIONS.has(action)) expect(headline).not.toContain("María Torres");
+      else expect(headline).toContain("María Torres");
+    }
+  },
+);
+
+it("names an unlabelled object by its kind, never by its ID", async () => {
+  const user = userEvent.setup();
+  show({
     kind: "ready",
     data: {
-      entries: [
-        entry,
-        {
-          ...entry,
-          id: "entry:2",
-          action: "competitions.entry_approved",
-          reason: null,
-          requestId: null,
-        },
-      ],
+      entries: [{ ...entry, object: { ...entry.object, label: null, href: null } }],
       nextCursor: null,
     },
   });
   const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  expect(within(table).getByLabelText("Sin motivo registrado")).toHaveTextContent("—");
-
+  expect(within(table).getByText("Sanción sin nombre")).toBeTruthy();
+  expect(within(table).queryByText("sanction-1")).toBeNull();
   await user.click(within(table).getByRole("button", { name: "Ver detalle de Sanción impuesta" }));
   const dialog = await screen.findByRole("dialog");
-  expect(within(dialog).getByText("Alineación indebida")).toBeTruthy();
-  expect(within(dialog).getByText("actor-organizer")).toBeTruthy();
-  expect(within(dialog).getByText("req-1")).toBeTruthy();
-  expect(within(dialog).getByText("sanctions.imposed")).toBeTruthy();
+  expect(within(dialog).getByText("Sanción sin nombre")).toBeTruthy();
+  // The kind is already in the name: no «· Sanción» after it.
+  expect(within(dialog).queryByText("· Sanción")).toBeNull();
+  // The sheet opens on its headline, so the body starts at the top on short screens.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(dialog).getByRole("heading", { level: 2 })),
+  );
+  expect(within(dialog).queryByRole("link", { name: "Abrir recurso" })).toBeNull();
+});
 
+it("keeps the person who started an operation out of a decision the system took", async () => {
+  const user = userEvent.setup();
+  show({
+    kind: "ready",
+    data: {
+      entries: [{ ...entry, action: "results.integrity_review_required", reason: null }],
+      nextCursor: null,
+    },
+  });
+  await user.click(
+    screen.getAllByRole("button", { name: "Ver detalle de Revisión de integridad requerida" })[0]!,
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "La selección pasó a revisión de integridad",
+  });
+  expect(within(dialog).getByRole("heading", { name: "Iniciado por" })).toBeTruthy();
+  expect(within(dialog).queryByRole("heading", { name: "Actor" })).toBeNull();
+  expect(within(dialog).getByText("María Torres")).toBeTruthy();
+});
+
+it("credits a migrated proposal to its original proposer, not to whoever started the review", async () => {
+  const user = userEvent.setup();
+  show(
+    {
+      kind: "ready",
+      data: {
+        entries: [{ ...entry, action: "results.legacy_review_required", reason: null }],
+        nextCursor: null,
+      },
+    },
+    { locale: "en" },
+  );
+  await user.click(screen.getAllByRole("button", { name: /^View detail for / })[0]!);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("heading", { name: "Originally proposed by" })).toBeTruthy();
+  expect(within(dialog).queryByRole("heading", { name: "Triggered by" })).toBeNull();
+  expect(within(dialog).getByText("María Torres")).toBeTruthy();
+});
+
+it("still names the event's competition scope when the competition catalog is unavailable", async () => {
+  const user = userEvent.setup();
+  show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
+  await user.click(screen.getAllByRole("button", { name: "Ver detalle de Sanción impuesta" })[0]!);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("heading", { name: "Competición" })).toBeTruthy();
+  expect(within(dialog).getByText("Nombre no disponible")).toBeTruthy();
+  expect(within(dialog).queryByRole("link", { name: "Nombre no disponible" })).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Detalles técnicos" }));
+  await user.click(within(dialog).getByRole("button", { name: "Copiar ID de la competición" }));
+  expect(await navigator.clipboard.readText()).toBe("competition-1");
+});
+
+it("names the event's competition in the organization history, and copies the UTC instant", async () => {
+  const user = userEvent.setup();
+  show(
+    { kind: "ready", data: { entries: [entry], nextCursor: null } },
+    { competitionOptions: [{ id: "competition-1", label: "Torneo Verano 25" }] },
+  );
+  await user.click(screen.getAllByRole("button", { name: "Ver detalle de Sanción impuesta" })[0]!);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("heading", { name: "Competición" })).toBeTruthy();
+  expect(within(dialog).getByRole("link", { name: "Torneo Verano 25" })).toHaveAttribute(
+    "href",
+    "/orgs/org-1/competitions/competition-1",
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Detalles técnicos" }));
+  await user.click(within(dialog).getByRole("button", { name: "Copiar Fecha UTC" }));
+  expect(await navigator.clipboard.readText()).toBe(entry.occurredAt);
+});
+
+it("writes the headline in English", async () => {
+  const user = userEvent.setup();
+  show({ kind: "ready", data: { entries: [entry], nextCursor: null } }, { locale: "en" });
+  await user.click(screen.getAllByRole("button", { name: "View detail for Sanction imposed" })[0]!);
+  expect(
+    await screen.findByRole("dialog", { name: "María Torres imposed a sanction" }),
+  ).toBeTruthy();
+  expect(screen.getByText("Showing 1 event · Newest first")).toBeTruthy();
+});
+
+it("walks the visible events with Previous and Next in one sheet, then returns focus to the row", async () => {
+  const user = userEvent.setup();
+  const older = {
+    ...entry,
+    id: "entry:2",
+    action: "competitions.entry_approved",
+    actorName: "Diego Ramírez",
+    actorId: "actor-staff",
+    reason: null,
+    occurredAt: "2026-11-09T12:00:00.000Z",
+  };
+  show({ kind: "ready", data: { entries: [entry, older], nextCursor: null } });
+  const table = screen.getByRole("table", { name: "Historial de auditoría" });
+  await user.click(within(table).getByRole("button", { name: "Ver detalle de Sanción impuesta" }));
+  let dialog = await screen.findByRole("dialog", { name: "María Torres impuso una sanción" });
+  const pager = within(dialog).getByRole("navigation", { name: "Recorrer eventos" });
+  expect(within(pager).getByText("Evento 1 de 2")).toBeTruthy();
+  expect(within(pager).getByRole("button", { name: "Anterior" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+
+  await user.click(within(pager).getByRole("button", { name: "Siguiente" }));
+  dialog = await screen.findByRole("dialog", { name: "Diego Ramírez aprobó una inscripción" });
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(within(dialog).getByText("Evento 2 de 2")).toBeTruthy();
+  expect(within(dialog).queryByRole("heading", { name: "Motivo" })).toBeNull();
+  expect(within(dialog).getByRole("button", { name: "Siguiente" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  // Arrow keys stay with scrolling: they do not walk events.
+  await user.keyboard("{ArrowUp}");
+  expect(screen.getByRole("dialog", { name: "Diego Ramírez aprobó una inscripción" })).toBeTruthy();
+
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      within(table).getByRole("button", { name: "Ver detalle de Inscripción aprobada" }),
+    ),
+  );
+});
+
+it("narrows the history by the event's actor or competition from the sheet", async () => {
+  const user = userEvent.setup();
+  const { onFilter } = show(
+    { kind: "ready", data: { entries: [entry], nextCursor: null } },
+    { filters: { action: "sanctions.imposed" } },
+  );
+  await user.click(screen.getAllByRole("button", { name: "Ver detalle de Sanción impuesta" })[0]!);
+  let dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: "Filtrar por este actor" }));
-  expect(onFilter).toHaveBeenCalledWith({ actorId: "actor-organizer" });
+  expect(onFilter).toHaveBeenLastCalledWith({
+    action: "sanctions.imposed",
+    actorId: "actor-organizer",
+  });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await user.click(screen.getAllByRole("button", { name: "Ver detalle de Sanción impuesta" })[0]!);
+  dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Filtrar por esta competición" }));
+  expect(onFilter).toHaveBeenLastCalledWith({
+    action: "sanctions.imposed",
+    competitionId: "competition-1",
+  });
+});
+
+it("keeps the competition fixed on its own audit: no competition shortcut, and no actor one once applied", async () => {
+  const user = userEvent.setup();
+  show(
+    { kind: "ready", data: { entries: [entry], nextCursor: null } },
+    { competitionId: "competition-1", filters: { actorId: "actor-organizer" } },
+  );
+  await user.click(screen.getAllByRole("button", { name: "Ver detalle de Sanción impuesta" })[0]!);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).queryByRole("button", { name: "Filtrar por esta competición" })).toBeNull();
+  expect(within(dialog).queryByRole("button", { name: "Filtrar por este actor" })).toBeNull();
+  expect(within(dialog).queryByRole("heading", { name: "Acotar el historial" })).toBeNull();
+  expect(within(dialog).queryByRole("heading", { name: "Competición" })).toBeNull();
 });
 
 it("leads the organization audit back to its settings and keeps the competition audit without a trail", () => {
@@ -238,21 +517,27 @@ it.each([
   expect(within(table).getByText(label)).toBeTruthy();
 });
 
-it("filters by an exact actor ID that is neither a member nor on the current page", async () => {
+it("filters by an exact actor ID from the advanced search, not from the actor picker", async () => {
   const user = userEvent.setup();
   const { onFilter } = show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
   await user.click(screen.getByRole("combobox", { name: "Actor" }));
-  await user.click(await screen.findByRole("option", { name: "Otro actor por ID…" }));
-  await user.type(screen.getByRole("textbox", { name: "ID del actor" }), " actor-former {Enter}");
+  expect(await screen.findByRole("option", { name: "María Torres" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /por ID/ })).toBeNull();
+  await user.keyboard("{Escape}");
+
+  await user.click(screen.getByRole("button", { name: "Búsqueda avanzada" }));
+  await user.type(
+    await screen.findByRole("textbox", { name: "ID del actor" }),
+    " actor-former {Enter}",
+  );
   expect(onFilter).toHaveBeenLastCalledWith({ actorId: "actor-former" });
 });
 
 it("keeps the actor ID editor open with a field error when the ID exceeds the contract limit", async () => {
   const user = userEvent.setup();
   const { onFilter } = show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
-  await user.click(screen.getByRole("combobox", { name: "Actor" }));
-  await user.click(await screen.findByRole("option", { name: "Otro actor por ID…" }));
-  const input = screen.getByRole("textbox", { name: "ID del actor" });
+  await user.click(screen.getByRole("button", { name: "Búsqueda avanzada" }));
+  const input = await screen.findByRole("textbox", { name: "ID del actor" });
   await user.click(input);
   await user.paste("a".repeat(201));
   await user.keyboard("{Enter}");
@@ -539,6 +824,19 @@ it("keeps applied filters on the next page and resets pagination when filters ch
   await screen.findByRole("table", { name: "Historial de auditoría" });
   expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
   expect(screen.getByRole("combobox", { name: "Actor" })).toHaveTextContent("Todos los actores");
+});
+
+it("follows an affected resource inside the app without also opening the detail", async () => {
+  const user = userEvent.setup();
+  const { router } = serveAudit();
+  const table = await screen.findByRole("table", { name: "Historial de auditoría" });
+  const load = vi.fn();
+  router.subscribe("onBeforeLoad", load);
+  await user.click(within(table).getByRole("link", { name: "Cóndor FC" }));
+  await screen.findByRole("heading", { name: "Sanciones" });
+  expect(load).toHaveBeenCalled();
+  expect(router.state.location.pathname).toBe("/orgs/org-1/competitions/competition-1/sanctions");
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("removes cached entries after a refreshed read returns 403", async () => {

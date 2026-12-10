@@ -53,6 +53,24 @@ const styles = stylex.create({
     flexDirection: "column",
     "--sheet-exit-translate": "0 100%",
   },
+  /**
+   * Bottom sheet below `md`, right panel from `md`. Pure CSS, so crossing the breakpoint never
+   * remounts the content: focus and scroll position survive a rotation or resize.
+   */
+  sideAdaptive: {
+    top: { default: "auto", [media.md]: 0 },
+    right: 0,
+    bottom: 0,
+    left: { default: 0, [media.md]: "auto" },
+    width: { default: "100%", [media.md]: "min(28rem, 90vw)" },
+    maxHeight: { default: "85dvh", [media.md]: "none" },
+    flexDirection: "column",
+    borderTopLeftRadius: { default: "var(--corner-xl)", [media.md]: 0 },
+    borderTopRightRadius: { default: "var(--corner-xl)", [media.md]: 0 },
+    // Below md the sheet touches the bottom edge: keep its last row clear of the home indicator.
+    paddingBottom: { default: "env(safe-area-inset-bottom)", [media.md]: 0 },
+    "--sheet-exit-translate": { default: "0 100%", [media.md]: "100% 0" },
+  },
   sideLeft: {
     top: 0,
     bottom: 0,
@@ -144,6 +162,7 @@ const sideStyles = {
   right: styles.sideRight,
   bottom: styles.sideBottom,
   left: styles.sideLeft,
+  adaptive: styles.sideAdaptive,
 } as const;
 
 export type SheetSide = keyof typeof sideStyles;

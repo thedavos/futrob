@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowUpRightIcon, CheckIcon, CopyIcon, UserIcon } from "@phosphor-icons/react";
+import { useId, useRef, type RefObject } from "react";
+import {
+  ArrowUpRightIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  TrophyIcon,
+  UserIcon,
+} from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
 import type { OrganizationAuditEntryDto } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -10,15 +18,9 @@ import {
   Body,
   Button,
   Caption,
-  MetaItem,
-  MetaList,
-  MetaTerm,
-  MetaValue,
   SectionTitle,
-  Separator,
   Sheet,
   SheetBody,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -26,237 +28,329 @@ import {
   SheetTitle,
   Text,
   TextLink,
-  useCopyToClipboard,
+  vis,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import {
-  auditActionBadgeMeta,
-  auditActionLabel,
-  auditActorInitials,
-  auditObjectMeta,
-} from "./audit-labels.ts";
-import { styles } from "./audit.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+import type { AuditFilters } from "./audit-filters.tsx";
+import { auditActionBadgeMeta, auditActionLabel, auditObjectMeta } from "./audit-labels.ts";
+import {
+  auditActorHeadingKey,
+  auditActorInitials,
+  auditHeadline,
+  auditObjectLabel,
+  auditRelativeTime,
+} from "./audit-narrative.ts";
+import { AuditTechnicalDetails } from "./audit-technical-details.tsx";
+import { AUDIT_DETAIL_TRIGGER } from "./audit-table.tsx";
+import { styles } from "./audit.styles.ts";
 
-function CopyableCode({ label, value }: { readonly label: string; readonly value: string }) {
+/** The control that opened this event, when it is still on screen (desktop row or phone card). */
+function detailTrigger(entryId: string): HTMLElement | null {
+  const triggers = [...document.querySelectorAll<HTMLElement>(`[${AUDIT_DETAIL_TRIGGER}]`)].filter(
+    (element) => element.getAttribute(AUDIT_DETAIL_TRIGGER) === entryId,
+  );
+  return triggers.find((element) => element.getClientRects().length > 0) ?? triggers[0] ?? null;
+}
+
+/**
+ * One sheet for the whole page: the page owns which event is shown (by ID, from the rows on
+ * screen) and whether it is open. Previous and Next walk the visible rows without closing it.
+ */
+export function AuditDetailSheet({
+  entry,
+  open,
+  now,
+  position,
+  filters,
+  competitionScoped,
+  competitionName,
+  onPrevious,
+  onNext,
+  onClose,
+  onFilter,
+}: {
+  /** Stays set while the sheet animates closed, so its content does not blank out. */
+  readonly entry: OrganizationAuditEntryDto | null;
+  readonly open: boolean;
+  readonly now: Date;
+  /** One-based position of `entry` among the visible rows. */
+  readonly position: { readonly index: number; readonly total: number } | null;
+  readonly filters: AuditFilters;
+  /** The competition audit keeps its competition fixed: no competition shortcut there. */
+  readonly competitionScoped: boolean;
+  readonly competitionName?: string;
+  /** Absent at the first visible row. */
+  readonly onPrevious?: () => void;
+  /** Absent at the last visible row. */
+  readonly onNext?: () => void;
+  readonly onClose: () => void;
+  readonly onFilter: (filters: AuditFilters) => void;
+}) {
   const { t } = useI18n();
-  const { isCopied, copyToClipboard } = useCopyToClipboard();
+  const positionId = useId();
+  // Open on the headline: it names the event, and the body stays scrolled to the top on short
+  // screens instead of jumping to the first control.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
   return (
-    <div {...applyStyles(styles.copyValueRow)}>
-      <code {...applyStyles(styles.monoValue)}>{value}</code>
-      <Button
-        aria-label={t("audit.detail.copyLabel", { field: label })}
-        dense
-        onClick={() => void copyToClipboard(value)}
-        type="button"
-        variant="ghost"
+    <Sheet open={open && entry !== null} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+      <SheetContent
+        closeLabel={t("audit.detail.close")}
+        finalFocus={() => (entry ? detailTrigger(entry.id) : null)}
+        initialFocus={titleRef}
+        side="adaptive"
       >
-        {isCopied ? (
-          <>
-            <CheckIcon aria-hidden="true" size={14} />
-            {t("audit.detail.copied")}
-          </>
-        ) : (
-          <>
-            <CopyIcon aria-hidden="true" size={14} />
-            {t("audit.detail.copy")}
-          </>
-        )}
-      </Button>
-    </div>
+        {entry ? (
+          <AuditDetailContent
+            competitionName={competitionName}
+            competitionScoped={competitionScoped}
+            entry={entry}
+            filters={filters}
+            now={now}
+            onClose={onClose}
+            onFilter={onFilter}
+            onNext={onNext}
+            onPrevious={onPrevious}
+            position={position}
+            positionId={positionId}
+            titleRef={titleRef}
+          />
+        ) : null}
+      </SheetContent>
+    </Sheet>
   );
 }
 
-export function AuditDetailSheet({
+function AuditDetailContent({
   entry,
-  activeActorFilter,
+  now,
+  position,
+  positionId,
+  filters,
+  competitionScoped,
+  competitionName,
+  onPrevious,
+  onNext,
   onClose,
-  onFilterByActor,
+  onFilter,
+  titleRef,
 }: {
-  readonly entry: OrganizationAuditEntryDto | null;
-  readonly activeActorFilter?: string;
+  readonly entry: OrganizationAuditEntryDto;
+  readonly now: Date;
+  readonly position: { readonly index: number; readonly total: number } | null;
+  readonly positionId: string;
+  readonly filters: AuditFilters;
+  readonly competitionScoped: boolean;
+  readonly competitionName?: string;
+  readonly onPrevious?: () => void;
+  readonly onNext?: () => void;
   readonly onClose: () => void;
-  readonly onFilterByActor?: (actorId: string) => void;
+  readonly onFilter: (filters: AuditFilters) => void;
+  readonly titleRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const { t, locale } = useI18n();
-  const localFormatter = getDateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  });
-  const utcFormatter = getDateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-    timeZone: "UTC",
-  });
-
-  if (!entry) {
-    return (
-      <Sheet open={false} onOpenChange={(open) => (!open ? onClose() : undefined)}>
-        <SheetContent closeLabel={t("audit.detail.close")} side="right" />
-      </Sheet>
-    );
-  }
-
   const badgeMeta = auditActionBadgeMeta(entry.action);
   const BadgeIcon = badgeMeta.icon;
-  const actionLabel = auditActionLabel(entry.action, t);
   const objectMeta = auditObjectMeta(entry.object.type, t);
   const ObjectIcon = objectMeta.icon;
-  const actorLabel = entry.actorName ?? entry.actorId ?? t("audit.systemActor");
-  const occurred = new Date(entry.occurredAt);
-  const canFilterActor =
-    Boolean(entry.actorId) && Boolean(onFilterByActor) && entry.actorId !== activeActorFilter;
+  const objectLabel = auditObjectLabel(entry, t);
+  const headline = auditHeadline(entry, t);
+  const exact = getDateTimeFormat(locale, { dateStyle: "long", timeStyle: "medium" }).format(
+    new Date(entry.occurredAt),
+  );
+
+  const narrowByActor =
+    entry.actorId && entry.actorId !== filters.actorId ? entry.actorId : undefined;
+  const narrowByCompetition =
+    !competitionScoped && entry.competitionId && entry.competitionId !== filters.competitionId
+      ? entry.competitionId
+      : undefined;
+  const narrow = (next: AuditFilters) => {
+    onFilter(next);
+    onClose();
+  };
+  const positionLabel = position
+    ? t("audit.detail.position", { index: position.index, total: position.total })
+    : null;
 
   return (
-    <Sheet open onOpenChange={(open) => (!open ? onClose() : undefined)}>
-      <SheetContent closeLabel={t("audit.detail.close")} side="right">
-        <SheetHeader>
-          <div {...applyStyles(styles.sheetHeaderBadge)}>
-            <Badge variant={badgeMeta.variant}>
-              {BadgeIcon ? (
-                <BadgeIcon aria-hidden="true" {...applyStyles(styles.badgeIcon)} />
-              ) : null}
-              {actionLabel}
-            </Badge>
-          </div>
-          <SheetTitle>{entry.object.label ?? entry.object.id}</SheetTitle>
-          <SheetDescription>
-            <time dateTime={entry.occurredAt}>{localFormatter.format(occurred)}</time>
-          </SheetDescription>
-        </SheetHeader>
+    <>
+      <SheetHeader>
+        <div {...applyStyles(styles.sheetHeaderMeta)}>
+          <Badge variant={badgeMeta.variant}>
+            {BadgeIcon ? <BadgeIcon aria-hidden="true" {...applyStyles(styles.badgeIcon)} /> : null}
+            {auditActionLabel(entry.action, t)}
+          </Badge>
+          <Caption as="span">
+            {/* Plain text: the exact time is the description below, and a focusable tooltip
+                here would take the sheet's initial focus. */}
+            <time dateTime={entry.occurredAt}>
+              {auditRelativeTime(entry.occurredAt, now, locale)}
+            </time>
+          </Caption>
+        </div>
+        <SheetTitle className={styles.sheetTitle} ref={titleRef} tabIndex={-1}>
+          {headline}
+        </SheetTitle>
+        <SheetDescription>
+          <time dateTime={entry.occurredAt}>{exact}</time>
+        </SheetDescription>
+      </SheetHeader>
 
-        <SheetBody>
-          <div {...applyStyles(styles.sheetBodyStack)}>
-            <section {...applyStyles(styles.sheetSection)}>
-              <SectionTitle as="h3">{t("audit.detail.reason")}</SectionTitle>
-              {entry.reason ? (
-                <div {...applyStyles(styles.reasonBlock)}>
-                  <Body>{entry.reason}</Body>
-                </div>
+      <SheetBody>
+        <div {...applyStyles(styles.sheetBodyStack)}>
+          <section {...applyStyles(styles.sheetSection)}>
+            <SectionTitle as="h3">{t("audit.detail.object")}</SectionTitle>
+            <div {...applyStyles(styles.objectCell)}>
+              <ObjectIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
+              {entry.object.href ? (
+                <TextLink className={styles.sheetLink} render={<Link to={entry.object.href} />}>
+                  {objectLabel}
+                </TextLink>
               ) : (
-                <Caption>{t("audit.noReason")}</Caption>
+                <Text tone="default">{objectLabel}</Text>
               )}
-            </section>
+              {entry.object.label ? <Caption>· {objectMeta.label}</Caption> : null}
+            </div>
+          </section>
 
+          {/* Without the catalog (a reader may lack competitions.read) the event still names
+              its scope: no link to a page the reader may be denied, and the ID stays in the
+              technical details. */}
+          {!competitionScoped && entry.competitionId ? (
             <section {...applyStyles(styles.sheetSection)}>
-              <SectionTitle as="h3">{t("audit.detail.object")}</SectionTitle>
+              <SectionTitle as="h3">{t("audit.detail.competition")}</SectionTitle>
               <div {...applyStyles(styles.objectCell)}>
-                <ObjectIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
-                {entry.object.href ? (
-                  <TextLink href={entry.object.href}>
-                    {entry.object.label ?? entry.object.id}
+                <TrophyIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
+                {competitionName ? (
+                  <TextLink
+                    className={styles.sheetLink}
+                    render={
+                      <Link
+                        params={{ orgId: entry.organizationId, competitionId: entry.competitionId }}
+                        to="/orgs/$orgId/competitions/$competitionId"
+                      />
+                    }
+                  >
+                    {competitionName}
                   </TextLink>
                 ) : (
-                  <Text tone="default">{entry.object.label ?? entry.object.id}</Text>
+                  <Text tone="muted">{t("audit.detail.unnamedCompetition")}</Text>
                 )}
-                <Caption>· {objectMeta.label}</Caption>
               </div>
             </section>
+          ) : null}
 
+          {entry.reason ? (
             <section {...applyStyles(styles.sheetSection)}>
-              <SectionTitle as="h3">{t("audit.detail.actor")}</SectionTitle>
-              <div {...applyStyles(styles.actorDetailRow)}>
-                <div {...applyStyles(styles.actorCell)}>
-                  <Avatar aria-hidden="true" className={styles.avatar}>
-                    <AvatarFallback>
-                      {entry.actorName ? (
-                        auditActorInitials(entry.actorName)
-                      ) : (
-                        <UserIcon aria-hidden="true" size={12} />
-                      )}
-                    </AvatarFallback>
-                  </Avatar>
-                  <Text tone={entry.actorId ? "default" : "muted"} weight="medium">
-                    {actorLabel}
-                  </Text>
-                </div>
-                {canFilterActor ? (
+              <SectionTitle as="h3">{t("audit.detail.reason")}</SectionTitle>
+              <div {...applyStyles(styles.reasonBlock)}>
+                <Body>{entry.reason}</Body>
+              </div>
+            </section>
+          ) : null}
+
+          <section {...applyStyles(styles.sheetSection)}>
+            <SectionTitle as="h3">{t(auditActorHeadingKey(entry))}</SectionTitle>
+            <div {...applyStyles(styles.actorCell)}>
+              <Avatar aria-hidden="true" className={styles.avatar}>
+                <AvatarFallback>
+                  {entry.actorName ? (
+                    auditActorInitials(entry.actorName)
+                  ) : (
+                    <UserIcon aria-hidden="true" size={12} />
+                  )}
+                </AvatarFallback>
+              </Avatar>
+              <Text tone={entry.actorName ? "default" : "muted"} weight="medium">
+                {entry.actorName ??
+                  t(entry.actorId ? "audit.detail.unnamedActor" : "audit.systemActor")}
+              </Text>
+            </div>
+          </section>
+
+          {narrowByActor || narrowByCompetition ? (
+            <section {...applyStyles(styles.sheetSection)}>
+              <SectionTitle as="h3">{t("audit.detail.quickActions")}</SectionTitle>
+              <div {...applyStyles(styles.quickActions)}>
+                {narrowByActor ? (
                   <Button
                     dense
-                    onClick={() => {
-                      if (entry.actorId && onFilterByActor) {
-                        onFilterByActor(entry.actorId);
-                        onClose();
-                      }
-                    }}
+                    onClick={() => narrow({ ...filters, actorId: narrowByActor })}
                     type="button"
                     variant="outline"
                   >
                     {t("audit.detail.filterByActor")}
                   </Button>
                 ) : null}
+                {narrowByCompetition ? (
+                  <Button
+                    dense
+                    onClick={() => narrow({ ...filters, competitionId: narrowByCompetition })}
+                    type="button"
+                    variant="outline"
+                  >
+                    {t("audit.detail.filterByCompetition")}
+                  </Button>
+                ) : null}
               </div>
             </section>
-
-            <Separator />
-
-            <section {...applyStyles(styles.sheetSection)}>
-              <SectionTitle as="h3">{t("audit.detail.technicalTitle")}</SectionTitle>
-              <MetaList columns={1}>
-                <MetaItem>
-                  <MetaTerm>{t("audit.detail.actorId")}</MetaTerm>
-                  <MetaValue>
-                    {entry.actorId ? (
-                      <CopyableCode label={t("audit.detail.actorId")} value={entry.actorId} />
-                    ) : (
-                      <Caption>{t("audit.detail.notRecorded")}</Caption>
-                    )}
-                  </MetaValue>
-                </MetaItem>
-                <MetaItem>
-                  <MetaTerm>{t("audit.detail.correlationId")}</MetaTerm>
-                  <MetaValue>
-                    {entry.requestId ? (
-                      <CopyableCode
-                        label={t("audit.detail.correlationId")}
-                        value={entry.requestId}
-                      />
-                    ) : (
-                      <Caption>{t("audit.detail.notRecorded")}</Caption>
-                    )}
-                  </MetaValue>
-                </MetaItem>
-                <MetaItem>
-                  <MetaTerm>{t("audit.detail.actionCode")}</MetaTerm>
-                  <MetaValue>
-                    <code {...applyStyles(styles.monoValue)}>{entry.action}</code>
-                  </MetaValue>
-                </MetaItem>
-                <MetaItem>
-                  <MetaTerm>{t("audit.detail.eventId")}</MetaTerm>
-                  <MetaValue>
-                    <CopyableCode label={t("audit.detail.eventId")} value={entry.id} />
-                  </MetaValue>
-                </MetaItem>
-                <MetaItem>
-                  <MetaTerm>{t("audit.detail.occurredAtUtc")}</MetaTerm>
-                  <MetaValue>
-                    <time dateTime={entry.occurredAt}>{utcFormatter.format(occurred)} UTC</time>
-                  </MetaValue>
-                </MetaItem>
-              </MetaList>
-            </section>
-          </div>
-        </SheetBody>
-
-        <SheetFooter>
-          {entry.object.href ? (
-            <Button
-              dense
-              nativeButton={false}
-              render={<a href={entry.object.href} />}
-              role="link"
-              variant="secondary"
-            >
-              {t("audit.detail.openObject")}
-              <ArrowUpRightIcon aria-hidden="true" size={14} />
-            </Button>
           ) : null}
-          <SheetClose render={<Button dense type="button" variant="outline" />}>
-            {t("audit.detail.close")}
-          </SheetClose>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+
+          <AuditTechnicalDetails entry={entry} />
+        </div>
+      </SheetBody>
+
+      <SheetFooter className={styles.sheetFooter}>
+        <nav aria-label={t("audit.detail.navigation")} {...applyStyles(styles.sheetPager)}>
+          <Button
+            aria-describedby={positionLabel ? positionId : undefined}
+            dense
+            disabled={!onPrevious}
+            focusableWhenDisabled
+            onClick={onPrevious}
+            type="button"
+            variant="outline"
+          >
+            <CaretLeftIcon aria-hidden="true" size={14} />
+            {t("audit.detail.previous")}
+          </Button>
+          {positionLabel ? (
+            <Caption as="span" className={styles.sheetPosition} id={positionId}>
+              {positionLabel}
+            </Caption>
+          ) : null}
+          <Button
+            aria-describedby={positionLabel ? positionId : undefined}
+            dense
+            disabled={!onNext}
+            focusableWhenDisabled
+            onClick={onNext}
+            type="button"
+            variant="outline"
+          >
+            {t("audit.detail.next")}
+            <CaretRightIcon aria-hidden="true" size={14} />
+          </Button>
+        </nav>
+        {/* Walking events keeps focus on the pager; say where it landed. */}
+        <span aria-live="polite" {...applyStyles(vis.srOnly)}>
+          {positionLabel ? `${positionLabel}: ${headline}` : headline}
+        </span>
+        {entry.object.href ? (
+          <Button
+            dense
+            nativeButton={false}
+            render={<Link to={entry.object.href} />}
+            role="link"
+            variant="secondary"
+          >
+            {t("audit.detail.openObject")}
+            <ArrowUpRightIcon aria-hidden="true" size={14} />
+          </Button>
+        ) : null}
+      </SheetFooter>
+    </>
   );
 }
