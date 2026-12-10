@@ -20,6 +20,7 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey/")({
   preload: false,
   loader: async ({ params, parentMatchPromise }): Promise<CoverLoaderData> => {
     const parentMatch = await parentMatchPromise;
+    if (parentMatch.loaderData?.coverFailed) return { cover: null, failed: true, leaders: [] };
     const preloadedCover = parentMatch.loaderData?.initialCover ?? null;
     if (preloadedCover) {
       const { rankings } = preloadedCover;

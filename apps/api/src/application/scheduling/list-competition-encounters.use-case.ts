@@ -108,6 +108,9 @@ export type ListCompetitionEncountersDependencies = {
   };
 };
 
+/** Smallest batch of Encounter scopes decided at once while filling a page. */
+export const MIN_ENCOUNTER_AUTHORIZATION_BATCH = 64;
+
 function compareCursorKeys(
   left: CompetitionEncounterCursorKey,
   right: CompetitionEncounterCursorKey,
@@ -132,8 +135,9 @@ function keyOfPaired(entry: PairedEncounter): CompetitionEncounterCursorKey {
 /**
  * The Encounters of the competition's active fixture with both Teams known that the
  * actor may read. Every Encounter is decided on its own scope, so a specific deny
- * hides it even from staff. When paginated, cursor filtering and authorization run in
- * bounded chunks so only the page's Teams and official scores are loaded (#406).
+ * hides it even from staff. When paginated, the cursor is applied to the ordered fixture,
+ * authorization runs in growing batches until the page and its look-ahead row are found,
+ * and only the page's Teams and official scores are loaded (#406).
  */
 export class ListCompetitionEncountersUseCase {
   constructor(private readonly deps: ListCompetitionEncountersDependencies) {}
@@ -170,13 +174,17 @@ export class ListCompetitionEncountersUseCase {
     let hasMore: boolean | undefined;
 
     if (pagination) {
+      // One look-ahead row tells whether another readable Encounter follows the page.
       const target = pagination.limit + 1;
       readable = [];
       let cursorIndex = 0;
+      // Batches never shrink to the remaining gap: each decision batch reads grants once
+      // (ADR-0017), so a captain who reads few Encounters still costs O(log n) batches.
+      let batchSize = Math.max(target, MIN_ENCOUNTER_AUTHORIZATION_BATCH);
       while (readable.length < target && cursorIndex < candidates.length) {
-        const needed = target - readable.length;
-        const chunk = candidates.slice(cursorIndex, cursorIndex + needed);
+        const chunk = candidates.slice(cursorIndex, cursorIndex + batchSize);
         cursorIndex += chunk.length;
+        batchSize *= 2;
         const decisions = await this.deps.authorization.decideEach({
           actorId: input.actorId,
           permission: ENCOUNTER_PERMISSION.read,

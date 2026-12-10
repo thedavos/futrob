@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 
 import type { PropsWithChildren } from "react";
-import { QueryClient, QueryClientProvider, type InfiniteData } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  type InfiniteData,
+} from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -12,6 +17,7 @@ import { futrobApiError } from "@futrob/sdk/testing";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { createAppQueryClient } from "@/shared/presentation/query/create-query-client.ts";
 import { useOrganizationCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
+import { listOrganizationCompetitions } from "@/modules/competitions/presentation/competitions-browser-client.ts";
 import { useMeBootstrapQuery } from "@/modules/identity/presentation/identity-queries.ts";
 import { useCompetitionTeamNamesQuery } from "@/modules/statistics/presentation/competition-team-stats/competition-team-stats-queries.ts";
 import {
@@ -23,6 +29,25 @@ import {
 } from "./competition-team-queries.ts";
 import { teamsBrowserClient } from "./teams-browser-client.ts";
 import { teamManagementFixture, teamSummaryFixture } from "./competition-teams-view.fixtures.ts";
+
+const organizationCompetitionFixture: CompetitionDto = {
+  id: "comp-1",
+  organizationId: "org-1",
+  name: "Liga Futrob",
+  status: "published",
+  modality: "fc-clubs",
+  exploreListing: "listed",
+  gameEdition: "FC 26",
+  platform: "playstation",
+  region: "south-america",
+  timeZone: "America/Lima",
+  format: "league",
+  teams: { min: 2, max: 16 },
+  schedule: { startsOn: null, endsOn: null },
+  cover: { kind: "preset", preset: "league" },
+  createdAt: "2026-09-01T00:00:00.000Z",
+  updatedAt: "2026-09-01T00:00:00.000Z",
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -354,52 +379,68 @@ describe("changing a roster role", () => {
     ]);
   });
 
-  it("invalidates byOrganization (including participants variants) when approving a team entry (#406)", async () => {
+  it("refreshes Inicio and the shell selector with one competitions read after approving an entry (#406)", async () => {
     vi.spyOn(teamsBrowserClient, "decideEntry").mockResolvedValueOnce({
       id: "entry-1",
       organizationId: "org-1",
-      competitionId: "competition-1",
+      competitionId: "comp-1",
       teamId: "team-1",
       status: "approved",
       createdAt: "2026-09-01T00:00:00.000Z",
     });
+    let approvedTeamsCount = 1;
+    const competitionReads: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(
+          input instanceof Request ? input.url : String(input),
+          "https://web.test",
+        );
+        if (url.pathname === "/api/v1/organizations/org-1/competitions") {
+          competitionReads.push(url.search);
+          return Response.json({
+            competitions: [{ ...organizationCompetitionFixture, approvedTeamsCount }],
+            organizationTeamsCount: 10,
+          });
+        }
+        return Response.json({ code: "api.not_found" }, { status: 404 });
+      }),
+    );
     const queryClient = createAppQueryClient();
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    // `/me/bootstrap` seeded the shell selector's basic portfolio.
+    queryClient.setQueryData(queryKeys.competitions.byOrganizationSelector("org-1"), {
+      competitions: [organizationCompetitionFixture],
+    });
     const wrapper = ({ children }: PropsWithChildren) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
     const { result } = renderHook(
-      () => useDecideTeamEntryMutation("org-1", "competition-1", "team-1"),
+      () => ({
+        selector: useQuery({
+          queryKey: queryKeys.competitions.byOrganizationSelector("org-1"),
+          queryFn: () => listOrganizationCompetitions("org-1"),
+        }),
+        inicio: useOrganizationCompetitionsQuery("org-1"),
+        decide: useDecideTeamEntryMutation("org-1", "comp-1", "team-1"),
+      }),
       { wrapper },
     );
+    await waitFor(() => expect(result.current.inicio.data?.organizationTeamsCount).toBe(10));
+    expect(competitionReads).toEqual([""]);
 
-    await act(() => result.current.mutateAsync({ entryId: "entry-1", decision: "approve" }));
+    approvedTeamsCount = 2;
+    await act(() => result.current.decide.mutateAsync({ entryId: "entry-1", decision: "approve" }));
 
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: queryKeys.competitions.byOrganization("org-1"),
-    });
+    await waitFor(() =>
+      expect(result.current.inicio.data?.competitions[0]?.approvedTeamsCount).toBe(2),
+    );
+    expect(result.current.selector.data?.competitions[0]?.approvedTeamsCount).toBe(2);
+    expect(competitionReads).toEqual(["", ""]);
   });
 
   it("keeps Inicio's enriched byOrganization cache separate from bootstrap's basic selector portfolio (#406)", async () => {
     const requestedPaths: string[] = [];
-    const baseComp: CompetitionDto = {
-      id: "comp-1",
-      organizationId: "org-1",
-      name: "Liga Futrob",
-      status: "published",
-      modality: "fc-clubs",
-      exploreListing: "listed",
-      gameEdition: "FC 26",
-      platform: "playstation",
-      region: "south-america",
-      timeZone: "America/Lima",
-      format: "league",
-      teams: { min: 2, max: 16 },
-      schedule: { startsOn: null, endsOn: null },
-      cover: { kind: "preset", preset: "league" },
-      createdAt: "2026-09-01T00:00:00.000Z",
-      updatedAt: "2026-09-01T00:00:00.000Z",
-    };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -422,14 +463,18 @@ describe("changing a roster role", () => {
             postAuthDestination: { kind: "organization", organizationId: "org-1" },
             memberships: [],
             accessibleCompetitions: [],
-            organizationCompetitions: [{ organizationId: "org-1", competitions: [baseComp] }],
+            organizationCompetitions: [
+              { organizationId: "org-1", competitions: [organizationCompetitionFixture] },
+            ],
             player: { profile: null, gameAccounts: [], externalClubs: [] },
             teams: { teams: [], activeRosterMembershipId: null },
           });
         }
         if (url.pathname === "/api/v1/organizations/org-1/competitions") {
           return Response.json({
-            competitions: [{ ...baseComp, approvedTeamsCount: 8, pendingTeamsCount: 1 }],
+            competitions: [
+              { ...organizationCompetitionFixture, approvedTeamsCount: 8, pendingTeamsCount: 1 },
+            ],
             organizationTeamsCount: 10,
           });
         }

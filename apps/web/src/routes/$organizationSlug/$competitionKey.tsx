@@ -35,19 +35,25 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
     if (!ref) throw notFound();
     // On a cold load of the cover index route, read `/cover` once and hand it down to
     // the index loader via `parentMatchPromise` instead of calling both `/competition` and `/cover`.
+    // A failed cover read (e.g. one ranking) must not take the portal layout down: fall back to
+    // the competition summary and let the index render its own error.
+    let coverFailed = false;
     if (portalSectionAt(ref, location.pathname) === "cover") {
       const coverRead = await getPublicPortalCover({ data: ref });
       if (coverRead.status === "not_found") throw notFound();
-      if (coverRead.status === "error") throw new Error(PORTAL_UNAVAILABLE);
-      const { competition } = coverRead.data;
-      return {
-        ref,
-        competition,
-        progress: competition.progress ?? null,
-        championName: competition.championName ?? null,
-        origin: getSiteOrigin(),
-        initialCover: coverRead.data,
-      };
+      if (coverRead.status === "ready") {
+        const { competition } = coverRead.data;
+        return {
+          ref,
+          competition,
+          progress: competition.progress ?? null,
+          championName: competition.championName ?? null,
+          origin: getSiteOrigin(),
+          initialCover: coverRead.data,
+          coverFailed,
+        };
+      }
+      coverFailed = true;
     }
 
     const competitionRead = await getPublicPortalCompetition({ data: ref });
@@ -62,6 +68,7 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
       championName: competition.championName ?? null,
       origin: getSiteOrigin(),
       initialCover: null,
+      coverFailed,
     };
   },
   head: ({ loaderData, matches }) => {

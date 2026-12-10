@@ -131,6 +131,39 @@ suite("competition Encounter list authorization on Postgres", () => {
     }
   });
 
+  async function page(actorId: ActorId, competitionId: CompetitionId, limit: number) {
+    const result = await modules.listCompetitionEncounters.execute({
+      actorId,
+      organizationId: ORG,
+      competitionId,
+      pagination: { limit },
+    });
+    return result
+      ? { ids: result.encounters.map((entry) => entry.encounterId), hasMore: result.hasMore }
+      : null;
+  }
+
+  async function pageStatements(actorId: ActorId, competitionId: CompetitionId, limit: number) {
+    const query = vi.spyOn(isolated.pool, "query");
+    await page(actorId, competitionId, limit);
+    const count = query.mock.calls.length;
+    query.mockRestore();
+    return count;
+  }
+
+  it("pages Encounters for a captain who reads one of them with as many statements for 51 as for 2 (#406)", async () => {
+    expect(await page(CAPTAIN, LARGE, 1)).toEqual({ ids: [ownOf(LARGE)], hasMore: false });
+    expect(await page(CAPTAIN, SMALL, 1)).toEqual({ ids: [ownOf(SMALL)], hasMore: false });
+
+    await grant(STAFF, ownOf(LARGE), "deny");
+    await grant(STAFF, ownOf(SMALL), "deny");
+    for (const actorId of [STAFF, CAPTAIN, OUTSIDER]) {
+      const small = await pageStatements(actorId, SMALL, 1);
+      const large = await pageStatements(actorId, LARGE, 1);
+      expect({ actorId, large }).toEqual({ actorId, large: small });
+    }
+  });
+
   async function seed(app: AppModules, schema: IsolatedSchema) {
     await seedActors(schema.pool, ORGANIZER, STAFF, CAPTAIN, OUTSIDER, FOREIGN_ORGANIZER);
     for (const [id, slug, organizer] of [

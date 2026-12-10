@@ -476,11 +476,8 @@ describe("GET /api/v1/organizations/:organizationId/encounters/:encounterId", ()
     expect(page1.encounters).toHaveLength(2);
     expect(page1.encounters.some((e) => e.encounterId === deniedEncounterId)).toBe(false);
     expect(typeof page1.nextCursor).toBe("string");
-    const authorizedScopesPage1 = decideEachSpy.mock.calls.reduce(
-      (sum, [arg]) => sum + arg.scopes.length,
-      0,
-    );
-    expect(authorizedScopesPage1).toBeLessThan(6);
+    // The page and its look-ahead row are decided in one batch, never one call per gap.
+    expect(decideEachSpy).toHaveBeenCalledTimes(1);
     expect(scoresByEncountersSpy).toHaveBeenCalledWith(
       ids.competitionId,
       page1.encounters.map((e) => e.encounterId),
@@ -503,6 +500,29 @@ describe("GET /api/v1/organizations/:organizationId/encounters/:encounterId", ()
     expect(collected).toHaveLength(5);
     expect(collected.some((e) => e.encounterId === deniedEncounterId)).toBe(false);
     expect(new Set(collected.map((e) => e.encounterId)).size).toBe(5);
+
+    // A reader who sees one Encounter: limit=1 still decides the fixture in one batch,
+    // returns that row and no cursor.
+    const visibleEncounterId = plan.stages[0]!.rounds[1]!.encounters[0]!.id;
+    decideEachSpy.mockClear();
+    decideEachSpy.mockImplementation(async (request) =>
+      request.scopes.map((scope) => {
+        const allowed = scope.encounterId === visibleEncounterId;
+        return {
+          allowed,
+          permission: request.permission,
+          scope,
+          reason: allowed ? "allowed" : "denied",
+        };
+      }),
+    );
+    const single = await parseResponse(
+      listCompetitionEncountersResponseSchema,
+      await app.request(`${listUrl}?limit=1`, { headers: serviceHeaders("actor-reader") }),
+    );
+    expect(single.encounters.map((e) => e.encounterId)).toEqual([visibleEncounterId]);
+    expect(single.nextCursor).toBeNull();
+    expect(decideEachSpy).toHaveBeenCalledTimes(1);
   });
 
   it("paginates competition encounters with opt-in limit/cursor and omits nextCursor on legacy calls (#406)", async () => {

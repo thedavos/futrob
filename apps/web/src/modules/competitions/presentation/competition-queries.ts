@@ -18,6 +18,7 @@ import type {
 } from "@futrob/api-contracts";
 import { exploreCompetitionsQuerySchema } from "@futrob/api-contracts";
 import type { CoverSelection } from "@/modules/competitions/presentation/competition-profile-fields-value.ts";
+import { invalidateOrganizationCompetitions } from "@/modules/competitions/presentation/organization-competitions-cache.ts";
 import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
@@ -112,11 +113,23 @@ export function useOrganizationCompetitionsQuery(
   organizationId: string,
   options?: { readonly include?: "participants" },
 ) {
+  const queryClient = useQueryClient();
   const include = options?.include;
   const baseKey = queryKeys.competitions.byOrganization(organizationId);
   return useQuery({
     queryKey: include ? ([...baseKey, include] as const) : baseKey,
-    queryFn: () => listOrganizationCompetitions(organizationId, options),
+    queryFn: async () => {
+      const data = await listOrganizationCompetitions(organizationId, options);
+      // The enriched list is a superset of the shell selector's portfolio: refresh it too so
+      // the selector does not repeat the same request (see `invalidateOrganizationCompetitions`).
+      if (!include) {
+        queryClient.setQueryData(
+          queryKeys.competitions.byOrganizationSelector(organizationId),
+          data,
+        );
+      }
+      return data;
+    },
     enabled: organizationId.length > 0,
   });
 }
@@ -174,9 +187,7 @@ export function useAddCompetitionParticipantMutation(
         queryClient.invalidateQueries({
           queryKey: queryKeys.competitions.participants(organizationId, competitionId),
         }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.competitions.byOrganization(organizationId),
-        }),
+        invalidateOrganizationCompetitions(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: queryKeys.competitions.teams(organizationId) }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
@@ -196,9 +207,7 @@ export function useRemoveCompetitionParticipantMutation(
       queryClient.invalidateQueries({
         queryKey: queryKeys.competitions.participants(organizationId, competitionId),
       }),
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.competitions.byOrganization(organizationId),
-      }),
+      invalidateOrganizationCompetitions(queryClient, organizationId),
       queryClient.invalidateQueries({
         queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
       }),
@@ -249,9 +258,7 @@ export function usePublishCompetitionMutation(organizationId: string, competitio
         queryClient.invalidateQueries({
           queryKey: queryKeys.competitions.draft(organizationId, competitionId),
         }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.competitions.byOrganization(organizationId),
-        }),
+        invalidateOrganizationCompetitions(queryClient, organizationId),
       ]);
     },
   });
@@ -268,9 +275,7 @@ export function useCompetitionRegistrationMutation(organizationId: string, compe
         queryClient.invalidateQueries({
           queryKey: queryKeys.competitions.draft(organizationId, competitionId),
         }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.competitions.byOrganization(organizationId),
-        }),
+        invalidateOrganizationCompetitions(queryClient, organizationId),
       ]);
     },
   });
@@ -293,9 +298,7 @@ export function useCompetitionLifecycleMutation(organizationId: string, competit
         command.action === "delete_draft"
           ? Promise.resolve()
           : queryClient.invalidateQueries({ queryKey: draftKey }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.competitions.byOrganization(organizationId),
-        }),
+        invalidateOrganizationCompetitions(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: queryKeys.competitions.mine() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.billing.plan(organizationId) }),
       ]);
@@ -325,9 +328,7 @@ export function useUpdateCompetitionCoverMutation(organizationId: string, compet
     },
     onSuccess: async (draft) => {
       queryClient.setQueryData(queryKeys.competitions.draft(organizationId, competitionId), draft);
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.competitions.byOrganization(organizationId),
-      });
+      await invalidateOrganizationCompetitions(queryClient, organizationId);
     },
   });
 }
@@ -357,9 +358,7 @@ export function useUpdateCompetitionExploreListingMutation(
     onSuccess: async (draft) => {
       queryClient.setQueryData(queryKeys.competitions.draft(organizationId, competitionId), draft);
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.competitions.byOrganization(organizationId),
-        }),
+        invalidateOrganizationCompetitions(queryClient, organizationId),
         queryClient.invalidateQueries({
           queryKey: [...queryKeys.competitions.all, "explore"],
         }),
@@ -430,9 +429,7 @@ export function useCreateCompetitionDraftMutation(organizationId: string) {
       return createCompetitionDraft(organizationId, { ...request, cover: resolved });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.competitions.byOrganization(organizationId),
-      });
+      await invalidateOrganizationCompetitions(queryClient, organizationId);
     },
   });
 }
