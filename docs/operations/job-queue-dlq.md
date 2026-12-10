@@ -116,7 +116,9 @@ recibe `409` y confirma el mensaje sin ejecutar nada.
 
 1. **Pausar los Cron de staging** (dashboard → Workers → `futrob-web-staging` → Settings →
    Trigger events, eliminar ambos Cron). Así `run-next` no reclama el job de prueba antes que el
-   consumidor y el redrive demuestra la ejecución que causa la Queue.
+   consumidor y el redrive demuestra la ejecución que causa la Queue. Cloudflare tarda hasta 15
+   minutos en propagar el cambio: esperar hasta que los Workers Logs de `futrob-web-staging` pasen
+   15 minutos sin invocaciones `scheduled` antes de seguir.
 2. **Crear un job desechable persistido** en el API de staging:
    `POST https://api.staging.futrob.app/api/v1/internal/game-data/sync-jobs` con
    `INTERNAL_JOB_SECRET` y un cuerpo válido (`organizationId` de una organización de prueba,
@@ -129,12 +131,15 @@ recibe `409` y confirma el mensaje sin ejecutar nada.
    de `futrob-web-staging`, los cuatro eventos de Sentry (`environment:staging`, `job_id=<id>`), el
    mensaje en `futrob-job-dlq-staging` (dashboard → Messages → List) y la ejecución fallida de
    `Job DLQ Backlog` para `futrob-job-dlq-staging` (con `required: "true"`).
-6. **Restablecer** `INTERNAL_JOB_SECRET` del Worker de staging al valor de su API. Con los Cron
-   pausados, el job sigue `queued`: ningún proceso lo ha ejecutado aún.
+6. **Restablecer** `INTERNAL_JOB_SECRET` del Worker de staging al valor de su API. Justo antes de
+   republicar, confirmar que el job sigue `queued`: los logs del API de staging no muestran ningún
+   `run-next` ni `POST …/sync-jobs/<id>/run` con éxito para ese `id` desde su creación (los cuatro
+   intentos del paso 5 respondieron `401` sin reclamarlo).
 7. **Redrive en staging:** volver a publicar el mismo cuerpo en `futrob-job-queue-staging`.
    Registrar en los logs de `futrob-web-staging` `queue.message.settled jobId=<id> status=…` y, en
    los logs del API de staging, el `POST /internal/game-data/sync-jobs/<id>/run` con
-   `X-Request-ID=<requestId>` que lo ejecutó. Con `status=succeeded`, confirmar (_Acknowledge_)
+   `X-Request-ID=<requestId>` que lo ejecutó: la transición de `queued` a `succeeded` debe venir de
+   esa petición del consumidor, no de una lectura de un estado ya terminal. Con `status=succeeded`, confirmar (_Acknowledge_)
    solo la copia en `futrob-job-dlq-staging` y comprobar que la siguiente ejecución de
    `Job DLQ Backlog` mide `backlog_count=0` para esa cola.
 8. **Reactivar y verificar los Cron** (paso aparte): restaurar `* * * * *` y `7 * * * *`
