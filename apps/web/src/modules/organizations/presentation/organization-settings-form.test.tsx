@@ -21,6 +21,7 @@ import type {
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { futrobApiError } from "@futrob/sdk/testing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
@@ -320,7 +321,7 @@ function createPageQueryClient(organizationId: string, canEdit = true, canAudit 
 }
 
 describe("OrganizationSettingsPage", () => {
-  it("mounts the loading status empty outside aria-busy, publishes the message on the same node, and clears it when the profile loads", async () => {
+  it("announces loading once through the layout's live region, outside aria-busy, and clears it when the profile loads", async () => {
     let resolveProfile!: (value: OrganizationProfileDto) => void;
     mocks.getProfile.mockImplementationOnce(
       () =>
@@ -332,6 +333,7 @@ describe("OrganizationSettingsPage", () => {
     const client = createPageQueryClient(profile.organizationId);
     const { container } = render(
       <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <LiveStatusRegion />
         <QueryTestProvider client={client}>
           <OrganizationSettingsPage organizationId={profile.organizationId} />
         </QueryTestProvider>
@@ -340,7 +342,6 @@ describe("OrganizationSettingsPage", () => {
 
     const status = screen.getByRole("status");
     const profileContainer = container.querySelector("[data-slot='organization-settings-profile']");
-    expect(status).toHaveTextContent("");
     expect(status.closest("[aria-busy='true']")).toBeNull();
     expect(screen.getByRole("main")).not.toHaveAttribute("aria-busy", "true");
     expect(profileContainer).toHaveAttribute("aria-busy", "true");
@@ -372,6 +373,7 @@ describe("OrganizationSettingsPage", () => {
 
     const renderPage = (organizationId: string, locale: Locale = "en") => (
       <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
+        <LiveStatusRegion />
         <QueryTestProvider client={client}>
           <OrganizationSettingsPage organizationId={organizationId} />
         </QueryTestProvider>

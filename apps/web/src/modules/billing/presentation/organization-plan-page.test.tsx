@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { EffectiveAccessDto } from "@futrob/api-contracts";
 import { BILLING_PERMISSION } from "@futrob/billing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import { OrganizationPlanPageView, OrganizationPlanRoute } from "./organization-plan-page.tsx";
 import {
   freePlanFixture,
@@ -83,7 +84,8 @@ describe("organization plan page", () => {
   it("reserves the plan layout while loading, keeps status outside aria-busy, and hides the provisional table", async () => {
     render(
       <I18nProvider initialLocale="es">
-        <OrganizationPlanPageView state={{ kind: "loading" }} />
+        <LiveStatusRegion />
+        <OrganizationPlanPageView organizationId="org-1" state={{ kind: "loading" }} />
       </I18nProvider>,
     );
 
@@ -110,7 +112,8 @@ describe("organization plan page", () => {
   it("keeps the loading status mounted across ready transition and exposes the history table once loaded", async () => {
     const { rerender } = render(
       <I18nProvider initialLocale="es">
-        <OrganizationPlanPageView state={{ kind: "loading" }} />
+        <LiveStatusRegion />
+        <OrganizationPlanPageView organizationId="org-1" state={{ kind: "loading" }} />
       </I18nProvider>,
     );
 
@@ -120,7 +123,11 @@ describe("organization plan page", () => {
 
     rerender(
       <I18nProvider initialLocale="es">
-        <OrganizationPlanPageView state={{ kind: "ready", plan: proPlanFixture }} />
+        <LiveStatusRegion />
+        <OrganizationPlanPageView
+          organizationId="org-1"
+          state={{ kind: "ready", plan: proPlanFixture }}
+        />
       </I18nProvider>,
     );
 
@@ -164,6 +171,9 @@ describe("organization plan page", () => {
     renderRoute();
 
     expect(await screen.findByText("No puedes ver el plan")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Volver a la organización" }).getAttribute("href"),
+    ).toBe("/orgs/org-1");
     expect(fetch.mock.calls.some(([request]) => String(request).includes("/billing/plan"))).toBe(
       false,
     );
@@ -293,6 +303,7 @@ describe("organization plan page", () => {
     render(
       <I18nProvider initialLocale="es">
         <OrganizationPlanPageView
+          organizationId="org-1"
           state={{
             kind: "ready",
             plan: {

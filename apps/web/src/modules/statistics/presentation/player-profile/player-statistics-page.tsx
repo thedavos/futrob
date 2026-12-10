@@ -38,6 +38,7 @@ import {
   type PlayerStatisticsCalendarRange,
 } from "./player-statistics-period.ts";
 import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 const PlayerProfileCharts = lazy(() =>
   import("./player-profile-charts.tsx").then((module) => ({
@@ -55,13 +56,6 @@ const styles = stylex.create({
     alignItems: "center",
     gap: "1rem",
     marginBottom: "2rem",
-  },
-  error: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.75rem",
   },
   ready: {
     display: "flex",
@@ -182,14 +176,11 @@ function PlayerStatisticsPageLoaded({
       </div>
       {profileQuery.isPending ? <ProfileLoading t={t} /> : null}
       {profileQuery.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription {...applyStyles(styles.error)}>
-            <span>{t("player.statistics.error")}</span>
-            <Button onClick={() => void profileQuery.refetch()} variant="secondary">
-              {t("player.retry")}
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <RetryAlert
+          message={t("player.statistics.error")}
+          retry={() => void profileQuery.refetch()}
+          t={t}
+        />
       ) : null}
       {profileQuery.data?.status === "needs_club" ? (
         <ProfileEmpty

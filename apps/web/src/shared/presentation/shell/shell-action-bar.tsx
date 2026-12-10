@@ -1,44 +1,184 @@
 import * as stylex from "@stylexjs/stylex";
-import { ActionBar, ActionBarEnd, ActionBarStart, applyStyles } from "@futrob/ui";
+import { DotsThreeIcon } from "@phosphor-icons/react";
+import {
+  ActionBar,
+  ActionBarEnd,
+  ActionBarStart,
+  AdaptiveDialog,
+  AdaptiveDialogBody,
+  AdaptiveDialogContent,
+  AdaptiveDialogHeader,
+  AdaptiveDialogTitle,
+  AdaptiveDialogTrigger,
+  applyStyles,
+  Button,
+} from "@futrob/ui";
+import { media } from "@futrob/ui/styles/media.stylex";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { splitShellBarActions, type ShellBarAction } from "./shell-bar-actions.ts";
 
 const styles = stylex.create({
-  // The host only marks where the bar mounts; the portaled ActionBar joins the
-  // shell's own flex layout.
-  host: { display: "contents" },
+  // The bar joins the shell's own flex layout; the wrapper only decides whether it shows.
+  visible: { display: "contents" },
+  hidden: { display: "none" },
+  // Shell commands live in the top command bar from `md`, so the bar shows only below it.
+  belowMd: { display: { default: "contents", [media.md]: "none" } },
+  slot: { display: "contents" },
+  shellActions: {
+    display: { default: "flex", [media.md]: "none" },
+    flexShrink: 0,
+    alignItems: "center",
+    gap: "0.5rem",
+  },
+  overflowList: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.5rem",
+  },
+  overflowItem: {
+    width: "100%",
+    justifyContent: "flex-start",
+  },
 });
 
-const HostContext = createContext<HTMLElement | null>(null);
-const SetHostContext = createContext<((node: HTMLElement | null) => void) | null>(null);
+type Slots = { readonly start: HTMLElement | null; readonly end: HTMLElement | null };
+
+type ShellActionBarContextValue = {
+  readonly slots: Slots;
+  readonly setStart: (node: HTMLElement | null) => void;
+  readonly setEnd: (node: HTMLElement | null) => void;
+  readonly pageActions: number;
+  /** Ref callback for a page's portaled actions: counts it while it is mounted. */
+  readonly registerPage: (node: HTMLElement | null) => (() => void) | undefined;
+};
+
+const ShellActionBarContext = createContext<ShellActionBarContextValue | null>(null);
 
 /**
- * Owns the DOM node where a page's action bar mounts. Pages render their
- * controls with `ShellActionBarPortal`, so the controls stay ordinary React
- * children of the page (live props, no copied nodes in shell state) while the
- * bar itself sits in the shell chrome below the scrolling main area.
+ * Owns the single bottom action bar of the shell. Pages render their controls with
+ * `ShellActionBarPortal`, so the controls stay ordinary React children of the page (live
+ * props, no copied nodes in shell state) while the bar sits below the scrolling main area.
+ * The shell adds its contextual commands below `md`, where the top command bar is hidden.
  */
 export function ShellActionBarProvider({ children }: { readonly children: ReactNode }) {
-  const [host, setHost] = useState<HTMLElement | null>(null);
+  const [start, setStart] = useState<HTMLElement | null>(null);
+  const [end, setEnd] = useState<HTMLElement | null>(null);
+  const [pageActions, setPageActions] = useState(0);
+  const [registerPage] = useState(() => (node: HTMLElement | null) => {
+    if (!node) return undefined;
+    setPageActions((count) => count + 1);
+    return () => {
+      setPageActions((count) => count - 1);
+    };
+  });
   return (
-    <SetHostContext.Provider value={setHost}>
-      <HostContext.Provider value={host}>{children}</HostContext.Provider>
-    </SetHostContext.Provider>
+    <ShellActionBarContext.Provider
+      value={{ slots: { start, end }, setStart, setEnd, pageActions, registerPage }}
+    >
+      {children}
+    </ShellActionBarContext.Provider>
   );
 }
 
-/** Mount point for the page action bar; place it where the bar belongs in the shell layout. */
-export function ShellActionBarHost() {
-  const setHost = useContext(SetHostContext);
-  if (!setHost) {
-    throw new Error("ShellActionBarHost must be used within ShellActionBarProvider");
-  }
-  return <div data-slot="shell-action-bar-host" ref={setHost} {...applyStyles(styles.host)} />;
+function useShellActionBarContext(component: string): ShellActionBarContextValue {
+  const context = useContext(ShellActionBarContext);
+  if (!context) throw new Error(`${component} must be used within ShellActionBarProvider`);
+  return context;
 }
 
 /**
- * Renders the page's action bar into the shell host. Renders nothing outside a
- * provider or before the host mounts (SSR and first client render).
+ * The bottom action bar, placed where it belongs in the shell layout. Page actions take
+ * priority: while a page registers them, every shell command moves into `⋯`. Without page
+ * actions the first shell command stays visible and only the rest go into `⋯`, so the
+ * overflow appears only when there are real secondary actions.
+ */
+export function ShellActionBarHost({
+  shellActions = [],
+}: {
+  /** The shell's contextual commands, the same ones the desktop command bar shows. */
+  readonly shellActions?: readonly ShellBarAction[];
+}) {
+  const { setStart, setEnd, pageActions } = useShellActionBarContext("ShellActionBarHost");
+  const hasPageActions = pageActions > 0;
+  const { primary, secondary } = splitShellBarActions(shellActions, hasPageActions);
+  const visibility = hasPageActions
+    ? styles.visible
+    : shellActions.length > 0
+      ? styles.belowMd
+      : styles.hidden;
+
+  return (
+    <div data-slot="shell-action-bar-host" {...applyStyles(visibility)}>
+      <ActionBar>
+        <ActionBarStart ref={setStart} />
+        <ActionBarEnd>
+          <div ref={setEnd} {...applyStyles(styles.slot)} />
+          {primary || secondary.length > 0 ? (
+            <div data-slot="shell-action-bar-commands" {...applyStyles(styles.shellActions)}>
+              {primary ? (
+                <Button
+                  disabled={primary.disabled}
+                  onClick={primary.onSelect}
+                  type="button"
+                  variant={primary.variant === "default" ? "default" : "outline"}
+                >
+                  {primary.label}
+                </Button>
+              ) : null}
+              {secondary.length > 0 ? <ShellActionOverflow actions={secondary} /> : null}
+            </div>
+          ) : null}
+        </ActionBarEnd>
+      </ActionBar>
+    </div>
+  );
+}
+
+/** `⋯`: the secondary shell commands in the adaptive overlay (bottom sheet below `md`). */
+export function ShellActionOverflow({ actions }: { readonly actions: readonly ShellBarAction[] }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <AdaptiveDialog onOpenChange={setOpen} open={open}>
+      <AdaptiveDialogTrigger
+        aria-label={t("shell.actions.more")}
+        render={<Button size="icon" type="button" variant="outline" />}
+      >
+        <DotsThreeIcon aria-hidden="true" size={20} weight="bold" />
+      </AdaptiveDialogTrigger>
+      <AdaptiveDialogContent closeLabel={t("common.close")}>
+        <AdaptiveDialogHeader>
+          <AdaptiveDialogTitle>{t("shell.actions.more")}</AdaptiveDialogTitle>
+        </AdaptiveDialogHeader>
+        <AdaptiveDialogBody>
+          <div {...applyStyles(styles.overflowList)}>
+            {actions.map((action) => (
+              <Button
+                disabled={action.disabled}
+                key={action.id}
+                onClick={() => {
+                  setOpen(false);
+                  action.onSelect();
+                }}
+                type="button"
+                className={styles.overflowItem}
+                variant="ghost"
+              >
+                {action.label}
+              </Button>
+            ))}
+          </div>
+        </AdaptiveDialogBody>
+      </AdaptiveDialogContent>
+    </AdaptiveDialog>
+  );
+}
+
+/**
+ * Renders the page's actions into the shell action bar while the page is mounted. Renders
+ * nothing outside a provider or before the host mounts (SSR and first client render).
  */
 export function ShellActionBarPortal({
   start,
@@ -47,13 +187,19 @@ export function ShellActionBarPortal({
   readonly start?: ReactNode;
   readonly end?: ReactNode;
 }) {
-  const host = useContext(HostContext);
-  if (!host) return null;
-  return createPortal(
-    <ActionBar>
-      {start ? <ActionBarStart>{start}</ActionBarStart> : null}
-      {end ? <ActionBarEnd>{end}</ActionBarEnd> : null}
-    </ActionBar>,
-    host,
+  const context = useContext(ShellActionBarContext);
+  const endSlot = context?.slots.end;
+  if (!context || !endSlot) return null;
+  const startSlot = context.slots.start;
+  return (
+    <>
+      {createPortal(
+        <div data-slot="page-actions" ref={context.registerPage} {...applyStyles(styles.slot)}>
+          {end}
+        </div>,
+        endSlot,
+      )}
+      {start && startSlot ? createPortal(start, startSlot) : null}
+    </>
   );
 }

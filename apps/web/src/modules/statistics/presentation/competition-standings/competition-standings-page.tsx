@@ -153,7 +153,7 @@ export function CompetitionStandingsPageView({
     ) : undefined;
 
   return (
-    <PageScaffold actions={headerActions} page="competition.standings">
+    <PageScaffold actions={headerActions} page="competition.standings" width="wide">
       {(() => {
         switch (state.kind) {
           case "loading":

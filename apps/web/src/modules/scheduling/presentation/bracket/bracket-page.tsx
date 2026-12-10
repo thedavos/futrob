@@ -105,7 +105,7 @@ export function CompetitionBracketPageView({
   const scope = { competitionId, organizationId };
   const loadingLabel = state.kind === "loading" ? t("bracket.loading") : "";
   return (
-    <PageScaffold page="competition.bracket">
+    <PageScaffold page="competition.bracket" width="wide">
       <span aria-atomic="true" role="status" {...applyStyles(vis.srOnly)}>
         {loadingLabel}
       </span>

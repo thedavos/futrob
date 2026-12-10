@@ -2,18 +2,9 @@
 
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import {
-  applyStyles,
-  Button,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderDescription,
-  PageHeaderTitle,
-  Skeleton,
-  typography,
-} from "@futrob/ui";
+import { applyStyles, Button, Skeleton, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
+import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PlayerCompetitionsEmptySection } from "./player-competitions-empty-section.tsx";
@@ -22,13 +13,6 @@ import { useMyTeamsQuery } from "./player-queries.ts";
 const LIST_SKELETON_ROWS = [0, 1, 2];
 
 const styles = stylex.create({
-  main: {
-    display: "flex",
-    width: "100%",
-    minHeight: 0,
-    flexGrow: 1,
-    flexDirection: "column",
-  },
   body: {
     marginTop: "1rem",
     display: "flex",
@@ -115,24 +99,21 @@ export function PlayerCompetitionsPage() {
   const teamsQuery = useMyTeamsQuery();
   const competitions = competitionsFromTeams(teamsQuery.data?.teams ?? []);
   const loading = teamsQuery.isPending;
-  const loadingLabel = t("player.competitions.loading");
   const showEmpty = !loading && !teamsQuery.isError && competitions.length === 0;
 
   return (
-    <main {...applyStyles(styles.main)}>
-      <LoadingStatus message={loading ? loadingLabel : ""} />
-      <PageHeader>
-        <PageHeaderTitle>{t("player.competitions.title")}</PageHeaderTitle>
-        <PageHeaderDescription>{t("player.competitions.description")}</PageHeaderDescription>
-        {showEmpty ? null : (
-          <PageHeaderActions>
-            <Button render={<Link to="/player/competitions/explore" />}>
-              {t("player.home.cta.exploreCompetitions")}
-            </Button>
-          </PageHeaderActions>
-        )}
-      </PageHeader>
-
+    <PageScaffold
+      actions={
+        showEmpty ? null : (
+          <Button render={<Link to="/player/competitions/explore" />}>
+            {t("player.home.cta.exploreCompetitions")}
+          </Button>
+        )
+      }
+      fill
+      loading={loading ? t("player.competitions.loading") : null}
+      page="player.competitions"
+    >
       <div aria-busy={loading || undefined} {...applyStyles(styles.body)}>
         {teamsQuery.isError ? (
           <RetryAlert
@@ -174,7 +155,7 @@ export function PlayerCompetitionsPage() {
           </ul>
         ) : null}
       </div>
-    </main>
+    </PageScaffold>
   );
 }
 

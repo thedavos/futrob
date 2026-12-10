@@ -17,7 +17,6 @@ import {
   typography,
 } from "@futrob/ui";
 import type { ParameterlessMessageKey as MessageKey } from "@/shared/presentation/i18n/catalogs.ts";
-import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./organization-plan.styles.ts";
 
@@ -60,11 +59,6 @@ function SkeletonCard({
  * Polite loading announcement kept outside the busy skeleton so assistive
  * technology can hear it, then cleared when the plan state settles.
  */
-export function OrganizationPlanLoadingStatus({ active }: { readonly active: boolean }) {
-  const { t } = useI18n();
-  return <LoadingStatus message={active ? t("billing.loading") : ""} />;
-}
-
 /**
  * Layout-matched bones for Plan y uso. Card titles stay real so the grid does not
  * jump when the plan read resolves.

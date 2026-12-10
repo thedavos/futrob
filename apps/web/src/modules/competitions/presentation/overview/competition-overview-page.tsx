@@ -12,6 +12,7 @@ import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { isPubliclyVisibleStatus } from "@futrob/public-portal";
 import { RESULT_PERMISSION } from "@futrob/results";
 import { applyStyles, PageHeader, PageHeaderDescription, PageHeaderTitle, vis } from "@futrob/ui";
+import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { usePendingActivitiesQuery } from "@/modules/notifications/presentation/activity-queries.ts";
 import { useOrganizationProfileQuery } from "@/modules/organizations/presentation/organization-queries.ts";
 import { portalPath } from "@/modules/public-portal/presentation/public-portal-model.ts";
@@ -380,15 +381,7 @@ export function CompetitionOverviewRoute({
 
 /** Someone in the competition without operator access. Their pages stay in the context menu. */
 export function CompetitionOverviewMember() {
-  const { t } = useI18n();
-  return (
-    <main {...applyStyles(overviewLayout.main)}>
-      <PageHeader>
-        <PageHeaderTitle>{t("competition.overview.memberTitle")}</PageHeaderTitle>
-        <PageHeaderDescription>{t("competition.overview.memberDescription")}</PageHeaderDescription>
-      </PageHeader>
-    </main>
-  );
+  return <PageScaffold page="competition.overviewMember" />;
 }
 
 /** A failed permission read is not the same as lacking the operator role. */

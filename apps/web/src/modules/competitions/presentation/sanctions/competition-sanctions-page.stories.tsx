@@ -8,6 +8,8 @@ import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
+import { withStubRouter } from "@/shared/presentation/stub-router.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   CompetitionSanctionsPageView,
@@ -127,6 +129,7 @@ function Frame({
   return (
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
+        <LiveStatusRegion />
         <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
           {children}
         </div>
@@ -138,6 +141,7 @@ function Frame({
 const meta = {
   title: "Product/Competition/Sanctions",
   parameters: { layout: "fullscreen" },
+  decorators: [withStubRouter],
   args: { scenario: "ready", locale: "es" },
   argTypes: {
     scenario: {
@@ -233,7 +237,14 @@ export const LoadingNarrow: Story = {
   },
 };
 
-export const NotFound: Story = { name: "Sin permiso", args: { scenario: "notFound" } };
+export const NotFound: Story = {
+  name: "Sin permiso",
+  args: { scenario: "notFound" },
+  play: async ({ canvasElement }) => {
+    const exit = within(canvasElement).getByRole("link", { name: "Volver a la competición" });
+    await expect(exit).toHaveAttribute("href", "/orgs/org-1/competitions/competition-1");
+  },
+};
 
 export const LoadError: Story = { name: "Error", args: { scenario: "error" } };
 

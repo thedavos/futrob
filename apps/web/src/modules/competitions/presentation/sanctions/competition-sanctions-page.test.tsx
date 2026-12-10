@@ -13,6 +13,8 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CompetitionSanctionDto } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
+import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { teamSummaryFixture } from "@/modules/teams/presentation/competition-teams-view.fixtures.ts";
 import {
@@ -122,15 +124,17 @@ function renderRoute(view: "competition" | "team" = "competition") {
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale="es">
-        {view === "competition" ? (
-          <CompetitionSanctionsRoute competitionId="competition-1" organizationId="org-1" />
-        ) : (
-          <TeamSanctionsSection
-            competitionId="competition-1"
-            organizationId="org-1"
-            teamId="team-1"
-          />
-        )}
+        <StubRouterProvider>
+          {view === "competition" ? (
+            <CompetitionSanctionsRoute competitionId="competition-1" organizationId="org-1" />
+          ) : (
+            <TeamSanctionsSection
+              competitionId="competition-1"
+              organizationId="org-1"
+              teamId="team-1"
+            />
+          )}
+        </StubRouterProvider>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -150,6 +154,7 @@ describe("Competition sanctions page", () => {
     };
     const { rerender } = render(
       <I18nProvider initialLocale="es">
+        <LiveStatusRegion />
         <CompetitionSanctionsPageView
           commands={commands}
           competitionId="competition-1"
@@ -177,6 +182,7 @@ describe("Competition sanctions page", () => {
 
     rerender(
       <I18nProvider initialLocale="es">
+        <LiveStatusRegion />
         <CompetitionSanctionsPageView
           commands={commands}
           competitionId="competition-1"
@@ -320,6 +326,9 @@ describe("Competition sanctions page", () => {
     renderRoute();
 
     expect(await screen.findByText("Sanciones no disponibles")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Volver a la competición" }).getAttribute("href")).toBe(
+      "/orgs/org-1/competitions/competition-1",
+    );
     expect(screen.queryByText("Sin sanciones")).toBeNull();
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
   });

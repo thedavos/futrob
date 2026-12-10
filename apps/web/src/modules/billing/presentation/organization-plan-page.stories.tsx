@@ -15,6 +15,7 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import { OrganizationPlanPageView, type OrganizationPlanState } from "./organization-plan-page.tsx";
 import type { PlanRequestControls } from "./organization-plan-sections.tsx";
 import { freePlanFixture, proPlanFixture } from "./organization-plan.fixtures.ts";
@@ -88,7 +89,7 @@ function OrganizationPlanStory({ locale, narrow = false, scenario }: StoryArgs) 
     const page = createRoute({
       getParentRoute: () => rootRoute,
       path: "/orgs/$orgId/settings/plan",
-      component: () => <OrganizationPlanPageView state={STATES[scenario]} />,
+      component: () => <OrganizationPlanPageView organizationId="org-1" state={STATES[scenario]} />,
     });
     const pricing = createRoute({
       getParentRoute: () => rootRoute,
@@ -102,6 +103,7 @@ function OrganizationPlanStory({ locale, narrow = false, scenario }: StoryArgs) 
   }, [scenario]);
   return (
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
+      <LiveStatusRegion />
       <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
         <RouterProvider router={router} />
       </div>
@@ -260,7 +262,12 @@ export const Forbidden: Story = {
   name: "Sin permiso",
   args: { scenario: "forbidden" },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText("No puedes ver el plan")).toBeVisible();
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("No puedes ver el plan")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Volver a la organización" })).toHaveAttribute(
+      "href",
+      "/orgs/org-1",
+    );
   },
 };
 

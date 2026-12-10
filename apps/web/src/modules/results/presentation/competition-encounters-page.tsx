@@ -97,7 +97,7 @@ export function CompetitionEncountersStatus({
 }: Pick<ListPage, "page"> & { readonly state: UnresolvedEncountersState }) {
   const { t } = useI18n();
   return (
-    <PageScaffold page={page}>
+    <PageScaffold page={page} width="wide">
       <span aria-atomic="true" role="status" {...applyStyles(vis.srOnly)}>
         {state.kind === "loading" ? t("encounters.list.loading") : ""}
       </span>
@@ -123,7 +123,7 @@ export function CompetitionEncountersPageView({
   const setFilters = onFiltersChange ?? setLocalFilters;
 
   return (
-    <PageScaffold page={page}>
+    <PageScaffold page={page} width="wide">
       <span aria-atomic="true" role="status" {...applyStyles(vis.srOnly)}>
         {state.kind === "loading" ? t("encounters.list.loading") : ""}
       </span>

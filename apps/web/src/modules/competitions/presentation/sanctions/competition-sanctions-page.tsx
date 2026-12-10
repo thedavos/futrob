@@ -16,11 +16,10 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
   Skeleton,
-  vis,
 } from "@futrob/ui";
 import { Link } from "@tanstack/react-router";
-import accessUrl from "@/assets/illustration-permissions.webp";
 import rulesUrl from "@/assets/illustration-rules.webp";
+import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { useCan } from "@/shared/presentation/permissions/use-can.ts";
@@ -128,15 +127,10 @@ export function CompetitionSanctionsPageView({
           />
         ) : null
       }
+      loading={isLoading ? loadingLabel : null}
       page="competition.sanctions"
+      width="wide"
     >
-      <span
-        aria-label={isLoading ? loadingLabel : undefined}
-        role="status"
-        {...applyStyles(vis.srOnly)}
-      >
-        {isLoading ? loadingLabel : null}
-      </span>
       {(() => {
         switch (state.kind) {
           case "loading":
@@ -149,17 +143,19 @@ export function CompetitionSanctionsPageView({
             return <RetryAlert message={t("sanctions.list.error")} retry={state.retry} t={t} />;
           case "not_found":
             return (
-              <EmptyState>
-                <EmptyStateIcon>
-                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
-                </EmptyStateIcon>
-                <EmptyStateCopy>
-                  <EmptyStateTitle>{t("sanctions.list.notFound.title")}</EmptyStateTitle>
-                  <EmptyStateDescription>
-                    {t("sanctions.list.notFound.description")}
-                  </EmptyStateDescription>
-                </EmptyStateCopy>
-              </EmptyState>
+              <AccessDeniedState
+                description={t("sanctions.list.notFound.description")}
+                exit={{
+                  label: t("common.backToCompetition"),
+                  link: (
+                    <Link
+                      params={{ orgId: organizationId, competitionId }}
+                      to="/orgs/$orgId/competitions/$competitionId"
+                    />
+                  ),
+                }}
+                title={t("sanctions.list.notFound.title")}
+              />
             );
           case "ready":
             return state.data.sanctions.length === 0 ? (
