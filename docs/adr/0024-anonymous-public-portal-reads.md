@@ -110,13 +110,15 @@ El portal publica solo el escudo que el servidor leyó de EA para el club conect
   la URL con `buildEaClubCrestUrl`.
 - **Dato persistido.** `team_external_club_connections.crest_asset_id` (migración 0079, `CHECK`
   de dígitos) en `ExternalClubConnection.crestAssetId`. Un capitán no lo declara: guardar el mismo
-  club (proveedor, club, edición y plataforma) lo conserva; conectar otro lo pone a `null` en la
-  misma escritura.
+  club (proveedor, club, edición y plataforma) lo conserva y lo deja pendiente de una nueva
+  consulta (`crest_checked_at` a `null`); conectar otro lo pone a `null` en la misma escritura.
 - **Cuándo se consulta.** Solo en lote, fuera de cualquier petición: vincular o cambiar de club
   guarda la conexión con el escudo en `null` y responde sin esperar a EA. El Cron del Worker llama
   cada minuto a `POST /api/v1/internal/teams/external-club-crests/run` (secreto interno), que
-  consulta hasta 5 conexiones EA sin escudo, primero las nunca consultadas, y reintenta una
-  consulta fallida o sin escudo al cabo de una hora (`crest_checked_at`). Un fallo de EA deja la
+  consulta hasta 5 conexiones EA: primero las no consultadas desde que se guardaron (también una
+  que se vuelve a guardar con escudo verificado, que lo sigue mostrando hasta la respuesta de EA),
+  y reintenta una consulta fallida o sin escudo al cabo de una hora (`crest_checked_at`). Un
+  escudo verificado no se vuelve a consultar hasta que se guarde de nuevo la conexión. Un fallo de EA deja la
   conexión como estaba. La CLI lo expone como `team-crests-run`. La consulta va al adapter de EA
   sin la caché de respuestas del proveedor: esa caché sirve una entrada vencida cuando falla el
   refresco, y un escudo verificado debe venir de una respuesta vigente de EA.
@@ -261,7 +263,8 @@ prueba solo comprueba que ninguna clave `dispute` llega al cuerpo).
   a EA; el lote del Cron guarda después `99160122` (`"FC 26"`) de un club sin partidos y la ficha
   publica la URL del CDN; al cambiar de club con EA fallando el escudo queda en `null`, la
   respuesta tardía del club anterior se descarta, el lote no repite antes de una hora y después
-  guarda el escudo del club nuevo; con una entrada de caché vencida y EA respondiendo 500 el lote
+  guarda el escudo del club nuevo; si EA cambia después el escudo, volver a guardar el mismo
+  club mantiene el verificado hasta que el lote guarda el nuevo; con una entrada de caché vencida y EA respondiendo 500 el lote
   registra el fallo y no publica nada hasta que EA responde; un id `../l1` o un club sin escudo
   dejan `null`. Las escrituras condicionales y la migración 0079 se probaron en memoria y contra
   un Postgres propio (esquema aislado; `apps/api/src/adapters/teams/repositories.test.ts`). En

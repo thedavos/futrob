@@ -503,5 +503,14 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
 
     await connections.recordCrestCheck({ club: other, answer: answered("222"), checkedAt: at(11) });
     expect((await due(at(59))).map((club) => club.teamId)).toEqual(["team-a"]);
+
+    // Saving the club with a verified crest again keeps the crest and makes it due once more.
+    expect((await connections.upsert({ ...other, externalClubName: "B" })).crestAssetId).toBe(
+      "222",
+    );
+    expect((await due(at(5))).map((club) => club.teamId)).toEqual(["team-b"]);
+    await connections.recordCrestCheck({ club: other, answer: answered("333"), checkedAt: at(12) });
+    expect((await connections.findByTeam(asTeamId("team-b")))?.crestAssetId).toBe("333");
+    expect((await due(at(59))).map((club) => club.teamId)).toEqual(["team-a"]);
   });
 });

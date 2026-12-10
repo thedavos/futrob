@@ -19,8 +19,8 @@ export type ExternalClubCrestAnswer =
 
 export interface ExternalClubCrestRepository {
   /**
-   * Connections to `providerKeys` without a crest whose last lookup is older than
-   * `checkedBefore`, never-checked first.
+   * Connections to `providerKeys` never checked since they were last saved, then those still
+   * without a crest whose last lookup is older than `checkedBefore`; never-checked first.
    */
   listDueForCrestCheck(input: {
     readonly providerKeys: readonly GameDataProviderKey[];

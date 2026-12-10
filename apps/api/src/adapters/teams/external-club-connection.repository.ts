@@ -26,7 +26,7 @@ export class InMemoryExternalClubConnectionRepository
   async upsert(draft: ExternalClubConnectionDraft): Promise<ExternalClubConnection> {
     const previous = this.rows.get(draft.teamId);
     const sameClub = previous !== undefined && isSameExternalClub(previous, draft);
-    if (!sameClub) this.crestCheckedAt.delete(draft.teamId);
+    this.crestCheckedAt.delete(draft.teamId);
     const connection: ExternalClubConnection = {
       teamId: draft.teamId,
       providerKey: draft.providerKey,
@@ -47,9 +47,9 @@ export class InMemoryExternalClubConnectionRepository
     return [...this.rows.values()]
       .filter(
         (row) =>
-          row.crestAssetId === null &&
           input.providerKeys.includes(row.providerKey) &&
-          checkedAt(row.teamId) < input.checkedBefore.getTime(),
+          (!this.crestCheckedAt.has(row.teamId) ||
+            (row.crestAssetId === null && checkedAt(row.teamId) < input.checkedBefore.getTime())),
       )
       .sort(
         (left, right) =>
@@ -98,7 +98,10 @@ export class PostgresExternalClubConnectionRepository
     return result.rows[0] ? rehydrate(result.rows[0]) : null;
   }
 
-  /** The crest and its last lookup survive only while the identity of the club is unchanged. */
+  /**
+   * The crest survives only while the identity of the club is unchanged; every save clears the
+   * last lookup, so the batch checks the crest again without hiding the verified one meanwhile.
+   */
   async upsert(connection: ExternalClubConnectionDraft): Promise<ExternalClubConnection> {
     const result = await getPgExecutor(this.pool).query(
       `INSERT INTO team_external_club_connections AS connection (
@@ -112,7 +115,7 @@ export class PostgresExternalClubConnectionRepository
          game_edition = EXCLUDED.game_edition,
          platform = EXCLUDED.platform,
          crest_asset_id = CASE WHEN ${SAME_CLUB} THEN connection.crest_asset_id END,
-         crest_checked_at = CASE WHEN ${SAME_CLUB} THEN connection.crest_checked_at END
+         crest_checked_at = NULL
        RETURNING ${CONNECTION_COLUMNS}`,
       [
         connection.teamId,
@@ -133,9 +136,8 @@ export class PostgresExternalClubConnectionRepository
     const result = await getPgExecutor(this.pool).query(
       `SELECT ${CONNECTION_COLUMNS}
        FROM team_external_club_connections
-       WHERE crest_asset_id IS NULL
-         AND provider_key = ANY($1::text[])
-         AND (crest_checked_at IS NULL OR crest_checked_at < $2)
+       WHERE provider_key = ANY($1::text[])
+         AND (crest_checked_at IS NULL OR (crest_asset_id IS NULL AND crest_checked_at < $2))
        ORDER BY crest_checked_at ASC NULLS FIRST, team_id ASC
        LIMIT $3`,
       [input.providerKeys, input.checkedBefore, input.limit],

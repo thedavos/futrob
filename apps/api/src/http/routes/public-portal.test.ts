@@ -1490,6 +1490,16 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     now = new Date(now.getTime() + 61 * 60 * 1000);
     expect(await runCrestChecks()).toEqual(checks({ checked: 1, verified: 1 }));
     expect(await crestUrl()).toBe(crestOf("55501"));
+
+    // When EA later changes the club's crest, the verified one stays until the club is saved
+    // again; that save keeps it on the page and the next run stores EA's current crest.
+    ea.crests.set("20002", "77701");
+    now = new Date(now.getTime() + 61 * 60 * 1000);
+    expect(await runCrestChecks()).toEqual(checks());
+    expect((await connect("20002")).status).toBe(200);
+    expect(await crestUrl()).toBe(crestOf("55501"));
+    expect(await runCrestChecks()).toEqual(checks({ checked: 1, verified: 1 }));
+    expect(await crestUrl()).toBe(crestOf("77701"));
   });
 
   it("does not publish a crest from an expired provider cache entry when EA fails (#399)", async () => {

@@ -215,7 +215,7 @@ class Connections implements ExternalClubConnectionRepository, ExternalClubCrest
   async upsert(draft: ExternalClubConnectionDraft) {
     const previous = this.rows.get(draft.teamId);
     const same = previous !== undefined && isSameExternalClub(previous, draft);
-    if (!same) this.checkedAt.delete(draft.teamId);
+    this.checkedAt.delete(draft.teamId);
     const saved = { ...draft, crestAssetId: same ? previous.crestAssetId : null };
     this.rows.set(draft.teamId, saved);
     return saved;
@@ -224,8 +224,11 @@ class Connections implements ExternalClubConnectionRepository, ExternalClubCrest
     input: Parameters<ExternalClubCrestRepository["listDueForCrestCheck"]>[0],
   ) {
     return [...this.rows.values()]
-      .filter((row) => row.crestAssetId === null && input.providerKeys.includes(row.providerKey))
-      .filter((row) => (this.checkedAt.get(row.teamId) ?? new Date(0)) < input.checkedBefore)
+      .filter((row) => input.providerKeys.includes(row.providerKey))
+      .filter((row) => {
+        const checkedAt = this.checkedAt.get(row.teamId);
+        return !checkedAt || (row.crestAssetId === null && checkedAt < input.checkedBefore);
+      })
       .slice(0, input.limit);
   }
   async recordCrestCheck(input: Parameters<ExternalClubCrestRepository["recordCrestCheck"]>[0]) {
@@ -1091,15 +1094,24 @@ describe("VerifyTeamExternalClubCrestUseCase", () => {
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
   });
 
-  it("keeps the crest when the same club is saved again", async () => {
-    const { connections, source, verify } = setup();
+  it("keeps the crest when the same club is saved again, and checks it once more", async () => {
+    // Given club A with a verified crest, whose crest EA has since changed
+    const { connections, source, verify, advance } = setup();
     source.crests.set("111", "99160122");
     await connections.upsert(clubA);
     await verify.verifyDue();
+    source.crests.set("111", "55501");
+    advance(EXTERNAL_CLUB_CREST_RECHECK_MS + 1);
+    expect(await verify.verifyDue()).toEqual(summary({}));
 
+    // When the team saves the same club again, the verified crest stays meanwhile
     const saved = await connections.upsert({ ...clubA, externalClubName: "Club A renamed" });
-
     expect(saved.crestAssetId).toBe("99160122");
+
+    // Then the next batch asks EA again and stores its current crest
+    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
+    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("55501");
+    expect(await verify.verifyDue()).toEqual(summary({}));
   });
 
   it("leaves the crest null when EA fails and asks again once the recheck is due", async () => {
