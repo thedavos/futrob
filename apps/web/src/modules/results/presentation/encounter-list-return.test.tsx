@@ -12,13 +12,22 @@ import {
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ListCompetitionEncountersResponse } from "@futrob/api-contracts";
+import type {
+  ListCompetitionDisputesResponse,
+  ListCompetitionEncountersResponse,
+} from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   competitionEncountersSearchSchema,
   filtersFromSearch,
   searchFromFilters,
 } from "./competition-encounters-model.ts";
+import {
+  competitionDisputesSearchSchema,
+  disputeFiltersFromSearch,
+  disputeSearchFromFilters,
+} from "./competition-disputes-filters.ts";
+import { CompetitionDisputesRoute } from "./competition-disputes-page.tsx";
 import { CompetitionEncountersRoute } from "./competition-encounters-page.tsx";
 import { encounterDetailSearchSchema, encounterListReturn } from "./encounter-list-return.ts";
 import { EncounterPageView } from "./encounter-page.tsx";
@@ -180,5 +189,99 @@ describe("Match Center return to its list", () => {
       "href",
       "/orgs/org-1/competitions/competition-1/encounters",
     );
+  });
+
+  it("goes Back from a dispute's Match Center to the disputes queue with its filters", async () => {
+    const disputes: ListCompetitionDisputesResponse = {
+      competition: list.competition,
+      disputes: [
+        {
+          encounterId: "encounter-2",
+          status: "organizer_review",
+          home: { teamId: "team-halcones", name: "Halcones FC" },
+          away: { teamId: "team-cuervos", name: "Cuervos FC" },
+          scheduledStartAt: "2026-10-26T16:00:00.000Z",
+          since: "2026-10-27T02:00:00.000Z",
+          dispute: null,
+        },
+        {
+          encounterId: "encounter-3",
+          status: "disputed",
+          home: { teamId: "team-maderas", name: "Maderas FC" },
+          away: { teamId: "team-halcones", name: "Halcones FC" },
+          scheduledStartAt: "2026-10-26T18:00:00.000Z",
+          since: "2026-10-27T03:00:00.000Z",
+          dispute: null,
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        Response.json(String(input).includes("/disputes") ? disputes : list),
+      ),
+    );
+    const rootRoute = createRootRoute({ component: Outlet });
+    const disputesRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/orgs/$orgId/competitions/$competitionId/disputes",
+      validateSearch: competitionDisputesSearchSchema,
+      component: function DisputesPage() {
+        const search = disputesRoute.useSearch();
+        const navigate = disputesRoute.useNavigate();
+        return (
+          <CompetitionDisputesRoute
+            competitionId="competition-1"
+            filters={disputeFiltersFromSearch(search)}
+            onFiltersChange={(next) => {
+              void navigate({ replace: true, search: disputeSearchFromFilters(next) });
+            }}
+            organizationId="org-1"
+          />
+        );
+      },
+    });
+    const encounterRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/orgs/$orgId/competitions/$competitionId/encounters/$encounterId",
+      component: () => <h1>Centro del partido</h1>,
+    });
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([disputesRoute, encounterRoute]),
+      history: createMemoryHistory({
+        initialEntries: ["/orgs/org-1/competitions/competition-1/disputes?status=organizer_review"],
+      }),
+    });
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+          <RouterProvider router={router} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+
+    expect(
+      screen.queryByRole("link", { name: "Revisar la disputa de Maderas FC vs Halcones FC" }),
+    ).toBeNull();
+    await user.click(
+      await screen.findByRole("link", {
+        name: "Revisar la disputa de Halcones FC vs Cuervos FC",
+      }),
+    );
+    await screen.findByRole("heading", { name: "Centro del partido" });
+
+    router.history.back();
+
+    await screen.findByRole("link", { name: "Revisar la disputa de Halcones FC vs Cuervos FC" });
+    expect(router.state.location.search).toEqual({ status: "organizer_review" });
+    expect(
+      screen.getByRole("button", { name: "Quitar filtro Estado: Revisión del organizador" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("link", { name: "Revisar la disputa de Maderas FC vs Halcones FC" }),
+    ).toBeNull();
   });
 });

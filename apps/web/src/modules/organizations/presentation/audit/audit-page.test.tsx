@@ -1,13 +1,22 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { AuditFilterOption, AuditFilters } from "./audit-filters.tsx";
 import { AuditPageRoute, AuditPageView } from "./audit-page.tsx";
+import { auditSearchSchema } from "./audit-search.ts";
 
 const entry = {
   id: "sanction:1",
@@ -137,7 +146,7 @@ it("keeps filters on an empty filtered read and lets the organizer clear them", 
   );
   expect(screen.getByText("Sin resultados con estos filtros")).toBeTruthy();
   expect(screen.queryByText("Sin actividad registrada")).toBeNull();
-  const clearButtons = screen.getAllByRole("button", { name: "Quitar filtros" });
+  const clearButtons = screen.getAllByRole("button", { name: "Limpiar filtros" });
   await user.click(clearButtons[0]!);
   expect(onFilter).toHaveBeenCalledWith({});
 });
@@ -315,7 +324,40 @@ it("announces a filter refetch on the same live region outside the busy skeleton
   expect(within(table).getByText("María Torres")).toBeTruthy();
 });
 
+/** The organization audit route as the app declares it, plus a resource the log links to. */
+function auditRouter(initialEntry: string) {
+  const root = createRootRoute({ component: Outlet });
+  const auditRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/settings/audit",
+    validateSearch: auditSearchSchema,
+    component: function AuditRoute() {
+      const search = auditRoute.useSearch();
+      const navigate = auditRoute.useNavigate();
+      return (
+        <AuditPageRoute
+          onSearchChange={(next, change) => {
+            void navigate({ search: next, replace: true, resetScroll: change === "page" });
+          }}
+          organizationId="org-1"
+          search={search}
+        />
+      );
+    },
+  });
+  const sanctionsRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/competitions/$competitionId/sanctions",
+    component: () => <h1>Sanciones</h1>,
+  });
+  return createRouter({
+    routeTree: root.addChildren([auditRoute, sanctionsRoute]),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
+  });
+}
+
 function serveAudit(options?: {
+  readonly initialEntry?: string;
   readonly deniedCompetitionId?: string;
   readonly deniedStatus?: number;
   readonly seed?: (client: QueryClient) => void;
@@ -365,16 +407,18 @@ function serveAudit(options?: {
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   options?.seed?.(client);
+  const router = auditRouter(options?.initialEntry ?? "/orgs/org-1/settings/audit");
   render(
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale="es">
-        <AuditPageRoute organizationId="org-1" />
+        <RouterProvider router={router} />
       </I18nProvider>
     </QueryClientProvider>,
   );
   return {
     calls,
     client,
+    router,
     deny: () => {
       denied = true;
     },
@@ -450,7 +494,7 @@ it("keeps applied filters on the next page and resets pagination when filters ch
   await screen.findByRole("table", { name: "Historial de auditoría" });
   expect(calls.at(-1)?.searchParams.get("actorId")).toBe("actor-organizer");
   expect(calls.at(-1)?.searchParams.get("cursor")).toBe("page-2");
-  await user.click(screen.getByRole("button", { name: "Quitar filtros" }));
+  await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
   await screen.findByRole("table", { name: "Historial de auditoría" });
   expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
   expect(screen.getByRole("combobox", { name: "Actor" })).toHaveTextContent("Todos los actores");
@@ -467,4 +511,68 @@ it("removes cached entries after a refreshed read returns 403", async () => {
   });
   expect(await screen.findByText("Auditoría no disponible")).toBeTruthy();
   expect(screen.queryByText("María Torres")).toBeNull();
+});
+
+it("keeps filters and page in the URL, so Back from a resource reopens the same read", async () => {
+  const user = userEvent.setup();
+  const { calls, router } = serveAudit();
+  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await user.click(screen.getByRole("combobox", { name: "Actor" }));
+  await user.click(await screen.findByRole("option", { name: "María Torres" }));
+  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  await waitFor(() => expect(calls.at(-1)?.searchParams.get("cursor")).toBe("page-2"));
+  expect(router.state.location.search).toEqual({ actor: "actor-organizer", pages: ["page-2"] });
+
+  await router.navigate({
+    to: "/orgs/$orgId/competitions/$competitionId/sanctions",
+    params: { orgId: "org-1", competitionId: "competition-1" },
+  });
+  await screen.findByRole("heading", { name: "Sanciones" });
+  router.history.back();
+
+  await screen.findByRole("table", { name: "Historial de auditoría" });
+  expect(router.state.location.search).toEqual({ actor: "actor-organizer", pages: ["page-2"] });
+  expect(screen.getByRole("combobox", { name: "Actor" })).toHaveTextContent("María Torres");
+  expect(screen.getByRole("button", { name: "Anterior" })).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "Quitar filtro Actor: María Torres" }),
+  ).toBeInTheDocument();
+  expect(calls.at(-1)?.searchParams.get("actorId")).toBe("actor-organizer");
+  expect(calls.at(-1)?.searchParams.get("cursor")).toBe("page-2");
+});
+
+it("opens straight on the filters and page of a shared link, dropping values the API would refuse", async () => {
+  const { calls } = serveAudit({
+    initialEntry:
+      "/orgs/org-1/settings/audit?action=sanctions.imposed&from=not-a-date&pages=%5B%22page-2%22%5D",
+  });
+  await screen.findByRole("table", { name: "Historial de auditoría" });
+  expect(calls.at(-1)?.searchParams.get("action")).toBe("sanctions.imposed");
+  expect(calls.at(-1)?.searchParams.get("cursor")).toBe("page-2");
+  expect(calls.at(-1)?.searchParams.has("from")).toBe(false);
+  expect(
+    screen.getByRole("button", { name: "Quitar filtro Acción: Sanción impuesta" }),
+  ).toBeInTheDocument();
+});
+
+it("removes one filter from its chip, back to the first page, and keeps the others", async () => {
+  const user = userEvent.setup();
+  const { calls, router } = serveAudit({
+    initialEntry:
+      "/orgs/org-1/settings/audit?action=sanctions.imposed&actor=actor-organizer&pages=%5B%22page-2%22%5D",
+  });
+  await screen.findByRole("table", { name: "Historial de auditoría" });
+
+  await user.click(screen.getByRole("button", { name: "Quitar filtro Acción: Sanción impuesta" }));
+
+  await waitFor(() => expect(router.state.location.search).toEqual({ actor: "actor-organizer" }));
+  await waitFor(() => expect(calls.at(-1)?.searchParams.has("cursor")).toBe(false));
+  expect(calls.at(-1)?.searchParams.has("action")).toBe(false);
+  expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Quitar filtro Actor: María Torres" }),
+    ),
+  );
 });

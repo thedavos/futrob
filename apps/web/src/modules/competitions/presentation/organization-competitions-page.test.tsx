@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ListOrganizationCompetitionsResponse } from "@futrob/api-contracts";
+import type {
+  CompetitionDto,
+  CompetitionStatusDto,
+  ListOrganizationCompetitionsResponse,
+} from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { OrganizationCompetitionsPage } from "./organization-competitions-page.tsx";
@@ -42,6 +47,49 @@ function renderPage() {
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
         <OrganizationCompetitionsPage organizationId="org-1" />
+      </QueryTestProvider>
+    </I18nProvider>,
+  );
+}
+
+function competition(id: string, name: string, status: CompetitionStatusDto): CompetitionDto {
+  return {
+    id,
+    organizationId: "org-1",
+    name,
+    status,
+    modality: "fc-clubs",
+    exploreListing: "listed",
+    gameEdition: "FC 26",
+    platform: "playstation",
+    region: "south-america",
+    timeZone: "America/Lima",
+    format: "league",
+    teams: { min: 2, max: null },
+    schedule: { startsOn: null, endsOn: null },
+    cover: { kind: "preset", preset: "league" },
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-10-05T12:00:00.000Z",
+  };
+}
+
+/** Stands in for the route: the status lives in state the way it lives in `?status=`. */
+function FilteredPage({ initial = null }: { readonly initial?: CompetitionStatusDto | null }) {
+  const [status, setStatus] = useState(initial);
+  return (
+    <OrganizationCompetitionsPage
+      onStatusChange={setStatus}
+      organizationId="org-1"
+      status={status}
+    />
+  );
+}
+
+function renderFilteredPage(initial: CompetitionStatusDto | null = null) {
+  return render(
+    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <QueryTestProvider>
+        <FilteredPage initial={initial} />
       </QueryTestProvider>
     </I18nProvider>,
   );
@@ -186,5 +234,51 @@ describe("OrganizationCompetitionsPage", () => {
       ).toBeTruthy();
     });
     expect(screen.queryByRole("status", { name: "Cargando competiciones…" })).toBeNull();
+  });
+
+  it("narrows the list by status with a removable chip", async () => {
+    listOrganizationCompetitions.mockResolvedValue({
+      competitions: [
+        competition("league", "Liga Metropolitana", "published"),
+        competition("cup", "Copa Invierno", "draft"),
+      ],
+    });
+    const user = userEvent.setup();
+
+    renderFilteredPage("draft");
+
+    await screen.findByRole("link", { name: /Copa Invierno/ });
+    expect(screen.queryByRole("link", { name: /Liga Metropolitana/ })).toBeNull();
+    expect(screen.getByRole("form", { name: "Filtrar competiciones" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Quitar filtro Estado: Borrador" }));
+
+    expect(screen.getByRole("link", { name: /Liga Metropolitana/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Quitar filtro/ })).toBeNull();
+  });
+
+  it("offers to clear a status filter that leaves no competitions", async () => {
+    listOrganizationCompetitions.mockResolvedValue({
+      competitions: [competition("league", "Liga Metropolitana", "published")],
+    });
+    const user = userEvent.setup();
+
+    renderFilteredPage("archived");
+
+    await screen.findByRole("heading", { name: "Sin competiciones en este estado" });
+    expect(screen.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
+    const clears = screen.getAllByRole("button", { name: "Limpiar filtros" });
+    await user.click(clears.at(-1)!);
+
+    expect(screen.getByRole("link", { name: /Liga Metropolitana/ })).toBeTruthy();
+  });
+
+  it("keeps the first-visit empty state without a filter bar", async () => {
+    listOrganizationCompetitions.mockResolvedValue({ competitions: [] });
+
+    renderFilteredPage("draft");
+
+    await screen.findByRole("heading", { name: "Sin competiciones todavía" });
+    expect(screen.queryByRole("form", { name: "Filtrar competiciones" })).toBeNull();
   });
 });

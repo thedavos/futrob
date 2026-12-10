@@ -36,6 +36,13 @@ import {
   type AuditFilters,
 } from "./audit-filters.tsx";
 import { AuditLoadingSkeleton } from "./audit-loading.tsx";
+import {
+  auditCursors,
+  auditFiltersFromSearch,
+  auditSearchAtPage,
+  auditSearchFromFilters,
+  type AuditSearch,
+} from "./audit-search.ts";
 import { isAuditForbidden, isAuditRefusal, useOrganizationAuditQuery } from "./audit-queries.ts";
 import { AuditTable } from "./audit-table.tsx";
 import { styles } from "./audit.styles.ts";
@@ -53,9 +60,20 @@ export type AuditPageState =
 
 type Scope = { readonly organizationId: string; readonly competitionId?: string };
 
-export function AuditPageRoute(scope: Scope) {
-  const [filters, setFilters] = useState<AuditFilters>({});
-  const [cursors, setCursors] = useState<readonly string[]>([]);
+/** Filters reset scroll-free in place; a new page starts at the top. */
+export type AuditSearchChange = "filters" | "page";
+
+export function AuditPageRoute({
+  search,
+  onSearchChange,
+  ...scope
+}: Scope & {
+  /** Validated by the route (`auditSearchSchema`); the URL is the only filter state. */
+  readonly search: AuditSearch;
+  readonly onSearchChange: (next: AuditSearch, change: AuditSearchChange) => void;
+}) {
+  const filters = auditFiltersFromSearch(search);
+  const cursors = auditCursors(search);
   const queryClient = useQueryClient();
   const access = useCan(scope, ORGANIZATION_PERMISSION.auditTrailRead);
   const membershipsAccess = useCan(
@@ -124,12 +142,9 @@ export function AuditPageRoute(scope: Scope) {
       competitionOptions={competitionOptions}
       state={state}
       filters={filters}
-      onFilter={(next) => {
-        setFilters(next);
-        setCursors([]);
-      }}
-      onNext={(cursor) => setCursors((current) => [...current, cursor])}
-      onPrevious={() => setCursors((current) => current.slice(0, -1))}
+      onFilter={(next) => onSearchChange(auditSearchFromFilters(next), "filters")}
+      onNext={(cursor) => onSearchChange(auditSearchAtPage(search, [...cursors, cursor]), "page")}
+      onPrevious={() => onSearchChange(auditSearchAtPage(search, cursors.slice(0, -1)), "page")}
       canPrevious={cursors.length > 0}
     />
   );
@@ -270,7 +285,7 @@ export function AuditPageView({
                 {filtered ? (
                   <EmptyStateActions>
                     <Button onClick={() => onFilter({})} type="button" variant="outline">
-                      {t("audit.filter.clear")}
+                      {t("filters.clear")}
                     </Button>
                   </EmptyStateActions>
                 ) : null}

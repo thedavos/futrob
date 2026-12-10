@@ -7,8 +7,10 @@ import type { CompetitionDisputeDto, ListCompetitionDisputesResponse } from "@fu
 import {
   applyStyles,
   Badge,
+  Button,
   Caption,
   EmptyState,
+  EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
   EmptyStateIcon,
@@ -26,6 +28,15 @@ import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 import { styles } from "./competition-disputes-page.styles.ts";
+import {
+  disputeTeams,
+  filterDisputes,
+  hasDisputeFilters,
+  NO_DISPUTE_FILTERS,
+  validDisputeFilters,
+  type CompetitionDisputesFilters,
+} from "./competition-disputes-filters.ts";
+import { DisputeFilterBar, teamName } from "./competition-disputes-filter-bar.tsx";
 import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
 import { isRefusal, useCompetitionDisputesQuery } from "./encounter-queries.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -46,8 +57,18 @@ const STATUS = {
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
 
+/** Filters validated by the route (`competitionDisputesSearchSchema`); the URL holds them. */
+type FilterProps = {
+  readonly filters: CompetitionDisputesFilters;
+  readonly onFiltersChange: (next: CompetitionDisputesFilters) => void;
+};
+
 /** Operator queue. Each row opens the Encounter's existing review section. */
-export function CompetitionDisputesRoute(scope: Scope) {
+export function CompetitionDisputesRoute({
+  filters,
+  onFiltersChange,
+  ...scope
+}: Scope & FilterProps) {
   const query = useCompetitionDisputesQuery(scope.organizationId, scope.competitionId);
   const state: CompetitionDisputesState = (() => {
     if (query.data) return { kind: "ready", data: query.data };
@@ -58,14 +79,23 @@ export function CompetitionDisputesRoute(scope: Scope) {
     }
     return { kind: "loading" };
   })();
-  return <CompetitionDisputesPageView {...scope} state={state} />;
+  return (
+    <CompetitionDisputesPageView
+      {...scope}
+      filters={filters}
+      onFiltersChange={onFiltersChange}
+      state={state}
+    />
+  );
 }
 
 export function CompetitionDisputesPageView({
   competitionId,
   organizationId,
   state,
-}: Scope & { readonly state: CompetitionDisputesState }) {
+  filters,
+  onFiltersChange,
+}: Scope & FilterProps & { readonly state: CompetitionDisputesState }) {
   const { locale, t } = useI18n();
   return (
     <PageScaffold page="competition.disputes">
@@ -109,10 +139,12 @@ export function CompetitionDisputesPageView({
                 </EmptyStateCopy>
               </EmptyState>
             ) : (
-              <DisputeList
+              <DisputeQueue
                 competitionId={competitionId}
                 data={state.data}
+                filters={filters}
                 locale={locale}
+                onFiltersChange={onFiltersChange}
                 organizationId={organizationId}
                 t={t}
               />
@@ -170,6 +202,57 @@ function DisputeListSkeleton({ t }: { readonly t: Translator }) {
   );
 }
 
+/** The queue with its URL filters; a filter that matches nothing says so and offers a way out. */
+function DisputeQueue({
+  data,
+  filters,
+  onFiltersChange,
+  locale,
+  t,
+  ...scope
+}: Scope &
+  FilterProps & {
+    readonly data: ListCompetitionDisputesResponse;
+    readonly locale: string;
+    readonly t: Translator;
+  }) {
+  const teams = disputeTeams(data.disputes, locale);
+  const applied = validDisputeFilters(filters, teams);
+  const shown = filterDisputes(data.disputes, applied);
+
+  return (
+    <div {...applyStyles(styles.section)}>
+      <DisputeFilterBar applied={applied} onFiltersChange={onFiltersChange} t={t} teams={teams} />
+      {shown.length > 0 ? (
+        <DisputeList {...scope} data={{ ...data, disputes: [...shown] }} locale={locale} t={t} />
+      ) : (
+        <EmptyState>
+          <EmptyStateIcon>
+            <img alt="" data-outline="none" decoding="async" loading="lazy" src={disputeUrl} />
+          </EmptyStateIcon>
+          <EmptyStateCopy>
+            <EmptyStateTitle>{t("disputes.list.filteredEmpty.title")}</EmptyStateTitle>
+            <EmptyStateDescription>
+              {t("disputes.list.filteredEmpty.description")}
+            </EmptyStateDescription>
+          </EmptyStateCopy>
+          {hasDisputeFilters(applied) ? (
+            <EmptyStateActions>
+              <Button
+                onClick={() => onFiltersChange(NO_DISPUTE_FILTERS)}
+                type="button"
+                variant="outline"
+              >
+                {t("filters.clear")}
+              </Button>
+            </EmptyStateActions>
+          ) : null}
+        </EmptyState>
+      )}
+    </div>
+  );
+}
+
 function DisputeList({
   competitionId,
   data,
@@ -212,10 +295,6 @@ function DisputeList({
       </ol>
     </section>
   );
-}
-
-function teamName(name: string | null, t: Translator) {
-  return name ?? t("disputes.list.team.unnamed");
 }
 
 function DisputeRow({

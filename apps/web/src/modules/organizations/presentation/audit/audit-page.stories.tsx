@@ -290,7 +290,7 @@ export const Filters: Story = {
     await expect(args.onFilter).toHaveBeenCalledWith({ actorId: "actor-organizer" });
     await userEvent.click(canvas.getByRole("button", { name: "Siguiente" }));
     await expect(canvas.getByRole("button", { name: "Anterior" })).toBeEnabled();
-    await userEvent.click(canvas.getByRole("button", { name: "Quitar filtros" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Limpiar filtros" }));
     await expect(canvas.getByRole("button", { name: "Anterior" })).toBeDisabled();
   },
 };
@@ -302,7 +302,7 @@ export const FilteredEmpty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Sin resultados con estos filtros")).toBeVisible();
-    const clearButtons = canvas.getAllByRole("button", { name: "Quitar filtros" });
+    const clearButtons = canvas.getAllByRole("button", { name: "Limpiar filtros" });
     await userEvent.click(clearButtons[0]!);
     await expect(canvas.getByRole("table", { name: "Historial de auditoría" })).toBeVisible();
   },

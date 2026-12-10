@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { XIcon } from "@phosphor-icons/react";
 import {
   AUDIT_ACTOR_ID_MAX_LENGTH,
   type ListOrganizationAuditQuery,
@@ -22,9 +21,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@futrob/ui";
+import {
+  FilterBar,
+  FilterBarField,
+  type FilterBarChip,
+} from "@/shared/presentation/filters/filter-bar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { auditActionGroups, auditActionLabel } from "./audit-labels.ts";
-import { AuditDateFilter } from "./audit-date-filter.tsx";
+import { AuditDateFilter, auditDateSummary } from "./audit-date-filter.tsx";
 import { styles } from "./audit.styles.ts";
 
 export type AuditFilters = Pick<
@@ -65,7 +69,7 @@ export function AuditFilterForm({
   readonly competitionOptions?: readonly AuditFilterOption[];
   readonly onApply: (filters: AuditFilters) => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [customActorOpen, setCustomActorOpen] = useState(false);
   const [draftActorId, setDraftActorId] = useState("");
   const [actorIdTooLong, setActorIdTooLong] = useState(false);
@@ -119,7 +123,39 @@ export function AuditFilterForm({
     ...[...competitionMap].map(([value, label]) => ({ value, label })),
   ];
 
-  const active = hasAuditFilters(filters, competitionId);
+  const chips: FilterBarChip[] = [];
+  if (!competitionId && filters.competitionId) {
+    chips.push({
+      id: "competition",
+      name: t("audit.filter.competition"),
+      value: competitionMap.get(filters.competitionId) ?? filters.competitionId,
+      onRemove: () => onApply({ ...filters, competitionId: undefined }),
+    });
+  }
+  if (filters.action) {
+    chips.push({
+      id: "action",
+      name: t("audit.filter.action"),
+      value: auditActionLabel(filters.action, t),
+      onRemove: () => onApply({ ...filters, action: undefined }),
+    });
+  }
+  if (filters.actorId) {
+    chips.push({
+      id: "actor",
+      name: t("audit.filter.actor"),
+      value: actorMap.get(filters.actorId) ?? filters.actorId,
+      onRemove: () => onApply({ ...filters, actorId: undefined }),
+    });
+  }
+  if (filters.from || filters.to) {
+    chips.push({
+      id: "dates",
+      name: t("audit.filter.dates"),
+      value: auditDateSummary(filters, locale, t),
+      onRemove: () => onApply({ ...filters, from: undefined, to: undefined }),
+    });
+  }
 
   function applyCustomActor() {
     const actorId = draftActorId.trim();
@@ -135,13 +171,16 @@ export function AuditFilterForm({
   }
 
   return (
-    <form
-      aria-label={t("audit.filter.label")}
-      onSubmit={(event) => event.preventDefault()}
-      {...applyStyles(styles.toolbar)}
+    <FilterBar
+      chips={chips}
+      label={t("audit.filter.label")}
+      onClear={() => {
+        setCustomActorOpen(false);
+        onApply({});
+      }}
     >
       {!competitionId ? (
-        <div {...applyStyles(styles.selectField)}>
+        <FilterBarField>
           <Select
             items={competitionSelectItems}
             onValueChange={(value) => {
@@ -161,10 +200,10 @@ export function AuditFilterForm({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </FilterBarField>
       ) : null}
 
-      <div {...applyStyles(styles.selectField)}>
+      <FilterBarField>
         <Select
           items={actionSelectItems}
           onValueChange={(value) => {
@@ -193,9 +232,9 @@ export function AuditFilterForm({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FilterBarField>
 
-      <div {...applyStyles(styles.selectField)}>
+      <FilterBarField>
         <Select
           items={actorSelectItems}
           onValueChange={(value) => {
@@ -222,7 +261,7 @@ export function AuditFilterForm({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FilterBarField>
 
       {customActorOpen ? (
         <div {...applyStyles(styles.customActorField)}>
@@ -265,21 +304,6 @@ export function AuditFilterForm({
       ) : null}
 
       <AuditDateFilter filters={filters} onApply={onApply} />
-
-      {active ? (
-        <Button
-          dense
-          onClick={() => {
-            setCustomActorOpen(false);
-            onApply({});
-          }}
-          type="button"
-          variant="ghost"
-        >
-          <XIcon aria-hidden="true" size={14} />
-          {t("audit.filter.clear")}
-        </Button>
-      ) : null}
-    </form>
+    </FilterBar>
   );
 }
