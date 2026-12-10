@@ -233,6 +233,9 @@ export const en: Catalog = {
   "audit.detail.unnamedObject": ({ type }) => `Unnamed ${String(type).toLowerCase()}`,
   "audit.detail.unnamedActor": "No name on record",
   "audit.detail.triggeredBy": "Triggered by",
+  "audit.detail.originalProposer": "Originally proposed by",
+  "audit.detail.unnamedCompetition": "Name unavailable",
+  "audit.detail.competitionId": "Competition ID",
   "audit.detail.competition": "Competition",
 
   "bracket.documentTitle": "Bracket",

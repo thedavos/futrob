@@ -35,7 +35,7 @@ import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import type { AuditFilters } from "./audit-filters.tsx";
 import { auditActionBadgeMeta, auditActionLabel, auditObjectMeta } from "./audit-labels.ts";
 import {
-  AUDIT_SYSTEM_DECIDED_ACTIONS,
+  auditActorHeadingKey,
   auditActorInitials,
   auditHeadline,
   auditObjectLabel,
@@ -205,7 +205,9 @@ function AuditDetailContent({
             <div {...applyStyles(styles.objectCell)}>
               <ObjectIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
               {entry.object.href ? (
-                <TextLink render={<Link to={entry.object.href} />}>{objectLabel}</TextLink>
+                <TextLink className={styles.sheetLink} render={<Link to={entry.object.href} />}>
+                  {objectLabel}
+                </TextLink>
               ) : (
                 <Text tone="default">{objectLabel}</Text>
               )}
@@ -213,21 +215,29 @@ function AuditDetailContent({
             </div>
           </section>
 
-          {!competitionScoped && entry.competitionId && competitionName ? (
+          {/* Without the catalog (a reader may lack competitions.read) the event still names
+              its scope: no link to a page the reader may be denied, and the ID stays in the
+              technical details. */}
+          {!competitionScoped && entry.competitionId ? (
             <section {...applyStyles(styles.sheetSection)}>
               <SectionTitle as="h3">{t("audit.detail.competition")}</SectionTitle>
               <div {...applyStyles(styles.objectCell)}>
                 <TrophyIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
-                <TextLink
-                  render={
-                    <Link
-                      params={{ orgId: entry.organizationId, competitionId: entry.competitionId }}
-                      to="/orgs/$orgId/competitions/$competitionId"
-                    />
-                  }
-                >
-                  {competitionName}
-                </TextLink>
+                {competitionName ? (
+                  <TextLink
+                    className={styles.sheetLink}
+                    render={
+                      <Link
+                        params={{ orgId: entry.organizationId, competitionId: entry.competitionId }}
+                        to="/orgs/$orgId/competitions/$competitionId"
+                      />
+                    }
+                  >
+                    {competitionName}
+                  </TextLink>
+                ) : (
+                  <Text tone="muted">{t("audit.detail.unnamedCompetition")}</Text>
+                )}
               </div>
             </section>
           ) : null}
@@ -242,13 +252,7 @@ function AuditDetailContent({
           ) : null}
 
           <section {...applyStyles(styles.sheetSection)}>
-            <SectionTitle as="h3">
-              {t(
-                AUDIT_SYSTEM_DECIDED_ACTIONS.has(entry.action) && entry.actorId
-                  ? "audit.detail.triggeredBy"
-                  : "audit.detail.actor",
-              )}
-            </SectionTitle>
+            <SectionTitle as="h3">{t(auditActorHeadingKey(entry))}</SectionTitle>
             <div {...applyStyles(styles.actorCell)}>
               <Avatar aria-hidden="true" className={styles.avatar}>
                 <AvatarFallback>

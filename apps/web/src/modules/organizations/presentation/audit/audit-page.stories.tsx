@@ -405,6 +405,21 @@ export const DetailPhone360: Story = {
   },
 };
 
+/** Organization history on a phone: the sheet's text links keep a 44 px touch target. */
+export const DetailPhoneOrganization360: Story = {
+  name: "Detalle · organización 360",
+  ...phone(360),
+  play: async ({ canvasElement }) => {
+    const dialog = await openDetail(canvasElement, "Sanción revocada");
+    const competition = within(dialog).getByRole("link", { name: "Torneo Verano 25" });
+    await expect(competition.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    const [object] = within(dialog)
+      .getAllByRole("link")
+      .filter((link) => link !== competition && link.textContent !== "Abrir recurso");
+    await expect(object!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  },
+};
+
 export const DetailPhone390: Story = {
   name: "Detail · EN 390",
   args: { competition: true, locale: "en" },

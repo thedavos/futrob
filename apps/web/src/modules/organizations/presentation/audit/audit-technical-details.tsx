@@ -140,6 +140,17 @@ export function AuditTechnicalDetails({ entry }: { readonly entry: OrganizationA
                 />
               </MetaValue>
             </MetaItem>
+            {entry.competitionId ? (
+              <MetaItem>
+                <MetaTerm>{t("audit.detail.competitionId")}</MetaTerm>
+                <MetaValue>
+                  <TechnicalValue
+                    label={t("audit.detail.competitionId")}
+                    value={entry.competitionId}
+                  />
+                </MetaValue>
+              </MetaItem>
+            ) : null}
             <MetaItem>
               <MetaTerm>{t("audit.detail.occurredAtUtc")}</MetaTerm>
               <MetaValue>

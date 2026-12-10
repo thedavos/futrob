@@ -236,6 +236,9 @@ export const es = {
   "audit.detail.unnamedObject": ({ type }) => `${type} sin nombre`,
   "audit.detail.unnamedActor": "Sin nombre registrado",
   "audit.detail.triggeredBy": "Iniciado por",
+  "audit.detail.originalProposer": "Propuesta original de",
+  "audit.detail.unnamedCompetition": "Nombre no disponible",
+  "audit.detail.competitionId": "ID de la competición",
   "audit.detail.competition": "Competición",
 
   "bracket.documentTitle": "Bracket",

@@ -54,6 +54,20 @@ export const AUDIT_SYSTEM_DECIDED_ACTIONS: ReadonlySet<string> = new Set([
   "game_data.sync_completed",
 ]);
 
+/**
+ * Heading over the actor on record. A migrated proposal's review keeps the ID of whoever made
+ * the original proposal, not of anyone who started the review.
+ */
+export function auditActorHeadingKey(
+  entry: OrganizationAuditEntryDto,
+): "audit.detail.actor" | "audit.detail.triggeredBy" | "audit.detail.originalProposer" {
+  if (!entry.actorId || !AUDIT_SYSTEM_DECIDED_ACTIONS.has(entry.action))
+    return "audit.detail.actor";
+  return entry.action === "results.legacy_review_required"
+    ? "audit.detail.originalProposer"
+    : "audit.detail.triggeredBy";
+}
+
 /** «María Torres impuso una sanción»: who did what, in the reader's language. */
 export function auditHeadline(entry: OrganizationAuditEntryDto, t: Translator): string {
   const actor = auditActorSubject(entry, t);
@@ -97,6 +111,7 @@ export function auditReference(entry: OrganizationAuditEntryDto, t: Translator):
     [t("audit.detail.actorId"), entry.actorId ?? notRecorded],
     [t("audit.detail.correlationId"), entry.requestId ?? notRecorded],
     [t("audit.detail.objectId"), `${entry.object.type}:${entry.object.id}`],
+    ...(entry.competitionId ? [[t("audit.detail.competitionId"), entry.competitionId]] : []),
   ]
     .map(([label, value]) => `${label}: ${value}`)
     .join("\n");

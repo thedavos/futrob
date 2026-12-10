@@ -180,6 +180,7 @@ it("tells what happened in a headline and keeps the technical details folded unt
       "ID del actor: actor-organizer",
       "ID de correlación: req-1",
       "ID del objeto: sanction:sanction-1",
+      "ID de la competición: competition-1",
     ].join("\n"),
   );
   expect(within(dialog).getByRole("button", { name: "Referencia copiada" })).toBeTruthy();
@@ -271,6 +272,38 @@ it("keeps the person who started an operation out of a decision the system took"
   expect(within(dialog).getByRole("heading", { name: "Iniciado por" })).toBeTruthy();
   expect(within(dialog).queryByRole("heading", { name: "Actor" })).toBeNull();
   expect(within(dialog).getByText("María Torres")).toBeTruthy();
+});
+
+it("credits a migrated proposal to its original proposer, not to whoever started the review", async () => {
+  const user = userEvent.setup();
+  show(
+    {
+      kind: "ready",
+      data: {
+        entries: [{ ...entry, action: "results.legacy_review_required", reason: null }],
+        nextCursor: null,
+      },
+    },
+    { locale: "en" },
+  );
+  await user.click(screen.getAllByRole("button", { name: /^View detail for / })[0]!);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("heading", { name: "Originally proposed by" })).toBeTruthy();
+  expect(within(dialog).queryByRole("heading", { name: "Triggered by" })).toBeNull();
+  expect(within(dialog).getByText("María Torres")).toBeTruthy();
+});
+
+it("still names the event's competition scope when the competition catalog is unavailable", async () => {
+  const user = userEvent.setup();
+  show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
+  await user.click(screen.getAllByRole("button", { name: "Ver detalle de Sanción impuesta" })[0]!);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("heading", { name: "Competición" })).toBeTruthy();
+  expect(within(dialog).getByText("Nombre no disponible")).toBeTruthy();
+  expect(within(dialog).queryByRole("link", { name: "Nombre no disponible" })).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Detalles técnicos" }));
+  await user.click(within(dialog).getByRole("button", { name: "Copiar ID de la competición" }));
+  expect(await navigator.clipboard.readText()).toBe("competition-1");
 });
 
 it("names the event's competition in the organization history, and copies the UTC instant", async () => {
