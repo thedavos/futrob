@@ -38,7 +38,6 @@ export const styles = stylex.create({
   },
   emptyCopy: { fontSize: "var(--text-sm)" },
   icon: { width: "2rem", height: "2rem", color: colors.mutedForeground },
-  feedback: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.75rem" },
   skeletons: { display: "flex", flexDirection: "column", gap: "1.25rem", width: "100%" },
   skeletonRow: { display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: "1rem" },
   skeletonLine: { height: "1.25rem", width: "100%" },

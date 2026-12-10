@@ -34,7 +34,11 @@ import {
   CommandBarWorkspaceMark,
 } from "@/shared/presentation/shell/command-bar-identity-mark.tsx";
 import { workspaceRoleMessageKey } from "@/shared/presentation/shell/workspace-role-icons.ts";
-import { ShellCommandButtons } from "@/shared/presentation/shell/shell-command-buttons.tsx";
+import {
+  ShellCommandButtons,
+  useShellCommandActions,
+} from "@/shared/presentation/shell/shell-command-buttons.tsx";
+import type { ShellBarAction } from "@/shared/presentation/shell/shell-bar-actions.ts";
 import { DesktopSidebar, MobileNav } from "@/shared/presentation/shell/shell-sidebar-nav.tsx";
 import { EmailVerificationNotice } from "@/modules/identity/presentation/email-verification.tsx";
 
@@ -130,6 +134,9 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
   );
   const [collapsed, onCollapsedChange] = useShellChromeCollapsed();
   const [addClubOpen, setAddClubOpen] = useState(false);
+  const commandActions = useShellCommandActions(commands, {
+    onAddClub: () => setAddClubOpen(true),
+  });
   const preferences = useActorPreferencesQuery();
   const sidebarLayout = preferences.data?.sidebarLayout ?? DEFAULT_SIDEBAR_LAYOUT;
 
@@ -171,10 +178,9 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
               />
             </SidebarRail>
             <CommandBar
-              commands={commands}
+              actions={commandActions}
               identity={selectionState.playerIdentity}
               identityReady={selectionState.playerIdentityReady}
-              onAddClub={() => setAddClubOpen(true)}
               workspace={workspace}
               workspaceRoleLabel={workspaceRoleLabel}
             />
@@ -182,7 +188,7 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
             <div id="app-main" {...applyStyles(styles.main)}>
               {children}
             </div>
-            <ShellActionBarHost />
+            <ShellActionBarHost shellActions={commandActions} />
           </SidebarInset>
           <AddClubDialog
             onAssociated={() => {
@@ -199,19 +205,17 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
 }
 
 function CommandBar({
-  commands,
+  actions,
   identity,
   identityReady,
   workspace,
   workspaceRoleLabel,
-  onAddClub,
 }: {
-  readonly commands: ReturnType<typeof commandsFor>;
+  readonly actions: readonly ShellBarAction[];
   readonly identity: CommandBarIdentity;
   readonly identityReady: boolean;
   readonly workspace: CommandBarWorkspace | null;
   readonly workspaceRoleLabel: string | null;
-  readonly onAddClub: () => void;
 }) {
   const { t } = useI18n();
   const emptyLabel = t("shell.identity.empty");
@@ -234,9 +238,9 @@ function CommandBar({
           />
         )}
       </div>
-      {commands.length > 0 ? (
+      {actions.length > 0 ? (
         <div {...applyStyles(styles.commands)}>
-          <ShellCommandButtons commands={commands} onAddClub={onAddClub} />
+          <ShellCommandButtons actions={actions} />
         </div>
       ) : null}
     </header>

@@ -8,8 +8,6 @@ import type {
 } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Alert,
-  AlertDescription,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
@@ -40,6 +38,7 @@ import { listedMatchFromDetail, providerMatchDetailModel } from "./provider-matc
 import { MatchRosters } from "./provider-match-detail-rosters.tsx";
 import { MatchDetailSummary } from "./provider-match-detail-summary.tsx";
 import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 export type ProviderMatchDetailViewState =
   | {
@@ -206,16 +205,7 @@ function MatchDetailBody({
         />
       );
     case "error":
-      return (
-        <Alert variant="destructive">
-          <AlertDescription {...applyStyles(styles.error)}>
-            <span>{t("player.matchDetail.error")}</span>
-            <Button onClick={state.retry} variant="secondary">
-              {t("common.retry")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      );
+      return <RetryAlert message={t("player.matchDetail.error")} retry={state.retry} t={t} />;
     case "ready": {
       const model = providerMatchDetailModel(state.detail);
       return (

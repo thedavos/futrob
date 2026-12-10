@@ -16,6 +16,7 @@ import {
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { MembersSectionState } from "./organization-members-model.ts";
 import { styles } from "./organization-members-sections.styles.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 export function MembersEmptyState({
   title,
@@ -70,14 +71,11 @@ export function MembersSectionFeedback({
     case "error":
       return (
         <div {...applyStyles(styles.placeholder)}>
-          <div {...applyStyles(styles.feedback)}>
-            <Alert variant="destructive">
-              <AlertDescription>{t(`organizations.members.${area}.error`)}</AlertDescription>
-            </Alert>
-            <Button onClick={state.retry} type="button" variant="outline">
-              {t("common.retry")}
-            </Button>
-          </div>
+          <RetryAlert
+            message={t(`organizations.members.${area}.error`)}
+            retry={state.retry}
+            t={t}
+          />
         </div>
       );
     case "denied":

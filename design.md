@@ -799,8 +799,30 @@ Las listas de navegación del sidebar separan sus ítems con un gap de 8 px.
 
 La app nativa usa Expo Router con tabs para los destinos frecuentes y Stack/overlays nativos para detalle y operaciones. **Más** agrupa destinos secundarios. El selector de contexto permanece siempre accesible desde el header; cambiar de tab no cambia por sí solo el espacio, club, organización o competición activos.
 
-El command bar muestra la identidad del jugador (identificador de juego y club seleccionado) y acciones contextuales (solo controles operativos; una función pendiente se omite o se explica deshabilitada). La action bar inferior solo aparece cuando una página registra acciones. La web móvil no
-muestra por ahora las acciones contextuales del command bar; su ubicación está pendiente.
+El command bar muestra la identidad del jugador (identificador de juego y club seleccionado) y acciones contextuales (solo controles operativos; una función pendiente se omite o se explica deshabilitada).
+
+#### Action bar inferior (única)
+
+El shell tiene **una sola** barra inferior (`ShellActionBarHost` → `ActionBar`), bajo el área de
+scroll, con `padding-bottom: calc(0.75rem + env(safe-area-inset-bottom))`. Las páginas registran sus
+acciones con `ShellActionBarPortal`; el shell aporta sus comandos contextuales. Ninguna ruta crea
+una segunda barra.
+
+- **Un solo modelo.** `commandsFor` decide los comandos por ruta y permisos efectivos;
+  `useShellCommandActions` los resuelve a copy y handler una vez. El command bar de escritorio y la
+  barra inferior consumen la misma lista: no se duplican controles por ruta.
+- **Desde `md`** los comandos del shell viven en el command bar superior; la barra inferior solo
+  aparece cuando la página registra acciones.
+- **Por debajo de `md`** el command bar se oculta y sus comandos pasan a la barra inferior. Sin
+  acciones de página, el primer comando queda visible (botón de 44 px, no `dense`) y el resto va a
+  `⋯`. Con acciones de página (p. ej. Guardar borrador / Continuar en Setup), estas tienen
+  prioridad y **todos** los comandos del shell pasan a `⋯`.
+- **`⋯` solo con secundarias reales.** Es un botón icono de 44 × 44 px con nombre accesible «Más
+  acciones» que abre un `AdaptiveDialog` (hoja inferior en móvil, diálogo desde `md`). Elegir una
+  fila cierra la hoja, ejecuta el mismo handler que escritorio y devuelve el foco a `⋯`; Escape
+  también lo devuelve.
+- Storybook: `Product/Shell/Action bar` cubre 360 y 390 px, teclado, retorno de foco, coexistencia
+  con Setup y escritorio.
 
 #### Selector de contexto (único)
 
@@ -1082,7 +1104,35 @@ Sin sidebar administrativo. Header de competición + tabs horizontales sticky. S
 - Jugador sin club asociado en Mis partidos: empty state para asociar un club; el identificador de juego no alcanza.
 - Jugador sin partidos recientes y con partidos más antiguos: empty de Recientes con acción hacia Todos.
 - Jugador sin muestra en Mis estadísticas: empty state que explica la ausencia de apariciones para el contexto/periodo. En una vista de estadísticas oficiales, explicar que los datos aparecen tras aprobar resultados; no exigir invitación como condición universal.
-- Sin permiso: 403 con salida segura; no disfrazar como vacío.
+- Sin permiso: 403 con salida segura; no disfrazar como vacío. Usar `AccessDeniedState`
+  (`apps/web/src/shared/presentation/access-denied-state.tsx`): ilustración de permisos, copy ES/EN
+  genérico o el de la página y una salida obligatoria que la ruta pasa como `<Link>` tipado
+  (organización, competición…), nunca `<a href>`. Auditoría, Plan y Sanciones ya lo usan.
+- Fallo de lectura recuperable: `RetryAlert` (mensaje + «Reintentar» que relanza la lectura real).
+  `variant="warning"` cuando los datos anteriores siguen en pantalla. No componer
+  `Alert variant="destructive"` + botón a mano.
+
+### Estructura de página (`PageScaffold`)
+
+`PageScaffold` (`apps/web/src/shared/presentation/page-scaffold.tsx`) es el marco de toda página
+del shell: `h1` y subtítulo desde `pages.<id>.title` / `pages.<id>.subtitle`, slot `actions`
+(`PageHeaderActions`), breadcrumb opcional y ancho.
+
+| `width`   | Máximo          | Uso                                                 |
+| --------- | --------------- | --------------------------------------------------- |
+| `narrow`  | 36rem           | Formularios y ajustes de una columna                |
+| `default` | 72rem           | La mayoría de pantallas operativas (cards y listas) |
+| `wide`    | toda la columna | Tablas densas, calendario, bracket, auditoría       |
+
+- `breadcrumb`: lista de `{ label, link? }`; los ancestros llevan su `<Link>` tipado y el último
+  ítem es la página actual (`aria-current="page"`).
+- `loading`: texto de carga anunciado **una sola vez** por el `LiveStatusRegion` que monta el layout
+  (`useLiveStatus`). La página no monta su propio `role="status"`; el `aria-busy` va solo en la
+  región que se está cargando.
+- `fill`: estira la página al alto restante para un `EmptyState fill` centrado.
+- Adopción por tandas: Ajustes de la organización, Resumen de competición (miembro) y Mis
+  competiciones migrados junto a las que ya lo usaban. Las cabeceras armadas a mano con
+  `PageHeader` restantes migran al tocarlas.
 
 ## Aceptación UX
 
@@ -1112,7 +1162,8 @@ Se conservan los IDs `UX-*` para trazabilidad. Son criterios de aceptación, no 
 - **UX-NAV-004** Destino activo con `aria-current="page"` y no solo color.
 - **UX-NAV-005** Volver desde detalle conserva filtros/scroll.
 - **UX-NAV-006** URL directa de Encounter renderiza página completa.
-- **UX-NAV-007** Sin permiso → 403 con salida segura.
+- **UX-NAV-007** Sin permiso → 403 con salida segura (`AccessDeniedState` con `<Link>` tipado).
+- **UX-NAV-015** En web móvil los comandos contextuales del shell siguen accesibles en la action bar inferior, con objetivos ≥ 44 px; las acciones de la página tienen prioridad y `⋯` solo aparece con acciones secundarias reales.
 - **UX-NAV-008** Un registro exitoso entra directamente al onboarding; un login exitoso comprueba primero onboarding y, solo si está completo, resuelve organizaciones.
 - **UX-NAV-009** La navegación personal distingue Mis partidos, Mis estadísticas, Datos de juego e Invitaciones sin mostrar una organización ficticia.
 - **UX-NAV-010** `/player` no renderiza el espacio personal hasta confirmar que el actor completó el onboarding; si está incompleto o la comprobación falla, vuelve de forma segura a `/onboarding`.

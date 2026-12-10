@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import type {
   ListOrganizationAuditResponse,
   OrganizationAuditEntryDto,
@@ -17,11 +18,11 @@ import {
   EmptyStateDescription,
   EmptyStateIcon,
   EmptyStateTitle,
-  vis,
 } from "@futrob/ui";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import rulesUrl from "@/assets/illustration-rules.webp";
 import { useOrganizationCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
+import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { useCan } from "@/shared/presentation/permissions/use-can.ts";
@@ -161,22 +162,28 @@ export function AuditPageView({
   const filtered = hasAuditFilters(filters, competitionId);
   const entries = state.kind === "ready" ? state.data.entries : [];
   const loading = state.kind === "loading";
-  const backHref = competitionId
-    ? `/orgs/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}`
-    : `/orgs/${encodeURIComponent(organizationId)}`;
   const activeDetail =
     selectedEntry && entries.some((entry) => entry.id === selectedEntry.id) ? selectedEntry : null;
 
   return (
-    <PageScaffold page={competitionId ? "competition.audit" : "organization.audit"}>
+    <PageScaffold
+      breadcrumb={
+        // An actor without the audit permission gets the safe exit, not a trail into settings.
+        competitionId || state.kind === "denied"
+          ? undefined
+          : [
+              {
+                label: t("pages.organization.settings.title"),
+                link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId/settings" />,
+              },
+              { label: t("pages.organization.audit.title") },
+            ]
+      }
+      loading={loading ? t("audit.loading") : null}
+      page={competitionId ? "competition.audit" : "organization.audit"}
+      width="wide"
+    >
       <div {...applyStyles(styles.body)}>
-        <span
-          aria-label={loading ? t("audit.loading") : undefined}
-          role="status"
-          {...applyStyles(vis.srOnly)}
-        >
-          {loading ? t("audit.loading") : ""}
-        </span>
         {state.kind !== "denied" ? (
           <AuditFilterForm
             actorOptions={actorOptions}
@@ -192,29 +199,26 @@ export function AuditPageView({
           <RetryAlert message={t("audit.loadError")} retry={state.retry} t={t} />
         ) : null}
         {state.kind === "denied" ? (
-          <EmptyState>
-            <EmptyStateIcon>
-              <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
-            </EmptyStateIcon>
-            <EmptyStateCopy>
-              <EmptyStateTitle>{t("audit.denied.title")}</EmptyStateTitle>
-              <EmptyStateDescription>{t("audit.denied.description")}</EmptyStateDescription>
-            </EmptyStateCopy>
-            <EmptyStateActions>
-              <Button
-                nativeButton={false}
-                render={<a href={backHref} />}
-                role="link"
-                variant="outline"
-              >
-                {t(
-                  competitionId
-                    ? "audit.denied.backToCompetition"
-                    : "audit.denied.backToOrganization",
-                )}
-              </Button>
-            </EmptyStateActions>
-          </EmptyState>
+          <AccessDeniedState
+            description={t("audit.denied.description")}
+            exit={
+              competitionId
+                ? {
+                    label: t("audit.denied.backToCompetition"),
+                    link: (
+                      <Link
+                        params={{ orgId: organizationId, competitionId }}
+                        to="/orgs/$orgId/competitions/$competitionId"
+                      />
+                    ),
+                  }
+                : {
+                    label: t("audit.denied.backToOrganization"),
+                    link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId" />,
+                  }
+            }
+            title={t("audit.denied.title")}
+          />
         ) : null}
         {state.kind === "competitionDenied" ? (
           <EmptyState>

@@ -130,7 +130,7 @@ export function PlanAdminPageView({ state }: { readonly state: PlanAdminState })
     }
   }
   return (
-    <PageScaffold page="admin.billing">
+    <PageScaffold page="admin.billing" width="wide">
       <span role="status" {...applyStyles(vis.srOnly)}>
         {statusMessage}
       </span>

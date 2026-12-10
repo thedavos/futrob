@@ -122,7 +122,7 @@ export function CompetitionFixturePageView({
       ? { view: state.view, commands, onNotice: setNotice }
       : null;
   return (
-    <PageScaffold page="competition.fixture">
+    <PageScaffold page="competition.fixture" width="wide">
       {notice ? (
         <div role="status" {...applyStyles(styles.notice)}>
           <Alert variant={notice.tone}>

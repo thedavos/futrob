@@ -1,17 +1,11 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import type { GetOrganizationPlanResponse } from "@futrob/api-contracts";
 import { BILLING_PERMISSION } from "@futrob/billing";
-import {
-  applyStyles,
-  EmptyState,
-  EmptyStateCopy,
-  EmptyStateDescription,
-  EmptyStateIcon,
-  EmptyStateTitle,
-} from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.webp";
+import { applyStyles } from "@futrob/ui";
+import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
@@ -29,10 +23,7 @@ import {
   PlanUsageCard,
   type PlanRequestControls,
 } from "./organization-plan-sections.tsx";
-import {
-  OrganizationPlanLoadingStatus,
-  OrganizationPlanSkeleton,
-} from "./organization-plan-skeleton.tsx";
+import { OrganizationPlanSkeleton } from "./organization-plan-skeleton.tsx";
 import { styles } from "./organization-plan.styles.ts";
 
 export type OrganizationPlanState =
@@ -101,14 +92,22 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
     return { kind: "loading" };
   })();
 
-  return <OrganizationPlanPageView state={state} />;
+  return <OrganizationPlanPageView organizationId={organizationId} state={state} />;
 }
 
-export function OrganizationPlanPageView({ state }: { readonly state: OrganizationPlanState }) {
+export function OrganizationPlanPageView({
+  organizationId,
+  state,
+}: {
+  readonly organizationId: string;
+  readonly state: OrganizationPlanState;
+}) {
   const { t } = useI18n();
   return (
-    <PageScaffold page="organization.plan">
-      <OrganizationPlanLoadingStatus active={state.kind === "loading"} />
+    <PageScaffold
+      loading={state.kind === "loading" ? t("billing.loading") : null}
+      page="organization.plan"
+    >
       {(() => {
         switch (state.kind) {
           case "loading":
@@ -123,17 +122,14 @@ export function OrganizationPlanPageView({ state }: { readonly state: Organizati
             );
           case "forbidden":
             return (
-              <EmptyState>
-                <EmptyStateIcon>
-                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
-                </EmptyStateIcon>
-                <EmptyStateCopy>
-                  <EmptyStateTitle>{t("billing.forbidden.title")}</EmptyStateTitle>
-                  <EmptyStateDescription>
-                    {t("billing.forbidden.description")}
-                  </EmptyStateDescription>
-                </EmptyStateCopy>
-              </EmptyState>
+              <AccessDeniedState
+                description={t("billing.forbidden.description")}
+                exit={{
+                  label: t("common.backToOrganization"),
+                  link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId" />,
+                }}
+                title={t("billing.forbidden.title")}
+              />
             );
           case "ready":
             return (

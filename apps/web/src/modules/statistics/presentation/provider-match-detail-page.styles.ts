@@ -23,13 +23,6 @@ export const styles = stylex.create({
     width: "100%",
     borderRadius: "var(--corner-xl)",
   },
-  error: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.75rem",
-  },
   tabs: {
     width: "fit-content",
     maxWidth: "100%",

@@ -3,6 +3,8 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
+import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -57,7 +59,14 @@ function show(
     />
   );
   const result = render(view(state), {
-    wrapper: ({ children }) => <I18nProvider initialLocale="es">{children}</I18nProvider>,
+    wrapper: ({ children }) => (
+      <I18nProvider initialLocale="es">
+        <StubRouterProvider>
+          <LiveStatusRegion />
+          {children}
+        </StubRouterProvider>
+      </I18nProvider>
+    ),
   });
   return {
     onFilter,
@@ -117,6 +126,31 @@ it("renders a subtle dash instead of repeating no-reason text in the table and r
 
   await user.click(within(dialog).getByRole("button", { name: "Filtrar por este actor" }));
   expect(onFilter).toHaveBeenCalledWith({ actorId: "actor-organizer" });
+});
+
+it("leads the organization audit back to its settings and keeps the competition audit without a trail", () => {
+  show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
+  const trail = screen.getByRole("navigation", { name: "Migas de pan" });
+  expect(within(trail).getByRole("link", { name: "Ajustes de la organización" })).toHaveAttribute(
+    "href",
+    "/orgs/org-1/settings",
+  );
+  expect(within(trail).getByText("Auditoría")).toHaveAttribute("aria-current", "page");
+  cleanup();
+
+  show(
+    { kind: "ready", data: { entries: [entry], nextCursor: null } },
+    { competitionId: "competition-1" },
+  );
+  expect(screen.queryByRole("navigation", { name: "Migas de pan" })).toBeNull();
+  cleanup();
+
+  show({ kind: "denied" });
+  expect(screen.queryByRole("navigation", { name: "Migas de pan" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Volver a la organización" })).toHaveAttribute(
+    "href",
+    "/orgs/org-1",
+  );
 });
 
 it("omits the redundant competition overview tab on the competition audit screen", () => {
@@ -368,7 +402,9 @@ function serveAudit(options?: {
   render(
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale="es">
-        <AuditPageRoute organizationId="org-1" />
+        <StubRouterProvider>
+          <AuditPageRoute organizationId="org-1" />
+        </StubRouterProvider>
       </I18nProvider>
     </QueryClientProvider>,
   );
