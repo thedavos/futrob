@@ -31,6 +31,8 @@ export const queryKeys = {
     all: ["encounters"] as const,
     view: (organizationId: string, encounterId: string) =>
       [...queryKeys.encounters.all, "view", organizationId, encounterId] as const,
+    matchCenter: (organizationId: string, encounterId: string) =>
+      [...queryKeys.encounters.all, "match-center", organizationId, encounterId] as const,
     competition: (organizationId: string, competitionId: string) =>
       [...queryKeys.encounters.all, "competition", organizationId, competitionId] as const,
     candidates: (encounterId: string) =>
@@ -58,6 +60,7 @@ export const queryKeys = {
   },
   identity: {
     all: ["identity"] as const,
+    bootstrap: () => [...queryKeys.identity.all, "bootstrap"] as const,
     onboardingStatus: () => [...queryKeys.identity.all, "onboarding-status"] as const,
     preferences: () => [...queryKeys.identity.all, "preferences"] as const,
     accountDeletion: () => [...queryKeys.identity.all, "account-deletion"] as const,
@@ -121,6 +124,9 @@ export const queryKeys = {
       [...queryKeys.competitions.all, "explore", "application", competitionId] as const,
     byOrganization: (organizationId: string) =>
       [...queryKeys.competitions.all, "by-organization", organizationId] as const,
+    /** Basic selector portfolio seeded by `/me/bootstrap`; under `byOrganization` so mutations invalidate it too. */
+    byOrganizationSelector: (organizationId: string) =>
+      [...queryKeys.competitions.byOrganization(organizationId), "selector"] as const,
     draft: (organizationId: string, competitionId: string) =>
       [...queryKeys.competitions.all, "draft", organizationId, competitionId] as const,
     /** Read-only rules view; nested under the draft so draft invalidations refresh it too. */

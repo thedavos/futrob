@@ -16,6 +16,7 @@ import {
   completePlayerOnboardingRequestSchema,
   completePlayerOnboardingResponseSchema,
   getActorPreferencesResponseSchema,
+  getMeBootstrapResponseSchema,
   getOnboardingStatusResponseSchema,
   saveActorPreferencesRequestSchema,
   saveActorPreferencesResponseSchema,
@@ -30,7 +31,9 @@ import {
   type CompletePlayerOnboardingRequest,
   type CompletePlayerOnboardingResponse,
   type GetActorPreferencesResponse,
+  type GetMeBootstrapResponse,
   type GetOnboardingStatusResponse,
+  type PermissionDto,
   type SaveActorPreferencesRequest,
   type SaveActorPreferencesResponse,
   type SaveOnboardingProgressRequest,
@@ -40,6 +43,29 @@ import type { HttpClient, RequestOptions } from "../http.ts";
 
 export function createIdentityResource(http: HttpClient) {
   return {
+    async getBootstrap(
+      input: {
+        readonly organizationId?: string;
+        readonly competitionId?: string;
+        readonly teamId?: string;
+        readonly permissions?: readonly PermissionDto[];
+      } = {},
+      options: RequestOptions = {},
+    ): Promise<GetMeBootstrapResponse> {
+      const query = new URLSearchParams();
+      if (input.organizationId) query.set("organizationId", input.organizationId);
+      if (input.competitionId) query.set("competitionId", input.competitionId);
+      if (input.teamId) query.set("teamId", input.teamId);
+      if (input.permissions?.length) query.set("permissions", input.permissions.join(","));
+      const suffix = query.size > 0 ? `?${query.toString()}` : "";
+      return http.request({
+        path: `/me/bootstrap${suffix}`,
+        method: "GET",
+        options,
+        parse: (data) => getMeBootstrapResponseSchema.parse(data),
+      });
+    },
+
     async getAccountDeletion(options: RequestOptions = {}): Promise<GetAccountDeletionResponse> {
       return http.request({
         path: "/identity/account/deletion",

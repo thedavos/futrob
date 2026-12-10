@@ -242,4 +242,53 @@ describe("GET /organizations/:organizationId/competitions/:competitionId/dispute
     });
     expect(response.status).toBe(401);
   });
+
+  it("paginates competition disputes with opt-in limit/cursor and omits nextCursor on legacy calls (#406)", async () => {
+    const { send } = await setup();
+    await dispute(send);
+    const secondSelection = `/api/v1/organizations/${ORG}/encounters/${SECOND_ENCOUNTER}/official-selection`;
+    const proposed2 = await send(HOME_CAPTAIN, `${secondSelection}/proposals`, {
+      actingTeamId: HOME,
+      selections: slot("m-2"),
+      expectedVersion: 0,
+      commandKey: "home-propose-2",
+    });
+    expect(proposed2.status).toBe(200);
+    const proposal2 = officialSelectionCommandResponseSchema.parse(await proposed2.json()).proposal;
+    expect(
+      (
+        await send(AWAY_CAPTAIN, `${secondSelection}/proposals/${proposal2!.id}/reject`, {
+          actingTeamId: AWAY,
+          expectedVersion: 1,
+          commandKey: "away-reject-2",
+          reason: "Otra disputa",
+        })
+      ).status,
+    ).toBe(200);
+
+    const legacy = listCompetitionDisputesResponseSchema.parse(
+      await (await send(OPERATOR, QUEUE)).json(),
+    );
+    expect(legacy.disputes).toHaveLength(2);
+    expect(legacy.nextCursor).toBeUndefined();
+
+    const page1 = listCompetitionDisputesResponseSchema.parse(
+      await (await send(OPERATOR, `${QUEUE}?limit=1`)).json(),
+    );
+    expect(page1.disputes).toHaveLength(1);
+    expect(typeof page1.nextCursor).toBe("string");
+
+    const page2 = listCompetitionDisputesResponseSchema.parse(
+      await (
+        await send(OPERATOR, `${QUEUE}?limit=1&cursor=${encodeURIComponent(page1.nextCursor!)}`)
+      ).json(),
+    );
+    expect(page2.disputes).toHaveLength(1);
+    expect(page2.nextCursor).toBeNull();
+    expect([...page1.disputes, ...page2.disputes].map((d) => d.encounterId)).toEqual(
+      legacy.disputes.map((d) => d.encounterId),
+    );
+
+    expect((await send(OPERATOR, `${QUEUE}?limit=1&cursor=invalid`)).status).toBe(400);
+  });
 });

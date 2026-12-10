@@ -1,3 +1,4 @@
+import { listCompetitionSanctionsQuerySchema } from "@futrob/api-contracts";
 import { defineRoute } from "@/http/openapi/define-route.ts";
 import { pathParams } from "@/http/openapi/path-params.ts";
 import {
@@ -27,8 +28,9 @@ export const listCompetitionSanctionsRoute = defineRoute({
     "Requires `competitions.sanctions.read` (organizer and staff). Newest first. Each sanction " +
     "keeps who imposed it, the reason, when and the request correlation (ADR-0028).",
   params: pathParams(scopeParams),
+  query: listCompetitionSanctionsQuerySchema,
   success: { status: 200, description: "Sanctions", schema: ListCompetitionSanctionsResponse },
-  errors: [401, 403, 404],
+  errors: [400, 401, 403, 404],
 });
 
 export const imposeSanctionRoute = defineRoute({
@@ -76,6 +78,7 @@ export const listTeamSanctionsRoute = defineRoute({
     "Read-only view for the affected Team. Requires `teams.read` on that Team in this " +
     "competition: its roster and the competition operators pass; other Teams get 403.",
   params: pathParams([...scopeParams, "teamId"]),
+  query: listCompetitionSanctionsQuerySchema,
   success: { status: 200, description: "Sanctions", schema: ListCompetitionSanctionsResponse },
-  errors: [401, 403],
+  errors: [400, 401, 403],
 });

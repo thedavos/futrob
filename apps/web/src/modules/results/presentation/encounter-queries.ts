@@ -13,6 +13,15 @@ export function useEncounterViewQuery(organizationId: string, encounterId: strin
   });
 }
 
+export function useMatchCenterQuery(organizationId: string, encounterId: string) {
+  return useQuery({
+    queryKey: queryKeys.encounters.matchCenter(organizationId, encounterId),
+    queryFn: ({ signal }) =>
+      browserSdkClient().encounters.getMatchCenter(organizationId, encounterId, { signal }),
+    retry: shouldRetryQuery,
+  });
+}
+
 export function useCompetitionEncountersQuery(organizationId: string, competitionId: string) {
   return useQuery({
     queryKey: queryKeys.encounters.competition(organizationId, competitionId),

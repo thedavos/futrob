@@ -3,6 +3,7 @@ import {
   apiErrorSchema,
   getPublicCalendarResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicCoverResponseSchema,
   getPublicOrganizationResponseSchema,
   getPublicStandingsResponseSchema,
   getPublicTeamResponseSchema,
@@ -1369,6 +1370,61 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     expect(await legacy.json()).toEqual({
       teams: [{ name: "Barranco FC" }, { name: "Miraflores CF" }, { name: "Surquillo United" }],
     });
+  });
+
+  it("includes opt-in progress and champion on competition portada only when requested", async () => {
+    const { anonymous, competitionId } = await setup({ publish: true });
+
+    const legacy = await anonymous(`/${competitionId}`);
+    expect(legacy.status).toBe(200);
+    const legacyJson = (await legacy.json()) as { competition: Record<string, unknown> };
+    expect("progress" in legacyJson.competition).toBe(false);
+    expect("championName" in legacyJson.competition).toBe(false);
+
+    const enriched = await anonymous(`/${competitionId}?include=progress,champion`);
+    expect(enriched.status).toBe(200);
+    await expectMatchesOpenApi(enriched.clone(), "get", PUBLIC_PATH);
+    expect(enriched.headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
+    const body = await parseResponse(getPublicCompetitionResponseSchema, enriched);
+    expect(body.competition.progress).toEqual({
+      official: 0,
+      total: 3,
+      percent: 0,
+      completed: false,
+    });
+    expect(body.competition.championName).toBeNull();
+  });
+
+  it("serves the composite public cover with allowlisted keys and 404 on draft/missing", async () => {
+    const { anonymous, organizationId, competitionId } = await setup({ publish: true });
+
+    const response = await anonymous(`/${competitionId}/cover`);
+    expect(response.status).toBe(200);
+    await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/cover`);
+    expect(response.headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
+    expect(response.headers.get("set-cookie")).toBeNull();
+    const raw = await response.clone().text();
+    const body = await parseResponse(getPublicCoverResponseSchema, response);
+    expect(body.competition.name).toBe("Copa Barranco");
+    expect(body.competition.progress).toEqual({
+      official: 0,
+      total: 3,
+      percent: 0,
+      completed: false,
+    });
+    expect(body.competition.championName).toBeNull();
+    expect(body.calendar.entries.length).toBeGreaterThan(0);
+    expect(Object.keys(body.rankings).sort()).toEqual(["assister", "rating", "scorer"]);
+    for (const secret of [organizationId, ORGANIZER, "organizationId", "createdByActorId"]) {
+      expect(raw).not.toContain(secret);
+    }
+
+    const draft = await setup({ publish: false });
+    const hidden = await draft.anonymous(`/${draft.competitionId}/cover`);
+    expect(hidden.status).toBe(404);
+    await expectMatchesOpenApi(hidden.clone(), "get", `${PUBLIC_PATH}/cover`);
+    expect(hidden.headers.get("cache-control")).toBe("no-store");
+    expect(await hidden.json()).toMatchObject({ code: "public_portal.competition_not_found" });
   });
 });
 

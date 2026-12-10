@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
-import type { EncounterViewDto, OfficialSelectionCommandResponse } from "@futrob/api-contracts";
+import type {
+  EncounterViewDto,
+  GetMatchCenterResponse,
+  OfficialSelectionCommandResponse,
+} from "@futrob/api-contracts";
 import { RESULT_PERMISSION } from "@futrob/results";
 import { allowedPermissionSet, getEffectiveAccess } from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -22,15 +26,27 @@ export function useTeamSelection({
   encounter,
   encounterId,
   organizationId,
+  preloaded,
+  preloadedRefreshing = false,
+  preloadedRefreshFailed = false,
+  onPreloadedRefresh,
 }: {
   /** Undefined until the Encounter is known to belong to the route's competition. */
   readonly encounter: EncounterViewDto | undefined;
   readonly encounterId: string;
   readonly organizationId: string;
+  readonly preloaded?: {
+    readonly access: GetMatchCenterResponse["access"];
+    readonly selections: GetMatchCenterResponse["teamSelections"];
+  };
+  readonly preloadedRefreshing?: boolean;
+  readonly preloadedRefreshFailed?: boolean;
+  readonly onPreloadedRefresh?: () => Promise<void>;
 }): TeamSelectionState {
   const [chosen, setChosen] = useState<TeamSide | null>(null);
+  const useStandalone = preloaded === undefined;
   const access = useQueries({
-    queries: (encounter ? SIDES : []).map((side) => {
+    queries: (encounter && useStandalone ? SIDES : []).map((side) => {
       const scope = {
         organizationId,
         competitionId: encounter?.competition.id,
@@ -44,15 +60,23 @@ export function useTeamSelection({
       };
     }),
   });
-  const sides = SIDES.filter((_, index) => {
-    const answer = access[index];
-    return answer?.isSuccess && allowedPermissionSet(answer.data).has(SPEAKS_FOR_TEAM[0]!);
-  });
+  const sides = useStandalone
+    ? SIDES.filter((_, index) => {
+        const answer = access[index];
+        return answer?.isSuccess && allowedPermissionSet(answer.data).has(SPEAKS_FOR_TEAM[0]!);
+      })
+    : SIDES.filter((s) =>
+        s === "home" ? preloaded.access.homeCanPropose : preloaded.access.awayCanPropose,
+      );
   const side = chosen && sides.includes(chosen) ? chosen : (sides[0] ?? null);
   const actingTeamId = encounter && side ? encounter[side].teamId : "";
 
   const read = useSelectionRead<TeamIntent>({
     enabled: actingTeamId !== "",
+    preloaded: !useStandalone && side ? preloaded.selections[side] : undefined,
+    preloadedRefreshing,
+    preloadedRefreshFailed,
+    onPreloadedRefresh,
     queryKey: queryKeys.encounters.officialSelection(organizationId, encounterId, actingTeamId),
     read: (signal) =>
       officialSelectionBrowserClient().getTeamOfficialSelection(
@@ -64,7 +88,7 @@ export function useTeamSelection({
     send: (attempt) => sendCommand(organizationId, encounterId, actingTeamId, attempt),
   });
 
-  const settled = access.every((answer) => answer.isSuccess || answer.isError);
+  const settled = !useStandalone || access.every((answer) => answer.isSuccess || answer.isError);
   if (!settled || !side || !actingTeamId) return { kind: "hidden" };
   return { kind: "visible", acting: { side, sides, choose: setChosen }, read };
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type {
+  GetPublicCoverResponse,
   GetPublicOrganizationResponse,
   GetPublicStandingsResponse,
   GetPublicTeamResponse,
@@ -15,6 +16,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   portalRefFixture,
+  publicCalendarFixture,
+  publicCompetitionFixture,
   publicOrganizationFixture,
   publicStandingsFixture,
   publicTeamFixture,
@@ -26,6 +29,7 @@ const portalServer = vi.hoisted(() => ({
   getPublicPortalBracket: vi.fn(),
   getPublicPortalCalendar: vi.fn(),
   getPublicPortalCompetition: vi.fn(),
+  getPublicPortalCover: vi.fn<() => Promise<PortalRead<GetPublicCoverResponse>>>(),
   getPublicPortalRanking: vi.fn(),
   getPublicPortalRules: vi.fn(),
   getPublicPortalStandings: vi.fn<() => Promise<PortalRead<GetPublicStandingsResponse>>>(),
@@ -304,4 +308,74 @@ describe("team and organization page loaders", () => {
     await failed.router.load();
     expect(failed.match()?.status).toBe("error");
   });
+
+  it("loads the public cover with a single getPublicPortalCover call on cold index SSR (#406)", async () => {
+    const coverData: GetPublicCoverResponse = {
+      competition: {
+        ...publicCompetitionFixture,
+        progress: { official: 1, total: 3, percent: 33, completed: false },
+        championName: null,
+      },
+      standings: publicStandingsFixture,
+      calendar: { timeZone: "America/Lima", entries: [...publicCalendarFixture] },
+      rankings: {
+        scorer: { kind: "scorer", rows: [], updatedAt: null },
+        assister: { kind: "assister", rows: [], updatedAt: null },
+        rating: { kind: "rating", rows: [], updatedAt: null },
+      },
+    };
+    portalServer.getPublicPortalCover.mockResolvedValue({ status: "ready", data: coverData });
+
+    const { router, layoutRoute, indexRoute } = coldCoverRouter();
+
+    await router.load();
+
+    expect(portalServer.getPublicPortalCover).toHaveBeenCalledTimes(1);
+    expect(portalServer.getPublicPortalCompetition).not.toHaveBeenCalled();
+    const layoutMatch = router.state.matches.find((match) => match.routeId === layoutRoute.id);
+    expect(layoutMatch?.status).toBe("success");
+    const indexMatch = router.state.matches.find((match) => match.routeId === indexRoute.id);
+    expect(indexMatch?.loaderData).toMatchObject({ cover: coverData, failed: false });
+  });
+
+  it("keeps the portal layout when the cold cover read fails and shows the error in the cover (#406)", async () => {
+    portalServer.getPublicPortalCover.mockResolvedValue({ status: "error" });
+    portalServer.getPublicPortalCompetition.mockResolvedValue({
+      status: "ready",
+      data: { competition: publicCompetitionFixture },
+    });
+    const { router, layoutRoute, indexRoute } = coldCoverRouter();
+
+    await router.load();
+
+    expect(portalServer.getPublicPortalCover).toHaveBeenCalledTimes(1);
+    expect(portalServer.getPublicPortalCompetition).toHaveBeenCalledTimes(1);
+    const layoutMatch = router.state.matches.find((match) => match.routeId === layoutRoute.id);
+    expect(layoutMatch?.status).toBe("success");
+    expect(layoutMatch?.loaderData).toMatchObject({ competition: publicCompetitionFixture });
+    const indexMatch = router.state.matches.find((match) => match.routeId === indexRoute.id);
+    expect(indexMatch?.loaderData).toEqual({ cover: null, failed: true, leaders: [] });
+  });
 });
+
+/** The real portal layout + cover loaders, cold-loaded at the cover URL. */
+function coldCoverRouter() {
+  const rootRoute = createRootRoute();
+  const realLayout = PortalLayoutRoute.options as unknown as Parameters<typeof createRoute>[0];
+  const realIndex = PortalCoverRoute.options as unknown as Parameters<typeof createRoute>[0];
+  const layoutRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/$organizationSlug/$competitionKey",
+    loader: realLayout.loader,
+  });
+  const indexRoute = createRoute({
+    getParentRoute: () => layoutRoute,
+    path: "/",
+    loader: realIndex.loader,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([layoutRoute.addChildren([indexRoute])]),
+    history: createMemoryHistory({ initialEntries: ["/liga-norte/cmp_apertura"] }),
+  });
+  return { router, layoutRoute, indexRoute };
+}

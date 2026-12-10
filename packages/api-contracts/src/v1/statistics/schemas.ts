@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cursorPaginationLimitSchema, cursorTokenSchema } from "../pagination.ts";
 
 export const playerStatisticMetricSchema = z.enum([
   "goals",
@@ -137,6 +138,8 @@ export type SwissProgressDto = z.infer<typeof swissProgressSchema>;
 export const competitionStandingRowSchema = z.object({
   position: z.number().int().positive(),
   teamId: z.string().min(1),
+  /** Team display name resolved server-side; absent on responses from older API versions. */
+  teamName: z.string().min(1).nullable().optional(),
   played: z.number().int().nonnegative(),
   wins: z.number().int().nonnegative(),
   draws: z.number().int().nonnegative(),
@@ -248,10 +251,17 @@ export const rankingEligibilitySchema = z.object({
 
 export type RankingEligibilityDto = z.infer<typeof rankingEligibilitySchema>;
 
+export const rankingNamesRestrictionSchema = z.enum(["none", "some", "all"]);
+export type RankingNamesRestrictionDto = z.infer<typeof rankingNamesRestrictionSchema>;
+
 export const rankingRowSchema = z.object({
   position: z.number().int().positive(),
   playerProfileId: z.string().min(1),
   teamId: z.string().min(1).nullable(),
+  /** Team display name when the actor may read that team's roster; null if restricted/unknown. */
+  teamName: z.string().min(1).nullable().optional(),
+  /** Player display name from the authorized team roster; null if restricted/unnamed. */
+  playerDisplayName: z.string().min(1).nullable().optional(),
   value: z.number(),
   matchesPlayed: z.number().int().nonnegative(),
   minutes: z.number().nonnegative(),
@@ -268,18 +278,26 @@ export const rankingSnapshotSchema = z.object({
   rows: z.array(rankingRowSchema),
   sourceRevisionMax: z.number().int().nonnegative(),
   updatedAt: z.string().datetime(),
+  /** Whether any team in the returned rows had its roster read refused for this actor. */
+  namesRestricted: rankingNamesRestrictionSchema.optional(),
+  /** Present when paginated with `limit` or `cursor`; null when no further rows remain. */
+  nextCursor: z.string().min(1).nullable().optional(),
 });
 
 export type RankingSnapshotDto = z.infer<typeof rankingSnapshotSchema>;
 
 export const getCompetitionRankingsQuerySchema = z.object({
   kind: rankingKindSchema.optional(),
+  limit: cursorPaginationLimitSchema.optional(),
+  cursor: cursorTokenSchema.optional(),
 });
 
 export type GetCompetitionRankingsQuery = z.infer<typeof getCompetitionRankingsQuerySchema>;
 
 export const getCompetitionRankingsResponseSchema = z.object({
   rankings: z.array(rankingSnapshotSchema),
+  /** Present when paginated for a single `kind` with `limit` or `cursor`. */
+  nextCursor: z.string().min(1).nullable().optional(),
 });
 
 export type GetCompetitionRankingsResponse = z.infer<typeof getCompetitionRankingsResponseSchema>;

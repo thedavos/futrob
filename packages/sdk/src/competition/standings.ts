@@ -57,9 +57,27 @@ export function standingsTableRows(
   const cut = playoffCut(table);
   return table.rows.map((row, index) => ({
     row,
-    teamName: teamNames?.get(row.teamId) ?? null,
+    teamName: row.teamName ?? teamNames?.get(row.teamId) ?? null,
     lastAboveCut: cut !== null && index === cut - 1,
   }));
+}
+
+/**
+ * Extracts team names resolved server-side on standings rows (#406).
+ * Returns `null` when rows came from an older API without `teamName`.
+ */
+export function standingsTeamNamesFromSnapshot(
+  snapshot: CompetitionStandingSnapshotDto | null,
+): ReadonlyMap<string, string> | null {
+  if (!snapshot) return null;
+  const rows = [...snapshot.rows, ...snapshot.tables.flatMap((table) => table.rows)];
+  if (rows.length === 0) return new Map();
+  if (rows.some((row) => row.teamName === undefined)) return null;
+  const byId = new Map<string, string>();
+  for (const row of rows) {
+    if (row.teamName) byId.set(row.teamId, row.teamName);
+  }
+  return byId;
 }
 
 /** Qualifying places of one table when it has teams on both sides of the cut. */

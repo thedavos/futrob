@@ -7,11 +7,7 @@ import type { EncounterListReturn } from "./encounter-list-return.ts";
 import type { CandidatesState } from "./encounter-candidates.tsx";
 import { EncounterPageView, type EncounterState } from "./encounter-page.tsx";
 import { useEncounterProviderSync } from "./encounter-provider-sync-queries.ts";
-import {
-  isRefusal,
-  useEncounterCandidatesQuery,
-  useEncounterViewQuery,
-} from "./encounter-queries.ts";
+import { isRefusal, useMatchCenterQuery } from "./encounter-queries.ts";
 import { useTeamSelection } from "./team-selection-queries.ts";
 
 type EncounterRouteProps = {
@@ -42,20 +38,44 @@ function EncounterBody({
   listReturn,
   organizationId,
 }: EncounterRouteProps) {
-  const viewQuery = useEncounterViewQuery(organizationId, encounterId);
-  const view = viewQuery.data;
+  const matchCenterQuery = useMatchCenterQuery(organizationId, encounterId);
+  const matchCenter = matchCenterQuery.data;
+  const view = matchCenter?.encounter;
   const belongsHere = view?.competition.id === competitionId;
-  const scheduleChanges = useScheduleChanges(encounterId, belongsHere);
-  const candidatesQuery = useEncounterCandidatesQuery(encounterId, belongsHere);
+  const refetchMatchCenter = async () => {
+    await matchCenterQuery.refetch();
+  };
+
+  const scheduleChanges = useScheduleChanges(encounterId, belongsHere, {
+    preloaded: belongsHere ? matchCenter?.scheduleChanges : undefined,
+    preloadedRefreshing: matchCenterQuery.isFetching,
+    preloadedRefreshFailed: matchCenterQuery.isRefetchError,
+    onPreloadedRefresh: refetchMatchCenter,
+  });
+
+  const candidatesReady =
+    belongsHere &&
+    matchCenter?.candidates.status === "ready" &&
+    matchCenter.candidates.data.status === "ready";
+
   const providerSync = useEncounterProviderSync({
     encounterId,
     organizationId,
-    enabled: belongsHere && candidatesQuery.data?.status === "ready",
+    enabled: candidatesReady,
+    preloadedStatus: belongsHere ? (matchCenter?.providerSync ?? null) : undefined,
   });
+
   const teamSelection = useTeamSelection({
     encounter: belongsHere ? view : undefined,
     encounterId,
     organizationId,
+    preloaded:
+      belongsHere && matchCenter
+        ? { access: matchCenter.access, selections: matchCenter.teamSelections }
+        : undefined,
+    preloadedRefreshing: matchCenterQuery.isFetching,
+    preloadedRefreshFailed: matchCenterQuery.isRefetchError,
+    onPreloadedRefresh: refetchMatchCenter,
   });
 
   const disputeReview = useDisputeReview({
@@ -63,14 +83,24 @@ function EncounterBody({
     encounter: belongsHere ? view : undefined,
     encounterId,
     organizationId,
+    preloaded:
+      belongsHere && matchCenter
+        ? {
+            canApproveResults: matchCenter.access.canApproveResults,
+            selection: matchCenter.operatorSelection,
+          }
+        : undefined,
+    preloadedRefreshing: matchCenterQuery.isFetching,
+    preloadedRefreshFailed: matchCenterQuery.isRefetchError,
+    onPreloadedRefresh: refetchMatchCenter,
   });
 
   const encounter: EncounterState = (() => {
     // A failed refresh of a cached Encounter keeps the page (and its drafts) mounted;
     // only a refusal, or an error with nothing cached, takes the whole page down.
-    const refusal = viewQuery.isError ? isRefusal(viewQuery.error) : null;
-    if (viewQuery.isError && (refusal || !view)) {
-      return { kind: refusal ?? "error", retry: () => void viewQuery.refetch() };
+    const refusal = matchCenterQuery.isError ? isRefusal(matchCenterQuery.error) : null;
+    if (matchCenterQuery.isError && (refusal || !view)) {
+      return { kind: refusal ?? "error", retry: () => void matchCenterQuery.refetch() };
     }
     if (!view) return { kind: "loading" };
     if (!belongsHere) return { kind: "not_found" };
@@ -78,30 +108,32 @@ function EncounterBody({
       kind: "ready",
       view,
       refresh: {
-        refreshing: viewQuery.isFetching,
-        refreshFailed: viewQuery.isRefetchError,
-        refresh: () => void viewQuery.refetch(),
+        refreshing: matchCenterQuery.isFetching,
+        refreshFailed: matchCenterQuery.isRefetchError,
+        refresh: () => void matchCenterQuery.refetch(),
       },
     };
   })();
 
   const candidates: CandidatesState = (() => {
-    if (candidatesQuery.isError && isRefusal(candidatesQuery.error)) return { kind: "forbidden" };
-    if (candidatesQuery.data) {
-      return {
-        kind: "ready",
-        data: candidatesQuery.data,
-        updatedAt: candidatesQuery.dataUpdatedAt,
-        refreshing: candidatesQuery.isFetching,
-        refreshFailed: candidatesQuery.isRefetchError,
-        refresh: () => void candidatesQuery.refetch(),
-        sync: providerSync,
-      };
+    if (!belongsHere || !matchCenter) {
+      return matchCenterQuery.isError
+        ? { kind: "error", retry: () => void matchCenterQuery.refetch() }
+        : { kind: "loading" };
     }
-    if (candidatesQuery.isError) {
-      return { kind: "error", retry: () => void candidatesQuery.refetch() };
+    if (matchCenter.candidates.status === "forbidden") return { kind: "forbidden" };
+    if (matchCenter.candidates.status === "unavailable") {
+      return { kind: "error", retry: () => void matchCenterQuery.refetch() };
     }
-    return { kind: "loading" };
+    return {
+      kind: "ready",
+      data: matchCenter.candidates.data,
+      updatedAt: matchCenterQuery.dataUpdatedAt,
+      refreshing: matchCenterQuery.isFetching,
+      refreshFailed: matchCenterQuery.isRefetchError,
+      refresh: () => void matchCenterQuery.refetch(),
+      sync: providerSync,
+    };
   })();
 
   return (

@@ -29,6 +29,8 @@ export type {
   PublicCalendarEntry,
   PublicCompetition,
   PublicCompetitionListing,
+  PublicCompetitionProgress,
+  PublicCover,
   PublicImage,
   PublicOrganization,
   PublicOrganizationCompetition,
@@ -101,7 +103,14 @@ export type {
   PublicOrganizationReaderPort,
   PublicOrganizationSource,
 } from "./domain/ports/public-organization-reader.port.ts";
-export { GetPublicCompetitionUseCase } from "./application/get-public-competition/get-public-competition.use-case.ts";
+export {
+  GetPublicCompetitionUseCase,
+  type GetPublicCompetitionDependencies,
+} from "./application/get-public-competition/get-public-competition.use-case.ts";
+export {
+  GetPublicCoverUseCase,
+  type GetPublicCoverDependencies,
+} from "./application/get-public-cover/get-public-cover.use-case.ts";
 export {
   GetPublicStandingsUseCase,
   type GetPublicStandingsDependencies,

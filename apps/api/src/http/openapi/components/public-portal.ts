@@ -2,6 +2,7 @@ import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
   getPublicCompetitionResponseSchema,
+  getPublicCoverResponseSchema,
   getPublicOrganizationResponseSchema,
   getPublicRankingResponseSchema,
   getPublicRulesResponseSchema,
@@ -15,6 +16,7 @@ import {
   publicCalendarEntrySchema,
   publicMatchScoreSchema,
   publicStageRulesSchema,
+  publicCompetitionProgressSchema,
   publicCompetitionSchema,
   publicStandingRowSchema,
   publicStandingTableSchema,
@@ -25,10 +27,18 @@ import {
 } from "@futrob/api-contracts";
 import { namedSchema } from "@/http/openapi/named-schema.ts";
 
+export const PublicCompetitionProgress = namedSchema(
+  "PublicCompetitionProgress",
+  publicCompetitionProgressSchema,
+);
 export const PublicCompetition = namedSchema("PublicCompetition", publicCompetitionSchema);
 export const GetPublicCompetitionResponse = namedSchema(
   "GetPublicCompetitionResponse",
   getPublicCompetitionResponseSchema,
+);
+export const GetPublicCoverResponse = namedSchema(
+  "GetPublicCoverResponse",
+  getPublicCoverResponseSchema,
 );
 export const PublicStandingRow = namedSchema("PublicStandingRow", publicStandingRowSchema);
 export const PublicStandingTable = namedSchema("PublicStandingTable", publicStandingTableSchema);

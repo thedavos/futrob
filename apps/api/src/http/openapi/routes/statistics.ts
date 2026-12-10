@@ -71,7 +71,10 @@ export const getCompetitionRankingsRoute = defineRoute({
     description: "Ranking snapshots for the competition",
     schema: GetCompetitionRankingsResponse,
   },
-  errors: [401, 403],
+  errors: [400, 401, 403, 409],
+  errorDescriptions: {
+    409: "Ranking cursor is stale because the snapshot revision changed (`statistics.ranking_cursor_stale`)",
+  },
 });
 
 export const rebuildCompetitionStatisticsRoute = defineRoute({

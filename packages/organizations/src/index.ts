@@ -200,6 +200,10 @@ export {
   GetEffectiveAccessUseCase,
   type GetEffectiveAccessInput,
 } from "./application/get-effective-access/get-effective-access.use-case.ts";
+export {
+  GetEffectiveAccessBatchUseCase,
+  type GetEffectiveAccessBatchInput,
+} from "./application/get-effective-access/get-effective-access-batch.use-case.ts";
 export { RequirePermissionUseCase } from "./application/require-permission/require-permission.use-case.ts";
 export { ListOrganizationAuditUseCase } from "./application/list-organization-audit/list-organization-audit.use-case.ts";
 export type {

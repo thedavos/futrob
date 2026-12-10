@@ -7,6 +7,7 @@ import {
   EncounterProviderSync,
   EncounterScheduleSnapshot,
   EncounterView,
+  GetMatchCenterResponse,
   ListCompetitionEncountersResponse,
   ListEncounterCandidatesResponse,
   ListScheduleChangeRequestsResponse,
@@ -17,7 +18,10 @@ import {
   ScheduleChangeCommandResponse,
   ScheduleChangeRequest,
 } from "@/http/openapi/components.ts";
-import { upsertEncounterScheduleSnapshotRequestSchema } from "@futrob/api-contracts";
+import {
+  listCompetitionEncountersQuerySchema,
+  upsertEncounterScheduleSnapshotRequestSchema,
+} from "@futrob/api-contracts";
 
 export const listEncounterCandidatesRoute = defineRoute({
   method: "get",
@@ -92,6 +96,26 @@ export const getEncounterViewRoute = defineRoute({
   errors: [401, 404],
 });
 
+export const getMatchCenterRoute = defineRoute({
+  method: "get",
+  path: "/organizations/{organizationId}/encounters/{encounterId}/match-center",
+  operationId: "getMatchCenter",
+  tags: ["encounters"],
+  summary: "Read the complete Match Center for an Encounter in one request",
+  description:
+    "Requires `encounters.read` on the Encounter (otherwise 404). Evaluates section-level " +
+    "permissions and team/operator access in a single batch and returns candidates, schedule " +
+    "changes, provider sync status, and authorized official selection views with per-section " +
+    "`forbidden` / `not_applicable` states.",
+  params: pathParams(["organizationId", "encounterId"]),
+  success: {
+    status: 200,
+    description: "Composite Match Center payload",
+    schema: GetMatchCenterResponse,
+  },
+  errors: [401, 404],
+});
+
 export const listCompetitionEncountersRoute = defineRoute({
   method: "get",
   path: "/organizations/{organizationId}/competitions/{competitionId}/encounters",
@@ -99,12 +123,13 @@ export const listCompetitionEncountersRoute = defineRoute({
   tags: ["encounters"],
   summary: "List the active fixture's Encounters the actor may read, with both Teams and status",
   params: pathParams(["organizationId", "competitionId"]),
+  query: listCompetitionEncountersQuerySchema,
   success: {
     status: 200,
     description: "Encounters earliest first, in the competition time zone's frame",
     schema: ListCompetitionEncountersResponse,
   },
-  errors: [401, 404],
+  errors: [400, 401, 404],
 });
 
 export const getEncounterScheduleSnapshotRoute = defineRoute({

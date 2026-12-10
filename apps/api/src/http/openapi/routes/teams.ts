@@ -21,6 +21,7 @@ import {
 import {
   competitionTeamManagementListQuerySchema,
   competitionTeamManagementListResponseSchema,
+  listOrganizationTeamsQuerySchema,
   listOrganizationTeamsResponseSchema,
 } from "@futrob/api-contracts";
 
@@ -179,8 +180,9 @@ export const listOrganizationTeamsRoute = defineRoute({
   tags: ["teams"],
   summary: "List teams available to the organization operator",
   params: pathParams(["organizationId"]),
+  query: listOrganizationTeamsQuerySchema,
   success: { status: 200, description: "Teams", schema: listOrganizationTeamsResponseSchema },
-  errors: [401, 403],
+  errors: [400, 401, 403],
 });
 
 export const createOrganizationTeamRoute = defineRoute({

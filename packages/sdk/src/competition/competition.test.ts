@@ -18,6 +18,7 @@ import {
   standingsTables,
   rankingBestPer90,
   rankingLeader,
+  rankingNamesFromSnapshots,
   rankingNamesFromTeams,
   rankingPer90,
   rankingPlayerStandings,
@@ -27,6 +28,7 @@ import {
   selectRankingSnapshot,
   showsResolution,
   standingsTableRows,
+  standingsTeamNamesFromSnapshot,
   swissStandingsProgress,
   tiebreakCriteria,
 } from "./index.ts";
@@ -547,5 +549,74 @@ describe("rules", () => {
     expect(showsResolution(knockout!.rules)).toBe(false);
     expect(tiebreakCriteria("swiss")).toContain("buchholz");
     expect(tiebreakCriteria("league")).not.toContain("buchholz");
+  });
+
+  it("extracts server-enriched standings & ranking names while preserving null restricted rows (#406)", () => {
+    const standingsSnapshot: CompetitionStandingSnapshotDto = {
+      competitionId: "comp-1",
+      organizationId: "org-1",
+      formulaVersion: "points-gd-gf-v1",
+      rows: [
+        {
+          position: 1,
+          teamId: "t1",
+          teamName: "Cuervos FC",
+          played: 1,
+          wins: 1,
+          draws: 0,
+          losses: 0,
+          goalsFor: 2,
+          goalsAgainst: 0,
+          goalDifference: 2,
+          points: 3,
+          form: ["win"],
+        },
+      ],
+      tables: [],
+      sourceRevisionMax: 1,
+      updatedAt: at,
+      playoffSpots: null,
+      swiss: null,
+    };
+    expect(standingsTeamNamesFromSnapshot(standingsSnapshot)?.get("t1")).toBe("Cuervos FC");
+
+    const rankingSnapshot: RankingSnapshotDto = {
+      competitionId: "comp-1",
+      organizationId: "org-1",
+      kind: "scorer",
+      formulaVersion: "player-ranking-v1",
+      namesRestricted: "some",
+      rows: [
+        {
+          position: 1,
+          playerProfileId: "p1",
+          teamId: "t1",
+          teamName: "Cuervos FC",
+          playerDisplayName: "Ana10",
+          value: 4,
+          matchesPlayed: 2,
+          minutes: 180,
+        },
+        {
+          position: 2,
+          playerProfileId: "p2",
+          teamId: "t2",
+          teamName: null,
+          playerDisplayName: null,
+          value: 3,
+          matchesPlayed: 2,
+          minutes: 180,
+        },
+      ],
+      eligibility: { minimumMatches: 0, minimumTeamMinutesRatio: 0 },
+      sourceRevisionMax: 1,
+      updatedAt: at,
+    };
+    const result = rankingNamesFromSnapshots({ rankings: [rankingSnapshot] });
+    expect(result?.restricted).toBe("some");
+    expect(result?.names.teams.get("t1")).toBe("Cuervos FC");
+    expect(result?.names.teams.has("t2")).toBe(false);
+    expect(result?.names.playersByTeam.get("t1")?.get("p1")).toBe("Ana10");
+    expect(result?.names.playersByTeam.has("t2")).toBe(false);
   });
 });

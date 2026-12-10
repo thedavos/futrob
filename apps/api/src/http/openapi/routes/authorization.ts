@@ -6,6 +6,8 @@ import {
   ChangeOrganizationRoleRequest,
   CompetitionRoleAssignment,
   EffectiveAccess,
+  EffectiveAccessBatchRequest,
+  EffectiveAccessBatchResponse,
   ManageSuperuserRequest,
   OrganizationRoleAssignment,
   UpsertAccessGrantRequest,
@@ -27,6 +29,24 @@ export const getEffectiveAccessRoute = defineRoute({
   summary: "Resolve the authenticated actor's effective permissions",
   query: getEffectiveAccessQuerySchema,
   success: { status: 200, description: "Effective access", schema: EffectiveAccess },
+  errors: [400, 401],
+});
+
+export const getEffectiveAccessBatchRoute = defineRoute({
+  method: "post",
+  path: "/authorization/effective-access/batch",
+  operationId: "getEffectiveAccessBatch",
+  tags: ["authorization"],
+  summary:
+    "Resolve the authenticated actor's effective permissions across distinct scopes in one request",
+  description:
+    "Bounded batch (1–25 scopes) for distinct authorization scopes. Same-scope permissions should be grouped using `GET /authorization/effective-access`.",
+  body: EffectiveAccessBatchRequest,
+  success: {
+    status: 200,
+    description: "Effective access decisions in the same order as requested",
+    schema: EffectiveAccessBatchResponse,
+  },
   errors: [400, 401],
 });
 

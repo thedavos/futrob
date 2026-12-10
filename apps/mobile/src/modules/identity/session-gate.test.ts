@@ -1,3 +1,4 @@
+import type { GetMeBootstrapResponse } from "@futrob/api-contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   ACCOUNT_DELETION_SCHEDULED_ROUTE,
@@ -20,6 +21,27 @@ function memoryCredentialStore() {
     deleteItemAsync: async (key: string) => {
       records.delete(key);
     },
+  };
+}
+
+function bootstrapPayload(overrides: Partial<GetMeBootstrapResponse> = {}): GetMeBootstrapResponse {
+  return {
+    deletion: { deletion: { status: "active" }, blockers: [] },
+    onboarding: {
+      completed: true,
+      completedAt: "2026-01-01T00:00:00.000Z",
+      version: 1,
+      path: "player",
+      currentStep: null,
+    },
+    preferences: { sidebarLayout: "navigation" },
+    postAuthDestination: { kind: "personal" },
+    memberships: [],
+    accessibleCompetitions: [],
+    organizationCompetitions: [],
+    player: { profile: null, gameAccounts: [], externalClubs: [] },
+    teams: { teams: [], activeRosterMembershipId: null },
+    ...overrides,
   };
 }
 
@@ -52,74 +74,62 @@ describe("session gate", () => {
     expect(await resolveSessionGate()).toEqual({ kind: "error", retryAfterSeconds: undefined });
   });
 
-  it("incomplete actor resumes the persisted step before memberships", async () => {
+  it("incomplete actor resumes the persisted step in one bootstrap call", async () => {
     await saveSession({
       token: "bearer-token-1",
       user: { id: "user-1", name: "Ana", email: "ana@club.mx" },
     });
     fetchMock.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          completed: false,
-          completedAt: null,
-          version: null,
-          path: "player",
-          currentStep: "club",
+      Response.json(
+        bootstrapPayload({
+          onboarding: {
+            completed: false,
+            completedAt: null,
+            version: null,
+            path: "player",
+            currentStep: "club",
+          },
+          postAuthDestination: { kind: "onboarding" },
         }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
       ),
     );
     expect(await resolveSessionGate()).toMatchObject({
       kind: "onboarding",
       route: "/(onboarding)/club",
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname)).toEqual([
+      "/api/v1/me/bootstrap",
+    ]);
   });
 
-  it("completed actor asks the destination service after onboarding", async () => {
+  it("completed actor resolves onboarding, deletion and destination in one bootstrap call", async () => {
     await saveSession({
       token: "bearer-token-1",
       user: { id: "user-1", name: "Ana", email: "ana@club.mx" },
     });
-    fetchMock.mockImplementation(async (input) => {
-      const path = new URL(String(input)).pathname;
-      if (path.endsWith("/identity/account/deletion")) {
-        return Response.json({ deletion: { status: "active" }, blockers: [] });
-      }
-      const body = path.endsWith("/identity/onboarding")
-        ? {
-            completed: true,
-            completedAt: "2026-01-01T00:00:00.000Z",
-            version: 1,
-            path: "player",
-            currentStep: null,
-          }
-        : {
-            destination: { kind: "organization", organizationId: "org-1" },
-            memberships: [
-              {
-                organizationId: "org-1",
-                organizationName: "Club",
-                organizationSlug: "club",
-                organizationLogo: { kind: "monogram" },
-                role: "organizer",
-              },
-            ],
-          };
-      return new Response(JSON.stringify(body), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    });
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        bootstrapPayload({
+          postAuthDestination: { kind: "organization", organizationId: "org-1" },
+          memberships: [
+            {
+              organizationId: "org-1",
+              organizationName: "Club",
+              organizationSlug: "club",
+              organizationLogo: { kind: "monogram" },
+              role: "organizer",
+            },
+          ],
+        }),
+      ),
+    );
     expect(await resolveSessionGate()).toMatchObject({ kind: "ready", route: "/orgs/org-1" });
     expect(fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname)).toEqual([
-      "/api/v1/identity/onboarding",
-      "/api/v1/identity/account/deletion",
-      "/api/v1/organizations/post-auth-destination",
+      "/api/v1/me/bootstrap",
     ]);
   });
 
-  it("403 during onboarding check never opens a protected destination", async () => {
+  it("403 during bootstrap never opens a protected destination", async () => {
     await saveSession({
       token: "bearer-token-1",
       user: { id: "user-1", name: "Ana", email: "ana@club.mx" },
@@ -140,15 +150,17 @@ describe("session gate", () => {
       user: { id: "user-1", name: "Ana", email: "ana@club.mx" },
     });
     fetchMock.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          completed: false,
-          completedAt: null,
-          version: null,
-          path: "organization",
-          currentStep: "club",
+      Response.json(
+        bootstrapPayload({
+          onboarding: {
+            completed: false,
+            completedAt: null,
+            version: null,
+            path: "organization",
+            currentStep: "club",
+          },
+          postAuthDestination: { kind: "onboarding" },
         }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
       ),
     );
     expect(await resolveSessionGate()).toMatchObject({
@@ -162,32 +174,27 @@ describe("session gate", () => {
       token: "bearer-token-1",
       user: { id: "user-1", name: "Ana", email: "ana@club.mx" },
     });
-    fetchMock.mockImplementation(async (input) => {
-      const path = new URL(String(input)).pathname;
-      return path.endsWith("/identity/onboarding")
-        ? Response.json({
-            completed: true,
-            completedAt: "2026-01-01T00:00:00.000Z",
-            version: 1,
-            path: "player",
-            currentStep: null,
-          })
-        : Response.json({
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        bootstrapPayload({
+          deletion: {
             deletion: {
               status: "scheduled",
               requestedAt: "2026-11-10T09:00:00.000Z",
               scheduledFor: "2026-12-10T09:00:00.000Z",
             },
             blockers: [],
-          });
-    });
+          },
+        }),
+      ),
+    );
     expect(await resolveSessionGate()).toEqual({
       kind: "deletion-scheduled",
       route: ACCOUNT_DELETION_SCHEDULED_ROUTE,
       scheduledFor: new Date("2026-12-10T09:00:00.000Z"),
     });
-    expect(fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname)).not.toContain(
-      "/api/v1/organizations/post-auth-destination",
-    );
+    expect(fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname)).toEqual([
+      "/api/v1/me/bootstrap",
+    ]);
   });
 });

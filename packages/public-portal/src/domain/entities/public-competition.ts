@@ -17,6 +17,13 @@ export interface PublicImage {
   readonly version: string;
 }
 
+export interface PublicCompetitionProgress {
+  readonly official: number;
+  readonly total: number;
+  readonly percent: number;
+  readonly completed: boolean;
+}
+
 /**
  * Portada projection. Every field is on an explicit allowlist: adding a field to a source
  * type never reaches a spectator without editing `toPublicCompetition`.
@@ -36,6 +43,24 @@ export interface PublicCompetition {
   readonly coverPreset: CompetitionCoverPreset | null;
   /** Uploaded cover, served by the public media route; null when the cover is a preset. */
   readonly coverImage: PublicImage | null;
+  /** Populated only when requested via `include=progress`. */
+  readonly progress?: PublicCompetitionProgress | null;
+  /** Populated only when requested via `include=champion`. */
+  readonly championName?: string | null;
+}
+
+export interface PublicCover {
+  readonly competition: PublicCompetition & {
+    readonly progress: PublicCompetitionProgress | null;
+    readonly championName: string | null;
+  };
+  readonly standings: PublicStandings;
+  readonly calendar: PublicCalendar;
+  readonly rankings: {
+    readonly scorer: PublicRanking;
+    readonly assister: PublicRanking;
+    readonly rating: PublicRanking;
+  };
 }
 
 export type PublicStandingFormResult = "win" | "draw" | "loss";

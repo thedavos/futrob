@@ -23,7 +23,9 @@ import {
   finishCompetitionRequestSchema,
   getMyCompetitionApplicationResponseSchema,
   openCompetitionsQuerySchema,
+  listCompetitionParticipantsQuerySchema,
   listCompetitionParticipantsResponseSchema,
+  listOrganizationCompetitionsQuerySchema,
   listOrganizationCompetitionsResponseSchema,
   updateCompetitionCoverRequestSchema,
   updateCompetitionExploreListingRequestSchema,
@@ -55,12 +57,13 @@ export const listOrganizationCompetitionsRoute = defineRoute({
   tags: ["competitions"],
   summary: "List competitions in an organization",
   params: pathParams(["organizationId"]),
+  query: listOrganizationCompetitionsQuerySchema,
   success: {
     status: 200,
-    description: "Organization competitions newest-first",
+    description: "Organization competitions newest-first with optional participant summaries",
     schema: listOrganizationCompetitionsResponseSchema,
   },
-  errors: [401, 403],
+  errors: [400, 401, 403],
 });
 
 export const createCompetitionDraftRoute = defineRoute({
@@ -232,12 +235,13 @@ export const listCompetitionParticipantsRoute = defineRoute({
   tags: ["competitions"],
   summary: "List draft participants",
   params: pathParams(["organizationId", "competitionId"]),
+  query: listCompetitionParticipantsQuerySchema,
   success: {
     status: 200,
     description: "Participants",
     schema: listCompetitionParticipantsResponseSchema,
   },
-  errors: [403],
+  errors: [400, 401, 403],
 });
 
 export const addCompetitionParticipantRoute = defineRoute({

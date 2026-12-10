@@ -33,27 +33,13 @@ export function useEncounterProviderSync(input: {
   readonly organizationId: string;
   /** Only an actor who sees the candidates may sync them. */
   readonly enabled: boolean;
+  /** Preloaded from `GET /match-center`: avoids a duplicate initial poll unless syncing/cooling down. */
+  readonly preloadedStatus?: EncounterProviderSyncDto | null;
 }): ProviderSyncState | undefined {
   const queryClient = useQueryClient();
   const statusKey = queryKeys.encounters.providerSync(input.encounterId);
   const candidatesKey = queryKeys.encounters.candidates(input.encounterId);
-
-  const status = useQuery({
-    queryKey: statusKey,
-    queryFn: async ({ signal }) => {
-      const previous = queryClient.getQueryData<EncounterProviderSyncDto>(statusKey);
-      const next = await browserSdkClient().encounters.getProviderSync(input.encounterId, {
-        signal,
-      });
-      if (previous?.state === "syncing" && next.state !== "syncing") {
-        await queryClient.invalidateQueries({ queryKey: candidatesKey });
-      }
-      return next;
-    },
-    enabled: input.enabled,
-    retry: shouldRetryQuery,
-    refetchInterval: (query) => pollDelay(query.state.data),
-  });
+  const matchCenterKey = queryKeys.encounters.matchCenter(input.organizationId, input.encounterId);
 
   const sync = useMutation({
     mutationFn: () => browserSdkClient().encounters.requestProviderSync(input.encounterId),
@@ -65,14 +51,52 @@ export function useEncounterProviderSync(input: {
     onError: (error) => {
       // A club was unlinked meanwhile: the candidate list explains which Team lacks one.
       if (error instanceof FutrobApiError && error.status === 409) {
-        void queryClient.invalidateQueries({ queryKey: candidatesKey });
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: candidatesKey }),
+          queryClient.invalidateQueries({ queryKey: matchCenterKey }),
+        ]);
       }
     },
   });
 
-  if (!input.enabled || isRefusal(status.error)) return undefined;
+  const hasPreloaded = input.preloadedStatus !== undefined;
+  const activeStatus = sync.data?.sync ?? input.preloadedStatus ?? undefined;
+  const shouldPoll = input.enabled && (!hasPreloaded || pollDelay(activeStatus) !== false);
+
+  const status = useQuery({
+    queryKey: statusKey,
+    queryFn: async ({ signal }) => {
+      const previous =
+        queryClient.getQueryData<EncounterProviderSyncDto>(statusKey) ??
+        input.preloadedStatus ??
+        undefined;
+      const next = await browserSdkClient().encounters.getProviderSync(input.encounterId, {
+        signal,
+      });
+      if (previous?.state === "syncing" && next.state !== "syncing") {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: candidatesKey }),
+          queryClient.invalidateQueries({ queryKey: matchCenterKey }),
+        ]);
+      }
+      return next;
+    },
+    enabled: shouldPoll,
+    initialData: input.preloadedStatus ?? undefined,
+    staleTime: hasPreloaded ? SYNCING_POLL_MS : 0,
+    retry: shouldRetryQuery,
+    refetchInterval: (query) => pollDelay(query.state.data),
+  });
+
+  if (
+    !input.enabled ||
+    (hasPreloaded && input.preloadedStatus === null) ||
+    isRefusal(status.error)
+  ) {
+    return undefined;
+  }
   return {
-    status: status.data,
+    status: status.data ?? input.preloadedStatus ?? undefined,
     requesting: sync.isPending,
     failure: sync.error ? failureOf(sync.error) : partialFailureOf(sync.data),
     organizationId: input.organizationId,

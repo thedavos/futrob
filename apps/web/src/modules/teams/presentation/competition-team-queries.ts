@@ -17,6 +17,7 @@ import type {
   RosterMembershipRoleDto,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
+import { invalidateOrganizationCompetitions } from "@/modules/competitions/presentation/organization-competitions-cache.ts";
 import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
@@ -314,6 +315,7 @@ export function useDecideTeamEntryMutation(
         queryClient.invalidateQueries({
           queryKey: queryKeys.competitions.participants(organizationId, competitionId),
         }),
+        invalidateOrganizationCompetitions(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),
       ]);
     },

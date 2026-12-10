@@ -1,16 +1,14 @@
+import { z } from "zod";
 import type { Hono } from "hono";
-import type { CompetitionStandingSnapshotDto } from "@futrob/api-contracts";
+import type { ListOrganizationCompetitionsResponse } from "@futrob/api-contracts";
 import {
+  DEFAULT_CURSOR_PAGE_LIMIT,
   applyToCompetitionResponseSchema,
   getMyCompetitionApplicationResponseSchema,
   createCompetitionDraftResponseSchema,
   exploreCompetitionsResponseSchema,
   getCompetitionDraftResponseSchema,
   getExploreCompetitionResponseSchema,
-  getCompetitionRankingsResponseSchema,
-  getCompetitionStandingsResponseSchema,
-  getTeamPerformanceRankingResponseSchema,
-  getCompetitionTeamStatisticsResponseSchema,
   listAccessibleCompetitionsResponseSchema,
   listOrganizationCompetitionsResponseSchema,
   listOrganizationTeamsResponseSchema,
@@ -20,15 +18,10 @@ import {
   updateCompetitionExploreListingResponseSchema,
 } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
-import {
-  COMPETITION_STANDING_FORMULA_VERSION,
-  LEGACY_COMPETITION_STANDING_FORMULA_VERSION,
-  type CompetitionStandings,
-} from "@futrob/statistics";
 import { TEAM_PERMISSION } from "@futrob/teams";
-import { TaggedError, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
+import { asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
-import { apiErrorResponse, failureToHttp, isHttpMappableFailure } from "@/http/errors.ts";
+import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
 import { createBffOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
   applyToCompetitionRoute,
@@ -44,12 +37,6 @@ import {
   updateCompetitionDraftRoute,
   updateCompetitionExploreListingRoute,
 } from "@/http/openapi/routes/competitions.ts";
-import {
-  getCompetitionRankingsRoute,
-  getCompetitionStandingsRoute,
-  getCompetitionTeamStatisticsRoute,
-  getTeamPerformanceRankingRoute,
-} from "@/http/openapi/routes/statistics.ts";
 import { listOrganizationTeamsRoute } from "@/http/openapi/routes/teams.ts";
 import {
   competitionDraftDto,
@@ -57,9 +44,25 @@ import {
   exploreCompetitionDto,
 } from "@/http/mappers/competition.ts";
 import { teamDto } from "@/http/mappers/team.ts";
-import { competitionApplicationDto } from "@/http/mappers/competition-entry.ts";
+import {
+  competitionApplicationDto,
+  competitionEntryDto,
+} from "@/http/mappers/competition-entry.ts";
+import { registerCompetitionStatisticsRoutes } from "@/http/routes/competition-statistics.ts";
+import {
+  decodeCursorToken,
+  encodeCursorToken,
+  invalidCursorResponse,
+} from "@/http/routes/cursor-pagination.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 import { requireApiPermission } from "@/http/require-api-permission.ts";
+
+const organizationTeamCursorSchema = z.object({
+  v: z.literal(1),
+  organizationId: z.string().min(1),
+  name: z.string(),
+  id: z.string().min(1),
+});
 
 /**
  * Actor-free list of open competitions for the signed-out landing, called by the web BFF with the
@@ -150,22 +153,125 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
   });
 
   secured.openapi(listOrganizationCompetitionsRoute, async (c) => {
+    const actorId = c.get("actorId");
     const organizationId = asOrganizationId(c.req.valid("param").organizationId);
+    const query = c.req.valid("query");
     const forbidden = await requireApiPermission(deps, {
-      actorId: c.get("actorId"),
+      actorId,
       permission: COMPETITION_PERMISSION.read,
       scope: { organizationId },
     });
     if (forbidden) return forbidden;
 
-    const competitions = await deps.modules.competitions.listByOrganization.execute({
-      organizationId,
-    });
-    return jsonResponse(
-      listOrganizationCompetitionsResponseSchema.parse({
-        competitions: competitions.map(competitionDto),
+    const [competitions, teamsReadDecision] = await Promise.all([
+      deps.modules.competitions.listByOrganization.execute({ organizationId }),
+      deps.modules.authorization.port.decide({
+        actorId,
+        permission: TEAM_PERMISSION.read,
+        scope: { organizationId },
       }),
-    );
+    ]);
+
+    const [organizationTeamsCount, participantsDecisions] = await Promise.all([
+      teamsReadDecision.allowed
+        ? deps.modules.teams.repositories.teams.countByOrganization
+          ? deps.modules.teams.repositories.teams.countByOrganization(organizationId)
+          : deps.modules.teams.listByOrganization
+              .execute({ organizationId })
+              .then((teams) => teams.length)
+        : Promise.resolve(undefined),
+      competitions.length > 0
+        ? deps.modules.authorization.port.decideEach({
+            actorId,
+            permission: COMPETITION_PERMISSION.participantsRead,
+            scopes: competitions.map((competition) => ({
+              organizationId,
+              competitionId: competition.id,
+            })),
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const allowedParticipantCompIds = competitions
+      .filter((_, index) => participantsDecisions[index]?.allowed === true)
+      .map((competition) => competition.id);
+    const allowedParticipantCompSet = new Set(allowedParticipantCompIds);
+
+    const allEntries =
+      allowedParticipantCompIds.length > 0
+        ? deps.modules.competitions.entryRepository.listByCompetitions
+          ? await deps.modules.competitions.entryRepository.listByCompetitions(
+              organizationId,
+              allowedParticipantCompIds,
+            )
+          : (
+              await Promise.all(
+                allowedParticipantCompIds.map((competitionId) =>
+                  deps.modules.competitions.listParticipants.execute({
+                    organizationId,
+                    competitionId,
+                  }),
+                ),
+              )
+            ).flat()
+        : [];
+
+    const entriesByCompetition = new Map<string, typeof allEntries>();
+    for (const entry of allEntries) {
+      const bucket = entriesByCompetition.get(entry.competitionId);
+      if (bucket) {
+        entriesByCompetition.set(entry.competitionId, [...bucket, entry]);
+      } else {
+        entriesByCompetition.set(entry.competitionId, [entry]);
+      }
+    }
+
+    const competitionsWire = competitions.map((competition) => {
+      const base = competitionDto(competition);
+      if (!allowedParticipantCompSet.has(competition.id)) return base;
+      const entries = entriesByCompetition.get(competition.id) ?? [];
+      let approvedTeamsCount = 0;
+      let pendingTeamsCount = 0;
+      for (const entry of entries) {
+        if (entry.status === "approved") approvedTeamsCount += 1;
+        else if (entry.status === "pending") pendingTeamsCount += 1;
+      }
+      return {
+        ...base,
+        approvedTeamsCount,
+        pendingTeamsCount,
+      };
+    });
+
+    const participantsByCompetition =
+      query.include === "participants"
+        ? competitions.map((competition) =>
+            allowedParticipantCompSet.has(competition.id)
+              ? {
+                  competitionId: competition.id,
+                  status: "ready" as const,
+                  participants: (entriesByCompetition.get(competition.id) ?? []).map(
+                    competitionEntryDto,
+                  ),
+                }
+              : {
+                  competitionId: competition.id,
+                  status: "forbidden" as const,
+                },
+          )
+        : undefined;
+
+    const payload: ListOrganizationCompetitionsResponse = {
+      competitions: competitionsWire,
+    };
+    if (organizationTeamsCount !== undefined) {
+      payload.organizationTeamsCount = organizationTeamsCount;
+    }
+    if (participantsByCompetition !== undefined) {
+      payload.participantsByCompetition = participantsByCompetition;
+    }
+
+    return jsonResponse(listOrganizationCompetitionsResponseSchema.parse(payload));
   });
 
   secured.openapi(createCompetitionDraftRoute, async (c) => {
@@ -211,13 +317,46 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
   });
 
   secured.openapi(listOrganizationTeamsRoute, async (c) => {
-    const organizationId = asOrganizationId(c.req.valid("param").organizationId);
+    const params = c.req.valid("param");
+    const query = c.req.valid("query");
+    const organizationId = asOrganizationId(params.organizationId);
     const forbidden = await requireApiPermission(deps, {
       actorId: c.get("actorId"),
       permission: TEAM_PERMISSION.read,
       scope: { organizationId },
     });
     if (forbidden) return forbidden;
+    const isPaginated = query.limit !== undefined || query.cursor !== undefined;
+    if (isPaginated && deps.modules.teams.repositories.teams.listByOrganizationPage) {
+      let after: { readonly name: string; readonly id: ReturnType<typeof asTeamId> } | undefined;
+      if (query.cursor !== undefined) {
+        const parsed = decodeCursorToken(query.cursor, organizationTeamCursorSchema);
+        if (!parsed || parsed.organizationId !== params.organizationId) {
+          return invalidCursorResponse();
+        }
+        after = { name: parsed.name, id: asTeamId(parsed.id) };
+      }
+      const page = await deps.modules.teams.repositories.teams.listByOrganizationPage(
+        organizationId,
+        { limit: query.limit ?? DEFAULT_CURSOR_PAGE_LIMIT, after },
+      );
+      const last = page.items.at(-1);
+      const nextCursor =
+        page.hasMore && last
+          ? encodeCursorToken({
+              v: 1,
+              organizationId: params.organizationId,
+              name: last.name,
+              id: last.id,
+            })
+          : null;
+      return jsonResponse(
+        listOrganizationTeamsResponseSchema.parse({
+          teams: page.items.map(teamDto),
+          nextCursor,
+        }),
+      );
+    }
     const teams = await deps.modules.teams.listByOrganization.execute({ organizationId });
     return jsonResponse(listOrganizationTeamsResponseSchema.parse({ teams: teams.map(teamDto) }));
   });
@@ -246,136 +385,7 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
     return jsonResponse(getCompetitionDraftResponseSchema.parse(competitionDraftDto(draft)));
   });
 
-  secured.openapi(getTeamPerformanceRankingRoute, async (c) => {
-    const params = c.req.valid("param");
-    try {
-      const ranking = await deps.modules.statistics.useCases.getTeamPerformanceRanking.execute({
-        actorId: c.get("actorId"),
-        organizationId: asOrganizationId(params.organizationId),
-        competitionId: asCompetitionId(params.competitionId),
-      });
-      return jsonResponse(
-        getTeamPerformanceRankingResponseSchema.parse({
-          ranking: ranking ? { ...ranking, updatedAt: ranking.updatedAt.toISOString() } : null,
-        }),
-      );
-    } catch (error) {
-      if (TaggedError.is(error) && isHttpMappableFailure(error)) return failureToHttp(error);
-      throw error;
-    }
-  });
-
-  secured.openapi(getCompetitionStandingsRoute, async (c) => {
-    const params = c.req.valid("param");
-    const organizationId = asOrganizationId(params.organizationId);
-    const competitionId = asCompetitionId(params.competitionId);
-    let standings;
-    try {
-      standings = await deps.modules.statistics.useCases.getCompetitionStandings.execute({
-        actorId: c.get("actorId"),
-        organizationId,
-        competitionId,
-      });
-    } catch (error) {
-      if (TaggedError.is(error) && isHttpMappableFailure(error)) {
-        return failureToHttp(error);
-      }
-      throw error;
-    }
-    return jsonResponse(
-      getCompetitionStandingsResponseSchema.parse({
-        standings: standings
-          ? {
-              competitionId: standings.competitionId,
-              organizationId: standings.organizationId,
-              formulaVersion: wireStandingFormulaVersion(standings.formulaVersion),
-              tables: standings.tables,
-              // Deprecated mirrors of the first table for clients that predate `tables` (#359).
-              rows: standings.tables[0]?.rows ?? [],
-              sourceRevisionMax: standings.sourceRevisionMax,
-              updatedAt: standings.updatedAt.toISOString(),
-              playoffSpots: standings.tables[0]?.qualifyingSpots ?? null,
-              swiss: standings.swiss,
-            }
-          : null,
-      }),
-    );
-  });
-
-  secured.openapi(getCompetitionTeamStatisticsRoute, async (c) => {
-    const params = c.req.valid("param");
-    const organizationId = asOrganizationId(params.organizationId);
-    const competitionId = asCompetitionId(params.competitionId);
-    let teams;
-    try {
-      teams = await deps.modules.statistics.useCases.getCompetitionTeamStatistics.execute({
-        actorId: c.get("actorId"),
-        organizationId,
-        competitionId,
-      });
-    } catch (error) {
-      if (TaggedError.is(error) && isHttpMappableFailure(error)) {
-        return failureToHttp(error);
-      }
-      throw error;
-    }
-    return jsonResponse(
-      getCompetitionTeamStatisticsResponseSchema.parse({
-        teams: teams.map((stats) => ({
-          teamId: stats.teamId,
-          competitionId: stats.competitionId,
-          organizationId: stats.organizationId,
-          matchesPlayed: stats.matchesPlayed,
-          minutes: stats.minutes,
-          totals: stats.totals,
-          averages: stats.averages,
-          per90: stats.per90,
-          partial: stats.partial,
-          sourceRevisionMax: stats.sourceRevisionMax,
-          updatedAt: stats.updatedAt.toISOString(),
-        })),
-      }),
-    );
-  });
-
-  secured.openapi(getCompetitionRankingsRoute, async (c) => {
-    const params = c.req.valid("param");
-    const organizationId = asOrganizationId(params.organizationId);
-    const competitionId = asCompetitionId(params.competitionId);
-    const query = c.req.valid("query");
-    let rankings;
-    try {
-      rankings = await deps.modules.statistics.useCases.getCompetitionRankings.execute(
-        query.kind === undefined
-          ? { actorId: c.get("actorId"), organizationId, competitionId }
-          : {
-              actorId: c.get("actorId"),
-              organizationId,
-              competitionId,
-              kind: query.kind,
-            },
-      );
-    } catch (error) {
-      if (TaggedError.is(error) && isHttpMappableFailure(error)) {
-        return failureToHttp(error);
-      }
-      throw error;
-    }
-    return jsonResponse(
-      getCompetitionRankingsResponseSchema.parse({
-        rankings: rankings.map((snapshot) => ({
-          competitionId: snapshot.competitionId,
-          organizationId: snapshot.organizationId,
-          kind: snapshot.kind,
-          formulaVersion: snapshot.formulaVersion,
-          eligibility: snapshot.eligibility,
-          rows: snapshot.rows,
-          sourceRevisionMax: snapshot.sourceRevisionMax,
-          updatedAt: snapshot.updatedAt.toISOString(),
-        })),
-      }),
-    );
-  });
+  registerCompetitionStatisticsRoutes(secured, deps);
 
   secured.openapi(updateCompetitionDraftRoute, async (c) => {
     const params = c.req.valid("param");
@@ -394,17 +404,4 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
   });
 
   app.route("/", secured);
-}
-
-/**
- * `/api/v1` publishes the scoring formula, which #359 did not change: the `points-gd-gf-v2`
- * storage layout (one table per stage and group) is read back as `points-gd-gf-v1`, the value
- * installed clients accept. Swiss keeps its own formula.
- */
-function wireStandingFormulaVersion(
-  version: CompetitionStandings["formulaVersion"],
-): CompetitionStandingSnapshotDto["formulaVersion"] {
-  return version === COMPETITION_STANDING_FORMULA_VERSION
-    ? LEGACY_COMPETITION_STANDING_FORMULA_VERSION
-    : version;
 }

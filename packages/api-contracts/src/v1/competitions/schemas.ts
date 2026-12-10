@@ -2,6 +2,7 @@ import { z } from "zod";
 import { rankingEligibilitySchema } from "../statistics/schemas.ts";
 import { gamePlatformSchema } from "../game-platform.ts";
 import { acceptInvitationResponseSchema } from "../organizations/schemas.ts";
+import { optInCursorPaginationQuerySchema } from "../pagination.ts";
 
 export const competitionStatusSchema = z.enum([
   "draft",
@@ -141,6 +142,10 @@ export const competitionSchema = z.object({
   schedule: competitionScheduleSchema,
   cover: competitionCoverSchema,
   exploreListing: competitionExploreListingSchema,
+  /** Approved participants count when resolved server-side (optional for compatibility). */
+  approvedTeamsCount: z.number().int().nonnegative().optional(),
+  /** Pending participants count when resolved server-side (optional for compatibility). */
+  pendingTeamsCount: z.number().int().nonnegative().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -170,8 +175,47 @@ export type CreateCompetitionDraftRequest = z.infer<typeof createCompetitionDraf
 export const createCompetitionDraftResponseSchema = competitionDraftSchema;
 export type CreateCompetitionDraftResponse = z.infer<typeof createCompetitionDraftResponseSchema>;
 
+export const competitionEntryStatusSchema = z.enum(["pending", "approved", "rejected"]);
+export type CompetitionEntryStatusDto = z.infer<typeof competitionEntryStatusSchema>;
+
+export const competitionEntrySchema = z.object({
+  id: z.string().min(1),
+  organizationId: z.string().min(1),
+  competitionId: z.string().min(1),
+  teamId: z.string().min(1),
+  status: competitionEntryStatusSchema,
+  createdAt: z.string().datetime(),
+});
+export type CompetitionEntryDto = z.infer<typeof competitionEntrySchema>;
+
+export const organizationCompetitionParticipantsEntrySchema = z.discriminatedUnion("status", [
+  z.object({
+    competitionId: z.string().min(1),
+    status: z.literal("ready"),
+    participants: z.array(competitionEntrySchema),
+  }),
+  z.object({
+    competitionId: z.string().min(1),
+    status: z.literal("forbidden"),
+  }),
+]);
+export type OrganizationCompetitionParticipantsEntryDto = z.infer<
+  typeof organizationCompetitionParticipantsEntrySchema
+>;
+
+export const listOrganizationCompetitionsQuerySchema = z.object({
+  include: z.enum(["participants"]).optional(),
+});
+export type ListOrganizationCompetitionsQuery = z.infer<
+  typeof listOrganizationCompetitionsQuerySchema
+>;
+
 export const listOrganizationCompetitionsResponseSchema = z.object({
   competitions: z.array(competitionSchema),
+  /** Total teams in the organization when the actor has `teams.read` at org scope. */
+  organizationTeamsCount: z.number().int().nonnegative().optional(),
+  /** Present only when requested with `include=participants`; authorized per competition. */
+  participantsByCompetition: z.array(organizationCompetitionParticipantsEntrySchema).optional(),
 });
 export type ListOrganizationCompetitionsResponse = z.infer<
   typeof listOrganizationCompetitionsResponseSchema
@@ -281,19 +325,6 @@ export type AcceptCompetitionInvitationResponse = z.infer<
   typeof acceptCompetitionInvitationResponseSchema
 >;
 
-export const competitionEntryStatusSchema = z.enum(["pending", "approved", "rejected"]);
-export type CompetitionEntryStatusDto = z.infer<typeof competitionEntryStatusSchema>;
-
-export const competitionEntrySchema = z.object({
-  id: z.string().min(1),
-  organizationId: z.string().min(1),
-  competitionId: z.string().min(1),
-  teamId: z.string().min(1),
-  status: competitionEntryStatusSchema,
-  createdAt: z.string().datetime(),
-});
-export type CompetitionEntryDto = z.infer<typeof competitionEntrySchema>;
-
 export const competitionParticipantInputSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("existing-team"), teamId: z.string().trim().min(1) }),
   z.object({
@@ -304,8 +335,15 @@ export const competitionParticipantInputSchema = z.discriminatedUnion("kind", [
 ]);
 export type CompetitionParticipantInput = z.infer<typeof competitionParticipantInputSchema>;
 
+export const listCompetitionParticipantsQuerySchema = optInCursorPaginationQuerySchema;
+export type ListCompetitionParticipantsQuery = z.infer<
+  typeof listCompetitionParticipantsQuerySchema
+>;
+
 export const listCompetitionParticipantsResponseSchema = z.object({
   participants: z.array(competitionEntrySchema),
+  /** Present when paginated with `limit` or `cursor`; null when no further rows remain. */
+  nextCursor: z.string().min(1).nullable().optional(),
 });
 export type ListCompetitionParticipantsResponse = z.infer<
   typeof listCompetitionParticipantsResponseSchema

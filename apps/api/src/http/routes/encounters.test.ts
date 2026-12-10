@@ -1,7 +1,13 @@
-import { encounterViewSchema, listEncounterCandidatesResponseSchema } from "@futrob/api-contracts";
+import {
+  encounterViewSchema,
+  getMatchCenterResponseSchema,
+  listCompetitionEncountersResponseSchema,
+  listEncounterCandidatesResponseSchema,
+} from "@futrob/api-contracts";
 import type { ProviderMatch } from "@futrob/game-data";
-import { ListEncounterCandidatesUseCase } from "@futrob/results";
-import { asFixtureStageId } from "@futrob/scheduling";
+import { CandidateDataUnavailable, ListEncounterCandidatesUseCase } from "@futrob/results";
+import { asFixtureStageId, generateFixturePlan } from "@futrob/scheduling";
+import { performanceCompetition } from "@/testing/team-performance.fixture.ts";
 import {
   asActorId,
   asCompetitionId,
@@ -9,6 +15,7 @@ import {
   asOrganizationId,
   asOfficialMatchSlotId,
   asTeamId,
+  err,
   type AuthorizationPort,
 } from "@futrob/shared-kernel";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -350,5 +357,253 @@ describe("GET /api/v1/organizations/:organizationId/encounters/:encounterId", ()
       { status: 404, body: { code: "scheduling.encounter_not_found" } },
       { status: 404, body: { code: "scheduling.encounter_not_found" } },
     ]);
+  });
+
+  it("serves composite GET /match-center and hides it without encounters.read (#406)", async () => {
+    const { app, path } = await seededApp("actor-reader");
+
+    const denied = await app.request(`${path}/match-center`, {
+      headers: serviceHeaders("actor-outsider"),
+    });
+    expect(denied.status).toBe(404);
+
+    const response = await app.request(`${path}/match-center`, {
+      headers: serviceHeaders("actor-reader"),
+    });
+    expect(response.status).toBe(200);
+    const body = await parseResponse(getMatchCenterResponseSchema, response);
+    expect(body.encounter.home.name).toBe("Cuervos FC");
+    expect(body.encounter.away.name).toBe("Maderas FC");
+    expect(body.candidates.status).toBe("ready");
+    expect(body.scheduleChanges.status).toBe("ready");
+    expect(body.access).toEqual({
+      homeCanPropose: false,
+      awayCanPropose: false,
+      canApproveResults: false,
+    });
+    expect(body.teamSelections).toEqual({
+      home: { status: "not_applicable" },
+      away: { status: "not_applicable" },
+    });
+    expect(body.operatorSelection).toEqual({ status: "not_applicable" });
+  });
+
+  it("maps CandidateDataUnavailable to recoverable unavailable status in GET /match-center (#406)", async () => {
+    const { app, modules, path } = await seededApp("actor-reader");
+    vi.spyOn(modules.results.listEncounterCandidates, "execute").mockResolvedValueOnce(
+      err(
+        new CandidateDataUnavailable({
+          code: "results.candidate_data_unavailable",
+          message: "EA provider read failed",
+        }),
+      ),
+    );
+
+    const response = await app.request(`${path}/match-center`, {
+      headers: serviceHeaders("actor-reader"),
+    });
+    expect(response.status).toBe(200);
+    const body = await parseResponse(getMatchCenterResponseSchema, response);
+    expect(body.encounter.encounterId).toBe("encounter-view-1");
+    expect(body.candidates).toEqual({ status: "unavailable" });
+  });
+
+  it("bounds authorization and score/team reads per page when paginating encounters with denied items (#406)", async () => {
+    const { app, modules, ids } = await seededApp("actor-reader");
+    const fixtureDraft = performanceCompetition();
+    await modules.competitions.repository.saveDraft({
+      competition: {
+        ...fixtureDraft.competition,
+        id: ids.competitionId,
+        organizationId: ids.organizationId,
+        name: "Liga Acotada",
+      },
+      rules: { ...fixtureDraft.rules, competitionId: ids.competitionId },
+    });
+    const extraTeams = [asTeamId("team-view-3"), asTeamId("team-view-4")] as const;
+    for (const [index, teamId] of extraTeams.entries()) {
+      await modules.teams.repositories.teams.save({
+        id: teamId,
+        organizationId: ids.organizationId,
+        name: `Equipo ${index + 3}`,
+        createdAt: new Date("2026-09-01T00:00:00.000Z"),
+        createdByActorId: asActorId("actor-reader"),
+        creationKey: null,
+      });
+    }
+    const plan = generateFixturePlan({
+      organizationId: ids.organizationId,
+      competitionId: ids.competitionId,
+      generationVersion: 1,
+      rulesVersion: 1,
+      format: "league",
+      timeZone: "America/Lima",
+      startsAt: new Date("2026-09-14T20:00:00.000Z"),
+      roundIntervalDays: 7,
+      officialMatchCounts: { regular: 1, knockout: 1 },
+      resolutionModes: { regular: "independent_matches", knockout: "independent_matches" },
+      seed: [ids.homeTeamId, ids.awayTeamId, ...extraTeams],
+      homeAndAway: false,
+    });
+    await modules.scheduling.fixturePlans.save(plan);
+    // 4 teams = 6 encounters; deny the 2nd encounter in round 1 to verify chunked refilling.
+    const deniedEncounterId = plan.stages[0]!.rounds[0]!.encounters[1]!.id;
+    const decideEachSpy = vi
+      .spyOn(modules.authorization.port, "decideEach")
+      .mockImplementation(async (request) =>
+        request.scopes.map((scope) => {
+          const allowed =
+            request.actorId === "actor-reader" && scope.encounterId !== deniedEncounterId;
+          return {
+            allowed,
+            permission: request.permission,
+            scope,
+            reason: allowed ? "allowed" : "denied",
+          };
+        }),
+      );
+    const scoresByEncountersSpy = vi.spyOn(
+      modules.results.officialResultReader,
+      "listScoresByEncounters",
+    );
+    const listUrl = `/api/v1/organizations/${ids.organizationId}/competitions/${ids.competitionId}/encounters`;
+
+    // Page 1 (limit=2): must NOT authorize all 6 encounters or fetch scores for the whole fixture.
+    const page1 = await parseResponse(
+      listCompetitionEncountersResponseSchema,
+      await app.request(`${listUrl}?limit=2`, { headers: serviceHeaders("actor-reader") }),
+    );
+    expect(page1.encounters).toHaveLength(2);
+    expect(page1.encounters.some((e) => e.encounterId === deniedEncounterId)).toBe(false);
+    expect(typeof page1.nextCursor).toBe("string");
+    // The page and its look-ahead row are decided in one batch, never one call per gap.
+    expect(decideEachSpy).toHaveBeenCalledTimes(1);
+    expect(scoresByEncountersSpy).toHaveBeenCalledWith(
+      ids.competitionId,
+      page1.encounters.map((e) => e.encounterId),
+      ids.organizationId,
+    );
+
+    // Walk remaining pages and confirm every readable encounter (5 total) appears once in order.
+    const collected = [...page1.encounters];
+    let cursor = page1.nextCursor;
+    while (cursor) {
+      const nextPage = await parseResponse(
+        listCompetitionEncountersResponseSchema,
+        await app.request(`${listUrl}?limit=2&cursor=${encodeURIComponent(cursor)}`, {
+          headers: serviceHeaders("actor-reader"),
+        }),
+      );
+      collected.push(...nextPage.encounters);
+      cursor = nextPage.nextCursor ?? null;
+    }
+    expect(collected).toHaveLength(5);
+    expect(collected.some((e) => e.encounterId === deniedEncounterId)).toBe(false);
+    expect(new Set(collected.map((e) => e.encounterId)).size).toBe(5);
+
+    // A reader who sees one Encounter: limit=1 still decides the fixture in one batch,
+    // returns that row and no cursor.
+    const visibleEncounterId = plan.stages[0]!.rounds[1]!.encounters[0]!.id;
+    decideEachSpy.mockClear();
+    decideEachSpy.mockImplementation(async (request) =>
+      request.scopes.map((scope) => {
+        const allowed = scope.encounterId === visibleEncounterId;
+        return {
+          allowed,
+          permission: request.permission,
+          scope,
+          reason: allowed ? "allowed" : "denied",
+        };
+      }),
+    );
+    const single = await parseResponse(
+      listCompetitionEncountersResponseSchema,
+      await app.request(`${listUrl}?limit=1`, { headers: serviceHeaders("actor-reader") }),
+    );
+    expect(single.encounters.map((e) => e.encounterId)).toEqual([visibleEncounterId]);
+    expect(single.nextCursor).toBeNull();
+    expect(decideEachSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("paginates competition encounters with opt-in limit/cursor and omits nextCursor on legacy calls (#406)", async () => {
+    const { app, modules, ids } = await seededApp("actor-reader");
+    const fixtureDraft = performanceCompetition();
+    await modules.competitions.repository.saveDraft({
+      competition: {
+        ...fixtureDraft.competition,
+        id: ids.competitionId,
+        organizationId: ids.organizationId,
+        name: "Liga Paginada",
+      },
+      rules: { ...fixtureDraft.rules, competitionId: ids.competitionId },
+    });
+    const thirdTeamId = asTeamId("team-view-third");
+    await modules.teams.repositories.teams.save({
+      id: thirdTeamId,
+      organizationId: ids.organizationId,
+      name: "Tigres FC",
+      createdAt: new Date("2026-09-01T00:00:00.000Z"),
+      createdByActorId: asActorId("actor-reader"),
+      creationKey: null,
+    });
+    await modules.scheduling.fixturePlans.save(
+      generateFixturePlan({
+        organizationId: ids.organizationId,
+        competitionId: ids.competitionId,
+        generationVersion: 1,
+        rulesVersion: 1,
+        format: "league",
+        timeZone: "America/Lima",
+        startsAt: new Date("2026-09-14T20:00:00.000Z"),
+        roundIntervalDays: 7,
+        officialMatchCounts: { regular: 1, knockout: 1 },
+        resolutionModes: { regular: "independent_matches", knockout: "independent_matches" },
+        seed: [ids.homeTeamId, ids.awayTeamId, thirdTeamId],
+        homeAndAway: false,
+      }),
+    );
+    vi.spyOn(modules.authorization.port, "decideEach").mockImplementation(async (request) =>
+      request.scopes.map((scope) => {
+        const allowed = request.actorId === "actor-reader";
+        return {
+          allowed,
+          permission: request.permission,
+          scope,
+          reason: allowed ? "allowed" : "denied",
+        };
+      }),
+    );
+    const listUrl = `/api/v1/organizations/${ids.organizationId}/competitions/${ids.competitionId}/encounters`;
+
+    const legacy = await parseResponse(
+      listCompetitionEncountersResponseSchema,
+      await app.request(listUrl, { headers: serviceHeaders("actor-reader") }),
+    );
+    expect(legacy.encounters).toHaveLength(3);
+    expect(legacy.nextCursor).toBeUndefined();
+
+    const page1 = await parseResponse(
+      listCompetitionEncountersResponseSchema,
+      await app.request(`${listUrl}?limit=2`, { headers: serviceHeaders("actor-reader") }),
+    );
+    expect(page1.encounters).toHaveLength(2);
+    expect(typeof page1.nextCursor).toBe("string");
+
+    const page2 = await parseResponse(
+      listCompetitionEncountersResponseSchema,
+      await app.request(`${listUrl}?limit=2&cursor=${encodeURIComponent(page1.nextCursor!)}`, {
+        headers: serviceHeaders("actor-reader"),
+      }),
+    );
+    expect(page2.encounters).toHaveLength(1);
+    expect(page2.nextCursor).toBeNull();
+    expect([...page1.encounters, ...page2.encounters].map((e) => e.encounterId)).toEqual(
+      legacy.encounters.map((e) => e.encounterId),
+    );
+
+    const invalid = await app.request(`${listUrl}?limit=2&cursor=bad-cursor`, {
+      headers: serviceHeaders("actor-reader"),
+    });
+    expect(invalid.status).toBe(400);
   });
 });

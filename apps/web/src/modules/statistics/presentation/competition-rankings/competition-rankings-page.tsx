@@ -46,6 +46,7 @@ import {
   RANKING_KIND_COPY,
   RANKING_KINDS,
   rankingFormatters,
+  rankingNamesFromSnapshots,
   rankingNamesOf,
   selectRankingSnapshot,
   type RankingFormatters,
@@ -84,10 +85,16 @@ export function CompetitionRankingsRoute(props: Scope & KindSelection) {
 
   const query = useCompetitionRankingsQuery(organizationId, competitionId, canRead);
   const loaded = query.data?.kind === "loaded" ? query.data.data : null;
-  // Every kind's Teams: the summary, the Team filter and the cross-ranking detail name rows of
-  // any kind. Roster access is decided per Team by the roster endpoint, not at competition scope.
-  const teamIds = loaded ? competitionRankingTeamIds(loaded) : [];
-  const names = useRankingNames(organizationId, competitionId, teamIds, canRead);
+  const serverNames = loaded ? rankingNamesFromSnapshots(loaded) : null;
+  // Fallback for older API payloads without server-resolved names: read each Team's roster.
+  const teamIds = loaded && serverNames === null ? competitionRankingTeamIds(loaded) : [];
+  const fallbackNames = useRankingNames(
+    organizationId,
+    competitionId,
+    teamIds,
+    canRead && serverNames === null,
+  );
+  const names = serverNames ?? fallbackNames;
 
   const state: CompetitionRankingsState = (() => {
     if (access.capability.status === "unavailable") {

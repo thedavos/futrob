@@ -19,6 +19,7 @@ import {
 } from "@/http/openapi/components.ts";
 import {
   getTeamOfficialSelectionQuerySchema,
+  listCompetitionDisputesQuerySchema,
   officialSelectionIncludeQuerySchema,
 } from "@futrob/api-contracts";
 
@@ -172,12 +173,13 @@ export const listCompetitionDisputesRoute = defineRoute({
   description:
     "Selections in `disputed` or `organizer_review`, longest waiting first. Each Encounter is decided on `encounters.results.approve` at its own scope, so a specific deny hides it. A missing competition and an actor without the capability anywhere in it both answer 404 `competitions.not_found`. Dispute reasons are not included; read them from the Encounter's operator selection view.",
   params: pathParams(["organizationId", "competitionId"]),
+  query: listCompetitionDisputesQuerySchema,
   success: {
     status: 200,
     description: "Operator dispute queue",
     schema: ListCompetitionDisputesResponse,
   },
-  errors: [401, 404],
+  errors: [400, 401, 404],
 });
 
 export const openMatchDisputeRoute = defineRoute({

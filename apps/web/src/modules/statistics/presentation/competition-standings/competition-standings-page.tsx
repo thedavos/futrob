@@ -2,6 +2,7 @@
 
 import { Link } from "@tanstack/react-router";
 import type { CompetitionStandingSnapshotDto } from "@futrob/api-contracts";
+import { standingsTeamNamesFromSnapshot } from "@futrob/sdk";
 import {
   applyStyles,
   Button,
@@ -73,10 +74,11 @@ export function CompetitionStandingsRoute({
   const refusal = isRefusal(standingsValue) ? standingsValue : undefined;
   const snapshot =
     standingsValue && !isRefusal(standingsValue) ? standingsValue.standings : undefined;
+  const serverTeamNames = standingsTeamNamesFromSnapshot(snapshot ?? null);
   const teams = useStandingsTeamNames(
     organizationId,
     competitionId,
-    !standingsAreEmpty(snapshot ?? null),
+    !standingsAreEmpty(snapshot ?? null) && serverTeamNames === null,
   );
   const teamsValue = teams.data && !isRefusal(teams.data) ? teams.data : undefined;
 
@@ -101,16 +103,18 @@ export function CompetitionStandingsRoute({
       return {
         kind: "ready",
         snapshot,
-        names: teamsValue
-          ? { kind: "ready", byId: teamNamesFrom(teamsValue.teams) }
-          : teams.isError || teams.data
-            ? { kind: "unavailable" }
-            : { kind: "loading" },
+        names: serverTeamNames
+          ? { kind: "ready", byId: serverTeamNames }
+          : teamsValue
+            ? { kind: "ready", byId: teamNamesFrom(teamsValue.teams) }
+            : teams.isError || teams.data
+              ? { kind: "unavailable" }
+              : { kind: "loading" },
         canViewEncounters,
         refreshFailed: standings.isError,
-        namesRefreshFailed: Boolean(teamsValue) && teams.isError,
+        namesRefreshFailed: serverTeamNames === null && Boolean(teamsValue) && teams.isError,
         retry: () => void standings.refetch(),
-        retryNames: () => void teams.refetch(),
+        retryNames: () => void (serverTeamNames ? standings.refetch() : teams.refetch()),
       };
     }
     if (standings.isError) return { kind: "error", retry: () => void standings.refetch() };

@@ -4,6 +4,7 @@ import {
   asCompetitionId,
   asOrganizationId,
   asTeamId,
+  compareTime,
   type CompetitionId,
   type OrganizationId,
   type TeamId,
@@ -64,9 +65,29 @@ export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepos
   }
 
   async listByCompetition(organizationId: OrganizationId, competitionId: CompetitionId) {
-    return [...this.rows.values()].filter(
-      (entry) => entry.organizationId === organizationId && entry.competitionId === competitionId,
-    );
+    return [...this.rows.values()]
+      .filter(
+        (entry) => entry.organizationId === organizationId && entry.competitionId === competitionId,
+      )
+      .sort(
+        (a, b) => compareTime(a.createdAt, b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+  }
+
+  async listByCompetitions(
+    organizationId: OrganizationId,
+    competitionIds: readonly CompetitionId[],
+  ) {
+    const competitionSet = new Set(competitionIds);
+    if (competitionSet.size === 0) return [];
+    return [...this.rows.values()]
+      .filter(
+        (entry) =>
+          entry.organizationId === organizationId && competitionSet.has(entry.competitionId),
+      )
+      .sort(
+        (a, b) => compareTime(a.createdAt, b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
   }
 
   async listApprovedTeamIdsByCompetition(
@@ -171,8 +192,24 @@ export class PostgresCompetitionEntryRepository implements CompetitionEntryRepos
       `SELECT id, organization_id, competition_id, team_id, status, created_at, creation_key
        FROM competition_entries
        WHERE organization_id = $1 AND competition_id = $2
-       ORDER BY created_at ASC`,
+       ORDER BY date_trunc('milliseconds', created_at) ASC, id ASC`,
       [organizationId, competitionId],
+    );
+    return result.rows.map(rehydrateEntry);
+  }
+
+  async listByCompetitions(
+    organizationId: OrganizationId,
+    competitionIds: readonly CompetitionId[],
+  ) {
+    const unique = [...new Set(competitionIds)];
+    if (unique.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, organization_id, competition_id, team_id, status, created_at, creation_key
+       FROM competition_entries
+       WHERE organization_id = $1 AND competition_id = ANY($2::text[])
+       ORDER BY date_trunc('milliseconds', created_at) ASC, id ASC`,
+      [organizationId, unique],
     );
     return result.rows.map(rehydrateEntry);
   }

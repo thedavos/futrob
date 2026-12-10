@@ -109,6 +109,7 @@ export function OrganizationHomeCompetitionsTable({
     queries: competitions.map((competition) => ({
       queryKey: queryKeys.competitions.participants(organizationId, competition.id),
       queryFn: () => listCompetitionParticipants(organizationId, competition.id),
+      enabled: competition.approvedTeamsCount === undefined,
     })),
   });
 
@@ -142,9 +143,11 @@ export function OrganizationHomeCompetitionsTable({
             {competitions.map((competition, index) => {
               const query = participantQueries[index];
               const approved =
-                query?.isSuccess === true
-                  ? query.data.participants.filter((entry) => entry.status === "approved").length
-                  : null;
+                competition.approvedTeamsCount !== undefined
+                  ? competition.approvedTeamsCount
+                  : query?.isSuccess === true
+                    ? query.data.participants.filter((entry) => entry.status === "approved").length
+                    : null;
               const start = formatCompetitionStart(competition.schedule.startsOn, locale);
               const href = organizationCompetitionHref(
                 competition.organizationId,
@@ -153,6 +156,8 @@ export function OrganizationHomeCompetitionsTable({
               );
               const teamLabel =
                 approved === null || approved === 0 ? null : numberFormat.format(approved);
+              const countPending =
+                competition.approvedTeamsCount === undefined && query?.isPending === true;
               return (
                 <TableRow key={competition.id}>
                   <TableCell className={bodyCell.className} style={bodyCell.style}>
@@ -178,7 +183,7 @@ export function OrganizationHomeCompetitionsTable({
                     </Badge>
                   </TableCell>
                   <TableCell className={bodyCell.className} style={bodyCell.style}>
-                    {query?.isPending ? (
+                    {countPending ? (
                       <Skeleton {...applyStyles(styles.countSkeleton)} />
                     ) : (
                       <span {...applyStyles(teamLabel === null && styles.missing)}>

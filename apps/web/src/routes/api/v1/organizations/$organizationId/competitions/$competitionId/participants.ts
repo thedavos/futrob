@@ -1,11 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { competitionParticipantInputSchema } from "@futrob/api-contracts";
+import {
+  competitionParticipantInputSchema,
+  listCompetitionParticipantsQuerySchema,
+} from "@futrob/api-contracts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
   productApiBffErrorResponseForError,
 } from "@/context/create-authenticated-product-api-client.ts";
-import { apiErrorResponse, jsonResponse } from "@/shared/infrastructure/http/api-response.ts";
+import {
+  apiErrorResponse,
+  jsonResponse,
+  queryRecord,
+} from "@/shared/infrastructure/http/api-response.ts";
 
 export const Route = createFileRoute(
   "/api/v1/organizations/$organizationId/competitions/$competitionId/participants",
@@ -14,9 +21,23 @@ export const Route = createFileRoute(
     handlers: {
       GET: async ({ request, params }) => {
         try {
+          const parsed = listCompetitionParticipantsQuerySchema.safeParse(
+            queryRecord(new URL(request.url)),
+          );
+          if (!parsed.success) {
+            return apiErrorResponse(400, {
+              code: "api.validation_error",
+              messageKey: "errors.api.validation_error",
+              details: { issues: parsed.error.issues },
+            });
+          }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
-            await client.competitions.listParticipants(params.organizationId, params.competitionId),
+            await client.competitions.listParticipants(
+              params.organizationId,
+              params.competitionId,
+              parsed.data,
+            ),
           );
         } catch (error) {
           if (!(error instanceof Error)) {

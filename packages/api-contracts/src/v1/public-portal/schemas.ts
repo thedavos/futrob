@@ -65,6 +65,14 @@ export type PublicCompetitionStatusDto = z.infer<typeof publicCompetitionStatusS
 
 const calendarDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+export const publicCompetitionProgressSchema = z.strictObject({
+  official: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  percent: z.number().int().min(0).max(100),
+  completed: z.boolean(),
+});
+export type PublicCompetitionProgressDto = z.infer<typeof publicCompetitionProgressSchema>;
+
 export const publicCompetitionSchema = z.strictObject({
   name: z.string(),
   status: publicCompetitionStatusSchema,
@@ -82,12 +90,22 @@ export const publicCompetitionSchema = z.strictObject({
    * (by organization slug and competition key), or null when the cover is a preset.
    */
   coverImageUrl: z.string().url().nullable().optional(),
+  /**
+   * Sent only with `include=progress`: match progress summary for the portal hero, or null when
+   * no paired fixture encounters exist yet.
+   */
+  progress: publicCompetitionProgressSchema.nullable().optional(),
+  /**
+   * Sent only with `include=champion`: champion team name when the competition is finished and
+   * has a resolved winner, or null otherwise.
+   */
+  championName: z.string().min(1).nullable().optional(),
 });
 export type PublicCompetitionDto = z.infer<typeof publicCompetitionSchema>;
 
-/** `include=cover` adds `coverImageUrl` (#368). */
+/** `include=cover,progress,champion` adds `coverImageUrl`, `progress`, and `championName`. */
 export const getPublicCompetitionQuerySchema = z.object({
-  include: includeListSchema(["cover"]),
+  include: includeListSchema(["cover", "progress", "champion"]),
 });
 export type GetPublicCompetitionQuery = z.infer<typeof getPublicCompetitionQuerySchema>;
 
@@ -142,29 +160,31 @@ export const getPublicStandingsQuerySchema = z.object({
 });
 export type GetPublicStandingsQuery = z.infer<typeof getPublicStandingsQuerySchema>;
 
+export const publicStandingsSchema = z.strictObject({
+  /**
+   * In stage order, then group order. Knockout and playoffs results are in no table. Sent only
+   * with `include=tables`; defaults to none so a reader also works without it.
+   */
+  tables: z.array(publicStandingTableSchema).default([]),
+  /** @deprecated Rows of the first table only; read `tables`. Kept for older clients. */
+  rows: z.array(publicStandingRowSchema),
+  /** Null unless the competition plays a Swiss fixture and has a table. */
+  swiss: z
+    .strictObject({
+      roundsTotal: z.number().int().nonnegative(),
+      roundsCompleted: z.number().int().nonnegative(),
+      currentRound: z.number().int().positive().nullable(),
+      isFinal: z.boolean(),
+    })
+    .nullable(),
+  /** @deprecated Qualifying spots of the first table; read `tables[].qualifyingSpots`. */
+  qualifyingSpots: z.number().int().positive().nullable().default(null),
+  /** Null until the first approved result is projected. */
+  updatedAt: z.string().datetime().nullable(),
+});
+
 export const getPublicStandingsResponseSchema = z.strictObject({
-  standings: z.strictObject({
-    /**
-     * In stage order, then group order. Knockout and playoffs results are in no table. Sent only
-     * with `include=tables`; defaults to none so a reader also works without it.
-     */
-    tables: z.array(publicStandingTableSchema).default([]),
-    /** @deprecated Rows of the first table only; read `tables`. Kept for older clients. */
-    rows: z.array(publicStandingRowSchema),
-    /** Null unless the competition plays a Swiss fixture and has a table. */
-    swiss: z
-      .strictObject({
-        roundsTotal: z.number().int().nonnegative(),
-        roundsCompleted: z.number().int().nonnegative(),
-        currentRound: z.number().int().positive().nullable(),
-        isFinal: z.boolean(),
-      })
-      .nullable(),
-    /** @deprecated Qualifying spots of the first table; read `tables[].qualifyingSpots`. */
-    qualifyingSpots: z.number().int().positive().nullable().default(null),
-    /** Null until the first approved result is projected. */
-    updatedAt: z.string().datetime().nullable(),
-  }),
+  standings: publicStandingsSchema,
 });
 export type GetPublicStandingsResponse = z.infer<typeof getPublicStandingsResponseSchema>;
 
@@ -213,11 +233,13 @@ export const publicCalendarEntrySchema = z.strictObject({
 });
 export type PublicCalendarEntryDto = z.infer<typeof publicCalendarEntrySchema>;
 
+export const publicCalendarSchema = z.strictObject({
+  timeZone: z.string(),
+  entries: z.array(publicCalendarEntrySchema),
+});
+
 export const getPublicCalendarResponseSchema = z.strictObject({
-  calendar: z.strictObject({
-    timeZone: z.string(),
-    entries: z.array(publicCalendarEntrySchema),
-  }),
+  calendar: publicCalendarSchema,
 });
 export type GetPublicCalendarResponse = z.infer<typeof getPublicCalendarResponseSchema>;
 
@@ -365,24 +387,43 @@ export type GetPublicBracketResponse = z.infer<typeof getPublicBracketResponseSc
 export const publicRankingKindSchema = rankingKindSchema;
 export type PublicRankingKindDto = z.infer<typeof publicRankingKindSchema>;
 
+export const publicRankingSchema = z.strictObject({
+  kind: publicRankingKindSchema,
+  rows: z.array(
+    z.strictObject({
+      position: z.number().int().positive(),
+      /** The game account the player declared on the Team roster. */
+      playerName: z.string(),
+      teamName: z.string().nullable(),
+      value: z.number(),
+      matchesPlayed: z.number().int().nonnegative(),
+    }),
+  ),
+  /** Null until the first approved result is projected. */
+  updatedAt: z.string().datetime().nullable(),
+});
+
 export const getPublicRankingResponseSchema = z.strictObject({
-  ranking: z.strictObject({
-    kind: publicRankingKindSchema,
-    rows: z.array(
-      z.strictObject({
-        position: z.number().int().positive(),
-        /** The game account the player declared on the Team roster. */
-        playerName: z.string(),
-        teamName: z.string().nullable(),
-        value: z.number(),
-        matchesPlayed: z.number().int().nonnegative(),
-      }),
-    ),
-    /** Null until the first approved result is projected. */
-    updatedAt: z.string().datetime().nullable(),
-  }),
+  ranking: publicRankingSchema,
 });
 export type GetPublicRankingResponse = z.infer<typeof getPublicRankingResponseSchema>;
+
+/**
+ * Composite read for the public competition cover page (ADR-0024, #406).
+ * Carries the hero summary (`coverImageUrl`, `progress`, `championName`), official standings,
+ * calendar entries with administrative origin, and bounded leaders (`scorer`, `assister`, `rating`).
+ */
+export const getPublicCoverResponseSchema = z.strictObject({
+  competition: publicCompetitionSchema,
+  standings: publicStandingsSchema,
+  calendar: publicCalendarSchema,
+  rankings: z.strictObject({
+    scorer: publicRankingSchema,
+    assister: publicRankingSchema,
+    rating: publicRankingSchema,
+  }),
+});
+export type GetPublicCoverResponse = z.infer<typeof getPublicCoverResponseSchema>;
 
 /** A published competition as crawlers see it (sitemap): its public address and freshness only. */
 export const publicCompetitionListingSchema = z.strictObject({

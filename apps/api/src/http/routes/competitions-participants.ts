@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Hono } from "hono";
 import {
   acceptCompetitionInvitationResponseSchema,
@@ -10,7 +11,13 @@ import {
   registerTeamEntryResponseSchema,
 } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
-import { asCompetitionId, asOrganizationId, asTeamId, type ActorId } from "@futrob/shared-kernel";
+import {
+  asCompetitionId,
+  asOrganizationId,
+  asTeamId,
+  compareTime,
+  type ActorId,
+} from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
 import { createServiceOpenApiRouter } from "@/http/openapi/router.ts";
@@ -34,14 +41,30 @@ import {
 } from "@/http/openapi/routes/competitions.ts";
 import { competitionDraftDto } from "@/http/mappers/competition.ts";
 import { competitionEntryDto } from "@/http/mappers/competition-entry.ts";
+import {
+  compareLex,
+  decodeCursorToken,
+  encodeCursorToken,
+  invalidCursorResponse,
+  paginateOrderedItems,
+} from "@/http/routes/cursor-pagination.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 import { requireApiPermission } from "@/http/require-api-permission.ts";
+
+const competitionParticipantCursorSchema = z.object({
+  v: z.literal(1),
+  organizationId: z.string().min(1),
+  competitionId: z.string().min(1),
+  createdAt: z.string().datetime(),
+  id: z.string().min(1),
+});
 
 export function registerCompetitionParticipantRoutes(app: Hono, deps: AppDeps): void {
   const secured = createServiceOpenApiRouter(deps);
 
   secured.openapi(listCompetitionParticipantsRoute, async (c) => {
     const params = c.req.valid("param");
+    const query = c.req.valid("query");
     const organizationId = asOrganizationId(params.organizationId);
     const competitionId = asCompetitionId(params.competitionId);
     const forbidden = await requireApiPermission(deps, {
@@ -54,10 +77,45 @@ export function registerCompetitionParticipantRoutes(app: Hono, deps: AppDeps): 
       organizationId,
       competitionId,
     });
+    const ordered = [...participants].sort(
+      (left, right) =>
+        compareTime(left.createdAt, right.createdAt) || compareLex(left.id, right.id),
+    );
+    const page = paginateOrderedItems({
+      items: ordered,
+      limit: query.limit,
+      cursor: query.cursor,
+      keyOf: (entry) => ({ createdAt: entry.createdAt, id: entry.id }),
+      compareKey: (left, right) =>
+        compareTime(left.createdAt, right.createdAt) || compareLex(left.id, right.id),
+      decodeCursor: (raw) => {
+        const parsed = decodeCursorToken(raw, competitionParticipantCursorSchema);
+        if (
+          !parsed ||
+          parsed.organizationId !== params.organizationId ||
+          parsed.competitionId !== params.competitionId
+        ) {
+          return null;
+        }
+        return { createdAt: new Date(parsed.createdAt), id: parsed.id };
+      },
+      encodeCursor: (key) =>
+        encodeCursorToken({
+          v: 1,
+          organizationId: params.organizationId,
+          competitionId: params.competitionId,
+          createdAt: key.createdAt.toISOString(),
+          id: key.id,
+        }),
+    });
+    if (page.kind === "invalid_cursor") return invalidCursorResponse();
+    const participantDtos = page.items.map(competitionEntryDto);
     return jsonResponse(
-      listCompetitionParticipantsResponseSchema.parse({
-        participants: participants.map(competitionEntryDto),
-      }),
+      listCompetitionParticipantsResponseSchema.parse(
+        page.kind === "paginated"
+          ? { participants: participantDtos, nextCursor: page.nextCursor }
+          : { participants: participantDtos },
+      ),
     );
   });
 

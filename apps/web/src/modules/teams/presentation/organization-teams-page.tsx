@@ -112,7 +112,9 @@ export function OrganizationTeamsPage({
 
   const teamsQuery = useOrganizationTeamsQuery(organizationId);
   const teams = teamsQuery.data?.teams ?? [];
-  const competitionsQuery = useOrganizationCompetitionsQuery(organizationId);
+  const competitionsQuery = useOrganizationCompetitionsQuery(organizationId, {
+    include: "participants",
+  });
   // A 403 is authoritative: cached competitions from before the refusal must not be shown.
   const competitionsForbidden = isForbidden(competitionsQuery.error);
   const competitions = competitionsForbidden ? [] : (competitionsQuery.data?.competitions ?? []);
@@ -125,7 +127,15 @@ export function OrganizationTeamsPage({
         ? "error"
         : "ready";
 
-  const showParticipation = teamsQuery.isSuccess && teams.length > 0;
+  const embeddedParticipants = competitionsForbidden
+    ? undefined
+    : competitionsQuery.data?.participantsByCompetition;
+  const hasEmbeddedParticipants = embeddedParticipants !== undefined;
+  const embeddedByCompetitionId = hasEmbeddedParticipants
+    ? new Map(embeddedParticipants.map((entry) => [entry.competitionId, entry]))
+    : null;
+
+  const showParticipation = teamsQuery.isSuccess && teams.length > 0 && !hasEmbeddedParticipants;
   const participantQueries = useQueries({
     queries: competitions.map((competition) => ({
       queryKey: queryKeys.competitions.participants(organizationId, competition.id),
@@ -134,15 +144,21 @@ export function OrganizationTeamsPage({
     })),
   });
 
-  const participantResults: CompetitionParticipantsResult[] = participantQueries.map((result) =>
-    isForbidden(result.error)
-      ? { kind: "forbidden" }
-      : result.isSuccess
-        ? { kind: "data", participants: result.data.participants }
-        : result.isError
-          ? { kind: "error" }
-          : { kind: "loading" },
-  );
+  const participantResults: CompetitionParticipantsResult[] = hasEmbeddedParticipants
+    ? competitions.map((competition): CompetitionParticipantsResult => {
+        const embedded = embeddedByCompetitionId?.get(competition.id);
+        if (!embedded || embedded.status === "forbidden") return { kind: "forbidden" };
+        return { kind: "data", participants: embedded.participants };
+      })
+    : participantQueries.map((result) =>
+        isForbidden(result.error)
+          ? { kind: "forbidden" }
+          : result.isSuccess
+            ? { kind: "data", participants: result.data.participants }
+            : result.isError
+              ? { kind: "error" }
+              : { kind: "loading" },
+      );
   const index = buildTeamParticipationIndex(competitions, participantResults, competitionsKnown);
   const participationLoading =
     competitionsState === "loading" ||

@@ -9,6 +9,8 @@ const sessionScope = (generation: SessionGeneration) => [SESSION_SCOPE, generati
 export const mobileQueryKeys = {
   sessionGate: (generation: SessionGeneration) =>
     [...sessionScope(generation), "session-gate"] as const,
+  meBootstrap: (generation: SessionGeneration) =>
+    [...sessionScope(generation), "me-bootstrap"] as const,
   onboardingFlow: (generation: SessionGeneration, step: string) =>
     [...sessionScope(generation), "onboarding-flow", step] as const,
   playerHome: (generation: SessionGeneration, externalClubId: string | undefined) =>
@@ -24,6 +26,14 @@ export const mobileQueryKeys = {
     [...sessionScope(generation), "encounters"] as const,
   encounterView: (generation: SessionGeneration, organizationId: string, encounterId: string) =>
     [...sessionScope(generation), "encounters", "view", organizationId, encounterId] as const,
+  matchCenter: (generation: SessionGeneration, organizationId: string, encounterId: string) =>
+    [
+      ...sessionScope(generation),
+      "encounters",
+      "match-center",
+      organizationId,
+      encounterId,
+    ] as const,
   scheduleChanges: (generation: SessionGeneration, encounterId: string) =>
     [...sessionScope(generation), "encounters", "schedule-changes", encounterId] as const,
   encounterCandidates: (generation: SessionGeneration, encounterId: string) =>

@@ -44,12 +44,15 @@ import {
   type UpdateCompetitionDraftResponse,
   type CompetitionParticipantInput,
   type ListCompetitionParticipantsResponse,
+  type ListOrganizationCompetitionsQuery,
+  type OptInCursorPaginationQuery,
   type AddCompetitionParticipantResponse,
   type PublishCompetitionResponse,
   type DecideTeamEntryResponse,
 } from "@futrob/api-contracts";
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
+import { cursorPaginationSuffix } from "../internal/pagination.ts";
 import { createCompetitionExploreMethods } from "./competitions-explore.ts";
 import { createCompetitionLifecycleMethods } from "./competitions-lifecycle.ts";
 
@@ -69,12 +72,14 @@ export function createCompetitionsResource(http: HttpClient) {
 
     async list(
       organizationId: string,
-      options: RequestOptions = {},
+      options: RequestOptions & ListOrganizationCompetitionsQuery = {},
     ): Promise<ListOrganizationCompetitionsResponse> {
+      const { include, ...requestOptions } = options;
+      const suffix = include ? `?include=${encodeURIComponent(include)}` : "";
       return http.request({
-        path: apiPath("organizations", organizationId, "competitions"),
+        path: `${apiPath("organizations", organizationId, "competitions")}${suffix}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => listOrganizationCompetitionsResponseSchema.parse(data),
       });
     },
@@ -126,18 +131,20 @@ export function createCompetitionsResource(http: HttpClient) {
     async listParticipants(
       organizationId: string,
       competitionId: string,
-      options: RequestOptions = {},
+      options: RequestOptions & OptInCursorPaginationQuery = {},
     ): Promise<ListCompetitionParticipantsResponse> {
+      const { limit, cursor, ...requestOptions } = options;
+      const suffix = cursorPaginationSuffix({ limit, cursor });
       return http.request({
-        path: apiPath(
+        path: `${apiPath(
           "organizations",
           organizationId,
           "competitions",
           competitionId,
           "participants",
-        ),
+        )}${suffix}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => listCompetitionParticipantsResponseSchema.parse(data),
       });
     },

@@ -18,12 +18,14 @@ import {
   type CreateTeamRequest,
   type CreateTeamResponse,
   type ListOrganizationTeamsResponse,
+  type OptInCursorPaginationQuery,
   type RespondToRosterInvitationRequest,
   type SetActiveTeamRequest,
   type UpdateMyPlayerGameAccountRequest,
 } from "@futrob/api-contracts";
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
+import { cursorPaginationSuffix } from "../internal/pagination.ts";
 import { createRosterInvitationsResource } from "./roster-invitations.ts";
 import { createRostersResource } from "./rosters.ts";
 import { createPlayersResource } from "./players.ts";
@@ -96,12 +98,14 @@ export function createTeamsResource(http: HttpClient) {
 
     async listByOrganization(
       organizationId: string,
-      options: RequestOptions = {},
+      options: RequestOptions & OptInCursorPaginationQuery = {},
     ): Promise<ListOrganizationTeamsResponse> {
+      const { limit, cursor, ...requestOptions } = options;
+      const suffix = cursorPaginationSuffix({ limit, cursor });
       return http.request({
-        path: apiPath("organizations", organizationId, "teams"),
+        path: `${apiPath("organizations", organizationId, "teams")}${suffix}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => listOrganizationTeamsResponseSchema.parse(data),
       });
     },

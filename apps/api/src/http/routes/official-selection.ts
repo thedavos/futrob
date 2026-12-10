@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
 import type { OfficialSelectionIncludeQuery } from "@futrob/api-contracts";
 import type { OfficialSelectionCommandOutput } from "@futrob/results";
@@ -6,6 +7,7 @@ import {
   asEncounterId,
   asOrganizationId,
   asTeamId,
+  compareTime,
   type Result,
 } from "@futrob/shared-kernel";
 import { type Context, type Hono } from "hono";
@@ -37,7 +39,22 @@ import {
   resolveMatchDisputeRoute,
   reviewMatchDisputeRoute,
 } from "@/http/openapi/routes/results.ts";
+import {
+  compareLex,
+  decodeCursorToken,
+  encodeCursorToken,
+  invalidCursorResponse,
+  paginateOrderedItems,
+} from "@/http/routes/cursor-pagination.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
+
+const competitionDisputeCursorSchema = z.object({
+  v: z.literal(1),
+  organizationId: z.string().min(1),
+  competitionId: z.string().min(1),
+  since: z.string().datetime(),
+  encounterId: z.string().min(1),
+});
 
 type SecuredContext = Context<{ Variables: ServiceAuthVariables }>;
 
@@ -106,6 +123,7 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
 
   secured.openapi(listCompetitionDisputesRoute, async (c) => {
     const params = c.req.valid("param");
+    const query = c.req.valid("query");
     const list = await deps.modules.listCompetitionDisputes.execute({
       actorId: c.get("actorId"),
       organizationId: asOrganizationId(params.organizationId),
@@ -117,7 +135,44 @@ export function registerOfficialSelectionRoutes(app: Hono, deps: AppDeps): void 
         messageKey: "errors.competitions.not_found",
       });
     }
-    return jsonResponse(toCompetitionDisputesDto(list));
+    const ordered = [...list.disputes].sort(
+      (left, right) =>
+        compareTime(left.since, right.since) || compareLex(left.encounterId, right.encounterId),
+    );
+    const page = paginateOrderedItems({
+      items: ordered,
+      limit: query.limit,
+      cursor: query.cursor,
+      keyOf: (row) => ({ since: row.since, encounterId: row.encounterId }),
+      compareKey: (left, right) =>
+        compareTime(left.since, right.since) || compareLex(left.encounterId, right.encounterId),
+      decodeCursor: (raw) => {
+        const parsed = decodeCursorToken(raw, competitionDisputeCursorSchema);
+        if (
+          !parsed ||
+          parsed.organizationId !== params.organizationId ||
+          parsed.competitionId !== params.competitionId
+        ) {
+          return null;
+        }
+        return { since: new Date(parsed.since), encounterId: asEncounterId(parsed.encounterId) };
+      },
+      encodeCursor: (key) =>
+        encodeCursorToken({
+          v: 1,
+          organizationId: params.organizationId,
+          competitionId: params.competitionId,
+          since: key.since.toISOString(),
+          encounterId: key.encounterId,
+        }),
+    });
+    if (page.kind === "invalid_cursor") return invalidCursorResponse();
+    return jsonResponse(
+      toCompetitionDisputesDto(
+        { competition: list.competition, disputes: page.items },
+        page.kind === "paginated" ? page.nextCursor : undefined,
+      ),
+    );
   });
 
   secured.openapi(reviewMatchDisputeRoute, async (c) => {

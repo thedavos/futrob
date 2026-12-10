@@ -29,6 +29,12 @@ vi.mock("@tanstack/react-router", () => ({
 type Sent = { readonly method: string; readonly path: string };
 let sent: Sent[];
 
+const MATCH_CENTER_PATH = "/api/v1/organizations/org-1/encounters/encounter-1/match-center";
+const VIEW_PATH = "/api/v1/organizations/org-1/encounters/encounter-1";
+const SCHEDULE_CHANGES_PATH = "/api/v1/encounters/encounter-1/schedule-change-requests";
+const CANDIDATES_PATH = "/api/v1/encounters/encounter-1/candidates";
+const SYNC_PATH = "/api/v1/encounters/encounter-1/provider-sync";
+
 function serve(routes: Record<string, (init?: RequestInit) => Response | Promise<Response>>) {
   vi.stubGlobal(
     "fetch",
@@ -36,19 +42,45 @@ function serve(routes: Record<string, (init?: RequestInit) => Response | Promise
       const path = String(input);
       sent.push({ method: init?.method ?? "GET", path });
       const route = routes[path];
-      return route ? route(init) : Response.json({ code: "api.not_found" }, { status: 404 });
+      if (route) return route(init);
+      if (path === MATCH_CENTER_PATH) {
+        const viewRoute = routes[VIEW_PATH];
+        if (!viewRoute) return Response.json({ code: "api.not_found" }, { status: 404 });
+        const viewRes = await viewRoute(init);
+        if (!viewRes.ok) return viewRes;
+        const encounter = (await viewRes.json()) as Record<string, unknown>;
+        const candidatesRes = routes[CANDIDATES_PATH] ? await routes[CANDIDATES_PATH](init) : null;
+        const scheduleRes = routes[SCHEDULE_CHANGES_PATH]
+          ? await routes[SCHEDULE_CHANGES_PATH](init)
+          : null;
+        const syncRes = routes[SYNC_PATH] ? await routes[SYNC_PATH]({ method: "GET" }) : null;
+        return Response.json({
+          encounter,
+          candidates:
+            candidatesRes && candidatesRes.ok
+              ? { status: "ready", data: await candidatesRes.json() }
+              : { status: "forbidden" },
+          scheduleChanges:
+            scheduleRes && scheduleRes.ok
+              ? { status: "ready", data: await scheduleRes.json() }
+              : { status: "forbidden" },
+          providerSync: syncRes && syncRes.ok ? await syncRes.json() : null,
+          access: {
+            homeCanPropose: false,
+            awayCanPropose: false,
+            canApproveResults: false,
+          },
+          teamSelections: {
+            home: { status: "not_applicable" },
+            away: { status: "not_applicable" },
+          },
+          operatorSelection: { status: "not_applicable" },
+        });
+      }
+      return Response.json({ code: "api.not_found" }, { status: 404 });
     }),
   );
 }
-
-const VIEW_PATH = "/api/v1/organizations/org-1/encounters/encounter-1";
-const SCHEDULE_CHANGES_PATH = "/api/v1/encounters/encounter-1/schedule-change-requests";
-const CANDIDATES_PATH = "/api/v1/encounters/encounter-1/candidates";
-const SYNC_PATH = "/api/v1/encounters/encounter-1/provider-sync";
-const APPROVER_ACCESS_PATH =
-  "/api/v1/authorization/effective-access?organizationId=org-1&competitionId=competition-1&encounterId=encounter-1&permissions=encounters.results.approve";
-const accessPath = (teamId: string) =>
-  `/api/v1/authorization/effective-access?organizationId=org-1&competitionId=competition-1&teamId=${teamId}&encounterId=encounter-1&permissions=encounters.official-selection.propose`;
 
 function ForgetFromOtherTabs({ queryClient }: { readonly queryClient: QueryClient }) {
   useForgetIdentityFromOtherTabs(queryClient);
@@ -117,19 +149,8 @@ describe("Encounter page", () => {
     const aggregate = screen.getByRole("group", { name: "Global" });
     expect(within(aggregate).getByText("1–2")).toBeTruthy();
     expect(within(aggregate).getByText("Gana Maderas FC")).toBeTruthy();
-    // Reads only, one of each; their order depends on query scheduling, not on the page.
-    expect(sent).toHaveLength(7);
-    expect(sent).toEqual(
-      expect.arrayContaining([
-        { method: "GET", path: VIEW_PATH },
-        { method: "GET", path: CANDIDATES_PATH },
-        { method: "GET", path: SYNC_PATH },
-        { method: "GET", path: accessPath("team-home") },
-        { method: "GET", path: accessPath("team-away") },
-        { method: "GET", path: APPROVER_ACCESS_PATH },
-        { method: "GET", path: SCHEDULE_CHANGES_PATH },
-      ]),
-    );
+    // Composite read replaces the 7 separate initial Match Center requests (#406).
+    expect(sent).toEqual([{ method: "GET", path: MATCH_CENTER_PATH }]);
   });
 
   it("names the Team without an EA club; a connected neighbor lists m-1 with time, score and duration", async () => {
@@ -229,7 +250,7 @@ describe("Encounter page", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Enfrentamiento no disponible" }),
     ).toBeTruthy();
-    expect(sent.map((request) => request.path)).toEqual([VIEW_PATH]);
+    expect(sent.map((request) => request.path)).toEqual([MATCH_CENTER_PATH]);
     elsewhere.unmount();
 
     renderEncounter();
@@ -258,6 +279,34 @@ describe("Encounter page", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Cuervos FC vs Maderas FC" }),
     ).toBeTruthy();
+  });
+
+  it("shows a retryable error instead of forbidden when candidates return unavailable (#406)", async () => {
+    serve({
+      [MATCH_CENTER_PATH]: () =>
+        Response.json({
+          encounter: encounterView(),
+          candidates: { status: "unavailable" },
+          scheduleChanges: {
+            status: "ready",
+            data: { requests: [], creation: { blockedReason: null, teams: [], scopes: [] } },
+          },
+          providerSync: null,
+          access: { homeCanPropose: false, awayCanPropose: false, canApproveResults: false },
+          teamSelections: {
+            home: { status: "not_applicable" },
+            away: { status: "not_applicable" },
+          },
+          operatorSelection: { status: "not_applicable" },
+        }),
+    });
+    renderEncounter();
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Cuervos FC vs Maderas FC" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Candidatos restringidos")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
   it("drops cached candidates once a later read is refused", async () => {
@@ -308,15 +357,7 @@ describe("Encounter page", () => {
         .slice(before)
         .map((request) => `${request.method} ${request.path}`)
         .sort(),
-    ).toEqual([
-      `GET ${APPROVER_ACCESS_PATH}`,
-      `GET ${accessPath("team-away")}`,
-      `GET ${accessPath("team-home")}`,
-      `GET ${CANDIDATES_PATH}`,
-      `GET ${SYNC_PATH}`,
-      `GET ${SCHEDULE_CHANGES_PATH}`,
-      `GET ${VIEW_PATH}`,
-    ]);
+    ).toEqual([`GET ${MATCH_CENTER_PATH}`]);
   });
 
   it("syncs with EA on request and lists the new match once the sync finishes, without a reload", async () => {
@@ -375,6 +416,7 @@ describe("Encounter page", () => {
     const staleRead = new Promise<void>((resolve) => {
       releaseStaleRead = resolve;
     });
+    let syncStarted = false;
     let reads = 0;
     let finished = false;
     const syncing = {
@@ -388,11 +430,15 @@ describe("Encounter page", () => {
       [CANDIDATES_PATH]: () => Response.json(ready(finished ? [m1] : [])),
       [SYNC_PATH]: async (init) => {
         if (init?.method === "POST") {
+          syncStarted = true;
           return Response.json({
             sync: syncing,
             jobs: [{ id: "job-1", requestId: "r-1" }],
             quotaExhausted: null,
           });
+        }
+        if (!syncStarted) {
+          return Response.json({ state: "idle" });
         }
         reads += 1;
         if (reads === 1) {
@@ -484,7 +530,7 @@ describe("Encounter page", () => {
     const postsBefore = sent.filter((request) => request.method === "POST").length;
     await user.click(screen.getByRole("button", { name: "Actualizar candidatos" }));
     await waitFor(() =>
-      expect(sent.filter((request) => request.path === CANDIDATES_PATH)).toHaveLength(2),
+      expect(sent.filter((request) => request.path === MATCH_CENTER_PATH)).toHaveLength(2),
     );
     expect(sent.filter((request) => request.method === "POST")).toHaveLength(postsBefore);
   });

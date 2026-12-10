@@ -39,9 +39,23 @@ type Handler = (post: Post) => Response | Promise<Response>;
 let posts: Post[];
 let reads: string[];
 
+function selectionSection(
+  speaksFor: readonly Team[],
+  views: Partial<Record<Team, OfficialSelectionViewDto | Response>>,
+  team: Team,
+) {
+  if (!speaksFor.includes(team)) return { status: "not_applicable" as const };
+  const view = views[team];
+  if (!view || (view instanceof Response && !view.ok)) {
+    return { status: "forbidden" as const };
+  }
+  return { status: "ready" as const, data: view };
+}
+
 /**
- * Stands in for the BFF: effective access per Team, the Team's selection view and the
- * command endpoints. Each test scripts the views and what each command answers.
+ * Stands in for the BFF: composite Match Center read (effective access per Team +
+ * Team selection views) and the command endpoints. Each test scripts the views and
+ * what each command answers.
  */
 function serve(config: {
   readonly speaksFor: readonly Team[];
@@ -53,36 +67,26 @@ function serve(config: {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://web.test");
       const method = init?.method ?? "GET";
-      if (url.pathname === "/api/v1/authorization/effective-access") {
-        const teamId = url.searchParams.get("teamId") ?? "";
+      if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1/match-center") {
+        for (const team of config.speaksFor) {
+          reads.push(team);
+        }
         return Response.json({
-          actorId: "actor-1",
-          scope: { organizationId: "org-1" },
-          roles: [],
-          permissions: [
-            {
-              permission: "encounters.official-selection.propose",
-              allowed: config.speaksFor.includes(teamId as Team),
-              decidedAt: "organization",
-            },
-          ],
+          encounter: encounterView(),
+          candidates: { status: "ready", data: readyCandidates([m1, m2, m3]) },
+          scheduleChanges: { status: "ready", data: { requests: [], creation: noCreation } },
+          providerSync: null,
+          access: {
+            homeCanPropose: config.speaksFor.includes("team-home"),
+            awayCanPropose: config.speaksFor.includes("team-away"),
+            canApproveResults: false,
+          },
+          teamSelections: {
+            home: selectionSection(config.speaksFor, config.views, "team-home"),
+            away: selectionSection(config.speaksFor, config.views, "team-away"),
+          },
+          operatorSelection: { status: "not_applicable" },
         });
-      }
-      if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1") {
-        return Response.json(encounterView());
-      }
-      if (url.pathname === "/api/v1/encounters/encounter-1/candidates") {
-        return Response.json(readyCandidates([m1, m2, m3]));
-      }
-      if (url.pathname === "/api/v1/encounters/encounter-1/schedule-change-requests") {
-        return Response.json({ requests: [], creation: noCreation });
-      }
-      if (url.pathname === SELECTION && method === "GET") {
-        const team = url.searchParams.get("actingTeamId") as Team;
-        reads.push(team);
-        const view = config.views[team];
-        if (!view) return failure(403, "results.official_selection_forbidden");
-        return view instanceof Response ? view.clone() : Response.json(view);
       }
       if (url.pathname.startsWith(SELECTION) && method === "POST") {
         const post = {
@@ -485,7 +489,7 @@ describe("Team negotiation in the Match Center", () => {
     serve({ speaksFor: [], views: { "team-home": noSelection() } });
     const spectator = renderEncounter();
     await screen.findByText("Partidos EA candidatos", { selector: "h2" });
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThanOrEqual(5));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls).toHaveLength(1));
     expect(screen.queryByRole("region", { name: "Selección oficial" })).toBeNull();
     expect(reads).toEqual([]);
     spectator.unmount();

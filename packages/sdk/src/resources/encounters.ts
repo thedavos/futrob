@@ -1,10 +1,4 @@
 import {
-  acceptScheduleChangeProposalRequestSchema,
-  type AcceptScheduleChangeProposalRequest,
-  counterScheduleChangeProposalRequestSchema,
-  type CounterScheduleChangeProposalRequest,
-  createScheduleChangeRequestSchema,
-  type CreateScheduleChangeRequestBody,
   closeSwissRoundRequestSchema,
   type CloseSwissRoundRequest,
   withdrawSwissTeamRequestSchema,
@@ -24,21 +18,14 @@ import {
   generateCompetitionFixtureRequestSchema,
   getCurrentCompetitionFixtureResponseSchema,
   type GetCurrentCompetitionFixtureResponse,
+  getMatchCenterReadSchema,
+  type GetMatchCenterResponse,
+  type OptInCursorPaginationQuery,
   previewCompetitionFixtureResponseSchema,
   type PreviewCompetitionFixtureResponse,
   listCompetitionEncountersReadSchema,
   type ListCompetitionEncountersResponse,
   type GenerateCompetitionFixtureRequest,
-  listScheduleChangeRequestsResponseSchema,
-  type ListScheduleChangeRequestsResponse,
-  resolveScheduleChangeRequestSchema,
-  type ResolveScheduleChangeRequestBody,
-  rejectScheduleChangeProposalRequestSchema,
-  type RejectScheduleChangeProposalRequest,
-  scheduleChangeCommandResponseSchema,
-  type ScheduleChangeCommandResponse,
-  scheduleChangeRequestSchema,
-  type ScheduleChangeRequestDto,
   requestEncounterProviderSyncResponseSchema,
   type RequestEncounterProviderSyncResponse,
   upsertEncounterScheduleSnapshotRequestSchema,
@@ -46,6 +33,13 @@ import {
 } from "@futrob/api-contracts";
 import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
+import { cursorPaginationSuffix } from "../internal/pagination.ts";
+import {
+  createScheduleChangeMethods,
+  type ScheduleChangeProposalTarget,
+} from "./encounters-schedule-changes.ts";
+
+export type { ScheduleChangeProposalTarget };
 
 /** Every route here lives under one organization's competition. */
 function competitionPath(organizationId: string, competitionId: string, ...rest: string[]) {
@@ -66,15 +60,29 @@ export function createEncountersResource(http: HttpClient) {
         parse: (data) => encounterViewReadSchema.parse(data),
       });
     },
+    async getMatchCenter(
+      organizationId: string,
+      encounterId: string,
+      options: RequestOptions = {},
+    ): Promise<GetMatchCenterResponse> {
+      return http.request({
+        path: apiPath("organizations", organizationId, "encounters", encounterId, "match-center"),
+        method: "GET",
+        options,
+        parse: (data) => getMatchCenterReadSchema.parse(data),
+      });
+    },
     async listByCompetition(
       organizationId: string,
       competitionId: string,
-      options: RequestOptions = {},
+      options: RequestOptions & OptInCursorPaginationQuery = {},
     ): Promise<ListCompetitionEncountersResponse> {
+      const { limit, cursor, ...requestOptions } = options;
+      const suffix = cursorPaginationSuffix({ limit, cursor });
       return http.request({
-        path: competitionPath(organizationId, competitionId, "encounters"),
+        path: `${competitionPath(organizationId, competitionId, "encounters")}${suffix}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => listCompetitionEncountersReadSchema.parse(data),
       });
     },
@@ -282,118 +290,8 @@ export function createEncountersResource(http: HttpClient) {
         parse: (data) => encounterProviderSyncSchema.parse(data),
       });
     },
-    async listScheduleChangeRequests(
-      encounterId: string,
-      options: RequestOptions = {},
-    ): Promise<ListScheduleChangeRequestsResponse> {
-      return http.request({
-        path: apiPath("encounters", encounterId, "schedule-change-requests"),
-        method: "GET",
-        options,
-        parse: (data) => listScheduleChangeRequestsResponseSchema.parse(data),
-      });
-    },
-    async createScheduleChangeRequest(
-      encounterId: string,
-      input: CreateScheduleChangeRequestBody,
-      options: RequestOptions = {},
-    ): Promise<ScheduleChangeRequestDto> {
-      return http.request({
-        path: apiPath("encounters", encounterId, "schedule-change-requests"),
-        method: "POST",
-        body: createScheduleChangeRequestSchema.parse(input),
-        options,
-        parse: (data) => scheduleChangeRequestSchema.parse(data),
-      });
-    },
-    async getScheduleChangeRequest(
-      encounterId: string,
-      requestId: string,
-      options: RequestOptions = {},
-    ): Promise<ScheduleChangeRequestDto> {
-      return http.request({
-        path: apiPath("encounters", encounterId, "schedule-change-requests", requestId),
-        method: "GET",
-        options,
-        parse: (data) => scheduleChangeRequestSchema.parse(data),
-      });
-    },
-    async resolveScheduleChangeRequest(
-      encounterId: string,
-      requestId: string,
-      input: ResolveScheduleChangeRequestBody,
-      options: RequestOptions = {},
-    ): Promise<ScheduleChangeCommandResponse> {
-      return http.request({
-        path: apiPath("encounters", encounterId, "schedule-change-requests", requestId, "resolve"),
-        method: "POST",
-        body: resolveScheduleChangeRequestSchema.parse(input),
-        options,
-        parse: (data) => scheduleChangeCommandResponseSchema.parse(data),
-      });
-    },
-    async acceptScheduleChangeProposal(
-      target: ScheduleChangeProposalTarget,
-      input: AcceptScheduleChangeProposalRequest,
-      options: RequestOptions = {},
-    ): Promise<ScheduleChangeCommandResponse> {
-      return http.request({
-        path: proposalCommandPath(target, "accept"),
-        method: "POST",
-        body: acceptScheduleChangeProposalRequestSchema.parse(input),
-        options,
-        parse: (data) => scheduleChangeCommandResponseSchema.parse(data),
-      });
-    },
-    async rejectScheduleChangeProposal(
-      target: ScheduleChangeProposalTarget,
-      input: RejectScheduleChangeProposalRequest,
-      options: RequestOptions = {},
-    ): Promise<ScheduleChangeCommandResponse> {
-      return http.request({
-        path: proposalCommandPath(target, "reject"),
-        method: "POST",
-        body: rejectScheduleChangeProposalRequestSchema.parse(input),
-        options,
-        parse: (data) => scheduleChangeCommandResponseSchema.parse(data),
-      });
-    },
-    async counterScheduleChangeProposal(
-      target: ScheduleChangeProposalTarget,
-      input: CounterScheduleChangeProposalRequest,
-      options: RequestOptions = {},
-    ): Promise<ScheduleChangeCommandResponse> {
-      return http.request({
-        path: proposalCommandPath(target, "counter"),
-        method: "POST",
-        body: counterScheduleChangeProposalRequestSchema.parse(input),
-        options,
-        parse: (data) => scheduleChangeCommandResponseSchema.parse(data),
-      });
-    },
+    ...createScheduleChangeMethods(http),
   };
-}
-
-/** The proposal a response command answers. */
-export interface ScheduleChangeProposalTarget {
-  readonly encounterId: string;
-  readonly requestId: string;
-  readonly proposalId: string;
-}
-
-function proposalCommandPath(
-  target: ScheduleChangeProposalTarget,
-  command: "accept" | "reject" | "counter",
-): string {
-  return apiPath(
-    "encounters",
-    target.encounterId,
-    "schedule-change-requests",
-    target.requestId,
-    "proposals",
-    target.proposalId,
-    command,
-  );
 }
 
 export type EncountersResource = ReturnType<typeof createEncountersResource>;

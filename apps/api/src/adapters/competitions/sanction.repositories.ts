@@ -22,10 +22,11 @@ import {
 import type { Pool } from "pg";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
-const newestFirst = compareByTime<CompetitionSanction>(
-  (sanction) => sanction.imposedAt,
-  TIME_SORT_DIRECTION.desc,
-);
+const newestFirst = (left: CompetitionSanction, right: CompetitionSanction) =>
+  compareByTime<CompetitionSanction>((sanction) => sanction.imposedAt, TIME_SORT_DIRECTION.desc)(
+    left,
+    right,
+  ) || (right.id < left.id ? -1 : right.id > left.id ? 1 : 0);
 
 export class InMemoryCompetitionSanctionRepository implements CompetitionSanctionRepository {
   readonly rows = new Map<string, CompetitionSanction>();

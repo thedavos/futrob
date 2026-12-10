@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { MatchCenterScheduleChangesSectionDto } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -8,26 +9,34 @@ import type { ScheduleChangeCommands, ScheduleChangesState } from "./schedule-ch
 const requestKey = (encounterId: string) =>
   [...queryKeys.encounters.all, "schedule-change-requests", encounterId] as const;
 
-export function useScheduleChanges(encounterId: string, enabled: boolean): ScheduleChangesState {
+export function useScheduleChanges(
+  encounterId: string,
+  enabled: boolean,
+  options: {
+    readonly preloaded?: MatchCenterScheduleChangesSectionDto;
+    readonly preloadedRefreshing?: boolean;
+    readonly preloadedRefreshFailed?: boolean;
+    readonly onPreloadedRefresh?: () => Promise<void>;
+  } = {},
+): ScheduleChangesState {
   const client = useQueryClient();
+  const useStandalone = options.preloaded === undefined;
   const query = useQuery({
     queryKey: requestKey(encounterId),
     queryFn: ({ signal }) =>
       scheduleChangeBrowserClient().listScheduleChangeRequests(encounterId, { signal }),
-    enabled,
+    enabled: enabled && useStandalone,
     retry: shouldRetryQuery,
   });
   const refresh = () => {
-    void query.refetch();
+    if (options.onPreloadedRefresh) {
+      void options.onPreloadedRefresh();
+    } else {
+      void query.refetch();
+    }
   };
-  const refused =
-    query.error instanceof FutrobApiError && [401, 403, 404].includes(query.error.status);
-  if (refused) return { kind: "forbidden" };
-  if (query.data) {
-    // Success or failure, the hero, slots and list must show what the server now holds. A
-    // reschedule moves the encounter's time (encounter reads, the fixture calendar, the
-    // player's next encounter) and opens or closes pending actions (activities); nothing in
-    // the competition draft, listing or roster depends on it.
+
+  const makeCommands = (): ScheduleChangeCommands => {
     const reread = () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.encounters.all }),
@@ -46,7 +55,7 @@ export function useScheduleChanges(encounterId: string, enabled: boolean): Sched
       await reread();
     };
     const api = scheduleChangeBrowserClient();
-    const commands: ScheduleChangeCommands = {
+    return {
       create: (body) => run(() => api.createScheduleChangeRequest(encounterId, body)),
       accept: (target, body) =>
         run(() => api.acceptScheduleChangeProposal({ encounterId, ...target }, body)),
@@ -57,6 +66,25 @@ export function useScheduleChanges(encounterId: string, enabled: boolean): Sched
       resolve: (requestId, body) =>
         run(() => api.resolveScheduleChangeRequest(encounterId, requestId, body)),
     };
+  };
+
+  if (!useStandalone) {
+    if (options.preloaded.status === "forbidden") return { kind: "forbidden" };
+    return {
+      kind: "ready",
+      requests: options.preloaded.data.requests,
+      creation: options.preloaded.data.creation,
+      refreshing: options.preloadedRefreshing ?? false,
+      refreshFailed: options.preloadedRefreshFailed ?? false,
+      refresh,
+      commands: makeCommands(),
+    };
+  }
+
+  const refused =
+    query.error instanceof FutrobApiError && [401, 403, 404].includes(query.error.status);
+  if (refused) return { kind: "forbidden" };
+  if (query.data) {
     return {
       kind: "ready",
       requests: query.data.requests,
@@ -64,7 +92,7 @@ export function useScheduleChanges(encounterId: string, enabled: boolean): Sched
       refreshing: query.isFetching,
       refreshFailed: query.isRefetchError,
       refresh,
-      commands,
+      commands: makeCommands(),
     };
   }
   if (query.isError) return { kind: "error", retry: refresh };

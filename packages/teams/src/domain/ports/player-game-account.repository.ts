@@ -4,6 +4,7 @@ export interface PlayerGameAccountRepository {
   findById(id: string): Promise<PlayerGameAccount | null>;
   findByIds(ids: readonly string[]): Promise<readonly PlayerGameAccount[]>;
   listByProfile(playerProfileId: string): Promise<PlayerGameAccount[]>;
+  listByProfiles?(playerProfileIds: readonly string[]): Promise<readonly PlayerGameAccount[]>;
   /** Accounts whose normalized identifier matches; used to resolve invitation recipients. */
   findByNormalizedIdentifier(normalizedIdentifier: string): Promise<PlayerGameAccount[]>;
   saveIfAbsent(account: PlayerGameAccount): Promise<PlayerGameAccount>;

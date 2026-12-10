@@ -5,47 +5,12 @@ import type {
   CompetitionRosterBatchReader,
   CompetitionRosterMembership,
   CompetitionRosterMembershipRepository,
-  Team,
-  TeamRepository,
 } from "@futrob/teams";
 import type { Pool } from "pg";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
-import { rehydratePreference, rehydrateRoster, rehydrateTeam } from "./team-roster-rows.ts";
+import { rehydratePreference, rehydrateRoster } from "./team-roster-rows.ts";
 
-export class InMemoryTeamRepository implements TeamRepository {
-  readonly rows = new Map<TeamId, Team>();
-
-  async findById(organizationId: OrganizationId, teamId: TeamId): Promise<Team | null> {
-    const team = this.rows.get(teamId) ?? null;
-    return team?.organizationId === organizationId ? team : null;
-  }
-
-  async findByIds(
-    organizationId: OrganizationId,
-    teamIds: readonly TeamId[],
-  ): Promise<readonly Team[]> {
-    const unique = [...new Set(teamIds)];
-    return unique.flatMap((teamId) => {
-      const team = this.rows.get(teamId);
-      return team?.organizationId === organizationId ? [team] : [];
-    });
-  }
-
-  async findByCreationKey(creationKey: string): Promise<Team | null> {
-    return [...this.rows.values()].find((row) => row.creationKey === creationKey) ?? null;
-  }
-
-  async listByOrganization(organizationId: OrganizationId) {
-    return [...this.rows.values()]
-      .filter((team) => team.organizationId === organizationId)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
-
-  async save(team: Team): Promise<Team> {
-    this.rows.set(team.id, team);
-    return team;
-  }
-}
+export { InMemoryTeamRepository, PostgresTeamRepository } from "./team.repositories.ts";
 
 export class InMemoryCompetitionRosterMembershipRepository
   implements CompetitionRosterMembershipRepository, CompetitionRosterBatchReader
@@ -163,70 +128,6 @@ export class InMemoryActiveTeamPreferenceRepository implements ActiveTeamPrefere
   async save(preference: ActiveTeamPreference): Promise<ActiveTeamPreference> {
     this.rows.set(preference.actorId, preference);
     return preference;
-  }
-}
-
-export class PostgresTeamRepository implements TeamRepository {
-  constructor(private readonly pool: Pool) {}
-
-  async findById(organizationId: OrganizationId, teamId: TeamId): Promise<Team | null> {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT id, organization_id, name, created_at, created_by_actor_id, creation_key
-       FROM teams WHERE id = $1 AND organization_id = $2`,
-      [teamId, organizationId],
-    );
-    return result.rows[0] ? rehydrateTeam(result.rows[0]) : null;
-  }
-
-  async findByIds(
-    organizationId: OrganizationId,
-    teamIds: readonly TeamId[],
-  ): Promise<readonly Team[]> {
-    const unique = [...new Set(teamIds)];
-    if (unique.length === 0) return [];
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT id, organization_id, name, created_at, created_by_actor_id, creation_key
-       FROM teams WHERE organization_id = $1 AND id = ANY($2::text[])`,
-      [organizationId, unique],
-    );
-    return result.rows.map(rehydrateTeam);
-  }
-
-  async findByCreationKey(creationKey: string): Promise<Team | null> {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT id, organization_id, name, created_at, created_by_actor_id, creation_key
-       FROM teams WHERE creation_key = $1`,
-      [creationKey],
-    );
-    return result.rows[0] ? rehydrateTeam(result.rows[0]) : null;
-  }
-
-  async save(team: Team): Promise<Team> {
-    const result = await getPgExecutor(this.pool).query(
-      `INSERT INTO teams (
-         id, organization_id, name, created_at, created_by_actor_id, creation_key
-       ) VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name
-       RETURNING id, organization_id, name, created_at, created_by_actor_id, creation_key`,
-      [
-        team.id,
-        team.organizationId,
-        team.name,
-        team.createdAt.toISOString(),
-        team.createdByActorId,
-        team.creationKey,
-      ],
-    );
-    return rehydrateTeam(result.rows[0]);
-  }
-
-  async listByOrganization(organizationId: OrganizationId) {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT id, organization_id, name, created_at, created_by_actor_id, creation_key
-       FROM teams WHERE organization_id = $1 ORDER BY name ASC`,
-      [organizationId],
-    );
-    return result.rows.map(rehydrateTeam);
   }
 }
 

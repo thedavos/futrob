@@ -8,6 +8,7 @@ import type {
 } from "@futrob/api-contracts";
 import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
 import { formatInCompetitionZone } from "./match-center-copy";
 import { apiError, installFakeApi, type FakeRoute } from "../../../test/fake-api";
@@ -107,7 +108,10 @@ function matchCenterApi({
       state.selection = next;
       return Response.json(fx.commandResponse(next));
     };
-  const api = installFakeApi({
+  const viewPath = "/organizations/org-1/encounters/encounter-1";
+  const candidatesPath = "/encounters/encounter-1/candidates";
+  const scheduleChangesPath = "/encounters/encounter-1/schedule-change-requests";
+  const baseRoutes: Record<string, FakeRoute> = {
     "/identity/onboarding": json({
       completed: true,
       completedAt: "2026-09-01T00:00:00.000Z",
@@ -120,10 +124,10 @@ function matchCenterApi({
       destination: { kind: "personal" },
       memberships: [],
     }),
-    "/organizations/org-1/encounters/encounter-1": json(view),
-    "/encounters/encounter-1/candidates": json(candidates),
+    [viewPath]: json(view),
+    [candidatesPath]: json(candidates),
     // The rescheduling section shares the route; nobody here may request a change.
-    "/encounters/encounter-1/schedule-change-requests": json({
+    [scheduleChangesPath]: json({
       requests: [],
       creation: { blockedReason: null, teams: [], scopes: [] },
     }),
@@ -151,6 +155,54 @@ function matchCenterApi({
     ...Object.fromEntries(
       Object.entries(routes).filter(([path]) => path !== `${SELECTION}/disputes`),
     ),
+  };
+
+  const api = installFakeApi({
+    ...baseRoutes,
+    "/organizations/org-1/encounters/encounter-1/match-center": async (url, init) => {
+      const encounterRes = await api.routes[viewPath]!(new URL(viewPath, url.origin), init);
+      if (!encounterRes.ok) return encounterRes;
+      const encounter = (await encounterRes.json()) as EncounterViewDto;
+      const candidatesRes = await api.routes[candidatesPath]!(
+        new URL(candidatesPath, url.origin),
+        init,
+      );
+      const candidatesSection = candidatesRes.ok
+        ? { status: "ready" as const, data: await candidatesRes.json() }
+        : { status: "forbidden" as const };
+      const scheduleRes = await api.routes[scheduleChangesPath]!(
+        new URL(scheduleChangesPath, url.origin),
+        init,
+      );
+      const scheduleChangesSection = scheduleRes.ok
+        ? { status: "ready" as const, data: await scheduleRes.json() }
+        : { status: "forbidden" as const };
+      const homeSelection =
+        access.home === true
+          ? { status: "ready" as const, data: state.selection }
+          : { status: "not_applicable" as const };
+      const awaySelection =
+        access.away === true
+          ? { status: "ready" as const, data: state.selection }
+          : { status: "not_applicable" as const };
+      const operatorSelection =
+        access.approve === true
+          ? { status: "ready" as const, data: state.selection }
+          : { status: "not_applicable" as const };
+      return Response.json({
+        encounter,
+        candidates: candidatesSection,
+        scheduleChanges: scheduleChangesSection,
+        providerSync: null,
+        access: {
+          homeCanPropose: access.home === true,
+          awayCanPropose: access.away === true,
+          canApproveResults: access.approve === true,
+        },
+        teamSelections: { home: homeSelection, away: awaySelection },
+        operatorSelection,
+      });
+    },
   });
   return { api, state, sent, command };
 }
@@ -347,6 +399,62 @@ describe("Match Center on the Encounter route", () => {
     expect(screen.queryByRole("heading", { name: "Selección oficial" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Revisión de la organización" })).toBeNull();
     expect(harness.api.requests.some(({ path }) => path.startsWith(SELECTION))).toBe(false);
+  });
+
+  it("hides the cached dossier and schedule changes after a 404 revocation and keeps them hidden on a subsequent 503", async () => {
+    const harness = matchCenterApi({
+      access: { approve: true },
+      selection: fx.reviewCase(),
+    });
+    const queryClient = createMobileQueryClient();
+    const user = userEvent.setup();
+    renderApp(ROUTE, { queryClient });
+
+    expect(
+      await screen.findByRole("heading", { name: "Revisión de la organización" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Actualizar reprogramaciones" })).toBeTruthy();
+
+    // Access revoked mid-session: refetch answers 404 -> cached dossier and schedule changes disappear.
+    harness.api.routes["/organizations/org-1/encounters/encounter-1"] = () => apiError(404);
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+
+    expect(await screen.findByText("Enfrentamiento no disponible")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Revisión de la organización" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Reprogramaciones" })).toBeNull();
+
+    // A later transient 503 on the same session's QueryClient must NOT resurrect the cached dossier.
+    harness.api.routes["/organizations/org-1/encounters/encounter-1"] = () => apiError(503);
+    await queryClient.refetchQueries();
+
+    expect(await screen.findByText("Enfrentamiento no disponible")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Revisión de la organización" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Reprogramaciones" })).toBeNull();
+  });
+
+  it("shows a recoverable error with retry when candidates are unavailable instead of forbidden", async () => {
+    const harness = matchCenterApi({ access: { home: true } });
+    harness.api.routes["/organizations/org-1/encounters/encounter-1/match-center"] = () =>
+      Response.json({
+        encounter: view,
+        candidates: { status: "unavailable" },
+        scheduleChanges: {
+          status: "ready",
+          data: { requests: [], creation: { blockedReason: null, teams: [], scopes: [] } },
+        },
+        providerSync: null,
+        access: { homeCanPropose: true, awayCanPropose: false, canApproveResults: false },
+        teamSelections: {
+          home: { status: "ready", data: fx.noSelection() },
+          away: { status: "not_applicable" },
+        },
+        operatorSelection: { status: "not_applicable" },
+      });
+    renderApp(ROUTE);
+
+    expect(await screen.findByRole("heading", { name: "Cuervos FC VS Maderas FC" })).toBeTruthy();
+    expect(screen.queryByText("Candidatos restringidos")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
   it("treats an Encounter of another competition as unavailable", async () => {

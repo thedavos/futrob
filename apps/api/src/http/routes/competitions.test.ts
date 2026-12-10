@@ -5,7 +5,10 @@ import {
   createInvitationResponseSchema,
   getCompetitionDraftResponseSchema,
   listAccessibleCompetitionsResponseSchema,
+  listCompetitionParticipantsResponseSchema,
   listMyMembershipsResponseSchema,
+  listOrganizationCompetitionsResponseSchema,
+  listOrganizationTeamsResponseSchema,
   updateCompetitionDraftResponseSchema,
 } from "@futrob/api-contracts";
 import {
@@ -694,4 +697,170 @@ describe("apps/api http competitions", () => {
       expect(memberships.memberships).toEqual([]);
     },
   );
+
+  it("competitions: returns aggregate counts, opt-in include=participants gated per competition, and opt-in cursor pagination on teams & participants (#406)", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-agg-organizer";
+    const member = "actor-agg-member";
+    const created = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        name: "Aggregate Org",
+        competition: onboardingCompetition,
+        gameAccount: null,
+      }),
+    });
+    const { organizationId } = created;
+    const competitionId = created.competition.competition.id;
+    for (const [name, creationKey] of [
+      ["Gamma FC", "agg-gamma"],
+      ["Alpha FC", "agg-alpha"],
+      ["Beta FC", "agg-beta"],
+    ] as const) {
+      const added = await app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+        {
+          method: "POST",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ kind: "new-team", name, creationKey }),
+        },
+      );
+      expect(added.status).toBe(201);
+    }
+
+    // Without include: counts are returned, participantsByCompetition is omitted.
+    const plainRes = await app.request(`/api/v1/organizations/${organizationId}/competitions`, {
+      headers: serviceHeaders(organizer),
+    });
+    expect(plainRes.status).toBe(200);
+    const plain = await parseResponse(listOrganizationCompetitionsResponseSchema, plainRes);
+    expect(plain.organizationTeamsCount).toBe(3);
+    expect(plain.competitions[0]).toMatchObject({
+      id: competitionId,
+      approvedTeamsCount: 3,
+      pendingTeamsCount: 0,
+    });
+    expect(plain.participantsByCompetition).toBeUndefined();
+
+    // With include=participants: organizer gets participantsByCompetition.
+    const withParticipantsRes = await app.request(
+      `/api/v1/organizations/${organizationId}/competitions?include=participants`,
+      { headers: serviceHeaders(organizer) },
+    );
+    expect(withParticipantsRes.status).toBe(200);
+    const withParticipants = await parseResponse(
+      listOrganizationCompetitionsResponseSchema,
+      withParticipantsRes,
+    );
+    expect(withParticipants.participantsByCompetition).toEqual([
+      expect.objectContaining({
+        competitionId,
+        status: "ready",
+        participants: expect.arrayContaining([
+          expect.objectContaining({ status: "approved", competitionId }),
+        ]),
+      }),
+    ]);
+    const readyEntry = withParticipants.participantsByCompetition?.find(
+      (item) => item.competitionId === competitionId && item.status === "ready",
+    );
+    expect(readyEntry && readyEntry.status === "ready" ? readyEntry.participants : []).toHaveLength(
+      3,
+    );
+
+    // Org staff with an explicit deny on competitions.participants.read can list competitions
+    // (200) while participantsByCompetition marks that competition forbidden without leaking rows.
+    const invite = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({ role: "staff" }),
+    });
+    const { token } = await parseResponse(createInvitationResponseSchema, invite);
+    await app.request("/api/v1/organizations/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(member),
+      body: JSON.stringify({ token }),
+    });
+    const denyParticipants = await app.request("/api/v1/authorization/grants", {
+      method: "PUT",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        targetActorId: member,
+        organizationId,
+        competitionId,
+        permission: "competitions.participants.read",
+        effect: "deny",
+        scopeType: "competition",
+        scopeId: competitionId,
+      }),
+    });
+    expect(denyParticipants.status).toBe(200);
+    const memberRes = await app.request(
+      `/api/v1/organizations/${organizationId}/competitions?include=participants`,
+      { headers: serviceHeaders(member) },
+    );
+    expect(memberRes.status).toBe(200);
+    const memberBody = await parseResponse(listOrganizationCompetitionsResponseSchema, memberRes);
+    expect(memberBody.participantsByCompetition).toEqual([{ competitionId, status: "forbidden" }]);
+
+    // Opt-in cursor pagination on teams (deterministic name ASC, id ASC) and legacy omission of nextCursor.
+    const legacyTeams = await parseResponse(
+      listOrganizationTeamsResponseSchema,
+      await app.request(`/api/v1/organizations/${organizationId}/teams`, {
+        headers: serviceHeaders(organizer),
+      }),
+    );
+    expect(legacyTeams.teams.map((t) => t.name)).toEqual(["Alpha FC", "Beta FC", "Gamma FC"]);
+    expect(legacyTeams.nextCursor).toBeUndefined();
+
+    const teamsPage1 = await parseResponse(
+      listOrganizationTeamsResponseSchema,
+      await app.request(`/api/v1/organizations/${organizationId}/teams?limit=2`, {
+        headers: serviceHeaders(organizer),
+      }),
+    );
+    expect(teamsPage1.teams.map((t) => t.name)).toEqual(["Alpha FC", "Beta FC"]);
+    expect(typeof teamsPage1.nextCursor).toBe("string");
+
+    const teamsPage2 = await parseResponse(
+      listOrganizationTeamsResponseSchema,
+      await app.request(
+        `/api/v1/organizations/${organizationId}/teams?limit=2&cursor=${encodeURIComponent(teamsPage1.nextCursor!)}`,
+        { headers: serviceHeaders(organizer) },
+      ),
+    );
+    expect(teamsPage2.teams.map((t) => t.name)).toEqual(["Gamma FC"]);
+    expect(teamsPage2.nextCursor).toBeNull();
+
+    expect(
+      (
+        await app.request(
+          `/api/v1/organizations/${organizationId}/teams?limit=2&cursor=not-a-valid-cursor`,
+          { headers: serviceHeaders(organizer) },
+        )
+      ).status,
+    ).toBe(400);
+
+    // Opt-in cursor pagination on competition participants.
+    const participantsPage1 = await parseResponse(
+      listCompetitionParticipantsResponseSchema,
+      await app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants?limit=2`,
+        { headers: serviceHeaders(organizer) },
+      ),
+    );
+    expect(participantsPage1.participants).toHaveLength(2);
+    expect(typeof participantsPage1.nextCursor).toBe("string");
+
+    const participantsPage2 = await parseResponse(
+      listCompetitionParticipantsResponseSchema,
+      await app.request(
+        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants?limit=2&cursor=${encodeURIComponent(participantsPage1.nextCursor!)}`,
+        { headers: serviceHeaders(organizer) },
+      ),
+    );
+    expect(participantsPage2.participants).toHaveLength(1);
+    expect(participantsPage2.nextCursor).toBeNull();
+  });
 });

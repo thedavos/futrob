@@ -3,6 +3,7 @@ import {
   competitionDraftSchema,
   createInvitationResponseSchema,
   createOrganizationResponseSchema,
+  effectiveAccessBatchResponseSchema,
   listAccessGrantsResponseSchema,
   listOrganizationAuditResponseSchema,
   organizationRoleAssignmentSchema,
@@ -540,6 +541,87 @@ describe("apps/api http staff seats after an earlier redemption", () => {
       headers: serviceHeaders(organizer),
     });
     expect(await plan.json()).toMatchObject({ usage: { staffMembers: 2 } });
+  });
+
+  it("POST /authorization/effective-access/batch resolves distinct scopes in order and validates bounds", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizer = "actor-batch-organizer";
+    const staff = "actor-batch-staff";
+    const organizationId = await createOrganization(app, organizer, "Batch Org");
+    await assignOrganizationPlanForTest(modules, {
+      organizationId: asOrganizationId(organizationId),
+      actorId: asActorId(organizer),
+    });
+    const competitionA = await createCompetition(app, organizer, organizationId, "Copa Batch A");
+    const competitionB = await createCompetition(app, organizer, organizationId, "Copa Batch B");
+    await joinCompetition(app, organizationId, competitionA, organizer, staff, "staff");
+    await joinCompetition(app, organizationId, competitionB, organizer, staff, "staff");
+    const granted = await app.request("/api/v1/authorization/grants", {
+      method: "PUT",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        targetActorId: staff,
+        organizationId,
+        competitionId: competitionA,
+        permission: "encounters.results.approve",
+        effect: "allow",
+        scopeType: "competition",
+        scopeId: competitionA,
+      }),
+    });
+    expect(granted.status).toBe(200);
+
+    const batch = await app.request("/api/v1/authorization/effective-access/batch", {
+      method: "POST",
+      headers: serviceHeaders(staff),
+      body: JSON.stringify({
+        requests: [
+          {
+            scope: { organizationId, competitionId: competitionA },
+            permissions: ["encounters.results.approve"],
+          },
+          {
+            scope: { organizationId, competitionId: competitionB },
+            permissions: ["encounters.results.approve"],
+          },
+          {
+            scope: { organizationId },
+            permissions: ["organizations.update"],
+          },
+        ],
+      }),
+    });
+    expect(batch.status).toBe(200);
+    const body = await parseResponse(effectiveAccessBatchResponseSchema, batch);
+    expect(body.results).toHaveLength(3);
+    expect(body.results[0]?.permissions).toEqual([
+      expect.objectContaining({ permission: "encounters.results.approve", allowed: true }),
+    ]);
+    expect(body.results[1]?.permissions).toEqual([
+      expect.objectContaining({ permission: "encounters.results.approve", allowed: false }),
+    ]);
+    expect(body.results[2]?.permissions).toEqual([
+      expect.objectContaining({ permission: "organizations.update", allowed: false }),
+    ]);
+
+    const empty = await app.request("/api/v1/authorization/effective-access/batch", {
+      method: "POST",
+      headers: serviceHeaders(staff),
+      body: JSON.stringify({ requests: [] }),
+    });
+    expect(empty.status).toBe(400);
+
+    const tooMany = await app.request("/api/v1/authorization/effective-access/batch", {
+      method: "POST",
+      headers: serviceHeaders(staff),
+      body: JSON.stringify({
+        requests: Array.from({ length: 26 }, () => ({
+          scope: { organizationId },
+          permissions: ["organizations.update"],
+        })),
+      }),
+    });
+    expect(tooMany.status).toBe(400);
   });
 });
 
