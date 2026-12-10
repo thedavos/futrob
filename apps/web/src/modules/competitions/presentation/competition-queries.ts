@@ -118,15 +118,19 @@ export function useOrganizationCompetitionsQuery(
   const baseKey = queryKeys.competitions.byOrganization(organizationId);
   return useQuery({
     queryKey: include ? ([...baseKey, include] as const) : baseKey,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      const selectorKey = queryKeys.competitions.byOrganizationSelector(organizationId);
+      const selectorUpdatedAt = queryClient.getQueryState(selectorKey)?.dataUpdatedAt;
       const data = await listOrganizationCompetitions(organizationId, options);
       // The enriched list is a superset of the shell selector's portfolio: refresh it too so
-      // the selector does not repeat the same request (see `invalidateOrganizationCompetitions`).
-      if (!include) {
-        queryClient.setQueryData(
-          queryKeys.competitions.byOrganizationSelector(organizationId),
-          data,
-        );
+      // the selector does not repeat the same request (see `invalidateOrganizationCompetitions`),
+      // unless this read was cancelled or the selector got newer data while it was in flight.
+      if (
+        !include &&
+        !signal.aborted &&
+        queryClient.getQueryState(selectorKey)?.dataUpdatedAt === selectorUpdatedAt
+      ) {
+        queryClient.setQueryData(selectorKey, data);
       }
       return data;
     },

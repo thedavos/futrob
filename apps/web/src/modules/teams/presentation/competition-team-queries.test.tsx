@@ -439,6 +439,44 @@ describe("changing a roster role", () => {
     expect(competitionReads).toEqual(["", ""]);
   });
 
+  it("does not overwrite a newer selector portfolio with a late Inicio response (#406)", async () => {
+    let deliverStaleList: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            deliverStaleList = resolve;
+          }),
+      ),
+    );
+    const queryClient = createAppQueryClient();
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const inicio = renderHook(() => useOrganizationCompetitionsQuery("org-1"), { wrapper });
+    await waitFor(() => expect(inicio.result.current.fetchStatus).toBe("fetching"));
+
+    // While Inicio's read is in flight, a draft is created and the selector reads the new
+    // portfolio. (Unmounting Inicio instead cancels its read through the consumed signal.)
+    const draft = { ...organizationCompetitionFixture, id: "comp-draft", status: "draft" as const };
+    queryClient.setQueryData(queryKeys.competitions.byOrganizationSelector("org-1"), {
+      competitions: [organizationCompetitionFixture, draft],
+    });
+    deliverStaleList(
+      Response.json({ competitions: [organizationCompetitionFixture], organizationTeamsCount: 1 }),
+    );
+    await waitFor(() => expect(inicio.result.current.isSuccess).toBe(true));
+
+    expect(
+      queryClient
+        .getQueryData<{ competitions: readonly CompetitionDto[] }>(
+          queryKeys.competitions.byOrganizationSelector("org-1"),
+        )
+        ?.competitions.map((competition) => competition.id),
+    ).toEqual(["comp-1", "comp-draft"]);
+  });
+
   it("keeps Inicio's enriched byOrganization cache separate from bootstrap's basic selector portfolio (#406)", async () => {
     const requestedPaths: string[] = [];
     vi.stubGlobal(
