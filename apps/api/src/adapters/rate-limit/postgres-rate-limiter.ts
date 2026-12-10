@@ -74,18 +74,32 @@ const postgresErrorSchema = z.object({ code: z.string().regex(/^[0-9A-Z]{5}$/) }
 
 /**
  * Whole budget of one check, from asking for a connection to the reply of its single
- * statement, under the web BFF's 4 s timeout. The row-lock wait is bounded by the
- * rate-limit pool's `lock_timeout`, set when each connection opens.
+ * statement, under the web BFF's 4 s timeout.
  */
 export const RATE_LIMIT_CHECK_BUDGET_MS = 2_500;
+
+/**
+ * Longest a check waits for another check's lock on a counter row. A burst from one IP or
+ * actor queues on the same row while holding pooled connections; past this the check fails
+ * (503, the BFF fails closed) instead of starving the other checks.
+ */
+export const RATE_LIMIT_LOCK_TIMEOUT_MS = 300;
 
 /**
  * Increments every subject of one attempt in one statement, so a check costs one round
  * trip and both counters commit together. `WITH ORDINALITY … ORDER BY` inserts the rows in
  * the order given (actor, then IP), so concurrent checks lock shared rows in the same order
  * and never deadlock. Expired windows are purged by `PostgresRateLimitWindowPurge`.
+ *
+ * The statement sets its own `lock_timeout`, local to its implicit transaction: Neon's
+ * proxy drops it as a startup parameter, and a pooler in transaction mode would not keep
+ * a session setting. The sort reads every subject, and so the setting, before the first
+ * row reaches the insert and waits on a lock.
  */
 const INCREMENT_WINDOWS_SQL = `
+WITH bounded AS MATERIALIZED (
+  SELECT set_config('lock_timeout', $5, true) AS lock_timeout
+)
 INSERT INTO app_rate_limit_windows (
   policy,
   subject_kind,
@@ -94,7 +108,8 @@ INSERT INTO app_rate_limit_windows (
   request_count
 )
 SELECT $1, subject.kind, subject.fingerprint, $2, 1
-FROM unnest($3::text[], $4::text[]) WITH ORDINALITY AS subject(kind, fingerprint, position)
+FROM bounded
+CROSS JOIN unnest($3::text[], $4::text[]) WITH ORDINALITY AS subject(kind, fingerprint, position)
 ORDER BY subject.position
 ON CONFLICT (policy, subject_kind, subject_fingerprint, window_started_at)
 DO UPDATE SET request_count = app_rate_limit_windows.request_count + 1
@@ -111,6 +126,7 @@ export class PostgresRateLimiter implements RateLimiter {
   private readonly fingerprintSecret: string;
   private readonly policies: RateLimitPolicies;
   private readonly budgetMs: number;
+  private readonly lockTimeoutMs: number;
   private readonly elapsedMs: () => number;
 
   constructor(
@@ -119,6 +135,7 @@ export class PostgresRateLimiter implements RateLimiter {
       fingerprintSecret: string;
       policies: RateLimitPolicies;
       budgetMs?: number;
+      lockTimeoutMs?: number;
       /** Monotonic milliseconds; only differences are used. */
       monotonicNow?: () => number;
     }>,
@@ -127,6 +144,7 @@ export class PostgresRateLimiter implements RateLimiter {
     this.fingerprintSecret = input.fingerprintSecret;
     this.policies = input.policies;
     this.budgetMs = input.budgetMs ?? RATE_LIMIT_CHECK_BUDGET_MS;
+    this.lockTimeoutMs = input.lockTimeoutMs ?? RATE_LIMIT_LOCK_TIMEOUT_MS;
     this.elapsedMs = input.monotonicNow ?? (() => performance.now());
   }
 
@@ -164,6 +182,7 @@ export class PostgresRateLimiter implements RateLimiter {
           window.windowStartedAt,
           subjects.map((subject) => subject.kind),
           subjects.map((subject) => subject.fingerprint),
+          `${this.lockTimeoutMs}ms`,
         ],
         { timeoutMs },
       );

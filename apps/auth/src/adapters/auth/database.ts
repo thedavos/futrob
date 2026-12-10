@@ -32,7 +32,7 @@ export interface AuthPoolOptions {
  */
 export function createAuthPool(
   connectionString: string,
-  onIdleError: (cause: Error) => void,
+  onConnectionError: (cause: Error) => void,
   options: AuthPoolOptions = {},
 ): Pool {
   const pool = new pg.Pool({
@@ -45,7 +45,18 @@ export function createAuthPool(
     // Detects dead peers (failover, NAT reset) on idle sockets, like the API pools.
     keepAlive: true,
   });
-  // An idle client that loses its connection emits here; without a listener Node exits.
-  pool.on("error", onIdleError);
+  reportConnectionErrors(pool, onConnectionError);
   return pool;
+}
+
+/**
+ * A connection that loses its server outside a query (restart, failover, a transaction
+ * Postgres ends for idling) emits `error`; without a listener Node exits. pg-pool listens
+ * only while the connection sits idle, so a checked-out one gets the handler too. Its next
+ * query then fails and its holder releases it with the error.
+ */
+function reportConnectionErrors(pool: Pool, onError: (cause: Error) => void): void {
+  pool.on("error", onError);
+  pool.on("acquire", (client) => client.on("error", onError));
+  pool.on("release", (_error, client) => client.removeListener("error", onError));
 }

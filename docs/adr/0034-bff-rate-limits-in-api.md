@@ -38,21 +38,28 @@ tenía que quedar accesible desde Hyperdrive solo por esa tabla. `apps/api` ya e
    sesión). La sentencia es atómica: si no puede contar uno, no cuenta ninguno. El orden fijo
    actor → IP hace que checks concurrentes bloqueen filas compartidas en el mismo orden y no
    entren en deadlock. No hay `BEGIN`, `SET LOCAL`, purga ni `COMMIT` en el camino del check.
+   La misma sentencia fija su `lock_timeout` de 0,3 s con
+   `set_config('lock_timeout', …, true)` en un CTE materializado: vale solo para su
+   transacción implícita y se aplica antes de esperar ningún lock. No se fija al abrir la
+   conexión porque el proxy de Neon descarta ese parámetro de arranque y un pooler en modo
+   transacción no conserva ajustes de sesión.
 4. Los checks usan un pool propio de 5 conexiones, separado del pool del producto, que
-   mantiene las conexiones abiertas 60 s y las abre ya con `lock_timeout` de 0,3 s,
-   `statement_timeout` de 1 s e `idle_in_transaction_session_timeout` de 5 s (parámetros de
-   arranque de la conexión, sin sentencias extra). Cada check tiene un plazo total de 2,5 s,
+   mantiene las conexiones abiertas 60 s con `statement_timeout` de 1 s como parámetro de
+   arranque (en Neon no llega al servidor; el plazo del cliente sigue acotando el check).
+   Cada check tiene un plazo total de 2,5 s,
    desde pedir la conexión (1 s como máximo) hasta la respuesta de la sentencia, que espera
    solo lo que queda. Si la respuesta no llega a tiempo, su resultado es desconocido: el
    intento puede haber quedado contado y aun así el check responde 503; la conexión se
    destruye. Una ráfaga sobre un contador solo agota ese pool; el resto del API sigue
-   respondiendo. Los dos pools registran los errores de conexiones inactivas en vez de tumbar
-   el proceso.
+   respondiendo. Los dos pools registran los errores de conexión que llegan fuera de una
+   consulta, también los de una conexión prestada, en vez de tumbar el proceso.
 5. La purga de ventanas vencidas es un **job periódico** del proceso del API, independiente
    del tráfico: cada 60 s borra ventanas más antiguas que la ventana de política más larga, en
    lotes de 500 filas (hasta 20 lotes por ejecución) con `FOR UPDATE SKIP LOCKED`, en el pool
    de rate limit. No espera filas que un check u otra instancia del API tengan bloqueadas, y
-   una ejecución en curso salta el siguiente tick. Lo que quede pendiente se borra en la
+   una ejecución en curso salta el siguiente tick. Cada lote espera su respuesta 2 s como
+   máximo; si no llega, la ejecución falla, la conexión se destruye y ni el siguiente tick ni
+   el cierre del proceso esperan a ese lote. Lo que quede pendiente se borra en la
    siguiente ejecución; una ventana vencida que siga en la tabla no cambia ninguna decisión,
    porque cada check solo lee la ventana actual.
 6. El BFF decide qué ruta limitar y con qué política, como antes. Envía al API la IP de
@@ -107,14 +114,20 @@ tenía que quedar accesible desde Hyperdrive solo por esa tabla. `apps/api` ya e
   se movieron con él y siguen requiriendo `TEST_DATABASE_URL`.
 - Test con Postgres que retiene el lock de un contador: una ráfaga de checks falla y una
   consulta del pool de producto termina antes que cualquiera de ellos.
-- Tests con Postgres del check en una sentencia: una sola sentencia por check sobre una
-  conexión del pool que ya tiene `lock_timeout`; un lock retenido sobre la IP deja sin contar
+- Tests con Postgres del check en una sentencia: una sola sentencia por check, que deja la
+  sesión con `lock_timeout` 0; con un pool sin `lock_timeout` de arranque (como en Neon), un
+  contador bloqueado devuelve `55P03`; un lock retenido sobre la IP deja sin contar
   también al actor (atomicidad); checks concurrentes con el mismo actor e IPs distintas no
   entran en deadlock; 20 intentos concurrentes se cuentan exactos.
 - Tests con Postgres de la purga: borra solo lo vencido, respeta el tamaño de lote y el
-  límite por ejecución, y salta filas bloqueadas.
+  límite por ejecución, y salta filas bloqueadas. Con la tabla bloqueada, un lote sin
+  respuesta falla, su conexión se destruye, el job se detiene y la siguiente ejecución
+  termina.
+- Tests con Postgres de los pools de API y auth: una transacción prestada que Postgres
+  termina (`25P03`, `57P01`) llega al manejador sin tumbar el proceso y el pool sigue
+  sirviendo.
 - Tests del BFF: 429, falla cerrada sin IP, sin secreto y con error del API, y la llamada
   HTTP al API con el secreto y la IP.
 
-No comprobado: el limitador contra Railway en producción, la latencia añadida y la mejora de
-p95 tras pasar a una sentencia.
+No comprobado: el limitador contra Railway en producción y contra Neon (directo o pooler),
+la latencia añadida y la mejora de p95 tras pasar a una sentencia.

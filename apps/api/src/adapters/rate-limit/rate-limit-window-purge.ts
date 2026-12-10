@@ -12,6 +12,13 @@ export const RATE_LIMIT_PURGE_MAX_BATCHES = 20;
 export const RATE_LIMIT_PURGE_INTERVAL_MS = 60_000;
 
 /**
+ * Client-side wait for one batch's reply, above the pool's server-side statement timeout.
+ * A reply that never arrives fails the run and destroys its connection, so the next run
+ * and the shutdown do not wait on it.
+ */
+export const RATE_LIMIT_PURGE_BATCH_TIMEOUT_MS = 2_000;
+
+/**
  * Deletes one bounded batch of windows that started before the cutoff. `SKIP LOCKED`
  * leaves rows a check or another API instance holds, so the purge never waits on them or
  * deadlocks with them; those rows go on a later run.
@@ -45,6 +52,7 @@ export class PostgresRateLimitWindowPurge {
   private readonly retentionMs: number;
   private readonly batchSize: number;
   private readonly maxBatches: number;
+  private readonly batchTimeoutMs: number;
 
   constructor(
     input: Readonly<{
@@ -52,12 +60,14 @@ export class PostgresRateLimitWindowPurge {
       policies: RateLimitPolicies;
       batchSize?: number;
       maxBatches?: number;
+      batchTimeoutMs?: number;
     }>,
   ) {
     this.withPostgres = input.withPostgres;
     this.retentionMs = longestRateLimitWindowMs(input.policies);
     this.batchSize = input.batchSize ?? RATE_LIMIT_PURGE_BATCH_SIZE;
     this.maxBatches = input.maxBatches ?? RATE_LIMIT_PURGE_MAX_BATCHES;
+    this.batchTimeoutMs = input.batchTimeoutMs ?? RATE_LIMIT_PURGE_BATCH_TIMEOUT_MS;
   }
 
   /** Purges in batches until one comes back short or the run's batch budget is spent. */
@@ -66,7 +76,9 @@ export class PostgresRateLimitWindowPurge {
     let deleted = 0;
     for (let batch = 0; batch < this.maxBatches; batch += 1) {
       const result = await this.withPostgres((client) =>
-        client.query(PURGE_EXPIRED_WINDOWS_SQL, [cutoff, this.batchSize]),
+        client.query(PURGE_EXPIRED_WINDOWS_SQL, [cutoff, this.batchSize], {
+          timeoutMs: this.batchTimeoutMs,
+        }),
       );
       const rows = z.array(deletedRowSchema).parse(result.rows).length;
       deleted += rows;

@@ -44,7 +44,7 @@ const reportDefect = (cause: unknown): void => {
 const pool = createAuthPool(
   config.databaseUrl,
   (cause) => {
-    console.error(JSON.stringify({ event: "auth.database.idle_client_failed" }));
+    console.error(JSON.stringify({ event: "auth.database.connection_failed" }));
     reportDefect(cause);
   },
   { max: config.poolMax },

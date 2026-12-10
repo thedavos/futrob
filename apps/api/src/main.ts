@@ -36,13 +36,16 @@ registerGlobalSentryHandlers();
 const pool = createPostgresPool(
   env.databaseUrl,
   (error) =>
-    apiConsoleLogger.error("postgres.pool.idle_error", { pool: "product", errorName: error.name }),
+    apiConsoleLogger.error("postgres.pool.connection_error", {
+      pool: "product",
+      errorName: error.name,
+    }),
   { max: env.dbPoolMax },
 );
 const rateLimitPool = createRateLimitPostgresPool({
   databaseUrl: env.databaseUrl,
-  onIdleError: (error) =>
-    apiConsoleLogger.error("postgres.pool.idle_error", {
+  onConnectionError: (error) =>
+    apiConsoleLogger.error("postgres.pool.connection_error", {
       pool: "rate_limit",
       errorName: error.name,
     }),

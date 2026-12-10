@@ -76,6 +76,10 @@ decisión la tomó el responsable del proyecto el 2026-09-29.
 - En producción, Railway Postgres debe ser accesible desde Hyperdrive (red pública con TLS).
 - Con Neon como destino de desarrollo, usar el endpoint directo o el pooler en modo
   transacción: el código no depende de estado de sesión (solo `pg_advisory_xact_lock`).
+  El proxy de Neon descarta los parámetros de arranque de los pools (`statement_timeout`,
+  `idle_in_transaction_session_timeout`); solo Railway los aplica. Un límite que deba
+  valer también en Neon va en la propia sentencia, como el `lock_timeout` de los rate
+  limits (ADR-0034).
 
 ## Alternativas consideradas
 

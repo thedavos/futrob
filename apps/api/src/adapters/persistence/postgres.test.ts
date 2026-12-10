@@ -13,12 +13,13 @@ describe("Postgres pools", () => {
   it.each([
     [
       "product",
-      (onIdleError: (error: Error) => void) => createPostgresPool(DATABASE_URL, onIdleError),
+      (onConnectionError: (error: Error) => void) =>
+        createPostgresPool(DATABASE_URL, onConnectionError),
     ],
     [
       "rate limit",
-      (onIdleError: (error: Error) => void) =>
-        createRateLimitPostgresPool({ databaseUrl: DATABASE_URL, onIdleError }),
+      (onConnectionError: (error: Error) => void) =>
+        createRateLimitPostgresPool({ databaseUrl: DATABASE_URL, onConnectionError }),
     ],
   ])(
     "hands an idle connection error on the %s pool to the handler instead of crashing",
@@ -46,16 +47,15 @@ describe("Postgres pools", () => {
     await pool?.end();
   });
 
-  it("opens rate-limit connections with their lock timeout, so a check is one statement", async () => {
+  it("opens rate-limit connections that keep dead peers detectable", async () => {
     const pool = createRateLimitPostgresPool({
       databaseUrl: DATABASE_URL,
-      onIdleError: () => undefined,
+      onConnectionError: () => undefined,
     });
 
     expect(pool?.options).toMatchObject({
       keepAlive: true,
-      lock_timeout: RATE_LIMIT_POOL_LIMITS.lockTimeoutMillis,
-      idle_in_transaction_session_timeout: RATE_LIMIT_POOL_LIMITS.idleInTransactionTimeoutMillis,
+      statement_timeout: RATE_LIMIT_POOL_LIMITS.statementTimeoutMillis,
     });
     await pool?.end();
   });
@@ -63,7 +63,34 @@ describe("Postgres pools", () => {
   it("returns no pool without DATABASE_URL", () => {
     expect(createPostgresPool(undefined, () => undefined)).toBeUndefined();
     expect(
-      createRateLimitPostgresPool({ databaseUrl: undefined, onIdleError: () => undefined }),
+      createRateLimitPostgresPool({ databaseUrl: undefined, onConnectionError: () => undefined }),
     ).toBeUndefined();
+  });
+});
+
+const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!testDatabaseUrl)("Postgres pools on Postgres", () => {
+  it("reports a checked-out transaction Postgres ends for idling, and keeps serving", async () => {
+    let reported: (error: Error) => void = () => undefined;
+    const ended = new Promise<Error>((resolve) => {
+      reported = resolve;
+    });
+    const pool = createPostgresPool(testDatabaseUrl, (error) => reported(error), {
+      idleInTransactionTimeoutMillis: 100,
+    });
+    if (!pool) throw new Error("TEST_DATABASE_URL is required");
+    try {
+      const client = await pool.connect();
+      await client.query("BEGIN");
+
+      await expect(ended).resolves.toMatchObject({ code: "25P03" });
+      await expect(client.query("SELECT 1")).rejects.toThrow();
+      client.release(true);
+
+      await expect(pool.query("SELECT 1 AS ok")).resolves.toMatchObject({ rows: [{ ok: 1 }] });
+    } finally {
+      await pool.end();
+    }
   });
 });

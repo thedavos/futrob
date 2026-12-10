@@ -7,6 +7,7 @@ import { RATE_LIMIT_POLICY } from "@futrob/api-contracts";
 import type { Pool, PoolClient } from "pg";
 import {
   PostgresRateLimiter,
+  RATE_LIMIT_LOCK_TIMEOUT_MS,
   withPoolConnection,
   type PostgresQueryable,
   type WithPostgres,
@@ -98,9 +99,12 @@ describe("PostgresRateLimiter statement", () => {
 
     await expect(limiter.check(attempt())).resolves.toEqual({ outcome: "allowed" });
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.text).toMatch(/^\s*INSERT\b[\s\S]*\bON CONFLICT\b[\s\S]*\bRETURNING\b/);
+    expect(sent[0]?.text).toMatch(
+      /^\s*WITH\b[\s\S]*\bset_config\('lock_timeout'[\s\S]*\bINSERT\b[\s\S]*\bON CONFLICT\b[\s\S]*\bRETURNING\b/,
+    );
     expect(sent[0]?.values[2]).toEqual(["actor", "ip"]);
     expect(sent[0]?.values[3]).toEqual([expect.stringMatching(/^[a-f0-9]{64}$/), "1".repeat(64)]);
+    expect(sent[0]?.values[4]).toBe(`${RATE_LIMIT_LOCK_TIMEOUT_MS}ms`);
   });
 
   it("counts only the IP window for a signed-out attempt", async () => {
@@ -321,8 +325,8 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
     await expect(limiter.check(attempt())).resolves.toEqual({ outcome: "allowed" });
   });
 
-  it("sends one statement per check on a pool connection that already has its lock timeout", async () => {
-    const { pool, policies } = await createLimiter();
+  it("sends one statement per check and leaves no lock timeout on the pooled session", async () => {
+    const { pool, policies } = await createLimiter(TEST_POLICIES, { max: 1 });
     const statements: string[] = [];
     const counted: WithPostgres = (run) =>
       withPoolConnection(pool)((client) =>
@@ -343,16 +347,9 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
     await limiter.check(attempt({ actorId: null }));
 
     expect(statements).toHaveLength(2);
-    const settings = await pool.query(
-      `SELECT current_setting('lock_timeout') AS lock_timeout,
-              current_setting('idle_in_transaction_session_timeout') AS idle_in_transaction`,
-    );
-    expect(settings.rows).toEqual([
-      {
-        lock_timeout: `${RATE_LIMIT_POOL_LIMITS.lockTimeoutMillis}ms`,
-        idle_in_transaction: `${RATE_LIMIT_POOL_LIMITS.idleInTransactionTimeoutMillis / 1000}s`,
-      },
-    ]);
+    // The one connection that ran both checks: the timeout lived only in each statement.
+    const settings = await pool.query("SHOW lock_timeout");
+    expect(settings.rows).toEqual([{ lock_timeout: "0" }]);
   });
 
   it("limits actor attempts once the actor window is full", async () => {
@@ -398,7 +395,7 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
   });
 
   it("gives up with a lock timeout instead of queueing behind a held counter row", async () => {
-    const { limiter, connect } = await createLimiter(TEST_POLICIES, { lockTimeoutMillis: 50 });
+    const { limiter, connect } = await createLimiter(TEST_POLICIES, {}, { lockTimeoutMs: 50 });
     await limiter.check(attempt({ actorId: null }));
     const holder = await connect();
     try {
@@ -417,9 +414,11 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
   });
 
   it("counts neither subject when the IP counter is locked after the actor's was updated", async () => {
-    const { limiter, query, connect } = await createLimiter(TEST_POLICIES, {
-      lockTimeoutMillis: 50,
-    });
+    const { limiter, query, connect } = await createLimiter(
+      TEST_POLICIES,
+      {},
+      { lockTimeoutMs: 50 },
+    );
     await limiter.check(attempt());
     const holder = await connect();
     try {
@@ -443,12 +442,11 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
   });
 
   it("fails a burst of checks on a held counter without taking the product pool", async () => {
-    const { limiter, connect } = await createLimiter(TEST_POLICIES, {
-      max: 1,
-      connectionTimeoutMillis: 200,
-      statementTimeoutMillis: 2_000,
-      lockTimeoutMillis: 200,
-    });
+    const { limiter, connect } = await createLimiter(
+      TEST_POLICIES,
+      { max: 1, connectionTimeoutMillis: 200, statementTimeoutMillis: 2_000 },
+      { lockTimeoutMs: 200 },
+    );
     const productPool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
     pools.push(productPool);
     await limiter.check(attempt({ actorId: null }));
@@ -607,6 +605,59 @@ suite("PostgresRateLimitWindowPurge on Postgres (migration 0043)", () => {
   });
 });
 
+suite("PostgresRateLimitWindowPurge without a reply", () => {
+  afterEach(async () => {
+    await Promise.all(pools.splice(0).map((pool) => pool.end()));
+    const client = new Client({ connectionString: databaseUrl });
+    await client.connect();
+    try {
+      for (const schema of schemas.splice(0)) {
+        await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      }
+    } finally {
+      await client.end();
+    }
+  });
+
+  it("gives up on a batch whose reply never comes, so later runs and the shutdown go on", async () => {
+    const { pool, query, connect, policies } = await createLimiter(TEST_POLICIES, {
+      statementTimeoutMillis: 60_000,
+    });
+    await insertWindow(query, { fingerprint: "7".repeat(64), startedAt: 0 });
+    const purge = new PostgresRateLimitWindowPurge({
+      withPostgres: withPoolConnection(pool),
+      policies,
+      batchTimeoutMs: 100,
+    });
+    const holder = await connect();
+    let failed: (error: Error) => void = () => undefined;
+    const firstFailure = new Promise<Error>((resolve) => {
+      failed = resolve;
+    });
+    try {
+      await holder.query("BEGIN");
+      await holder.query("LOCK TABLE app_rate_limit_windows IN ACCESS EXCLUSIVE MODE");
+
+      const schedule = scheduleRateLimitWindowPurge({
+        purge,
+        nowMs: () => 10_000_000,
+        onError: (error) => failed(error),
+        intervalMs: 10,
+      });
+      const failure = await firstFailure;
+      await schedule.stop();
+
+      expect(failure).not.toHaveProperty("code");
+      // The connection still waiting on the lock was destroyed, not returned to the pool.
+      expect(pool.idleCount).toBe(0);
+    } finally {
+      await holder.query("ROLLBACK");
+      await holder.end();
+    }
+    await expect(purge.run(10_000_000)).resolves.toEqual({ deleted: expect.any(Number) });
+  });
+});
+
 async function insertWindow(
   query: (text: string, values?: readonly unknown[]) => Promise<{ rows: readonly unknown[] }>,
   input: Readonly<{ fingerprint: string; startedAt: number }>,
@@ -623,6 +674,7 @@ async function insertWindow(
 async function createLimiter(
   policies: RateLimitPolicies = TEST_POLICIES,
   limits: Partial<RateLimitPoolLimits> = {},
+  options: Readonly<{ lockTimeoutMs?: number }> = {},
 ) {
   const schema = `rate_limit_${randomUUID().replaceAll("-", "")}`;
   schemas.push(schema);
@@ -649,7 +701,7 @@ async function createLimiter(
 
   const pool = createRateLimitPostgresPool({
     databaseUrl,
-    onIdleError: () => undefined,
+    onConnectionError: () => undefined,
     limits: { ...RATE_LIMIT_POOL_LIMITS, ...limits },
     options: `-c search_path=${schema}`,
   });
@@ -661,6 +713,7 @@ async function createLimiter(
       withPostgres: withPoolConnection(pool),
       fingerprintSecret: "dedicated-test-secret",
       policies,
+      lockTimeoutMs: options.lockTimeoutMs,
     }),
     pool,
     policies,
