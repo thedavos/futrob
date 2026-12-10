@@ -213,6 +213,28 @@ No inventar tamaños fuera de la rampa (`text-xs`…`text-7xl`) ni un `Text` con
 Cada campo debe tener nombre accesible, descripción/error asociado y estado inválido visible.
 Los formularios muestran validación junto al campo y un resumen solo cuando aporta contexto.
 
+**Cambios sin guardar.** Un formulario editable monta `DirtyFormGuard`
+(`apps/web/src/shared/presentation/forms/`) con su propio `dirty` (valor actual distinto del
+último guardado) y un `onDiscard` que restaura ese valor guardado:
+
+- Cambiar de página o volver atrás abre un `AlertDialog` «¿Descartar los cambios sin guardar?»
+  con «Seguir editando» (cancelar, foco inicial) y «Descartar cambios» (`destructive`). Recargar
+  o cerrar la pestaña usa el aviso nativo del navegador (`beforeunload`), activo solo mientras
+  hay cambios. Un cambio de search en la misma página (paso del wizard, filtros) no pregunta.
+- Las salidas que no cambian de ruta preguntan igual antes de aplicarse: el selector de contexto
+  (incluido elegir otro club en `/player`, que no navega) y cerrar el diálogo Cuenta o seguir
+  un acceso directo de Perfil. Se registran con `useAfterDiscard`; un overlay crea su propio
+  ámbito con `DirtyFormScopeProvider` para preguntar solo por sus formularios, y un acceso que
+  cambia de página pregunta por todos (`afterDiscardAll`).
+- Con varios formularios sucios responde un único diálogo; descartar al salir los restaura todos.
+- Un guardado fallido conserva el borrador y sigue protegido; solo un guardado correcto lo limpia.
+- Formularios largos con barra de acciones (wizard de competición) muestran además «Cambios sin
+  guardar» como `typography.caption` discreto junto a las acciones, sin color de alerta.
+
+**Confirmación.** Un guardado correcto o una acción transitoria (enlace copiado) se confirma con
+`Toast`, no con un `Alert` inline que empuja el formulario. Errores de campo y fallos bloqueantes
+siguen inline junto a su control o en el `Alert` del formulario.
+
 ### Navegación
 
 - `Tabs` con variantes cerradas `line` (indicador lineal, default) y `pills` (segmento relleno).
@@ -284,6 +306,21 @@ de tabla van en 500. Toda tabla debe tener encabezados y una representación mó
   escrito y el foco sobreviven al cruce de `md`. No alternar `<Dialog>` y `<Sheet>` con JS para el
   mismo contenido. Cerrar y filas de acción miden al menos 44 px.
 - `Tooltip`: sombra suave sin ring (no lleva borde).
+- `Toast` / `ToastProvider` / `useToast` (Base UI Toast): avisos breves y transitorios. Un único
+  `ToastProvider` por app (en web, `AppToastProvider` dentro de `AppProviders`); Storybook lo
+  añade como decorador global. El viewport es fijo abajo (`z.toast`, gutter de 16 px en móvil,
+  24rem desde `sm`, respeta `safe-area-inset-bottom`) y apila como máximo 3; los más antiguos
+  quedan limitados, no se pierden. Cada aviso usa `elevation.md` sin borde, `surface` de
+  popover, `corner-xl`, icono Phosphor `regular` por variante (`default` | `success` |
+  `warning` | `destructive`), título, descripción opcional, una acción opcional
+  (`Button outline dense`) y cerrar de 44 px. Duración 5 s (8 s con acción). Un `id` estable
+  reemplaza el aviso anterior en lugar de apilar duplicados. Entra y sale con `opacity` +
+  `translate` y duraciones de token (0 ms con `prefers-reduced-motion`); se puede descartar
+  deslizando hacia abajo o a la derecha.
+  - Accesibilidad: el viewport es la región viva (`role=region`, `aria-live=polite`, nombre
+    «Notificaciones»); `destructive` sube a prioridad alta (`role=alert`). No repetir el mismo
+    texto en `LiveStatusRegion` ni en otra región viva: cada aviso se anuncia una vez.
+  - No usar para errores de campo, fallos que exigen acción ni estados persistentes de la página.
 
 Base UI debe conservar focus trap, restauración de foco, Escape y asociación de título y
 descripción. No mezclar borde + sombra en el mismo elemento.
@@ -366,6 +403,28 @@ Una primitiva nueva o una variante modificada requiere:
 | Celdas numéricas                            | `Score` con escala de tabla            | Alineación compartida con el encabezado; nunca tamaño de KPI dentro de una fila.                       |
 | Explicación                                 | `Body` / `typography.body`             | Lectura; longitud cómoda, sin reducir tamaño para forzar una composición.                              |
 | Fecha, muestra, unidad, ayuda               | `Caption` / `StatHint`                 | Contexto secundario cerca del dato al que pertenece.                                                   |
+
+### Barra de filtros {#barra-de-filtros}
+
+Las listas filtrables (Enfrentamientos, Auditoría, Disputas, Competiciones) usan la URL como
+fuente de verdad: la ruta declara `validateSearch` con un esquema Zod tolerante
+(`.optional().catch(undefined)`), la página deriva los filtros del search y cada cambio navega
+con `replace: true` y `resetScroll: false`. Así Volver desde el detalle, recargar o compartir el
+enlace reabre el mismo corte, página y scroll. Un valor inválido o caducado (rango de fechas
+invertido, equipo que ya no está) se ignora en lugar de mostrar un vacío falso. Cambiar un
+filtro reinicia la paginación.
+
+`FilterBar` (`apps/web/src/shared/presentation/filters/`) compone:
+
+- Un `form` con nombre accesible («Filtrar auditoría») y los controles envueltos en
+  `FilterBarField`: ancho completo en móvil, 12–16rem desde `sm`.
+- Un chip `secondary dense` por filtro aplicado, «Nombre: valor» con `X`, nombre accesible
+  «Quitar filtro Nombre: valor» y truncado por elipsis; la lista se llama «Filtros activos».
+  Al quitar uno, el foco pasa al chip que ocupa su lugar o vuelve a los controles.
+- «Limpiar filtros» (`ghost dense`) solo cuando hay chips.
+
+Vacío filtrado: `EmptyState` propio («Sin disputas con estos filtros») con «Limpiar filtros»,
+distinto del vacío de primera visita, que no muestra la barra.
 
 Una sección responde una pregunta y tiene título, contenido y contexto cuando aporta significado.
 Compartir bordes de alineación; el padre es dueño del gap. Ritmo de referencia: 4 px entre
@@ -823,6 +882,9 @@ Solo un ítem está activo. El club elegido es el ítem activo del espacio perso
 - `invitation` → competición de la invitación
 
 Visitas posteriores pueden recordar la última selección en el cliente. La URL y el selector se mantienen alineados.
+
+Con un formulario sin guardar, elegir otro ítem pregunta antes de aplicar el cambio (también el
+cambio de club, que no navega); ver [Cambios sin guardar](#formularios).
 
 #### Onboarding autenticado
 

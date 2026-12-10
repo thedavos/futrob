@@ -16,7 +16,7 @@ import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { AuditFilterOption, AuditFilters } from "./audit-filters.tsx";
 import { AuditPageRoute, AuditPageView } from "./audit-page.tsx";
-import { auditSearchAtPage, auditSearchSchema } from "./audit-search.ts";
+import { auditPreviousSkipsPages, auditSearchAtPage, auditSearchSchema } from "./audit-search.ts";
 
 const entry = {
   id: "sanction:1",
@@ -603,13 +603,41 @@ it("offers the first page, filters kept, when a link names a page the API refuse
   expect(calls.at(-1)?.searchParams.get("action")).toBe("sanctions.imposed");
 });
 
-it("keeps paging forward past the page history, showing the page just reached", () => {
+it("keeps paging forward past the page history, and names the way back once pages were dropped", () => {
   const walked = Array.from({ length: 50 }, (_, index) => `page-${index + 2}`);
-  const next = auditSearchAtPage({ actor: "actor-organizer" }, [...walked, "page-52"]);
-  expect(next.actor).toBe("actor-organizer");
-  expect(next.pages).toHaveLength(50);
-  expect(next.pages?.at(-1)).toBe("page-52");
+  let search = auditSearchAtPage({ actor: "actor-organizer" }, [...walked, "page-52"]);
+  expect(search.actor).toBe("actor-organizer");
+  expect(search.pages).toHaveLength(50);
+  expect(search.pages?.at(-1)).toBe("page-52");
+  expect(search.trimmed).toBe(true);
+  // A shared link with the longer walk reads the same way.
+  expect(
+    auditSearchSchema.parse({ actor: "actor-organizer", pages: [...walked, "page-52"] }),
+  ).toEqual(search);
 
-  const shared = auditSearchSchema.parse({ pages: [...walked, "page-52"] });
-  expect(shared.pages).toEqual(next.pages);
+  // «Anterior» walks the kept pages in order; only at the oldest one does it skip to page one.
+  while ((search.pages?.length ?? 0) > 1) {
+    expect(auditPreviousSkipsPages(search)).toBe(false);
+    search = auditSearchAtPage(search, search.pages!.slice(0, -1));
+  }
+  expect(search.pages).toEqual(["page-3"]);
+  expect(auditPreviousSkipsPages(search)).toBe(true);
+  search = auditSearchAtPage(search, []);
+  expect(search.pages).toBeUndefined();
+  expect(search.trimmed).toBeUndefined();
+});
+
+it("labels «Anterior» as the first page when earlier pages were dropped from the link", async () => {
+  const user = userEvent.setup();
+  const { calls, router } = serveAudit({
+    initialEntry: "/orgs/org-1/settings/audit?pages=%5B%22page-2%22%5D&trimmed=true",
+  });
+  await screen.findByRole("table", { name: "Historial de auditoría" });
+  expect(screen.queryByRole("button", { name: "Anterior" })).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Ir a la primera página" }));
+
+  await waitFor(() => expect(calls.at(-1)?.searchParams.has("cursor")).toBe(false));
+  expect(router.state.location.search).toEqual({});
+  expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
 });

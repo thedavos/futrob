@@ -115,12 +115,20 @@ export function CompetitionSetupPage({
   // What the server last accepted, as the request a save would send: edits compare against it.
   // Every successful save writes its response to this query, whichever `mutate` call sent it.
   const savedKey = draft ? draftKey(savedDraftInput(draft)) : null;
+  // The stored draft the form was last filled from.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const formKey =
+    form !== null && profile !== null
+      ? draftKey({ ...form, ...toTeamsAndSchedule(profile) })
+      : null;
 
-  if (draft && form === null) {
-    setForm(toUpdateInput(draft));
-  }
-  if (draft && profile === null) {
-    setProfile(profileFieldsFromCompetition(draft.competition));
+  if (draft && savedKey !== loadedKey) {
+    // First load, or a newer read (saved in another tab) while the form is still untouched.
+    if (formKey === null || formKey === loadedKey) {
+      setForm(toUpdateInput(draft));
+      setProfile(profileFieldsFromCompetition(draft.competition));
+    }
+    setLoadedKey(savedKey);
   }
   const clubs = clubNames.data ?? {};
   const approvedParticipantCount =
@@ -133,12 +141,7 @@ export function CompetitionSetupPage({
   const readOnly = status !== "draft" || !canUpdate;
   const participantsLocked = status !== "draft" && status !== "registration";
   // Steps share one route, so moving between them keeps the draft; leaving the wizard asks.
-  const dirty =
-    !readOnly &&
-    form !== null &&
-    profile !== null &&
-    savedKey !== null &&
-    draftKey({ ...form, ...toTeamsAndSchedule(profile) }) !== savedKey;
+  const dirty = !readOnly && formKey !== null && savedKey !== null && formKey !== savedKey;
   const confirmingContinue = update.isPending && update.variables === continueInput;
   const busy =
     confirmingContinue || remove.isPending || publish.isPending || registration.isPending;

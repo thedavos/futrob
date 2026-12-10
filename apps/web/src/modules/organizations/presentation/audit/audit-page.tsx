@@ -39,6 +39,7 @@ import { AuditLoadingSkeleton } from "./audit-loading.tsx";
 import {
   auditCursors,
   auditFiltersFromSearch,
+  auditPreviousSkipsPages,
   auditSearchAtPage,
   auditSearchFromFilters,
   type AuditSearch,
@@ -158,6 +159,7 @@ export function AuditPageRoute({
       onNext={(cursor) => onSearchChange(auditSearchAtPage(search, [...cursors, cursor]), "page")}
       onPrevious={() => onSearchChange(auditSearchAtPage(search, cursors.slice(0, -1)), "page")}
       canPrevious={cursors.length > 0}
+      previousToFirst={auditPreviousSkipsPages(search)}
     />
   );
 }
@@ -173,6 +175,7 @@ export function AuditPageView({
   onNext,
   onPrevious,
   canPrevious,
+  previousToFirst = false,
 }: Scope & {
   readonly state: AuditPageState;
   readonly filters: AuditFilters;
@@ -182,6 +185,8 @@ export function AuditPageView({
   readonly onNext: (cursor: string) => void;
   readonly onPrevious: () => void;
   readonly canPrevious: boolean;
+  /** Earlier pages were dropped from the history, so going back lands on page one. */
+  readonly previousToFirst?: boolean;
 }) {
   const { t } = useI18n();
   const [selectedEntry, setSelectedEntry] = useState<OrganizationAuditEntryDto | null>(null);
@@ -220,7 +225,7 @@ export function AuditPageView({
         ) : null}
         {state.kind === "pageExpired" ? (
           <RetryAlert
-            actionLabel={t("audit.pageExpired.firstPage")}
+            actionLabel={t("audit.firstPage")}
             message={t("audit.pageExpired.message")}
             retry={state.firstPage}
             t={t}
@@ -316,7 +321,7 @@ export function AuditPageView({
               <Caption>{t("audit.order")}</Caption>
               <div {...applyStyles(styles.paginationActions)}>
                 <Button dense onClick={onPrevious} disabled={!canPrevious} variant="outline">
-                  {t("audit.previous")}
+                  {t(previousToFirst ? "audit.firstPage" : "audit.previous")}
                 </Button>
                 <Button
                   dense

@@ -140,7 +140,7 @@ export const en: Catalog = {
   "audit.refreshError": "We could not refresh the audit history. You see the last successful read.",
   "audit.pageExpired.message":
     "This page of the history is no longer available. Your filters stay.",
-  "audit.pageExpired.firstPage": "Go to the first page",
+  "audit.firstPage": "Go to the first page",
   "audit.denied.title": "Audit unavailable",
   "audit.denied.description": "You need permission to read this organization’s audit history.",
   "audit.denied.backToCompetition": "Back to overview",

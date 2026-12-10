@@ -10,11 +10,12 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CompetitionDraftDto, UpdateCompetitionDraftRequest } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   ShellActionBarHost,
   ShellActionBarProvider,
@@ -87,6 +88,7 @@ function renderSetup(initialStep: CompetitionSetupStep) {
       </QueryClientProvider>
     </I18nProvider>,
   );
+  return queryClient;
 }
 
 const currentStep = () => document.querySelector('[aria-current="step"]')?.textContent;
@@ -271,6 +273,28 @@ describe("guarding an unsaved competition draft", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
     await waitFor(() => expect(screen.queryByText("Cambios sin guardar")).toBeNull());
+  });
+
+  it("shows a newer stored draft while the form is untouched, and keeps edits once there are some", async () => {
+    const client = renderSetup("information");
+    await screen.findByRole("heading", { name: "Configurar competición" });
+    const storeName = (name: string) =>
+      act(() =>
+        client.setQueryData(queryKeys.competitions.draft("org-1", "competition-1"), {
+          ...leagueDraft,
+          competition: { ...leagueDraft.competition, name },
+        }),
+      );
+
+    // Saved in another tab: the untouched form follows the stored draft.
+    storeName("Liga de Otra Pestaña");
+    await waitFor(() => expect(nameField()).toHaveValue("Liga de Otra Pestaña"));
+    expect(screen.queryByText("Cambios sin guardar")).toBeNull();
+
+    fireEvent.change(nameField(), { target: { value: "Liga Mía" } });
+    storeName("Liga Ajena");
+    expect(await screen.findByText("Cambios sin guardar")).toBeTruthy();
+    expect(nameField()).toHaveValue("Liga Mía");
   });
 
   it("compares edits with the last save the server accepted", async () => {
