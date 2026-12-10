@@ -12,6 +12,7 @@ import type {
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { leagueDraft } from "./competition-rules-fixtures.ts";
 import {
+  useCompetitionRulesQuery,
   usePublishCompetitionMutation,
   useRemoveCompetitionParticipantMutation,
   useUpdateCompetitionDraftMutation,
@@ -20,12 +21,14 @@ import {
 const removeCompetitionParticipant = vi.fn<() => Promise<void>>();
 const updateCompetitionDraft = vi.fn<() => Promise<CompetitionDraftDto>>();
 const publishCompetition = vi.fn<() => Promise<CompetitionDraftDto>>();
+const getCompetitionDraft = vi.fn<() => Promise<CompetitionDraftDto>>();
 
 vi.mock("./competitions-browser-client.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./competitions-browser-client.ts")>()),
   removeCompetitionParticipant: () => removeCompetitionParticipant(),
   updateCompetitionDraft: () => updateCompetitionDraft(),
   publishCompetition: () => publishCompetition(),
+  getCompetitionDraft: () => getCompetitionDraft(),
 }));
 
 const participantsKey = queryKeys.competitions.participants("org-1", "competition-1");
@@ -134,5 +137,32 @@ describe("commands on a competition draft", () => {
     expect(queryClient.getQueryData<CompetitionDraftDto>(draftKey)?.competition.name).toBe(
       "Liga Sur",
     );
+  });
+
+  it("lets the rules view finish its own read when a save lands meanwhile", async () => {
+    let finishRead: (draft: CompetitionDraftDto) => void = () => {};
+    getCompetitionDraft.mockReturnValue(
+      new Promise((resolve) => {
+        finishRead = resolve;
+      }),
+    );
+    updateCompetitionDraft.mockResolvedValue(leagueDraft);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        rules: useCompetitionRulesQuery("org-1", "competition-1"),
+        update: useUpdateCompetitionDraftMutation("org-1", "competition-1"),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(getCompetitionDraft).toHaveBeenCalled());
+
+    await act(() => result.current.update.mutateAsync({} as never));
+    act(() => finishRead(leagueDraft));
+
+    await waitFor(() => expect(result.current.rules.data?.kind).toBe("rules"));
   });
 });
