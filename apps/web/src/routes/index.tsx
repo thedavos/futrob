@@ -9,7 +9,7 @@ import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { getPublicPlans } from "@/modules/billing/server/get-public-plans.functions.ts";
 import { DemoSearchSection } from "@/shared/presentation/landing/demo-search-section.tsx";
 import { FaqSection } from "@/shared/presentation/landing/faq-section.tsx";
-import { FeaturesSection } from "@/shared/presentation/landing/features-section.tsx";
+import { CompetitionFormats } from "@/shared/presentation/landing/competition-formats.tsx";
 import { FinalCtaSection } from "@/shared/presentation/landing/final-cta-section.tsx";
 import { LandingFooter } from "@/shared/presentation/landing/landing-footer.tsx";
 import { LandingHeader } from "@/shared/presentation/landing/landing-header.tsx";
@@ -24,11 +24,6 @@ const styles = stylex.create({
     minHeight: "100dvh",
     backgroundColor: colors.background,
     color: colors.foreground,
-  },
-  heroShell: {
-    display: "flex",
-    minHeight: "100dvh",
-    flexDirection: "column",
   },
 });
 
@@ -60,11 +55,10 @@ function HomePage() {
   const { plans } = Route.useLoaderData();
   return (
     <main {...applyStyles(styles.main)}>
-      <div {...applyStyles(styles.heroShell)}>
-        <LandingHeader />
-        <LandingHero />
-      </div>
-      <FeaturesSection />
+      <LandingHeader />
+      <LandingHero />
+
+      <CompetitionFormats />
       <MechanismSection />
       <RolesSection />
       <PortalSection />

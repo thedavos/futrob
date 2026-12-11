@@ -64,6 +64,7 @@ export function FaqSection() {
     <LandingSection
       align="start"
       id="preguntas"
+      label={t("landing.footer.faq")}
       subtitle={t("landing.faq.subtitle")}
       title={t("landing.faq.title")}
       tone="band"

@@ -60,11 +60,7 @@ export const styles = stylex.create({
     marginInline: "auto",
     display: "flex",
     width: "100%",
-    // From `lg` the bracket shares the first viewport with the header and the result card.
-    maxWidth: {
-      default: "40rem",
-      [media.lg]: "min(40rem, max(24rem, 100dvh - 15rem))",
-    },
+    maxWidth: "34rem",
     flexDirection: "column",
     alignItems: "flex-end",
   },

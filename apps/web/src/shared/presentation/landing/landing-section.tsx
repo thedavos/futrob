@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Body, Display } from "@futrob/ui";
+import { applyStyles, Body, Display, typography } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 
@@ -14,7 +14,7 @@ export type LandingSectionLayout = "split" | "stacked" | "centered";
 type LandingSectionCopy =
   | { readonly header?: undefined; readonly subtitle: string; readonly title: string }
   | {
-      /** Replaces the default `Display` and `Body` pair, for the hero and closing headlines. */
+      /** Replaces the default `Display` and `Body` pair, for the closing headline. */
       readonly header: ReactNode;
       readonly subtitle?: undefined;
       readonly title?: undefined;
@@ -30,6 +30,7 @@ interface LandingSectionBaseProps {
   /** Extra copy-column content below the subtitle: lists, notes or `LandingActions`. */
   readonly copy?: ReactNode;
   readonly id?: string;
+  readonly label?: string;
   /**
    * `stacked` gives the visual the full container width below the copy, for card grids.
    * `centered` centers a single column of copy (no visual) and its headline.
@@ -42,6 +43,15 @@ interface LandingSectionBaseProps {
 export type LandingSectionProps = LandingSectionBaseProps & LandingSectionCopy;
 
 const styles = stylex.create({
+  kicker: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s3,
+    textTransform: "uppercase",
+    fontWeight: 700,
+    letterSpacing: "0.12em",
+  },
+  stripes: { color: colors.primary },
   band: {
     backgroundColor: colors.sidebar,
   },
@@ -63,8 +73,8 @@ const styles = stylex.create({
       [media.sm]: "2rem",
     },
     paddingBlock: {
-      default: "5rem",
-      [media.lg]: "7rem",
+      default: "4rem",
+      [media.lg]: "5rem",
     },
   },
   innerHero: {
@@ -143,6 +153,7 @@ export function LandingSection({
   copy,
   header,
   id,
+  label,
   layout = "split",
   subtitle,
   title,
@@ -174,6 +185,7 @@ export function LandingSection({
         >
           {header ?? (
             <>
+              {label ? <LandingLabel>{label}</LandingLabel> : null}
               <Display as={as} {...applyStyles(styles.title)}>
                 {title}
               </Display>
@@ -198,4 +210,21 @@ export function LandingSection({
 /** CTA row of a section's copy column. */
 export function LandingActions({ children }: { readonly children: ReactNode }) {
   return <div {...applyStyles(styles.actions)}>{children}</div>;
+}
+
+export function LandingLabel({ children }: { readonly children: string }) {
+  return (
+    <p {...applyStyles(typography.host, typography.label, styles.kicker)}>
+      <svg
+        aria-hidden="true"
+        width="28"
+        height="14"
+        viewBox="0 0 28 14"
+        {...applyStyles(styles.stripes)}
+      >
+        <path fill="currentColor" d="M6 0h6L6 14H0zm8 0h6l-6 14H8zm8 0h6l-6 14h-6z" />
+      </svg>
+      {children}
+    </p>
+  );
 }

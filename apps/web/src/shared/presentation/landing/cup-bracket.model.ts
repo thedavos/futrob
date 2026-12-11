@@ -1,5 +1,5 @@
 /**
- * Demo cup drawn in the landing hero: 16 fictional clubs, their results and the radial geometry.
+ * Demo cup drawn in the portal example: 16 fictional clubs, their results and the radial geometry.
  * Pure data, no React. Depth 0 is the club ring, depths 1 to 3 are the round of 16, quarterfinal
  * and semifinal junctions, and the trophy sits in the center.
  */

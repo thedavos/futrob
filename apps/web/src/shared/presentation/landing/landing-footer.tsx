@@ -74,7 +74,8 @@ const styles = stylex.create({
     rowGap: "0.5rem",
   },
   legal: {
-    flexShrink: 0,
+    minWidth: 0,
+    maxWidth: "100%",
     display: "flex",
     flexDirection: "column",
     alignItems: {

@@ -5,13 +5,13 @@ The public landing at `/` tells a visitor that Futrob operates EA SPORTS FC Club
 ## Sub-features
 
 - `landing-load` renders the public page for an anonymous visitor on the default locale.
-- `landing-identity` shows the Futrob brand and the hero promise about official leagues and cups.
+- `landing-identity` shows the Futrob brand and the invitation to run a Clubs league.
 - `landing-bracket` draws the demo cup bracket, shows a club's result on hover, focus or tap, and ends on the official final card.
 - `landing-cta-signup` opens account creation from the header, the hero and the below-fold final CTA, all named `Crear competición`; after signup, onboarding opens on the organization step.
 - `landing-cta-login` opens sign-in from the header nav named `Acceso`.
 - `landing-cta-pricing` jumps to `#precios` from header `Precios`; opens `/pricing` from the final CTA `Ver precios` and the footer `Precios`.
-- `landing-cta-portal` jumps from the hero (`Ver ejemplo de portal`) to `#portal`, the public portal section.
-- `landing-features` jumps to `#funciones` and shows the bento of seven feature tiles.
+- `landing-cta-portal` jumps from the hero score link (`Ver portal`) to `#portal`, with cup and league tabs.
+- `landing-features` jumps to `#funciones` and shows the role-specific features.
 - `landing-roles` switches the `Organizadores`, `Capitanes` and `Jugadores` tabs in `#roles`.
 - `landing-pricing` shows the plan cards from the public catalog in `#precios`, or the plans-unavailable alert.
 - `landing-faq` jumps to `#preguntas` and expands each of the five questions.
@@ -26,11 +26,11 @@ The public landing at `/` tells a visitor that Futrob operates EA SPORTS FC Club
 - Choose `Crear competición` in the header, the hero or the below-fold final CTA.
 - Choose `Iniciar sesión` in the header nav named `Acceso`.
 - Choose `Ver precios` in the final CTA, or `Precios` in the footer, for `/pricing`. Header `Precios` jumps to `/#precios`.
-- Choose `Ver ejemplo de portal` in the hero, or open `/#portal`.
+- Choose `Ver portal` in the hero score, or open `/#portal`.
 - Choose `Funciones` or `Preguntas` in the header, or open `/#funciones` / `/#preguntas`.
 - Choose `Cómo funciona` in the header, or open `/#mecanismo`.
-- Point at, focus or tap a club crest in the hero bracket.
-- In `#demo`, type a club name and choose `Buscar`, then choose a result row (`Crear cuenta con <club>`).
+- Point at, focus or tap a club crest in the portal bracket.
+- Choose `Buscar mi club` in the hero. In `#demo`, type a club name and choose `Buscar`, then choose a result row (`Crear cuenta con <club>`).
 - In `#demo`, set the `Buscar` select to `Competiciones`, optionally type a name or pick a platform, then `Unirme`.
 - Choose `Términos de servicio`, `Política de privacidad`, or `Reembolsos` in the footer, or open `/terms`, `/privacy`, `/refunds`.
 
@@ -42,15 +42,15 @@ Preconditions:
 - The browser has no Futrob session (or a private profile).
 - Evidence directory is `$(helpers/verify-futrob evidence-dir)/landing`.
 
-- **Load landing.** Open `/`. The document title contains `Futrob`. A link named `Futrob` is present. The hero eyebrow reads `Para Clubs de EA SPORTS FC` (uppercase by style only). The hero heading reads `Ligas y copas de clubs, oficiales.` (three lines, uppercase by style only). The subtitle contains `Tus capitanes eligen cuáles cuentan`. A list named `Condiciones para empezar` shows `Gratis para tu primera competición` and `No necesitas tarjeta`.
+- **Load landing.** Open `/`. Look for the `Futrob` link, `Para EA SPORTS FC`, the heading `Organiza tu liga de Clubs.`, and the list `Condiciones para empezar` with `Primera competición gratis` and `Sin tarjeta`. Check the five formats below the final score. At 360 px the page must fit without horizontal scroll.
 - **Header signup.** Choose `Crear competición` in the nav `Acceso`. The URL becomes `/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer`. A heading `Crea tu cuenta` is visible. After signing up a disposable actor, onboarding opens `Crea tu organización` without asking `¿Cómo vas a usar Futrob?`.
 - **Return home.** Auth pages have no `Futrob` link (logo is an image). Use the browser back control or open `/` in the address bar. The URL is `/` again.
 - **Hero signup.** Choose the hero button `Crear competición`. The URL becomes `/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer` again. Return home the same way (back or `/`).
-- **Hero portal.** Choose `Ver ejemplo de portal`. The URL hash is `#portal`. A heading `Un portal público a la altura de tu torneo` is visible.
-- **Hero bracket.** A figure named `Ejemplo de cuadro de copa en Futrob` lists 16 club buttons at 640 px and wider, 8 below. Hover or focus `Atlético Norte · Finalista · perdió 1–2`: a tooltip with that text appears and its route to the trophy is highlighted. With the bracket focused, the arrow keys move between clubs and `Tab` leaves it. The figure caption reads `Real Cuervos, campeón` and `Final 2–1 ante Atlético Norte · oficial`, with a gold trophy and no stamp. With `prefers-reduced-motion: reduce` the final state is painted without animation.
+- **Hero portal.** Choose the link containing `Ver portal` and the final score. The URL hash is `#portal`. Check `Una página para toda tu afición`, switch to `Tabla de liga`, check Real Cuervos leads on 12 points and return to `Cuadro de copa`.
+- **Portal bracket.** A figure named `Ejemplo de cuadro de copa en Futrob` lists 16 club buttons at 640 px and wider, 8 below. Hover or focus `Atlético Norte · Finalista · perdió 1–2`: a tooltip with that text appears and its route to the trophy is highlighted. With the bracket focused, the arrow keys move between clubs and `Tab` leaves it. The figure caption reads `Real Cuervos, campeón` and `Final 2–1 ante Atlético Norte · oficial`, with a gold trophy and no stamp. With `prefers-reduced-motion: reduce` the final state is painted without animation.
 - **Header login.** Choose `Iniciar sesión`. The URL becomes `/login`. A heading `Inicia sesión` is visible. Return home.
-- **Mechanism.** Choose `Cómo funciona` in the header nav `Secciones` (inside the `Sheet` below 1024 px), or open `/#mecanismo`. The URL hash is `#mecanismo`. A heading `Cómo un partido se vuelve oficial` is visible, with steps titled `Sync EA`, `Selección`, `Aprobación`, and `Publicación`.
-- **Features.** Choose `Funciones` or open `/#funciones`. A heading `Toda tu competición, de la jornada 1 a la final` is visible with seven tile headings, from `Una tabla que solo suma lo aprobado` to `Y lo que pasa entre jornadas`.
+- **Mechanism.** Choose `Cómo funciona` or open `/#mecanismo`. Under `Tres partidos. Una sola final.`, choose `Elegir el 2–1`, `Confirmar como rival`, then `Aprobar resultado`. Only the last step shows `Resultado oficial`. Choose `Repetir ejemplo` to return to `Partidos de EA`. The example has no server writes.
+- **Features.** Choose `Funciones` or open `/#funciones`. The heading `Tu papel en la competición` introduces role tabs. The old `/#roles` anchor still reaches them.
 - **Roles.** In `#roles`, the tab `Organizadores` is selected. Choose `Capitanes`: its panel shows `Propón otro horario` and the reschedule example `En negociación`. Choose `Jugadores`: its panel shows `Mis estadísticas`.
 - **Pricing.** Choose header `Precios` or open `/#precios`. Heading `Empieza gratis, crece cuando lo necesites` with the plan cards; with the API down, the alert `No pudimos cargar los planes` instead.
 - **FAQ.** Choose `Preguntas` or open `/#preguntas`. Five questions; opening `¿Futrob es un producto de EA?` reveals its answer.
@@ -62,12 +62,12 @@ Preconditions:
 
 ## Gotchas
 
-- Locale defaults to Spanish. English copy (`Log in`, `Create account`, `Club leagues and cups, official.`) is a different locale, not a failure of the Spanish recipe.
+- Locale defaults to Spanish. English copy (`Log in`, `Create competition`, `Run your own Clubs league.`) is a different locale, not a failure of the Spanish recipe.
 - Verify the three generic `Crear competición` entry points in the header, hero and final CTA. Run the club-search recipe for a `Crear cuenta con <club>` row, which opens signup with that row's club in the onboarding redirect. The Pro and Liga plan cards in `#precios` use `Crear cuenta`, and Gratis uses `Empezar gratis`. The final block also offers `Ver precios`. Login is in the header or the mobile sheet.
 - The landing header `Futrob` link is the only brand home control. `/login` and `/signup` render `AuthTunnelShell` with a non-interactive logo (`role=img`). Do not look for a `Futrob` link there.
-- `Ver ejemplo de portal` is an in-page `#portal` jump, not a new route. In the accessibility tree it is a **button** (the control is an anchor rendered through Base UI `Button`). Assert the heading, not only the hash. Header `Iniciar sesión`, header/hero/final `Crear competición`, and final `Ver precios` are all **buttons** (`Button` with `render={<Link />}`). Do not `getByRole("link")` for those CTAs.
+- `Ver portal` is part of the score link. `Buscar mi club` and the signup CTAs use the button role. Assert the resulting heading as well as the destination.
 - The header has two nav landmarks: `Secciones` (content links, in a `Sheet` opened by `Abrir navegación` below 1024 px) and `Acceso`. Below 640 px, `Iniciar sesión` moves into that `Sheet`. The sheet trigger needs hydration: on a slow dev server wait for it before clicking.
-- The hero entrance lasts 1.5 s. Wait for it (or emulate reduced motion) before a screenshot, or the capture shows a half-drawn bracket. The bracket's club buttons are a single tab stop; they are demo data, not navigation. Hover/focus paints a tooltip on screen; it is not exposed as `role=tooltip` in the accessibility tree.
+- The hero title and score enter once. Wait for the bracket animation in `#portal` to finish before capturing it. Its club buttons are a single tab stop. They show tooltips and do not navigate.
 - FAQ questions live in `<details>` with a heading in the summary, not `role=button`. Open `¿Futrob es un producto de EA?` by expanding that details row.
 - Landing is public. A leftover session must not reveal org admin chrome on `/`.
 - Client navigation from a landing CTA can update the URL to `/signup` before the signup accessibility tree paints. If the snapshot still shows the hero, navigate to `/signup` once more and wait for heading `Crea tu cuenta`.
