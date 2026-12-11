@@ -1,86 +1,164 @@
 "use client";
 
+import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Badge, Body } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { applyStyles, Badge, Body, Button, Caption, Card, typography } from "@futrob/ui";
+import { colors, corner, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
+import {
+  ArrowClockwiseIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  TrophyIcon,
+} from "@phosphor-icons/react";
 
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { LandingSection } from "@/shared/presentation/landing/landing-section.tsx";
+import { CUP_CHAMPION, CUP_RUNNER_UP } from "./cup-bracket.model.ts";
+import { FictionalCrest } from "./fictional-crest.tsx";
+import { LandingSection } from "./landing-section.tsx";
 
-interface MechanismStep {
-  readonly key: "sync" | "selection" | "approval" | "publication";
-  readonly status: "candidate" | "selecting" | "approved" | "published";
-  readonly badge: "info" | "warning" | "approved" | "outline";
-}
+const STAGES = {
+  sync: { next: "selection", badge: "info" },
+  selection: { next: "approval", badge: "warning" },
+  approval: { next: "publication", badge: "warning" },
+  publication: { next: "sync", badge: "approved" },
+} as const;
 
-const STEPS: readonly MechanismStep[] = [
-  { key: "sync", status: "candidate", badge: "info" },
-  { key: "selection", status: "selecting", badge: "warning" },
-  { key: "approval", status: "approved", badge: "approved" },
-  { key: "publication", status: "published", badge: "outline" },
-];
+const MATCHES = [
+  { time: "20:30", score: "0–0", final: false },
+  { time: "21:00", score: CUP_CHAMPION.lastScore, final: true },
+  { time: "21:30", score: "1–3", final: false },
+] as const;
 
 const styles = stylex.create({
-  list: {
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
+  example: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s5,
+    padding: { default: space.s4, [media.sm]: space.s8 },
   },
-  step: {
+  header: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.s3,
+    flexWrap: "wrap",
+  },
+  title: { display: "flex", alignItems: "center", gap: space.s2 },
+  trophy: { color: colors.emphasis },
+  matches: { display: "grid", gap: space.s2, listStyle: "none", padding: 0, margin: 0 },
+  match: {
     display: "grid",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "8.5rem minmax(0, 1fr)",
-    },
-    columnGap: "1.5rem",
-    rowGap: "0.75rem",
-    alignItems: "baseline",
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: colors.border,
-    paddingBlock: "2rem",
+    gridTemplateColumns: "1fr auto 1fr",
+    alignItems: "center",
+    gap: space.s3,
+    paddingBlock: space.s3,
+    paddingInline: space.s4,
+    backgroundColor: colors.background,
+    borderRadius: corner.lg,
+    fontVariantNumeric: "tabular-nums",
   },
-  badge: {
-    justifySelf: "start",
+  selected: { outlineStyle: "solid", outlineWidth: 1, outlineColor: colors.primary },
+  time: { color: colors.mutedForeground },
+  score: { display: "flex", gap: space.s4, alignItems: "center" },
+  crest: { width: "1.75rem" },
+  check: { justifySelf: "end", color: colors.primary },
+  footer: {
+    display: "flex",
+    justifyContent: "space-between",
+    gap: space.s3,
+    alignItems: "center",
+    flexWrap: "wrap",
   },
-  title: {
-    fontSize: "var(--text-xl)",
-    lineHeight: "1.75rem",
-    fontWeight: 600,
+  note: { minHeight: "4.65em", marginTop: space.s2 },
+  participants: { textAlign: "center", fontWeight: 600 },
+  progress: { display: "flex", gap: space.s1 },
+  segment: {
+    height: "0.25rem",
+    width: "1.25rem",
+    backgroundColor: colors.border,
+    borderRadius: corner.full,
   },
-  body: {
-    marginTop: "0.5rem",
-    maxWidth: "52ch",
-    color: colors.mutedForeground,
-  },
+  passed: { backgroundColor: colors.primary },
 });
 
+/** A guided example. Scores and actions are local to this fictional final. */
 export function MechanismSection() {
   const { t } = useI18n();
-  const badge = applyStyles(styles.badge);
+  const [stage, setStage] = useState<keyof typeof STAGES>("sync");
+  const current = STAGES[stage];
+  const stages = Object.keys(STAGES);
+  const step = stages.indexOf(stage);
+  const published = stage === "publication";
   return (
     <LandingSection
-      align="start"
       id="mecanismo"
+      label={t("landing.nav.howItWorks")}
       subtitle={t("landing.mechanism.subtitle")}
       title={t("landing.mechanism.title")}
     >
-      <ol {...applyStyles(styles.list)}>
-        {STEPS.map((step) => (
-          <li key={step.key} {...applyStyles(styles.step)}>
-            <Badge className={badge.className} style={badge.style} variant={step.badge}>
-              {t(`landing.status.${step.status}`)}
-            </Badge>
-            <div>
-              <h3 {...applyStyles(styles.title)}>{t(`landing.mechanism.${step.key}.title`)}</h3>
-              <Body tone="muted" {...applyStyles(styles.body)}>
-                {t(`landing.mechanism.${step.key}.description`)}
-              </Body>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Card {...applyStyles(styles.example)}>
+        <div {...applyStyles(styles.header)}>
+          <span {...applyStyles(typography.label, styles.title)}>
+            <TrophyIcon
+              aria-hidden="true"
+              weight="fill"
+              size={20}
+              {...applyStyles(styles.trophy)}
+            />
+            {t("landing.hero.final")}
+          </span>
+          <Caption as="span">{t("landing.mechanism.example")}</Caption>
+        </div>
+        <div {...applyStyles(typography.body, styles.participants)}>
+          {t("encounter.title", { home: CUP_CHAMPION.name, away: CUP_RUNNER_UP.name })}
+        </div>
+        <ul {...applyStyles(styles.matches)}>
+          {MATCHES.map((match) => {
+            const selected = match.final && stage !== "sync";
+            return (
+              <li key={match.time} {...applyStyles(styles.match, selected && styles.selected)}>
+                <span {...applyStyles(typography.body, styles.time)}>{match.time}</span>
+                <span {...applyStyles(typography.title, styles.score)}>
+                  <FictionalCrest crest={CUP_CHAMPION.crest} {...applyStyles(styles.crest)} />
+                  {match.score}
+                  <FictionalCrest crest={CUP_RUNNER_UP.crest} {...applyStyles(styles.crest)} />
+                </span>
+                {selected ? (
+                  <CheckCircleIcon
+                    aria-hidden="true"
+                    size={22}
+                    weight="fill"
+                    {...applyStyles(styles.check)}
+                  />
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        <div aria-live="polite" aria-atomic="true">
+          <Badge variant={current.badge}>{t(`landing.mechanism.${stage}.title`)}</Badge>
+          <Body {...applyStyles(styles.note)}>{t(`landing.mechanism.${stage}.description`)}</Body>
+        </div>
+        <div {...applyStyles(styles.footer)}>
+          <div aria-hidden="true" {...applyStyles(styles.progress)}>
+            {stages.map((key, index) => (
+              <span key={key} {...applyStyles(styles.segment, index <= step && styles.passed)} />
+            ))}
+          </div>
+          <Button
+            onClick={() => setStage(current.next)}
+            variant={published ? "outline" : "default"}
+          >
+            {t(`landing.mechanism.${stage}.action`)}
+            {published ? (
+              <ArrowClockwiseIcon aria-hidden="true" />
+            ) : (
+              <ArrowRightIcon aria-hidden="true" />
+            )}
+          </Button>
+        </div>
+      </Card>
     </LandingSection>
   );
 }

@@ -11,6 +11,7 @@ export function PricingSection({ plans }: { readonly plans: readonly Organizatio
   return (
     <LandingSection
       id="precios"
+      label={t("landing.nav.pricing")}
       layout="stacked"
       subtitle={t("landing.pricing.subtitle")}
       title={t("landing.pricing.title")}

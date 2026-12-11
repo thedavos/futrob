@@ -1,246 +1,141 @@
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Caption } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
-import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import {
+  applyStyles,
+  Caption,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  typography,
+} from "@futrob/ui";
+import { colors, space } from "@futrob/ui/styles/tokens.stylex";
+import { CheckIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { LandingSection } from "@/shared/presentation/landing/landing-section.tsx";
-
-interface StandingRow {
-  readonly team: string;
-  readonly points: number;
-}
+import { CupBracket } from "./cup-bracket.tsx";
+import { CUP_CLUBS } from "./cup-bracket.model.ts";
+import { FictionalCrest } from "./fictional-crest.tsx";
+import { LandingSection } from "./landing-section.tsx";
 
 const STANDINGS = [
-  { team: "Real Cuervos", points: 12 },
-  { team: "Unión Barrio", points: 7 },
-  { team: "FC Titanes", points: 6 },
-  { team: "Atlético Norte", points: 4 },
-  { team: "Sporting Lomas", points: 3 },
-] as const satisfies readonly StandingRow[];
-
-const [LEADER, ...CHASERS] = STANDINGS;
-const PODIUM_CHASERS = CHASERS.slice(0, 2);
-const REST = CHASERS.slice(2);
+  { club: 1, difference: "+9", points: 12 },
+  { club: 0, difference: "+3", points: 7 },
+  { club: 3, difference: "0", points: 6 },
+  { club: 10, difference: "−4", points: 4 },
+  { club: 5, difference: "−8", points: 0 },
+] as const;
 
 const POINT_KEYS = ["teams", "results", "rankings"] as const;
 
 const styles = stylex.create({
-  points: {
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
-  },
+  points: { listStyle: "none", margin: 0, padding: 0 },
   point: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s3,
+    paddingBlock: space.s2,
+    fontWeight: 500,
+  },
+  accent: { color: colors.primary },
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+    fontVariantNumeric: "tabular-nums",
+    textAlign: "end",
+  },
+  cell: {
+    paddingBlock: space.s4,
+    paddingInline: space.s1,
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: colors.border,
-    paddingBlock: "0.75rem",
-    fontWeight: 500,
   },
-  podium: {
-    minWidth: 0,
-    display: "grid",
-    gap: "0.75rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "minmax(0, 1.3fr) minmax(0, 1fr)",
-    },
-  },
-  leader: {
-    display: "flex",
-    minHeight: "15rem",
-    flexDirection: "column",
-    justifyContent: "space-between",
-    gap: "1.5rem",
-    borderRadius: "var(--corner-xl)",
-    backgroundColor: colors.accent,
-    padding: "1.5rem",
-  },
-  leaderRank: {
-    color: colors.primary,
-    fontSize: "7rem",
-    fontWeight: 800,
-    lineHeight: 0.85,
-    letterSpacing: "-0.05em",
-    fontVariantNumeric: "tabular-nums",
-  },
-  leaderFoot: {
-    display: "flex",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    gap: "1rem",
-  },
-  leaderName: {
-    fontSize: "var(--text-xl)",
-    lineHeight: "1.75rem",
-    fontWeight: 700,
-  },
-  leaderPoints: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-  },
-  leaderPointsValue: {
-    fontSize: "var(--text-4xl)",
-    fontWeight: 800,
-    lineHeight: 1,
-    fontVariantNumeric: "tabular-nums",
-  },
-  chasers: {
-    display: "grid",
-    gap: "0.75rem",
-  },
-  chaser: {
-    display: "flex",
-    alignItems: "center",
-    gap: "1rem",
-    borderRadius: "var(--corner-xl)",
-    backgroundColor: colors.surface,
-    paddingInline: "1.25rem",
-    paddingBlock: "1rem",
-  },
-  chaserRank: {
-    width: "2.25rem",
-    color: colors.mutedForeground,
-    fontSize: "var(--text-4xl)",
-    fontWeight: 800,
-    lineHeight: 1,
-    fontVariantNumeric: "tabular-nums",
-  },
-  team: {
-    display: "flex",
-    minWidth: 0,
-    flexGrow: 1,
-    alignItems: "center",
-    gap: "0.625rem",
-    overflowWrap: "break-word",
-    fontWeight: 600,
-  },
-  chaserPoints: {
-    fontSize: "var(--text-2xl)",
-    fontWeight: 700,
-    fontVariantNumeric: "tabular-nums",
-  },
-  rest: {
-    gridColumnStart: 1,
-    gridColumnEnd: -1,
-  },
-  restRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: "1rem",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
-    paddingInline: "0.25rem",
-    paddingBlock: "0.75rem",
-  },
-  restRank: {
-    width: "2.25rem",
-    color: colors.mutedForeground,
-    textAlign: "center",
-    fontVariantNumeric: "tabular-nums",
-  },
-  restPoints: {
-    fontWeight: 700,
-    fontVariantNumeric: "tabular-nums",
-  },
-  crest: {
-    width: "1.5rem",
-    height: "1.5rem",
-    flexShrink: 0,
-  },
-  caption: {
-    gridColumnStart: 1,
-    gridColumnEnd: -1,
-  },
+  name: { textAlign: "start" },
+  team: { display: "flex", alignItems: "center", gap: space.s2 },
+  crest: { width: "1.75rem", flexShrink: 0 },
+  caption: { textAlign: "start", paddingBlock: space.s4 },
+  tabs: { marginInline: "auto", height: "calc(var(--control-height) + 6px)" },
 });
+
+function Standings() {
+  const { t } = useI18n();
+  return (
+    <table {...applyStyles(typography.body, styles.table)}>
+      <caption {...applyStyles(styles.caption)}>
+        <Caption as="span">{t("landing.portal.podium.caption")}</Caption>
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col" {...applyStyles(styles.cell, styles.name)}>
+            {t("landing.features.table.club")}
+          </th>
+          <th scope="col" {...applyStyles(styles.cell)}>
+            {t("landing.features.table.played")}
+          </th>
+          <th scope="col" {...applyStyles(styles.cell)}>
+            {t("landing.features.table.goalDifference")}
+          </th>
+          <th scope="col" {...applyStyles(styles.cell)}>
+            {t("landing.features.table.points")}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {STANDINGS.map((row, index) => {
+          const club = CUP_CLUBS[row.club];
+          if (!club) return null;
+          return (
+            <tr key={club.name}>
+              <th scope="row" {...applyStyles(styles.cell, styles.name)}>
+                <span {...applyStyles(styles.team)}>
+                  {index + 1}
+                  <FictionalCrest crest={club.crest} {...applyStyles(styles.crest)} />
+                  {club.name}
+                </span>
+              </th>
+              <td {...applyStyles(styles.cell)}>4</td>
+              <td {...applyStyles(styles.cell)}>{row.difference}</td>
+              <td {...applyStyles(styles.cell, index === 0 && styles.accent)}>{row.points}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
 
 export function PortalSection() {
   const { t } = useI18n();
-  const crest = applyStyles(styles.crest);
-  const pointsLabel = t("landing.portal.podium.points");
   return (
     <LandingSection
       copy={
         <ul {...applyStyles(styles.points)}>
           {POINT_KEYS.map((key) => (
             <li key={key} {...applyStyles(styles.point)}>
+              <CheckIcon aria-hidden="true" weight="bold" {...applyStyles(styles.accent)} />
               {t(`landing.portal.point.${key}`)}
             </li>
           ))}
         </ul>
       }
       id="portal"
+      label={t("competition.overview.publishing.portal")}
       subtitle={t("landing.portal.subtitle")}
       title={t("landing.portal.title")}
     >
-      <figure {...applyStyles(styles.podium)}>
-        <div {...applyStyles(styles.leader)}>
-          <span aria-hidden="true" {...applyStyles(styles.leaderRank)}>
-            1
-          </span>
-          <div {...applyStyles(styles.leaderFoot)}>
-            <span {...applyStyles(styles.team, styles.leaderName)}>
-              <ClubCrestAvatar
-                className={crest.className}
-                imageUrl={null}
-                name={LEADER.team}
-                style={crest.style}
-              />
-              {LEADER.team}
-            </span>
-            <span {...applyStyles(styles.leaderPoints)}>
-              <span {...applyStyles(styles.leaderPointsValue)}>{LEADER.points}</span>
-              <Caption as="span">{pointsLabel}</Caption>
-            </span>
-          </div>
-        </div>
-        <ol start={2} {...applyStyles(styles.chasers)}>
-          {PODIUM_CHASERS.map((row, index) => (
-            <li key={row.team} {...applyStyles(styles.chaser)}>
-              <span aria-hidden="true" {...applyStyles(styles.chaserRank)}>
-                {index + 2}
-              </span>
-              <span {...applyStyles(styles.team)}>
-                <ClubCrestAvatar
-                  className={crest.className}
-                  imageUrl={null}
-                  name={row.team}
-                  style={crest.style}
-                />
-                {row.team}
-              </span>
-              <span {...applyStyles(styles.chaserPoints)}>{row.points}</span>
-            </li>
-          ))}
-        </ol>
-        <ol start={PODIUM_CHASERS.length + 2} {...applyStyles(styles.rest)}>
-          {REST.map((row, index) => (
-            <li key={row.team} {...applyStyles(styles.restRow)}>
-              <span aria-hidden="true" {...applyStyles(styles.restRank)}>
-                {index + PODIUM_CHASERS.length + 2}
-              </span>
-              <span {...applyStyles(styles.team)}>
-                <ClubCrestAvatar
-                  className={crest.className}
-                  imageUrl={null}
-                  name={row.team}
-                  style={crest.style}
-                />
-                {row.team}
-              </span>
-              <span {...applyStyles(styles.restPoints)}>{row.points}</span>
-            </li>
-          ))}
-        </ol>
-        <figcaption {...applyStyles(styles.caption)}>
-          <Caption as="span">{t("landing.portal.podium.caption")}</Caption>
-        </figcaption>
-      </figure>
+      <Tabs defaultValue="cup" variant="pills">
+        <TabsList aria-label={t("landing.portal.title")} className={styles.tabs}>
+          <TabsTrigger value="cup">{t("landing.portal.cup")}</TabsTrigger>
+          <TabsTrigger value="league">{t("landing.portal.league")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="cup">
+          <CupBracket />
+        </TabsContent>
+        <TabsContent value="league">
+          <Standings />
+        </TabsContent>
+      </Tabs>
     </LandingSection>
   );
 }

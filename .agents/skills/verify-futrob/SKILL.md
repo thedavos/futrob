@@ -60,10 +60,10 @@ Use the session browser (navigate, snapshot, click, fill, screenshot). Stable ha
 | --- | --- |
 | Brand home | link `Futrob` on landing only (auth tunnel logo is not a link) |
 | Landing login | button `Iniciar sesión` (header `Acceso` only — the final CTA no longer has login) |
-| Landing signup | button `Crear competición` in the header `Acceso`, the hero and the final CTA. `Crear cuenta con este club` in `#demo` opens signup with the selected club |
+| Landing signup | button `Crear competición` in the header `Acceso`, the hero and the final CTA. `Crear cuenta con <club>` in `#demo` opens signup with the selected club |
 | Landing pricing | header `Precios` jumps to `/#precios`; final-CTA `Ver precios` and footer `Precios` → `/pricing` |
 | Hero primary CTA | `Crear competición` → `/signup` |
-| Hero secondary CTA | button `Ver ejemplo de portal` → `#portal` |
+| Hero secondary CTA | button `Buscar mi club` → `#demo`. The final score link with `Ver portal` opens `#portal` |
 | Landing nav landmark | `Acceso` |
 | Login heading | `Inicia sesión` |
 | Login email | textbox `Correo electrónico` (placeholder `ejemplo@correo.com`) |

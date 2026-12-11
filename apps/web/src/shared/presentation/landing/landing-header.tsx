@@ -30,7 +30,7 @@ const styles = stylex.create({
   inner: {
     marginInline: "auto",
     display: "flex",
-    height: "5rem",
+    height: { default: "4rem", [media.sm]: "5rem" },
     width: "100%",
     maxWidth: "80rem",
     alignItems: "center",
@@ -51,17 +51,18 @@ const styles = stylex.create({
     display: "flex",
     minHeight: "2.75rem",
     alignItems: "center",
-    gap: space.s3,
+    gap: { default: space.s2, [media.sm]: space.s3 },
   },
   logo: {
-    height: "2.25rem",
+    height: { default: "2rem", [media.sm]: "2.25rem" },
     width: "auto",
   },
   wordmark: {
     letterSpacing: "0.025em",
+    fontSize: { default: "var(--text-lg)", [media.sm]: "var(--typo-heading-size)" },
     display: {
       default: "inline",
-      [media.maxSm]: "none",
+      "@media (width < 22.5rem)": "none",
     },
   },
   links: {
@@ -111,8 +112,8 @@ const styles = stylex.create({
 
 /** In-page anchors of the landing; the header also renders on `/pricing` and legal pages. */
 const SECTION_LINKS = [
-  { hash: "funciones", label: "landing.nav.features" },
   { hash: "mecanismo", label: "landing.nav.howItWorks" },
+  { hash: "funciones", label: "landing.nav.features" },
   { hash: "precios", label: "landing.nav.pricing" },
   { hash: "preguntas", label: "landing.nav.faq" },
 ] as const satisfies readonly { readonly hash: string; readonly label: MessageKey }[];

@@ -44,6 +44,10 @@ const ROLE_POINTS = {
       description: "landing.roles.organizers.disputes.description",
     },
     {
+      title: "landing.roles.organizers.audit.title",
+      description: "landing.roles.organizers.audit.description",
+    },
+    {
       title: "landing.roles.organizers.staff.title",
       description: "landing.roles.organizers.staff.description",
     },
@@ -97,6 +101,7 @@ const PENDING: readonly {
 ];
 
 const styles = stylex.create({
+  tabs: { height: "calc(var(--control-height) + 6px)" },
   panel: {
     display: "grid",
     alignItems: "start",
@@ -283,14 +288,15 @@ export function RolesSection() {
   const { t } = useI18n();
   return (
     <LandingSection
-      id="roles"
+      id="funciones"
+      label={t("landing.nav.features")}
       layout="stacked"
       subtitle={t("landing.roles.subtitle")}
       title={t("landing.roles.title")}
       tone="band"
     >
-      <Tabs defaultValue="organizers" variant="pills">
-        <TabsList>
+      <Tabs id="roles" defaultValue="organizers" variant="pills">
+        <TabsList aria-label={t("landing.roles.title")} className={styles.tabs}>
           {ROLES.map((role) => (
             <TabsTrigger key={role} value={role}>
               {t(`landing.roles.tab.${role}`)}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import userEvent from "@testing-library/user-event";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -18,6 +19,7 @@ import {
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { FinalCtaSection } from "./final-cta-section.tsx";
 import { LandingHeader } from "./landing-header.tsx";
+import { MechanismSection } from "./mechanism-section.tsx";
 import { LandingHero } from "./landing-hero.tsx";
 
 beforeEach(() => {
@@ -82,4 +84,23 @@ describe("landing «Crear competición»", () => {
       ).toEqual({ kind: "organizer" });
     }
   });
+});
+
+it("keeps the example unofficial until captain confirmation and organizer approval, then replays it", async () => {
+  const user = userEvent.setup();
+  render(
+    <I18nProvider initialLocale="es">
+      <MechanismSection />
+    </I18nProvider>,
+  );
+  const advance = async (name: string) => user.click(screen.getByRole("button", { name }));
+  await advance("Elegir el 2–1");
+  expect(screen.queryByText("Resultado oficial")).toBeNull();
+  await advance("Confirmar como rival");
+  expect(screen.queryByText("Resultado oficial")).toBeNull();
+  await advance("Aprobar resultado");
+  expect(screen.getByText("Resultado oficial")).toBeDefined();
+  await advance("Repetir ejemplo");
+  expect(screen.queryByText("Resultado oficial")).toBeNull();
+  expect(screen.getByRole("button", { name: "Elegir el 2–1" })).toBeDefined();
 });

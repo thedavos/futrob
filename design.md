@@ -1,6 +1,6 @@
 # Futrob — Design
 
-**Estado:** contrato único de diseño. **Actualizado:** 2026-12-10.
+**Estado:** contrato único de diseño. **Actualizado:** 2026-12-11.
 **Alcance:** marketing, producto web, portal público y aplicación nativa.
 
 Este documento reúne identidad, arquitectura de información, composición, componentes,
@@ -363,8 +363,8 @@ Variantes cerradas: `default`, `secondary`, `outline`, `ghost`, `destructive`, `
 
 - Animar solo `opacity`, `translate`, `scale` y, cuando es imprescindible, tamaño del indicador.
 - Excepción para controles interactivos: sus cambios de estado pueden animar `background-color`, `border-color`, `color` y `box-shadow` (solo el halo de foco), con `--duration-normal` y `--ease-emphasized`; con `prefers-reduced-motion` la duración pasa a `0ms`.
-- Excepción para el bracket del hero de la landing: el trazo de sus rutas anima `stroke-dashoffset`
-  y el cambio a estado oficial anima `color` (titular a lima, trofeo a oro). No extenderla a producto.
+- Excepción para el bracket del ejemplo de portal de la landing: el trazo de sus rutas anima `stroke-dashoffset`
+  y el trofeo pasa a oro mediante `color`. No extenderla a producto.
 - Respetar `prefers-reduced-motion`; los tokens de duración pasan a `0ms`. Una secuencia de entrada
   expresa duraciones y retardos como múltiplos de esos tokens, de modo que con movimiento reducido
   se pinta directamente el estado final.
@@ -751,95 +751,71 @@ Debe demostrar en pocos scrolls: Futrob opera competiciones EA SPORTS FC Clubs, 
 #### Header
 
 - Logo Futrob.
-- Anclas: Funciones, Cómo funciona, Precios, Preguntas (todas en `/`, también desde `/pricing`).
+- Anclas: Cómo funciona, Funciones, Precios, Preguntas (todas en `/`, también desde `/pricing`).
 - Acciones: Iniciar sesión, Crear competición. Todo CTA hacia `/signup` se llama «Crear competición»
   (header, hero y CTA final); las cards de `/pricing` conservan su copy de plan. La excepción es
-  «Crear cuenta con este club» de la búsqueda EA, que lleva el club elegido al onboarding.
+  la búsqueda pública, cuyas filas llevan el club o la competición elegida al onboarding.
 - Dos grupos: marca y enlaces de contenido a la izquierda; acceso a la derecha. Sin grupo central.
 - Por debajo de `lg`, los enlaces de contenido pasan a un `Sheet`; por debajo de `sm`, «Iniciar sesión»
   también. La acción de crear permanece siempre en la barra.
 
 #### Hero
 
-- Marca Futrob como señal dominante.
-- Kicker `Text look="label"` en mayúsculas y tono `default` (un `Eyebrow` es siempre muted): «Para Clubs de EA SPORTS FC» (EN «For EA SPORTS FC
-  Clubs»). Ancla el contexto sin tocar el titular. Es texto, no `Badge`: los badges son estados y un
-  chip con la marca de EA se leería como sello de alianza. Va con el `h1` en un `<hgroup>` con `space.s3`.
-- Una promesa en `typography.headline`, tres líneas: «Ligas y copas / de clubs, / oficiales.».
-- Una frase de apoyo con sujeto y mecanismo: Futrob trae los partidos de EA, los capitanes eligen
-  cuáles cuentan y la organización los aprueba antes de que lleguen a la tabla.
-- CTA primaria: «Crear competición» (`/signup`); secundaria: «Ver ejemplo de portal» (`#portal`).
-  Cuando exista una competición pública de demostración, la secundaria apunta a su ruta real.
-- Bajo los CTA, condiciones verificables en `Caption` con check `success`: «Gratis para tu primera
-  competición» y «No necesitas tarjeta». Nunca métricas ni promesas que el producto no cumpla.
-- Visual dominante: `CupBracket`, el cuadro radial de una copa de 16 clubs ficticios con el trofeo en
-  el centro, y debajo la card del campeón: trofeo dorado, «Real Cuervos, campeón» y «Final 2–1 ante
-  Atlético Norte · oficial», sin sello. Los escudos son `FictionalCrest`:
-  SVG generados con arquetipos de escudos de fútbol (clásico, español, francés, roundel, corona,
-  insignia), un patrón, dos colores de club y una letra. Nunca escudos reales. Cada escudo va centrado
-  en un círculo de 48 px (30 px de alto, con aire alrededor) al que llegan las líneas del cuadro.
-- Color: lima solo para el estado oficial (ruta del campeón, «Oficiales.» y «oficial» de la card) y la CTA
-  primaria; oro (`emphasis`) solo para el trofeo del centro y el de la card. Los escudos llevan sus colores de club, como
-  cualquier escudo; líneas, nodos y círculos quedan en grafito.
-- Entrada, 1.5 s como máximo y en pasos de `--duration-fast`: líneas del titular, escudos en ola
-  horaria desde arriba, cuadro de fuera hacia el centro, ruta lima del campeón ronda a ronda a
-  velocidad constante (cada cruce se enciende cuando la línea llega), y al tocar el trofeo: trofeo a
-  oro con un destello, «Oficiales.» a lima y el trofeo de la card a oro a la vez.
-- Al pasar el puntero, enfocar o tocar un club, su ruta se dibuja ronda a ronda y sus cruces se
-  encienden al llegar la línea.
-- Cada club es un botón con tooltip («Atlético Norte · Finalista · perdió 1–2») que resalta su ruta al
-  pasar el puntero, enfocar o tocar. El anillo es una sola parada de tabulación; las flechas recorren
-  los clubes. Esa lista de botones es la alternativa accesible del cuadro.
-- Por debajo de `sm` el cuadro se simplifica: solo cuartos, semifinales y final (8 escudos).
+- `LandingHero` abre con «Para EA SPORTS FC» y «Organiza tu / liga de Clubs.» en dos líneas.
+  La segunda va en lima. Usar `typography.headline` a `min(17cqi, 6.5rem)` contra la columna.
+  El texto identifica a los responsables de importar, seleccionar y aprobar cada resultado.
+- «Crear competición» conserva la intención de organizador al abrir el registro. «Buscar mi club»
+  lleva a `#demo`. Debajo, «Primera competición gratis» y «Sin tarjeta». No inventar métricas,
+  alianzas ni promesas de automatización.
+- Un solo protagonista ficticio en el estadio. La camiseta lleva el nombre de Futrob y el 10.
+  La imagen es decorativa, con prioridad alta y variantes WebP de 768 y 1536 px. Las máscaras
+  de contraste la funden con el grafito sin oscurecer los controles. Titular, marcador y enlaces
+  son HTML. El mensaje debe seguir completo si no carga la imagen.
+- En dos columnas desde `md`, la composición reserva la derecha para el jugador y el marcador.
+  En móvil, las acciones preceden a la imagen. El marcador enlaza con `#portal` y muestra
+  la final ficticia de la Copa Futrob, Real Cuervos 2–1 Atlético Norte, con sello y texto «Oficial».
+  El color lima comunica la acción y el resultado. Reservar el oro para el trofeo.
+- Entrada única con `opacity` y `translate` en las dos líneas y el marcador. Usar los tokens
+  de duración también en los retardos. No rotar imágenes ni avanzar ejemplos automáticamente.
 
-#### Secciones siguientes (una job por sección)
+#### Recorrido
 
-Orden en `routes/index.tsx`, alternando `band` y `base` desde el hero:
-
-1. Funciones (`#funciones`, `band`): bento de seis columnas desde `lg` con tabla oficial, capitán en
-   el móvil, sync EA, copas con cuadro, sanciones con historial, portal público y «entre jornadas».
-   Cada tile es una `Card` con icono en `accent`, `title` y una muestra decorativa (`aria-hidden`).
-2. Cómo funciona (`#mecanismo`, `base`): flujo EA → candidatos → selección → aprobación → publicación.
-3. Roles (`#roles`, `band`): `Tabs` `pills` Organizadores / Capitanes / Jugadores; cada panel, lista de
-   puntos más un ejemplo. Los paneles ocultos usan `keepMounted` para que el copy sea rastreable.
-   La reprogramación vive en el ejemplo de Capitanes.
-4. Portal público (`#portal`, `base`): destino del CTA secundario del hero.
-5. Busca tu club en EA (`#demo`, `band`, `align="start"`). La columna de copy lleva el buscador:
-   campo de nombre con el botón `secondary` «Buscar», plataformas como `ChoiceGroup` `pill`
-   (cambiar de plataforma repite la última búsqueda), consultas de ejemplo y hasta tres resultados. Busca sin sesión por la ruta pública
-   `/api/v1/public/game-data/clubs/search`, limitada por IP; el estado 429 bloquea el botón con la
-   cuenta atrás. Cada búsqueda selecciona el primer resultado. La columna visual es una `Card`: sin
-   selección, una ayuda; con selección, escudo, nombre y plataforma · edición, la CTA primaria
-   «Crear cuenta con este club» (única lima de la sección) y la secundaria `ghost` «¿Organizas un
-   torneo? Crea tu competición» (`/signup`). La primaria abre `/signup?redirectTo=` con el handoff
-   de club del onboarding; con sesión va directa a ese handoff.
-   Debajo, una `Card` «Inscripciones abiertas» lista hasta seis competiciones en filas (portada,
-   nombre, organización, formato · plataforma, «N de M equipos» · fechas) desde
-   `/api/v1/public/competitions/explore`. Cada fila tiene «Unirme» `secondary`, «Unirme con
-   <club>» si hay club elegido, que abre `/signup?redirectTo=` con el handoff `competition`. Un club
-   de PS5 o Xbox filtra por PlayStation o Xbox; cross-gen y Nintendo no filtran. Estados: carga,
-   error con «Reintentar», vacío «No hay inscripciones abiertas ahora» y vacío por plataforma con
-   «Ver todas las plataformas».
-6. Precios (`#precios`, `base`): `PricingPlanGrid`, la misma cuadrícula de `/pricing`, con el catálogo
-   público cargado en el loader de `/`. Si falla, la sección muestra el aviso de planes no disponibles.
-7. Preguntas frecuentes (`#preguntas`, `band`): `<details>` nativos; solo respuestas verificadas
-   en `product/` (no prometer revisión manual sin datos de EA mientras no exista).
-8. CTA final (`base`): «Tu competición, / oficial.» en `typography.headline`, reducido para que la
-   primera línea quepa, con «Crear competición» y «Ver precios».
-9. Footer: anclas de producto, enlace a `/pricing`, documentos legales y aviso de no afiliación con EA.
+1. `CompetitionFormats` muestra los cinco formatos del catálogo con las ilustraciones de trofeos.
+   Los planes detallan qué formatos incluye cada uno.
+2. Cómo funciona (`#mecanismo`). El ejemplo interactivo usa tres partidos de los mismos rivales.
+   El visitante elige el 2–1, confirma como rival y aprueba como organizador. Solo entonces aparece
+   el resultado oficial. Anunciar cada paso sin mover el foco. «Repetir ejemplo» vuelve al inicio.
+   El ejercicio es local, sin sesión ni mutaciones de producto.
+3. Funciones (`#funciones`). Las pestañas de `#roles` agrupan capacidades y un ejemplo por actor.
+   Organizadores ven la cola de aprobación, capitanes una reprogramación y jugadores sus partidos.
+   Conservar `keepMounted` para el contenido de los tres roles.
+4. Portal público (`#portal`). Alternar entre el cuadro de la misma copa y una tabla de liga
+   de ejemplo con encabezados semánticos. El cuadro radial usa 16 clubes ficticios, 8 por debajo
+   de `sm`. `FictionalCrest` conserva los colores propios de cada club. Al pasar el puntero,
+   enfocar con el teclado o tocar un escudo se destaca el recorrido y se muestra el resultado.
+   Una parada de tabulación para todo el cuadro, flechas para moverse y nombres accesibles
+   con club, ronda y resultado. El pie identifica al campeón y el marcador final.
+5. Búsqueda (`#demo`). «Clubes» consulta EA por nombre y plataforma. «Competiciones» muestra
+   hasta seis inscripciones abiertas y permite filtrar por nombre o plataforma. Las filas enlazan
+   al registro con el destino de onboarding correspondiente. Mostrar carga, error, límite temporal,
+   vacío y recuperación de filtros según corresponda. Mantener la alternativa para organizadores.
+6. Precios (`#precios`). Usar `PricingPlanGrid` con el mismo catálogo público que `/pricing`
+   o el aviso de planes no disponibles.
+7. Preguntas frecuentes (`#preguntas`). Usar `details` nativos y respuestas verificables.
+8. Cierre con «Tu competición, / oficial.», «Crear competición», «Ver precios» y el trofeo de la
+   campaña, de carga diferida. Pie con anclas, precios, documentos legales y aviso de independencia de EA.
 
 #### Esqueleto de sección
 
-Toda sección se compone con `LandingSection` (`shared/presentation/landing/landing-section.tsx`);
-no redefinir contenedor, padding, columnas ni jerarquía de copy en cada sección.
-
-- Contenedor de 80 rem. Padding vertical 80 px, 112 px desde `lg`; el hero, 32 px y 48 px.
-- Copy a la izquierda y visual a la derecha, 5:6 desde `lg`, sin invertir. Sin visual, una columna
-  de copy de hasta 40 rem.
-- Tonos alternos `base` (`background`) y `band` (`sidebar`). El cambio de tono es el separador: sin bordes.
-- Copy centrado respecto al visual; `align="start"` lo fija con sticky cuando el visual es más alto.
-- `Display` más `Body` `lg` en muted con medida de 44ch; los CTA van en `LandingActions`.
-- `header` sustituye ese par de título y subtítulo; lo usan el hero y el CTA final, para sus titulares.
+- El hero y la franja de formatos comparten el ancho de 80 rem del header. Las demás secciones
+  usan `LandingSection` con padding vertical de 64 px y 80 px desde `lg`. En `/pricing` la cabecera
+  conserva 32 y 48 px.
+- En secciones divididas, texto a la izquierda y visual a la derecha, 5:6 desde `lg`.
+  En secciones apiladas el texto ocupa hasta 40 rem.
+- Alternar `base` y `band` sin bordes. `LandingLabel` repite las tres barras diagonales lima con
+  texto en mayúsculas para orientar al lector. Es un recurso de marketing, ajeno a los estados del producto.
+- Usar `Display` y `Body` de tamaño `lg` en muted con medida de 44ch. El cierre usa `header` para
+  su titular y `LandingActions` para las acciones.
 
 #### Precios
 
