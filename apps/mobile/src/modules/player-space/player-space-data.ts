@@ -106,7 +106,12 @@ export function useGameProfile(externalClubId: string | undefined) {
   return useQuery({
     queryKey: mobileQueryKeys.playerSpace(generation, "game-profile", externalClubId),
     queryFn: ({ signal }) =>
-      guarded(() => getFutrobClient().statistics.getMyGameProfile({ externalClubId }, { signal })),
+      guarded(() =>
+        getFutrobClient().statistics.getMyGameProfile(
+          { externalClubId, includeInsights: "true" },
+          { signal },
+        ),
+      ),
     enabled: externalClubId !== undefined,
     retry: false,
   });

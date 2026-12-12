@@ -8,12 +8,15 @@ import {
   requestOrganizationPlanResponseSchema,
 } from "@futrob/api-contracts";
 import type { OrganizationSubscription, RequestedSubscriptionState } from "@futrob/billing";
-import { asOrganizationId } from "@futrob/shared-kernel";
+import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { failureToHttp } from "@/http/errors.ts";
 import { organizationPlanDto, planRequestDto, subscriptionDto } from "@/http/mappers/billing.ts";
 import { createOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
+  getPlayerPlanRoute,
+  setPlayerOptInRoute,
+  assignPlayerPlusRoute,
   assignOrganizationPlanRoute,
   cancelOrganizationPlanRequestRoute,
   getOrganizationEntitlementsRoute,
@@ -41,6 +44,26 @@ export function registerPublicBillingRoutes(app: Hono, deps: AppDeps): void {
 export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
   const { billing } = deps.modules;
   const secured = createServiceOpenApiRouter(deps);
+
+  secured.openapi(getPlayerPlanRoute, async (c) =>
+    jsonResponse(await billing.playerPlus.read(c.get("actorId"))),
+  );
+  secured.openapi(setPlayerOptInRoute, async (c) => {
+    const result = await billing.playerPlus.setOptIn(c.get("actorId"), c.req.valid("json").enabled);
+    return result.isOk() ? jsonResponse(result.value) : failureToHttp(result.error);
+  });
+  secured.openapi(assignPlayerPlusRoute, async (c) => {
+    const { actorId, state, reason } = c.req.valid("json");
+    const result = await billing.playerPlus.assign(
+      c.get("actorId"),
+      asActorId(actorId),
+      state.status === "trialing"
+        ? { status: "trialing", trialEndsAt: new Date(state.trialEndsAt) }
+        : state,
+      reason,
+    );
+    return result.isOk() ? jsonResponse({ saved: true }) : failureToHttp(result.error);
+  });
 
   secured.openapi(getOrganizationPlanRoute, async (c) => {
     const result = await billing.planUsage.execute({

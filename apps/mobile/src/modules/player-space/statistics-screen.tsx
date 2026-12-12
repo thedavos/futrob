@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import type { PlayerGameProfileDto } from "@futrob/api-contracts";
+import type { GetMyGameProfileResponse, PlayerGameProfileDto } from "@futrob/api-contracts";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { navigationCopy } from "@/modules/navigation/navigation-copy";
 import { theme } from "@/theme/theme";
@@ -79,7 +79,12 @@ export function StatisticsScreen() {
         />
       );
     }
-    return <GameProfile profile={stats} copy={copy} />;
+    return (
+      <>
+        <GameProfile profile={stats} copy={copy} />
+        {profile.data.insights ? <Comparison copy={copy} insights={profile.data.insights} /> : null}
+      </>
+    );
   }
 
   return (
@@ -156,5 +161,40 @@ function GameProfile({ profile, copy }: { profile: PlayerGameProfileDto; copy: C
         </Card>
       ) : null}
     </>
+  );
+}
+
+function Comparison({
+  copy,
+  insights,
+}: {
+  copy: Copy;
+  insights: NonNullable<Extract<GetMyGameProfileResponse, { status: "ready" }>["insights"]>;
+}) {
+  const s = copy.statistics;
+  const format = new Intl.NumberFormat(copy.locale, { maximumFractionDigits: 2 });
+  const print = (n: number | null, percent = false) =>
+    n === null ? "—" : percent ? format.format(n * 100) + "%" : format.format(n);
+  return (
+    <Card title={s.compare}>
+      {insights.status === "ready" ? (
+        <View style={{ gap: theme.spacing[2] }}>
+          <Text color="muted-foreground">{s.previous}</Text>
+          {(["rating", "goals", "assists", "accuracy"] as const).map((k) => (
+            <Text key={k}>
+              {k === "accuracy" ? s.passes : s[k]} · {print(insights.previous[k], k === "accuracy")}{" "}
+              → {print(insights.current[k], k === "accuracy")}
+            </Text>
+          ))}
+          {insights.roles.map((row) => (
+            <Text key={row.role}>
+              {s.roles[row.role]} ({row.count}) · {s.rating} {print(row.rating)}
+            </Text>
+          ))}
+        </View>
+      ) : (
+        <Text>{insights.status === "partial" ? s.partial : s.few}</Text>
+      )}
+    </Card>
   );
 }

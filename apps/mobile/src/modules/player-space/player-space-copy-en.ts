@@ -65,6 +65,18 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
       "No data",
   },
   statistics: {
+    compare: "Player Plus · Last 10 matches",
+    previous: "Previous 5 → Latest 5 · EA averages",
+    passes: "Pass accuracy",
+    partial: "EA returned incomplete data.",
+    few: "You need at least 10 appearances.",
+    roles: {
+      attack: "Attack",
+      defense: "Defense",
+      goalkeeper: "Goalkeeper",
+      midfield: "Midfield",
+      unknown: "Unknown role",
+    },
     title: "My statistics",
     description: (club: string) => `Your performance with ${club} in EA's latest matches.`,
     loading: "Loading your statistics…",

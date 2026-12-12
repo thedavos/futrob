@@ -1,6 +1,9 @@
 import { err, ok, type Result } from "@futrob/shared-kernel";
 import type { ProviderError } from "../../domain/errors/provider.errors.ts";
-import type { PlayerGameProfile } from "../../domain/policies/player-game-profile.ts";
+import type {
+  PlayerGameProfile,
+  PlayerGameAppearanceSample,
+} from "../../domain/policies/player-game-profile.ts";
 import { buildPlayerGameProfile } from "../../domain/policies/player-game-profile.ts";
 import { playerPitchRole } from "../../domain/policies/player-pitch-role.ts";
 import type { PlayerGameOutcome } from "../../domain/policies/player-attribute-overview.ts";
@@ -26,7 +29,12 @@ export interface GetPlayerGameProfileInput {
 export type PlayerGameProfileResult =
   | { readonly status: "needs_club" }
   | { readonly status: "needs_game_account" }
-  | { readonly status: "ready"; readonly profile: PlayerGameProfile };
+  | {
+      readonly status: "ready";
+      readonly profile: PlayerGameProfile;
+      readonly samples: readonly PlayerGameAppearanceSample[];
+      readonly partial: boolean;
+    };
 
 export class GetPlayerGameProfileUseCase {
   private readonly windowLoader: PlayerRecentMatchWindowLoader;
@@ -48,6 +56,8 @@ export class GetPlayerGameProfileUseCase {
       .filter((sample) => isInPeriod(sample.occurredAt, input.period));
     return ok({
       status: "ready",
+      samples,
+      partial: window.value.coverage === "partial",
       profile: buildPlayerGameProfile(samples, input.accounts[0]?.identifier ?? null),
     });
   }

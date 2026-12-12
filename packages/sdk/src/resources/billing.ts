@@ -1,4 +1,9 @@
 import {
+  playerPlanSchema,
+  playerOptInSchema,
+  assignPlayerPlusSchema,
+  playerAssignmentResultSchema,
+  type AssignPlayerPlus,
   assignOrganizationPlanRequestSchema,
   assignOrganizationPlanResponseSchema,
   getOrganizationEntitlementsResponseSchema,
@@ -39,6 +44,32 @@ export function isPlanGatedErrorCode(code: string): code is PlanGatedErrorCode {
 
 export function createBillingResource(http: HttpClient) {
   return {
+    async getPlayerPlan(options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("players", "me", "plan"),
+        method: "GET",
+        options,
+        parse: (data) => playerPlanSchema.parse(data),
+      });
+    },
+    async setPlayerOptIn(enabled: boolean, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("players", "me", "plan"),
+        method: "PUT",
+        body: playerOptInSchema.parse({ enabled }),
+        options,
+        parse: (data) => playerPlanSchema.parse(data),
+      });
+    },
+    async assignPlayerPlus(input: AssignPlayerPlus, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("billing", "player-plus"),
+        method: "PUT",
+        body: assignPlayerPlusSchema.parse(input),
+        options,
+        parse: (data) => playerAssignmentResultSchema.parse(data),
+      });
+    },
     /** Anonymous pricing catalog; works on a client without `getAccessToken`. */
     async listPublicPlans(options: RequestOptions = {}): Promise<ListPublicPlansResponse> {
       return http.request({

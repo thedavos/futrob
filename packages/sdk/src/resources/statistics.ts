@@ -130,6 +130,7 @@ export function createStatisticsResource(http: HttpClient) {
       const parsed = getMyGameProfileQuerySchema.parse(query);
       const search = new URLSearchParams();
       appendGameProfileFilters(search, parsed);
+      if (parsed.includeInsights) search.set("includeInsights", "true");
       const queryString = search.toString();
       return http.request({
         path: `/players/me/game-profile${queryString ? `?${queryString}` : ""}`,

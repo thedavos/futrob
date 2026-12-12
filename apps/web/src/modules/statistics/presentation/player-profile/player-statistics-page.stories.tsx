@@ -58,6 +58,7 @@ const styles = stylex.create({
 });
 
 const SCENARIO_IDS = [
+  "plus",
   "ready",
   "loading",
   "error",
@@ -77,6 +78,22 @@ type StoryArgs = {
 
 function scenarioState(id: ScenarioId): PlayerStatisticsStoryState {
   switch (id) {
+    case "plus":
+      return {
+        profile: {
+          status: "ready",
+          profile: gameProfileReadyFixture(),
+          insights: {
+            status: "ready",
+            previous: { rating: 7, goals: 0.4, assists: 0.2, accuracy: 0.79 },
+            current: { rating: 7.6, goals: 0.8, assists: 0.6, accuracy: 0.86 },
+            roles: [
+              { role: "attack", count: 8, rating: 7.5 },
+              { role: "midfield", count: 2, rating: 6.5 },
+            ],
+          },
+        },
+      };
     case "ready":
       return { profile: { status: "ready", profile: gameProfileReadyFixture() } };
     case "loading":
@@ -106,6 +123,17 @@ function hydratePlayerStatisticsQueries(
   client: QueryClient,
   state: PlayerStatisticsStoryState,
 ): void {
+  const active =
+    state.profile !== "pending" &&
+    state.profile !== "error" &&
+    state.profile.status === "ready" &&
+    !!state.profile.insights;
+  client.setQueryData(queryKeys.billing.playerPlan(), {
+    personal: active,
+    active,
+    eligible: false,
+    optedIn: false,
+  });
   if (state.profile !== "pending" && state.profile !== "error") {
     const query = gameProfileQueryFromRange({
       externalClubId: "10754",
@@ -398,4 +426,14 @@ export const Mobile: Story = {
   args: { scenario: "ready" },
   parameters: { viewport: { defaultViewport: "mobile1" } },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
+};
+
+export const PlayerPlus: Story = {
+  args: { scenario: "plus" },
+  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("table", { name: /Player Plus/ })).toBeVisible();
+    await expect(canvas.getByText(/Tu valoración media subió/)).toBeVisible();
+  },
 };

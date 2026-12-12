@@ -75,13 +75,20 @@ El recorrido operativo autenticado debe poder completarse tanto desde `apps/web`
 - **pero** si intenta abrir `/player` antes de completar el onboarding, no ve su contenido y es redirigido al onboarding.
 - **y** puede aceptar una invitación o crear una organización posteriormente sin perder su perfil personal.
 
+### AC-PLUS-001 — Player Plus, beta v1.1
+
+- El complemento personal funciona sin membresía. Solo el superusuario modifica la suscripción manual.
+- El creador de una organización Pro o Liga que siga siendo organizador puede activar el beneficio para sí mismo. Los demás organizadores, staff y miembros no lo reciben.
+- Sin acceso vigente el servidor omite las comparativas aunque el cliente las solicite. La suscripción personal y la preferencia de organización son independientes.
+- Con diez apariciones y cobertura completa se comparan los cinco partidos jugados más recientes con los cinco anteriores. Las métricas incompletas se marcan como no disponibles.
+
 ### AC-PLAYER-001 — Consulta personal de partidos y estadísticas
 
 **Cubre:** FTR-PLAYER-002, FTR-PLAYER-003, FTR-PLAYER-005, FTR-PLAYER-006, FR-18.
 
 - **Dado** un PlayerProfile con un identificador de EA registrado y partidos oficiales aprobados que contienen ese identificador externo,
 - **cuando** abre Mis estadísticas,
-- **entonces** ve únicamente agregados individuales construidos desde resultados oficiales aprobados, con estados de dato incompleto cuando corresponda.
+- **entonces** ve su perfil de partidos recientes de EA y sus estados de dato incompleto. La vista distingue este rendimiento de los agregados oficiales aprobados.
 - **y** no ve candidatos EA, disputas, payloads raw ni datos administrativos privados de organizaciones donde no sea miembro.
 - **Dado** el mismo perfil,
 - **cuando** abre Mis partidos,
@@ -90,7 +97,7 @@ El recorrido operativo autenticado debe poder completarse tanto desde `apps/web`
 - **y** cada fila muestra tarjetas amarillas y rojas de la aparición cuando el jugador alineó con el club seleccionado y el proveedor las envía.
 - **y** un badge de hat-trick, póker o repóker cuando esa aparición tiene 3, 4 o 5+ goles.
 - **y** si el identificador no alineó con el club seleccionado (aparece en el rival o no aparece en el partido), la fila se mantiene con el badge «No jugaste», sin estadísticas personales, y con el W/D/L del club listado.
-- **y** no ve contribuciones oficiales en esta página; el historial oficial permanece en Mis estadísticas y en `GET /players/me/matches`.
+- **y** no ve contribuciones oficiales en esta página; el historial oficial permanece en `GET /players/me/statistics` y `GET /players/me/matches`.
 - **y** los KPI (ganados, empates, derrotas, rating) corresponden al tab activo, no a resultados oficiales.
 - **Dado** un PlayerProfile sin `PlayerExternalClubAssociation`,
 - **cuando** abre Mis partidos,

@@ -1,5 +1,7 @@
 "use client";
 
+import { PlayerComparison } from "./player-comparison.tsx";
+import { PlayerPlanCard } from "@/modules/billing/presentation/player-plan-card.tsx";
 import { lazy, Suspense } from "react";
 import { Link } from "@tanstack/react-router";
 import type { PlayerGameProfileDto } from "@futrob/api-contracts";
@@ -218,6 +220,12 @@ function PlayerStatisticsPageLoaded({
           t={t}
         />
       ) : null}
+      {profileQuery.data?.status === "ready" &&
+      profileQuery.data.insights &&
+      !profileQuery.isError ? (
+        <PlayerComparison insights={profileQuery.data.insights} />
+      ) : null}
+      <PlayerPlanCard />
     </main>
   );
 }

@@ -76,6 +76,7 @@ export function planFeatureRows(plan: OrganizationPlan, t: Translator): readonly
             ? t("pricing.fairUse", { count: sync.amount })
             : t("pricing.perMonth", { count: sync.amount }),
     },
+    { status: included(plan.key === "pro" || plan.key === "league"), label: t("plus.included") },
     // Every format the product offers, so a plan shows the ones it leaves out.
     ...[...PLAN_FORMAT_LABEL].map(([format, key]) => ({
       status: included(features.competitionFormats.includes(format)),
