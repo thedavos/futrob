@@ -18,6 +18,7 @@ import {
 } from "@futrob/shared-kernel";
 import { z } from "zod";
 import { parseJsonColumn, type PgJsonInput } from "@/adapters/persistence/parse-json-column.ts";
+import type { PairedEncounter } from "@/application/scheduling/paired-encounters.ts";
 import { pgTextSchema, pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 
 export function rehydratePlan(
@@ -227,6 +228,40 @@ export const encounterRowSchema = z.object({
   resolution_mode: resolutionModeSchema.nullable(),
   closed_without_result: z.boolean(),
 });
+
+export const pairedEncounterRowSchema = z
+  .object({
+    id: z.string(),
+    scheduled_start_at: pgTimestampSchema,
+    official_match_count: officialMatchCountSchema,
+    resolution_mode: resolutionModeSchema.nullable(),
+    home_team_id: z.string(),
+    away_team_id: z.string(),
+    round_id: z.string(),
+    round_number: z.number().int(),
+    total_rounds: z.number().int(),
+    stage_id: z.string(),
+    stage_kind: fixtureStageKindSchema,
+    stage_order: z.number().int(),
+  })
+  .transform((parsed): PairedEncounter => ({
+    encounter: {
+      id: asEncounterId(parsed.id),
+      scheduledStartAt: parsed.scheduled_start_at,
+      officialMatchCount: parsed.official_match_count,
+    },
+    resolutionMode: parsed.resolution_mode,
+    homeTeamId: asTeamId(parsed.home_team_id),
+    awayTeamId: asTeamId(parsed.away_team_id),
+    roundId: asFixtureRoundId(parsed.round_id),
+    roundNumber: parsed.round_number,
+    totalRounds: parsed.total_rounds,
+    stage: {
+      id: asFixtureStageId(parsed.stage_id),
+      kind: parsed.stage_kind,
+      order: parsed.stage_order,
+    },
+  }));
 
 export type PlanRow = z.infer<typeof planRowSchema>;
 export type EncounterRow = z.infer<typeof encounterRowSchema>;

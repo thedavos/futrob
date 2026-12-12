@@ -10,6 +10,7 @@ import {
   asActorId,
   asCompetitionId,
   asEncounterId,
+  asOfficialMatchSlotId,
   asOrganizationId,
   asTeamId,
   type ActorId,
@@ -18,6 +19,7 @@ import {
   type TeamId,
 } from "@futrob/shared-kernel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { CompetitionEncounterCursorKey } from "@/application/scheduling/paired-encounters.ts";
 import { stubFetch } from "@/http/http-app.harness.ts";
 import {
   createIsolatedSchema,
@@ -162,6 +164,131 @@ suite("competition Encounter list authorization on Postgres", () => {
       const large = await pageStatements(actorId, LARGE, 1);
       expect({ actorId, large }).toEqual({ actorId, large: small });
     }
+  });
+
+  /** A second active plan overlaps the first on kickoff, stage order and round number. */
+  async function extendFixture() {
+    const [plan] = await modules.scheduling.fixturePlans.listActive(ORG, LARGE);
+    const ids = othersOf(LARGE, 260).slice(50);
+    const league = asFixtureStageId("second-league");
+    const playoffs = asFixtureStageId("second-playoffs");
+    const round = (stageId: typeof league, number: number, offset: number) => {
+      const roundId = asFixtureRoundId(`${stageId}-round-${number}`);
+      const encounters = ids.slice(offset, offset + 70).map((id, index): FixtureEncounter => ({
+        id,
+        stageId,
+        roundId,
+        order: index + 1,
+        home: { kind: "team", teamId: RIVAL },
+        away: { kind: "team", teamId: OTHER },
+        scheduledStartAt: KICKOFF,
+        officialMatchCount: 2,
+        series: {
+          id: `series-${id}`,
+          resolutionMode: "aggregate_score",
+          officialMatches: [
+            { id: asOfficialMatchSlotId(`${id}:1`), slot: 1 },
+            { id: asOfficialMatchSlotId(`${id}:2`), slot: 2 },
+          ],
+        },
+      }));
+      return { id: roundId, stageId, number, scheduledStartAt: KICKOFF, encounters };
+    };
+    const stages: FixturePlan["stages"] = [
+      { id: league, kind: "league", order: 1, rounds: [round(league, 1, 0), round(league, 2, 70)] },
+      { id: playoffs, kind: "playoffs", order: 2, rounds: [round(playoffs, 1, 140)] },
+    ];
+    await modules.scheduling.fixturePlans.save({
+      ...plan!,
+      id: "second-plan",
+      generationVersion: 2,
+      format: "league-playoffs",
+      stages,
+    });
+    for (const { id, stageId } of stages.flatMap((stage) =>
+      stage.rounds.flatMap((entry) => entry.encounters),
+    )) {
+      await modules.scheduling.encounters.upsert({
+        encounterId: id,
+        organizationId: ORG,
+        competitionId: LARGE,
+        stageId,
+        homeTeamId: RIVAL,
+        awayTeamId: OTHER,
+        scheduledStartAt: KICKOFF,
+        officialMatchCount: 2,
+      });
+    }
+    return ids;
+  }
+
+  it("reads only the fixture rows needed by successive authorization batches (#438)", async () => {
+    await extendFixture();
+    async function fixtureReads(actorId: ActorId, competitionId: CompetitionId) {
+      const query = vi.spyOn(isolated.pool, "query");
+      const result = await page(actorId, competitionId, 1);
+      const reads = query.mock.calls.flatMap(([sql], index) =>
+        typeof sql === "string" && /FROM fixture_encounters/i.test(sql)
+          ? [query.mock.settledResults[index]]
+          : [],
+      );
+      query.mockRestore();
+      return { result, reads };
+    }
+    const read = (rowCount: number) => ({ type: "fulfilled", value: { rowCount } });
+    expect((await fixtureReads(STAFF, SMALL)).reads).toMatchObject([read(2)]);
+    expect((await fixtureReads(STAFF, LARGE)).reads).toMatchObject([read(64)]);
+    // Only the captain's own Encounter is visible. Scan beyond a fully denied batch
+    // to prove there is no second readable row.
+    expect(await fixtureReads(CAPTAIN, LARGE)).toMatchObject({
+      result: { ids: [ownOf(LARGE)], hasMore: false },
+      reads: [read(64), read(128), read(69)],
+    });
+  });
+
+  it("walks multiple active plans in legacy order across denials, tied kickoffs and rounds", async () => {
+    const ids = await extendFixture();
+    await grant(STAFF, ids[17]!, "deny");
+    await grant(STAFF, ids[150]!, "deny");
+    await isolated.pool.query(
+      `UPDATE fixture_encounters SET closed_without_result = true WHERE id = $1`,
+      [ids[1]],
+    );
+    await isolated.pool.query(
+      `UPDATE fixture_encounters SET away_slot = '{"kind":"bye"}' WHERE id = $1`,
+      [ids[2]],
+    );
+    await isolated.pool.query(
+      `UPDATE fixture_encounters SET scheduled_start_at = scheduled_start_at + interval '1 day' WHERE id = $1`,
+      [ids[3]],
+    );
+    const input = { actorId: STAFF, organizationId: ORG, competitionId: LARGE };
+    const full = await modules.listCompetitionEncounters.execute(input);
+    expect(full?.encounters).toHaveLength(257);
+    const limit = 25;
+    let after: CompetitionEncounterCursorKey | undefined;
+    const expected = full!.encounters;
+    for (let offset = 0; offset < expected.length; offset += limit) {
+      const current = await modules.listCompetitionEncounters.execute({
+        ...input,
+        pagination: { limit, after },
+      });
+      expect(current?.encounters).toEqual(expected.slice(offset, offset + limit));
+      expect(current?.hasMore).toBe(offset + limit < expected.length);
+      const last = current!.encounters.at(-1)!;
+      after = {
+        scheduledStartAt: last.scheduledStartAt,
+        stageOrder: last.round.stage.order,
+        roundNumber: last.round.number,
+        encounterId: last.encounterId,
+      };
+    }
+    const fixtures = modules.scheduling.fixturePlans;
+    expect(
+      await fixtures.listActivePairedEncounters({ ...input, organizationId: FOREIGN_ORG, limit }),
+    ).toEqual([]);
+    await fixtures.markSuperseded(ORG, LARGE, `${LARGE}:plan`);
+    expect((await page(STAFF, LARGE, 100))?.ids).toHaveLength(51);
   });
 
   async function seed(app: AppModules, schema: IsolatedSchema) {
