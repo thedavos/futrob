@@ -94,6 +94,46 @@ afterEach(() => {
 });
 
 describe("organization plan page", () => {
+  it.each([
+    ["active", "Confirmar cancelación al final del periodo"],
+    ["past_due", "Confirmar cancelación inmediata"],
+  ])(
+    "explains Paddle cancellation timing for %s before sending the command",
+    async (phase, label) => {
+      const user = userEvent.setup();
+      const calls: unknown[] = [];
+      serve({
+        allowed: true,
+        canRequest: true,
+        plan: () => Response.json(proPlanFixture),
+        payments: (body) => {
+          calls.push(body);
+          return Response.json({
+            enabled: true,
+            provider: "paddle",
+            publicKey: null,
+            receipts: [],
+            order: {
+              id: "ord_paid",
+              plan: "pro",
+              phase,
+              ending: false,
+              paidUntil: "2026-11-01T00:00:00Z",
+              canManage: false,
+              canCancel: true,
+              url: null,
+            },
+          });
+        },
+      });
+      renderRoute();
+      await user.click(await screen.findByRole("button", { name: "Cancelar" }));
+      expect(screen.getByText(/Paddle comprueba el estado/)).toBeTruthy();
+      expect(calls).not.toContainEqual({ action: "cancel", orderId: "ord_paid" });
+      await user.click(screen.getByRole("button", { name: label }));
+      await waitFor(() => expect(calls).toContainEqual({ action: "cancel", orderId: "ord_paid" }));
+    },
+  );
   it("offers checkout or manual requests according to the server country route", async () => {
     const user = userEvent.setup();
     serve({

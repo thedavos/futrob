@@ -29,6 +29,7 @@ describe.skipIf(!db)("billing privacy", () => {
 
   it("limits management to one subscription even when two organizations share a Paddle customer", async () => {
     const requests: string[] = [];
+    let scheduled = false;
     const provider = paddle(
       async (input, init) => {
         const path = new URL(String(input)).pathname;
@@ -36,6 +37,7 @@ describe.skipIf(!db)("billing privacy", () => {
         if (path === "/subscriptions/sub_first/cancel") {
           expect(init?.method).toBe("POST");
           expect(JSON.parse(String(init?.body))).toEqual({ effective_from: "next_billing_period" });
+          scheduled = true;
           return Response.json({ data: {} });
         }
         if (path === "/subscriptions/sub_first")
@@ -44,7 +46,7 @@ describe.skipIf(!db)("billing privacy", () => {
               id: "sub_first",
               customer_id: "ctm_shared",
               status: "active",
-              scheduled_change: { action: "cancel" },
+              scheduled_change: scheduled ? { action: "cancel" } : null,
             },
           });
         if (path === "/transactions")
@@ -106,6 +108,7 @@ describe.skipIf(!db)("billing privacy", () => {
     expect((await first({ action: "cancel", orderId: "first" })).status).toBe(200);
     expect(await status()).toMatchObject({ ending: true, canCancel: false });
     expect(requests).toEqual([
+      "/subscriptions/sub_first",
       "/subscriptions/sub_first/cancel",
       "/subscriptions/sub_first",
       "/transactions",
@@ -114,6 +117,78 @@ describe.skipIf(!db)("billing privacy", () => {
       (await isolated.pool.query("SELECT ending FROM billing_orders WHERE id='second'")).rows,
     ).toEqual([{ ending: false }]);
   });
+
+  it.each([true, false])(
+    "immediately stops an overdue Paddle renewal, synchronous confirmation %s",
+    async (synchronous) => {
+      const suffix = synchronous ? "paid_sync" : "paid_async";
+      const calls: string[] = [];
+      let canceled = false;
+      const provider = paddle(
+        async (input, init) => {
+          const path = new URL(String(input)).pathname;
+          calls.push(path);
+          if (path === "/subscriptions/sub_" + suffix + "/cancel") {
+            expect(init?.method).toBe("POST");
+            expect(JSON.parse(String(init?.body))).toEqual({ effective_from: "immediately" });
+            canceled = synchronous;
+            return Response.json({ data: {} });
+          }
+          expect(path).toBe("/subscriptions/sub_" + suffix);
+          return Response.json({
+            data: {
+              id: "sub_" + suffix,
+              customer_id: "ctm_late",
+              status: canceled ? "canceled" : "past_due",
+              scheduled_change: canceled ? null : { action: "cancel" },
+            },
+          });
+        },
+        { pro: "pri_pro", league: "pri_league" },
+        "key",
+        "hook",
+        true,
+        "test_token",
+      );
+      const { app } = buildAppWithModules(stubFetch, [], {
+        pool: isolated.pool,
+        payments: { routes: { PE: "paddle" }, providers: { paddle: provider } },
+      });
+      const response = await app.request("/api/v1/organizations", {
+        method: "POST",
+        headers: serviceHeaders("first"),
+        body: JSON.stringify({ name: "Overdue league " + suffix, timeZone: "UTC" }),
+      });
+      const { organizationId } = await parseResponse(createOrganizationResponseSchema, response);
+      await isolated.pool.query(
+        `INSERT INTO billing_orders(id,organization_id,provider,country,plan_key,price_id,phase,customer_id,subscription_id,paid_until,ending)
+      VALUES($2,$1,'paddle','PE','pro','pri_pro','past_due','ctm_late',$3,'2026-11-01',true)`,
+        [organizationId, suffix, "sub_" + suffix],
+      );
+      const post = (body: unknown) =>
+        app.request("/api/v1/organizations/" + organizationId + "/billing/payments", {
+          method: "POST",
+          headers: serviceHeaders("first"),
+          body: JSON.stringify(body),
+        });
+      const status = async () =>
+        (await parseResponse(paymentStatusSchema, await post({ action: "status", country: "PE" })))
+          .order;
+      const cancel = () => post({ action: "cancel", orderId: suffix });
+      expect(await status()).toMatchObject({ phase: "past_due", canCancel: true });
+      expect((await cancel()).status).toBe(synchronous ? 200 : 503);
+      if (!synchronous) {
+        expect(await status()).toMatchObject({ phase: "past_due", ending: false, canCancel: true });
+        canceled = true;
+        expect((await cancel()).status).toBe(200);
+      }
+      expect(await status()).toBeNull();
+      expect(
+        (await isolated.pool.query("SELECT phase FROM billing_orders WHERE id=$1", [suffix])).rows,
+      ).toEqual([{ phase: "closed" }]);
+      expect(calls.filter((path) => path.endsWith("/cancel"))).toHaveLength(1);
+    },
+  );
 
   it("suppresses queued and renewal receipts after erasure and preserves the original consent", async () => {
     const { pool } = isolated;

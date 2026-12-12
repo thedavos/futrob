@@ -25,6 +25,20 @@ export function paddle(
     sandbox ? "https://sandbox-api.paddle.com" : "https://api.paddle.com",
     secret,
   );
+  const readSubscription = async (id: string) => {
+    const { data: sub } = z
+      .object({
+        data: z.object({
+          id: remoteId,
+          status: z.string(),
+          customer_id: remoteId,
+          scheduled_change: z.object({ action: z.string() }).nullable(),
+        }),
+      })
+      .parse(await api("/subscriptions/" + id));
+    if (sub.id !== id) unavailable();
+    return sub;
+  };
   return {
     key: "paddle",
     publicKey,
@@ -45,10 +59,15 @@ export function paddle(
     // A Paddle customer can pay for multiple organizations. Never issue a customer-wide session.
     async cancel(o) {
       if (o.subscription) {
-        if (!o.ending)
-          await api("/subscriptions/" + o.subscription + "/cancel", {
-            effective_from: "next_billing_period",
-          });
+        const sub = await readSubscription(o.subscription);
+        if (sub.customer_id !== o.customer) unavailable();
+        if (sub.status === "canceled") return;
+        if (sub.status === "active" && sub.scheduled_change?.action === "cancel") return;
+        if (sub.status !== "active" && sub.status !== "past_due") unavailable();
+        // A scheduled cancellation leaves the overdue transaction eligible for retries.
+        await api("/subscriptions/" + o.subscription + "/cancel", {
+          effective_from: sub.status === "past_due" ? "immediately" : "next_billing_period",
+        });
         return;
       }
       await api(
@@ -67,21 +86,11 @@ export function paddle(
         if (!data.subscription_id) return { phase: "pending" };
         id = data.subscription_id;
       }
-      const { data: sub } = z
-        .object({
-          data: z.object({
-            id: remoteId,
-            status: z.string(),
-            customer_id: remoteId,
-            scheduled_change: z.object({ action: z.string() }).nullable(),
-          }),
-        })
-        .parse(await api("/subscriptions/" + id));
-      if (sub.id !== id) unavailable();
+      const sub = await readSubscription(id);
       const link = {
         subscription: id,
         customer: sub.customer_id,
-        ending: sub.scheduled_change?.action === "cancel",
+        ending: sub.status === "active" && sub.scheduled_change?.action === "cancel",
       };
       if (sub.status === "canceled") return { ...link, phase: "closed" };
       if (sub.status !== "active") return { ...link, phase: "past_due" };

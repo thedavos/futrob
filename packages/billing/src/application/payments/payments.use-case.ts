@@ -62,7 +62,10 @@ function unavailable(): never {
 
 function canCancel(order: PaymentOrder): boolean {
   if (order.subscription)
-    return order.provider === "culqi" || (order.provider === "paddle" && !order.ending);
+    return (
+      order.provider === "culqi" ||
+      (order.provider === "paddle" && (!order.ending || order.phase === "past_due"))
+    );
   return !!order.checkout && order.provider !== "culqi";
 }
 
@@ -176,7 +179,15 @@ export class PaymentsUseCase {
           const current = await store.current(organizationId);
           if (current?.id === order.id) await this.apply(current, { phase: "closed" });
         });
-      } else await this.sync(organizationId, order.id);
+      } else {
+        await this.sync(organizationId, order.id);
+        if (order.provider === "paddle") {
+          // A successful POST alone does not confirm that retries have stopped.
+          const updated = await store.current(organizationId);
+          if (updated?.id === order.id && !(updated.phase === "active" && updated.ending))
+            unavailable();
+        }
+      }
       return { url: null };
     }
     return conflict();

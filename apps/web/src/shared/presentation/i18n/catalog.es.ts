@@ -473,6 +473,8 @@ export const es = {
   "billing.pay.resume": "Continuar pago",
   "billing.pay.manage": "Gestionar suscripción y facturas",
   "billing.pay.refresh": "Verificar pago",
+  "billing.pay.paddleTiming":
+    "Paddle comprueba el estado del cobro. Si la renovación está impaga, la cancelación es inmediata. Si la suscripción está activa, termina al final del periodo pagado.",
   "billing.pay.confirmEnd": "Confirmar cancelación al final del periodo",
   "billing.pay.confirm": "Confirmar cancelación inmediata",
   "billing.pay.cancel": "Cancelar",
@@ -1005,7 +1007,7 @@ export const es = {
     "Al contratar Pro o Liga autorizas el cobro mensual al precio indicado hasta cancelar. En Plan y uso puedes gestionar la renovación y consultar el proveedor. Cancelar una solicitud manual no cancela una suscripción pagada.",
   "legal.refunds.charges.title": "Cancelaciones y devoluciones",
   "legal.refunds.charges.body":
-    "Cancelar detiene renovaciones futuras. En Culqi la cancelación es inmediata. En los demás casos consulta la fecha efectiva en el portal. El reembolso se tramita por separado según la operación, el proveedor y tus derechos legales.",
+    "Cancelar detiene renovaciones futuras. En Culqi la cancelación es inmediata. En Paddle, la baja es inmediata si hay una renovación impaga y al final del periodo pagado si la suscripción está activa. En Stripe consulta la fecha efectiva en el portal. El reembolso se tramita por separado según la operación, el proveedor y tus derechos legales.",
   "legal.refunds.ask.title": "Cómo pedirlo",
   "legal.refunds.ask.body":
     "Contacta al operador de Futrob (Davion Software) desde la cuenta o el canal de soporte publicado. Conserva el identificador de la organización y, si lo hay, el del cargo.",

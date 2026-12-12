@@ -157,7 +157,9 @@ export function PaymentControls({
             {t(planNameKey(order.plan))} · {t(`billing.pay.${order.phase}`)}{" "}
             {order.paidUntil ? formatPlanDate(order.paidUntil, locale) : ""}
           </Caption>
-          {order.ending ? <Caption>{t("billing.pay.ending")}</Caption> : null}
+          {order.ending && !(data.provider === "paddle" && order.phase === "past_due") ? (
+            <Caption>{t("billing.pay.ending")}</Caption>
+          ) : null}
           <div {...applyStyles(styles.actions)}>
             {order.url ? (
               <Button
@@ -185,6 +187,9 @@ export function PaymentControls({
             >
               {t("billing.pay.refresh")}
             </Button>
+            {confirm && data.provider === "paddle" && order.paidUntil ? (
+              <Caption>{t("billing.pay.paddleTiming")}</Caption>
+            ) : null}
             {order.canCancel ? (
               <Button
                 variant="destructive"
@@ -198,7 +203,7 @@ export function PaymentControls({
                 {t(
                   !confirm
                     ? "billing.pay.cancel"
-                    : data.provider === "paddle" && order.paidUntil
+                    : data.provider === "paddle" && order.phase === "active"
                       ? "billing.pay.confirmEnd"
                       : "billing.pay.confirm",
                 )}

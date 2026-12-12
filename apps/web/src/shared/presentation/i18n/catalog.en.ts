@@ -470,6 +470,8 @@ export const en: Catalog = {
   "billing.pay.resume": "Continue payment",
   "billing.pay.manage": "Manage subscription and invoices",
   "billing.pay.refresh": "Check payment",
+  "billing.pay.paddleTiming":
+    "Paddle checks the current payment status. Cancellation is immediate for an overdue renewal and takes effect at the end of the paid period for an active subscription.",
   "billing.pay.confirmEnd": "Confirm cancellation at the end of the period",
   "billing.pay.confirm": "Confirm immediate cancellation",
   "billing.pay.cancel": "Cancel",
@@ -999,7 +1001,7 @@ export const en: Catalog = {
     "When you subscribe to Pro or League you authorize monthly charges at the displayed price until cancellation. Manage renewal and check the provider in Plan & usage. Withdrawing a manual request does not cancel a paid subscription.",
   "legal.refunds.charges.title": "Cancellations and refunds",
   "legal.refunds.charges.body":
-    "Cancellation stops future renewals. Culqi cancellations are immediate. Otherwise check the effective date in the portal. Refunds are handled separately according to the transaction, provider and your legal rights.",
+    "Cancellation stops future renewals. Culqi cancellations are immediate. Paddle cancels immediately for an overdue renewal and at the end of the paid period for an active subscription. For Stripe, check the effective date in the portal. Refunds are handled separately according to the transaction, provider and your legal rights.",
   "legal.refunds.ask.title": "How to ask",
   "legal.refunds.ask.body":
     "Contact the Futrob operator (Davion Software) from the account or the published support channel. Keep the organization identifier and, if there is one, the charge identifier.",
