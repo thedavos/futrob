@@ -12,7 +12,7 @@ const styles = stylex.create({
     color: colors.foreground,
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 700px) minmax(0, 1fr)",
+      [media.lg]: "min(50%, max(700px, 100% - 100svh)) minmax(0, 1fr)",
     },
   },
   formPanel: {
@@ -72,8 +72,8 @@ const styles = stylex.create({
     },
     padding: {
       default: null,
-      [media.lg]: "3.5rem",
-      [media.xl]: "5rem",
+      [media.lg]: "3rem",
+      [media.xl]: "clamp(3rem, 20svh - 6.25rem, 5rem)",
     },
   },
   image: {
@@ -97,6 +97,7 @@ const styles = stylex.create({
       "linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), color-mix(in oklab, var(--background) 40%, transparent), color-mix(in oklab, var(--background) 15%, transparent))",
   },
   copy: {
+    containerType: "inline-size",
     position: "relative",
     zIndex: 10,
     display: "flex",
@@ -104,6 +105,9 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: "1.5rem",
     color: colors.foreground,
+  },
+  headline: {
+    fontSize: "min(12cqi, 6.75svh, var(--text-6xl))",
   },
   highlight: {
     color: colors.primary,
@@ -137,7 +141,7 @@ export function AuthTunnelShell({ children }: Readonly<{ children: ReactNode }>)
         <div aria-hidden="true" {...applyStyles(styles.wash)} />
 
         <div {...applyStyles(styles.copy)}>
-          <p {...applyStyles(typography.display)}>
+          <p {...applyStyles(typography.display, styles.headline)}>
             {t("auth.tunnel.headlinePrefix")}{" "}
             <span {...applyStyles(styles.highlight)}>{t("auth.tunnel.headlineHighlight")}</span>
             {t("auth.tunnel.headlineSuffix")}
