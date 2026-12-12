@@ -5,6 +5,7 @@ import {
   competitionApplySearchSchema,
 } from "./competition-apply-search.ts";
 import {
+  exploreCompetitionShareUrl,
   clearedExploreSearch,
   exploreCompetitionsSearchSchema,
   exploreQueryFromSearch,
@@ -13,6 +14,15 @@ import {
 } from "./explore-search.ts";
 
 describe("explore competitions search", () => {
+  it("shares only a single encoded identifier, without handoff or invitation parameters", () => {
+    const url = new URL(
+      exploreCompetitionShareUrl("cup/2?apply=true#entry"),
+      "https://example.test",
+    );
+    expect(url.pathname).toBe("/player/competitions/cup%2F2%3Fapply%3Dtrue%23entry");
+    expect(url.search).toBe("");
+    expect(url.hash).toBe("");
+  });
   it("keeps valid filters and drops unknown values", () => {
     const search = exploreCompetitionsSearchSchema.parse({
       q: "  Liga  ",

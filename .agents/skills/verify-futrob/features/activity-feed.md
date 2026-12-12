@@ -5,14 +5,16 @@ Operators read organization activity, and players read their directed invitation
 ## Sub-features
 
 - `feed-organization` covers organization home, `/orgs/$orgId/activity`, pagination, and operator permission denial.
-- `feed-player` covers `/player`, its activity CTA, `/player/activity`, and the empty personal feed. Captain and vice-captain rows are scoped to the competition where they represent a team.
+- `feed-player` covers `/player`, its activity CTA, `/player/activity`, the four personal filters, local date groups, and the empty personal feed. Captain and vice-captain rows are scoped to the competition where they represent a team.
 - `feed-pending` covers the account's **Con pendientes** sidebar layout in organization, competition, and personal spaces. Closed and expired rows stay out of Pending.
 - `feed-actions` covers publication, selection confirmation, disputes, directed roster invitations, reschedule negotiation and expiry, registration decisions, audience isolation, and command replay.
 
 ## How to get to it (user POV)
 
 - Organization home → **Actividad reciente** → **Ver toda la actividad** → full activity → row destination. Use the workspace selector to return to the organization or personal home.
-- Personal **Inicio** → **Actividad reciente** → **Ver toda la actividad** → `/player/activity` → row destination.
+- Personal **Inicio** → first open team confirmation or reschedule → Match Center with `from=player-matches` → personal competition matches. **Ver pendientes** opens `/player/activity?filter=pending`. An invitation alone must not displace the next match. After responding, return to Home and check that the pending action has cleared.
+- Personal **Inicio** → **Forma reciente · EA** → **Ver estadísticas**. Compare the most recent outcomes and sample with the active club’s EA readback. **Ver mi partido** or the compact EA result opens provider detail. **Mis partidos** opens the personal list. Keep official results separate.
+- Personal **Inicio** → header **Actividad** or **Actividad reciente** → **Ver toda la actividad** → `/player/activity` → row destination. Check keyboard focus and a minimum 44 × 44 px target on each personal filter, including `All` in English on desktop.
 - Account menu → **Configuración** (dialog title **Cuenta**, **Preferencias**) → **Barra lateral** → **Con pendientes**. The layout saves on select (`Guardado.`), then **Cerrar**. Pending follows the current workspace. Select **Navegación** to restore navigation links.
 - Direct URLs reach the same authenticated pages. The organization endpoint still requires `encounters.results.approve` at organization scope. An ordinary member or another organization's operator receives 403.
 
@@ -50,7 +52,8 @@ Modes are `inspect`, `selections`, `invitations`, `reschedules`, `expiry`, `regi
 
 - A token-only invitation has no activity audience in this delivery. Directed invitation lookup uses a game identifier, not an email or actor ID. Token invitations and email remain MAIL-01 work.
 - Mobile reads remain MOB-06. Responsive web screenshots do not prove native clients.
-- Type and status filter controls remain deferred. Existing HTTP status/action filters support Pending without filter controls on the full screen.
+- **Todas** is the default. **Pendientes** sends `status=open` and `requiresAction=true` on every cursor. **Partidos** and **Invitaciones** filter loaded pages locally. Check a first page without a match, load more, then verify the exhausted empty state resets to **Todas**. Verify the filter survives reload and browser Back.
+- Check keyboard selection and focus after reset, local time groups, ES/EN at 360/390 px and desktop, 44 px targets, loading, retry on the failed cursor, and hidden previous rows on 401/403. An approved registration opens the personal matches list. A rejected registration opens the readable competition detail.
 - The account defaults to the navigation sidebar. An absent Pending section can mean its layout has not been selected.
 - A rejected registration decision must lead somewhere the applicant can still read. Check the row destination as well as its title and status.
 - The expiry runner needs a provisioned `SCHEDULING_SYSTEM_ACTOR_ID`. A clock advanced in one API instance does not advance the default-clock API or browser.

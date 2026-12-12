@@ -7,14 +7,18 @@ import type {
   GetMyRecentMatchesResponse,
   PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
 import type { MatchSortOrder, PlayerMatchesView } from "./player-match-view.ts";
 import {
   ProviderMatchDetailView,
   type ProviderMatchDetailViewState,
 } from "./provider-match-detail-page.tsx";
-import { recentMatchListSummary, useMyRecentMatchQuery } from "./statistics-queries.ts";
+import {
+  recentMatchesKey,
+  playerDataScope,
+  recentMatchListSummary,
+  useMyRecentMatchQuery,
+} from "./statistics-queries.ts";
 
 export function ProviderMatchDetailQuery({
   externalMatchId,
@@ -28,10 +32,11 @@ export function ProviderMatchDetailQuery({
   readonly view: PlayerMatchesView;
 }) {
   const selectedClub = useWorkspaceSelectedClubId();
+  const scope = playerDataScope(selectedClub.player);
   const queryClient = useQueryClient();
   const listSummary = recentMatchListSummary(
     queryClient.getQueryData<GetMyRecentMatchesResponse>(
-      queryKeys.gameData.meRecentMatches(selectedClub.externalClubId),
+      recentMatchesKey(selectedClub.externalClubId, scope),
     ),
     providerKey,
     externalMatchId,
@@ -43,6 +48,7 @@ export function ProviderMatchDetailQuery({
       providerKey,
     },
     selectedClub.profileReady,
+    scope,
   );
   const state = selectedClub.profileReady
     ? toProviderMatchDetailViewState({

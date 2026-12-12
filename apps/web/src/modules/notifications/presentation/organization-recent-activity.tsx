@@ -6,7 +6,6 @@ import { CaretRightIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
-  Button,
   Caption,
   Card,
   CardContent,
@@ -15,6 +14,7 @@ import {
   TextLink,
   typography,
 } from "@futrob/ui";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { ActivityFeedList, ActivityFeedSkeleton } from "./activity-feed-list.tsx";
 import { FutrobApiError } from "@futrob/sdk";
@@ -22,6 +22,16 @@ import { useRecentActivityQuery } from "./activity-queries.ts";
 import { RECENT_ACTIVITY_LIMIT, type ActivityFeedSource } from "./activity-sources.ts";
 
 const styles = stylex.create({
+  personal: {
+    backgroundColor: "transparent",
+    borderWidth: 0,
+  },
+  personalHeader: {
+    padding: 0,
+    minHeight: "var(--control-height-touch)",
+    flexWrap: "wrap",
+  },
+  personalContent: { paddingInline: 0 },
   card: {
     display: "flex",
     minWidth: 0,
@@ -36,6 +46,7 @@ const styles = stylex.create({
     padding: "1.25rem",
   },
   action: {
+    minHeight: "var(--control-height-touch)",
     display: "inline-flex",
     alignItems: "center",
     gap: "0.25rem",
@@ -54,12 +65,6 @@ const styles = stylex.create({
     paddingInline: "1.25rem",
     paddingBottom: "1.25rem",
   },
-  error: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.75rem",
-  },
 });
 
 export type OrganizationRecentActivityState =
@@ -69,10 +74,12 @@ export type OrganizationRecentActivityState =
 
 function RecentActivityView({
   source,
+  embedded,
   state,
   now,
 }: {
   readonly source: ActivityFeedSource;
+  readonly embedded?: boolean;
   readonly state: OrganizationRecentActivityState;
   readonly now?: Date;
 }) {
@@ -80,8 +87,8 @@ function RecentActivityView({
   const hasRows = state.status === "success" && state.activities.length > 0;
 
   return (
-    <Card className={styles.card}>
-      <CardHeader className={styles.header}>
+    <Card className={[styles.card, embedded && styles.personal]}>
+      <CardHeader className={[styles.header, embedded && styles.personalHeader]}>
         <Heading className={typography.title}>{t("activity.recent.title")}</Heading>
         {hasRows ? (
           <TextLink
@@ -100,15 +107,10 @@ function RecentActivityView({
           </TextLink>
         ) : null}
       </CardHeader>
-      <CardContent className={styles.content}>
+      <CardContent className={[styles.content, embedded && styles.personalContent]}>
         {state.status === "pending" ? <ActivityFeedSkeleton /> : null}
         {state.status === "error" ? (
-          <div {...applyStyles(styles.error)} role="alert">
-            <Caption>{t("activity.error")}</Caption>
-            <Button dense onClick={state.retry} variant="outline">
-              {t("common.retry")}
-            </Button>
-          </div>
+          <RetryAlert message={t("activity.error")} retry={state.retry} t={t} />
         ) : null}
         {state.status === "success" && state.activities.length === 0 ? (
           <Caption>
@@ -129,7 +131,13 @@ function RecentActivityView({
   );
 }
 
-function RecentActivity({ source }: { readonly source: ActivityFeedSource }) {
+function RecentActivity({
+  source,
+  embedded,
+}: {
+  readonly source: ActivityFeedSource;
+  readonly embedded?: boolean;
+}) {
   const query = useRecentActivityQuery(source);
   if (query.error instanceof FutrobApiError && query.error.status === 403) return null;
   const state: OrganizationRecentActivityState = query.isPending
@@ -137,7 +145,7 @@ function RecentActivity({ source }: { readonly source: ActivityFeedSource }) {
     : query.isError
       ? { status: "error", retry: () => void query.refetch() }
       : { status: "success", activities: query.data.activities };
-  return <RecentActivityView source={source} state={state} />;
+  return <RecentActivityView source={source} state={state} embedded={embedded} />;
 }
 
 export function OrganizationRecentActivityView({
@@ -159,8 +167,8 @@ export function OrganizationRecentActivity({
   return <RecentActivity source={{ kind: "organization", organizationId }} />;
 }
 
-export function PlayerRecentActivity() {
-  return <RecentActivity source={{ kind: "mine" }} />;
+export function PlayerRecentActivity({ embedded }: { readonly embedded?: boolean }) {
+  return <RecentActivity source={{ kind: "mine" }} embedded={embedded} />;
 }
 
 export function PlayerRecentActivityView({

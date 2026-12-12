@@ -1,6 +1,6 @@
 # Explore competitions
 
-Authenticated players browse published competitions across organizations, filter the catalog in the URL, open a minimal detail, and share that URL. Drafts stay hidden. Self-registration is out of scope.
+Authenticated players browse discoverable competitions, filter the catalog, check entry status and open the appropriate action. Drafts stay hidden. Application proof requires a competition in registration.
 
 ## Sub-features
 
@@ -10,7 +10,7 @@ Authenticated players browse published competitions across organizations, filter
 - `explore-empty-none` shows `Aún no hay competiciones publicadas` when the catalog is empty without filters.
 - `explore-detail` opens `/player/competitions/$competitionId` from `Ver competición`.
 - `explore-unlisted` hides a competition from every list: on the organizer overview `/orgs/$orgId/competitions/$competitionId`, card `Visibilidad en Explorar`, switch `Mostrar en Explorar`. Off reads `Oculta de Explorar: solo quien tenga el enlace podrá verla.`; the detail URL still opens.
-- `explore-share` copies that detail URL and confirms with toast `Enlace copiado`.
+- `explore-share` distinguishes the signed-in player link from a listed public portal. Both confirm a successful copy with `Enlace copiado`.
 
 ## How to get to it (user POV)
 
@@ -30,8 +30,12 @@ Preconditions:
 - **Ready or empty.** If items exist, the status region names the count (`1 competición` / `N competiciones`). Each card has `Ver competición` and a share control whose accessible name is `Compartir competición` (icon button, not a text label). A published competition shows badge `En curso` (not the wire status `published`). Organizer/staff of the owning org also see `Gestionar`. If none exist and the URL has no filters, the empty title is `Aún no hay competiciones publicadas`.
 - **Filtered empty (only if you can force no matches).** Set `?q=zzzzzzzz`. The empty title is `No encontramos competiciones`. Choose `Limpiar búsqueda y filtros`. The search box is empty and `q` leaves the URL.
 - **Detail.** From a card, choose `Ver competición`. The URL is `/player/competitions/<id>`. The heading is the competition name. An unknown or draft id shows `Competición no disponible`.
+- **Detail and access.** Check 360 and 390 px widths and desktop. The cover, organizer, status and four chips precede the main action on narrow screens. At 56 rem of available width the action stays on the right. Compare the approved count to the maximum. A missing maximum has no progress bar. Verify dates, timezone, ES/EN labels, focus order, 44 px targets, long names and a failed image.
+- **Role and application.** Check `Gestionar` against scoped `competitions.update`, including staff without that permission. With competition membership check the matches link. With neither, check the open form, landing handoff with focus and team name, closed state, pending and rejected status. Confirm an authorized application against the actor's own application readback. A failed permissions or application read must not expose a fresh form. Check retry, denied access, not found and both breadcrumb exits.
+- **Portal and copy.** As a signed-in player with no membership or participation, open a published, paused or finished competition. Check the organization logo (monogram on failure), public rules and public page against the detail response. Verify that management and participant actions are absent. During registration keep the logo without a portal. With an older response, use only the matching membership as a fallback. A missing slug must never be guessed. A rules 404 removes portal links. A transient rules error is retryable. Check `Copiar enlace para jugadores` yields only `/player/competitions/<id>` on the current origin even from a prefilled application. Check `Copiar enlace público` yields only `/<organizationSlug>/<competitionId>` and opens anonymously. No public copy action for unlisted competitions. Deny both clipboard methods and verify inline feedback. Record only sanitized URLs.
+- **Approved application.** As the applicant, open a competition showing `Equipo inscrito`. Choose `Ver partidos de la competición` and check the URL is `/player/competitions/<id>/matches` with heading `Partidos`. Browser Back returns to the application status. A pending or rejected application alone does not grant that action.
 - **Unlisted.** As the organizer, turn `Mostrar en Explorar` off on the overview. The competition leaves `/player/competitions/explore` for another actor and the landing list; `/player/competitions/<id>` still shows it. A member without `competitions.update` gets 403 from `PUT /api/v1/organizations/<org>/competitions/<id>/explore-listing`. Turn it back on and it returns.
-- **API twin.** `npm run cli -- e2e-golden-path --actor <id>` then `npm run cli -- comp-explore --actor <id> --json`. The published id appears. `comp-explore-show <id>` returns the same name.
+- **API twin.** `npm run cli -- e2e-golden-path --actor <id>` then `npm run cli -- comp-explore --actor <id> --json`. The published id appears. `comp-explore-show <id>` returns the same name. Confirm only the authenticated detail adds the organization slug and logo. Check that the public rules URL works anonymously and that a draft remains inaccessible.
 - **Proof.** Screenshot + ARIA of the explore list or the applicable empty state, plus the detail heading or not-found state.
 
 ## Gotchas
@@ -40,5 +44,5 @@ Preconditions:
 - Unknown or draft ids must be opened as `/player/competitions/<id>`. A bare `/competitions/<id>` is a different generic `Not Found`, not `Competición no disponible`.
 - `draft` and `archived` never appear, even with a guessed id.
 - `Gestionar` appears only for organizer/staff of the owning organization. `Tu equipo participa` is presentational; the manage route still authorizes.
-- Share confirmation is the toast `Enlace copiado` in region `Notificaciones` (the app-wide `Toast` viewport, `aria-live=polite`), from the card and from the detail header `Compartir`. The header icon swaps to a check after a successful clipboard write; a clipboard-permission miss shows no toast.
-- Self-registration is out of this seed. A competition in `registration` can show an apply form on detail for a visitor; organizer `Gestionar` hides that form. Do not treat a published detail with `Gestionar` as proof of apply.
+- Share confirmation is the toast `Enlace copiado` in region `Notificaciones` (the app-wide `Toast` viewport, `aria-live=polite`), from the card and from each detail copy action. Only the activated button changes to a check. Failed writes on detail show an inline error.
+- Self-registration is out of this seed. A competition in `registration` can show an apply form on detail for a visitor; a scoped manager sees `Gestionar` in place of that form. Do not treat a published detail with `Gestionar` as proof of apply.

@@ -1,3 +1,4 @@
+import { publicRulesFixture } from "@/modules/public-portal/presentation/public-portal.fixtures.ts";
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -21,6 +22,7 @@ import { ExploreCompetitionDetailPage } from "./explore-competition-detail-page.
 import { PlayerCompetitionsExplorePage } from "./explore-competitions-page.tsx";
 import {
   exploreAccessibleFixture,
+  seedExploreAccess,
   exploreCompetitionFixture,
   exploreMembershipsFixture,
   explorePageFixture,
@@ -63,6 +65,8 @@ function configureScenario(id: ScenarioId): void {
     competitions: { competitions: [] },
     explore: explorePageFixture(),
     exploreNext: null,
+    application: { application: null },
+    exploreDetail: exploreCompetitionFixture(),
   });
   switch (id) {
     case "ready":
@@ -132,12 +136,19 @@ function ExploreStoryShell({
 }) {
   const client = useMemo(() => {
     configureScenario(scenario);
-    return new QueryClient({
+    const next = new QueryClient({
       defaultOptions: {
         queries: { retry: false, staleTime: Infinity, gcTime: Infinity },
         mutations: { retry: false },
       },
     });
+    for (const { competition } of explorePageFixture().items)
+      seedExploreAccess(
+        next,
+        competition,
+        scenario === "manager" && competition.organizationId === "org-cuervos",
+      );
+    return next;
   }, [scenario]);
 
   const router = useMemo(() => {
@@ -164,7 +175,12 @@ function ExploreStoryShell({
       path: "/player/competitions/$competitionId",
       component: function DetailRoutePage() {
         const { competitionId } = detailRoute.useParams();
-        return <ExploreCompetitionDetailPage competitionId={competitionId} />;
+        return (
+          <ExploreCompetitionDetailPage
+            competitionId={competitionId}
+            readRules={async () => ({ status: "ready", data: { rules: publicRulesFixture } })}
+          />
+        );
       },
     });
     const competitionsRoute = createRoute({
@@ -177,8 +193,19 @@ function ExploreStoryShell({
       path: "/orgs/$orgId/competitions/$competitionId",
       component: () => <p>Gestionar competición</p>,
     });
+    const matchesRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/player/competitions/$competitionId/matches",
+      component: () => <p>Partidos de la competición</p>,
+    });
     return createRouter({
-      routeTree: rootRoute.addChildren([exploreRoute, detailRoute, competitionsRoute, manageRoute]),
+      routeTree: rootRoute.addChildren([
+        exploreRoute,
+        detailRoute,
+        competitionsRoute,
+        manageRoute,
+        matchesRoute,
+      ]),
       history: createMemoryHistory({ initialEntries: [initialPath] }),
     });
   }, [initialPath]);

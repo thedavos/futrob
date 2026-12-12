@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { MS_PER_DAY, type ClockPort } from "@futrob/shared-kernel";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
   GetMyGameProfileResponse,
@@ -7,6 +9,7 @@ import type {
 } from "@futrob/api-contracts";
 import { useMyAccessibleCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import {
+  playerDataScope,
   useMyGameProfileQuery,
   useMyRecentMatchesQuery,
 } from "@/modules/statistics/presentation/statistics-queries.ts";
@@ -18,8 +21,9 @@ import {
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   resolvePlayerHome,
+  homeLead,
+  nextLeadChange,
   type PlayerHomeFacts,
-  type PlayerHomeHeaderCta,
   type PlayerHomeLayout,
 } from "./player-home-model.ts";
 
@@ -34,24 +38,18 @@ export type PlayerHomeSlots = {
   readonly invitations: PlayerHomeSlotStatus;
   readonly eaCard: PlayerHomeSlotStatus;
   readonly performance: PlayerHomeSlotStatus;
-  readonly bottomLeft: PlayerHomeSlotStatus;
-  readonly bottomRight: PlayerHomeSlotStatus;
+  readonly lastMatch: PlayerHomeSlotStatus;
+  readonly competitions: PlayerHomeSlotStatus;
 };
 
 export type PlayerHomeView =
-  | {
-      readonly phase: "loading";
-      readonly loadingGrid: "onboarding" | "dashboard";
-      readonly headerCta: "matches";
-      readonly refreshMatches: () => Promise<void>;
-      readonly matchesRefreshing: boolean;
-    }
+  | { readonly phase: "loading" }
+  | { readonly phase: "error"; readonly retry: () => void }
   | {
       readonly phase: "ready";
       readonly layout: PlayerHomeLayout;
       readonly facts: PlayerHomeFacts;
       readonly slots: PlayerHomeSlots;
-      readonly headerCta: PlayerHomeHeaderCta;
       readonly refreshMatches: () => Promise<void>;
       readonly matchesRefreshing: boolean;
     };
@@ -71,33 +69,32 @@ export function usePlayerHome(
 ): PlayerHomeView {
   const queryClient = useQueryClient();
   const profileQuery = useMyPlayerProfileQuery();
-  const recentQuery = useMyRecentMatchesQuery(externalClubId, profileReady);
-  const gameProfileQuery = useMyGameProfileQuery(
-    externalClubId ? { externalClubId } : {},
+  const recentQuery = useMyRecentMatchesQuery(
+    externalClubId,
     profileReady,
+    playerDataScope(profileQuery.data),
   );
+  const profileScope = externalClubId ? { externalClubId } : {};
+  const gameProfileQuery = useMyGameProfileQuery(profileScope, profileReady);
   const competitionsQuery = useMyAccessibleCompetitionsQuery();
   const invitationsQuery = useMyRosterInvitationsQuery();
   const nextEncounterQuery = useMyNextEncounterQuery(profileReady);
 
-  const refreshMatches = () =>
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.gameData.meRecentMatches(externalClubId),
-    });
+  const refreshMatches = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.gameData.meRecentMatches(externalClubId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.gameData.meGameProfile(profileScope),
+        exact: true,
+      }),
+    ]);
+  };
 
-  const matchesRefreshing = recentQuery.isFetching && recentQuery.data !== undefined;
-  const profileSettled =
-    !profileQuery.isPending || profileQuery.data !== undefined || profileQuery.isError;
-
-  if (!profileSettled) {
-    return {
-      phase: "loading",
-      loadingGrid: externalClubId ? "dashboard" : "onboarding",
-      headerCta: "matches",
-      refreshMatches,
-      matchesRefreshing,
-    };
-  }
+  const matchesRefreshing = recentQuery.isRefetching || gameProfileQuery.isRefetching;
+  if (profileQuery.isPending) return { phase: "loading" };
+  if (!profileQuery.data) return { phase: "error", retry: () => void profileQuery.refetch() };
 
   const facts = factsFromQueries({
     externalClubId,
@@ -110,8 +107,6 @@ export function usePlayerHome(
       invitationsQuery.data?.invitations.filter((item) => item.status === "pending").length ?? 0,
   });
   const layout = resolvePlayerHome(facts);
-  const matchesSettled =
-    !recentQuery.isPending || recentQuery.data !== undefined || recentQuery.isError;
 
   return {
     phase: "ready",
@@ -121,11 +116,10 @@ export function usePlayerHome(
       hero: combineSlotStatus([nextEncounterQuery, competitionsQuery, profileQuery]),
       invitations: slotStatus(invitationsQuery),
       eaCard: slotStatus(profileQuery),
-      performance: combineSlotStatus([profileQuery, recentQuery, gameProfileQuery]),
-      bottomLeft: combineSlotStatus([profileQuery, recentQuery]),
-      bottomRight: slotStatus(competitionsQuery),
+      performance: slotStatus(gameProfileQuery),
+      lastMatch: slotStatus(recentQuery),
+      competitions: slotStatus(competitionsQuery),
     },
-    headerCta: matchesSettled ? layout.headerCta : "matches",
     refreshMatches,
     matchesRefreshing,
   };
@@ -220,4 +214,31 @@ function combineSlotStatus(queries: readonly QueryLike<unknown>[]): PlayerHomeSl
     };
   }
   return { kind: "ready" };
+}
+
+const systemClock: ClockPort = { now: () => new Date() };
+
+/** Wake only at the display boundary, even if Home stays open across kickoff. */
+export function useHomeLead(layout: PlayerHomeLayout, clock: ClockPort = systemClock) {
+  const snapshot = () => homeLead(layout, clock.now());
+  return useSyncExternalStore(
+    (notify) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      function schedule() {
+        const delay = nextLeadChange(layout, clock.now());
+        if (delay === null) return;
+        timer = setTimeout(
+          () => {
+            notify();
+            schedule();
+          },
+          Math.min(delay, MS_PER_DAY),
+        );
+      }
+      schedule();
+      return () => clearTimeout(timer);
+    },
+    snapshot,
+    snapshot,
+  );
 }

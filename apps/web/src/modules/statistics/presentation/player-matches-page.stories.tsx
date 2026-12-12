@@ -1,8 +1,16 @@
+import { getScrollRestorationKey } from "@/shared/presentation/scroll-restoration.ts";
+import { PlayerMatchesContext } from "./player-matches-context.ts";
+import {
+  normalizePlayerMatchesSearch,
+  playerMatchesSearchSchema,
+} from "./player-matches-search.ts";
+import { ProviderMatchDetailView } from "./provider-match-detail-page.tsx";
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  defaultParseSearch,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -18,6 +26,7 @@ import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   PLAYER_MATCHES_PAGE_NOW,
   recentMatchesReadyFixture,
+  withRoster,
   recentProviderMatchFixture,
 } from "./player-matches-page.fixtures.ts";
 import { PlayerMatchesPage, type PlayerMatchesView } from "./player-matches-page.tsx";
@@ -105,7 +114,9 @@ function hydratePlayerMatchesQueries(client: QueryClient, state: PlayerMatchesSt
 function PlayerMatchesStoryShell({
   scenario,
   view,
+  period,
 }: {
+  readonly period?: "sample" | "empty";
   readonly scenario: ScenarioId;
   readonly view: PlayerMatchesView;
 }) {
@@ -129,13 +140,53 @@ function PlayerMatchesStoryShell({
     const matchesRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: "/player/matches",
-      component: () => (
-        <PlayerMatchesPage
-          externalClubId={STORY_CLUB_ID}
-          now={PLAYER_MATCHES_PAGE_NOW}
-          view={view}
-        />
-      ),
+      validateSearch: playerMatchesSearchSchema,
+      component: function List() {
+        const search = normalizePlayerMatchesSearch(matchesRoute.useSearch());
+        const navigate = matchesRoute.useNavigate();
+        const { club, from, to } = search;
+        return (
+          <PlayerMatchesContext value={{ club, from, to }}>
+            <PlayerMatchesPage
+              externalClubId={STORY_CLUB_ID}
+              now={PLAYER_MATCHES_PAGE_NOW}
+              view={search.view}
+              sortOrder={search.sort}
+              onViewChange={(next) =>
+                void navigate({ search: { ...search, view: next }, replace: true })
+              }
+              onSortChange={(next) =>
+                void navigate({ search: { ...search, sort: next }, replace: true })
+              }
+            />
+          </PlayerMatchesContext>
+        );
+      },
+    });
+    const detailRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/player/matches/$providerKey/$externalMatchId",
+      validateSearch: playerMatchesSearchSchema,
+      component: function Detail() {
+        const { club, from, to, view, sort } = normalizePlayerMatchesSearch(
+          detailRoute.useSearch(),
+        );
+        const { externalMatchId } = detailRoute.useParams();
+        const { recent } = scenarioState(scenario);
+        const row =
+          recent !== "pending" && recent !== "error" && recent.status === "ready"
+            ? recent.matches.find((item) => item.match.provider.externalMatchId === externalMatchId)
+            : undefined;
+        return (
+          <PlayerMatchesContext value={{ club, from, to }}>
+            <ProviderMatchDetailView
+              view={view}
+              sort={sort}
+              state={row ? { kind: "ready", detail: withRoster(row, []) } : { kind: "not_found" }}
+            />
+          </PlayerMatchesContext>
+        );
+      },
     });
     const gameAccountsRoute = createRoute({
       getParentRoute: () => rootRoute,
@@ -146,11 +197,18 @@ function PlayerMatchesStoryShell({
         </p>
       ),
     });
+    const dates = period === "empty" ? "2026-09-01&to=2026-09-02" : "2026-08-13&to=2026-08-14";
+    const initial =
+      "/player/matches?view=" +
+      view +
+      (period ? "&club=" + STORY_CLUB_ID + "&from=" + dates + "&sort=oldest" : "");
     return createRouter({
-      routeTree: rootRoute.addChildren([matchesRoute, gameAccountsRoute]),
-      history: createMemoryHistory({ initialEntries: ["/player/matches"] }),
+      scrollRestoration: true,
+      getScrollRestorationKey,
+      routeTree: rootRoute.addChildren([matchesRoute, detailRoute, gameAccountsRoute]),
+      history: createMemoryHistory({ initialEntries: [initial] }),
     });
-  }, [scenario, view]);
+  }, [scenario, view, period]);
 
   return (
     <QueryClientProvider client={client}>
@@ -187,6 +245,51 @@ type Story = StoryObj<StoryArgs>;
 
 export const Playground: Story = {
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
+};
+
+export const Period: Story = {
+  render: () => <PlayerMatchesStoryShell scenario="ready" view="all" period="sample" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("2 partidos del club · Jugaste 2")).toBeVisible();
+    await expect(canvas.queryByText("Atlético Norte")).toBeNull();
+  },
+};
+
+export const PeriodReturn: Story = {
+  render: () => <PlayerMatchesStoryShell scenario="ready" view="all" period="sample" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("radio", { name: "Liga" }));
+    await canvas.findByText("1 partido del club · Jugaste 1");
+    await userEvent.click(canvas.getByRole("link", { name: /Fera Enjaulada/ }));
+    const back = await canvas.findByRole("link", { name: "Mis partidos" });
+    const url = new URL(back.getAttribute("href") ?? "", "https://story.test");
+    expect(playerMatchesSearchSchema.parse(defaultParseSearch(url.search))).toEqual({
+      club: STORY_CLUB_ID,
+      from: "2026-08-13",
+      to: "2026-08-14",
+      view: "league",
+      sort: "oldest",
+    });
+    await userEvent.click(back);
+    await expect(await canvas.findByText("1 partido del club · Jugaste 1")).toBeVisible();
+    await userEvent.click(canvas.getByRole("link", { name: "Quitar fechas" }));
+    await waitFor(() => expect(canvas.queryByText("Quitar fechas")).toBeNull());
+    await expect(canvas.getByRole("radio", { name: "Liga" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  },
+};
+
+export const EmptyPeriod: Story = {
+  render: () => <PlayerMatchesStoryShell scenario="ready" view="all" period="empty" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Sin partidos para estos filtros")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Quitar fechas" })).toBeVisible();
+  },
 };
 
 export const Ready: Story = {

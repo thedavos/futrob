@@ -1,3 +1,4 @@
+import { compareTime } from "@futrob/shared-kernel";
 import type {
   AccessibleCompetitionDto,
   NextEncounterDto,
@@ -33,11 +34,9 @@ export type PlayerHomeFacts = {
   readonly gameProfile: PlayerGameProfileDto | null;
 };
 
-export type PlayerHomeHeaderCta = "matches" | "refresh-matches" | "competitions" | null;
-
 export type PlayerHomeHeroSlot =
   | { readonly kind: "next-encounter"; readonly encounter: NextEncounterDto }
-  | { readonly kind: "no-upcoming" }
+  | { readonly kind: "no-upcoming"; readonly competitionId: string | null }
   | { readonly kind: "no-competitions" }
   | { readonly kind: "select-club" }
   | { readonly kind: "onboarding" };
@@ -57,81 +56,72 @@ export type PlayerHomePerformanceSlot =
   | { readonly kind: "locked" }
   | { readonly kind: "onboarding" };
 
-export type PlayerHomeBottomLeftSlot =
+export type PlayerHomeLastMatchSlot =
   | { readonly kind: "last-match"; readonly last: PlayerRecentProviderMatchDto }
   | { readonly kind: "empty-matches" }
   | { readonly kind: "locked" }
   | { readonly kind: "onboarding" };
 
-export type PlayerHomeBottomRightSlot =
+export type PlayerHomeCompetitionsSlot =
   | { readonly kind: "list"; readonly competitions: readonly AccessibleCompetitionDto[] }
   | { readonly kind: "empty" }
   | { readonly kind: "onboarding" };
 
 export type PlayerHomeLayout = {
   readonly kind: "onboarding" | "select-club" | "dashboard";
-  readonly headerCta: PlayerHomeHeaderCta;
   readonly hero: PlayerHomeHeroSlot;
   readonly invitations: PlayerHomeInvitationsSlot;
   readonly eaCard: PlayerHomeEaSlot;
   readonly performance: PlayerHomePerformanceSlot;
-  readonly bottomLeft: PlayerHomeBottomLeftSlot;
-  readonly bottomRight: PlayerHomeBottomRightSlot;
+  readonly lastMatch: PlayerHomeLastMatchSlot;
+  readonly competitions: PlayerHomeCompetitionsSlot;
 };
 
 export function resolvePlayerHome(facts: PlayerHomeFacts): PlayerHomeLayout {
-  const headerCta = resolveHeaderCta(facts);
   const eaCard = eaSlot(facts.ea);
 
   if (facts.club.kind === "none" && facts.ea.kind === "unlinked") {
     return {
       kind: "onboarding",
-      headerCta,
       hero: { kind: "onboarding" },
       invitations: { kind: "onboarding" },
       eaCard,
       performance: { kind: "onboarding" },
-      bottomLeft: { kind: "onboarding" },
-      bottomRight: { kind: "onboarding" },
+      lastMatch: { kind: "onboarding" },
+      competitions: { kind: "onboarding" },
     };
   }
 
   if (facts.club.kind === "none") {
     return {
       kind: "select-club",
-      headerCta,
       hero: { kind: "select-club" },
       invitations: invitationsSlot(facts.pendingInvitations),
       eaCard,
       performance: { kind: "onboarding" },
-      bottomLeft: { kind: "onboarding" },
-      bottomRight: competitionsSlot(facts.competitions),
+      lastMatch: { kind: "onboarding" },
+      competitions: competitionsSlot(facts.competitions),
     };
   }
 
   return {
     kind: "dashboard",
-    headerCta,
     hero: heroSlot(facts),
     invitations: invitationsSlot(facts.pendingInvitations),
     eaCard,
     performance: performanceSlot(facts),
-    bottomLeft: bottomLeftSlot(facts),
-    bottomRight: competitionsSlot(facts.competitions),
+    lastMatch: lastMatchSlot(facts),
+    competitions: competitionsSlot(facts.competitions),
   };
-}
-
-function resolveHeaderCta(facts: PlayerHomeFacts): PlayerHomeHeaderCta {
-  if (facts.matches.kind === "some") return "matches";
-  if (facts.ea.kind === "linked" && facts.matches.kind === "none") return "refresh-matches";
-  if (facts.ea.kind === "unlinked" && facts.competitions.length > 0) return "competitions";
-  return null;
 }
 
 function heroSlot(facts: PlayerHomeFacts): PlayerHomeHeroSlot {
   if (facts.competitions.length === 0) return { kind: "no-competitions" };
   if (facts.nextEncounter) return { kind: "next-encounter", encounter: facts.nextEncounter };
-  return { kind: "no-upcoming" };
+  return {
+    kind: "no-upcoming",
+    competitionId: facts.competitions.length === 1 ? facts.competitions[0].competition.id : null,
+  };
 }
 
 function invitationsSlot(pendingInvitations: number): PlayerHomeInvitationsSlot {
@@ -151,7 +141,7 @@ function performanceSlot(facts: PlayerHomeFacts): PlayerHomePerformanceSlot {
     : { kind: "empty-matches" };
 }
 
-function bottomLeftSlot(facts: PlayerHomeFacts): PlayerHomeBottomLeftSlot {
+function lastMatchSlot(facts: PlayerHomeFacts): PlayerHomeLastMatchSlot {
   if (facts.ea.kind === "unlinked") return { kind: "locked" };
   return facts.matches.kind === "some"
     ? { kind: "last-match", last: facts.matches.last }
@@ -160,6 +150,43 @@ function bottomLeftSlot(facts: PlayerHomeFacts): PlayerHomeBottomLeftSlot {
 
 function competitionsSlot(
   competitions: readonly AccessibleCompetitionDto[],
-): PlayerHomeBottomRightSlot {
+): PlayerHomeCompetitionsSlot {
   return competitions.length > 0 ? { kind: "list", competitions } : { kind: "empty" };
+}
+
+// The default upcoming-match reminder starts two hours before kickoff. This
+// only changes the presentation; it does not infer whether a reminder was sent.
+const MATCHDAY_WINDOW_MS = 120 * 60_000;
+
+export function homeLead(layout: PlayerHomeLayout, now: Date) {
+  if (layout.kind !== "dashboard") return "setup";
+  if (layout.lastMatch.kind !== "last-match" || layout.lastMatch.last.kind !== "played")
+    return "matchday";
+  if (layout.hero.kind === "next-encounter") {
+    const until = compareTime(new Date(layout.hero.encounter.scheduledStartAt), now);
+    if (until >= 0 && until <= MATCHDAY_WINDOW_MS) return "matchday";
+  }
+  return "player";
+}
+
+export function nextLeadChange(layout: PlayerHomeLayout, now: Date) {
+  if (
+    layout.hero.kind !== "next-encounter" ||
+    layout.lastMatch.kind !== "last-match" ||
+    layout.lastMatch.last.kind !== "played"
+  )
+    return null;
+  const until = compareTime(new Date(layout.hero.encounter.scheduledStartAt), now);
+  if (until < 0) return null;
+  return until > MATCHDAY_WINDOW_MS ? until - MATCHDAY_WINDOW_MS : until + 1;
+}
+
+/** The next fixture spans all rosters, whereas the EA recap is scoped to one club. */
+export function fixtureLabel(encounter: NextEncounterDto, clubId: string | undefined) {
+  const { home, away } = encounter;
+  const atHome = clubId && home.externalClub?.externalClubId === clubId;
+  const visiting = clubId && away.externalClub?.externalClubId === clubId;
+  if (atHome && !visiting) return `vs ${away.name}`;
+  if (visiting && !atHome) return `vs ${home.name}`;
+  return `${home.name} vs ${away.name}`;
 }

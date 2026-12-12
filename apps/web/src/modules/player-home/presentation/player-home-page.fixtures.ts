@@ -20,12 +20,10 @@ import {
   rosterInvitationInboxItemFixture,
 } from "@/modules/teams/presentation/player-story-fixtures.ts";
 
-export const PLAYER_HOME_CLUB_ID = "725178";
+import CUERVOS_CREST_URL from "./fixtures/cuervos.svg";
+import MADERAS_CREST_URL from "./fixtures/maderas.svg";
 
-const CUERVOS_CREST_URL =
-  "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160520.png";
-const MADERAS_CREST_URL =
-  "https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160222.png";
+export const PLAYER_HOME_CLUB_ID = "725178";
 
 export function playerHomeClubAssociation(
   overrides: Partial<GetMyPlayerProfileResponse["externalClubs"][number]> = {},

@@ -199,46 +199,14 @@ export const styles = stylex.create({
   empty: {
     flexGrow: 1,
   },
-  detailList: {
+  applyForm: {
     display: "grid",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-    },
+    gridTemplateColumns: "minmax(0,1fr)",
     gap: "1rem",
   },
-  detailItem: {
-    display: "grid",
-    gap: "0.25rem",
-    minWidth: 0,
-  },
-  detailTerm: {
-    color: colors.mutedForeground,
-  },
-  applySection: {
-    marginTop: "2rem",
-  },
-  applyForm: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "flex-end",
-    gap: "0.75rem",
-  },
-  applyField: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "16rem",
-    minWidth: 0,
-    maxWidth: "28rem",
-  },
+  applyField: { minWidth: 0 },
   applyError: {
     marginTop: "0.75rem",
     color: colors.danger,
-  },
-  detailActions: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.75rem",
   },
 });

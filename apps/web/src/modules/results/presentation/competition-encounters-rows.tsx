@@ -14,7 +14,7 @@ import {
   type EncounterScoreView,
 } from "./competition-encounters-model.ts";
 import { styles } from "./competition-encounters-page.styles.ts";
-import type { EncounterDetailSearch } from "./encounter-list-return.ts";
+import { encounterLink, type EncounterDetailSearch } from "./encounter-list-return.ts";
 
 const STATUS = {
   scheduled: { variant: "neutral", icon: CalendarBlankIcon },
@@ -169,9 +169,10 @@ function EncounterRow({
         home: encounter.home.name,
         away: encounter.away.name,
       })}
-      params={{ orgId: organizationId, competitionId, encounterId: encounter.encounterId }}
-      search={returnSearch}
-      to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
+      {...encounterLink(
+        { orgId: organizationId, competitionId, encounterId: encounter.encounterId },
+        returnSearch,
+      )}
       {...applyStyles(styles.rowLayout, styles.rowInteractive)}
     >
       <div id={`${detailsId}-meta`} {...applyStyles(styles.timeCol)}>

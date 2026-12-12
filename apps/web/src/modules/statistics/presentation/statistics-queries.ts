@@ -5,6 +5,7 @@ import {
   getMyStatisticsQuerySchema,
   type GetMyMatchesQuery,
   type GetMyRecentMatchesResponse,
+  type GetMyPlayerProfileResponse,
   type GameDataProviderKeyQuery,
   type GetMyGameProfileQueryInput,
   type GetMyStatisticsQuery,
@@ -47,9 +48,33 @@ export function useMyMatchesQuery(filters: Partial<GetMyMatchesQuery> = {}) {
   });
 }
 
-export function useMyRecentMatchesQuery(externalClubId?: string, enabled = true) {
+// The session gate purges the cache on a change of actor. Also isolate the EA
+// results when the same player edits or replaces one of their identifiers.
+export function playerDataScope(player?: GetMyPlayerProfileResponse) {
+  if (!player?.profile) return undefined;
+  return JSON.stringify([
+    player.profile.id,
+    player.gameAccounts.map((a) => [
+      a.id,
+      a.platform,
+      a.gameEdition,
+      a.identifier,
+      a.providerExternalPlayerId,
+    ]),
+  ]);
+}
+
+function scopedKey(key: readonly unknown[], scope?: string) {
+  return scope ? [...key, scope] : key;
+}
+
+export function recentMatchesKey(externalClubId?: string, scope?: string) {
+  return scopedKey(queryKeys.gameData.meRecentMatches(externalClubId), scope);
+}
+
+export function useMyRecentMatchesQuery(externalClubId?: string, enabled = true, scope?: string) {
   return useQuery({
-    queryKey: queryKeys.gameData.meRecentMatches(externalClubId),
+    queryKey: recentMatchesKey(externalClubId, scope),
     queryFn: () =>
       statisticsBrowserClient.getMyRecentMatches(externalClubId ? { externalClubId } : {}),
     enabled,
@@ -57,10 +82,21 @@ export function useMyRecentMatchesQuery(externalClubId?: string, enabled = true)
   });
 }
 
-export function useMyGameProfileQuery(filters: GetMyGameProfileQueryInput = {}, enabled = true) {
+export function useMyGameProfileQuery(
+  filters: GetMyGameProfileQueryInput = {},
+  enabled = true,
+  scope?: string,
+) {
   const query = getMyGameProfileQuerySchema.parse(filters);
   return useQuery({
-    queryKey: queryKeys.gameData.meGameProfile(query),
+    queryKey: scopedKey(queryKeys.gameData.meGameProfile(query), scope),
+    // The observer in My Stats is keyed by player, accounts and club. Only
+    // period changes can reuse the previous non-empty sample.
+    placeholderData:
+      scope && enabled && query.externalClubId && query.from
+        ? (previous) =>
+            previous?.status === "ready" && previous.profile.sampleSize > 0 ? previous : undefined
+        : undefined,
     queryFn: () => statisticsBrowserClient.getMyGameProfile(query),
     enabled,
     retry: false,
@@ -80,18 +116,22 @@ export function recentMatchListSummary(
   );
 }
 
-export function myRecentMatchQueryOptions(input: GetMyRecentMatchBrowserInput) {
+export function myRecentMatchQueryOptions(input: GetMyRecentMatchBrowserInput, scope?: string) {
   return queryOptions({
-    queryKey: queryKeys.gameData.meRecentMatch(input),
+    queryKey: scopedKey(queryKeys.gameData.meRecentMatch(input), scope),
     queryFn: () => statisticsBrowserClient.getMyRecentMatch(input),
     staleTime: RECENT_MATCH_DETAIL_STALE_TIME_MS,
     retry: false,
   });
 }
 
-export function useMyRecentMatchQuery(input: GetMyRecentMatchBrowserInput, enabled = true) {
+export function useMyRecentMatchQuery(
+  input: GetMyRecentMatchBrowserInput,
+  enabled = true,
+  scope?: string,
+) {
   return useQuery({
-    ...myRecentMatchQueryOptions(input),
+    ...myRecentMatchQueryOptions(input, scope),
     enabled,
   });
 }

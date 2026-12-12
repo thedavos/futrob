@@ -31,6 +31,7 @@ import { detailTypography, detailVis, styles } from "./provider-match-detail-pag
 import { GameControllerIcon, SoccerBallIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { usePlayerMatchContext } from "./player-matches-context.ts";
 import { ProviderMatchRow } from "./player-match-row.tsx";
 import { type MatchSortOrder, type PlayerMatchesView } from "./player-match-view.ts";
 import { MatchFacts } from "./provider-match-detail-facts.tsx";
@@ -109,11 +110,21 @@ function MatchDetailBreadcrumb({
   readonly t: Translator;
   readonly view: PlayerMatchesView;
 }) {
+  const context = usePlayerMatchContext();
   return (
     <Breadcrumb aria-label={t("player.matchDetail.breadcrumb")}>
       <BreadcrumbList>
         <BreadcrumbItem>
-          <BreadcrumbLink render={<Link search={{ sort, view }} to="/player/matches" />}>
+          <BreadcrumbLink
+            className={styles.backLink}
+            render={
+              <Link
+                search={{ ...context, sort, view }}
+                state={(previous) => ({ playerListScrollKey: previous.playerListScrollKey })}
+                to="/player/matches"
+              />
+            }
+          >
             {t("player.nav.matches")}
           </BreadcrumbLink>
         </BreadcrumbItem>
@@ -211,9 +222,15 @@ function MatchDetailBody({
       return (
         <Tabs defaultValue="summary" variant="pills">
           <TabsList {...applyStyles(styles.tabs)}>
-            <TabsTrigger value="summary">{t("player.matchDetail.tab.summary")}</TabsTrigger>
-            <TabsTrigger value="players">{t("player.matchDetail.tab.players")}</TabsTrigger>
-            <TabsTrigger value="facts">{t("player.matchDetail.tab.facts")}</TabsTrigger>
+            <TabsTrigger className={styles.tab} value="summary">
+              {t("player.matchDetail.tab.summary")}
+            </TabsTrigger>
+            <TabsTrigger className={styles.tab} value="players">
+              {t("player.matchDetail.tab.players")}
+            </TabsTrigger>
+            <TabsTrigger className={styles.tab} value="facts">
+              {t("player.matchDetail.tab.facts")}
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="summary" {...applyStyles(styles.panel)}>
             <MatchDetailSummary model={model} numberFormat={numberFormat} t={t} />

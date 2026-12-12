@@ -43,7 +43,10 @@ let explore: CompetitionsStoryQueryState<ExploreCompetitionsResponse> = {
 
 let exploreNext: ExploreCompetitionsResponse | null = null;
 
-let exploreDetail: CompetitionsStoryQueryState<GetExploreCompetitionResponse> | "not-found" = {
+let exploreDetail:
+  | CompetitionsStoryQueryState<GetExploreCompetitionResponse>
+  | "not-found"
+  | "denied" = {
   competition: {
     id: "competition-story",
     organizationId: "org-story",
@@ -88,7 +91,10 @@ export function configureCompetitionsStory(next: {
   readonly competitions?: CompetitionsStoryQueryState<ListAccessibleCompetitionsResponse>;
   readonly explore?: CompetitionsStoryQueryState<ExploreCompetitionsResponse>;
   readonly exploreNext?: ExploreCompetitionsResponse | null;
-  readonly exploreDetail?: CompetitionsStoryQueryState<GetExploreCompetitionResponse> | "not-found";
+  readonly exploreDetail?:
+    | CompetitionsStoryQueryState<GetExploreCompetitionResponse>
+    | "not-found"
+    | "denied";
   readonly organizationCompetitions?: CompetitionsStoryQueryState<ListOrganizationCompetitionsResponse>;
   readonly organizationTeams?: CompetitionsStoryQueryState<ListOrganizationTeamsResponse>;
   readonly organizationParticipants?: Record<
@@ -156,6 +162,7 @@ export function exploreCompetitions(
 export async function getExploreCompetition(
   competitionId?: string,
 ): Promise<GetExploreCompetitionResponse> {
+  if (exploreDetail === "denied") throw new CompetitionsClientError(403, "competitions.denied");
   if (exploreDetail === "not-found") {
     return Promise.reject(new CompetitionsClientError(404, "competitions.not_discoverable"));
   }

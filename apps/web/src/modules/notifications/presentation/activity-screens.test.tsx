@@ -1,6 +1,7 @@
+import { PlayerPendingAction } from "./player-pending-action.tsx";
 // @vitest-environment jsdom
 
-import type { ComponentType, ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -47,14 +48,16 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
     params,
+    search,
     children,
     ...props
   }: {
     to: string;
     params?: Readonly<Record<string, string>>;
+    search?: Record<string, string>;
     children?: ReactNode;
   }) => (
-    <a href={href(to, params)} {...props}>
+    <a href={href(to, params) + (search ? "?" + new URLSearchParams(search) : "")} {...props}>
       {children}
     </a>
   ),
@@ -137,6 +140,11 @@ function renderWith(ui: ReactNode, client = createTestQueryClient()) {
   };
 }
 
+function PlayerFeed() {
+  const [filter, setFilter] = useState<"all" | "pending" | "matches" | "invitations">("all");
+  return <PlayerActivityPage filter={filter} onFilterChange={setFilter} />;
+}
+
 function operatorQueue() {
   return (
     <>
@@ -155,6 +163,7 @@ describe("activity screens", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    listMine.mockReset();
   });
 
   it("puts the open dispute in Pendientes and both facts in Actividad reciente, newest first", async () => {
@@ -322,7 +331,7 @@ describe("activity screens", () => {
             "personal-next",
           ),
     );
-    renderWith(<PlayerActivityPage />);
+    renderWith(<PlayerFeed />);
     const feed = await screen.findByRole("list", { name: "Actividad" });
     expect(within(feed).getAllByRole("listitem")).toHaveLength(25);
     expect(
@@ -344,13 +353,94 @@ describe("activity screens", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Ver toda la actividad" })).toBeNull();
     cleanup();
-    renderWith(<PlayerActivityPage />);
+    renderWith(<PlayerFeed />);
     expect(await screen.findByText("Sin actividad todavía")).toBeTruthy();
     expect(
       screen.getByText(
         "Aquí verás tus invitaciones y la actividad de los equipos que representas.",
       ),
     ).toBeTruthy();
+  });
+
+  it("filters pending on the server on every page and keeps the all feed separate", async () => {
+    const request = entry({ id: "answer", audience: "team", kind: "schedule_change" });
+    listMine.mockImplementation(async (query) =>
+      query?.requiresAction
+        ? query.cursor
+          ? page([])
+          : page([request], "more")
+        : page([{ ...publication, audience: "team" }]),
+    );
+    renderWith(<PlayerFeed />);
+    await screen.findByText("Competición publicada");
+    await userEvent.click(screen.getByRole("tab", { name: "Pendientes" }));
+    const link = await screen.findByRole("link", { name: /Responder reprogramación/ });
+    expect(link).toHaveAttribute(
+      "href",
+      "/orgs/org-a/competitions/cmp-a/encounters/enc-1?from=player-matches",
+    );
+    expect(screen.queryByText("Competición publicada")).toBeNull();
+    const filters = { limit: 25, status: "open", requiresAction: true };
+    expect(listMine).toHaveBeenCalledWith({ ...filters, cursor: undefined });
+    await userEvent.click(screen.getByRole("button", { name: "Cargar más" }));
+    await waitFor(() => expect(listMine).toHaveBeenCalledWith({ ...filters, cursor: "more" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Todas" }));
+    expect(await screen.findByText("Competición publicada")).toBeTruthy();
+  });
+
+  it("leaves category pagination available until a matching row or the end", async () => {
+    const invitation = entry({
+      id: "inv",
+      audience: "actor",
+      kind: "entry_invitation",
+      resourceType: "entry_invitation",
+      resourceId: "inv-2",
+    });
+    listMine.mockImplementation(async (query) =>
+      query?.cursor ? page([invitation]) : page([publication], "next"),
+    );
+    renderWith(<PlayerFeed />);
+    await screen.findByText("Competición publicada");
+    await userEvent.click(screen.getByRole("tab", { name: "Invitaciones" }));
+    expect(screen.queryByText("Competición publicada")).toBeNull();
+    expect(screen.queryByText("Ver toda la actividad")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Cargar más" }));
+    expect(
+      await screen.findByRole("link", { name: /Invitación a una competición/ }),
+    ).toHaveAttribute("href", "/entry-invitations/inv-2");
+    await userEvent.click(screen.getByRole("tab", { name: "Partidos" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ver toda la actividad" }));
+    expect(screen.getByRole("tab", { name: "Todas" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Competición publicada")).toBeTruthy();
+  });
+
+  it("keeps loaded activity on a page failure and retries that cursor", async () => {
+    listMine
+      .mockResolvedValueOnce(page([publication], "more"))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(page([dispute]));
+    renderWith(<PlayerFeed />);
+    await userEvent.click(await screen.findByRole("button", { name: "Cargar más" }));
+    await screen.findByRole("alert");
+    expect(screen.getByText("Competición publicada")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Resolver disputa")).toBeTruthy();
+    expect(listMine).toHaveBeenLastCalledWith({ limit: 25, cursor: "more" });
+  });
+
+  it("drops previously visible activity when access is revoked", async () => {
+    listMine
+      .mockResolvedValueOnce(page([publication]))
+      .mockRejectedValueOnce(apiError(403, "authorization.forbidden"));
+    const { client } = renderWith(<PlayerFeed />);
+    await screen.findByText("Competición publicada");
+    await client.invalidateQueries();
+    await screen.findByText("No puedes ver esta actividad");
+    expect(screen.queryByText("Competición publicada")).toBeNull();
+    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute(
+      "href",
+      "/player",
+    );
   });
 
   it("retries a failed personal activity read and shows the recovered row", async () => {
@@ -363,7 +453,7 @@ describe("activity screens", () => {
         }),
       ]),
     );
-    renderWith(<PlayerActivityPage />);
+    renderWith(<PlayerFeed />);
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo cargar la actividad.");
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Recovered match · Liga A")).toBeTruthy();
@@ -406,6 +496,47 @@ describe("activity screens", () => {
     });
   });
 
+  it("shares the shell pending read and prioritizes one unexpired match over invitations", async () => {
+    const request = entry({ id: "next", audience: "team", kind: "schedule_change" });
+    listMine.mockResolvedValue(
+      page([
+        entry({
+          id: "invite",
+          audience: "actor",
+          kind: "roster_invitation",
+          resourceType: "roster_invitation",
+        }),
+        {
+          ...request,
+          id: "expired",
+          kind: "selection_confirmation",
+          expiresAt: "2000-01-01T00:00:00Z",
+        },
+        request,
+        { ...request, id: "another", kind: "selection_confirmation" },
+      ]),
+    );
+    renderWith(
+      <>
+        <ShellPendingQueue allowedPermissions={new Set()} selection={{ kind: "personal" }} />
+        <section aria-label="Home">
+          <PlayerPendingAction />
+        </section>
+      </>,
+    );
+    const home = within(screen.getByRole("region", { name: "Home" }));
+    expect(await home.findByRole("link", { name: /Responder reprogramación/ })).toHaveAttribute(
+      "href",
+      "/orgs/org-a/competitions/cmp-a/encounters/enc-1?from=player-matches",
+    );
+    expect(home.getByRole("link", { name: "Ver pendientes" })).toHaveAttribute(
+      "href",
+      "/player/activity?filter=pending",
+    );
+    expect(home.getAllByRole("link")).toHaveLength(2);
+    expect(listMine).toHaveBeenCalledTimes(1);
+  });
+
   it("lists the invitee's own invitation in the personal space", async () => {
     listMine.mockResolvedValue(
       page([
@@ -425,10 +556,14 @@ describe("activity screens", () => {
       ]),
     );
     renderWith(
-      <ShellPendingQueue allowedPermissions={new Set()} selection={{ kind: "personal" }} />,
+      <>
+        <PlayerPendingAction />
+        <ShellPendingQueue allowedPermissions={new Set()} selection={{ kind: "personal" }} />
+      </>,
     );
     const link = (await screen.findByText("Responder invitación")).closest("a");
     expect(link?.getAttribute("href")).toBe("/invitations");
+    expect(screen.queryByText("Ver pendientes")).toBeNull();
     expect(screen.getByText("Cuervos · Liga A")).toBeTruthy();
     expect(listForOrganization).not.toHaveBeenCalled();
   });

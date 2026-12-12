@@ -54,30 +54,13 @@ const styles = stylex.create({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: "0%",
-    position: {
-      default: null,
-      ":focus-visible": "relative",
-    },
-    zIndex: {
-      default: null,
-      ":focus-visible": 10,
-    },
-    outlineWidth: {
-      default: null,
-      ":focus-visible": 2,
-    },
-    outlineStyle: {
-      default: null,
-      ":focus-visible": "solid",
-    },
-    outlineOffset: {
-      default: null,
-      ":focus-visible": "-2px",
-    },
-    outlineColor: {
-      default: null,
-      ":focus-visible": colors.ring,
-    },
+  },
+  target: {
+    display: "inline-grid",
+    placeItems: "center",
+    width: "var(--control-height-touch)",
+    height: "var(--control-height-touch)",
+    borderRadius: "var(--corner-md)",
   },
   result: {
     display: "inline-flex",
@@ -131,19 +114,13 @@ function FormSegment({ item }: { readonly item: PlayerRecentProviderMatchDto }) 
   const label = formSegmentLabel(item, t);
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            aria-label={label}
-            data-form-segment={outcome}
-            type="button"
-            {...applyStyles(styles.segment, formSegmentStyle(outcome))}
-          />
-        }
-      />
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-form-segment={outcome}
+      {...applyStyles(styles.segment, formSegmentStyle(outcome))}
+    />
   );
 }
 
@@ -162,11 +139,16 @@ function FormResultMark({ item }: { readonly item: PlayerRecentProviderMatchDto 
               data-last-game={item.match.id}
               data-last-game-outcome={outcome}
               type="button"
-              {...applyStyles(styles.result, typography.label, formResultFillStyle(outcome))}
+              {...applyStyles(styles.target)}
             />
           }
         >
-          <span aria-hidden="true">{t(FORM_OUTCOME_SHORT_KEYS[outcome])}</span>
+          <span
+            aria-hidden="true"
+            {...applyStyles(styles.result, typography.label, formResultFillStyle(outcome))}
+          >
+            {t(FORM_OUTCOME_SHORT_KEYS[outcome])}
+          </span>
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>

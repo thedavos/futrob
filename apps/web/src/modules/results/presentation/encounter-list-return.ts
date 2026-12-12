@@ -22,6 +22,17 @@ export const encounterDetailSearchSchema = competitionEncountersSearchSchema
 
 export type EncounterDetailSearch = z.infer<typeof encounterDetailSearchSchema>;
 
+export function encounterLink(
+  params: { orgId: string; competitionId: string; encounterId: string },
+  search: EncounterDetailSearch,
+) {
+  return {
+    to: "/orgs/$orgId/competitions/$competitionId/encounters/$encounterId",
+    params,
+    search,
+  } as const;
+}
+
 export interface EncounterListReturn {
   readonly from: EncounterListOrigin;
   readonly search: CompetitionEncountersSearch;

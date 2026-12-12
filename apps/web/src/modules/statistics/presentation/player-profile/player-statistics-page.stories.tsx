@@ -1,8 +1,11 @@
+import { playerMatchesSearchSchema } from "../player-matches-search.ts";
+import crest from "@/modules/player-home/presentation/fixtures/cuervos.svg";
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  defaultParseSearch,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -20,7 +23,6 @@ import {
   type PlayerStatisticsStoryState,
 } from "../player-matches-story-client.ts";
 import {
-  PLAYER_STATISTICS_RANGE,
   gameProfileEmptyEvolutionFixture,
   gameProfileEmptySampleFixture,
   gameProfilePartialFixture,
@@ -32,6 +34,7 @@ import { PlayerStatisticsPage } from "./player-statistics-page.tsx";
 
 function ignorePeriodChange(): void {}
 
+const STORY_RANGE = { from: "2026-07-20", to: "2026-08-31" };
 const CHARTS_TIMEOUT_MS = 10_000;
 
 async function waitForLazyChartHeadings(canvas: ReturnType<typeof within>): Promise<void> {
@@ -109,7 +112,7 @@ function hydratePlayerStatisticsQueries(
   if (state.profile !== "pending" && state.profile !== "error") {
     const query = gameProfileQueryFromRange({
       externalClubId: "10754",
-      range: PLAYER_STATISTICS_RANGE,
+      range: STORY_RANGE,
     });
     client.setQueryData(queryKeys.gameData.meGameProfile(query), state.profile);
   }
@@ -119,7 +122,13 @@ function StoryStub({ label }: { readonly label: string }) {
   return <p {...applyProps(undefined, undefined, typography.body, styles.stub)}>{label}</p>;
 }
 
-function PlayerStatisticsStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
+function PlayerStatisticsStoryShell({
+  scenario,
+  locale = "es",
+}: {
+  readonly scenario: ScenarioId;
+  readonly locale?: "es" | "en";
+}) {
   const client = useMemo(() => {
     const next = scenarioState(scenario);
     configurePlayerStatisticsStory(next);
@@ -143,8 +152,17 @@ function PlayerStatisticsStoryShell({ scenario }: { readonly scenario: ScenarioI
       component: () => (
         <PlayerStatisticsPage
           externalClubId="10754"
+          identity={
+            scenario === "needsClub"
+              ? undefined
+              : {
+                  clubName: "Cuervos FC1",
+                  imageUrl: crest,
+                  identifier: scenario === "needsGameAccount" ? undefined : "davos282",
+                }
+          }
           onPeriodChange={ignorePeriodChange}
-          period={PLAYER_STATISTICS_RANGE}
+          period={STORY_RANGE}
         />
       ),
     });
@@ -182,7 +200,7 @@ function PlayerStatisticsStoryShell({ scenario }: { readonly scenario: ScenarioI
 
   return (
     <QueryClientProvider client={client}>
-      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
         <div {...applyProps(undefined, undefined, styles.frame)}>
           <RouterProvider router={router} />
         </div>
@@ -212,6 +230,20 @@ export const Playground: Story = {
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
 };
 
+export const English: Story = {
+  render: () => <PlayerStatisticsStoryShell scenario="ready" locale="en" />,
+};
+
+function checkMatchLink(canvas: ReturnType<typeof within>) {
+  const link = canvas.getByRole("link", { name: "Ver estos partidos" });
+  const url = new URL(link.getAttribute("href") ?? "", "https://story.test");
+  expect(url.pathname).toBe("/player/matches");
+  expect(playerMatchesSearchSchema.parse(defaultParseSearch(url.search))).toEqual({
+    club: "10754",
+    ...STORY_RANGE,
+  });
+}
+
 export const Ready: Story = {
   name: "Ready",
   args: { scenario: "ready" },
@@ -229,6 +261,7 @@ export const Ready: Story = {
           .querySelectorAll("[data-slot='stat-label']"),
       ].map((label) => label.textContent),
     ).toEqual(["V–E–D", "Rating", "Goles", "Asistencias"]);
+    checkMatchLink(canvas);
     await expect(canvas.getByText("16–4–8")).toBeVisible();
     await expect(canvas.getByText(/de victorias/)).toBeVisible();
     await expect(canvas.getByText("11")).toBeVisible();
@@ -325,6 +358,7 @@ export const Loading: Story = {
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(canvas.getByText("Cuervos FC1")).toBeVisible();
     await expect(canvas.getByText("Cargando tus estadísticas…")).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Mis estadísticas" })).toBeVisible();
     await expect(canvas.queryByText("11")).toBeNull();
@@ -374,10 +408,7 @@ export const Empty: Story = {
       ),
     ).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Rango de fechas" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Mis partidos" })).toHaveAttribute(
-      "href",
-      "/player/matches",
-    );
+    checkMatchLink(canvas);
   },
 };
 

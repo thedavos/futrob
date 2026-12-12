@@ -421,6 +421,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "onboarding.invitation.retry": { readonly seconds: number };
   readonly "onboarding.review.edit": { readonly label: string };
   readonly "onboarding.review.retry": { readonly seconds: number };
+  readonly "player.home.formSample": { readonly count: number };
   readonly "player.home.subtitle.activity": { readonly club: string };
   readonly "player.home.hero.next.round": {
     readonly competition: string;
@@ -429,6 +430,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "player.home.invitations.pendingCount": { readonly count: number };
   readonly "player.home.updatedAgo": { readonly time: string };
   readonly "player.statistics.period.summary": { readonly from: string; readonly to: string };
+  readonly "player.matches.period.sample": { readonly total: number; readonly played: number };
   readonly "player.statistics.matchesCount": { readonly count: number };
   readonly "captain.stats.spotsLeft": { readonly count: number };
   readonly "roster.role.aria": { readonly name: string };

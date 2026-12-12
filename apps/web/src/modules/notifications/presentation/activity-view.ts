@@ -1,4 +1,6 @@
 import type { ActivityEntryDto } from "@futrob/api-contracts";
+import { encounterLink } from "@/modules/results/presentation/encounter-list-return.ts";
+import { isActionable, isExpired } from "./activity-filters.ts";
 import type { Icon } from "@futrob/ui";
 import {
   AlarmIcon,
@@ -22,6 +24,7 @@ export type ActivityTone = "default" | "urgent" | "waiting" | "resolved";
 
 /** Typed router destination of a row; `null` when the row has nowhere useful to go. */
 export type ActivityDestination =
+  | ReturnType<typeof encounterLink>
   | {
       readonly to:
         | "/orgs/$orgId/competitions/$competitionId/disputes"
@@ -53,14 +56,7 @@ export interface ActivityRowView {
   readonly tone: ActivityTone;
   readonly at: Date;
   readonly destination: ActivityDestination | null;
-}
-
-function isExpired(entry: ActivityEntryDto, now: Date): boolean {
-  return (
-    entry.status === "open" &&
-    entry.expiresAt !== null &&
-    new Date(entry.expiresAt).getTime() <= now.getTime()
-  );
+  readonly pending: boolean;
 }
 
 function titleKey(entry: ActivityEntryDto, now: Date): ParameterlessMessageKey {
@@ -205,7 +201,7 @@ function subtitle(entry: ActivityEntryDto): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-function destination(entry: ActivityEntryDto): ActivityDestination | null {
+function destination(entry: ActivityEntryDto, pending: boolean): ActivityDestination | null {
   const competitionId = entry.competitionId;
   const isSanction =
     entry.kind === "organizer_decision" &&
@@ -225,7 +221,13 @@ function destination(entry: ActivityEntryDto): ActivityDestination | null {
     if (isSanction) {
       return { to: "/player/competitions/$competitionId/team", params: { competitionId } };
     }
-    if (entry.resourceType === "competition") {
+    if (pending && entry.resourceType === "encounter" && entry.resourceId && entry.organizationId) {
+      return encounterLink(
+        { orgId: entry.organizationId, competitionId, encounterId: entry.resourceId },
+        { from: "player-matches" },
+      );
+    }
+    if (entry.resourceType === "competition" && entry.subject.outcome !== "entry_approved") {
       return { to: "/player/competitions/$competitionId", params: { competitionId } };
     }
     return { to: "/player/competitions/$competitionId/matches", params: { competitionId } };
@@ -257,6 +259,7 @@ function destination(entry: ActivityEntryDto): ActivityDestination | null {
 
 /** Presentation of one activity row. Names come from the server snapshot, copy from i18n. */
 export function activityRowView(entry: ActivityEntryDto, now: Date): ActivityRowView {
+  const pending = isActionable(entry, now);
   return {
     id: entry.id,
     icon: icon(entry),
@@ -264,7 +267,8 @@ export function activityRowView(entry: ActivityEntryDto, now: Date): ActivityRow
     subtitle: subtitle(entry),
     tone: tone(entry, now),
     at: new Date(entry.lastEventAt),
-    destination: destination(entry),
+    pending,
+    destination: destination(entry, pending),
   };
 }
 
