@@ -62,7 +62,10 @@ export function useDeletionAvailabilityQuery(enabled: boolean) {
       const status = await identityBrowserClient.getAccountDeletion();
       // A scheduled deletion discovered here must still lock the rest of the app.
       if (!signal.aborted && status.deletion.status === "scheduled") {
-        client.setQueryData(gateKey, status);
+        // An older "active" response must not reopen the app. The availability
+        // query shares this prefix, so cancel only the gate's own request.
+        await client.cancelQueries({ queryKey: gateKey, exact: true });
+        if (!signal.aborted) client.setQueryData(gateKey, status);
       }
       return status;
     },

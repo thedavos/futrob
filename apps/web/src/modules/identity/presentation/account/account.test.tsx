@@ -17,7 +17,11 @@ import {
   resetLiveStatus,
   useLiveStatus,
 } from "@/shared/presentation/live-status-region.tsx";
-import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import {
+  createTestQueryClient,
+  QueryTestProvider,
+} from "@/shared/presentation/query/query-test-utils.tsx";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
 import { SettingsDialog, type AccountSection } from "./settings-dialog.tsx";
@@ -70,11 +74,13 @@ function frame(
   children: ReactNode,
   persistLocale: (locale: string) => Promise<void> = async () => undefined,
 ) {
-  return render(
+  const client = createTestQueryClient();
+  const view = render(
     <I18nProvider initialLocale="es" persistLocale={persistLocale}>
-      <QueryTestProvider>{children}</QueryTestProvider>
+      <QueryTestProvider client={client}>{children}</QueryTestProvider>
     </I18nProvider>,
   );
+  return { ...view, client };
 }
 
 describe("personal account", () => {
@@ -765,21 +771,35 @@ describe("account dialog", () => {
       expect(error).not.toBeInTheDocument();
     });
 
-    it("locks the app if the availability refresh discovers a scheduled deletion", async () => {
-      let scheduled = false;
+    it("keeps the grace screen when an older gate refresh returns active after Account sees scheduled", async () => {
+      let reads = 0;
+      let finishRefresh!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        finishRefresh = resolve;
+      });
       stubApi({
         "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
-        "GET /api/v1/identity/account/deletion": () =>
-          Response.json(scheduled ? SCHEDULED : ACTIVE),
+        "GET /api/v1/identity/account/deletion": () => {
+          reads++;
+          if (reads === 2) return pending;
+          return Response.json(reads === 1 ? ACTIVE : SCHEDULED);
+        },
       });
-      await openAccount(fakeAuth(), undefined, "preferences", true);
-      scheduled = true;
+      const { client } = await openAccount(fakeAuth(), undefined, "preferences", true);
+      const queryKey = queryKeys.identity.accountDeletion();
+      const refresh = client.refetchQueries({ queryKey, exact: true });
+      await waitFor(() => expect(reads).toBe(2));
       await openDelete();
-      expect(
-        await screen.findByRole("heading", {
-          name: "Tu cuenta se eliminará el 10 de diciembre de 2026",
-        }),
-      ).toBeVisible();
+      const heading = await screen.findByRole("heading", {
+        name: "Tu cuenta se eliminará el 10 de diciembre de 2026",
+      });
+      expect(heading).toBeVisible();
+      await act(async () => {
+        finishRefresh(Response.json(ACTIVE));
+        await refresh;
+      });
+      expect(client.getQueryData(queryKey)).toMatchObject(SCHEDULED);
+      expect(heading).toBeVisible();
       expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
     });
 

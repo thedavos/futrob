@@ -52,6 +52,16 @@ export function useProfileStates(): ProfileStates {
             save: async (name) => {
               const result = await authClient.updateUser({ name });
               if (result.error) throw new Error(result.error.code ?? "update_user_failed");
+              // Better Auth keeps the cached session on a failed refetch. Publish the
+              // confirmed name to both editors without replacing a newer identity.
+              const store = authClient.$store.atoms.session;
+              const current: typeof session = store.get();
+              if (current.data?.user.id === user.id && current.data.user.name === user.name) {
+                store.set({
+                  ...current,
+                  data: { ...current.data, user: { ...current.data.user, name } },
+                });
+              }
               await session.refetch();
             },
           }
