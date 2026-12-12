@@ -17,11 +17,13 @@ import {
   resetLiveStatus,
   useLiveStatus,
 } from "@/shared/presentation/live-status-region.tsx";
+import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
+import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
 import { SettingsDialog, type AccountSection } from "./settings-dialog.tsx";
-import type { ProfileStates } from "./profile-content.tsx";
+import { ProfileContent, type ProfileStates } from "./profile-content.tsx";
 import {
   PlayerProfileAccountsSkeleton,
   PlayerProfileIdentitySkeleton,
@@ -851,6 +853,38 @@ function ProfileAnnouncement({ loading }: { readonly loading: boolean }) {
 }
 
 describe("player profile loading skeletons", () => {
+  it("keeps the page announcement when the profile is ready and restores it after closing a loading profile", () => {
+    const page = (profile?: ProfileStates) => (
+      <I18nProvider initialLocale="es">
+        <StubRouterProvider>
+          <LiveStatusRegion />
+          <PageScaffold page="player.competitions" loading="Cargando competiciones…" />
+          {profile && (
+            <QueryTestProvider>
+              <ProfileContent {...profile} />
+            </QueryTestProvider>
+          )}
+        </StubRouterProvider>
+      </I18nProvider>
+    );
+    const view = render(page());
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Cargando competiciones…");
+
+    view.rerender(page(PROFILE));
+    expect(status).toHaveTextContent("Cargando competiciones…");
+
+    const pending = { ...PROFILE, accounts: { status: "pending" } } as const;
+    view.rerender(page(pending));
+    expect(status).toHaveTextContent("Cargando tu perfil…");
+    view.rerender(page());
+    expect(status).toHaveTextContent("Cargando competiciones…");
+
+    view.rerender(page(pending));
+    view.rerender(page(PROFILE));
+    expect(status).toHaveTextContent("Cargando competiciones…");
+  });
+
   it("keeps identity bones out of the tab order", async () => {
     frame(
       <>

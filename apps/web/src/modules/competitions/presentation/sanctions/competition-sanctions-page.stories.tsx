@@ -92,13 +92,14 @@ const sanctions: readonly CompetitionSanctionDto[] = [
   },
 ];
 
-type Scenario = "ready" | "readOnly" | "empty" | "loading" | "notFound" | "error";
+type Scenario = "ready" | "readOnly" | "empty" | "loading" | "forbidden" | "notFound" | "error";
 
 const STATES: Record<Scenario, CompetitionSanctionsState> = {
   ready: { kind: "ready", data: { sanctions: [...sanctions] } },
   readOnly: { kind: "ready", data: { sanctions: [...sanctions] } },
   empty: { kind: "ready", data: { sanctions: [] } },
   loading: { kind: "loading" },
+  forbidden: { kind: "forbidden" },
   notFound: { kind: "not_found" },
   error: { kind: "error", retry: () => undefined },
 };
@@ -146,7 +147,15 @@ const meta = {
   argTypes: {
     scenario: {
       control: "select",
-      options: ["ready", "readOnly", "empty", "loading", "notFound", "error"] satisfies Scenario[],
+      options: [
+        "ready",
+        "readOnly",
+        "empty",
+        "loading",
+        "forbidden",
+        "notFound",
+        "error",
+      ] satisfies Scenario[],
     },
     locale: { control: "inline-radio", options: ["es", "en"] },
   },
@@ -237,12 +246,23 @@ export const LoadingNarrow: Story = {
   },
 };
 
-export const NotFound: Story = {
-  name: "Sin permiso",
-  args: { scenario: "notFound" },
+export const Forbidden: Story = {
+  name: "Sin permiso · 403",
+  args: { scenario: "forbidden" },
   play: async ({ canvasElement }) => {
     const exit = within(canvasElement).getByRole("link", { name: "Volver a la competición" });
     await expect(exit).toHaveAttribute("href", "/orgs/org-1/competitions/competition-1");
+  },
+};
+
+export const NotFound: Story = {
+  name: "Competición no encontrada · 404",
+  args: { scenario: "notFound" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Competición no encontrada")).toBeVisible();
+    const exit = canvas.getByRole("link", { name: "Volver a la organización" });
+    await expect(exit).toHaveAttribute("href", "/orgs/org-1");
   },
 };
 

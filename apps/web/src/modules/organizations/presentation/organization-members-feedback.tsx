@@ -1,9 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Alert,
-  AlertDescription,
   applyStyles,
-  Button,
   Caption,
   EmptyState,
   EmptyStateActions,
@@ -109,11 +106,11 @@ export function MembersRefreshNotice<T>({
     return <Caption role="status">{t("organizations.members.refreshing")}</Caption>;
   if (state.refresh.kind !== "error") return null;
   return (
-    <Alert variant="warning">
-      <AlertDescription>{t("organizations.members.refreshFailed")}</AlertDescription>
-      <Button onClick={state.refresh.retry} type="button" variant="outline">
-        {t("common.retry")}
-      </Button>
-    </Alert>
+    <RetryAlert
+      message={t("organizations.members.refreshFailed")}
+      retry={state.refresh.retry}
+      t={t}
+      variant="warning"
+    />
   );
 }
