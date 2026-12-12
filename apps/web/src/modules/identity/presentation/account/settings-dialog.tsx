@@ -271,6 +271,16 @@ export function SettingsDialog({
     onOpenChange(false);
   };
   const followShortcut: ShortcutHandler = (event) => {
+    // The router leaves modified clicks to the browser. Keep both overlays and drafts intact.
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     if (!scope.isDirty()) {
       leave();
       return;
