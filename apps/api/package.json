@@ -36,7 +36,7 @@
     "@futrob/statistics": "0.1.0",
     "@futrob/teams": "0.1.0",
     "@hono/node-server": "^2.1.11",
-    "@hono/zod-openapi": "^1.6.3",
+    "@hono/zod-openapi": "^1.6.4",
     "hono": "^4.13.23",
     "pg": "^8.23.1",
     "yaml": "^2.8.0",
@@ -48,8 +48,8 @@
     "@types/pg": "^8.23.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "better-auth": "^1.7.29",
-    "tsx": "^4.23.15",
+    "better-auth": "^1.7.30",
+    "tsx": "^4.23.13",
     "typescript": "6.0.2",
     "vite-plus": "1.6.0"
   }
