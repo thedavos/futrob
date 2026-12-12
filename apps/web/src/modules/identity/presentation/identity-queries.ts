@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  AccountDeletionStatusDto,
   ActorPreferencesDto,
   GetMeBootstrapResponse,
   OnboardingStatusDto,
@@ -54,13 +55,21 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
         },
         { signal },
       );
-      // A gate or Account read may have updated the deletion state while bootstrap
-      // was pending. Compare write counts even when both writes share a millisecond.
-      if (
-        !signal.aborted &&
-        queryClient.getQueryState(deletionKey)?.dataUpdateCount === deletionVersion
-      ) {
+      if (signal.aborted) return data;
+      const gate = { queryKey: deletionKey, exact: true };
+      const scheduled = data.deletion.deletion.status === "scheduled";
+      // A pending gate read must not reopen the app after bootstrap discovers a deletion.
+      if (scheduled) {
+        await queryClient.cancelQueries(gate);
+        if (signal.aborted) return data;
+      }
+      const current = queryClient.getQueryState<AccountDeletionStatusDto>(deletionKey);
+      if (current?.dataUpdateCount === deletionVersion) {
         queryClient.setQueryData(deletionKey, data.deletion);
+      } else if (scheduled && current?.data?.deletion.status === "active") {
+        // The overlapping active read could predate scheduling or reflect a real
+        // cancellation. Only a fresh gate read can distinguish the two.
+        void queryClient.invalidateQueries(gate);
       }
       queryClient.setQueryData(queryKeys.identity.onboardingStatus(), data.onboarding);
       queryClient.setQueryData(queryKeys.identity.preferences(), data.preferences);

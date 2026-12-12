@@ -813,14 +813,12 @@ describe("account dialog", () => {
       expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
     });
 
-    it("keeps the grace screen when an older bootstrap returns active after Account sees scheduled", async () => {
-      let scheduled = false;
+    async function openWithPendingBootstrap(readDeletion: FetchRoute) {
       let finishBootstrap!: (response: Response) => void;
       const pending = new Promise<Response>((resolve) => {
         finishBootstrap = resolve;
       });
       const bootstrap = {
-        deletion: ACTIVE,
         onboarding: {
           completed: true,
           completedAt: "2026-09-01T00:00:00.000Z",
@@ -838,8 +836,7 @@ describe("account dialog", () => {
       };
       const calls = stubApi({
         "/api/v1/identity/preferences": () => Response.json(bootstrap.preferences),
-        "GET /api/v1/identity/account/deletion": () =>
-          Response.json(scheduled ? SCHEDULED : ACTIVE),
+        "GET /api/v1/identity/account/deletion": readDeletion,
         "GET /api/v1/me/bootstrap": () => pending,
       });
       const { client } = await openAccount(fakeAuth(), undefined, "preferences", true);
@@ -852,19 +849,74 @@ describe("account dialog", () => {
       await waitFor(() =>
         expect(calls.some(({ path }) => path === "/api/v1/me/bootstrap")).toBe(true),
       );
+      return {
+        client,
+        async finish(deletion: typeof ACTIVE | typeof SCHEDULED) {
+          finishBootstrap(Response.json({ ...bootstrap, deletion }));
+          await waitFor(() => expect(result.current.isSuccess).toBe(true));
+          expect(client.getQueryData(queryKeys.identity.onboardingStatus())).toEqual(
+            bootstrap.onboarding,
+          );
+        },
+      };
+    }
+
+    const graceTitle = { name: "Tu cuenta se eliminará el 10 de diciembre de 2026" };
+
+    it("keeps the grace screen when an older bootstrap returns active after Account sees scheduled", async () => {
+      let scheduled = false;
+      const { client, finish } = await openWithPendingBootstrap(() =>
+        Response.json(scheduled ? SCHEDULED : ACTIVE),
+      );
       scheduled = true;
       await openDelete();
-      const heading = await screen.findByRole("heading", {
-        name: "Tu cuenta se eliminará el 10 de diciembre de 2026",
-      });
-      finishBootstrap(Response.json(bootstrap));
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(client.getQueryData(queryKeys.identity.onboardingStatus())).toEqual(
-        bootstrap.onboarding,
-      );
+      const heading = await screen.findByRole("heading", graceTitle);
+      await finish(ACTIVE);
       expect(client.getQueryData(queryKeys.identity.accountDeletion())).toMatchObject(SCHEDULED);
       expect(heading).toBeVisible();
       expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
+    });
+
+    it.each([true, false])(
+      "rechecks a scheduled bootstrap after a concurrent active gate read (still scheduled: %s)",
+      async (scheduled) => {
+        const read = vi.fn(() => Response.json(ACTIVE));
+        const { client, finish } = await openWithPendingBootstrap(read);
+        const queryKey = queryKeys.identity.accountDeletion();
+        await client.refetchQueries({ queryKey, exact: true });
+        expect(read).toHaveBeenCalledTimes(2);
+        const latest = scheduled ? SCHEDULED : ACTIVE;
+        read.mockImplementation(() => Response.json(latest));
+        await finish(SCHEDULED);
+        await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+        await waitFor(() => expect(client.isFetching({ queryKey })).toBe(0));
+        expect(client.getQueryData(queryKey)).toMatchObject(latest);
+        if (scheduled) expect(await screen.findByRole("heading", graceTitle)).toBeVisible();
+        else expect(screen.getByRole("dialog", { name: "Cuenta" })).toBeVisible();
+      },
+    );
+
+    it("does not let a pending gate read reopen the app after bootstrap sees scheduled", async () => {
+      let release!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+      const read = vi
+        .fn<FetchRoute>()
+        .mockReturnValueOnce(Response.json(ACTIVE))
+        .mockReturnValueOnce(pending);
+      const { client, finish } = await openWithPendingBootstrap(read);
+      const queryKey = queryKeys.identity.accountDeletion();
+      const refresh = client.refetchQueries({ queryKey, exact: true });
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      await finish(SCHEDULED);
+      const heading = await screen.findByRole("heading", graceTitle);
+      await act(async () => {
+        release(Response.json(ACTIVE));
+        await refresh;
+      });
+      expect(client.getQueryData(queryKey)).toMatchObject(SCHEDULED);
+      expect(heading).toBeVisible();
     });
 
     it("explains each responsibility to hand over instead of offering the request", async () => {
