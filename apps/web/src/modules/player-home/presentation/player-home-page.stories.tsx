@@ -1,5 +1,8 @@
 import { personalPendingFixture } from "@/modules/notifications/presentation/activity.fixtures.ts";
-import { PENDING_ACTIVITY_LIMIT } from "@/modules/notifications/presentation/activity-sources.ts";
+import {
+  PENDING_ACTIVITY_LIMIT,
+  RECENT_ACTIVITY_LIMIT,
+} from "@/modules/notifications/presentation/activity-sources.ts";
 import {
   playerDataScope,
   recentMatchesKey,
@@ -16,7 +19,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import type { GetMyGameProfileResponse, GetMyRecentMatchesResponse } from "@futrob/api-contracts";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -81,6 +84,7 @@ const SCENARIO_IDS = [
   "unavailableRating",
   "missed",
   "matchday",
+  "recentInvitation",
 ] as const;
 
 type ScenarioId = (typeof SCENARIO_IDS)[number];
@@ -101,6 +105,7 @@ type HomeStoryState = {
   readonly externalClubId?: string;
   readonly overlay: QueryOverlay;
   readonly pendingMatch?: boolean;
+  readonly recentInvitation?: boolean;
 };
 
 function completeDashboard(overrides: Partial<HomeStoryState> = {}): HomeStoryState {
@@ -121,6 +126,8 @@ function scenarioState(id: ScenarioId): HomeStoryState {
   switch (id) {
     case "matrix01":
       return completeDashboard({ pendingMatch: true });
+    case "recentInvitation":
+      return completeDashboard({ recentInvitation: true });
     case "matrix02":
       return completeDashboard({ rosterInvitations: invitationsEmptyFixture() });
     case "matrix03":
@@ -276,6 +283,9 @@ function scenarioState(id: ScenarioId): HomeStoryState {
 }
 
 function hydrateHomeQueries(client: QueryClient, state: HomeStoryState): void {
+  const recent = state.recentInvitation
+    ? personalPendingFixture.filter((entry) => entry.kind === "roster_invitation")
+    : [];
   client.setQueryData(
     queryKeys.activities.mine({
       status: "open",
@@ -285,12 +295,12 @@ function hydrateHomeQueries(client: QueryClient, state: HomeStoryState): void {
     {
       activities: state.pendingMatch
         ? personalPendingFixture.map((entry) => ({ ...entry, expiresAt: null }))
-        : [],
+        : recent,
       nextCursor: null,
     },
   );
-  client.setQueryData(queryKeys.activities.mine({ limit: 10 }), {
-    activities: [],
+  client.setQueryData(queryKeys.activities.mine({ limit: RECENT_ACTIVITY_LIMIT }), {
+    activities: recent,
     nextCursor: null,
   });
   if (state.profile !== "pending" && state.profile !== "error") {
@@ -430,7 +440,15 @@ function PlayerHomeStoryShell({
 
 const meta = {
   title: "Product/Player/Home",
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    viewport: {
+      options: {
+        phone360: { name: "Phone 360", styles: { width: "360px", height: "800px" } },
+        desktop1366: { name: "Desktop 1366", styles: { width: "1366px", height: "850px" } },
+      },
+    },
+  },
   args: { scenario: "matrix01" },
   argTypes: {
     scenario: { control: "select", options: [...SCENARIO_IDS] },
@@ -751,12 +769,38 @@ export const UnavailableRating = story(
   },
 );
 
+export const DesktopActivity: Story = {
+  ...story("Actividad con teclado", "recentInvitation", async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const stats = await canvas.findByRole("link", { name: "Ver estadísticas" });
+    const activity = await canvas.findByRole("link", { name: "Ver toda la actividad" });
+    const invitation = canvas.getByRole("link", { name: /Responder invitación/ });
+    const matches = canvas.getByRole("link", { name: "Mis partidos" });
+    await expect(desktopHome()).toBe(true);
+    stats.focus();
+    await userEvent.tab();
+    await expect(activity).toHaveFocus();
+    await userEvent.tab();
+    await expect(invitation).toHaveFocus();
+    await userEvent.tab();
+    await expect(matches).toHaveFocus();
+  }),
+  globals: { viewport: { value: "desktop1366", isRotated: false } },
+};
+
 export const Mobile: Story = {
-  name: "Mobile",
-  play: DatosCompletos.play,
-  args: { scenario: "matrix01" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
-  render: (args) => <PlayerHomeStoryShell key={args.scenario} scenario={args.scenario} />,
+  ...story("Mobile", "matrix01", async (context) => {
+    await expect(window.innerWidth).toBe(360);
+    await DatosCompletos.play?.(context);
+    const summary = within(context.canvasElement).getByRole("region", { name: "Resumen" });
+    const tiles = Array.from(summary.querySelectorAll('[data-slot="stat"]'));
+    await expect(tiles).toHaveLength(4);
+    const rects = tiles.map((tile) => tile.getBoundingClientRect());
+    await expect(new Set(rects.map((rect) => Math.round(rect.left))).size).toBe(2);
+    await expect(new Set(rects.map((rect) => Math.round(rect.top))).size).toBe(2);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  }),
+  globals: { viewport: { value: "phone360", isRotated: false } },
 };
 
 /** Onboarding finished but EA did not answer when saving the club (`?clubAssociation=failed`). */

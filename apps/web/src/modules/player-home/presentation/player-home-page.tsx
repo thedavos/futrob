@@ -81,7 +81,6 @@ const styles = stylex.create({
     gridTemplateColumns: "minmax(0,1.06fr) minmax(0,1fr)",
     columnGap: "1.25rem",
     rowGap: "1rem",
-    gridAutoFlow: "row dense",
     alignContent: "start",
   },
   desktopActivity: { gridColumnStart: 1, minWidth: 0 },
@@ -182,6 +181,15 @@ export function PlayerHomePage({
         <div {...applyStyles(paired ? styles.desktopActivity : styles.activity)}>
           <PlayerRecentActivity embedded={paired} />
         </div>
+        {paired && home.phase === "loading" ? (
+          <div {...applyStyles(styles.desktopLinks)}>
+            <HomeSkeleton kind="row" />
+            <HomeSkeleton kind="row" />
+            <HomeSkeleton kind="row" />
+            <HomeSkeleton kind="row" />
+          </div>
+        ) : null}
+        {paired && home.phase === "ready" ? <HomeLinks home={home} paired showMatches /> : null}
       </div>
     </main>
   );
@@ -195,12 +203,6 @@ function LoadingGrid({ paired }: { readonly paired: boolean }) {
         <HomeSkeleton kind="panel" />
         <div {...applyStyles(styles.desktopPerformance)}>
           <HomeSkeleton kind="form" />
-        </div>
-        <div {...applyStyles(styles.desktopLinks)}>
-          <HomeSkeleton kind="row" />
-          <HomeSkeleton kind="row" />
-          <HomeSkeleton kind="row" />
-          <HomeSkeleton kind="row" />
         </div>
       </>
     );
@@ -218,16 +220,17 @@ function LoadingGrid({ paired }: { readonly paired: boolean }) {
   );
 }
 
+type ReadyHome = Extract<PlayerHomeView, { phase: "ready" }>;
+
 function ReadyGrid({
   home,
   paired,
   clock,
 }: {
   readonly paired: boolean;
-  readonly home: Extract<PlayerHomeView, { phase: "ready" }>;
+  readonly home: ReadyHome;
   readonly clock?: ClockPort;
 }) {
-  const { t } = useI18n();
   const { layout, slots, facts } = home;
   const lead = useHomeLead(layout, clock);
   const personal = lead === "player";
@@ -253,20 +256,58 @@ function ReadyGrid({
         />
       </SlotFrame>
     ) : null;
-  const account = (
-    <SlotFrame kind="row" status={slots.eaCard}>
-      <HomeEaCard slot={layout.eaCard} />
-    </SlotFrame>
-  );
   const performance =
     layout.performance.kind === "stats" ? (
       <SlotFrame kind="form" status={slots.performance}>
         <HomePerformance slot={layout.performance} />
       </SlotFrame>
     ) : null;
-  const links = (
+  if (paired)
+    return (
+      <>
+        {latest}
+        {fixture}
+        {performance ? <div {...applyStyles(styles.desktopPerformance)}>{performance}</div> : null}
+      </>
+    );
+  return (
+    <div {...applyStyles(styles.columns)}>
+      {personal ? latest : fixture}
+      <div {...applyStyles(styles.stack)}>
+        {layout.kind === "dashboard" && layout.eaCard.kind === "unlinked" ? (
+          <HomeAccount home={home} />
+        ) : null}
+        {personal ? fixture : latest}
+        {performance}
+        <HomeLinks home={home} showMatches={personal} />
+      </div>
+    </div>
+  );
+}
+
+function HomeAccount({ home }: { readonly home: ReadyHome }) {
+  const { layout, slots } = home;
+  return (
+    <SlotFrame kind="row" status={slots.eaCard}>
+      <HomeEaCard slot={layout.eaCard} />
+    </SlotFrame>
+  );
+}
+
+function HomeLinks({
+  home,
+  paired = false,
+  showMatches,
+}: {
+  readonly home: ReadyHome;
+  readonly paired?: boolean;
+  readonly showMatches: boolean;
+}) {
+  const { t } = useI18n();
+  const { layout, slots } = home;
+  return (
     <div {...applyStyles(styles.links, paired && styles.desktopLinks)}>
-      {personal || paired ? (
+      {showMatches ? (
         <Link to="/player/matches" {...applyStyles(homeStyles.row)}>
           <SoccerBallIcon size={22} aria-hidden {...applyStyles(homeStyles.icon)} />
           <span {...applyStyles(homeStyles.label)}>{t("player.matches.title")}</span>
@@ -279,27 +320,7 @@ function ReadyGrid({
       <SlotFrame kind="row" status={slots.invitations}>
         <HomeInvitationsCard slot={layout.invitations} />
       </SlotFrame>
-      {layout.eaCard.kind === "linked" ? account : null}
-    </div>
-  );
-  if (paired)
-    return (
-      <>
-        {latest}
-        {fixture}
-        {performance ? <div {...applyStyles(styles.desktopPerformance)}>{performance}</div> : null}
-        {links}
-      </>
-    );
-  return (
-    <div {...applyStyles(styles.columns)}>
-      {personal ? latest : fixture}
-      <div {...applyStyles(styles.stack)}>
-        {layout.kind === "dashboard" && layout.eaCard.kind === "unlinked" ? account : null}
-        {personal ? fixture : latest}
-        {performance}
-        {links}
-      </div>
+      {layout.eaCard.kind === "linked" ? <HomeAccount home={home} /> : null}
     </div>
   );
 }
