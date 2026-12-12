@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  AccountDeletionStatusDto,
   ActorPreferencesDto,
   GetMeBootstrapResponse,
   OnboardingStatusDto,
@@ -11,6 +10,7 @@ import type {
 import { SHELL_PERMISSIONS, normalizeAuthorizationScope } from "@/context/permissions.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { reconcileDeletionRead } from "./account/account-queries.ts";
 import { identityBrowserClient } from "./identity-browser-client.ts";
 
 export type SaveOnboardingProgressFn = (
@@ -55,22 +55,8 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
         },
         { signal },
       );
+      await reconcileDeletionRead(queryClient, data.deletion, deletionVersion, signal);
       if (signal.aborted) return data;
-      const gate = { queryKey: deletionKey, exact: true };
-      const scheduled = data.deletion.deletion.status === "scheduled";
-      // A pending gate read must not reopen the app after bootstrap discovers a deletion.
-      if (scheduled) {
-        await queryClient.cancelQueries(gate);
-        if (signal.aborted) return data;
-      }
-      const current = queryClient.getQueryState<AccountDeletionStatusDto>(deletionKey);
-      if (current?.dataUpdateCount === deletionVersion) {
-        queryClient.setQueryData(deletionKey, data.deletion);
-      } else if (scheduled && current?.data?.deletion.status === "active") {
-        // The overlapping active read could predate scheduling or reflect a real
-        // cancellation. Only a fresh gate read can distinguish the two.
-        void queryClient.invalidateQueries(gate);
-      }
       queryClient.setQueryData(queryKeys.identity.onboardingStatus(), data.onboarding);
       queryClient.setQueryData(queryKeys.identity.preferences(), data.preferences);
       queryClient.setQueryData(queryKeys.organizations.mine(), { memberships: data.memberships });

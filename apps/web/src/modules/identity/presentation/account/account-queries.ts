@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AccountDeletionStatusDto } from "@futrob/api-contracts";
 import { authSessionListSchema, toAccountSessions, type AccountSession } from "@futrob/sdk";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -39,33 +39,67 @@ export function useRevokeSessionMutation(auth: AccountAuth) {
   });
 }
 
+const deletionKey = queryKeys.identity.accountDeletion();
+const gate = { queryKey: deletionKey, exact: true };
+const deletionAvailabilityKey = [...deletionKey, "availability"] as const;
+
+/** Both bootstrap and Account can discover a scheduled deletion during a gate read. */
+export async function reconcileDeletionRead(
+  client: QueryClient,
+  status: AccountDeletionStatusDto,
+  versionAtStart: number | undefined,
+  signal: AbortSignal,
+) {
+  if (signal.aborted) return;
+  const fetchStatus = client.getQueryState(deletionKey)?.fetchStatus;
+  const interrupted =
+    status.deletion.status === "scheduled" &&
+    (fetchStatus === "fetching" || fetchStatus === "paused");
+  if (interrupted) {
+    // Cancel only the gate. Account's own availability query shares its prefix.
+    await client.cancelQueries(gate);
+    if (signal.aborted) return;
+  }
+
+  const current = client.getQueryState<AccountDeletionStatusDto>(deletionKey);
+  const changed = current?.dataUpdateCount !== versionAtStart;
+  if (!changed) client.setQueryData(deletionKey, status);
+
+  // Neither arrival order nor cancellation tells us which snapshot was newer.
+  // Keep the grace screen until a fresh GET can confirm a possible cancellation.
+  if (interrupted || (changed && current?.data?.deletion.status !== status.deletion.status)) {
+    void client.invalidateQueries(gate);
+  }
+}
+
+async function publishDeletionChange(client: QueryClient, status: AccountDeletionStatusDto) {
+  // A successful mutation supersedes pending reads, including any confirmation GET.
+  const queries = { queryKey: deletionKey };
+  await client.cancelQueries(queries);
+  client.setQueriesData(queries, status);
+}
+
 export function useAccountDeletionQuery() {
   return useQuery({
-    queryKey: queryKeys.identity.accountDeletion(),
+    queryKey: deletionKey,
     queryFn: () => identityBrowserClient.getAccountDeletion(),
   });
 }
 
-const deletionAvailabilityKey = [...queryKeys.identity.accountDeletion(), "availability"] as const;
-
 /** A failed availability refresh belongs in Account. Sharing the gate's error would unmount it. */
 export function useDeletionAvailabilityQuery(enabled: boolean) {
   const client = useQueryClient();
-  const gateKey = queryKeys.identity.accountDeletion();
   return useQuery({
     queryKey: deletionAvailabilityKey,
     enabled,
     // Reuse a fresh bootstrap read without extending its lifetime.
-    initialData: () => client.getQueryData<AccountDeletionStatusDto>(gateKey),
-    initialDataUpdatedAt: () => client.getQueryState(gateKey)?.dataUpdatedAt,
+    initialData: () => client.getQueryData<AccountDeletionStatusDto>(deletionKey),
+    initialDataUpdatedAt: () => client.getQueryState(deletionKey)?.dataUpdatedAt,
     queryFn: async ({ signal }) => {
+      const version = client.getQueryState(deletionKey)?.dataUpdateCount;
       const status = await identityBrowserClient.getAccountDeletion();
-      // A scheduled deletion discovered here must still lock the rest of the app.
-      if (!signal.aborted && status.deletion.status === "scheduled") {
-        // An older "active" response must not reopen the app. The availability
-        // query shares this prefix, so cancel only the gate's own request.
-        await client.cancelQueries({ queryKey: gateKey, exact: true });
-        if (!signal.aborted) client.setQueryData(gateKey, status);
+      if (status.deletion.status === "scheduled") {
+        await reconcileDeletionRead(client, status, version, signal);
       }
       return status;
     },
@@ -76,9 +110,7 @@ export function useRequestAccountDeletionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (password: string) => identityBrowserClient.requestAccountDeletion({ password }),
-    onSuccess: (status) => {
-      queryClient.setQueriesData({ queryKey: queryKeys.identity.accountDeletion() }, status);
-    },
+    onSuccess: (status) => publishDeletionChange(queryClient, status),
     // A 409 means new blockers: reload them so the section lists what to resolve.
     onError: () => queryClient.invalidateQueries({ queryKey: deletionAvailabilityKey }),
   });
@@ -88,8 +120,6 @@ export function useCancelAccountDeletionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => identityBrowserClient.cancelAccountDeletion(),
-    onSuccess: (status: AccountDeletionStatusDto) => {
-      queryClient.setQueriesData({ queryKey: queryKeys.identity.accountDeletion() }, status);
-    },
+    onSuccess: (status) => publishDeletionChange(queryClient, status),
   });
 }
