@@ -59,7 +59,7 @@ describe("LegalDocumentPage", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Política de privacidad" }),
     ).toBeTruthy();
-    expect(screen.getByText("Última actualización: 10 de noviembre de 2026")).toBeTruthy();
+    expect(screen.getByText("Última actualización: 12 de diciembre de 2026")).toBeTruthy();
     expect(screen.getByRole("alert")).toHaveTextContent("Borrador pendiente de revisión legal");
     const deletion = screen.getByRole("heading", {
       level: 2,
@@ -77,7 +77,7 @@ describe("LegalDocumentPage", () => {
     renderDocument(LEGAL_DOCUMENT_ID.terms, "en");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Terms of service" })).toBeTruthy();
-    expect(screen.getByText("Last updated: November 10, 2026")).toBeTruthy();
+    expect(screen.getByText("Last updated: December 12, 2026")).toBeTruthy();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This text describes how Futrob works today. It is not legal advice",
     );

@@ -51,3 +51,9 @@ export type AssignOrganizationPlanError = BillingForbidden | PlanNotFound | Inva
 export type RequestOrganizationPlanError = BillingForbidden | PlanNotFound | InvalidPlanRequest;
 export type CancelOrganizationPlanRequestError = BillingForbidden;
 export type ListPendingPlanRequestsError = BillingForbidden;
+
+/** A definite refusal before a subscription exists. Ambiguous failures keep the reservation. */
+export class CheckoutDeclined extends TaggedError("CheckoutDeclined")<{
+  code: "billing.checkout_declined";
+  message: string;
+}> {}

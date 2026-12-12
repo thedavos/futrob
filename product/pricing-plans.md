@@ -1,6 +1,6 @@
 # Futrob — Planes y entitlements
 
-**Estado:** Fase 0 (sin proveedor de pagos). **Decisión:** [ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md).
+**Estado:** Facturación manual por defecto y [suscripciones web opcionales](../docs/payments.md). **Decisión:** [ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md).
 **Reemplaza:** DEC-050 en [open-decisions](/product/open-decisions.md). **Cubre:** FR-17, AC-ANA-001.
 
 ## Planes de organización
@@ -18,8 +18,7 @@
 | Portal público                    | Marca Futrob              | Logo y colores _(v1.1 · Próximamente)_    | Branding avanzado _(v1.1 · Próximamente)_   |
 | Notificaciones                    | Web                       | Web + email                               | Web + email + anuncios _(anuncios en v1.1)_ |
 
-**Precios de lista (hipótesis):** Gratis 0 USD, Pro 9 USD y Liga 29 USD al mes. Solo se muestran en
-`/pricing`, viven en `pricing-model.ts` y no están en el catálogo porque no hay cobro automático.
+**Precios de lista (hipótesis):** Gratis 0 USD, Pro 9 USD y Liga 29 USD al mes. La web y la validación de Culqi comparten `MONTHLY_PRICE_USD`. Los identificadores de precios externos se configuran en la API.
 
 **Qué promete `/pricing` y el resumen de plan (BILL-01b + recorte MVP 2026-12-01):** solo lo que el
 producto entrega hoy. Los entitlements del catálogo sin consumidor o diferidos a **v1.1**

@@ -86,7 +86,7 @@ const planChangeSnapshotSchema = z
 export const planChangeSchema = z
   .object({
     id: z.string(),
-    changedByActorId: z.string(),
+    changedByActorId: z.string().nullable(),
     before: planChangeSnapshotSchema.nullable(),
     after: planChangeSnapshotSchema,
     reason: z.string(),
@@ -195,3 +195,130 @@ export const listPlanRequestsResponseSchema = z
   })
   .strict();
 export type ListPlanRequestsResponse = z.infer<typeof listPlanRequestsResponseSchema>;
+
+const country = z.string().regex(/^[A-Z]{2}$/);
+const orderId = z.string().min(1).max(128);
+const hostedUrl = z.url({ protocol: /^https$/ }).nullable();
+export const paymentCommandSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("status"), country }),
+  z.strictObject({
+    action: z.literal("checkout"),
+    accepted: z.literal(true),
+    locale: z.enum(["es", "en"]),
+    version: z.string().max(32),
+    clientIp: z.union([z.ipv4(), z.ipv6()]).optional(),
+    userAgent: z.string().max(384).optional(),
+    country,
+    plan: requestablePlanKeySchema,
+    card: z
+      .strictObject({
+        accepted: z.literal(true),
+        token: z
+          .string()
+          .regex(/^tkn_(test|live)_[A-Za-z0-9]+$/)
+          .max(128),
+        email: z.email().max(254),
+        first_name: z.string().trim().min(2).max(50),
+        last_name: z.string().trim().min(2).max(50),
+        address: z.string().trim().min(5).max(100),
+        address_city: z.string().trim().min(2).max(50),
+        phone_number: z.string().regex(/^\d{6,15}$/),
+      })
+      .optional(),
+  }),
+  z.strictObject({ action: z.literal("portal"), orderId }),
+  z.strictObject({ action: z.literal("cancel"), orderId }),
+  z.strictObject({ action: z.literal("refresh"), orderId }),
+]);
+export const paymentStatusSchema = z.strictObject({
+  enabled: z.boolean(),
+  contactVerified: z.boolean().optional(),
+  provider: z.enum(["stripe", "paddle", "culqi"]).nullable(),
+  publicKey: z.string().nullable(),
+  order: z
+    .strictObject({
+      id: orderId,
+      plan: requestablePlanKeySchema,
+      phase: z.enum(["creating", "pending", "active", "past_due", "closed"]),
+      ending: z.boolean(),
+      paidUntil: z.iso.datetime().nullable(),
+      canManage: z.boolean(),
+      canCancel: z.boolean(),
+      url: hostedUrl,
+    })
+    .nullable(),
+  receipts: z.array(
+    z.strictObject({
+      reference: z.string(),
+      amount: z.number().int(),
+      currency: z.string(),
+      paidAt: z.iso.datetime(),
+    }),
+  ),
+});
+export const paymentResultSchema = z.union([
+  paymentStatusSchema,
+  z.strictObject({ url: hostedUrl }),
+]);
+export type PaymentCommandInput = z.infer<typeof paymentCommandSchema>;
+export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
+
+const caseKey = {
+  provider: z.enum(["stripe", "paddle", "culqi"]),
+  externalId: z.string().regex(/^[\w-]{1,128}$/),
+};
+const caseState = z.enum(["open", "review", "won", "lost", "closed"]);
+const caseAmount = {
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  amount: z.number().int().nonnegative(),
+};
+export const disputeCommandSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("list"), offset: z.number().int().nonnegative().default(0) }),
+  z.strictObject({ action: z.literal("report"), ...caseKey }),
+  z.strictObject({ action: z.literal("pdf"), ...caseKey }),
+  z.strictObject({
+    action: z.literal("submit"),
+    ...caseKey,
+    approved: z.literal(true),
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
+  z.strictObject({
+    action: z.literal("record"),
+    ...caseKey,
+    ...caseAmount,
+    reference: z.string().trim().min(1).max(150),
+    reason: z.string().trim().min(1).max(300),
+    status: z.union([caseState, z.literal("refund")]),
+    deadline: z.iso.datetime().optional(),
+  }),
+  z.strictObject({
+    action: z.literal("note"),
+    ...caseKey,
+    detail: z.string().trim().min(1).max(1000),
+  }),
+]);
+export const disputeRowSchema = z.strictObject({
+  ...caseKey,
+  ...caseAmount,
+  reason: z.string(),
+  status: caseState,
+  deadline: z.iso.datetime().nullable(),
+  reference: z.string().nullable(),
+  submitted: z.boolean(),
+  recorded: z.iso.datetime(),
+});
+export const disputeResultSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("list"), cases: z.array(disputeRowSchema), more: z.boolean() }),
+  z.strictObject({
+    kind: z.literal("report"),
+    text: z.string(),
+    digest: z.string(),
+    canSubmit: z.boolean(),
+    recommendation: z.enum(["review", "refunded", "defend", "resolved"]),
+  }),
+  z.strictObject({ kind: z.literal("pdf"), base64: z.string() }),
+  z.strictObject({ kind: z.literal("saved") }),
+]);
+export type DisputeCommand = z.infer<typeof disputeCommandSchema>;
+export type DisputeRow = z.infer<typeof disputeRowSchema>;
+export type DisputeResult = z.infer<typeof disputeResultSchema>;

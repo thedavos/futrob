@@ -1,5 +1,12 @@
+import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { evidencePdf } from "@/adapters/billing/payments/report-pdf.ts";
+import { ManageDisputes } from "@/application/billing/disputes.ts";
+import { PostgresCases } from "@/adapters/billing/payments/cases.ts";
+import { billingActivity } from "@/adapters/notifications/billing-activity.ts";
 import { RequirePremiumAnalyticsUseCase } from "@futrob/analytics";
 import {
+  PaymentsUseCase,
+  type PaymentSettings,
   AssignOrganizationPlanUseCase,
   CancelOrganizationPlanRequestUseCase,
   CheckOrganizationFeatureUseCase,
@@ -49,6 +56,7 @@ import {
   PostgresSubscriptionRepository,
 } from "@/adapters/billing/subscriptions.ts";
 
+import { PostgresPaymentStore } from "@/adapters/billing/payments/store.ts";
 export function createBillingModule(
   pool: Pool | undefined,
   authorization: AuthorizationPort,
@@ -57,6 +65,7 @@ export function createBillingModule(
     readonly clock: ClockPort;
     readonly ids: IdGeneratorPort;
     /** Without it the catalog is read on every call. */
+    readonly payments?: PaymentSettings;
     readonly cachePlanCatalog?: boolean;
   },
 ) {
@@ -93,7 +102,30 @@ export function createBillingModule(
   const releaseQuota = new ReleaseOrganizationQuotaUseCase(ledger);
   const premiumAnalyticsAccess = new BillingPremiumAnalyticsAccess(resolve);
 
+  const store = pool
+    ? new PostgresPaymentStore(pool, (actor) => verifiedBillingContact(pool, actor))
+    : undefined;
   return {
+    disputes: pool
+      ? new ManageDisputes({
+          evidencePdf,
+          authorization,
+          clock: shared.clock,
+          settings: shared.payments,
+          cases: new PostgresCases(pool, (...args) => billingActivity(pool, ...args)),
+        })
+      : null,
+    payments:
+      store && shared.payments
+        ? new PaymentsUseCase({
+            ...deps,
+            settings: shared.payments,
+            store,
+            subscriptions,
+            audit,
+            requests,
+          })
+        : null,
     audit,
     useCases: {
       resolveOrganizationEntitlements: resolve,
@@ -119,6 +151,7 @@ export function createBillingModule(
         resolve,
       }),
       assignOrganizationPlan: new AssignOrganizationPlanUseCase({
+        payments: store,
         authorization: deps.authorization,
         catalog,
         subscriptions,

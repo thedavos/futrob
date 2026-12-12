@@ -1,3 +1,4 @@
+import type { PaymentSettings } from "@futrob/billing";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import type { ClockPort, TransactionPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
@@ -114,6 +115,7 @@ export interface AppModules {
 }
 
 export interface CreateModulesInput {
+  readonly payments?: PaymentSettings;
   readonly fetcher: typeof fetch;
   readonly eaClubsBaseUrl: string;
   readonly pool: Pool | undefined;

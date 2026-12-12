@@ -638,6 +638,62 @@
         "summary": "Revoke an audited platform superuser"
       }
     },
+    "/billing/disputes": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Dispute register, evidence or action result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "manageBillingDispute",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Platform superuser dispute register, evidence review and approved submission",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeCommand"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/billing/plan-requests": {
       "get": {
         "responses": {
@@ -673,6 +729,48 @@
             "$ref": "#/components/parameters/RequestId"
           }
         ]
+      }
+    },
+    "/billing/webhooks/{processor}": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "processor",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Notification accepted",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "billingPaymentNotification",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Signed Stripe or Paddle notification (raw JSON)",
+        "security": []
       }
     },
     "/competitions/explore": {
@@ -5509,6 +5607,70 @@
           "billing"
         ],
         "summary": "Read what the organization's plan includes, for hiding what does not apply"
+      }
+    },
+    "/organizations/{organizationId}/billing/payments": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment status or session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "manageBillingPayment",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Organizer web checkout, receipts, synchronization and management",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentCommand"
+              }
+            }
+          }
+        }
       }
     },
     "/organizations/{organizationId}/billing/plan": {
@@ -19755,6 +19917,409 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "DisputeCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "list"
+                ]
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "report"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "pdf"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "submit"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              },
+              "approved": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId",
+              "approved",
+              "digest"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "record"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reference": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 150
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "review",
+                      "won",
+                      "lost",
+                      "closed"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "refund"
+                    ]
+                  }
+                ]
+              },
+              "deadline": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId",
+              "currency",
+              "amount",
+              "reference",
+              "reason",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "note"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId",
+              "detail"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "DisputeResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "list"
+                ]
+              },
+              "cases": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "stripe",
+                        "paddle",
+                        "culqi"
+                      ]
+                    },
+                    "externalId": {
+                      "type": "string",
+                      "pattern": "^[\\w-]{1,128}$"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "review",
+                        "won",
+                        "lost",
+                        "closed"
+                      ]
+                    },
+                    "deadline": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    },
+                    "recorded": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "externalId",
+                    "currency",
+                    "amount",
+                    "reason",
+                    "status",
+                    "deadline",
+                    "reference",
+                    "submitted",
+                    "recorded"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "more": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "cases",
+              "more"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "report"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "digest": {
+                "type": "string"
+              },
+              "canSubmit": {
+                "type": "boolean"
+              },
+              "recommendation": {
+                "type": "string",
+                "enum": [
+                  "review",
+                  "refunded",
+                  "defend",
+                  "resolved"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "digest",
+              "canSubmit",
+              "recommendation"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pdf"
+                ]
+              },
+              "base64": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "base64"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "saved"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "EditFixtureEncounterRequest": {
@@ -34699,7 +35264,10 @@
                   "type": "string"
                 },
                 "changedByActorId": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "before": {
                   "type": [
@@ -42810,6 +43378,362 @@
           "actorId",
           "role",
           "createdAt"
+        ]
+      },
+      "PaymentCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "status"
+                ]
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              }
+            },
+            "required": [
+              "action",
+              "country"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "checkout"
+                ]
+              },
+              "accepted": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "locale": {
+                "type": "string",
+                "enum": [
+                  "es",
+                  "en"
+                ]
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 32
+              },
+              "clientIp": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ip"
+                  },
+                  {
+                    "type": "string",
+                    "format": "ip"
+                  }
+                ]
+              },
+              "userAgent": {
+                "type": "string",
+                "maxLength": 384
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "plan": {
+                "type": "string",
+                "enum": [
+                  "pro",
+                  "league"
+                ]
+              },
+              "card": {
+                "type": "object",
+                "properties": {
+                  "accepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "token": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^tkn_(test|live)_[A-Za-z0-9]+$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "first_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "last_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 100
+                  },
+                  "address_city": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "phone_number": {
+                    "type": "string",
+                    "pattern": "^\\d{6,15}$"
+                  }
+                },
+                "required": [
+                  "accepted",
+                  "token",
+                  "email",
+                  "first_name",
+                  "last_name",
+                  "address",
+                  "address_city",
+                  "phone_number"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "action",
+              "accepted",
+              "locale",
+              "version",
+              "country",
+              "plan"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "portal"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "cancel"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "refresh"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PaymentResult": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "contactVerified": {
+                "type": "boolean"
+              },
+              "provider": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi",
+                  null
+                ]
+              },
+              "publicKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "order": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "pro",
+                      "league"
+                    ]
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "creating",
+                      "pending",
+                      "active",
+                      "past_due",
+                      "closed"
+                    ]
+                  },
+                  "ending": {
+                    "type": "boolean"
+                  },
+                  "paidUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "canManage": {
+                    "type": "boolean"
+                  },
+                  "canCancel": {
+                    "type": "boolean"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "id",
+                  "plan",
+                  "phase",
+                  "ending",
+                  "paidUntil",
+                  "canManage",
+                  "canCancel",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reference": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "paidAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "reference",
+                    "amount",
+                    "currency",
+                    "paidAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "enabled",
+              "provider",
+              "publicKey",
+              "order",
+              "receipts"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "PingResponse": {

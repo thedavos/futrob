@@ -23,6 +23,7 @@ import {
   PlanUsageCard,
   type PlanRequestControls,
 } from "./organization-plan-sections.tsx";
+import { PaymentControls } from "./payment-controls.tsx";
 import { OrganizationPlanSkeleton } from "./organization-plan-skeleton.tsx";
 import { styles } from "./organization-plan.styles.ts";
 
@@ -34,6 +35,7 @@ export type OrganizationPlanState =
       readonly kind: "ready";
       readonly plan: GetOrganizationPlanResponse;
       readonly request?: PlanRequestControls;
+      readonly showPayments?: boolean;
       /** A background refresh failed; the last plan stays on screen. */
       readonly refreshRetry?: () => void;
     };
@@ -84,6 +86,7 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
       return {
         kind: "ready",
         plan: read.value,
+        showPayments: caps.request,
         request,
         refreshRetry: query.isRefetchError ? () => void query.refetch() : undefined,
       };
@@ -144,7 +147,21 @@ export function OrganizationPlanPageView({
                 ) : null}
                 <div {...applyStyles(styles.grid)}>
                   <PlanUsageCard plan={state.plan} />
-                  <PlanSummaryCard plan={state.plan} request={state.request} />
+                  <PlanSummaryCard
+                    plan={state.plan}
+                    request={state.request}
+                    payments={
+                      state.showPayments
+                        ? (manual) => (
+                            <PaymentControls
+                              key={organizationId}
+                              organizationId={organizationId}
+                              manual={manual}
+                            />
+                          )
+                        : undefined
+                    }
+                  />
                   <PlanFeaturesCard plan={state.plan} />
                   <PlanChangesCard changes={state.plan.recentChanges} />
                 </div>

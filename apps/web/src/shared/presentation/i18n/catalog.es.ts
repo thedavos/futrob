@@ -458,6 +458,81 @@ export const es = {
   "pages.organization.plan.title": "Plan y uso",
   "pages.organization.plan.subtitle":
     "Qué incluye el plan de tu organización y cuánto llevas usado este mes.",
+  "billing.pay.country": "País de facturación (dos letras, por ejemplo PE)",
+  "billing.pay.error":
+    "No se pudo confirmar la operación. Revisa el estado antes de volver a pagar.",
+  "billing.pay.unavailable":
+    "No hay pago en línea para este país. Puedes solicitar el plan manualmente.",
+  "billing.pay.via": "Pago mensual con {provider}",
+  "billing.pay.creating": "Verificando la compra. Si persiste, contacta con soporte.",
+  "billing.pay.pending": "Pendiente de confirmación del pago",
+  "billing.pay.active": "Periodo pagado hasta el",
+  "billing.pay.past_due": "Pago pendiente. Último periodo pagado hasta el",
+  "billing.pay.closed": "Cancelado",
+  "billing.pay.ending": "La renovación automática está desactivada.",
+  "billing.pay.resume": "Continuar pago",
+  "billing.pay.manage": "Gestionar suscripción y facturas",
+  "billing.pay.refresh": "Verificar pago",
+  "billing.pay.paddleTiming":
+    "Paddle cancela una compra pendiente o una renovación impaga de inmediato. Si la suscripción está activa, termina al final del periodo pagado.",
+  "billing.pay.confirmPaddle": "Confirmar cancelación",
+  "billing.pay.confirm": "Confirmar cancelación inmediata",
+  "billing.pay.cancel": "Cancelar",
+  "billing.pay.keep": "Volver",
+  "billing.pay.first_name": "Nombre",
+  "billing.pay.last_name": "Apellidos",
+  "billing.pay.email": "Correo de facturación",
+  "billing.pay.address": "Dirección",
+  "billing.pay.address_city": "Ciudad",
+  "billing.pay.phone_number": "Teléfono (solo números)",
+  "billing.pay.accept":
+    "Acepto los términos y autorizo el cobro mensual del plan elegido hasta que lo cancele.",
+  "billing.pay.buy": "Contratar {plan} · USD {price}/mes",
+  "billing.disputes.title": "Disputas y reembolsos",
+  "billing.disputes.new": "Registrar un caso o una devolución",
+  "billing.disputes.provider": "Proveedor",
+  "billing.disputes.externalId": "Identificador de disputa o devolución",
+  "billing.disputes.reference": "Referencia del recibo",
+  "billing.disputes.reason": "Motivo",
+  "billing.disputes.amount": "Importe en unidades menores (900 para USD 9)",
+  "billing.disputes.currency": "Moneda",
+  "billing.disputes.deadline": "Fecha límite en tu zona horaria",
+  "billing.disputes.status": "Estado",
+  "billing.disputes.record": "Guardar registro",
+  "billing.disputes.recordHint":
+    "Solo registra el resultado del proveedor. No mueve dinero. Utiliza el mismo identificador para actualizar un caso manual.",
+  "billing.disputes.open": "Abierta",
+  "billing.disputes.review": "En revisión",
+  "billing.disputes.won": "Ganada",
+  "billing.disputes.lost": "Perdida",
+  "billing.disputes.closed": "Cerrada",
+  "billing.disputes.refund": "Reembolso confirmado",
+  "billing.disputes.submitted": "Pruebas enviadas",
+  "billing.disputes.empty": "Sin disputas registradas.",
+  "billing.disputes.report": "Ver expediente",
+  "billing.disputes.pdf": "Descargar PDF",
+  "billing.disputes.note":
+    "Añadir pruebas verificables. Omite números de tarjeta y datos de terceros.",
+  "billing.disputes.save": "Guardar nota",
+  "billing.disputes.send": "Enviar pruebas a Stripe",
+  "billing.disputes.approve":
+    "Revisé el expediente y autorizo el envío definitivo de este texto a Stripe.",
+  "billing.disputes.defend":
+    "Hay actividad del comprador. Evalúa impugnar el reclamo según el motivo.",
+  "billing.disputes.refunded":
+    "Consta un reembolso por el importe reclamado. Verifica la devolución y presenta el comprobante a la pasarela para evitar un segundo débito.",
+  "billing.disputes.check": "Revisa los hechos y el plazo con la pasarela antes de decidir.",
+  "billing.disputes.resolved": "Caso finalizado. Conserva el resultado del proveedor.",
+  "billing.disputes.error":
+    "No se completó la operación. Actualiza el expediente y verifica la referencia y el plazo.",
+  "billing.disputes.success": "Registro actualizado.",
+  "billing.disputes.missing": "Sin recibo vinculado",
+  "billing.disputes.urgent": "El plazo vence en menos de 72 horas o ya venció.",
+  "billing.disputes.next": "Siguiente",
+  "billing.disputes.prev": "Anterior",
+  "billing.disputes.charge": "Importe en disputa",
+  "billing.disputes.due": "Fecha límite",
+  "billing.disputes.verified": "Verifica el correo de tu cuenta antes de contratar.",
   "billing.plan.name.free": "Gratis",
   "billing.plan.name.pro": "Pro",
   "billing.plan.name.league": "Liga",
@@ -904,7 +979,7 @@ export const es = {
   "legal.privacy.data.body":
     "Cuenta: nombre, correo y el hash de la contraseña (Better Auth). Perfil del actor, organizaciones, competiciones, equipos y plantillas que creas o a las que te unes, invitaciones, actividad y los planes o cupos asignados a tu organización.",
   "legal.privacy.data.body2":
-    "No vendemos estos datos. Los usamos para operar el producto, diagnosticar fallos y cumplir las reglas de la competición que organizas o juegas.",
+    "No vendemos estos datos. Los usamos para operar el producto, diagnosticar fallos y cumplir las reglas de la competición que organizas o juegas. Al contratar registramos la cuenta, correo verificado, país, IP cuando está disponible, navegador, condiciones aceptadas, cobros y uso del servicio. Para gestionar reclamos podemos compartir las pruebas necesarias con la pasarela. Eliminamos los datos identificativos del expediente 540 días después del cierre de la suscripción salvo casos pendientes. Los registros contables se conservan por separado.",
   "legal.privacy.ea.title": "Datos de EA",
   "legal.privacy.ea.body":
     "Si asocias un club o una cuenta de juego, guardamos los identificadores que declares y las observaciones de partidos que llegan de la API de EA Clubs. Futrob no pide ni almacena usuario o contraseña de EA.",
@@ -923,17 +998,16 @@ export const es = {
   "legal.privacy.contact.body":
     "Escribe al operador de Futrob (Davion Software) desde la cuenta o el canal de soporte publicado en el producto. No inventes un correo: cuando el canal transaccional exista, lo indicaremos aquí.",
   "legal.refunds.meta.title": "Reembolsos",
-  "legal.refunds.meta.description":
-    "Futrob no cobra con tarjeta en esta fase. Cómo se tramitará un reembolso cuando existan cargos.",
+  "legal.refunds.meta.description": "Cómo cancelar o solicitar la revisión de un cobro en Futrob.",
   "legal.refunds.title": "Reembolsos",
   "legal.refunds.description":
-    "No hay cobros automáticos en el producto actual. Esta página existirá para el proveedor de pagos cuando los haya.",
-  "legal.refunds.current.title": "Producto actual",
+    "Revisa los cobros desde Plan y uso. Guarda la referencia del recibo para cualquier solicitud.",
+  "legal.refunds.current.title": "Renovación mensual",
   "legal.refunds.current.body":
-    "En esta fase Futrob no cobra con tarjeta ni procesa pagos automáticos. Los planes se asignan a mano. No hay un cargo que reembolsar en el producto público.",
-  "legal.refunds.charges.title": "Cuando existan cargos",
+    "Al contratar Pro o Liga autorizas el cobro mensual al precio indicado hasta cancelar. En Plan y uso puedes gestionar la renovación y consultar el proveedor. Cancelar una solicitud manual no cancela una suscripción pagada.",
+  "legal.refunds.charges.title": "Cancelaciones y devoluciones",
   "legal.refunds.charges.body":
-    "Si un plan de pago se asigna de forma manual, el operador tramita cualquier devolución. Cuando un proveedor de pagos entre en el producto, esta política describirá plazos y el canal para pedir el reembolso.",
+    "Cancelar detiene renovaciones futuras. En Culqi la cancelación es inmediata. En Paddle, la baja es inmediata si hay una renovación impaga y al final del periodo pagado si la suscripción está activa. En Stripe consulta la fecha efectiva en el portal. El reembolso se tramita por separado según la operación, el proveedor y tus derechos legales.",
   "legal.refunds.ask.title": "Cómo pedirlo",
   "legal.refunds.ask.body":
     "Contacta al operador de Futrob (Davion Software) desde la cuenta o el canal de soporte publicado. Conserva el identificador de la organización y, si lo hay, el del cargo.",
