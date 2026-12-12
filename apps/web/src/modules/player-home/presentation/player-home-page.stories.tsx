@@ -481,6 +481,19 @@ export const DatosCompletos = story("Datos completos", "matrix01", async ({ canv
     "href",
     "/player/matches/ea-clubs/ea-1",
   );
+  const summary = within(canvas.getByRole("region", { name: "Resumen" }));
+  for (const text of [
+    "Partidos",
+    "28",
+    "Victorias",
+    "16",
+    "Rating",
+    "7,2",
+    "Goles + asistencias",
+    "29",
+  ]) {
+    await expect(summary.getByText(text)).toBeVisible();
+  }
   await expectText(canvasElement, "Últimos 5 partidos");
   await expect(
     canvas.getByRole("link", { name: desktopHome() ? "Ver enfrentamiento" : /vs MADERAS FC/ }),
@@ -509,7 +522,6 @@ export const DatosCompletos = story("Datos completos", "matrix01", async ({ canv
     "href",
     "/invitations",
   );
-  await expect(canvas.queryByText("Goles + asistencias")).toBeNull();
   await expectText(canvasElement, "MVP");
 });
 
@@ -546,7 +558,10 @@ export const ClubOnly = story("No jugaste", "missed", async ({ canvasElement }) 
   await expect(
     canvas.getByRole("link", { name: desktopHome() ? "Ver partido" : /No jugaste/ }),
   ).toHaveAttribute("href", "/player/matches/ea-clubs/ea-1");
-  await expect(canvas.queryByText("Rating")).toBeNull();
+  // A missed match has no rating of its own. The EA summary still has one.
+  const summary = canvas.getByRole("region", { name: "Resumen" });
+  await expect(within(summary).getByText("Rating")).toBeVisible();
+  await expect(canvas.getAllByText("Rating")).toHaveLength(1);
   await expect(canvas.queryByText("Ver mi partido")).toBeNull();
 });
 export const HomeEnglish: Story = {
@@ -558,6 +573,9 @@ export const HomeEnglish: Story = {
       "href",
       "/player/activity?filter=pending",
     );
+    const summary = within(canvas.getByRole("region", { name: "Summary" }));
+    await expect(summary.getByText("7.2")).toBeVisible();
+    await expect(summary.getByText("Goals + assists")).toBeVisible();
     await expect(canvas.getByText("Last 5 matches")).toBeVisible();
     await expect(canvas.getByRole("link", { name: "View stats" })).toHaveAttribute(
       "href",
@@ -726,6 +744,8 @@ export const UnavailableRating = story(
     const canvas = within(canvasElement);
     const emptyRating = await canvas.findByText("Rating no disponible");
     await expect(emptyRating).toBeVisible();
+    const summary = within(canvas.getByRole("region", { name: "Resumen" }));
+    await expect(summary.getByText("Sin datos")).toBeVisible();
     await expect(canvas.getByText("0", { selector: "b" })).toBeVisible();
     await expect(canvas.queryByText(/^asistencias$/i)).toBeNull();
   },
@@ -733,6 +753,7 @@ export const UnavailableRating = story(
 
 export const Mobile: Story = {
   name: "Mobile",
+  play: DatosCompletos.play,
   args: { scenario: "matrix01" },
   parameters: { viewport: { defaultViewport: "mobile1" } },
   render: (args) => <PlayerHomeStoryShell key={args.scenario} scenario={args.scenario} />,

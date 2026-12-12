@@ -27,7 +27,10 @@ function LoginRedirect() {
   const router = useRouter();
   // Only capture the protected path at sign-out. Subscribing to the pending login
   // location would restart the redirect before the auth layout mounts.
-  const [redirectTo] = useState(() => router.state.location.pathname);
+  const [redirectTo] = useState(() => {
+    const { pathname, searchStr } = router.state.location;
+    return pathname + searchStr;
+  });
   return <Navigate replace search={{ redirectTo }} to="/login" />;
 }
 

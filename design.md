@@ -543,7 +543,8 @@ escudo junto al club. Las tarjetas conservan su posición durante la cuenta atr�
   «Calendario». En el pie, competición, jornada si existe y «Ver enfrentamiento».
   Este botón toma el énfasis lima de «Ver mi partido» en las dos horas previas al
   inicio, o cuando falta la actuación. Atenuar el fondo detrás de la hora.
-- Debajo, forma y actividad reciente a la izquierda, accesos rápidos a la derecha.
+- Debajo, los cuatro indicadores y la forma reciente ocupan el ancho completo.
+  La fila siguiente sitúa la actividad a la izquierda y los accesos rápidos a la derecha.
   Si la barra lateral deja poco espacio, permitir que los botones bajen de línea.
 
 **Móvil y tableta** (viewport menor de 64 rem). Apilar los bloques con 12 px de
@@ -570,9 +571,14 @@ por 24 px. La primera destaca el partido principal y la segunda reúne el resto.
 - La fila de próximo partido y «Ver enfrentamiento» abren el Centro de partido con
   `from=player-matches`. El regreso lleva a `/player/competitions/$competitionId/matches`.
   «Calendario» en escritorio y en la fila compacta abre esa lista directamente.
-- «Forma reciente · EA» muestra hasta cinco resultados del club y el tamaño de la
-  muestra. «Ver estadísticas» abre `/player/statistics`. Mantener las observaciones de
-  EA separadas de los resultados aprobados de competición.
+- «Forma reciente · EA» conserva las cuatro teselas de `HomeKpiStat` antes de los
+  accesos rápidos. Usar el resumen personal de EA del club activo para partidos
+  jugados, victorias, rating medio y goles más asistencias. Conservar los ceros
+  reales y mostrar «Sin datos» si falta la métrica. Usar dos columnas en móvil
+  y cuatro en escritorio. «Ver estadísticas» abre `/player/statistics`.
+- Debajo de las teselas, mostrar hasta cinco resultados recientes con su propia
+  muestra. Mantener las observaciones de EA separadas de los resultados aprobados
+  de competición.
 - Dejar «Mis partidos» accesible junto al último resultado o en los accesos rápidos.
   Mostrar las competiciones accesibles, las invitaciones y la cuenta EA en filas
   compactas. Si falta vincular EA, acercar esa acción al bloque principal.

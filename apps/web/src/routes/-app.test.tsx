@@ -21,7 +21,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("sends an anonymous player to login once and keeps the original return path", async () => {
+it.each([
+  "/player/statistics",
+  "/player/statistics?club=10754&from=2026-08-10&to=2026-08-16",
+  "/player/matches?club=%2210754%22&view=league&sort=oldest",
+])("sends an anonymous player to login once and keeps %s", async (destination) => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
   const root = createRootRoute();
   const app = createRoute({
@@ -30,14 +34,15 @@ it("sends an anonymous player to login once and keeps the original return path",
     component: Route.options.component,
   });
   const player = createRoute({ getParentRoute: () => app, path: "player/statistics" });
+  const matches = createRoute({ getParentRoute: () => app, path: "player/matches" });
   const login = createRoute({
     getParentRoute: () => root,
     path: "login",
     component: () => <h1>Inicia sesión</h1>,
   });
   const router = createRouter({
-    routeTree: root.addChildren([app.addChildren([player]), login]),
-    history: createMemoryHistory({ initialEntries: ["/player/statistics"] }),
+    routeTree: root.addChildren([app.addChildren([player, matches]), login]),
+    history: createMemoryHistory({ initialEntries: [destination] }),
   });
   const navigate = router.navigate;
   // Bound a repeated redirect so a regression cannot lock the test runner.
@@ -52,5 +57,5 @@ it("sends an anonymous player to login once and keeps the original return path",
   );
   await screen.findByRole("heading", { name: "Inicia sesión" });
   expect(redirects).toHaveBeenCalledTimes(1);
-  expect(router.state.location.search).toEqual({ redirectTo: "/player/statistics" });
+  expect(router.state.location.search).toEqual({ redirectTo: destination });
 });

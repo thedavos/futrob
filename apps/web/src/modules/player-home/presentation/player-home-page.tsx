@@ -81,11 +81,12 @@ const styles = stylex.create({
     gridTemplateColumns: "minmax(0,1.06fr) minmax(0,1fr)",
     columnGap: "1.25rem",
     rowGap: "1rem",
-    gridTemplateRows: "auto auto 1fr",
+    gridAutoFlow: "row dense",
     alignContent: "start",
   },
   desktopActivity: { gridColumnStart: 1, minWidth: 0 },
-  desktopLinks: { gridColumnStart: 2, gridRowStart: 2, gridRowEnd: "span 2", minWidth: 0 },
+  desktopLinks: { gridColumnStart: 2, minWidth: 0 },
+  desktopPerformance: { gridColumn: "1 / -1", minWidth: 0 },
   panel: { minWidth: 0, display: "flex", flexDirection: "column" },
 });
 
@@ -192,7 +193,9 @@ function LoadingGrid({ paired }: { readonly paired: boolean }) {
       <>
         <HomeSkeleton kind="panel" />
         <HomeSkeleton kind="panel" />
-        <HomeSkeleton kind="form" />
+        <div {...applyStyles(styles.desktopPerformance)}>
+          <HomeSkeleton kind="form" />
+        </div>
         <div {...applyStyles(styles.desktopLinks)}>
           <HomeSkeleton kind="row" />
           <HomeSkeleton kind="row" />
@@ -284,7 +287,7 @@ function ReadyGrid({
       <>
         {latest}
         {fixture}
-        {performance}
+        {performance ? <div {...applyStyles(styles.desktopPerformance)}>{performance}</div> : null}
         {links}
       </>
     );
