@@ -529,6 +529,27 @@ export const Settings: Story = {
   },
 };
 
+export const SettingsFocus: Story = {
+  name: "Account · foco al cambiar de sección",
+  parameters: { layout: "fullscreen" },
+  render: () => <SettingsExample />,
+  play: async ({ canvasElement }) => {
+    const { scope } = await expectAccountChrome(canvasElement, "Preferencias");
+    const preferences = scope.getByRole("tab", { name: "Preferencias" });
+    const security = scope.getByRole("tab", { name: "Seguridad" });
+    preferences.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(security).toHaveFocus();
+    await expect(preferences).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Enter}");
+    await expect(scope.getByRole("tabpanel", { name: "Seguridad" })).toHaveFocus();
+
+    await userEvent.click(preferences);
+    await userEvent.click(security);
+    await expect(scope.getByRole("tabpanel", { name: "Seguridad" })).toHaveFocus();
+  },
+};
+
 export const SettingsProfile: Story = {
   name: "Account · Perfil",
   parameters: { layout: "fullscreen" },
@@ -727,6 +748,36 @@ export const SettingsEnglish: Story = {
   },
 };
 
+function expectTouchLayoutChoices(scope: ReturnType<typeof within>) {
+  for (const name of ["Navegación", "Con pendientes"]) {
+    const choice = scope.getByRole("radio", { name });
+    expect(choice.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+}
+
+export const SettingsTablet: Story = {
+  name: "Account · Preferencias · 700",
+  parameters: {
+    layout: "fullscreen",
+    viewport: {
+      options: {
+        tablet700: {
+          name: "Tablet 700",
+          styles: { width: "700px", height: "960px" },
+          type: "tablet",
+        },
+      },
+    },
+  },
+  globals: { viewport: { value: "tablet700", isRotated: false } },
+  render: () => <SettingsExample />,
+  play: async ({ canvasElement }) => {
+    const { dialog, scope } = await expectAccountChrome(canvasElement, "Preferencias");
+    expectBottomSheet(dialog, 700);
+    expectTouchLayoutChoices(scope);
+  },
+};
+
 export const SettingsMobile: Story = {
   name: "Account · Preferencias · 390",
   parameters: { layout: "fullscreen", ...phone390 },
@@ -735,6 +786,7 @@ export const SettingsMobile: Story = {
   play: async ({ canvasElement }) => {
     const { dialog, scope } = await expectAccountChrome(canvasElement, "Preferencias");
     expectBottomSheet(dialog, 390);
+    expectTouchLayoutChoices(scope);
     expectTouchTabs(scope);
     // The rail's group labels and account chip are desktop-only.
     await expect(scope.getByText("Personal")).not.toBeVisible();

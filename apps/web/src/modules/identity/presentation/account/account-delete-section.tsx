@@ -31,7 +31,10 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { beginIdentityChange } from "@/shared/presentation/query/identity-change.ts";
 import type { AccountAuth } from "./account-auth.ts";
-import { useAccountDeletionQuery, useRequestAccountDeletionMutation } from "./account-queries.ts";
+import {
+  useDeletionAvailabilityQuery,
+  useRequestAccountDeletionMutation,
+} from "./account-queries.ts";
 import { styles } from "./account.styles.ts";
 import { SettingRow, SettingsGroup } from "./setting-row.tsx";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -58,9 +61,9 @@ export function DeleteAccountSection({
   readonly active: boolean;
 }) {
   const { t, locale } = useI18n();
-  const status = useAccountDeletionQuery(active);
+  const status = useDeletionAvailabilityQuery(active);
   const format = getDateTimeFormat(locale, { dateStyle: "long" });
-  const availability = status.data ? accountDeletionAvailability(status.data) : null;
+  const availability = status.isSuccess ? accountDeletionAvailability(status.data) : null;
   return (
     <SettingsGroup
       description={t("settings.deleteIntro")}

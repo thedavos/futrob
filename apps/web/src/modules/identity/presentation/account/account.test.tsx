@@ -296,6 +296,7 @@ async function openAccount(
   auth: AccountAuth,
   persistLocale?: (locale: string) => Promise<void>,
   initialSection?: AccountSection,
+  withDeletionGate = false,
 ) {
   const dialog = (
     <SettingsDialog
@@ -308,7 +309,10 @@ async function openAccount(
     />
   );
   const router = createRouter({
-    routeTree: createRootRoute({ component: () => dialog }),
+    routeTree: createRootRoute({
+      component: () =>
+        withDeletionGate ? <AccountDeletionGate>{dialog}</AccountDeletionGate> : dialog,
+    }),
     history: createMemoryHistory({ initialEntries: ["/player"] }),
   });
   const view = frame(<RouterProvider router={router} />, persistLocale);
@@ -734,6 +738,50 @@ describe("account dialog", () => {
       await user.click(screen.getByRole("tab", { name: "Eliminar cuenta" }));
       return user;
     }
+
+    it("hides a cached deletion action after a failed refresh until retry succeeds", async () => {
+      let unavailable = false;
+      stubApi({
+        "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+        "GET /api/v1/identity/account/deletion": () =>
+          unavailable
+            ? Response.json({ code: "api.internal" }, { status: 500 })
+            : Response.json(ACTIVE),
+      });
+      await openAccount(fakeAuth(), undefined, "preferences", true);
+      const user = await openDelete();
+      const action = { name: "Eliminar cuenta" };
+      expect(await screen.findByRole("button", action)).toBeVisible();
+
+      await user.click(screen.getByRole("tab", { name: "Preferencias" }));
+      unavailable = true;
+      await openDelete();
+      const error = await screen.findByText("No pudimos comprobar el estado de tu cuenta.");
+      expect(screen.queryByRole("button", action)).toBeNull();
+
+      unavailable = false;
+      await user.click(screen.getByRole("button", { name: "Reintentar" }));
+      expect(await screen.findByRole("button", action)).toBeVisible();
+      expect(error).not.toBeInTheDocument();
+    });
+
+    it("locks the app if the availability refresh discovers a scheduled deletion", async () => {
+      let scheduled = false;
+      stubApi({
+        "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+        "GET /api/v1/identity/account/deletion": () =>
+          Response.json(scheduled ? SCHEDULED : ACTIVE),
+      });
+      await openAccount(fakeAuth(), undefined, "preferences", true);
+      scheduled = true;
+      await openDelete();
+      expect(
+        await screen.findByRole("heading", {
+          name: "Tu cuenta se eliminará el 10 de diciembre de 2026",
+        }),
+      ).toBeVisible();
+      expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
+    });
 
     it("explains each responsibility to hand over instead of offering the request", async () => {
       stubApi({

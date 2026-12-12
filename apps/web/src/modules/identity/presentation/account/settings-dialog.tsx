@@ -357,7 +357,8 @@ function AccountPanes({
       onValueChange={(value: AccountSection) => {
         flushSync(() => setSection(value));
         // Arrow keys only move between sections; choosing one hands focus to its panel.
-        body.current?.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')?.focus();
+        // The outgoing panel can still be visible during its exit transition.
+        body.current?.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')?.focus();
       }}
       orientation={wide ? "vertical" : "horizontal"}
       value={section}
