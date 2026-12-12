@@ -4,6 +4,21 @@ import { applyStyles, Logo, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+
+// Each scene holds for 4s and blends for 2s. Keep the player opaque underneath
+// and hide the cup only once the team covers it, so the panel never fades to black.
+const cupFade = stylex.keyframes({
+  "0%, 22.222%": { opacity: 0 },
+  "33.333%, 66.667%": { opacity: 1 },
+  "77.778%, 100%": { opacity: 0 },
+});
+
+const teamFade = stylex.keyframes({
+  "0%, 55.556%": { opacity: 0 },
+  "66.667%, 88.889%": { opacity: 1 },
+  "100%": { opacity: 0 },
+});
+
 const styles = stylex.create({
   main: {
     display: "grid",
@@ -87,6 +102,20 @@ const styles = stylex.create({
     objectFit: "cover",
     objectPosition: "center 30%",
   },
+  slide: {
+    display: { default: "block", [media.reduceMotion]: "none" },
+    opacity: 0,
+    animationDuration: "18s",
+    animationIterationCount: "infinite",
+    animationTimingFunction: "ease-in-out",
+  },
+  cup: {
+    animationName: cupFade,
+    objectPosition: "center top",
+  },
+  team: {
+    animationName: teamFade,
+  },
   wash: {
     position: "absolute",
     top: 0,
@@ -137,6 +166,20 @@ export function AuthTunnelShell({ children }: Readonly<{ children: ReactNode }>)
           aria-hidden="true"
           src="/auth/tunnel-hero.webp"
           {...applyStyles(styles.image)}
+        />
+        <img
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          src="/auth/tunnel-cup.webp"
+          {...applyStyles(styles.image, styles.slide, styles.cup)}
+        />
+        <img
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          src="/auth/tunnel-team.webp"
+          {...applyStyles(styles.image, styles.slide, styles.team)}
         />
         <div aria-hidden="true" {...applyStyles(styles.wash)} />
 
