@@ -34,6 +34,7 @@ describe("player statistics period", () => {
         range: { from: "2026-08-25", to: "2026-08-31" },
       }),
     ).toEqual({
+      includeInsights: "true",
       externalClubId: "10754",
       from: new Date(2026, 7, 25).toISOString(),
       to: new Date(2026, 8, 1).toISOString(),

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { GetOrganizationPlanResponse } from "@futrob/api-contracts";
 import { BILLING_PERMISSION } from "@futrob/billing";
-import { applyStyles } from "@futrob/ui";
+import { applyStyles, Button } from "@futrob/ui";
 import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -146,6 +146,11 @@ export function OrganizationPlanPageView({
                   <PlanUsageCard plan={state.plan} />
                   <PlanSummaryCard plan={state.plan} request={state.request} />
                   <PlanFeaturesCard plan={state.plan} />
+                  {state.plan.plan.key !== "free" ? (
+                    <Button variant="outline" render={<Link to="/player/statistics" />}>
+                      {t("plus.request")}
+                    </Button>
+                  ) : null}
                   <PlanChangesCard changes={state.plan.recentChanges} />
                 </div>
               </>

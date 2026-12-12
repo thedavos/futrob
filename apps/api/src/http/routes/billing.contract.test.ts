@@ -2,7 +2,7 @@ import {
   createOrganizationResponseSchema,
   listPublicPlansResponseSchema,
 } from "@futrob/api-contracts";
-import { asActorId } from "@futrob/shared-kernel";
+import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
 import {
@@ -33,7 +33,7 @@ async function setup() {
   });
   const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
   const planPath = `/api/v1/organizations/${organizationId}/billing/plan`;
-  return { app, organizationId, planPath };
+  return { app, modules, organizationId, planPath };
 }
 
 describe("billing HTTP contract", () => {
@@ -222,5 +222,83 @@ describe("billing HTTP contract", () => {
     });
     await expectMatchesOpenApi(exhausted, "post", "/internal/game-data/sync-jobs");
     expect((await enqueue("club-0")).status).toBe(202);
+  });
+});
+
+describe("Player Plus", () => {
+  it("requires the creator, current organizer role, effective plan and personal consent", async () => {
+    const { app, modules, organizationId, planPath } = await setup();
+    const api = "/api/v1/players/me/plan";
+    const set = (actor: string, enabled: boolean) =>
+      app.request(api, {
+        method: "PUT",
+        headers: serviceHeaders(actor),
+        body: JSON.stringify({ enabled }),
+      });
+    const read = async () =>
+      (await app.request(api, { headers: serviceHeaders(ORGANIZER) })).json();
+    const plan = async (planKey: string) =>
+      expect(
+        (
+          await app.request(planPath, {
+            method: "PUT",
+            headers: serviceHeaders(SUPERUSER),
+            body: JSON.stringify({ planKey, state: { status: "active" }, reason: "test" }),
+          })
+        ).status,
+      ).toBe(200);
+    expect((await set(ORGANIZER, true)).status).toBe(403);
+    await plan("pro");
+    expect(await read()).toMatchObject({ active: false, eligible: true, optedIn: false });
+    const members = modules.organizations.repositories.memberships;
+    const id = asOrganizationId(organizationId);
+    await members.add({
+      organizationId: id,
+      actorId: asActorId(OUTSIDER),
+      role: "organizer",
+      createdAt: new Date(),
+    });
+    expect((await set(OUTSIDER, true)).status).toBe(403);
+    const activation = await set(ORGANIZER, true);
+    await expectMatchesOpenApi(activation.clone(), "put", "/players/me/plan");
+    expect(await activation.json()).toMatchObject({ active: true, personal: false });
+    await plan("league");
+    expect(await read()).toMatchObject({ active: true });
+    await members.updateRole({
+      organizationId: id,
+      actorId: asActorId(ORGANIZER),
+      role: "staff",
+      createdAt: new Date(),
+    });
+    expect(await read()).toMatchObject({ active: false, eligible: false });
+    await members.updateRole({
+      organizationId: id,
+      actorId: asActorId(ORGANIZER),
+      role: "organizer",
+      createdAt: new Date(),
+    });
+    expect(await read()).toMatchObject({ active: true });
+    await plan("free");
+    expect(await read()).toMatchObject({ active: false });
+    expect((await set(ORGANIZER, false)).status).toBe(200);
+    await plan("pro");
+    expect(await read()).toMatchObject({ active: false });
+  });
+
+  it("keeps manual personal subscriptions separate from organization access", async () => {
+    const { app } = await setup();
+    const assign = (actor: string, status: string) =>
+      app.request("/api/v1/billing/player-plus", {
+        headers: serviceHeaders(actor),
+        method: "PUT",
+        body: JSON.stringify({ actorId: OUTSIDER, state: { status }, reason: "beta" }),
+      });
+    const read = async () =>
+      (await app.request("/api/v1/players/me/plan", { headers: serviceHeaders(OUTSIDER) })).json();
+    expect((await assign(ORGANIZER, "active")).status).toBe(403);
+    expect((await assign(SUPERUSER, "active")).status).toBe(200);
+    expect(await read()).toMatchObject({ active: true, personal: true, eligible: false });
+    expect((await assign(SUPERUSER, "canceled")).status).toBe(200);
+    expect(await read()).toMatchObject({ active: false, personal: false });
   });
 });

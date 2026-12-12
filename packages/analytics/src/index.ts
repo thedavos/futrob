@@ -5,3 +5,4 @@ export type {
 } from "./domain/ports/premium-analytics-access.port.ts";
 export { PremiumAnalyticsNotInPlan } from "./domain/errors/premium-analytics.errors.ts";
 export { RequirePremiumAnalyticsUseCase } from "./application/require-premium-analytics/require-premium-analytics.use-case.ts";
+export { comparePlayerForm } from "./domain/policies/player-comparison.ts";

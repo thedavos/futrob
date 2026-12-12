@@ -70,6 +70,7 @@ export function gameProfileQueryFromRange(input: {
     throw new Error("player statistics range must be a valid calendar period");
   }
   const query = {
+    includeInsights: "true" as const,
     from: period.from.toISOString(),
     to: period.to.toISOString(),
   };

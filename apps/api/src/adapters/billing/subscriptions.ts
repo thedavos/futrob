@@ -72,6 +72,32 @@ const UPSERT_COLUMNS = `id, subject_type, organization_id, actor_id, plan_key, s
 export class PostgresSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly pool: Pool) {}
 
+  async actorExists(id: ActorId) {
+    const result = await getPgExecutor(this.pool).query("SELECT 1 FROM actors WHERE id=$1", [id]);
+    return result.rows.length > 0;
+  }
+  async optedIn(id: ActorId) {
+    const result = await getPgExecutor(this.pool).query<{ enabled: boolean }>(
+      "SELECT enabled FROM billing_player_plus_preferences WHERE actor_id=$1",
+      [id],
+    );
+    return result.rows[0]?.enabled ?? false;
+  }
+  async setOptIn(id: ActorId, enabled: boolean, now: Date) {
+    await getPgExecutor(this.pool).query(
+      "INSERT INTO billing_player_plus_preferences (actor_id, enabled, updated_at) VALUES ($1,$2,$3) ON CONFLICT (actor_id) DO UPDATE SET enabled=EXCLUDED.enabled, updated_at=EXCLUDED.updated_at",
+      [id, enabled, now],
+    );
+  }
+  withActorLock<T>(id: ActorId, fn: () => Promise<T>) {
+    return runInPgAtomicScope(this.pool, async () => {
+      await getPgExecutor(this.pool).query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [`billing-actor:${id}`],
+      );
+      return fn();
+    });
+  }
   withOrganizationLock<T>(organizationId: OrganizationId, operation: () => Promise<T>): Promise<T> {
     return runInPgAtomicScope(this.pool, async () => {
       await getPgExecutor(this.pool).query(
@@ -230,12 +256,29 @@ export class PostgresPlanChangeAuditRepository implements PlanChangeAuditReposit
 export class InMemorySubscriptionRepository implements SubscriptionRepository {
   private readonly organizations = new Map<OrganizationId, OrganizationSubscription>();
   private readonly actors = new Map<ActorId, ActorSubscription>();
-  private readonly assignmentTails = new Map<OrganizationId, Promise<void>>();
+  private readonly assignmentTails = new Map<string, Promise<void>>();
+  private readonly optedActors = new Set<ActorId>();
+  async actorExists() {
+    return true;
+  }
+  async optedIn(id: ActorId) {
+    return this.optedActors.has(id);
+  }
+  async setOptIn(id: ActorId, enabled: boolean) {
+    if (enabled) this.optedActors.add(id);
+    else this.optedActors.delete(id);
+  }
+  withActorLock<T>(id: ActorId, fn: () => Promise<T>) {
+    return this.lock("actor:" + id, fn);
+  }
 
   async withOrganizationLock<T>(
     organizationId: OrganizationId,
     operation: () => Promise<T>,
   ): Promise<T> {
+    return this.lock("org:" + organizationId, operation);
+  }
+  private async lock<T>(organizationId: string, operation: () => Promise<T>) {
     const previous = this.assignmentTails.get(organizationId) ?? Promise.resolve();
     let release!: () => void;
     const hold = new Promise<void>((resolve) => {

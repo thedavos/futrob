@@ -92,6 +92,7 @@ export const queryKeys = {
   },
   billing: {
     all: ["billing"] as const,
+    playerPlan: () => [...queryKeys.billing.all, "player-plan"] as const,
     plan: (organizationId: string) => [...queryKeys.billing.all, "plan", organizationId] as const,
     /** Anonymous plan catalog (`/public/plans`); the same for every actor. */
     publicPlans: () => [...queryKeys.billing.all, "public-plans"] as const,

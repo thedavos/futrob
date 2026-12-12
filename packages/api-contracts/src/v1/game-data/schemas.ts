@@ -322,6 +322,7 @@ export const playerGameProfileSchema = z.object({
 
 export const getMyGameProfileQuerySchema = z
   .object({
+    includeInsights: z.literal("true").optional(),
     externalClubId: z.string().trim().min(1).optional(),
     from: z.string().datetime().optional(),
     to: z.string().datetime().optional(),
@@ -347,12 +348,35 @@ export const getMyGameProfileQuerySchema = z
 export type GetMyGameProfileQuery = z.infer<typeof getMyGameProfileQuerySchema>;
 export type GetMyGameProfileQueryInput = z.input<typeof getMyGameProfileQuerySchema>;
 
+const comparedBlock = z.object({
+  rating: z.number().nullable(),
+  goals: z.number().nullable(),
+  assists: z.number().nullable(),
+  accuracy: z.number().nullable(),
+});
+const playerInsightsSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("partial") }),
+  z.object({ status: z.literal("insufficient"), count: z.number().int().nonnegative() }),
+  z.object({
+    status: z.literal("ready"),
+    current: comparedBlock,
+    previous: comparedBlock,
+    roles: z.array(
+      z.object({
+        role: z.enum(["attack", "midfield", "defense", "goalkeeper", "unknown"]),
+        count: z.number().int(),
+        rating: z.number().nullable(),
+      }),
+    ),
+  }),
+]);
 export const getMyGameProfileResponseSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("needs_club") }),
   z.object({ status: z.literal("needs_game_account") }),
   z.object({
     status: z.literal("ready"),
     profile: playerGameProfileSchema,
+    insights: playerInsightsSchema.optional(),
   }),
 ]);
 

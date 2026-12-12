@@ -35,7 +35,7 @@ const styles = stylex.create({
     },
     gridRow: {
       default: null,
-      [media.lg]: "span 18",
+      [media.lg]: "span 19",
     },
     gridTemplateRows: {
       default: null,

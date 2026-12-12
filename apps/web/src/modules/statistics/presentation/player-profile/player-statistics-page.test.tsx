@@ -37,6 +37,22 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+const playerPlan = vi.fn(async () => ({
+  eligible: false,
+  active: false,
+  personal: false,
+  optedIn: false,
+}));
+const optIn = vi.fn(async (enabled: boolean) => ({
+  eligible: true,
+  active: enabled,
+  personal: false,
+  optedIn: enabled,
+}));
+vi.mock("@/shared/infrastructure/http/browser-sdk-client.ts", () => ({
+  browserSdkClient: () => ({ billing: { getPlayerPlan: playerPlan, setPlayerOptIn: optIn } }),
+}));
+
 class ResizeObserverStub {
   observe(): void {}
   unobserve(): void {}
@@ -113,6 +129,33 @@ describe("PlayerStatisticsPage", () => {
         range: PLAYER_STATISTICS_RANGE,
       }),
     );
+  });
+
+  it("activates an included benefit voluntarily and refreshes the comparison", async () => {
+    playerPlan.mockResolvedValueOnce({
+      eligible: true,
+      active: false,
+      personal: false,
+      optedIn: false,
+    });
+    const profile = gameProfileReadyFixture();
+    const block = { rating: 7, goals: 1, assists: 0, accuracy: 0.81 };
+    getMyGameProfile.mockResolvedValueOnce({ status: "ready", profile }).mockResolvedValue({
+      status: "ready",
+      profile,
+      insights: {
+        status: "ready",
+        current: { ...block, rating: 8 },
+        previous: block,
+        roles: [{ role: "attack", rating: 7.5, count: 10 }],
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Activar Player Plus incluido" }));
+    expect(optIn).toHaveBeenCalledWith(true);
+    expect(await screen.findByText(/Tu valoración media subió/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Desactivar beneficio incluido" })).toBeTruthy();
   });
 
   it("applies a new date range from the filter", async () => {

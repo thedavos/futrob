@@ -675,6 +675,56 @@
         ]
       }
     },
+    "/billing/player-plus": {
+      "put": {
+        "responses": {
+          "200": {
+            "description": "Assignment saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerAssignmentResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "assignPlayerPlus",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Manage a personal subscription as platform superuser",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignPlayerPlus"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/competitions/explore": {
       "get": {
         "parameters": [
@@ -13168,6 +13218,17 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "required": false,
+            "name": "includeInsights",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1
             },
             "required": false,
@@ -13361,6 +13422,88 @@
           "players"
         ],
         "summary": "Get the next scheduled encounter for a team the authenticated player belongs to",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
+    "/players/me/plan": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "My plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerPlan"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPlayerPlan",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Read personal and included Player Plus access",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      },
+      "put": {
+        "responses": {
+          "200": {
+            "description": "My plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerPlan"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "setPlayerOptIn",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Enable or disable the creator benefit for this account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerOptIn"
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -15798,6 +15941,96 @@
         "required": [
           "organizationId",
           "subscription"
+        ],
+        "additionalProperties": false
+      },
+      "AssignPlayerPlus": {
+        "type": "object",
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "trialing"
+                    ]
+                  },
+                  "trialEndsAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "status",
+                  "trialEndsAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "past_due"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "canceled"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "actorId",
+          "state",
+          "reason"
         ],
         "additionalProperties": false
       },
@@ -31967,6 +32200,162 @@
                   "byTeam",
                   "byPosition"
                 ]
+              },
+              "insights": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "partial"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "status"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "insufficient"
+                        ]
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "count"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ready"
+                        ]
+                      },
+                      "current": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "goals": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "assists": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "accuracy": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rating",
+                          "goals",
+                          "assists",
+                          "accuracy"
+                        ]
+                      },
+                      "previous": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "goals": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "assists": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "accuracy": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rating",
+                          "goals",
+                          "assists",
+                          "accuracy"
+                        ]
+                      },
+                      "roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "attack",
+                                "midfield",
+                                "defense",
+                                "goalkeeper",
+                                "unknown"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer"
+                            },
+                            "rating": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "count",
+                            "rating"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "current",
+                      "previous",
+                      "roles"
+                    ]
+                  }
+                ]
               }
             },
             "required": [
@@ -42840,6 +43229,20 @@
           "apiVersion"
         ]
       },
+      "PlayerAssignmentResult": {
+        "type": "object",
+        "properties": {
+          "saved": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "saved"
+        ]
+      },
       "PlayerExternalClubAssociation": {
         "type": "object",
         "properties": {
@@ -43207,6 +43610,18 @@
           "rating"
         ]
       },
+      "PlayerOptIn": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
       "PlayerPersonalStats": {
         "type": "object",
         "properties": {
@@ -43443,6 +43858,30 @@
           "sourceRevisionMax",
           "updatedAt"
         ]
+      },
+      "PlayerPlan": {
+        "type": "object",
+        "properties": {
+          "personal": {
+            "type": "boolean"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "optedIn": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personal",
+          "eligible",
+          "optedIn",
+          "active"
+        ],
+        "additionalProperties": false
       },
       "PlayerProfile": {
         "type": "object",

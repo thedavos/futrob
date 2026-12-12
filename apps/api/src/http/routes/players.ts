@@ -1,3 +1,4 @@
+import { comparePlayerForm } from "@futrob/analytics";
 import type { Hono } from "hono";
 import { asCompetitionId, asTeamId, TaggedError } from "@futrob/shared-kernel";
 import {
@@ -179,9 +180,16 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
       period: gameProfilePeriod(parsed),
     });
     if (!profile.isOk()) return failureToHttp(profile.error);
-    return jsonResponse(
-      getMyGameProfileResponseSchema.parse(toPlayerGameProfileDto(profile.value)),
-    );
+    const dto = toPlayerGameProfileDto(profile.value);
+    if (
+      parsed.includeInsights &&
+      profile.value.status === "ready" &&
+      (await deps.modules.billing.playerPlus.read(c.get("actorId"))).active
+    ) {
+      const insights = comparePlayerForm(profile.value.samples, profile.value.partial);
+      return jsonResponse(getMyGameProfileResponseSchema.parse({ ...dto, insights }));
+    }
+    return jsonResponse(getMyGameProfileResponseSchema.parse(dto));
   });
 
   secured.openapi(getMyRecentMatchRoute, async (c) => {

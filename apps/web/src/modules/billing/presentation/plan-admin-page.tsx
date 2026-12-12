@@ -1,3 +1,4 @@
+import { PlayerPlusAdmin } from "./player-plus-admin.tsx";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { organizationPlanKeySchema } from "@futrob/api-contracts";
@@ -178,6 +179,7 @@ function PlanAdminContent({
         />
       ) : null}
       <AssignPlanCard assign={assign} draft={draft} onDraft={setDraft} reasonRef={reasonRef} />
+      <PlayerPlusAdmin />
       <RequestQueueCard onAssign={fillFrom} requests={requests} />
     </>
   );

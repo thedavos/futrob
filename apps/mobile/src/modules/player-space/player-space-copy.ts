@@ -101,6 +101,18 @@ const es = {
       "Sin datos",
   },
   statistics: {
+    compare: "Player Plus · Últimos 10 partidos",
+    previous: "5 anteriores → 5 últimos · Promedios de EA",
+    passes: "Precisión de pase",
+    partial: "EA devolvió datos incompletos.",
+    few: "Necesitas al menos 10 partidos jugados.",
+    roles: {
+      attack: "Ataque",
+      defense: "Defensa",
+      goalkeeper: "Portería",
+      midfield: "Mediocampo",
+      unknown: "Sin posición",
+    },
     title: "Mis estadísticas",
     description: (club: string) => `Tu rendimiento con ${club} en los últimos partidos de EA.`,
     loading: "Cargando tus estadísticas…",

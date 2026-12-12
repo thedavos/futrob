@@ -52,9 +52,9 @@ describe("PricingPage", () => {
 
   it("lists every format on every plan and names what a plan leaves out", () => {
     renderPage(PLANS);
-    // The card's subgrid reserves exactly these 14 rows; see `pricing-plan-card.tsx`.
+    // The card's subgrid reserves exactly these 15 rows; see `pricing-plan-card.tsx`.
     for (const name of ["Gratis", "Pro", "Liga"]) {
-      expect(plan(name).getAllByRole("listitem")).toHaveLength(14);
+      expect(plan(name).getAllByRole("listitem")).toHaveLength(15);
       expect(plan(name).getByText(/Formato: Liga \+ playoffs/)).toBeTruthy();
     }
     expect(plan("Gratis").getByText("Formato: Liga").textContent).not.toContain("No incluido");
@@ -64,8 +64,9 @@ describe("PricingPage", () => {
     expect(plan("Pro").getByText("Formato: Sistema suizo")).toBeTruthy();
     expect(plan("Liga").getByText("Formato: Sistema suizo")).toBeTruthy();
     expect(plan("Gratis").getByText(/Formato: Sistema suizo/).textContent).toContain("No incluido");
-    // Three formats, automatic sync, ranking, premium and organizer analytics.
-    expect(plan("Gratis").getAllByText(/\(No incluido\)/)).toHaveLength(7);
+    // Three formats, creator benefit, automatic sync, ranking, premium and organizer analytics.
+    expect(plan("Gratis").getAllByText(/\(No incluido\)/)).toHaveLength(8);
+    expect(plan("Pro").getByText(/Player Plus para el creador/)).toBeTruthy();
     expect(plan("Pro").queryByText(/\(No incluido\)/)).toBeNull();
   });
 

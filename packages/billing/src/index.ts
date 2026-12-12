@@ -102,3 +102,4 @@ export {
 } from "./application/request-organization-plan/request-organization-plan.use-case.ts";
 export { CancelOrganizationPlanRequestUseCase } from "./application/cancel-organization-plan-request/cancel-organization-plan-request.use-case.ts";
 export { ListPendingPlanRequestsUseCase } from "./application/list-pending-plan-requests/list-pending-plan-requests.use-case.ts";
+export { PlayerPlus, type PlayerPlusStore } from "./application/player-plus/player-plus.ts";
