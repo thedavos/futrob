@@ -187,7 +187,7 @@ export function PaymentControls({
             >
               {t("billing.pay.refresh")}
             </Button>
-            {confirm && data.provider === "paddle" && order.paidUntil ? (
+            {confirm && data.provider === "paddle" && !order.url ? (
               <Caption>{t("billing.pay.paddleTiming")}</Caption>
             ) : null}
             {order.canCancel ? (
@@ -203,8 +203,8 @@ export function PaymentControls({
                 {t(
                   !confirm
                     ? "billing.pay.cancel"
-                    : data.provider === "paddle" && order.phase === "active"
-                      ? "billing.pay.confirmEnd"
+                    : data.provider === "paddle" && !order.url
+                      ? "billing.pay.confirmPaddle"
                       : "billing.pay.confirm",
                 )}
               </Button>

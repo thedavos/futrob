@@ -118,10 +118,13 @@ describe.skipIf(!db)("billing privacy", () => {
     ).toEqual([{ ending: false }]);
   });
 
-  it.each([true, false])(
-    "immediately stops an overdue Paddle renewal, synchronous confirmation %s",
-    async (synchronous) => {
-      const suffix = synchronous ? "paid_sync" : "paid_async";
+  it.each([
+    { suffix: "paid_sync", phase: "past_due", synchronous: true },
+    { suffix: "paid_async", phase: "past_due", synchronous: false },
+    { suffix: "stale_active", phase: "active", synchronous: true },
+  ])(
+    "immediately stops an overdue Paddle renewal when local state is $phase and synchronous confirmation is $synchronous",
+    async ({ suffix, phase, synchronous }) => {
       const calls: string[] = [];
       let canceled = false;
       const provider = paddle(
@@ -162,8 +165,8 @@ describe.skipIf(!db)("billing privacy", () => {
       const { organizationId } = await parseResponse(createOrganizationResponseSchema, response);
       await isolated.pool.query(
         `INSERT INTO billing_orders(id,organization_id,provider,country,plan_key,price_id,phase,customer_id,subscription_id,paid_until,ending)
-      VALUES($2,$1,'paddle','PE','pro','pri_pro','past_due','ctm_late',$3,'2026-11-01',true)`,
-        [organizationId, suffix, "sub_" + suffix],
+      VALUES($2,$1,'paddle','PE','pro','pri_pro',$4,'ctm_late',$3,'2026-11-01',$5)`,
+        [organizationId, suffix, "sub_" + suffix, phase, phase === "past_due"],
       );
       const post = (body: unknown) =>
         app.request("/api/v1/organizations/" + organizationId + "/billing/payments", {
@@ -175,7 +178,7 @@ describe.skipIf(!db)("billing privacy", () => {
         (await parseResponse(paymentStatusSchema, await post({ action: "status", country: "PE" })))
           .order;
       const cancel = () => post({ action: "cancel", orderId: suffix });
-      expect(await status()).toMatchObject({ phase: "past_due", canCancel: true });
+      expect(await status()).toMatchObject({ phase, canCancel: true });
       expect((await cancel()).status).toBe(synchronous ? 200 : 503);
       if (!synchronous) {
         expect(await status()).toMatchObject({ phase: "past_due", ending: false, canCancel: true });

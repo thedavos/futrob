@@ -475,7 +475,7 @@ export const es = {
   "billing.pay.refresh": "Verificar pago",
   "billing.pay.paddleTiming":
     "Paddle comprueba el estado del cobro. Si la renovación está impaga, la cancelación es inmediata. Si la suscripción está activa, termina al final del periodo pagado.",
-  "billing.pay.confirmEnd": "Confirmar cancelación al final del periodo",
+  "billing.pay.confirmPaddle": "Confirmar cancelación",
   "billing.pay.confirm": "Confirmar cancelación inmediata",
   "billing.pay.cancel": "Cancelar",
   "billing.pay.keep": "Volver",

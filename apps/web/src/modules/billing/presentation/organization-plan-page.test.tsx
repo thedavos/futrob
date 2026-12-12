@@ -94,12 +94,9 @@ afterEach(() => {
 });
 
 describe("organization plan page", () => {
-  it.each([
-    ["active", "Confirmar cancelación al final del periodo"],
-    ["past_due", "Confirmar cancelación inmediata"],
-  ])(
+  it.each(["active", "past_due"])(
     "explains Paddle cancellation timing for %s before sending the command",
-    async (phase, label) => {
+    async (phase) => {
       const user = userEvent.setup();
       const calls: unknown[] = [];
       serve({
@@ -128,9 +125,11 @@ describe("organization plan page", () => {
       });
       renderRoute();
       await user.click(await screen.findByRole("button", { name: "Cancelar" }));
-      expect(screen.getByText(/Paddle comprueba el estado/)).toBeTruthy();
+      expect(
+        screen.getByText(/Paddle comprueba el estado.*inmediata.*final del periodo pagado/),
+      ).toBeTruthy();
       expect(calls).not.toContainEqual({ action: "cancel", orderId: "ord_paid" });
-      await user.click(screen.getByRole("button", { name: label }));
+      await user.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
       await waitFor(() => expect(calls).toContainEqual({ action: "cancel", orderId: "ord_paid" }));
     },
   );
