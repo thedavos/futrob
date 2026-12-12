@@ -789,7 +789,7 @@ describe("account dialog", () => {
       return { promise, resolve };
     }
 
-    async function openWithPendingBootstrap(readDeletion: FetchRoute) {
+    async function openWithPendingBootstrap(readDeletion: FetchRoute, cancelDeletion?: FetchRoute) {
       const pending = pendingRead();
       const bootstrap = {
         onboarding: {
@@ -810,6 +810,7 @@ describe("account dialog", () => {
       const calls = stubApi({
         "/api/v1/identity/preferences": () => Response.json(bootstrap.preferences),
         "GET /api/v1/identity/account/deletion": readDeletion,
+        ...(cancelDeletion && { "DELETE /api/v1/identity/account/deletion": cancelDeletion }),
         "GET /api/v1/me/bootstrap": () => pending.promise,
       });
       const { client } = await openAccount(fakeAuth(), undefined, "preferences", true);
@@ -905,6 +906,39 @@ describe("account dialog", () => {
         expect(client.getQueryData(queryKey)).toMatchObject(latest);
         if (scheduled) expect(heading).toBeVisible();
         else expect(await screen.findByRole("dialog", { name: "Cuenta" })).toBeVisible();
+      },
+    );
+
+    it.each(["cancel", "retry"])(
+      "keeps the grace date and lets the user %s after a failed confirmation",
+      async (action) => {
+        const older = pendingRead();
+        const read = vi
+          .fn<FetchRoute>()
+          .mockReturnValueOnce(Response.json(ACTIVE))
+          .mockReturnValueOnce(older.promise)
+          .mockReturnValueOnce(Response.json({ code: "api.internal" }, { status: 503 }))
+          .mockReturnValueOnce(Response.json(ACTIVE));
+        const cancel = vi.fn(() => Response.json(ACTIVE));
+        const { client, finish } = await openWithPendingBootstrap(read, cancel);
+        const queryKey = queryKeys.identity.accountDeletion();
+        const refresh = client.refetchQueries({ queryKey, exact: true });
+        await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        await finish(SCHEDULED);
+        await waitFor(() => expect(client.getQueryState(queryKey)?.status).toBe("error"));
+        await act(async () => {
+          older.resolve(Response.json(ACTIVE));
+          await refresh;
+        });
+        expect(screen.getByRole("heading", graceTitle)).toBeVisible();
+        expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
+        const cancelButton = screen.getByRole("button", { name: "Cancelar eliminación" });
+        const retryButton = screen.getByRole("button", { name: "Reintentar" });
+        expect(cancelButton).toBeEnabled();
+        fireEvent.click(action === "cancel" ? cancelButton : retryButton);
+        expect(await screen.findByRole("dialog", { name: "Cuenta" })).toBeVisible();
+        expect(cancel).toHaveBeenCalledTimes(action === "cancel" ? 1 : 0);
+        expect(read).toHaveBeenCalledTimes(action === "cancel" ? 3 : 4);
       },
     );
 
