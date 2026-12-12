@@ -193,6 +193,57 @@ describe.skipIf(!db)("billing privacy", () => {
     },
   );
 
+  it("cancels a recovered Paddle transaction with no checkout URL or subscription", async () => {
+    const methods: string[] = [];
+    const provider = paddle(
+      async (input, init) => {
+        expect(new URL(String(input)).pathname).toBe("/transactions/txn_recovered");
+        methods.push(String(init?.method));
+        if (init?.method === "PATCH")
+          expect(JSON.parse(String(init.body))).toEqual({ status: "canceled" });
+        return Response.json({ data: { status: "canceled", subscription_id: null } });
+      },
+      { pro: "pri_pro", league: "pri_league" },
+      "key",
+      "hook",
+      true,
+      "test_token",
+    );
+    const { app } = buildAppWithModules(stubFetch, [], {
+      pool: isolated.pool,
+      payments: { routes: { PE: "paddle" }, providers: { paddle: provider } },
+    });
+    const response = await app.request("/api/v1/organizations", {
+      method: "POST",
+      headers: serviceHeaders("second"),
+      body: JSON.stringify({ name: "Recovered league", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, response);
+    await isolated.pool.query(
+      `INSERT INTO billing_orders(id,organization_id,provider,country,plan_key,price_id,phase,checkout_id)
+     VALUES('recovered',$1,'paddle','PE','pro','pri_pro','pending','txn_recovered')`,
+      [organizationId],
+    );
+    const post = (body: unknown) =>
+      app.request("/api/v1/organizations/" + organizationId + "/billing/payments", {
+        method: "POST",
+        headers: serviceHeaders("second"),
+        body: JSON.stringify(body),
+      });
+    const status = async () =>
+      (await parseResponse(paymentStatusSchema, await post({ action: "status", country: "PE" })))
+        .order;
+    expect(await status()).toMatchObject({
+      phase: "pending",
+      url: null,
+      canCancel: true,
+      paidUntil: null,
+    });
+    expect((await post({ action: "cancel", orderId: "recovered" })).status).toBe(200);
+    expect(await status()).toBeNull();
+    expect(methods).toEqual(["PATCH", "GET"]);
+  });
+
   it("suppresses queued and renewal receipts after erasure and preserves the original consent", async () => {
     const { pool } = isolated;
     const { app } = buildAppWithModules(stubFetch, [], { pool });

@@ -94,7 +94,7 @@ afterEach(() => {
 });
 
 describe("organization plan page", () => {
-  it.each(["active", "past_due"])(
+  it.each(["active", "past_due", "pending"])(
     "explains Paddle cancellation timing for %s before sending the command",
     async (phase) => {
       const user = userEvent.setup();
@@ -115,7 +115,7 @@ describe("organization plan page", () => {
               plan: "pro",
               phase,
               ending: false,
-              paidUntil: "2026-11-01T00:00:00Z",
+              paidUntil: phase === "pending" ? null : "2026-11-01T00:00:00Z",
               canManage: false,
               canCancel: true,
               url: null,
@@ -126,7 +126,9 @@ describe("organization plan page", () => {
       renderRoute();
       await user.click(await screen.findByRole("button", { name: "Cancelar" }));
       expect(
-        screen.getByText(/Paddle comprueba el estado.*inmediata.*final del periodo pagado/),
+        screen.getByText(
+          /compra pendiente.*renovación impaga.*de inmediato.*final del periodo pagado/,
+        ),
       ).toBeTruthy();
       expect(calls).not.toContainEqual({ action: "cancel", orderId: "ord_paid" });
       await user.click(screen.getByRole("button", { name: "Confirmar cancelación" }));

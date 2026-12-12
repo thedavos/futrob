@@ -471,7 +471,7 @@ export const en: Catalog = {
   "billing.pay.manage": "Manage subscription and invoices",
   "billing.pay.refresh": "Check payment",
   "billing.pay.paddleTiming":
-    "Paddle checks the current payment status. Cancellation is immediate for an overdue renewal and takes effect at the end of the paid period for an active subscription.",
+    "Paddle cancels a pending purchase or an overdue renewal immediately. An active subscription ends at the end of the paid period.",
   "billing.pay.confirmPaddle": "Confirm cancellation",
   "billing.pay.confirm": "Confirm immediate cancellation",
   "billing.pay.cancel": "Cancel",
