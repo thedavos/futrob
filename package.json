@@ -55,7 +55,7 @@
     "@futrob/web": "^0.1.0",
     "@storybook/addon-a11y": "10.6.9",
     "@storybook/addon-docs": "10.6.9",
-    "@storybook/addon-vitest": "10.6.9",
+    "@storybook/addon-vitest": "11.0.3",
     "@storybook/react-vite": "10.6.9",
     "@stylexjs/unplugin": "^0.19.2",
     "@tanstack/devtools-vite": "^0.8.7",
