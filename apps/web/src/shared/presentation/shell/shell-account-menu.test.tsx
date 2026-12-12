@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createAuthClient } from "better-auth/react";
+import { cleanStores } from "nanostores";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -118,6 +119,8 @@ beforeEach(() => {
 let savedLayout = "navigation";
 afterEach(() => {
   cleanup();
+  // Dispose Better Auth listeners before jsdom tears down the window.
+  cleanStores(...Object.values(auth.$store.atoms));
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

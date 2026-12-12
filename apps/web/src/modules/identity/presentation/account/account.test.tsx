@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -31,6 +40,7 @@ import {
   PlayerProfileIdentitySkeleton,
 } from "./player-profile-skeleton.tsx";
 import type { AccountAuth } from "./account-auth.ts";
+import { useMeBootstrapQuery } from "../identity-queries.ts";
 import { AccountDeletionGate } from "../account-deletion-gate.tsx";
 import {
   ensureIdentityEpoch,
@@ -799,6 +809,60 @@ describe("account dialog", () => {
         await refresh;
       });
       expect(client.getQueryData(queryKey)).toMatchObject(SCHEDULED);
+      expect(heading).toBeVisible();
+      expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
+    });
+
+    it("keeps the grace screen when an older bootstrap returns active after Account sees scheduled", async () => {
+      let scheduled = false;
+      let finishBootstrap!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        finishBootstrap = resolve;
+      });
+      const bootstrap = {
+        deletion: ACTIVE,
+        onboarding: {
+          completed: true,
+          completedAt: "2026-09-01T00:00:00.000Z",
+          version: 1,
+          path: "player",
+          currentStep: null,
+        },
+        preferences: { sidebarLayout: "navigation" },
+        postAuthDestination: { kind: "personal" },
+        memberships: [],
+        accessibleCompetitions: [],
+        organizationCompetitions: [],
+        player: { profile: null, gameAccounts: [], externalClubs: [] },
+        teams: { teams: [], activeRosterMembershipId: null },
+      };
+      const calls = stubApi({
+        "/api/v1/identity/preferences": () => Response.json(bootstrap.preferences),
+        "GET /api/v1/identity/account/deletion": () =>
+          Response.json(scheduled ? SCHEDULED : ACTIVE),
+        "GET /api/v1/me/bootstrap": () => pending,
+      });
+      const { client } = await openAccount(fakeAuth(), undefined, "preferences", true);
+      client.setQueryDefaults(queryKeys.identity.onboardingStatus(), { gcTime: Infinity });
+      const { result } = renderHook(() => useMeBootstrapQuery(true), {
+        wrapper: ({ children }) => (
+          <QueryTestProvider client={client}>{children}</QueryTestProvider>
+        ),
+      });
+      await waitFor(() =>
+        expect(calls.some(({ path }) => path === "/api/v1/me/bootstrap")).toBe(true),
+      );
+      scheduled = true;
+      await openDelete();
+      const heading = await screen.findByRole("heading", {
+        name: "Tu cuenta se eliminará el 10 de diciembre de 2026",
+      });
+      finishBootstrap(Response.json(bootstrap));
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(client.getQueryData(queryKeys.identity.onboardingStatus())).toEqual(
+        bootstrap.onboarding,
+      );
+      expect(client.getQueryData(queryKeys.identity.accountDeletion())).toMatchObject(SCHEDULED);
       expect(heading).toBeVisible();
       expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
     });
