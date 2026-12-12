@@ -1018,9 +1018,11 @@ export const en: Catalog = {
   "sanctions.list.empty.title": "No sanctions",
   "sanctions.list.empty.description":
     "When you sanction a team or a player it shows up here, with the reason and who imposed it.",
-  "sanctions.list.notFound.title": "Sanctions unavailable",
-  "sanctions.list.notFound.description":
-    "This competition isn't part of this organization, or your account can't see its sanctions.",
+  "sanctions.list.forbidden.title": "Sanctions unavailable",
+  "sanctions.list.forbidden.description":
+    "You don't have permission to view sanctions for this competition.",
+  "sanctions.list.notFound.title": "Competition not found",
+  "sanctions.list.notFound.description": "We couldn't find this competition in the organization.",
   "sanctions.team.title": "Sanctions",
   "sanctions.team.label": "Team sanctions",
   "sanctions.team.loading": "Loading the team's sanctions",

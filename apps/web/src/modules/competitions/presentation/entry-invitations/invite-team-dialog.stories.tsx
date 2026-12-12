@@ -344,6 +344,9 @@ export const LinkError: Story = {
     await expect(
       await body.findByText(/La competición ya no admite equipos nuevos\./),
     ).toBeVisible();
+    const alert = body.getByRole("button", { name: "Reintentar" }).closest('[role="alert"]');
+    await expect(alert).toHaveAttribute("data-variant", "destructive");
+    await expect(alert).toHaveTextContent("La competición ya no admite equipos nuevos.");
     await userEvent.click(body.getByRole("button", { name: "Reintentar" }));
     await expect(args.onRetryLink).toHaveBeenCalledTimes(1);
   },

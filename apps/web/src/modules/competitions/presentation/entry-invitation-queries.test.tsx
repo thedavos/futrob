@@ -2,19 +2,27 @@
 
 import type { PropsWithChildren } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
+  EntryInvitationLinkResponse,
   ListSentEntryInvitationsResponse,
   SentEntryInvitationDto,
 } from "@futrob/api-contracts";
+import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { CompetitionsClientError } from "./competitions-browser-client.ts";
+import { useCompetitionEntryInvitations } from "./entry-invitations/use-competition-entry-invitations.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { useEntryInvitationCommands } from "./entry-invitation-queries.ts";
 
+const getEntryInvitationLink = vi.fn<() => Promise<EntryInvitationLinkResponse>>();
 const revokeEntryInvitation = vi.fn<() => Promise<void>>();
 const listSentEntryInvitations = vi.fn<() => Promise<ListSentEntryInvitationsResponse>>();
 
 vi.mock("./entry-invitations-browser-client.ts", () => ({
+  getEntryInvitationLink: () => getEntryInvitationLink(),
   revokeEntryInvitation: () => revokeEntryInvitation(),
   listSentEntryInvitations: () => listSentEntryInvitations(),
 }));
@@ -54,6 +62,7 @@ function renderCommands() {
 }
 
 afterEach(() => {
+  cleanup();
   vi.clearAllMocks();
 });
 
@@ -85,4 +94,51 @@ describe("revoking a sent entry invitation", () => {
     ]);
     await waitFor(() => expect(result.current.revoke.isError).toBe(true));
   });
+});
+
+function InviteTeam() {
+  const { invite, dialog } = useCompetitionEntryInvitations({
+    organizationId: "org-1",
+    competitionId: "competition-1",
+    competition: { name: "Liga", gameEdition: "FC 26", platform: "playstation" },
+    canInvite: true,
+    participantsLocked: false,
+  });
+  return (
+    <>
+      <button type="button" onClick={invite?.onOpen}>
+        Invitar equipo
+      </button>
+      {dialog}
+    </>
+  );
+}
+
+it("retries the invitation link query after showing the competition error", async () => {
+  const user = userEvent.setup();
+  listSentEntryInvitations.mockResolvedValue({ invitations: [] });
+  getEntryInvitationLink
+    .mockRejectedValueOnce(new CompetitionsClientError(409, "competitions.not_editable"))
+    .mockResolvedValueOnce({
+      link: { id: "link-1", code: "share-1", createdAt: "2026-10-20T00:00:00.000Z" },
+    });
+  render(
+    <I18nProvider initialLocale="es">
+      <QueryTestProvider>
+        <InviteTeam />
+      </QueryTestProvider>
+    </I18nProvider>,
+  );
+
+  await user.click(screen.getByRole("button", { name: "Invitar equipo" }));
+  await user.click(await screen.findByRole("tab", { name: "Por enlace" }));
+  const alert = await screen.findByText("La competición ya no admite equipos nuevos.");
+  expect(alert).toBeVisible();
+  expect(getEntryInvitationLink).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Reintentar" }));
+
+  expect(await screen.findByRole("textbox", { name: "Enlace de invitación" })).toHaveValue(
+    `${window.location.origin}/entry-invitations/link/share-1`,
+  );
+  expect(getEntryInvitationLink).toHaveBeenCalledTimes(2);
 });

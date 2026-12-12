@@ -37,6 +37,7 @@ import { styles } from "./sanctions.styles.ts";
 
 export type CompetitionSanctionsState =
   | { readonly kind: "loading" }
+  | { readonly kind: "forbidden" }
   | { readonly kind: "not_found" }
   | { readonly kind: "error"; readonly retry: () => void }
   | { readonly kind: "ready"; readonly data: ListCompetitionSanctionsResponse };
@@ -60,7 +61,8 @@ export function CompetitionSanctionsRoute(scope: Scope) {
   const officialize = useCan(scope, RESULT_PERMISSION.resultApprove);
   const { impose, revoke } = useSanctionCommands(scope.organizationId, scope.competitionId);
   const state: CompetitionSanctionsState = (() => {
-    if (sanctionRefusal(query.error)) return { kind: "not_found" };
+    const refusal = sanctionRefusal(query.error);
+    if (refusal) return { kind: refusal };
     if (query.data) return { kind: "ready", data: query.data };
     if (query.isError) {
       return { kind: "error", retry: () => void query.refetch() };
@@ -141,10 +143,10 @@ export function CompetitionSanctionsPageView({
             );
           case "error":
             return <RetryAlert message={t("sanctions.list.error")} retry={state.retry} t={t} />;
-          case "not_found":
+          case "forbidden":
             return (
               <AccessDeniedState
-                description={t("sanctions.list.notFound.description")}
+                description={t("sanctions.list.forbidden.description")}
                 exit={{
                   label: t("common.backToCompetition"),
                   link: (
@@ -153,6 +155,17 @@ export function CompetitionSanctionsPageView({
                       to="/orgs/$orgId/competitions/$competitionId"
                     />
                   ),
+                }}
+                title={t("sanctions.list.forbidden.title")}
+              />
+            );
+          case "not_found":
+            return (
+              <AccessDeniedState
+                description={t("sanctions.list.notFound.description")}
+                exit={{
+                  label: t("common.backToOrganization"),
+                  link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId" />,
                 }}
                 title={t("sanctions.list.notFound.title")}
               />

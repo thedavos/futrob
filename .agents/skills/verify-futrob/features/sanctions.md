@@ -4,7 +4,7 @@ An organizer or competition staff records sanctions on a Team or a player (warni
 
 ## Sub-features
 
-- `sanctions-list` is the `Sanciones` page: table `Sanciones de la competición` with `Sanción`, `Sancionado`, `Motivo`, `Impuesta`, `Estado` (`Vigente` / `Revocada` with date and reason). Empty: `Sin sanciones`. Refusal: `Sanciones no disponibles`.
+- `sanctions-list` is the `Sanciones` page: table `Sanciones de la competición` with `Sanción`, `Sancionado`, `Motivo`, `Impuesta`, `Estado` (`Vigente` / `Revocada` with date and reason). Empty: `Sin sanciones`. A 403 shows `Sanciones no disponibles` with `Volver a la competición`. A 404 shows `Competición no encontrada` with `Volver a la organización`.
 - `sanctions-impose` is the header button `Sancionar` (only with `competitions.sanctions.manage`): dialog `Nueva sanción` with `A quién`, `Tipo`, `Equipo`, `Jugador`, `Puntos a descontar` / `Partidos de suspensión` / `Partido`, `Motivo`, `Registrar sanción`.
 - `sanctions-revoke` is `Revocar` on an active row: dialog `Revocar sanción` with `Motivo`. The row stays as `Revocada`; a revoked row has no `Revocar`.
 - `sanctions-team` is the `Sanciones` section under the roster on `Mi equipo` and `Plantilla` (org and player routes): read-only table `Sanciones del equipo`, or `Tu equipo no tiene sanciones en esta competición.`
@@ -36,7 +36,8 @@ Steps:
 6. **Revoke.** Choose `Revocar` on the row, write a reason, `Revocar sanción`. The row reads `Revocada` with date and reason and has no `Revocar`. `Clasificación` is back.
 7. **Team view.** As a roster player of that Team, open `Mi equipo`: section `Sanciones` lists both, without buttons. A player of another Team does not see them.
 8. **Permissions.** As a roster player, the sidebar has no `Sanciones`; opening the URL shows `Sanciones no disponibles`. Manual POSTs to the BFF answer 403.
-9. **Activity.** Follow each sanction feed entry as the organizer to `Sanciones` and as the affected Team to `Mi equipo`.
+9. **Missing competition.** As an organizer with organization-wide sanctions read access, open the sanctions URL with a nonexistent competition id. Check that the sanctions request returns 404 and that `Volver a la organización` opens `/orgs/$orgId`. Actors without that access still receive 403.
+10. **Activity.** Follow each sanction feed entry as the organizer to `Sanciones` and as the affected Team to `Mi equipo`.
 
 Proof: ARIA snapshot and screenshot per step, the CLI transcripts with exit codes, and the actor used.
 

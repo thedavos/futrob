@@ -298,13 +298,15 @@ describe("apps/api http competition sanctions", () => {
       competitionSanctionSchema,
       await post(app, `${own.base}/sanctions`, organizer, body),
     );
-    for (const base of [
-      own.base,
-      `/api/v1/organizations/${foreign.organizationId}/competitions/${own.competitionId}`,
-    ]) {
-      expect(
-        (await app.request(`${base}/sanctions`, { headers: serviceHeaders(other) })).status,
-      ).toBe(403);
+    // A foreign id inside the reader's own organization is indistinguishable from a missing
+    // id. Accessing the foreign organization directly is still forbidden, as are all writes.
+    const mismatched = `/api/v1/organizations/${foreign.organizationId}/competitions/${own.competitionId}`;
+    for (const [base, readStatus] of [
+      [own.base, 403],
+      [mismatched, 404],
+    ] as const) {
+      const read = await app.request(`${base}/sanctions`, { headers: serviceHeaders(other) });
+      expect(read.status).toBe(readStatus);
       expect((await post(app, `${base}/sanctions`, other, body)).status).toBe(403);
       expect(
         (
@@ -411,6 +413,20 @@ describe("apps/api http competition sanctions", () => {
       headers: serviceHeaders(organizer),
     });
     expect(deleted.status).toBe(404);
+  });
+
+  it("reports a missing competition only to an authorized organization reader", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-sanction-organizer-missing";
+    const { organizationId, condor } = await sanctionableCompetition(app, organizer);
+    const path = `/api/v1/organizations/${organizationId}/competitions/missing/sanctions`;
+
+    const missing = await app.request(path, { headers: serviceHeaders(organizer) });
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({ code: "competitions.not_found" });
+    for (const actor of [condor, "actor-sanction-stranger"]) {
+      expect((await app.request(path, { headers: serviceHeaders(actor) })).status).toBe(403);
+    }
   });
 
   it("answers 403 to captains and strangers who try to list, impose or revoke", async () => {

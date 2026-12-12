@@ -333,6 +333,19 @@ describe("Competition sanctions page", () => {
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
   });
 
+  it("leaves a missing competition for its organization when the API returns 404", async () => {
+    serve({ canManage: false, list: () => failure(404, "competitions.not_found") });
+    renderRoute();
+
+    expect(await screen.findByText("Competición no encontrada")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Volver a la organización" }).getAttribute("href"),
+    ).toBe("/orgs/org-1");
+    expect(screen.queryByRole("link", { name: "Volver a la competición" })).toBeNull();
+    expect(screen.queryByText("Sin sanciones")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
+  });
+
   it.each(["competition", "team"] as const)(
     "removes cached %s sanctions after a refreshed read is denied",
     async (view) => {

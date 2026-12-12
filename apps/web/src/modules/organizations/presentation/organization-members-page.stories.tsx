@@ -718,7 +718,10 @@ export const RefreshErrorWithData: Story = {
     const canvas = within(canvasElement);
     const members = within(await canvas.findByRole("region", { name: "Miembros" }));
     await expect(members.getByRole("row", { name: /Lucía Pérez/ })).toBeVisible();
-    await userEvent.click(members.getByRole("button", { name: "Reintentar" }));
+    const warning = members.getByRole("alert");
+    await expect(warning).toHaveAttribute("data-variant", "warning");
+    await expect(warning).toHaveTextContent("Se muestran los últimos datos disponibles.");
+    await userEvent.click(within(warning).getByRole("button", { name: "Reintentar" }));
     await expect(
       members.queryByText(
         "No se pudo actualizar esta sección. Se muestran los últimos datos disponibles.",

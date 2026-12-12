@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { applyStyles, useExternalSync, vis } from "@futrob/ui";
 
+const announcements = new Map<symbol, string>();
 let message = "";
 const listeners = new Set<() => void>();
 
-function emit(next: string) {
+function publishLatest() {
+  const next = Array.from(announcements.values()).at(-1) ?? "";
   if (message === next) return;
   message = next;
   for (const listener of listeners) listener();
@@ -44,13 +46,19 @@ export function LiveStatusRegion() {
 /** Writes into `LiveStatusRegion` after paint so assistive tech sees a live update. */
 export function useLiveStatus(text: string) {
   useExternalSync(() => {
-    emit(text);
+    if (!text) return;
+    // Each active publisher owns its entry, even when two messages have the same text.
+    const id = Symbol();
+    announcements.set(id, text);
+    publishLatest();
     return () => {
-      emit("");
+      announcements.delete(id);
+      publishLatest();
     };
   }, [text]);
 }
 
 export function resetLiveStatus() {
-  emit("");
+  announcements.clear();
+  publishLatest();
 }
