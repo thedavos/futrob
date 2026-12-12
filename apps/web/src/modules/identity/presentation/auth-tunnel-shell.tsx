@@ -128,7 +128,12 @@ export function AuthTunnelShell({ children }: Readonly<{ children: ReactNode }>)
       </section>
 
       <section {...applyStyles(styles.visual)}>
-        <img alt="" aria-hidden="true" src="/auth/tunnel-hero.jpg" {...applyStyles(styles.image)} />
+        <img
+          alt=""
+          aria-hidden="true"
+          src="/auth/tunnel-hero.webp"
+          {...applyStyles(styles.image)}
+        />
         <div aria-hidden="true" {...applyStyles(styles.wash)} />
 
         <div {...applyStyles(styles.copy)}>
