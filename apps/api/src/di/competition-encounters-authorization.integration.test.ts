@@ -246,7 +246,51 @@ suite("competition Encounter list authorization on Postgres", () => {
     });
   });
 
-  it("walks multiple active plans in legacy order across denials, tied kickoffs and rounds", async () => {
+  it("seeks past a deep cursor when thousands of encounters share one kickoff", async () => {
+    await isolated.pool.query(
+      `INSERT INTO fixture_encounters (
+         id, fixture_plan_id, stage_id, round_id, organization_id, competition_id,
+         encounter_order, home_slot, away_slot, scheduled_start_at, official_match_count
+       )
+       SELECT 'tied-' || lpad(n::text, 5, '0'), fixture_plan_id, stage_id, round_id,
+              organization_id, competition_id, n + 100, home_slot, away_slot,
+              scheduled_start_at, official_match_count
+       FROM fixture_encounters CROSS JOIN generate_series(1, 10000) n WHERE id = $1`,
+      [ownOf(LARGE)],
+    );
+    await isolated.pool.query(
+      "ANALYZE fixture_encounters, fixture_plans, fixture_stages, fixture_rounds",
+    );
+    const query = vi.spyOn(isolated.pool, "query");
+    const limit = 64;
+    const rows = await modules.scheduling.fixturePlans.listActivePairedEncounters({
+      organizationId: ORG,
+      competitionId: LARGE,
+      limit,
+      after: {
+        scheduledStartAt: KICKOFF,
+        stageOrder: 1,
+        roundNumber: 1,
+        encounterId: asEncounterId("tied-05000"),
+      },
+    });
+    const [sql, params]: readonly unknown[] = query.mock.calls[0]!;
+    query.mockRestore();
+    expect(rows).toHaveLength(limit);
+    expect(rows[0]?.encounter.id).toBe("tied-05001");
+    if (typeof sql !== "string" || !Array.isArray(params))
+      throw new Error("Expected a bound query");
+    // Check rows examined inside Postgres as well as those returned to Node.
+    const plan = await isolated.pool.query(
+      `EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ${sql}`,
+      params,
+    );
+    const scanned = encounterRowsRead(plan.rows[0]["QUERY PLAN"][0].Plan);
+    expect(scanned).toBeGreaterThanOrEqual(limit);
+    expect(scanned).toBeLessThanOrEqual(2 * limit);
+  });
+
+  it("walks multiple active plans in legacy order across denials, sub-millisecond kickoffs and rounds", async () => {
     const ids = await extendFixture();
     await grant(STAFF, ids[17]!, "deny");
     await grant(STAFF, ids[150]!, "deny");
@@ -261,6 +305,14 @@ suite("competition Encounter list authorization on Postgres", () => {
     await isolated.pool.query(
       `UPDATE fixture_encounters SET scheduled_start_at = scheduled_start_at + interval '1 day' WHERE id = $1`,
       [ids[3]],
+    );
+    // PostgreSQL retains microseconds while the API cursor and legacy sort use Date.
+    await isolated.pool.query(
+      `UPDATE fixture_encounters SET scheduled_start_at = scheduled_start_at +
+         CASE WHEN encounter_order % 2 = 0 THEN interval '900 microseconds'
+              ELSE interval '123 microseconds' END
+       WHERE competition_id = $1`,
+      [LARGE],
     );
     const input = { actorId: STAFF, organizationId: ORG, competitionId: LARGE };
     const full = await modules.listCompetitionEncounters.execute(input);
@@ -474,4 +526,19 @@ async function competition(app: AppModules, id: CompetitionId) {
       createdAt: SEEDED_AT,
     },
   });
+}
+
+interface PlanNode {
+  "Relation Name"?: string;
+  "Actual Rows": number;
+  "Actual Loops": number;
+  "Rows Removed by Filter"?: number;
+  Plans?: PlanNode[];
+}
+
+function encounterRowsRead(node: PlanNode): number {
+  if (node["Relation Name"] === "fixture_encounters") {
+    return (node["Actual Rows"] + (node["Rows Removed by Filter"] ?? 0)) * node["Actual Loops"];
+  }
+  return (node.Plans ?? []).reduce((sum, child) => sum + encounterRowsRead(child), 0);
 }

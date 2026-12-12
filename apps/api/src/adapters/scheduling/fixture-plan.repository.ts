@@ -115,28 +115,27 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository, Pai
     input: Parameters<PairedEncounterReader["listActivePairedEncounters"]>[0],
   ) {
     const { organizationId, competitionId, limit, after } = input;
-    // The separate timestamp bound lets Postgres seek on fixture_encounters_schedule_index
-    // before joining the rest of the key. COLLATE "C" keeps the ID tie-break locale-independent.
+    // Match the Date cursor and the expression in fixture_encounters_paired_keyset_index.
     const result = await getPgExecutor(this.pool).query(
       `SELECT e.id, e.scheduled_start_at, e.official_match_count,
               e.home_slot->>'teamId' AS home_team_id, e.away_slot->>'teamId' AS away_team_id,
-              e.round_id, r.round_number, counts.total_rounds, e.stage_id, s.kind AS stage_kind, s.stage_order,
+              e.round_id, e.round_number, counts.total_rounds, e.stage_id, s.kind AS stage_kind, e.stage_order,
               (SELECT resolution_mode FROM encounter_series WHERE encounter_id = e.id) AS resolution_mode
        FROM fixture_encounters e
        JOIN fixture_plans p ON p.id = e.fixture_plan_id
          AND p.organization_id = e.organization_id AND p.competition_id = e.competition_id
        JOIN fixture_stages s ON s.id = e.stage_id
-       JOIN fixture_rounds r ON r.id = e.round_id
        CROSS JOIN LATERAL (
          SELECT count(*)::int AS total_rounds FROM fixture_rounds WHERE stage_id = e.stage_id
        ) counts
        WHERE e.organization_id = $1 AND e.competition_id = $2 AND p.status = 'active'
          AND e.home_slot @> '{"kind":"team"}' AND e.away_slot @> '{"kind":"team"}'
          AND NOT e.closed_without_result
-         AND e.scheduled_start_at >= $4
-         AND (e.scheduled_start_at, s.stage_order, r.round_number, e.id COLLATE "C")
-           > ($4::timestamptz, $5::bigint, $6::bigint, $7::text)
-       ORDER BY e.scheduled_start_at, s.stage_order, r.round_number, e.id COLLATE "C"
+         AND (date_trunc('milliseconds', e.scheduled_start_at AT TIME ZONE 'UTC'),
+              e.stage_order, e.round_number, e.id COLLATE "C")
+           > ($4::timestamptz AT TIME ZONE 'UTC', $5::bigint, $6::bigint, $7::text)
+       ORDER BY date_trunc('milliseconds', e.scheduled_start_at AT TIME ZONE 'UTC'),
+                e.stage_order, e.round_number, e.id COLLATE "C"
        LIMIT $3`,
       [
         organizationId,
