@@ -9,6 +9,7 @@ import {
   personalWorkspaceSelection,
   resolveDefaultWorkspaceSelection,
   resolvePersonalExternalClubId,
+  resolveRouteClub,
   selectionAfterAssociatingClub,
   workspaceSelectionFromPathname,
   workspaceSelectionKey,
@@ -241,4 +242,11 @@ describe("personal club selection", () => {
       }),
     ).toEqual({ kind: WORKSPACE_SELECTION_KIND.personal });
   });
+});
+
+it("only allows associated clubs to override the current selection on sports routes", () => {
+  expect(resolveRouteClub("/player/matches", "10754", ["10", "10754"])).toBe("10754");
+  expect(resolveRouteClub("/player/matches/ea-clubs/abc", "other", ["10"])).toBeUndefined();
+  expect(resolveRouteClub("/player/statistics", "10", ["10"])).toBe("10");
+  expect(resolveRouteClub("/player/profile", "10", ["10"])).toBeUndefined();
 });

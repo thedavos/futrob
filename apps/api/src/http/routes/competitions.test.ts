@@ -4,6 +4,7 @@ import {
   addCompetitionParticipantResponseSchema,
   createInvitationResponseSchema,
   getCompetitionDraftResponseSchema,
+  getExploreCompetitionResponseSchema,
   listAccessibleCompetitionsResponseSchema,
   listCompetitionParticipantsResponseSchema,
   listMyMembershipsResponseSchema,
@@ -405,6 +406,11 @@ describe("apps/api http competitions", () => {
     const body = (await open.json()) as {
       items: { competition: { name: string; status: string; exploreListing: string } }[];
     };
+    expect(body.items[0]).toMatchObject({
+      organization: { id: expect.any(String), name: expect.any(String) },
+    });
+    expect(body.items[0]).not.toHaveProperty("organization.slug");
+    expect(body.items[0]).not.toHaveProperty("organization.logo");
     expect(body.items.map((item) => item.competition)).toEqual([
       expect.objectContaining({
         name: onboardingCompetition.name,
@@ -509,7 +515,9 @@ describe("apps/api http competitions", () => {
       headers: serviceHeaders(outsider),
     });
     expect(outsiderExplore.status).toBe(200);
-    expect(await outsiderExplore.json()).toMatchObject({
+    const page = await outsiderExplore.json();
+    expect(page).toHaveProperty("items.0.organization", { id: organizationId, name: "Setup Org" });
+    expect(page).toMatchObject({
       total: 1,
       items: [
         {
@@ -526,14 +534,28 @@ describe("apps/api http competitions", () => {
     });
     expect(await filteredEmpty.json()).toMatchObject({ items: [], total: 0, nextCursor: null });
 
-    const detail = await app.request(`/api/v1/competitions/explore/${competitionId}`, {
-      headers: serviceHeaders(outsider),
-    });
+    const detailPath = `/api/v1/competitions/explore/${competitionId}`;
+    expect((await app.request(detailPath)).status).toBe(401);
+    const detail = await app.request(detailPath, { headers: serviceHeaders(outsider) });
     expect(detail.status).toBe(200);
-    expect(await detail.json()).toMatchObject({
+    const discovered = await detail.json();
+    expect(discovered).toMatchObject({
       competition: { id: competitionId },
       approvedTeamCount: 2,
     });
+    expect(discovered).toHaveProperty("organization", {
+      id: organizationId,
+      name: created.name,
+      slug: created.slug,
+      logo: created.logo,
+    });
+    expect(discovered).not.toHaveProperty("rules");
+    const { organization } = getExploreCompetitionResponseSchema.parse(discovered);
+    const rules = await app.request(
+      `/api/v1/public/organizations/${organization.slug}/competitions/${competitionId}/rules`,
+    );
+    expect(rules.status).toBe(200);
+    expect(await rules.json()).toMatchObject({ rules: { format: "league" } });
   });
 
   it("competitions: explore hides drafts from other actors", async () => {

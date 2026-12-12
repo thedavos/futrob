@@ -83,11 +83,11 @@ Use the session browser (navigate, snapshot, click, fill, screenshot). Stable ha
 | Player finish | button `Entrar a mi espacio` |
 | Player home title | `Inicio` |
 | Shell identity (no club/org) | `Sin organización` (`shell.identity.empty`) |
-| Open matches | sidebar link `Mis partidos` (header CTA, when present, is `Ver mis partidos`). Direct URL is `/player/matches`; default `view=all` may be omitted from the query |
+| Open matches | sidebar or personal Home link `Mis partidos`. Direct URL is `/player/matches`; default `view=all` may be omitted from the query |
 | Match view radios | `Todos`, `Liga`, `Playoff`, `Amistosos` (hidden until matches can load) |
 | Open match row | link `Ver {home} {homeGoals} – {awayGoals} {away}` — not the unused string `Ver partido` |
 | Landing final CTA | below-fold heading `Tu competición, oficial.`; `Crear competición` → `/signup` and `Ver precios` → `/pricing` |
-| Open statistics | sidebar link `Mis estadísticas` |
+| Open statistics | sidebar link `Mis estadísticas`, then `Rango de fechas` and `Ver estos partidos` |
 | Org name | textbox `Nombre de la organización` |
 | Create org | button `Crear organización` |
 | New competition (empty index) | button `Nueva competición` on `/orgs/$orgId/competitions` when the list is empty |
@@ -175,7 +175,6 @@ These are real product destinations. Do not claim them verified through a differ
 - Player club / game-account / invitations (`/player/ea-clubs`, `/player/game-accounts`, invitation accept routes). The player competitions **index** (`/player/competitions`, Mis competiciones) is not this seed; `/player/competitions/explore` is mapped.
 - Organizer and invitation onboarding (do not claim them via the player path)
 - Official competition reads (standings, rankings, team performance, rules), org Equipos / Miembros y roles, Encounter reschedule, public invitation link `/entry-invitations/link/$code`. See `features/README.md`.
-- `/player/competitions/$competitionId/matches` lists the same Encounters as the org Team route once the viewer's organization is known (see `results-match-center`)
 
 ## Maintenance
 

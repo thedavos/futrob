@@ -1,3 +1,12 @@
+import { personalPendingFixture } from "@/modules/notifications/presentation/activity.fixtures.ts";
+import {
+  PENDING_ACTIVITY_LIMIT,
+  RECENT_ACTIVITY_LIMIT,
+} from "@/modules/notifications/presentation/activity-sources.ts";
+import {
+  playerDataScope,
+  recentMatchesKey,
+} from "@/modules/statistics/presentation/statistics-queries.ts";
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,7 +19,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import type { GetMyGameProfileResponse, GetMyRecentMatchesResponse } from "@futrob/api-contracts";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -24,12 +33,14 @@ import { playerTeamsFixture } from "@/modules/teams/presentation/player-story-fi
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
+  accessibleCompetitionFixture,
   competitionsMineFixture,
   gameProfileHomeFixture,
   gameProfileHomePartialFixture,
   invitationsEmptyFixture,
   invitationsPendingFixture,
   nextEncounterResponseFixture,
+  lastHomeMatchFixture,
   PLAYER_HOME_CLUB_ID,
   playerHomeProfileFixture,
   recentMatchesNoneFixture,
@@ -69,7 +80,11 @@ const SCENARIO_IDS = [
   "errorNoData",
   "errorWithCachedData",
   "nextEncounterMissing",
+  "singleCompetitionNoFixture",
   "unavailableRating",
+  "missed",
+  "matchday",
+  "recentInvitation",
 ] as const;
 
 type ScenarioId = (typeof SCENARIO_IDS)[number];
@@ -89,6 +104,8 @@ type HomeStoryState = {
   readonly competitions: ReturnType<typeof competitionsMineFixture> | "pending" | "error";
   readonly externalClubId?: string;
   readonly overlay: QueryOverlay;
+  readonly pendingMatch?: boolean;
+  readonly recentInvitation?: boolean;
 };
 
 function completeDashboard(overrides: Partial<HomeStoryState> = {}): HomeStoryState {
@@ -108,7 +125,9 @@ function completeDashboard(overrides: Partial<HomeStoryState> = {}): HomeStorySt
 function scenarioState(id: ScenarioId): HomeStoryState {
   switch (id) {
     case "matrix01":
-      return completeDashboard();
+      return completeDashboard({ pendingMatch: true });
+    case "recentInvitation":
+      return completeDashboard({ recentInvitation: true });
     case "matrix02":
       return completeDashboard({ rosterInvitations: invitationsEmptyFixture() });
     case "matrix03":
@@ -216,8 +235,46 @@ function scenarioState(id: ScenarioId): HomeStoryState {
       return completeDashboard({ overlay: "error-cached" });
     case "nextEncounterMissing":
       return completeDashboard({ nextEncounter: nextEncounterResponseFixture(null) });
-    case "unavailableRating":
-      return completeDashboard({ gameProfile: gameProfileHomePartialFixture() });
+    case "singleCompetitionNoFixture":
+      return completeDashboard({
+        competitions: competitionsMineFixture([accessibleCompetitionFixture()]),
+        nextEncounter: nextEncounterResponseFixture(null),
+      });
+    case "matchday":
+      return completeDashboard();
+    case "missed": {
+      const { match, listedExternalClubId } = lastHomeMatchFixture();
+      return completeDashboard({
+        recent: {
+          status: "ready",
+          matches: [
+            { kind: "not_played", match, listedExternalClubId, listedMvpDisplayName: null },
+          ],
+        },
+      });
+    }
+    case "unavailableRating": {
+      const last = lastHomeMatchFixture();
+      if (last.kind !== "played") throw new Error("Expected a played fixture");
+      return completeDashboard({
+        gameProfile: gameProfileHomePartialFixture(),
+        recent: {
+          status: "ready",
+          matches: [
+            {
+              ...last,
+              listedMvpDisplayName: null,
+              match: {
+                ...last.match,
+                home: { ...last.match.home, imageUrl: null },
+                away: { ...last.match.away, imageUrl: null },
+              },
+              appearance: { ...last.appearance, rating: null, assists: null, isMvp: false },
+            },
+          ],
+        },
+      });
+    }
     default: {
       const _exhaustive: never = id;
       return _exhaustive;
@@ -226,8 +283,24 @@ function scenarioState(id: ScenarioId): HomeStoryState {
 }
 
 function hydrateHomeQueries(client: QueryClient, state: HomeStoryState): void {
-  client.setQueryData(queryKeys.activities.mine({ limit: 10 }), {
-    activities: [],
+  const recent = state.recentInvitation
+    ? personalPendingFixture.filter((entry) => entry.kind === "roster_invitation")
+    : [];
+  client.setQueryData(
+    queryKeys.activities.mine({
+      status: "open",
+      requiresAction: true,
+      limit: PENDING_ACTIVITY_LIMIT,
+    }),
+    {
+      activities: state.pendingMatch
+        ? personalPendingFixture.map((entry) => ({ ...entry, expiresAt: null }))
+        : recent,
+      nextCursor: null,
+    },
+  );
+  client.setQueryData(queryKeys.activities.mine({ limit: RECENT_ACTIVITY_LIMIT }), {
+    activities: recent,
     nextCursor: null,
   });
   if (state.profile !== "pending" && state.profile !== "error") {
@@ -239,8 +312,12 @@ function hydrateHomeQueries(client: QueryClient, state: HomeStoryState): void {
   if (state.rosterInvitations !== "pending" && state.rosterInvitations !== "error") {
     client.setQueryData(queryKeys.players.meRosterInvitations(), state.rosterInvitations);
   }
+  const recentKey = recentMatchesKey(
+    state.externalClubId,
+    playerDataScope(typeof state.profile === "string" ? undefined : state.profile),
+  );
   if (state.recent !== "pending" && state.recent !== "error") {
-    client.setQueryData(queryKeys.gameData.meRecentMatches(state.externalClubId), state.recent);
+    client.setQueryData(recentKey, state.recent);
   }
   if (state.gameProfile !== "pending" && state.gameProfile !== "error") {
     client.setQueryData(
@@ -254,7 +331,6 @@ function hydrateHomeQueries(client: QueryClient, state: HomeStoryState): void {
     client.setQueryData(queryKeys.competitions.mine(), state.competitions);
   }
 
-  const recentKey = queryKeys.gameData.meRecentMatches(state.externalClubId);
   if (state.overlay === "refreshing") {
     client.getQueryCache().find({ queryKey: recentKey })?.setState({ fetchStatus: "fetching" });
   }
@@ -273,9 +349,11 @@ function hydrateHomeQueries(client: QueryClient, state: HomeStoryState): void {
 function PlayerHomeStoryShell({
   scenario,
   clubAssociationFailed = false,
+  locale = "es",
 }: {
   readonly scenario: ScenarioId;
   readonly clubAssociationFailed?: boolean;
+  readonly locale?: "en" | "es";
 }) {
   const state = useMemo(() => scenarioState(scenario), [scenario]);
   const client = useMemo(() => {
@@ -312,6 +390,10 @@ function PlayerHomeStoryShell({
       path: "/player",
       component: () => (
         <PlayerHomePage
+          clock={{
+            now: () =>
+              new Date(scenario === "matchday" ? "2026-09-08T01:00:00Z" : "2026-09-07T05:00:00Z"),
+          }}
           externalClubId={state.externalClubId}
           notice={
             clubAssociationFailed ? <ClubAssociationNotice onDismiss={() => undefined} /> : null
@@ -330,18 +412,24 @@ function PlayerHomeStoryShell({
       routeTree: rootRoute.addChildren([
         playerRoute,
         stub("/player/matches"),
+        stub("/player/matches/$providerKey/$externalMatchId"),
+        stub("/player/statistics"),
+        stub("/player/activity"),
         stub("/player/competitions"),
+        stub("/player/competitions/explore"),
+        stub("/player/competitions/$competitionId/matches"),
+        stub("/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"),
         stub("/player/game-accounts"),
         stub("/player/ea-clubs"),
         stub("/invitations"),
       ]),
       history: createMemoryHistory({ initialEntries: ["/player"] }),
     });
-  }, [clubAssociationFailed, state.externalClubId]);
+  }, [clubAssociationFailed, state.externalClubId, scenario]);
 
   return (
     <QueryClientProvider client={client}>
-      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
         <div {...applyProps(undefined, undefined, styles.frame)}>
           <RouterProvider router={router} />
         </div>
@@ -352,7 +440,15 @@ function PlayerHomeStoryShell({
 
 const meta = {
   title: "Product/Player/Home",
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    viewport: {
+      options: {
+        phone360: { name: "Phone 360", styles: { width: "360px", height: "800px" } },
+        desktop1366: { name: "Desktop 1366", styles: { width: "1366px", height: "850px" } },
+      },
+    },
+  },
   args: { scenario: "matrix01" },
   argTypes: {
     scenario: { control: "select", options: [...SCENARIO_IDS] },
@@ -371,6 +467,10 @@ function story(name: string, scenario: ScenarioId, play?: Story["play"]): Story 
   };
 }
 
+function desktopHome() {
+  return window.matchMedia("(min-width: 64rem)").matches;
+}
+
 async function expectText(canvasElement: HTMLElement, text: string | RegExp) {
   const canvas = within(canvasElement);
   const matches = await canvas.findAllByText(text);
@@ -380,16 +480,131 @@ async function expectText(canvasElement: HTMLElement, text: string | RegExp) {
 export const Playground = story("Playground", "matrix01");
 
 export const DatosCompletos = story("Datos completos", "matrix01", async ({ canvasElement }) => {
-  await expectText(canvasElement, "Tu próximo enfrentamiento");
+  await expectText(canvasElement, "Próximo partido");
   await expectText(canvasElement, /Liga Futrob · Jornada 4/);
+  const canvas = within(canvasElement);
+  await expect(canvas.getByRole("link", { name: /Confirmar selección/ })).toHaveAttribute(
+    "href",
+    "/orgs/org-1/competitions/cmp-1/encounters/enc-1?from=player-matches",
+  );
+  await expect(canvas.getByRole("link", { name: "Ver pendientes" })).toHaveAttribute(
+    "href",
+    "/player/activity?filter=pending",
+  );
+  await expect(canvas.getByRole("link", { name: "Ver estadísticas" })).toHaveAttribute(
+    "href",
+    "/player/statistics",
+  );
+  await expect(canvas.getByRole("link", { name: "Ver mi partido" })).toHaveAttribute(
+    "href",
+    "/player/matches/ea-clubs/ea-1",
+  );
+  const summary = within(canvas.getByRole("region", { name: "Resumen" }));
+  for (const text of [
+    "Partidos",
+    "28",
+    "Victorias",
+    "16",
+    "Rating",
+    "7,2",
+    "Goles + asistencias",
+    "29",
+  ]) {
+    await expect(summary.getByText(text)).toBeVisible();
+  }
+  await expectText(canvasElement, "Últimos 5 partidos");
+  await expect(
+    canvas.getByRole("link", { name: desktopHome() ? "Ver enfrentamiento" : /vs MADERAS FC/ }),
+  ).toHaveAttribute(
+    "href",
+    "/orgs/org-1/competitions/competition-liga/encounters/encounter-liga-4?from=player-matches",
+  );
   await expectText(canvasElement, "1 invitación por responder");
-  await expectText(canvasElement, "davos282");
-  await expectText(canvasElement, "davos282 MVP");
+  await expect(canvas.getByRole("heading", { name: "davos282" })).toBeVisible();
+  await expect(canvas.getByText("10,0")).toBeVisible();
+  await expect(canvas.getByText("Goles")).toBeVisible();
+  await expect(canvas.getByText("Asistencias")).toBeVisible();
+  await expect(canvas.getByRole("link", { name: "Calendario" })).toHaveAttribute(
+    "href",
+    "/player/competitions/competition-liga/matches",
+  );
+  await expect(canvas.getByRole("link", { name: "Mis partidos" })).toHaveAttribute(
+    "href",
+    "/player/matches",
+  );
+  await expect(canvas.getByRole("link", { name: /EA vinculado/ })).toHaveAttribute(
+    "href",
+    "/player/game-accounts",
+  );
+  await expect(canvas.getByRole("link", { name: /Invitaciones/ })).toHaveAttribute(
+    "href",
+    "/invitations",
+  );
+  await expectText(canvasElement, "MVP");
 });
 
+export const Matchday = story("Antes del inicio", "matchday", async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByRole("link", { name: "Ver enfrentamiento" })).toHaveAttribute(
+    "href",
+    "/orgs/org-1/competitions/competition-liga/encounters/encounter-liga-4?from=player-matches",
+  );
+  await expect(canvas.getByText("21:00")).toBeVisible();
+  if (desktopHome()) {
+    await expect(canvas.getByRole("heading", { name: "davos282" })).toBeVisible();
+    await expect(canvas.getByText("10,0")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Calendario" })).toHaveAttribute(
+      "href",
+      "/player/competitions/competition-liga/matches",
+    );
+    await expect(canvas.getByRole("link", { name: "Ver mi partido" })).toHaveAttribute(
+      "href",
+      "/player/matches/ea-clubs/ea-1",
+    );
+    return;
+  }
+  await expect(canvas.getByRole("link", { name: /Rating 10/ })).toHaveAttribute(
+    "href",
+    "/player/matches/ea-clubs/ea-1",
+  );
+  await expect(canvas.queryByText("Última actuación · EA")).toBeNull();
+});
+export const ClubOnly = story("No jugaste", "missed", async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByRole("link", { name: "Ver enfrentamiento" })).toBeVisible();
+  if (desktopHome()) await expect(canvas.getByText("No jugaste")).toBeVisible();
+  await expect(
+    canvas.getByRole("link", { name: desktopHome() ? "Ver partido" : /No jugaste/ }),
+  ).toHaveAttribute("href", "/player/matches/ea-clubs/ea-1");
+  // A missed match has no rating of its own. The EA summary still has one.
+  const summary = canvas.getByRole("region", { name: "Resumen" });
+  await expect(within(summary).getByText("Rating")).toBeVisible();
+  await expect(canvas.getAllByText("Rating")).toHaveLength(1);
+  await expect(canvas.queryByText("Ver mi partido")).toBeNull();
+});
+export const HomeEnglish: Story = {
+  name: "Player home (EN)",
+  render: () => <PlayerHomeStoryShell scenario="matrix01" locale="en" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("link", { name: "View pending" })).toHaveAttribute(
+      "href",
+      "/player/activity?filter=pending",
+    );
+    const summary = within(canvas.getByRole("region", { name: "Summary" }));
+    await expect(summary.getByText("7.2")).toBeVisible();
+    await expect(summary.getByText("Goals + assists")).toBeVisible();
+    await expect(canvas.getByText("Last 5 matches")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "View stats" })).toHaveAttribute(
+      "href",
+      "/player/statistics",
+    );
+  },
+};
+
 export const SinInvitaciones = story("Sin invitaciones", "matrix02", async ({ canvasElement }) => {
-  await expectText(canvasElement, "Sin invitaciones pendientes");
   await expectText(canvasElement, "Ver historial");
+  await expect(within(canvasElement).queryByText("Ver pendientes")).toBeNull();
 });
 
 export const PartidosEInvitaciones = story(
@@ -406,7 +621,7 @@ export const SoloActividad = story(
   "matrix04",
   async ({ canvasElement }) => {
     await expectText(canvasElement, "Da el salto a la competición");
-    await expectText(canvasElement, "Sin competiciones por ahora");
+    await expectText(canvasElement, "Mis competiciones");
   },
 );
 
@@ -443,8 +658,8 @@ export const VinculadoEsperando = story(
   "Vinculado, esperando actividad",
   "matrix08",
   async ({ canvasElement }) => {
-    await expectText(canvasElement, "Sin invitaciones pendientes");
-    await expectText(canvasElement, "Sin competiciones por ahora");
+    await expectText(canvasElement, "Ver historial");
+    await expectText(canvasElement, "Mis competiciones");
   },
 );
 
@@ -453,8 +668,8 @@ export const ActividadPendiente = story(
   "matrix09",
   async ({ canvasElement }) => {
     await expectText(canvasElement, "Registrar identificador");
-    await expectText(canvasElement, "Rendimiento personal no disponible");
-    await expectText(canvasElement, "Ver mis competiciones");
+    await expectText(canvasElement, "Sin identificador de juego");
+    await expectText(canvasElement, "Mis competiciones");
   },
 );
 
@@ -462,7 +677,7 @@ export const CompsPendiente = story(
   "Competiciones, pendiente de vinculación",
   "matrix10",
   async ({ canvasElement }) => {
-    await expectText(canvasElement, "Aún no podemos identificar tu actuación en los partidos.");
+    await expectText(canvasElement, "Registrar identificador");
   },
 );
 
@@ -477,7 +692,7 @@ export const InvitacionesParaEmpezar = story(
 
 export const VacioInicial = story("Vacío inicial", "matrix12", async ({ canvasElement }) => {
   await expectText(canvasElement, "Da el salto a la competición");
-  await expectText(canvasElement, "Sin invitaciones pendientes");
+  await expectText(canvasElement, "Ver historial");
   await expectText(canvasElement, "Registrar identificador");
 });
 
@@ -499,7 +714,7 @@ export const PartialLoading = story(
   "Partial loading",
   "partialLoading",
   async ({ canvasElement }) => {
-    await expectText(canvasElement, "Tu próximo enfrentamiento");
+    await expectText(canvasElement, "Próximo partido");
   },
 );
 
@@ -515,7 +730,7 @@ export const ErrorWithCachedData = story(
   "Error with cached data",
   "errorWithCachedData",
   async ({ canvasElement }) => {
-    await expectText(canvasElement, "davos282 MVP");
+    await expectText(canvasElement, "MVP");
     await expectText(canvasElement, /Actualizado/);
   },
 );
@@ -529,25 +744,63 @@ export const NextEncounterMissing = story(
   },
 );
 
+export const SingleCompetitionNoFixture = story(
+  "Una competición sin enfrentamiento programado",
+  "singleCompetitionNoFixture",
+  async ({ canvasElement }) => {
+    await expectText(canvasElement, "Sin enfrentamientos programados");
+    await expect(
+      within(canvasElement).getByRole("link", { name: "Ver partidos de la competición" }),
+    ).toHaveAttribute("href", "/player/competitions/competition-liga/matches");
+  },
+);
+
 export const UnavailableRating = story(
   "Rating sin datos",
   "unavailableRating",
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const emptyRating = await canvas.findByText("Sin datos");
+    const emptyRating = await canvas.findByText("Rating no disponible");
     await expect(emptyRating).toBeVisible();
-    await expect(emptyRating).toHaveAttribute("data-slot", "stat-value");
-    await expect(emptyRating).toHaveAttribute("data-size", "empty");
-    await expect(emptyRating).toHaveAttribute("data-tone", "muted");
-    await expect(emptyRating).toHaveTextContent("Sin datos");
+    const summary = within(canvas.getByRole("region", { name: "Resumen" }));
+    await expect(summary.getByText("Sin datos")).toBeVisible();
+    await expect(canvas.getByText("0", { selector: "b" })).toBeVisible();
+    await expect(canvas.queryByText(/^asistencias$/i)).toBeNull();
   },
 );
 
+export const DesktopActivity: Story = {
+  ...story("Actividad con teclado", "recentInvitation", async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const stats = await canvas.findByRole("link", { name: "Ver estadísticas" });
+    const activity = await canvas.findByRole("link", { name: "Ver toda la actividad" });
+    const invitation = canvas.getByRole("link", { name: /Responder invitación/ });
+    const matches = canvas.getByRole("link", { name: "Mis partidos" });
+    await expect(desktopHome()).toBe(true);
+    stats.focus();
+    await userEvent.tab();
+    await expect(activity).toHaveFocus();
+    await userEvent.tab();
+    await expect(invitation).toHaveFocus();
+    await userEvent.tab();
+    await expect(matches).toHaveFocus();
+  }),
+  globals: { viewport: { value: "desktop1366", isRotated: false } },
+};
+
 export const Mobile: Story = {
-  name: "Mobile",
-  args: { scenario: "matrix01" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
-  render: (args) => <PlayerHomeStoryShell key={args.scenario} scenario={args.scenario} />,
+  ...story("Mobile", "matrix01", async (context) => {
+    await expect(window.innerWidth).toBe(360);
+    await DatosCompletos.play?.(context);
+    const summary = within(context.canvasElement).getByRole("region", { name: "Resumen" });
+    const tiles = Array.from(summary.querySelectorAll('[data-slot="stat"]'));
+    await expect(tiles).toHaveLength(4);
+    const rects = tiles.map((tile) => tile.getBoundingClientRect());
+    await expect(new Set(rects.map((rect) => Math.round(rect.left))).size).toBe(2);
+    await expect(new Set(rects.map((rect) => Math.round(rect.top))).size).toBe(2);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  }),
+  globals: { viewport: { value: "phone360", isRotated: false } },
 };
 
 /** Onboarding finished but EA did not answer when saving the club (`?clubAssociation=failed`). */

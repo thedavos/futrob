@@ -64,10 +64,14 @@ export function positionLabel(identity: PlayerGameProfileDto["identity"], t: Tra
   return key ? t(key) : identity.preferredPosition;
 }
 
-export function identityDescription(profile: PlayerGameProfileDto, t: Translator): string {
+export function identityDescription(
+  profile: PlayerGameProfileDto,
+  t: Translator,
+  clubName?: string,
+): string {
   const parts = [
     positionLabel(profile.identity, t),
-    primaryClubName(profile),
+    clubName ?? primaryClubName(profile),
     t("player.statistics.matchesCount", { count: profile.sampleSize }),
   ].filter((part): part is string => part !== null && part.length > 0);
   return parts.join(" · ");

@@ -271,7 +271,8 @@ export function PlayerProfileAttributes({
                 cx="50%"
                 cy="50%"
                 data={radarData}
-                outerRadius="75%"
+                margin={{ left: 48, right: 48, top: 8, bottom: 8 }}
+                outerRadius="82%"
                 style={{ outline: "none" }}
               >
                 <PolarGrid stroke={CHART_COLORS.grid} />

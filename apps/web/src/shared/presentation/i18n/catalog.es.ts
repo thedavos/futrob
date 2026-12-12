@@ -1107,6 +1107,21 @@ export const es = {
   "activity.recent.empty":
     "Todavía no hay actividad. Disputas, confirmaciones, invitaciones y publicaciones aparecerán aquí.",
   "activity.error": "No se pudo cargar la actividad.",
+  "activity.filter.label": "Filtrar actividad",
+  "activity.filter.all": "Todas",
+  "activity.filter.pending": "Pendientes",
+  "activity.filter.matches": "Partidos",
+  "activity.filter.invitations": "Invitaciones",
+  "activity.filter.empty": "Sin actividad con este filtro",
+  "activity.filter.noLoaded":
+    "No hay coincidencias en la actividad cargada. Carga más para seguir buscando.",
+  "activity.day.today": "Hoy",
+  "activity.day.yesterday": "Ayer",
+  "activity.day.week": "Esta semana",
+  "activity.day.earlier": "Anteriores",
+  "activity.pending": "Pendiente",
+  "activity.viewPending": "Ver pendientes",
+  "activity.personal.forbidden": "Ya no tienes acceso a esta actividad.",
   "activity.page.title": "Actividad",
   "activity.page.description": "Todo lo que pasó en la organización, lo más reciente primero.",
   "activity.personal.description":
@@ -1785,6 +1800,13 @@ export const es = {
   "shell.identity.empty": "Sin organización",
   "shell.identity.loading": "Cargando tu espacio…",
   "player.home.title": "Inicio",
+  "player.home.ratingMissing": "Rating no disponible",
+  "player.home.appearance": "Última actuación · EA",
+  "player.home.viewMyMatch": "Ver mi partido",
+  "player.home.clubResult": "Último partido · EA",
+  "player.home.next": "Próximo partido",
+  "player.home.calendar": "Calendario",
+  "player.home.linked": "EA vinculado",
   "player.home.subtitle.loading": "Cargando tu actividad…",
   "player.home.clubAssociationFailed.title": "Tu club quedó sin asociar",
   "player.home.clubAssociationFailed.description":
@@ -1799,7 +1821,7 @@ export const es = {
   "player.home.cta.linkEa": "Registrar identificador",
   "player.home.cta.selectClub": "Seleccionar club",
   "player.home.cta.reviewInvitations": "Revisar invitaciones",
-  "player.home.cta.viewCompetition": "Ver competición",
+  "player.home.cta.viewEncounter": "Ver enfrentamiento",
   "player.home.cta.viewHistory": "Ver historial",
   "player.home.cta.retry": "Reintentar",
   "player.home.cta.reviewLink": "Revisar identificador",
@@ -1834,6 +1856,10 @@ export const es = {
   "player.home.ea.unlinkedTitle": "Sin identificador de juego",
   "player.home.ea.unlinkedSubtitle":
     "Registra tu identificador de EA para reconocer tus apariciones.",
+  "player.home.formSample": ({ count }) =>
+    count === 1 ? "Último partido" : `Últimos ${count} partidos`,
+  "player.home.form": "Forma reciente · EA",
+  "player.home.stats": "Ver estadísticas",
   "player.home.stats.matches": "Partidos",
   "player.home.stats.wins": "Victorias",
   "player.home.stats.rating": "Rating",
@@ -1944,7 +1970,21 @@ export const es = {
   "player.competitions.detail.meta.organizer": "Organizador",
   "player.competitions.detail.meta.teams": "Equipos inscritos",
   "player.competitions.detail.meta.startsOn": "Fechas",
-  "player.competitions.detail.share": "Compartir",
+  "player.competitions.detail.share": "Copiar enlace para jugadores",
+  "player.competitions.detail.sharePublic": "Copiar enlace público",
+  "player.competitions.detail.copyError":
+    "No se pudo copiar el enlace. Revisa los permisos del navegador.",
+  "player.competitions.detail.management": "Administración",
+  "player.competitions.detail.closed": "Inscripciones cerradas",
+  "player.competitions.detail.unscheduled": "Fechas por confirmar",
+  "player.competitions.detail.fullRules": "Ver reglamento completo",
+  "player.competitions.detail.denied": "No tienes acceso a esta competición",
+  "player.competitions.detail.deniedDescription":
+    "Vuelve a Explorar para ver las competiciones disponibles para tu cuenta.",
+  "player.competitions.detail.actions": "Acciones de la competición",
+  "player.competitions.detail.rulesError": "No pudimos cargar las reglas de la competición.",
+  "player.competitions.detail.actionLoading": "Comprobando tu participación…",
+  "player.competitions.detail.applicationError": "No pudimos consultar tu solicitud.",
   "player.competitions.detail.shareCopied": "Enlace copiado",
   "player.competitions.detail.manage": "Gestionar",
   "player.competitions.apply.title": "Inscribe a tu equipo",
@@ -1962,7 +2002,7 @@ export const es = {
   "player.competitions.apply.status.approved.title": "Equipo inscrito",
   "player.competitions.apply.status.approved.description": ({ team }) =>
     `${team} ya participa en esta competición.`,
-  "player.competitions.apply.status.approved.cta": "Ir a la competición",
+  "player.competitions.viewMatches": "Ver partidos de la competición",
   "player.competitions.apply.status.rejected.title": "Solicitud rechazada",
   "player.competitions.apply.status.rejected.description": ({ team }) =>
     `El organizador no aprobó a ${team}.`,
@@ -1986,7 +2026,8 @@ export const es = {
   "player.invitations.history.empty.subtitle":
     "Cuando respondas una invitación, quedará registrada aquí con su resultado.",
   "player.matches.title": "Mis partidos",
-  "player.matches.description": "Apariciones en el club seleccionado.",
+  "player.matches.description":
+    "Hasta 50 partidos de EA del club seleccionado, incluidos los que no jugaste.",
   "player.matches.loading": "Cargando tus partidos…",
   "player.matches.error": "No pudimos cargar tus partidos.",
   "player.matches.emptyTitle": "Aún no hay partidos oficiales",
@@ -2196,6 +2237,16 @@ export const es = {
   "player.matches.feat.poker": "Póker",
   "player.matches.feat.repoker": "Repóker",
   "player.matches.feat.scorer": ({ name }) => `Hecho por ${name}`,
+  "player.statistics.window":
+    "Tus participaciones en este periodo, entre los últimos 50 partidos de EA.",
+  "player.statistics.updating": "Actualizando el periodo… Se muestra el anterior.",
+  "player.statistics.viewMatches": "Ver estos partidos",
+  "player.matches.period.sample": ({ total, played }) =>
+    `${total} ${total === 1 ? "partido" : "partidos"} del club · Jugaste ${played}`,
+  "player.matches.period.clear": "Quitar fechas",
+  "player.matches.period.empty":
+    "Prueba otro tipo de partido o quita las fechas para ver los partidos disponibles en EA.",
+  "player.matches.period.emptyTitle": "Sin partidos para estos filtros",
   "player.statistics.title": "Mis estadísticas",
   "player.statistics.description":
     "Tú como jugador: rating, atributos y estadísticas de tus partidos recientes.",
@@ -2222,7 +2273,8 @@ export const es = {
   "player.statistics.needsGameAccount.description":
     "Sin cuenta de juego no podemos reconocerte en los partidos.",
   "player.statistics.open": "Abrir tu perfil",
-  "player.statistics.matchesCount": ({ count }) => `${count} partidos jugados`,
+  "player.statistics.matchesCount": ({ count }) =>
+    count === 1 ? "1 partido jugado" : `${count} partidos jugados`,
   "player.statistics.record": "V–E–D",
   "player.statistics.record.hint": ({ percent }) => `${percent} de victorias`,
   "player.statistics.assists.hint": ({ average }) => `${average} por partido`,

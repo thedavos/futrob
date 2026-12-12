@@ -126,7 +126,10 @@ export function useMyRosterInvitationsQuery() {
 export function useRespondToRosterInvitationMutation() {
   const queryClient = useQueryClient();
   const refreshInbox = () =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.players.meRosterInvitations() });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.players.meRosterInvitations() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.activities.all }),
+    ]);
 
   return useMutation({
     mutationFn: (input: RespondToRosterInvitationRequest & { readonly invitationId: string }) =>

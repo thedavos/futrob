@@ -1,8 +1,15 @@
 "use client";
 
+import { Link } from "@tanstack/react-router";
+import { usePlayerMatchContext } from "./player-matches-context.ts";
+import { matchesInPeriod } from "./player-matches-search.ts";
+import { parseCalendarDate } from "./player-profile/player-statistics-period.ts";
 import type { ReactNode } from "react";
 import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
 import {
+  Button,
+  Caption,
+  TextLink,
   ChoiceGroup,
   ChoiceGroupItem,
   EmptyState,
@@ -75,12 +82,49 @@ export function ReadyMatches({
   readonly sortOrder: MatchSortOrder;
   readonly t: Translator;
 }) {
-  const visibleMatches = sortMatchesByOccurredAt(matchesForView(matches, activeView), sortOrder);
+  const context = usePlayerMatchContext();
+  const { club, from, to } = context;
+  const periodMatches = matchesInPeriod(matches, context);
+  const visibleMatches = sortMatchesByOccurredAt(
+    matchesForView(periodMatches, activeView),
+    sortOrder,
+  );
+  const start = from && parseCalendarDate(from);
+  const end = to && parseCalendarDate(to);
+  const range = start && end ? dayDateFormat.formatRange(start, end) : null;
   const record = summarizeMatchRecord(visibleMatches);
   const groups = groupMatchesByDay(visibleMatches);
 
   return (
     <div {...applyStyles(styles.stack)}>
+      {range ? (
+        <div {...applyStyles(styles.period)}>
+          <div {...applyStyles(styles.periodInfo)}>
+            <strong>{range}</strong>
+            <Caption>
+              {t("player.matches.period.sample", {
+                total: visibleMatches.length,
+                played: visibleMatches.filter((item) => item.kind === "played").length,
+              })}
+            </Caption>
+            <TextLink
+              className={styles.returnLink}
+              render={<Link to="/player/statistics" search={context} />}
+            >
+              {t("player.statistics.title")}
+            </TextLink>
+          </div>
+          <Button
+            variant="outline"
+            role="link"
+            render={
+              <Link to="/player/matches" search={{ club, sort: sortOrder, view: activeView }} />
+            }
+          >
+            {t("player.matches.period.clear")}
+          </Button>
+        </div>
+      ) : null}
       {visibleMatches.length > 0 ? (
         <ViewRecord matches={visibleMatches} numberFormat={numberFormat} record={record} />
       ) : null}
@@ -96,8 +140,12 @@ export function ReadyMatches({
         <MatchDayLists
           dateTimeFormat={dateTimeFormat}
           dayDateFormat={dayDateFormat}
-          emptyDescription={t(EMPTY_DESCRIPTION_KEYS[activeView])}
-          emptyTitle={t(EMPTY_TITLE_KEYS[activeView])}
+          emptyDescription={
+            range ? t("player.matches.period.empty") : t(EMPTY_DESCRIPTION_KEYS[activeView])
+          }
+          emptyTitle={
+            range ? t("player.matches.period.emptyTitle") : t(EMPTY_TITLE_KEYS[activeView])
+          }
           groups={groups}
           historyLabel={t(HISTORY_LABEL_KEYS[activeView])}
           now={now}
@@ -235,7 +283,6 @@ export function MatchesToolbar({
             <SelectTrigger
               aria-label={t("player.matches.sort.label")}
               className={sortTrigger.className}
-              dense
               style={sortTrigger.style}
             >
               <SelectValue />

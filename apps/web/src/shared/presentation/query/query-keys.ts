@@ -24,7 +24,8 @@ export const queryKeys = {
       [...queryKeys.activities.all, "organization", organizationId, query] as const,
     organizationFeed: (organizationId: string) =>
       [...queryKeys.activities.all, "organization", organizationId, "feed"] as const,
-    mineFeed: () => [...queryKeys.activities.all, "mine", "feed"] as const,
+    mineFeed: (query: ActivityQueryKey = {}) =>
+      [...queryKeys.activities.all, "mine", "feed", query] as const,
     mine: (query: ActivityQueryKey) => [...queryKeys.activities.all, "mine", query] as const,
   },
   encounters: {
@@ -118,8 +119,11 @@ export const queryKeys = {
     /** Signed-out landing list; under `explore` so listing changes refresh it too. */
     exploreOpen: (q: string, platform: string | null) =>
       [...queryKeys.competitions.all, "explore", "open", q, platform] as const,
+    exploreDetails: ["competitions", "explore", "detail"] as const,
     exploreDetail: (competitionId: string) =>
-      [...queryKeys.competitions.all, "explore", "detail", competitionId] as const,
+      [...queryKeys.competitions.exploreDetails, competitionId] as const,
+    exploreRules: (organizationSlug: string, competitionKey: string) =>
+      ["public-portal", "rules", organizationSlug, competitionKey] as const,
     exploreApplication: (competitionId: string) =>
       [...queryKeys.competitions.all, "explore", "application", competitionId] as const,
     byOrganization: (organizationId: string) =>

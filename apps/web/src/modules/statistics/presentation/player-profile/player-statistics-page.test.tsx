@@ -10,7 +10,10 @@ import type {
   PlayerGameProfileDto,
 } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import {
+  createTestQueryClient,
+  QueryTestProvider,
+} from "@/shared/presentation/query/query-test-utils.tsx";
 import { PlayerStatisticsPage } from "./player-statistics-page.tsx";
 import {
   PLAYER_STATISTICS_RANGE,
@@ -30,8 +33,17 @@ vi.mock("@/modules/statistics/presentation/statistics-browser-client.ts", () => 
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
-    <a href={to} {...props}>
+  Link: ({
+    to,
+    children,
+    search,
+    ...props
+  }: {
+    to: string;
+    children?: ReactNode;
+    search?: Record<string, string>;
+  }) => (
+    <a href={search ? to + "?" + new URLSearchParams(search) : to} {...props}>
       {children}
     </a>
   ),
@@ -88,6 +100,73 @@ describe("PlayerStatisticsPage", () => {
     );
   });
 
+  it("labels the last sample only while updating dates for the same player, account and club", async () => {
+    vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+    const client = createTestQueryClient();
+    const next = { from: "2026-08-13", to: "2026-08-14" };
+    function page(scope: string | undefined, period = PLAYER_STATISTICS_RANGE, club = "10754") {
+      return (
+        <QueryTestProvider client={client}>
+          <I18nProvider initialLocale="es">
+            <PlayerStatisticsPage
+              externalClubId={club}
+              scope={scope}
+              onPeriodChange={() => undefined}
+              period={period}
+            />
+          </I18nProvider>
+        </QueryTestProvider>
+      );
+    }
+    getMyGameProfile
+      .mockResolvedValueOnce({ status: "ready", profile: gameProfileReadyFixture() })
+      .mockReturnValue(new Promise(() => undefined));
+    const view = render(page("player-a/account-1"));
+    await screen.findByRole("link", { name: "Ver estos partidos" });
+    view.rerender(page("player-a/account-1", next));
+    expect(screen.getByText(/Actualizando el periodo/)).toBeTruthy();
+    expect(screen.getByText("16–4–8")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Ver estos partidos" })).toBeNull();
+    view.rerender(page("player-a/account-2", next));
+    expect(screen.queryByText("16–4–8")).toBeNull();
+    expect(screen.getByText("Cargando tus estadísticas…")).toBeTruthy();
+    view.rerender(page(undefined, next));
+    expect(screen.queryByText(/Actualizando el periodo/)).toBeNull();
+  });
+
+  it("keeps the club visible while loading and links a new period after it resolves", async () => {
+    vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+    const client = createTestQueryClient();
+    const next = { from: "2026-08-13", to: "2026-08-14" };
+    function page(period = PLAYER_STATISTICS_RANGE) {
+      return (
+        <QueryTestProvider client={client}>
+          <I18nProvider initialLocale="es">
+            <PlayerStatisticsPage
+              externalClubId="10754"
+              scope="me"
+              identity={{ clubName: "Cuervos", imageUrl: null, identifier: "davos282" }}
+              onPeriodChange={() => undefined}
+              period={period}
+            />
+          </I18nProvider>
+        </QueryTestProvider>
+      );
+    }
+    getMyGameProfile
+      .mockResolvedValueOnce({ status: "ready", profile: gameProfileReadyFixture() })
+      .mockResolvedValueOnce({ status: "ready", profile: compactProfileFixture() });
+    const view = render(page());
+    expect(screen.getByText("Cuervos")).toBeTruthy();
+    await screen.findByText("16–4–8");
+    view.rerender(page(next));
+    const link = await screen.findByRole("link", { name: "Ver estos partidos" });
+    expect(link.getAttribute("href")).toBe(
+      "/player/matches?club=10754&from=2026-08-13&to=2026-08-14",
+    );
+    expect(screen.queryByText(/Actualizando el periodo/)).toBeNull();
+  });
+
   it("requests a new club without keeping the previous profile", async () => {
     getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
     const view = renderPage({ externalClubId: "10754" });
@@ -123,6 +202,12 @@ describe("PlayerStatisticsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "davos282" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Rango de fechas" }));
+    await user.clear(screen.getByLabelText("Desde"));
+    await user.type(screen.getByLabelText("Desde"), "2026-09-01");
+    expect(
+      screen.getByText("Elige una fecha de inicio anterior o igual a la de fin."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Aplicar" }).hasAttribute("disabled")).toBe(true);
     await user.clear(screen.getByLabelText("Desde"));
     await user.type(screen.getByLabelText("Desde"), "2026-08-01");
     await user.clear(screen.getByLabelText("Hasta"));

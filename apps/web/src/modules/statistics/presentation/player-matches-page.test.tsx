@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { PlayerMatchesContext } from "./player-matches-context.ts";
+import type { PlayerMatchContext } from "./player-matches-search.ts";
 import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -29,12 +31,14 @@ vi.mock("@tanstack/react-router", () => ({
     to,
     params,
     search,
+    state: _state,
     children,
     ...props
   }: {
     to: string;
     params?: { readonly providerKey: string; readonly externalMatchId: string };
-    search?: { readonly view: string; readonly sort: string };
+    search?: Record<string, string>;
+    state?: unknown;
     children?: ReactNode;
   }) => {
     const path = params
@@ -42,7 +46,7 @@ vi.mock("@tanstack/react-router", () => ({
           .replace("$providerKey", params.providerKey)
           .replace("$externalMatchId", params.externalMatchId)
       : to;
-    const query = search ? `?view=${search.view}&sort=${search.sort}` : "";
+    const query = search ? "?" + new URLSearchParams(search) : "";
     return (
       <a href={`${path}${query}`} {...props}>
         {children}
@@ -81,7 +85,9 @@ describe("PlayerMatchesPage", () => {
     renderPage("en");
 
     expect(screen.getByRole("heading", { name: "My matches" })).toBeTruthy();
-    expect(screen.getByText("Appearances in the selected club.")).toBeTruthy();
+    expect(
+      screen.getByText("Up to 50 EA matches for the selected club, including those you missed."),
+    ).toBeTruthy();
     expect(screen.getByText("Loading your matches…")).toBeTruthy();
   });
 
@@ -327,6 +333,27 @@ describe("PlayerMatchesPage", () => {
     expect(document.querySelector("[data-form-segment='draw']")).toBeTruthy();
     expect(document.querySelector("[data-last-game-outcome='draw']")).toBeTruthy();
     expect(document.querySelector("[data-last-game-outcome='draw']")?.textContent).toBe("E");
+  });
+
+  it("counts missed games separately within the date range before calculating the record", async () => {
+    getMyRecentMatches.mockResolvedValue(
+      recentMatchesReadyFixture([
+        recentProviderMatchFixture(),
+        recentProviderMatchFixture({ kind: "not_played", id: "missed", externalMatchId: "missed" }),
+        recentProviderMatchFixture({
+          id: "outside",
+          externalMatchId: "outside",
+          occurredAt: new Date(2026, 7, 15).toISOString(),
+        }),
+      ]),
+    );
+    renderPage("es", { context: { club: "10754", from: "2026-08-13", to: "2026-08-14" } });
+    expect(await screen.findByText("2 partidos del club · Jugaste 1")).toBeTruthy();
+    expect(screen.getByText("2 partidos")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Mis estadísticas" }).getAttribute("href")).toBe(
+      "/player/statistics?club=10754&from=2026-08-13&to=2026-08-14",
+    );
+    expect(screen.getByText("2", { selector: "[data-metric='record-matches']" })).toBeTruthy();
   });
 
   it("shows older matches in Todos without a 7-day empty wall", async () => {
@@ -705,19 +732,22 @@ function renderPage(
     readonly externalClubId?: string;
     readonly view?: PlayerMatchesView;
     readonly onViewChange?: (view: PlayerMatchesView) => void;
+    readonly context?: PlayerMatchContext;
     readonly onSortChange?: (order: MatchSortOrder) => void;
   } = {},
 ) {
   render(
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <QueryTestProvider>
-        <PlayerMatchesPage
-          externalClubId={options.externalClubId ?? "10754"}
-          now={PLAYER_MATCHES_PAGE_NOW}
-          onSortChange={options.onSortChange}
-          onViewChange={options.onViewChange}
-          view={options.view}
-        />
+        <PlayerMatchesContext value={options.context ?? {}}>
+          <PlayerMatchesPage
+            externalClubId={options.externalClubId ?? "10754"}
+            now={PLAYER_MATCHES_PAGE_NOW}
+            onSortChange={options.onSortChange}
+            onViewChange={options.onViewChange}
+            view={options.view}
+          />
+        </PlayerMatchesContext>
       </QueryTestProvider>
     </I18nProvider>,
   );

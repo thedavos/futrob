@@ -6,13 +6,20 @@ import {
   type DiscoverableCompetitionRecord,
   type GetDiscoverableCompetitionError,
 } from "@futrob/competitions";
-import type { OrganizationRepository } from "@futrob/organizations";
+import type { OrganizationLogo, OrganizationRepository } from "@futrob/organizations";
 import { ok, type CompetitionId, type Result } from "@futrob/shared-kernel";
 
 export interface ExploreCompetitionItem {
   readonly competition: Competition;
   readonly organization: { readonly id: string; readonly name: string };
   readonly approvedTeamCount: number;
+}
+
+export interface ExploreCompetitionDetail extends ExploreCompetitionItem {
+  readonly organization: ExploreCompetitionItem["organization"] & {
+    readonly slug?: string;
+    readonly logo?: OrganizationLogo;
+  };
 }
 
 export interface ExploreCompetitionsPage {
@@ -38,19 +45,18 @@ export class ExploreCompetitionsQuery {
 
   async get(
     competitionId: CompetitionId,
-  ): Promise<Result<ExploreCompetitionItem, GetDiscoverableCompetitionError>> {
+  ): Promise<Result<ExploreCompetitionDetail, GetDiscoverableCompetitionError>> {
     const result = await this.deps.get.execute({ competitionId });
     if (!result.isOk()) return result;
-    const items = await this.withOrganizations([result.value]);
-    const item = items[0] ?? {
-      competition: result.value.competition,
-      organization: {
-        id: result.value.competition.organizationId,
-        name: result.value.competition.organizationId,
-      },
-      approvedTeamCount: result.value.approvedTeamCount,
-    };
-    return ok(item);
+    const { competition, approvedTeamCount } = result.value;
+    const id = competition.organizationId;
+    const org = await this.deps.organizations.getById(id);
+    return ok({
+      competition,
+      approvedTeamCount,
+      organization:
+        org?.id === id ? { id, name: org.name, slug: org.slug, logo: org.logo } : { id, name: id },
+    });
   }
 
   private async withOrganizations(

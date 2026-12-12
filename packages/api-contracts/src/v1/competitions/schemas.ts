@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { rankingEligibilitySchema } from "../statistics/schemas.ts";
 import { gamePlatformSchema } from "../game-platform.ts";
-import { acceptInvitationResponseSchema } from "../organizations/schemas.ts";
+import {
+  acceptInvitationResponseSchema,
+  organizationLogoSchema,
+} from "../organizations/schemas.ts";
 import { optInCursorPaginationQuerySchema } from "../pagination.ts";
 
 export const competitionStatusSchema = z.enum([
@@ -267,12 +270,14 @@ export const exploreCompetitionsQuerySchema = z.object({
 export type ExploreCompetitionsQuery = z.infer<typeof exploreCompetitionsQuerySchema>;
 export type ExploreCompetitionsQueryInput = z.input<typeof exploreCompetitionsQuerySchema>;
 
+const exploreOrganizationSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+});
+
 export const exploreCompetitionSchema = z.object({
   competition: competitionSchema,
-  organization: z.object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-  }),
+  organization: exploreOrganizationSchema,
   approvedTeamCount: z.number().int().nonnegative(),
 });
 export type ExploreCompetitionDto = z.infer<typeof exploreCompetitionSchema>;
@@ -309,7 +314,13 @@ export const openCompetitionsResponseSchema = z.object({
 });
 export type OpenCompetitionsResponse = z.infer<typeof openCompetitionsResponseSchema>;
 
-export const getExploreCompetitionResponseSchema = exploreCompetitionSchema;
+/** Detail only. Older API responses and unresolved organizations carry just id and name. */
+export const getExploreCompetitionResponseSchema = exploreCompetitionSchema.extend({
+  organization: exploreOrganizationSchema.extend({
+    slug: z.string().min(1).optional(),
+    logo: organizationLogoSchema.optional(),
+  }),
+});
 export type GetExploreCompetitionResponse = z.infer<typeof getExploreCompetitionResponseSchema>;
 
 export const acceptCompetitionInvitationResponseSchema = acceptInvitationResponseSchema.extend({

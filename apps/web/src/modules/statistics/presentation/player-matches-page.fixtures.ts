@@ -156,7 +156,7 @@ export function recentProviderMatchDetailFixture(
   return withRoster(recentProviderMatchFixture(listOverrides), players);
 }
 
-function withRoster(
+export function withRoster(
   row: PlayerRecentProviderMatchDto,
   players: PlayedDetail["match"]["players"],
 ): PlayerRecentProviderMatchDetailDto {

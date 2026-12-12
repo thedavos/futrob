@@ -20,7 +20,7 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
 import { RecordLoading } from "./player-match-record.tsx";
 import type { MatchSortOrder, PlayerMatchesView } from "./player-match-view.ts";
-import { useMyRecentMatchesQuery } from "./statistics-queries.ts";
+import { playerDataScope, useMyRecentMatchesQuery } from "./statistics-queries.ts";
 import {
   MatchesEmpty,
   MatchesLoading,
@@ -116,6 +116,7 @@ function PlayerMatchesFromWorkspace({
   return (
     <PlayerMatchesPageLoaded
       externalClubId={selectedClub.externalClubId}
+      scope={playerDataScope(selectedClub.player)}
       now={now}
       onSortChange={onSortChange}
       onViewChange={onViewChange}
@@ -132,6 +133,7 @@ function PlayerMatchesPageLoaded({
   onSortChange,
   onViewChange,
   profileReady,
+  scope,
   sortOrder: sortOrderProp = "newest",
   view = "all",
 }: {
@@ -140,11 +142,12 @@ function PlayerMatchesPageLoaded({
   readonly onSortChange?: (order: MatchSortOrder) => void;
   readonly onViewChange?: (view: PlayerMatchesView) => void;
   readonly profileReady: boolean;
+  readonly scope?: string;
   readonly sortOrder?: MatchSortOrder;
   readonly view?: PlayerMatchesView;
 }) {
   const { t, locale } = useI18n();
-  const recentQuery = useMyRecentMatchesQuery(externalClubId, profileReady);
+  const recentQuery = useMyRecentMatchesQuery(externalClubId, profileReady, scope);
   const [addClubOpen, setAddClubOpen] = useState(false);
   const [uncontrolledView, setUncontrolledView] = useState<PlayerMatchesView>(view);
   const [uncontrolledSort, setUncontrolledSort] = useState<MatchSortOrder>(sortOrderProp);

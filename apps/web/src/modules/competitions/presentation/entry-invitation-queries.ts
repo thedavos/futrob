@@ -135,6 +135,7 @@ export function useRespondToEntryInvitation(reference: EntryInvitationReference)
   const queryClient = useQueryClient();
   const refresh = () =>
     Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.activities.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.competitions.myEntryInvitations() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.competitions.mine() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.players.meTeams() }),

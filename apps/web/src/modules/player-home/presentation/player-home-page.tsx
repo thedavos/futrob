@@ -1,317 +1,345 @@
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { CircleNotchIcon } from "@phosphor-icons/react";
+import type { ClockPort } from "@futrob/shared-kernel";
+import { CaretRightIcon, PulseIcon, SoccerBallIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
-  Button,
+  hasBrowserWindow,
   PageHeader,
   PageHeaderActions,
   PageHeaderDescription,
   PageHeaderTitle,
+  TextLink,
+  Skeleton,
+  vis,
 } from "@futrob/ui";
-import { media } from "@futrob/ui/styles/media.stylex";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PlayerPendingAction } from "@/modules/notifications/presentation/player-pending-action.tsx";
 import { PlayerRecentActivity } from "@/modules/notifications/presentation/organization-recent-activity.tsx";
 import { HomeBlockError, homeSlotChrome } from "./home-block-error.tsx";
+import { homeStyles } from "./home-card.tsx";
 import { HomeCompetitionsCard } from "./home-competitions-card.tsx";
 import { HomeEaCard } from "./home-ea-card.tsx";
 import { HomeHero } from "./home-hero.tsx";
 import { HomeInvitationsCard } from "./home-invitations-card.tsx";
 import { HomeLastMatchCard } from "./home-last-match-card.tsx";
 import { HomePerformance } from "./home-performance.tsx";
-import { homeSlotSkeletons } from "./home-skeletons.tsx";
-import type { PlayerHomeHeaderCta } from "./player-home-model.ts";
+import { HomeSkeleton, type HomeSkeletonKind } from "./home-skeletons.tsx";
 import {
+  useHomeLead,
   usePlayerHome,
   type PlayerHomeSlotStatus,
   type PlayerHomeView,
 } from "./use-player-home.ts";
 
-const spin = stylex.keyframes({
-  to: { transform: "rotate(360deg)" },
+const styles = stylex.create({
+  main: { width: "100%", minWidth: 0, containerType: "inline-size" },
+  header: { marginBottom: "1rem", alignItems: "center", rowGap: 0 },
+  placeholder: { width: "70%", maxWidth: "20rem", height: "1rem" },
+  columns: {
+    display: "grid",
+    gridTemplateColumns: {
+      default: "minmax(0,1fr)",
+      "@container (min-width: 48rem)": "minmax(0,1.35fr) minmax(0,1fr)",
+    },
+    gap: { default: "0.75rem", "@container (min-width: 48rem)": "1.5rem" },
+    alignItems: "start",
+  },
+  stack: { display: "grid", gap: "0.75rem", minWidth: 0, gridTemplateColumns: "minmax(0,1fr)" },
+  links: {
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: colors.border,
+    paddingTop: "0.25rem",
+  },
+  activity: { marginTop: "1rem" },
+  desktopHeader: {
+    gridRowEnd: "span 3",
+    display: "flex",
+    alignItems: "center",
+    gap: "1.25rem",
+    minWidth: 0,
+  },
+  desktopClub: {
+    minWidth: 0,
+    overflowWrap: "anywhere",
+    borderInlineStartColor: colors.border,
+    borderInlineStartWidth: 1,
+    borderInlineStartStyle: "solid",
+    paddingInlineStart: "1rem",
+    display: "flex",
+    alignItems: "center",
+    gap: "0.5rem",
+  },
+
+  crest: { width: "1.625rem", height: "1.75rem" },
+  desktop: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1.06fr) minmax(0,1fr)",
+    columnGap: "1.25rem",
+    rowGap: "1rem",
+    alignContent: "start",
+  },
+  desktopActivity: { gridColumnStart: 1, minWidth: 0 },
+  desktopLinks: { gridColumnStart: 2, minWidth: 0 },
+  desktopPerformance: { gridColumn: "1 / -1", minWidth: 0 },
+  panel: { minWidth: 0, display: "flex", flexDirection: "column" },
 });
 
-const styles = stylex.create({
-  main: {
-    width: "100%",
-  },
-  activity: {
-    marginTop: "1rem",
-  },
-  header: {
-    marginBottom: "1rem",
-  },
-  grid: {
-    display: "grid",
-    gap: "1rem",
-    alignItems: "stretch",
-    gridAutoRows: "minmax(min-content, auto)",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 2fr) minmax(0, 1fr)",
-    },
-  },
-  side: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1rem",
-    minWidth: 0,
-    minHeight: "min-content",
-    alignSelf: {
-      default: "auto",
-      [media.lg]: "stretch",
-    },
-  },
-  sideSlot: {
-    display: "flex",
-    minWidth: 0,
-    flexDirection: "column",
-    minHeight: "min-content",
-    flexGrow: {
-      default: 0,
-      [media.lg]: 1,
-    },
-    flexShrink: 1,
-    flexBasis: {
-      default: "auto",
-      [media.lg]: 0,
-    },
-    overflow: "visible",
-  },
-  stats: {
-    gridColumn: {
-      default: "auto",
-      [media.lg]: "1 / -1",
-    },
-  },
-  bottom: {
-    display: "grid",
-    gap: "1rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.lg]: "1fr 1fr",
-    },
-    gridColumn: {
-      default: "auto",
-      [media.lg]: "1 / -1",
-    },
-  },
-  slot: {
-    display: "flex",
-    minWidth: 0,
-    flexDirection: "column",
-    gap: "0.5rem",
-    minHeight: "min-content",
-    alignSelf: "stretch",
-    flexGrow: 1,
-  },
-  spinner: {
-    animationName: spin,
-    animationDuration: "0.8s",
-    animationIterationCount: "infinite",
-    animationTimingFunction: "linear",
-  },
-});
+// Matches media.lg. Render only one set of links, in the visible reading order.
+const desktopQuery = "(min-width: 64rem)";
+function subscribeDesktop(notify: () => void) {
+  if (!window.matchMedia) return () => undefined;
+  const query = window.matchMedia(desktopQuery);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
+function isDesktop() {
+  return hasBrowserWindow() && Boolean(window.matchMedia?.(desktopQuery).matches);
+}
 
 export function PlayerHomePage({
   externalClubId,
   profileReady,
   notice,
+  clock,
 }: {
   readonly externalClubId?: string;
   readonly profileReady: boolean;
-  /** One-off message above the grid, e.g. a club onboarding could not associate. */
   readonly notice?: ReactNode;
+  readonly clock?: ClockPort;
 }) {
   const home = usePlayerHome(externalClubId, profileReady);
-  return <PlayerHomeViewPage home={home} notice={notice} />;
-}
-
-export function PlayerHomeViewPage({
-  home,
-  notice,
-}: {
-  readonly home: PlayerHomeView;
-  readonly notice?: ReactNode;
-}) {
   const { t } = useI18n();
-  const clubName =
-    home.phase === "ready" && home.facts.club.kind === "selected" ? home.facts.club.name : null;
-
+  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
+  const paired =
+    desktop &&
+    (home.phase === "loading" ||
+      (home.phase === "ready" &&
+        home.layout.kind === "dashboard" &&
+        home.layout.eaCard.kind === "linked"));
+  const club = home.phase === "ready" ? home.facts.club : null;
+  const title = <PageHeaderTitle>{t("player.home.title")}</PageHeaderTitle>;
   return (
     <main {...applyStyles(styles.main)}>
       <PageHeader className={styles.header}>
-        <PageHeaderTitle>{t("player.home.title")}</PageHeaderTitle>
-        <PageHeaderDescription>
-          {clubName
-            ? t("player.home.subtitle.activity", { club: clubName })
-            : t("player.home.subtitle.loading")}
-        </PageHeaderDescription>
+        {desktop && club?.kind === "selected" ? (
+          <div {...applyStyles(styles.desktopHeader)}>
+            {title}
+            <PageHeaderDescription className={styles.desktopClub}>
+              <ClubCrestAvatar
+                name={club.name}
+                imageUrl={club.imageUrl}
+                framed={false}
+                className={styles.crest}
+                fallbackClassName={homeStyles.crestFallback}
+              />
+              {club.name}
+            </PageHeaderDescription>
+          </div>
+        ) : (
+          <>
+            {title}
+            {club?.kind === "selected" ? (
+              <PageHeaderDescription>
+                {t("player.home.subtitle.activity", { club: club.name })}
+              </PageHeaderDescription>
+            ) : home.phase === "loading" ? (
+              <div role="status">
+                <span {...applyStyles(vis.srOnly)}>{t("player.home.subtitle.loading")}</span>
+                <Skeleton className={styles.placeholder} />
+              </div>
+            ) : null}
+          </>
+        )}
         <PageHeaderActions>
-          <HeaderCta
-            cta={home.headerCta}
-            matchesRefreshing={home.matchesRefreshing}
-            onRefreshMatches={() => {
-              void home.refreshMatches();
-            }}
-          />
+          <TextLink
+            text="caption"
+            render={<Link to="/player/activity" />}
+            className={homeStyles.link}
+          >
+            <PulseIcon size={17} aria-hidden />
+            {t("activity.page.title")}
+            <CaretRightIcon size={14} aria-hidden />
+          </TextLink>
         </PageHeaderActions>
       </PageHeader>
       {notice}
-      {home.phase === "loading" ? (
-        <LoadingGrid variant={home.loadingGrid} />
-      ) : (
-        <ReadyGrid home={home} />
-      )}
-      <div {...applyStyles(styles.activity)}>
-        <PlayerRecentActivity />
+      <PlayerPendingAction />
+      <div {...applyStyles(paired && styles.desktop)}>
+        {home.phase === "loading" ? (
+          <LoadingGrid paired={paired} />
+        ) : home.phase === "error" ? (
+          <HomeBlockError onRetry={home.retry} />
+        ) : (
+          <ReadyGrid home={home} clock={clock} paired={paired} />
+        )}
+        <div {...applyStyles(paired ? styles.desktopActivity : styles.activity)}>
+          <PlayerRecentActivity embedded={paired} />
+        </div>
+        {paired && home.phase === "loading" ? (
+          <div {...applyStyles(styles.desktopLinks)}>
+            <HomeSkeleton kind="row" />
+            <HomeSkeleton kind="row" />
+            <HomeSkeleton kind="row" />
+            <HomeSkeleton kind="row" />
+          </div>
+        ) : null}
+        {paired && home.phase === "ready" ? <HomeLinks home={home} paired showMatches /> : null}
       </div>
     </main>
   );
 }
 
-function LoadingGrid({ variant }: { readonly variant: "dashboard" | "onboarding" }) {
-  const skeletons = homeSlotSkeletons(variant);
+function LoadingGrid({ paired }: { readonly paired: boolean }) {
+  if (paired)
+    return (
+      <>
+        <HomeSkeleton kind="panel" />
+        <HomeSkeleton kind="panel" />
+        <div {...applyStyles(styles.desktopPerformance)}>
+          <HomeSkeleton kind="form" />
+        </div>
+      </>
+    );
   return (
-    <HomeGrid
-      bottomLeft={skeletons.lastMatch}
-      bottomRight={skeletons.competitions}
-      ea={skeletons.ea}
-      hero={skeletons.hero}
-      invitations={skeletons.invitations}
-      performance={skeletons.performance}
-    />
+    <div {...applyStyles(styles.columns)}>
+      <HomeSkeleton kind="lead" />
+      <div {...applyStyles(styles.stack)}>
+        <HomeSkeleton kind="match" />
+        <HomeSkeleton kind="form" />
+        <HomeSkeleton kind="row" />
+        <HomeSkeleton kind="row" />
+        <HomeSkeleton kind="row" />
+      </div>
+    </div>
   );
 }
 
-function ReadyGrid({ home }: { readonly home: Extract<PlayerHomeView, { phase: "ready" }> }) {
-  const skeletons = homeSlotSkeletons(home.layout.kind);
-  return (
-    <HomeGrid
-      bottomLeft={
-        <SlotFrame skeleton={skeletons.lastMatch} status={home.slots.bottomLeft}>
-          <HomeLastMatchCard
-            onRefreshMatches={() => {
-              void home.refreshMatches();
-            }}
-            refreshing={home.matchesRefreshing}
-            slot={home.layout.bottomLeft}
-          />
-        </SlotFrame>
-      }
-      bottomRight={
-        <SlotFrame skeleton={skeletons.competitions} status={home.slots.bottomRight}>
-          <HomeCompetitionsCard slot={home.layout.bottomRight} />
-        </SlotFrame>
-      }
-      ea={
-        <SlotFrame skeleton={skeletons.ea} status={home.slots.eaCard}>
-          <HomeEaCard slot={home.layout.eaCard} />
-        </SlotFrame>
-      }
-      hero={
-        <SlotFrame skeleton={skeletons.hero} status={home.slots.hero}>
-          <HomeHero slot={home.layout.hero} />
-        </SlotFrame>
-      }
-      invitations={
-        <SlotFrame skeleton={skeletons.invitations} status={home.slots.invitations}>
-          <HomeInvitationsCard slot={home.layout.invitations} />
-        </SlotFrame>
-      }
-      performance={
-        <SlotFrame skeleton={skeletons.performance} status={home.slots.performance}>
-          <HomePerformance slot={home.layout.performance} />
-        </SlotFrame>
-      }
-    />
-  );
-}
+type ReadyHome = Extract<PlayerHomeView, { phase: "ready" }>;
 
-function HomeGrid({
-  bottomLeft,
-  bottomRight,
-  ea,
-  hero,
-  invitations,
-  performance,
+function ReadyGrid({
+  home,
+  paired,
+  clock,
 }: {
-  readonly bottomLeft: ReactNode;
-  readonly bottomRight: ReactNode;
-  readonly ea: ReactNode;
-  readonly hero: ReactNode;
-  readonly invitations: ReactNode;
-  readonly performance: ReactNode;
+  readonly paired: boolean;
+  readonly home: ReadyHome;
+  readonly clock?: ClockPort;
 }) {
+  const { layout, slots, facts } = home;
+  const lead = useHomeLead(layout, clock);
+  const personal = lead === "player";
+  const fixture = (
+    <SlotFrame kind={paired ? "panel" : personal ? "match" : "lead"} status={slots.hero}>
+      <HomeHero
+        slot={layout.hero}
+        desktop={paired}
+        compact={personal}
+        clubId={facts.club.kind === "selected" ? facts.club.id : undefined}
+      />
+    </SlotFrame>
+  );
+  const latest =
+    layout.kind === "dashboard" && layout.eaCard.kind === "linked" ? (
+      <SlotFrame kind={paired ? "panel" : personal ? "lead" : "match"} status={slots.lastMatch}>
+        <HomeLastMatchCard
+          slot={layout.lastMatch}
+          desktop={paired}
+          featured={personal}
+          refreshing={home.matchesRefreshing}
+          onRefreshMatches={() => void home.refreshMatches()}
+        />
+      </SlotFrame>
+    ) : null;
+  const performance =
+    layout.performance.kind === "stats" ? (
+      <SlotFrame kind="form" status={slots.performance}>
+        <HomePerformance slot={layout.performance} />
+      </SlotFrame>
+    ) : null;
+  if (paired)
+    return (
+      <>
+        {latest}
+        {fixture}
+        {performance ? <div {...applyStyles(styles.desktopPerformance)}>{performance}</div> : null}
+      </>
+    );
   return (
-    <div {...applyStyles(styles.grid)}>
-      {hero}
-      <div {...applyStyles(styles.side)}>
-        <div {...applyStyles(styles.sideSlot)}>{invitations}</div>
-        <div {...applyStyles(styles.sideSlot)}>{ea}</div>
+    <div {...applyStyles(styles.columns)}>
+      {personal ? latest : fixture}
+      <div {...applyStyles(styles.stack)}>
+        {layout.kind === "dashboard" && layout.eaCard.kind === "unlinked" ? (
+          <HomeAccount home={home} />
+        ) : null}
+        {personal ? fixture : latest}
+        {performance}
+        <HomeLinks home={home} showMatches={personal} />
       </div>
-      <div {...applyStyles(styles.stats)}>{performance}</div>
-      <div {...applyStyles(styles.bottom)}>
-        {bottomLeft}
-        {bottomRight}
-      </div>
+    </div>
+  );
+}
+
+function HomeAccount({ home }: { readonly home: ReadyHome }) {
+  const { layout, slots } = home;
+  return (
+    <SlotFrame kind="row" status={slots.eaCard}>
+      <HomeEaCard slot={layout.eaCard} />
+    </SlotFrame>
+  );
+}
+
+function HomeLinks({
+  home,
+  paired = false,
+  showMatches,
+}: {
+  readonly home: ReadyHome;
+  readonly paired?: boolean;
+  readonly showMatches: boolean;
+}) {
+  const { t } = useI18n();
+  const { layout, slots } = home;
+  return (
+    <div {...applyStyles(styles.links, paired && styles.desktopLinks)}>
+      {showMatches ? (
+        <Link to="/player/matches" {...applyStyles(homeStyles.row)}>
+          <SoccerBallIcon size={22} aria-hidden {...applyStyles(homeStyles.icon)} />
+          <span {...applyStyles(homeStyles.label)}>{t("player.matches.title")}</span>
+          <CaretRightIcon size={16} aria-hidden {...applyStyles(homeStyles.icon)} />
+        </Link>
+      ) : null}
+      <SlotFrame kind="row" status={slots.competitions}>
+        <HomeCompetitionsCard slot={layout.competitions} />
+      </SlotFrame>
+      <SlotFrame kind="row" status={slots.invitations}>
+        <HomeInvitationsCard slot={layout.invitations} />
+      </SlotFrame>
+      {layout.eaCard.kind === "linked" ? <HomeAccount home={home} /> : null}
     </div>
   );
 }
 
 function SlotFrame({
   children,
-  skeleton,
+  kind,
   status,
 }: {
   readonly children: ReactNode;
-  readonly skeleton: ReactNode;
+  readonly kind: HomeSkeletonKind;
   readonly status: PlayerHomeSlotStatus;
 }) {
-  if (status.kind === "loading") return skeleton;
+  if (status.kind === "loading") return <HomeSkeleton kind={kind} />;
   if (status.kind === "error") return <HomeBlockError onRetry={status.retry} />;
   return (
-    <div {...applyStyles(styles.slot)}>
+    <div {...applyStyles(kind === "panel" && styles.panel)}>
       {homeSlotChrome(status)}
       {children}
     </div>
   );
-}
-
-function HeaderCta({
-  cta,
-  matchesRefreshing,
-  onRefreshMatches,
-}: {
-  readonly cta: PlayerHomeHeaderCta;
-  readonly matchesRefreshing: boolean;
-  readonly onRefreshMatches: () => void;
-}) {
-  const { t } = useI18n();
-  switch (cta) {
-    case "matches":
-      return <Button render={<Link to="/player/matches" />}>{t("player.home.cta.matches")}</Button>;
-    case "refresh-matches":
-      return (
-        <Button disabled={matchesRefreshing} onClick={onRefreshMatches} type="button">
-          {matchesRefreshing ? (
-            <CircleNotchIcon aria-hidden {...applyStyles(styles.spinner)} />
-          ) : null}
-          {matchesRefreshing ? t("player.home.updating") : t("player.home.cta.refreshMatches")}
-        </Button>
-      );
-    case "competitions":
-      return (
-        <Button render={<Link to="/player/competitions" />}>
-          {t("player.home.cta.competitions")}
-        </Button>
-      );
-    case null:
-      return null;
-    default: {
-      const _exhaustive: never = cta;
-      return _exhaustive;
-    }
-  }
 }

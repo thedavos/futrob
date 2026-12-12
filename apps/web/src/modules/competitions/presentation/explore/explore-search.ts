@@ -86,7 +86,7 @@ export function hasActiveExploreFilters(search: ExploreCompetitionsSearch): bool
 }
 
 export function exploreCompetitionShareUrl(competitionId: string): string {
-  const path = `/player/competitions/${competitionId}`;
+  const path = `/player/competitions/${encodeURIComponent(competitionId)}`;
   if (!hasBrowserWindow()) return path;
   return new URL(path, window.location.origin).href;
 }

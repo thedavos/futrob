@@ -1,8 +1,11 @@
+import { competitionApplySearchSchema } from "./competition-apply-search.ts";
+import { publicRulesFixture } from "@/modules/public-portal/presentation/public-portal.fixtures.ts";
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  useRouter,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -19,6 +22,8 @@ import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { ExploreCompetitionDetailPage } from "./explore-competition-detail-page.tsx";
 import {
   exploreCompetitionFixture,
+  exploreAccessibleFixture,
+  seedExploreAccess,
   exploreMembershipsFixture,
 } from "./explore-competitions.fixtures.ts";
 
@@ -35,6 +40,17 @@ const styles = stylex.create({
 
 const SCENARIO_IDS = [
   "ready",
+  "visitorPortal",
+  "participant",
+  "unlisted",
+  "denied",
+  "uncapped",
+  "handoff",
+  "applicationError",
+  "accessError",
+  "rulesError",
+  "missingPortal",
+  "english",
   "loading",
   "notFound",
   "error",
@@ -50,10 +66,15 @@ type StoryArgs = {
   readonly scenario: ScenarioId;
 };
 
-const registrationFixture = exploreCompetitionFixture({
-  competition: { status: "registration" },
-  approvedTeamCount: 3,
-});
+const visitorOrganization = {
+  ...exploreCompetitionFixture().organization,
+  slug: "liga-cuervos",
+  logo: { kind: "upload", key: "organization-logos/org-cuervos/crest.webp" },
+} as const;
+const registrationFixture = {
+  ...exploreCompetitionFixture({ competition: { status: "registration" }, approvedTeamCount: 3 }),
+  organization: visitorOrganization,
+};
 
 const APPLICATION_STATUS = {
   applicationPending: "pending",
@@ -64,10 +85,56 @@ const APPLICATION_STATUS = {
 function configureScenario(id: ScenarioId): void {
   configureOrganizationsStory({ memberships: { memberships: [] } });
   configureCompetitionsStory({
+    competitions: exploreAccessibleFixture([]),
     exploreDetail: exploreCompetitionFixture(),
     application: { application: null },
   });
   switch (id) {
+    case "participant":
+    case "missingPortal":
+      configureOrganizationsStory({ memberships: exploreMembershipsFixture("staff") });
+      configureCompetitionsStory({
+        competitions: exploreAccessibleFixture(),
+        exploreDetail: exploreCompetitionFixture({ competition: { format: "league-playoffs" } }),
+      });
+      return;
+    case "visitorPortal":
+    case "english":
+    case "unlisted":
+    case "rulesError":
+      configureCompetitionsStory({
+        exploreDetail: {
+          ...exploreCompetitionFixture({
+            competition: {
+              format: "league-playoffs",
+              exploreListing: id === "unlisted" ? "unlisted" : "listed",
+            },
+          }),
+          organization: visitorOrganization,
+        },
+      });
+      return;
+    case "denied":
+      configureCompetitionsStory({ exploreDetail: "denied" });
+      return;
+    case "accessError":
+      configureCompetitionsStory({ competitions: "error", exploreDetail: registrationFixture });
+      return;
+    case "applicationError":
+      configureCompetitionsStory({ application: "error", exploreDetail: registrationFixture });
+      return;
+    case "uncapped":
+      configureCompetitionsStory({
+        exploreDetail: exploreCompetitionFixture({
+          competition: {
+            cover: { kind: "upload", key: "competition-covers/missing.webp" },
+            name: "Liga Internacional de Clubes de Sudamérica",
+            teams: { min: 4, max: null },
+            schedule: { startsOn: null, endsOn: null },
+          },
+        }),
+      });
+      return;
     case "ready":
       return;
     case "loading":
@@ -82,6 +149,7 @@ function configureScenario(id: ScenarioId): void {
     case "manager":
       configureOrganizationsStory({ memberships: exploreMembershipsFixture("organizer") });
       return;
+    case "handoff":
     case "registrationOpen":
       configureCompetitionsStory({ exploreDetail: registrationFixture });
       return;
@@ -111,12 +179,14 @@ function configureScenario(id: ScenarioId): void {
 function DetailStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
   const client = useMemo(() => {
     configureScenario(scenario);
-    return new QueryClient({
+    const client = new QueryClient({
       defaultOptions: {
         queries: { retry: false, staleTime: Infinity, gcTime: Infinity },
         mutations: { retry: false },
       },
     });
+    seedExploreAccess(client, exploreCompetitionFixture().competition, scenario === "manager");
+    return client;
   }, [scenario]);
 
   const router = useMemo(() => {
@@ -124,9 +194,23 @@ function DetailStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
     const detailRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: "/player/competitions/$competitionId",
+      validateSearch: competitionApplySearchSchema,
       component: function DetailRoutePage() {
+        const { apply, teamName } = detailRoute.useSearch();
         const { competitionId } = detailRoute.useParams();
-        return <ExploreCompetitionDetailPage competitionId={competitionId} />;
+        return (
+          <ExploreCompetitionDetailPage
+            competitionId={competitionId}
+            application={apply ? { teamName: teamName ?? "" } : null}
+            readRules={async () =>
+              scenario === "rulesError"
+                ? { status: "error" }
+                : scenario === "missingPortal"
+                  ? { status: "not_found" }
+                  : { status: "ready", data: { rules: publicRulesFixture } }
+            }
+          />
+        );
       },
     });
     const exploreRoute = createRoute({
@@ -144,17 +228,45 @@ function DetailStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
       path: "/orgs/$orgId/competitions/$competitionId",
       component: () => <p>Gestionar competición</p>,
     });
+    const matchesRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/player/competitions/$competitionId/matches",
+      component: function MatchDestination() {
+        const router = useRouter();
+        return (
+          <>
+            <p>Partidos de la competición</p>
+            <button type="button" onClick={() => router.history.back()}>
+              Volver
+            </button>
+          </>
+        );
+      },
+    });
     return createRouter({
-      routeTree: rootRoute.addChildren([detailRoute, exploreRoute, competitionsRoute, manageRoute]),
+      routeTree: rootRoute.addChildren([
+        detailRoute,
+        exploreRoute,
+        competitionsRoute,
+        manageRoute,
+        matchesRoute,
+      ]),
       history: createMemoryHistory({
-        initialEntries: ["/player/competitions/competition-liga-nocturna"],
+        initialEntries: [
+          scenario === "handoff"
+            ? "/player/competitions/competition-liga-nocturna?apply=true&teamName=Club%20Norte&clubAssociation=failed"
+            : "/player/competitions/competition-liga-nocturna",
+        ],
       }),
     });
-  }, []);
+  }, [scenario]);
 
   return (
     <QueryClientProvider client={client}>
-      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <I18nProvider
+        initialLocale={scenario === "english" ? "en" : "es"}
+        persistLocale={async () => undefined}
+      >
         <div {...applyProps(undefined, undefined, styles.frame)}>
           <RouterProvider router={router} />
         </div>
@@ -181,7 +293,12 @@ export const Ready: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "Liga Nocturna" })).toBeVisible();
     await expect(canvas.getByText("Liga Cuervos")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Compartir" })).toBeVisible();
+    await expect(canvas.getByText("Liga")).toBeVisible();
+    await expect(await canvas.findByText("Inscripciones cerradas")).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Ver portal público" })).toBeNull();
+    await expect(
+      canvas.getByRole("button", { name: "Copiar enlace para jugadores" }),
+    ).toBeVisible();
   },
 };
 
@@ -202,7 +319,7 @@ export const NotFound: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "Competición no disponible" }),
     ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Volver a explorar" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: "Volver a explorar" })).toHaveAttribute(
       "href",
       "/player/competitions/explore",
     );
@@ -261,10 +378,9 @@ export const ApplicationApproved: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Equipo inscrito")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Ir a la competición" })).toHaveAttribute(
-      "href",
-      "/player/competitions/competition-liga-nocturna",
-    );
+    await expect(
+      canvas.getByRole("link", { name: "Ver partidos de la competición" }),
+    ).toHaveAttribute("href", "/player/competitions/competition-liga-nocturna/matches");
   },
 };
 
@@ -276,3 +392,149 @@ export const ApplicationRejected: Story = {
     await expect(await canvas.findByText("Solicitud rechazada")).toBeVisible();
   },
 };
+
+export const Participant: Story = {
+  args: { scenario: "participant" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(
+      await c.findByRole("link", { name: "Ver partidos de la competición" }),
+    ).toHaveAttribute("href", "/player/competitions/competition-liga-nocturna/matches");
+    await expect(c.queryByRole("link", { name: "Gestionar" })).toBeNull();
+    await expect(await c.findByRole("link", { name: "Ver portal público" })).toHaveAttribute(
+      "href",
+      "/liga-cuervos/competition-liga-nocturna",
+    );
+    await expect(await c.findByRole("link", { name: "Ver reglamento completo" })).toHaveAttribute(
+      "href",
+      "/liga-cuervos/competition-liga-nocturna/rules",
+    );
+    await expect(c.getByRole("button", { name: "Copiar enlace público" })).toBeVisible();
+    await expect(c.getByRole("progressbar")).toBeVisible();
+  },
+};
+export const VisitorPortal: Story = {
+  args: { scenario: "visitorPortal" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole("link", { name: "Ver reglamento completo" })).toHaveAttribute(
+      "href",
+      "/liga-cuervos/competition-liga-nocturna/rules",
+    );
+    await expect(c.getByRole("link", { name: "Ver portal público" })).toHaveAttribute(
+      "href",
+      "/liga-cuervos/competition-liga-nocturna",
+    );
+    await expect(c.getByRole("button", { name: "Copiar enlace público" })).toBeVisible();
+    await expect(c.getByText("Inscripciones cerradas")).toBeVisible();
+    await expect(c.queryByRole("link", { name: "Gestionar" })).toBeNull();
+    await expect(c.queryByRole("link", { name: "Ver partidos de la competición" })).toBeNull();
+  },
+};
+export const Unlisted: Story = {
+  args: { scenario: "unlisted" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("link", { name: "Ver reglamento completo" });
+    await expect(c.queryByRole("button", { name: "Copiar enlace público" })).toBeNull();
+    await expect(c.getByRole("button", { name: "Copiar enlace para jugadores" })).toBeVisible();
+  },
+};
+export const Handoff: Story = {
+  args: { scenario: "handoff" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const input = await c.findByRole("textbox", { name: "Nombre del equipo" });
+    await expect(input).toHaveValue("Club Norte");
+    await expect(input).toHaveFocus();
+    await expect(c.queryByRole("link", { name: "Ver portal público" })).toBeNull();
+  },
+};
+export const Denied: Story = {
+  args: { scenario: "denied" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("heading", { name: "No tienes acceso a esta competición" });
+    await expect(c.getByRole("link", { name: "Volver a explorar" })).toBeVisible();
+    await expect(c.queryByRole("button", { name: /Copiar/ })).toBeNull();
+  },
+};
+export const Uncapped: Story = {
+  args: { scenario: "uncapped" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByText("Fechas por confirmar");
+    await expect(c.queryByRole("progressbar")).toBeNull();
+  },
+};
+export const ErrorState: Story = {
+  args: { scenario: "error" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole("button", { name: "Reintentar" })).toBeVisible();
+  },
+};
+export const AccessError: Story = {
+  args: { scenario: "accessError" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("button", { name: "Reintentar" });
+    await expect(c.queryByRole("textbox")).toBeNull();
+  },
+};
+export const ApplicationError: Story = {
+  args: { scenario: "applicationError" },
+  render: Ready.render,
+  play: AccessError.play,
+};
+export const RulesError: Story = {
+  args: { scenario: "rulesError" },
+  render: Ready.render,
+  play: ErrorState.play,
+};
+export const MissingPortal: Story = {
+  args: { scenario: "missingPortal" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("link", { name: "Ver partidos de la competición" });
+    await expect(c.queryByRole("link", { name: "Ver portal público" })).toBeNull();
+  },
+};
+export const English: Story = { args: { scenario: "english" }, render: Ready.render };
+
+export const MatchReturn: Story = {
+  args: { scenario: "applicationApproved" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const link = await c.findByRole("link", { name: "Ver partidos de la competición" });
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    const back = await c.findByRole("button", { name: "Volver" });
+    back.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(await c.findByText("Equipo inscrito")).toBeVisible();
+  },
+};
+export const Retry: Story = {
+  args: { scenario: "error" },
+  render: Ready.render,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const retry = await c.findByRole("button", { name: "Reintentar" });
+    configureCompetitionsStory({ exploreDetail: exploreCompetitionFixture() });
+    await userEvent.click(retry);
+    await expect(await c.findByRole("heading", { name: "Liga Nocturna" })).toBeVisible();
+  },
+};
+
+export const ApplyForm: Story = { args: { scenario: "registrationOpen" }, render: Ready.render };

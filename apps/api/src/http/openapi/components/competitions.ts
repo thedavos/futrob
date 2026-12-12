@@ -9,7 +9,7 @@ import {
   competitionDraftSchema,
   updateCompetitionDraftRequestSchema,
   listAccessibleCompetitionsResponseSchema,
-  exploreCompetitionSchema,
+  getExploreCompetitionResponseSchema,
   exploreCompetitionsResponseSchema,
   openCompetitionsResponseSchema,
   acceptCompetitionInvitationResponseSchema,
@@ -42,7 +42,10 @@ export const ListAccessibleCompetitionsResponse = namedSchema(
   "ListAccessibleCompetitionsResponse",
   listAccessibleCompetitionsResponseSchema,
 );
-export const ExploreCompetition = namedSchema("ExploreCompetition", exploreCompetitionSchema);
+export const ExploreCompetition = namedSchema(
+  "ExploreCompetition",
+  getExploreCompetitionResponseSchema,
+);
 export const ExploreCompetitionsResponse = namedSchema(
   "ExploreCompetitionsResponse",
   exploreCompetitionsResponseSchema,

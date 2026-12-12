@@ -9,12 +9,16 @@ import type {
   SentEntryInvitationDto,
 } from "@futrob/api-contracts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import { useEntryInvitationCommands } from "./entry-invitation-queries.ts";
+import {
+  useEntryInvitationCommands,
+  useRespondToEntryInvitation,
+} from "./entry-invitation-queries.ts";
 
 const revokeEntryInvitation = vi.fn<() => Promise<void>>();
 const listSentEntryInvitations = vi.fn<() => Promise<ListSentEntryInvitationsResponse>>();
 
 vi.mock("./entry-invitations-browser-client.ts", () => ({
+  declineEntryInvitation: async () => undefined,
   revokeEntryInvitation: () => revokeEntryInvitation(),
   listSentEntryInvitations: () => listSentEntryInvitations(),
 }));
@@ -85,4 +89,24 @@ describe("revoking a sent entry invitation", () => {
     ]);
     await waitFor(() => expect(result.current.revoke.isError).toBe(true));
   });
+});
+
+it("invalidates personal pending and paged activity after an invitation response", async () => {
+  const client = new QueryClient();
+  const filters = { status: "open", requiresAction: true } as const;
+  const keys = [
+    queryKeys.activities.mine({ ...filters, limit: 50 }),
+    queryKeys.activities.mineFeed(filters),
+    queryKeys.activities.mineFeed(),
+  ];
+  for (const key of keys) client.setQueryData(key, {});
+  const { result } = renderHook(() => useRespondToEntryInvitation({ invitationId: "inv-1" }), {
+    wrapper: ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await act(async () => {
+    await result.current.decline.mutateAsync("inv-1");
+  });
+  for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 });

@@ -1,3 +1,4 @@
+import type { ActivityFilter } from "./activity-filters.ts";
 import { useMemo, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -7,7 +8,7 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import type { UnsubscribeEmailResponse } from "@futrob/api-contracts";
 import { applyProps } from "@futrob/ui";
@@ -32,7 +33,11 @@ import { PendingQueueView, type PendingQueueState } from "./shell-pending-queue.
 import { EmailUnsubscribePage } from "./email-unsubscribe-page.tsx";
 
 const styles = stylex.create({
-  page: { width: "min(56rem, 92vw)", backgroundColor: colors.background, padding: "1.5rem" },
+  page: {
+    width: "min(56rem, 100vw - 2rem)",
+    backgroundColor: colors.background,
+    padding: "1.5rem",
+  },
   card: { width: "min(40rem, 92vw)" },
   sidebar: {
     width: "16rem",
@@ -42,7 +47,13 @@ const styles = stylex.create({
   },
 });
 
-function Harness({ children }: { readonly children: ReactNode }) {
+function Harness({
+  children,
+  locale = "es",
+}: {
+  readonly children: ReactNode;
+  readonly locale?: "en" | "es";
+}) {
   const router = useMemo(() => {
     const rootRoute = createRootRoute({ component: () => children });
     return createRouter({
@@ -51,7 +62,7 @@ function Harness({ children }: { readonly children: ReactNode }) {
     });
   }, [children]);
   return (
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+    <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <RouterProvider router={router} />
     </I18nProvider>
   );
@@ -86,16 +97,35 @@ function RecentActivity({
 function FeedPage({
   state,
   personal = false,
+  locale,
 }: {
   readonly state: OrganizationActivityPageState;
   readonly personal?: boolean;
+  readonly locale?: "es" | "en";
 }) {
   return (
-    <Harness>
+    <Harness locale={locale}>
       <div {...applyProps(undefined, undefined, styles.page)}>
-        <OrganizationActivityPageView personal={personal} now={ACTIVITY_STORY_NOW} state={state} />
+        <FeedContent personal={personal} state={state} />
       </div>
     </Harness>
+  );
+}
+
+function FeedContent({
+  state,
+  personal,
+}: {
+  readonly state: OrganizationActivityPageState;
+  readonly personal: boolean;
+}) {
+  const [filter, onFilterChange] = useState<ActivityFilter>("all");
+  return (
+    <OrganizationActivityPageView
+      player={personal ? { filter, onFilterChange } : undefined}
+      now={ACTIVITY_STORY_NOW}
+      state={state}
+    />
   );
 }
 
@@ -350,4 +380,48 @@ export const PlayerActivityFull: Story = {
       }}
     />
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const all = await canvas.findByRole("tab", { name: "Todas" });
+    await expect(canvas.getByRole("heading", { name: "Hoy" })).toBeVisible();
+    all.focus();
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+    await expect(canvas.getByRole("tab", { name: "Partidos" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(canvas.queryByText("Responder invitación")).toBeNull();
+    await expect(canvas.getByRole("link", { name: /Confirmar selección/ })).toHaveAttribute(
+      "href",
+      "/orgs/org-1/competitions/cmp-1/encounters/enc-1?from=player-matches",
+    );
+    await userEvent.click(canvas.getByRole("tab", { name: "Invitaciones" }));
+    await expect(canvas.getByRole("link", { name: /Responder invitación/ })).toHaveAttribute(
+      "href",
+      "/invitations",
+    );
+  },
+};
+
+export const PlayerActivityEnglish: Story = {
+  name: "Player activity / Filtered empty (EN)",
+  render: () => (
+    <FeedPage
+      locale="en"
+      personal
+      state={{
+        status: "success",
+        activities: personalPendingFixture.slice(0, 1),
+        hasMore: false,
+        loadingMore: false,
+        loadMore: noop,
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("tab", { name: "Invitations" }));
+    await userEvent.click(canvas.getByRole("button", { name: "View all activity" }));
+    await expect(canvas.getByRole("tab", { name: "All" })).toHaveFocus();
+  },
 };

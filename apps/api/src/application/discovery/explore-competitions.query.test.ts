@@ -79,6 +79,12 @@ describe("ExploreCompetitionsQuery", () => {
     expect(individual).not.toHaveBeenCalled();
   });
 
+  it("keeps the identity fallback when the organization is missing", async () => {
+    const { query } = harness([record("a", "missing")]);
+    const result = await query.get(asCompetitionId("a"));
+    expect(result.isOk() && result.value.organization).toEqual({ id: "missing", name: "missing" });
+  });
+
   it("does not query organizations for an empty page", async () => {
     const { query, organizations } = harness([]);
     const batch = vi.spyOn(organizations, "getByIds");

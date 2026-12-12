@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Navigate, Outlet, createFileRoute, useLocation } from "@tanstack/react-router";
+import { Navigate, Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
 import { NOINDEX_META } from "@/shared/infrastructure/seo/crawl-policy.ts";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { AccountDeletionGate } from "@/modules/identity/presentation/account-deletion-gate.tsx";
@@ -23,8 +23,18 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
+function LoginRedirect() {
+  const router = useRouter();
+  // Only capture the protected path at sign-out. Subscribing to the pending login
+  // location would restart the redirect before the auth layout mounts.
+  const [redirectTo] = useState(() => {
+    const { pathname, searchStr } = router.state.location;
+    return pathname + searchStr;
+  });
+  return <Navigate replace search={{ redirectTo }} to="/login" />;
+}
+
 function AppLayout() {
-  const location = useLocation();
   const { t } = useI18n();
   const session = authClient.useSession();
 
@@ -34,7 +44,7 @@ function AppLayout() {
       {session.isPending ? (
         <PendingScreen message={t("auth.session.checking")} />
       ) : session.data?.user == null ? (
-        <Navigate replace search={{ redirectTo: location.pathname }} to="/login" />
+        <LoginRedirect />
       ) : (
         <PrivateContentGate>
           <SignedInAppGates>

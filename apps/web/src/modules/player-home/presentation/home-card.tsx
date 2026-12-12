@@ -1,218 +1,118 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { CaretRightIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import {
-  applyStyles,
-  Card,
-  CardContent,
-  CardHeader,
-  Display,
-  Heading,
-  Subtitle,
-  TextLink,
-  typography,
-} from "@futrob/ui";
+import { Card, CardContent } from "@futrob/ui";
+import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 
-const styles = stylex.create({
-  root: {
+export const homeStyles = stylex.create({
+  fill: { flexGrow: 1, display: "flex", flexDirection: "column", justifyContent: "center" },
+  panel: {
+    minWidth: 0,
+    overflow: "hidden",
+    containerType: "inline-size",
     display: "flex",
     flexDirection: "column",
-    position: "relative",
-    overflow: "hidden",
-    minWidth: 0,
-    minHeight: "min-content",
-    alignSelf: "stretch",
     flexGrow: 1,
   },
-  header: {
-    position: "relative",
-    zIndex: 1,
+  panelContent: {
+    flexGrow: 1,
     display: "flex",
-    flexDirection: "row",
+    flexDirection: "column",
+    paddingInline: { default: "1rem", "@container (min-width: 28rem)": "1.375rem" },
+    paddingTop: "0.75rem",
+    minWidth: 0,
+  },
+  panelBody: {
+    display: "flex",
+    flexDirection: "column",
+    flexGrow: 1,
+    justifyContent: "center",
+    minHeight: "10.75rem",
+    paddingBlock: "1rem",
+    gap: "0.75rem",
+    minWidth: 0,
+  },
+  panelFooter: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.75rem",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: colors.border,
+    minHeight: "5.5rem",
+    paddingBlock: "0.875rem",
+  },
+  panelButton: {
+    minHeight: "var(--control-height-touch)",
+    width: { default: "100%", "@container (min-width: 28rem)": "auto" },
+  },
+  crestFallback: {
+    backgroundColor: colors.muted,
+    borderRadius: "var(--corner-full)",
+    color: colors.foreground,
+    fontWeight: 600,
+  },
+  content: { paddingTop: "1rem", paddingBottom: "1rem", paddingInline: "1rem" },
+  inline: { display: "inline-flex", alignItems: "center", gap: "0.375rem" },
+  sectionHeader: {
+    display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: "0.75rem",
-    padding: "1.25rem",
+    flexWrap: "wrap",
+    gap: "0.25rem",
+    minHeight: "var(--control-height-touch)",
   },
-  content: {
-    display: "flex",
-    flexDirection: "column",
-    flexGrow: 1,
-    minHeight: "min-content",
-    position: "relative",
-    zIndex: 1,
-    paddingInline: "1.25rem",
-    paddingBottom: "1.25rem",
-  },
-  contentBare: {
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "flex-start",
-    flexGrow: 1,
-    flexBasis: "auto",
-    minHeight: "min-content",
-    position: "relative",
-    zIndex: 1,
-    padding: "1.5rem",
-  },
-  contentFlush: {
-    display: "flex",
-    flexDirection: "column",
-    flexGrow: 1,
-    alignSelf: "stretch",
-    width: "100%",
-    minHeight: "min-content",
-    position: "relative",
-    zIndex: 1,
-    overflow: "hidden",
-    paddingTop: 0,
-    paddingRight: 0,
-    paddingBottom: 0,
-    paddingLeft: 0,
-  },
-  background: {
-    position: "absolute",
-    inset: 0,
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-    pointerEvents: "none",
-    zIndex: 0,
-  },
-  action: {
+  link: {
     display: "inline-flex",
     alignItems: "center",
+    minHeight: "var(--control-height-touch)",
     gap: "0.25rem",
     textDecorationLine: "none",
-    fontWeight: "var(--font-weight-medium)",
+    fontWeight: 600,
   },
-  chevron: {
-    width: "1rem",
-    height: "1rem",
+  linkPanel: {
+    borderRadius: "var(--corner-xl)",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: { default: colors.border, ":hover": colors.mutedForeground },
+    color: colors.foreground,
+    backgroundColor: colors.surface,
+    textDecorationLine: "none",
+    minWidth: 0,
+    outlineColor: { default: null, ":focus-visible": colors.primary },
+    outlineOffset: 3,
   },
+  row: {
+    borderBottomWidth: { default: null, [media.lg]: 1 },
+    borderBottomColor: colors.border,
+    borderBottomStyle: { default: null, [media.lg]: "solid" },
+    display: "flex",
+    alignItems: "center",
+    gap: "0.625rem",
+    minHeight: "3rem",
+    paddingBlock: "0.5rem",
+    color: { default: colors.foreground, ":hover": colors.primary },
+    textDecorationLine: "none",
+    outlineColor: { default: null, ":focus-visible": colors.primary },
+    outlineOffset: 2,
+  },
+  label: { flexGrow: 1, minWidth: 0, fontWeight: 600, overflowWrap: "anywhere" },
+  icon: { color: colors.mutedForeground, flexShrink: 0 },
+  meta: { textAlign: "end", minWidth: 0, overflowWrap: "anywhere" },
 });
 
-export type HomeCardLink =
-  | "/player/matches"
-  | "/player/competitions"
-  | "/player/game-accounts"
-  | "/player/ea-clubs"
-  | "/invitations";
-
 export function HomeCard({
-  action,
-  backgroundUrl,
   children,
-  flush = false,
-  title,
+  fill,
 }: {
-  readonly action?: { readonly label: string; readonly to: HomeCardLink };
-  readonly backgroundUrl?: string;
   readonly children: ReactNode;
-  readonly flush?: boolean;
-  readonly title?: string;
+  readonly fill?: boolean;
 }) {
-  const background = applyStyles(styles.background);
-  const hasHeader = Boolean(title || action);
-  const content = applyStyles(hasHeader ? styles.content : styles.contentBare);
   return (
-    <Card className={styles.root}>
-      {backgroundUrl ? (
-        <img
-          alt=""
-          aria-hidden="true"
-          className={background.className}
-          data-outline="none"
-          src={backgroundUrl}
-          style={background.style}
-        />
-      ) : null}
-      {hasHeader ? (
-        <CardHeader className={styles.header}>
-          {title ? <Heading className={typography.title}>{title}</Heading> : <span />}
-          {action ? (
-            <TextLink className={styles.action} render={<Link to={action.to} />} text="caption">
-              {action.label}
-              <CaretRightIcon aria-hidden {...applyStyles(styles.chevron)} />
-            </TextLink>
-          ) : null}
-        </CardHeader>
-      ) : null}
-      {flush ? (
-        <div {...applyStyles(styles.contentFlush)}>{children}</div>
-      ) : (
-        <CardContent className={content.className} style={content.style}>
-          {children}
-        </CardContent>
-      )}
+    <Card className={fill && homeStyles.fill}>
+      <CardContent className={homeStyles.content}>{children}</CardContent>
     </Card>
   );
 }
-
-export function HomeBanner({
-  icon,
-  look = "banner",
-  title,
-  subtitle,
-}: {
-  readonly icon?: ReactNode;
-  readonly look?: "banner" | "hero";
-  readonly subtitle: string;
-  readonly title: string;
-}) {
-  switch (look) {
-    case "hero":
-      return (
-        <div {...applyStyles(banner.copy)}>
-          <Display as="h1" className={banner.heroTitle}>
-            {title}
-          </Display>
-          <Subtitle className={banner.heroSubtitle}>{subtitle}</Subtitle>
-        </div>
-      );
-    case "banner":
-      return (
-        <div {...applyStyles(banner.stack)}>
-          {icon}
-          <div {...applyStyles(banner.copy)}>
-            <p {...applyStyles(banner.title)}>{title}</p>
-            <p {...applyStyles(banner.subtitle)}>{subtitle}</p>
-          </div>
-        </div>
-      );
-    default: {
-      const _exhaustive: never = look;
-      return _exhaustive;
-    }
-  }
-}
-
-const banner = stylex.create({
-  stack: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "0.75rem",
-  },
-  copy: {
-    display: "flex",
-    minWidth: 0,
-    flexDirection: "column",
-    gap: "0.25rem",
-  },
-  title: {
-    fontWeight: 600,
-    color: colors.foreground,
-  },
-  subtitle: {
-    color: colors.mutedForeground,
-    fontWeight: "var(--font-weight-medium)",
-  },
-  heroTitle: {
-    fontSize: "var(--text-3xl)",
-  },
-  heroSubtitle: {
-    fontWeight: "var(--font-weight-medium)",
-  },
-});

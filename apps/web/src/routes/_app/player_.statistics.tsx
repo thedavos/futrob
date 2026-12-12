@@ -12,14 +12,15 @@ export const Route = createFileRoute("/_app/player_/statistics")({
 
 function ProtectedPlayerStatistics() {
   const navigate = useNavigate();
-  const period = normalizePlayerStatisticsSearch(Route.useSearch());
+  const search = Route.useSearch();
+  const period = normalizePlayerStatisticsSearch(search);
 
   return (
     <PlayerStatisticsPage
       onPeriodChange={(next) => {
         void navigate({
           to: "/player/statistics",
-          search: next,
+          search: { ...next, club: search.club },
           replace: true,
         });
       }}

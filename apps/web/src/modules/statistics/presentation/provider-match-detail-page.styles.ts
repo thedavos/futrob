@@ -8,6 +8,11 @@ export const styles = stylex.create({
     flexDirection: "column",
     gap: "1.5rem",
   },
+  backLink: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: "var(--control-height-touch)",
+  },
   header: {
     display: "flex",
     flexDirection: "column",
@@ -24,8 +29,13 @@ export const styles = stylex.create({
     borderRadius: "var(--corner-xl)",
   },
   tabs: {
+    height: "auto",
     width: "fit-content",
     maxWidth: "100%",
+  },
+  tab: {
+    minWidth: "var(--control-height-touch)",
+    minHeight: "var(--control-height-touch)",
   },
   panel: {
     paddingTop: "1.5rem",
