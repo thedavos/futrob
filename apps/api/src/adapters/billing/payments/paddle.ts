@@ -42,21 +42,20 @@ export function paddle(
         );
       return { checkout: data.id, url: url(data.checkout.url), customer: null, subscription: null };
     },
+    // A Paddle customer can pay for multiple organizations. Never issue a customer-wide session.
     async cancel(o) {
-      if (o.subscription) unavailable();
-      await api("/transactions/" + o.checkout, { status: "canceled" }, { method: "PATCH" });
-    },
-    async createCustomerPortalSession(o) {
-      const { data } = z
-        .object({
-          data: z.object({ urls: z.object({ general: z.object({ overview: z.string() }) }) }),
-        })
-        .parse(
-          await api("/customers/" + o.customer + "/portal-sessions", {
-            subscription_ids: [o.subscription ?? unavailable()],
-          }),
-        );
-      return url(data.urls.general.overview);
+      if (o.subscription) {
+        if (!o.ending)
+          await api("/subscriptions/" + o.subscription + "/cancel", {
+            effective_from: "next_billing_period",
+          });
+        return;
+      }
+      await api(
+        "/transactions/" + (o.checkout ?? unavailable()),
+        { status: "canceled" },
+        { method: "PATCH" },
+      );
     },
     async inspect(o) {
       let id = o.subscription;

@@ -1,3 +1,4 @@
+import { stripe } from "./stripe.ts";
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 import type { PaymentOrder } from "@futrob/billing";
@@ -87,6 +88,78 @@ describe("processor adapters", () => {
       subscription: "sub_demo",
       receipt: { amount: 900 },
     });
+  });
+  it("uses only the current Stripe item and accepts a proration-only immediate change", async () => {
+    let reason = "subscription_cycle";
+    let paged = false;
+    const gateway = stripe(
+      async (input) => {
+        if (
+          String(input).endsWith("/invoices/in_change/lines?limit=100&starting_after=il_proration")
+        ) {
+          return Response.json({
+            has_more: false,
+            data: [
+              {
+                subscription_item: "si_current",
+                proration: false,
+                price: { id: prices.league },
+                period: { end: 1802900000 },
+              },
+            ],
+          });
+        }
+        return Response.json({
+          id: "sub_plan",
+          customer: "customer",
+          status: "active",
+          cancel_at_period_end: false,
+          items: { data: [{ id: "si_current", price: { id: prices.league } }] },
+          latest_invoice: {
+            id: "in_change",
+            billing_reason: reason,
+            status: "paid",
+            amount_paid: 1100,
+            currency: "usd",
+            status_transitions: { paid_at: 1800000000 },
+            lines: {
+              has_more: paged,
+              data: [
+                {
+                  subscription_item: "si_other",
+                  proration: false,
+                  price: { id: prices.league },
+                  period: { end: 1900000000 },
+                },
+                {
+                  id: "il_proration",
+                  subscription_item: "si_current",
+                  proration: true,
+                  price: { id: prices.league },
+                  period: { end: 1800300000 },
+                },
+              ],
+            },
+          },
+        });
+      },
+      "https://futrob.test",
+      prices,
+      "test",
+      "hook",
+    );
+    const active = { ...order, provider: "stripe" as const, subscription: "sub_plan" };
+    await expect(gateway.inspect(active)).rejects.toMatchObject({
+      code: "billing.payment_provider_unavailable",
+    });
+    reason = "subscription_update";
+    expect(await gateway.inspect(active)).toMatchObject({
+      price: prices.league,
+      paidUntil: new Date(1800300000000),
+    });
+    paged = true;
+    reason = "subscription_cycle";
+    expect(await gateway.inspect(active)).toMatchObject({ paidUntil: new Date(1802900000000) });
   });
   it("validates the monthly Culqi plan and requires a successful charge", async () => {
     const responses = [

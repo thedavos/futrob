@@ -195,7 +195,13 @@ export function PaymentControls({
                     : setConfirm(true)
                 }
               >
-                {t(confirm ? "billing.pay.confirm" : "billing.pay.cancel")}
+                {t(
+                  !confirm
+                    ? "billing.pay.cancel"
+                    : data.provider === "paddle" && order.paidUntil
+                      ? "billing.pay.confirmEnd"
+                      : "billing.pay.confirm",
+                )}
               </Button>
             ) : null}
             {confirm ? (

@@ -473,6 +473,7 @@ export const es = {
   "billing.pay.resume": "Continuar pago",
   "billing.pay.manage": "Gestionar suscripción y facturas",
   "billing.pay.refresh": "Verificar pago",
+  "billing.pay.confirmEnd": "Confirmar cancelación al final del periodo",
   "billing.pay.confirm": "Confirmar cancelación inmediata",
   "billing.pay.cancel": "Cancelar",
   "billing.pay.keep": "Volver",

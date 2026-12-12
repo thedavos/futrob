@@ -11,16 +11,42 @@ import {
 } from "./transport.ts";
 
 const session = z.object({ id: remoteId, url: z.string() });
+const invoiceLines = z.object({
+  has_more: z.boolean().optional(),
+  data: z.array(
+    z.object({
+      id: remoteId.optional(),
+      period: z.object({ end: epoch }),
+      parent: z
+        .object({
+          subscription_item_details: z
+            .object({
+              subscription_item: remoteId,
+              proration: z.boolean(),
+            })
+            .nullish(),
+        })
+        .nullish(),
+      subscription_item: remoteId.nullish(),
+      proration: z.boolean().optional(),
+      pricing: z.object({ price_details: z.object({ price: remoteId }) }).nullish(),
+      price: z.object({ id: remoteId }).nullish(),
+    }),
+  ),
+});
 const subscription = z.object({
   id: remoteId,
   status: z.string(),
   customer: remoteId,
   cancel_at_period_end: z.boolean(),
-  items: z.object({ data: z.array(z.object({ price: z.object({ id: remoteId }) })).length(1) }),
+  items: z.object({
+    data: z.array(z.object({ id: remoteId, price: z.object({ id: remoteId }) })).length(1),
+  }),
   latest_invoice: z
     .object({
       id: remoteId,
       status: z.string().nullable(),
+      billing_reason: z.string().nullish(),
       amount_paid: z.number(),
       payment_intent: remoteId.nullish(),
       charge: remoteId.nullish(),
@@ -36,15 +62,7 @@ const subscription = z.object({
         .nullish(),
       currency: z.string(),
       status_transitions: z.object({ paid_at: epoch.nullable() }),
-      lines: z.object({
-        data: z.array(
-          z.object({
-            period: z.object({ end: epoch }),
-            pricing: z.object({ price_details: z.object({ price: remoteId }) }).nullish(),
-            price: z.object({ id: remoteId }).nullish(),
-          }),
-        ),
-      }),
+      lines: invoiceLines,
     })
     .nullable(),
 });
@@ -184,9 +202,39 @@ export function stripe(
           authentication = undefined;
         }
       }
-      const price = sub.items.data[0]?.price.id ?? unavailable();
+      const item = sub.items.data[0] ?? unavailable();
+      const price = item.price.id;
+      // A renewal can start with deferred prorations for the previous billing cycle.
+      // Match the actual subscription item using either Stripe invoice schema.
+      let page = invoice.lines;
+      const lines = [...page.data];
+      const cursors = new Set<string>();
+      while (page.has_more) {
+        const cursor = page.data.at(-1)?.id ?? unavailable();
+        if (cursors.has(cursor)) unavailable();
+        cursors.add(cursor);
+        page = invoiceLines.parse(
+          await api("/invoices/" + invoice.id + "/lines?limit=100&starting_after=" + cursor),
+        );
+        lines.push(...page.data);
+      }
+      const candidates = lines.filter((line) => {
+        const details = line.parent?.subscription_item_details;
+        return (
+          (details?.subscription_item ?? line.subscription_item) === item.id &&
+          (line.pricing?.price_details.price ?? line.price?.id) === price
+        );
+      });
+      const recurring = candidates.find(
+        (line) => (line.parent?.subscription_item_details?.proration ?? line.proration) === false,
+      );
       const line =
-        invoice.lines.data.find((l) => (l.pricing?.price_details.price ?? l.price?.id) === price) ??
+        recurring ??
+        (invoice.billing_reason === "subscription_update"
+          ? candidates.find(
+              (line) => line.parent?.subscription_item_details?.proration ?? line.proration,
+            )
+          : undefined) ??
         unavailable();
       return {
         ...link,

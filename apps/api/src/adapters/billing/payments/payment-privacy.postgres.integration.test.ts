@@ -1,0 +1,192 @@
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { createOrganizationResponseSchema, paymentStatusSchema } from "@futrob/api-contracts";
+import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
+import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
+import { buildAppWithModules, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
+import { parseResponse } from "@/http/parse-response.ts";
+import {
+  createIsolatedSchema,
+  migrateIsolatedSchema,
+  type IsolatedSchema,
+} from "@/testing/isolated-schema.ts";
+import { seedActors } from "@/testing/seed-actors.ts";
+import { paddle } from "./paddle.ts";
+import { dispatchBillingMail } from "./communications.ts";
+import { PostgresPaymentStore } from "./store.ts";
+
+const db = process.env.TEST_DATABASE_URL;
+describe.skipIf(!db)("billing privacy", () => {
+  let isolated: IsolatedSchema;
+  beforeAll(async () => {
+    isolated = await createIsolatedSchema(db!, "billing_privacy");
+    await migrateIsolatedSchema(isolated.pool);
+    await seedActors(isolated.pool, "first", "second", "buyer");
+  });
+  afterAll(async () => {
+    await isolated?.drop();
+  });
+
+  it("limits management to one subscription even when two organizations share a Paddle customer", async () => {
+    const requests: string[] = [];
+    const provider = paddle(
+      async (input, init) => {
+        const path = new URL(String(input)).pathname;
+        requests.push(path);
+        if (path === "/subscriptions/sub_first/cancel") {
+          expect(init?.method).toBe("POST");
+          expect(JSON.parse(String(init?.body))).toEqual({ effective_from: "next_billing_period" });
+          return Response.json({ data: {} });
+        }
+        if (path === "/subscriptions/sub_first")
+          return Response.json({
+            data: {
+              id: "sub_first",
+              customer_id: "ctm_shared",
+              status: "active",
+              scheduled_change: { action: "cancel" },
+            },
+          });
+        if (path === "/transactions")
+          return Response.json({
+            data: [
+              {
+                id: "txn_first",
+                subscription_id: "sub_first",
+                currency_code: "USD",
+                billing_period: { ends_at: "2027-02-01T00:00:00Z" },
+                billed_at: "2027-01-01T00:00:00Z",
+                items: [{ price: { id: "pri_pro" } }],
+                details: { totals: { grand_total: "900" } },
+              },
+            ],
+          });
+        throw new Error("Unexpected customer access");
+      },
+      { pro: "pri_pro", league: "pri_league" },
+      "key",
+      "hook",
+      true,
+      "test_token",
+    );
+    const { app } = buildAppWithModules(stubFetch, [], {
+      pool: isolated.pool,
+      payments: { routes: { PE: "paddle" }, providers: { paddle: provider } },
+    });
+    const setup = async (actor: string) => {
+      const response = await app.request("/api/v1/organizations", {
+        method: "POST",
+        headers: serviceHeaders(actor),
+        body: JSON.stringify({ name: "League " + actor, timeZone: "UTC" }),
+      });
+      const { organizationId } = await parseResponse(createOrganizationResponseSchema, response);
+      await isolated.pool.query(
+        `INSERT INTO billing_orders(id,organization_id,provider,country,plan_key,price_id,phase,customer_id,subscription_id,paid_until)
+      VALUES($1,$2,'paddle','PE','pro','pri_pro','active','ctm_shared',$3,'2027-02-01')`,
+        [actor, organizationId, "sub_" + actor],
+      );
+      return (body: unknown) =>
+        app.request("/api/v1/organizations/" + organizationId + "/billing/payments", {
+          method: "POST",
+          headers: serviceHeaders("first"),
+          body: JSON.stringify(body),
+        });
+    };
+    const first = await setup("first");
+    const second = await setup("second");
+    const status = async () =>
+      (await parseResponse(paymentStatusSchema, await first({ action: "status", country: "PE" })))
+        .order;
+    expect(await status()).toMatchObject({ canManage: false, canCancel: true });
+    expect((await first({ action: "portal", orderId: "first" })).status).toBe(409);
+    expect((await second({ action: "portal", orderId: "second" })).status).toBe(403);
+    expect((await first({ action: "cancel", orderId: "second" })).status).toBe(409);
+    expect((await second({ action: "cancel", orderId: "second" })).status).toBe(403);
+    expect(requests).toEqual([]);
+    expect((await first({ action: "cancel", orderId: "first" })).status).toBe(200);
+    expect(await status()).toMatchObject({ ending: true, canCancel: false });
+    expect(requests).toEqual([
+      "/subscriptions/sub_first/cancel",
+      "/subscriptions/sub_first",
+      "/transactions",
+    ]);
+    expect(
+      (await isolated.pool.query("SELECT ending FROM billing_orders WHERE id='second'")).rows,
+    ).toEqual([{ ending: false }]);
+  });
+
+  it("suppresses queued and renewal receipts after erasure and preserves the original consent", async () => {
+    const { pool } = isolated;
+    const { app } = buildAppWithModules(stubFetch, [], { pool });
+    const response = await app.request("/api/v1/organizations", {
+      method: "POST",
+      headers: serviceHeaders("buyer"),
+      body: JSON.stringify({ name: "Active league", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, response);
+    await pool.query(
+      `INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES('buyer','Buyer','buyer@example.org',true,now())`,
+    );
+    const store = new PostgresPaymentStore(pool, (actor) => verifiedBillingContact(pool, actor));
+    const buyer = asActorId("buyer");
+    const order = {
+      id: "paid",
+      organizationId: asOrganizationId(organizationId),
+      provider: "stripe",
+      country: "PE",
+      plan: "pro",
+      price: "pri_pro",
+      phase: "active",
+      checkout: null,
+      subscription: "sub_paid",
+      customer: "cus_paid",
+      url: null,
+      ending: false,
+      paidUntil: new Date("2027-01-01"),
+    } as const;
+    await store.reserve(order, {
+      actorId: buyer,
+      locale: "es",
+      acceptedAt: new Date("2026-12-01"),
+    });
+    await store.save(order, {
+      amount: 900,
+      currency: "USD",
+      reference: "first",
+      paidAt: new Date("2026-12-01"),
+    });
+    const sender = new InMemoryEmailSender();
+    const dispatch = () => dispatchBillingMail(pool, sender, store.verifiedEmail);
+    await pool.query(
+      "UPDATE actors SET deletion_requested_at=now(),deletion_scheduled_for=now(),deletion_erasure_started_at=now(),deleted_at=now() WHERE id='buyer'",
+    );
+    expect(await store.verifiedEmail(buyer)).toBeUndefined();
+    await pool.query("DELETE FROM actor_contact_profiles WHERE actor_id='buyer'");
+    await dispatch();
+    expect(sender.outbox).toHaveLength(0);
+    await store.save(
+      { ...order, paidUntil: new Date("2027-02-01") },
+      { amount: 900, currency: "USD", reference: "renewal", paidAt: order.paidUntil },
+    );
+    await dispatch();
+    expect(sender.outbox).toHaveLength(0);
+    expect(
+      (
+        await pool.query(
+          "SELECT obsolete FROM billing_communications WHERE order_id='paid' AND kind='receipt'",
+        )
+      ).rows,
+    ).toEqual([{ obsolete: true }, { obsolete: true }]);
+    expect(
+      (
+        await pool.query(
+          "SELECT verified_email FROM billing_purchase_consents WHERE order_id='paid'",
+        )
+      ).rows,
+    ).toEqual([{ verified_email: "buyer@example.org" }]);
+    expect(await store.current(order.organizationId)).toMatchObject({
+      phase: "active",
+      paidUntil: new Date("2027-02-01"),
+    });
+  });
+});

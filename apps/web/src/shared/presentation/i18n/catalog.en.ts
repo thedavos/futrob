@@ -470,6 +470,7 @@ export const en: Catalog = {
   "billing.pay.resume": "Continue payment",
   "billing.pay.manage": "Manage subscription and invoices",
   "billing.pay.refresh": "Check payment",
+  "billing.pay.confirmEnd": "Confirm cancellation at the end of the period",
   "billing.pay.confirm": "Confirm immediate cancellation",
   "billing.pay.cancel": "Cancel",
   "billing.pay.keep": "Go back",

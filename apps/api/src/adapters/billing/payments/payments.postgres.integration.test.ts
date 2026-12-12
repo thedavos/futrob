@@ -1,3 +1,4 @@
+import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
 import { asActorId } from "@futrob/shared-kernel";
 import { observeBillingMail, dispatchBillingMail, purgeOldEvidence } from "./communications.ts";
 import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
@@ -79,8 +80,9 @@ describe.skipIf(!db)("subscription reconciliation", () => {
           customer: "cus_demo",
           status,
           cancel_at_period_end: false,
-          items: { data: [{ price: { id: "price_pro" } }] },
+          items: { data: [{ id: "si_demo", price: { id: "price_pro" } }] },
           latest_invoice: {
+            billing_reason: "subscription_cycle",
             id: "in_" + period.getTime(),
             amount_paid: 900,
             charge: period.getUTCMonth() === 0 ? "ch_1" : "ch_2",
@@ -90,7 +92,17 @@ describe.skipIf(!db)("subscription reconciliation", () => {
             lines: {
               data: [
                 {
+                  period: { end: Date.parse("2026-12-01T00:00:00Z") / 1000 },
+                  parent: {
+                    subscription_item_details: { subscription_item: "si_demo", proration: true },
+                  },
+                  pricing: { price_details: { price: "price_pro" } },
+                },
+                {
                   period: { end: period.getTime() / 1000 },
+                  parent: {
+                    subscription_item_details: { subscription_item: "si_demo", proration: false },
+                  },
                   pricing: { price_details: { price: "price_pro" } },
                 },
               ],
@@ -197,8 +209,12 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       "UPDATE billing_communications SET next_attempt=now()+interval '1 day' WHERE kind='reminder'",
     );
     const sender = new InMemoryEmailSender();
-    await dispatchBillingMail(isolated.pool, sender);
-    await dispatchBillingMail(isolated.pool, sender);
+    const dispatch = () =>
+      dispatchBillingMail(isolated.pool, sender, (actor) =>
+        verifiedBillingContact(isolated.pool, actor),
+      );
+    await dispatch();
+    await dispatch();
     expect(sender.outbox).toHaveLength(1);
     expect(sender.outbox[0]?.to).toBe("test@example.org");
     await expect(
@@ -226,7 +242,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect((await read()).order).toBeNull();
     expect(await plan()).toBe("free");
     expect((await read()).receipts).toHaveLength(2);
-    await dispatchBillingMail(isolated.pool, sender);
+    await dispatch();
     expect(sender.outbox.map((m) => m.subject).sort()).toEqual([
       "Futrob · Cancelación confirmada",
       "Futrob · Pago confirmado",

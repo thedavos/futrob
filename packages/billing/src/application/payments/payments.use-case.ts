@@ -60,6 +60,12 @@ function unavailable(): never {
   });
 }
 
+function canCancel(order: PaymentOrder): boolean {
+  if (order.subscription)
+    return order.provider === "culqi" || (order.provider === "paddle" && !order.ending);
+  return !!order.checkout && order.provider !== "culqi";
+}
+
 export class PaymentsUseCase {
   constructor(
     private readonly deps: {
@@ -102,11 +108,7 @@ export class PaymentsUseCase {
               ending: order.ending,
               paidUntil: order.paidUntil?.toISOString() ?? null,
               canManage: !!order.customer && !!provider?.createCustomerPortalSession,
-              canCancel:
-                !!provider?.cancel &&
-                (order.provider === "culqi"
-                  ? !!order.subscription
-                  : !!order.checkout && !order.subscription),
+              canCancel: !!provider?.cancel && canCancel(order),
               url: order.url,
             }
           : null,
@@ -166,7 +168,7 @@ export class PaymentsUseCase {
     const provider = this.provider(order.provider);
     if (input.action === "portal" && order.customer && provider.createCustomerPortalSession)
       return { url: await provider.createCustomerPortalSession(order) };
-    if (input.action === "cancel" && provider.cancel && (order.subscription || order.checkout)) {
+    if (input.action === "cancel" && provider.cancel && canCancel(order)) {
       await provider.cancel(order);
       // Culqi returns a definitive deletion result and the resource may no longer exist.
       if (order.provider === "culqi") {

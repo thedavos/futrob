@@ -1,3 +1,4 @@
+import { asActorId, type ActorId } from "@futrob/shared-kernel";
 import { createHash } from "node:crypto";
 import type { PaymentOrder, Receipt } from "@futrob/billing";
 import type { EmailSenderPort } from "@futrob/notifications";
@@ -135,12 +136,17 @@ const message = z.object({
   order_id: z.string(),
   subject: z.string(),
   body: z.string(),
+  actor_id: z.string().transform(asActorId),
   verified_email: z.email(),
   attempts: z.number(),
 });
-export async function dispatchBillingMail(pool: Pool, sender: EmailSenderPort) {
+export async function dispatchBillingMail(
+  pool: Pool,
+  sender: EmailSenderPort,
+  contact: (actorId: ActorId) => Promise<string | undefined>,
+) {
   const result = await pool.query(`WITH pending AS (
- SELECT m.id,c.verified_email FROM billing_communications m
+ SELECT m.id,c.actor_id,c.verified_email FROM billing_communications m
  JOIN billing_purchase_consents c ON c.order_id=m.order_id
  JOIN billing_orders o ON o.id=m.order_id
  WHERE NOT m.obsolete AND m.accepted_at IS NULL AND m.next_attempt<=now()
@@ -148,12 +154,22 @@ export async function dispatchBillingMail(pool: Pool, sender: EmailSenderPort) {
  AND (m.kind<>'reminder' OR (o.phase='active' AND NOT o.ending AND o.paid_until>now()))
  ORDER BY m.next_attempt LIMIT 5 FOR UPDATE OF m SKIP LOCKED)
  UPDATE billing_communications m SET attempts=attempts+1,next_attempt=now()+interval '5 minutes'
- FROM pending p WHERE m.id=p.id RETURNING m.*,p.verified_email`);
+ FROM pending p WHERE m.id=p.id RETURNING m.*,p.actor_id,p.verified_email`);
   for (const raw of result.rows) {
     const row = message.parse(raw);
+    // Consent is historical evidence. Recheck each recipient immediately before dispatch,
+    // even on retries or when erasure started after this batch was claimed.
+    const email = await contact(row.actor_id);
+    if (!email || email !== row.verified_email) {
+      await pool.query(
+        "UPDATE billing_communications SET obsolete=true,next_attempt=NULL WHERE id=$1 AND accepted_at IS NULL",
+        [row.id],
+      );
+      continue;
+    }
     const response = await sender.send({
       idempotencyKey: "billing-" + row.id,
-      to: row.verified_email,
+      to: email,
       subject: row.subject,
       text: row.body,
       headers: {},
