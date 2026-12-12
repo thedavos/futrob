@@ -10,6 +10,7 @@ import type {
 import { SHELL_PERMISSIONS, normalizeAuthorizationScope } from "@/context/permissions.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { reconcileDeletionRead } from "./account/account-queries.ts";
 import { identityBrowserClient } from "./identity-browser-client.ts";
 
 export type SaveOnboardingProgressFn = (
@@ -38,6 +39,8 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
     queryKey: [...queryKeys.identity.bootstrap(), normalizedScope] as const,
     enabled,
     queryFn: async ({ signal }): Promise<GetMeBootstrapResponse> => {
+      const deletionKey = queryKeys.identity.accountDeletion();
+      const deletionVersion = queryClient.getQueryState(deletionKey)?.dataUpdateCount;
       const data = await browserSdkClient().identity.getBootstrap(
         {
           organizationId: normalizedScope.organizationId,
@@ -52,7 +55,8 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
         },
         { signal },
       );
-      queryClient.setQueryData(queryKeys.identity.accountDeletion(), data.deletion);
+      await reconcileDeletionRead(queryClient, data.deletion, deletionVersion, signal);
+      if (signal.aborted) return data;
       queryClient.setQueryData(queryKeys.identity.onboardingStatus(), data.onboarding);
       queryClient.setQueryData(queryKeys.identity.preferences(), data.preferences);
       queryClient.setQueryData(queryKeys.organizations.mine(), { memberships: data.memberships });
