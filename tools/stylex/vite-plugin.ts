@@ -57,6 +57,8 @@ export function futrobStylex(): Plugin {
   return withUnrefCssPoll(
     withoutWatchModeImportCrawl(
       stylex.vite({
+        // Keep shared rules in the root stylesheet even when a lazy route emits CSS first.
+        cssInjectionTarget: (file) => /^styles(?:-[\w-]+)?\.css$/.test(path.basename(file)),
         useCSSLayers: { before: ["reset"] },
         runtimeInjection: false,
         dev: process.env.NODE_ENV !== "production",
