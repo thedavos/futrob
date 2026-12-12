@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { CheckCircleIcon, ClockIcon, MinusCircleIcon } from "@phosphor-icons/react";
 import type {
@@ -83,7 +83,9 @@ export interface PlanRequestControls {
 export function PlanSummaryCard({
   plan,
   request,
+  payments,
 }: {
+  payments?: (manual: ReactNode) => ReactNode;
   readonly plan: Plan;
   readonly request?: PlanRequestControls;
 }) {
@@ -106,6 +108,51 @@ export function PlanSummaryCard({
         return t("billing.plan.status.lapsed", { plan: t(planNameKey(status.planKey)) });
     }
   })();
+  const manual = (
+    <>
+      {pending || options.length > 0 ? (
+        request?.canRequest ? (
+          <div {...applyStyles(styles.actions)}>
+            {pending ? (
+              <Button
+                disabled={request.busy}
+                onClick={request.onCancel}
+                type="button"
+                variant="outline"
+              >
+                {t("billing.request.cancel")}
+              </Button>
+            ) : (
+              options.map((planKey, index) => (
+                <Button
+                  disabled={request.busy}
+                  key={planKey}
+                  onClick={() => request.onRequest(planKey)}
+                  type="button"
+                  variant={index === 0 ? "default" : "outline"}
+                >
+                  {t("billing.request.action", { plan: t(planNameKey(planKey)) })}
+                </Button>
+              ))
+            )}
+          </div>
+        ) : (
+          <Caption>{t("billing.request.staffOnly")}</Caption>
+        )
+      ) : null}
+      {options.length === 0 ? (
+        <Caption>
+          {t("billing.plan.topPlan")}{" "}
+          <TextLink render={<Link to="/pricing" />}>{t("billing.plan.compare")}</TextLink>
+        </Caption>
+      ) : (
+        <Caption>
+          {t("billing.request.hint")}{" "}
+          <TextLink render={<Link to="/pricing" />}>{t("billing.plan.compare")}</TextLink>
+        </Caption>
+      )}
+    </>
+  );
   return (
     <Card aria-labelledby={headingId} {...applyStyles(styles.panel)}>
       <CardHeader className={styles.header}>
@@ -141,47 +188,8 @@ export function PlanSummaryCard({
             </AlertDescription>
           </Alert>
         ) : null}
-        {pending || options.length > 0 ? (
-          request?.canRequest ? (
-            <div {...applyStyles(styles.actions)}>
-              {pending ? (
-                <Button
-                  disabled={request.busy}
-                  onClick={request.onCancel}
-                  type="button"
-                  variant="outline"
-                >
-                  {t("billing.request.cancel")}
-                </Button>
-              ) : (
-                options.map((planKey, index) => (
-                  <Button
-                    disabled={request.busy}
-                    key={planKey}
-                    onClick={() => request.onRequest(planKey)}
-                    type="button"
-                    variant={index === 0 ? "default" : "outline"}
-                  >
-                    {t("billing.request.action", { plan: t(planNameKey(planKey)) })}
-                  </Button>
-                ))
-              )}
-            </div>
-          ) : (
-            <Caption>{t("billing.request.staffOnly")}</Caption>
-          )
-        ) : null}
-        {options.length === 0 ? (
-          <Caption>
-            {t("billing.plan.topPlan")}{" "}
-            <TextLink render={<Link to="/pricing" />}>{t("billing.plan.compare")}</TextLink>
-          </Caption>
-        ) : (
-          <Caption>
-            {t("billing.request.hint")}{" "}
-            <TextLink render={<Link to="/pricing" />}>{t("billing.plan.compare")}</TextLink>
-          </Caption>
-        )}
+        {payments ? payments(pending ? null : manual) : null}
+        {!payments || pending ? manual : null}
       </CardContent>
     </Card>
   );

@@ -38,6 +38,7 @@ function serve(input: {
   readonly allowed: boolean;
   /** The organizer bundle carries the request capability; staff do not. */
   readonly canRequest?: boolean;
+  readonly payments?: (body: unknown) => Response;
   readonly plan?: () => Response;
   readonly planRequest?: (method: string, body: unknown) => Response;
 }) {
@@ -48,6 +49,18 @@ function serve(input: {
     }
     if (url.pathname === "/api/v1/organizations/org-1/billing/plan" && input.plan) {
       return input.plan();
+    }
+    if (url.pathname === "/api/v1/organizations/org-1/billing/payments") {
+      return (
+        input.payments?.(JSON.parse(String(init?.body))) ??
+        Response.json({
+          enabled: false,
+          provider: null,
+          publicKey: null,
+          order: null,
+          receipts: [],
+        })
+      );
     }
     if (url.pathname === "/api/v1/organizations/org-1/billing/plan-request" && input.planRequest) {
       return input.planRequest(
@@ -81,6 +94,29 @@ afterEach(() => {
 });
 
 describe("organization plan page", () => {
+  it("offers checkout or manual requests according to the server country route", async () => {
+    const user = userEvent.setup();
+    serve({
+      allowed: true,
+      canRequest: true,
+      plan: () => Response.json(freePlanFixture),
+      payments: (body) =>
+        Response.json({
+          enabled: true,
+          provider: JSON.stringify(body).includes('"PE"') ? "stripe" : null,
+          publicKey: null,
+          order: null,
+          receipts: [],
+        }),
+    });
+    renderRoute();
+    expect(await screen.findByRole("button", { name: /Contratar Pro/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Solicitar Pro" })).toBeNull();
+    const country = screen.getByLabelText(/País de facturación/);
+    await user.clear(country);
+    await user.type(country, "br");
+    expect(await screen.findByRole("button", { name: "Solicitar Pro" })).toBeTruthy();
+  });
   it("reserves the plan layout while loading, keeps status outside aria-busy, and hides the provisional table", async () => {
     render(
       <I18nProvider initialLocale="es">

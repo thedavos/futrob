@@ -1,5 +1,7 @@
 import { RequirePremiumAnalyticsUseCase } from "@futrob/analytics";
 import {
+  PaymentsUseCase,
+  type PaymentSettings,
   AssignOrganizationPlanUseCase,
   CancelOrganizationPlanRequestUseCase,
   CheckOrganizationFeatureUseCase,
@@ -49,6 +51,7 @@ import {
   PostgresSubscriptionRepository,
 } from "@/adapters/billing/subscriptions.ts";
 
+import { PostgresPaymentStore } from "@/adapters/billing/payments/store.ts";
 export function createBillingModule(
   pool: Pool | undefined,
   authorization: AuthorizationPort,
@@ -57,6 +60,7 @@ export function createBillingModule(
     readonly clock: ClockPort;
     readonly ids: IdGeneratorPort;
     /** Without it the catalog is read on every call. */
+    readonly payments?: PaymentSettings;
     readonly cachePlanCatalog?: boolean;
   },
 ) {
@@ -93,7 +97,19 @@ export function createBillingModule(
   const releaseQuota = new ReleaseOrganizationQuotaUseCase(ledger);
   const premiumAnalyticsAccess = new BillingPremiumAnalyticsAccess(resolve);
 
+  const store = pool ? new PostgresPaymentStore(pool) : undefined;
   return {
+    payments:
+      store && shared.payments
+        ? new PaymentsUseCase({
+            ...deps,
+            settings: shared.payments,
+            store,
+            subscriptions,
+            audit,
+            requests,
+          })
+        : null,
     audit,
     useCases: {
       resolveOrganizationEntitlements: resolve,
@@ -119,6 +135,7 @@ export function createBillingModule(
         resolve,
       }),
       assignOrganizationPlan: new AssignOrganizationPlanUseCase({
+        payments: store,
         authorization: deps.authorization,
         catalog,
         subscriptions,

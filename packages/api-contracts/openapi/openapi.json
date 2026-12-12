@@ -675,6 +675,48 @@
         ]
       }
     },
+    "/billing/webhooks/{processor}": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "processor",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Notification accepted",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "billingPaymentNotification",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Signed Stripe or Paddle notification (raw JSON)",
+        "security": []
+      }
+    },
     "/competitions/explore": {
       "get": {
         "parameters": [
@@ -5509,6 +5551,70 @@
           "billing"
         ],
         "summary": "Read what the organization's plan includes, for hiding what does not apply"
+      }
+    },
+    "/organizations/{organizationId}/billing/payments": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment status or session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "manageBillingPayment",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Organizer web checkout, receipts, synchronization and management",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentCommand"
+              }
+            }
+          }
+        }
       }
     },
     "/organizations/{organizationId}/billing/plan": {
@@ -34699,7 +34805,10 @@
                   "type": "string"
                 },
                 "changedByActorId": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "before": {
                   "type": [
@@ -42810,6 +42919,323 @@
           "actorId",
           "role",
           "createdAt"
+        ]
+      },
+      "PaymentCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "status"
+                ]
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              }
+            },
+            "required": [
+              "action",
+              "country"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "checkout"
+                ]
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "plan": {
+                "type": "string",
+                "enum": [
+                  "pro",
+                  "league"
+                ]
+              },
+              "card": {
+                "type": "object",
+                "properties": {
+                  "accepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "token": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^tkn_(test|live)_[A-Za-z0-9]+$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "first_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "last_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 100
+                  },
+                  "address_city": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "phone_number": {
+                    "type": "string",
+                    "pattern": "^\\d{6,15}$"
+                  }
+                },
+                "required": [
+                  "accepted",
+                  "token",
+                  "email",
+                  "first_name",
+                  "last_name",
+                  "address",
+                  "address_city",
+                  "phone_number"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "action",
+              "country",
+              "plan"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "portal"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "cancel"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "refresh"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PaymentResult": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "provider": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi",
+                  null
+                ]
+              },
+              "publicKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "order": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "pro",
+                      "league"
+                    ]
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "creating",
+                      "pending",
+                      "active",
+                      "past_due",
+                      "closed"
+                    ]
+                  },
+                  "ending": {
+                    "type": "boolean"
+                  },
+                  "paidUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "canManage": {
+                    "type": "boolean"
+                  },
+                  "canCancel": {
+                    "type": "boolean"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "id",
+                  "plan",
+                  "phase",
+                  "ending",
+                  "paidUntil",
+                  "canManage",
+                  "canCancel",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reference": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "paidAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "reference",
+                    "amount",
+                    "currency",
+                    "paidAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "enabled",
+              "provider",
+              "publicKey",
+              "order",
+              "receipts"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "PingResponse": {

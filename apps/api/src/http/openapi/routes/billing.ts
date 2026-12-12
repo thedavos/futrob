@@ -1,4 +1,6 @@
 import {
+  PaymentCommand,
+  PaymentResult,
   AssignOrganizationPlanRequest,
   AssignOrganizationPlanResponse,
   GetOrganizationEntitlementsResponse,
@@ -104,4 +106,27 @@ export const listPlanRequestsRoute = defineRoute({
     schema: ListPlanRequestsResponse,
   },
   errors: [401, 403],
+});
+
+export const paymentCommandRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/billing/payments",
+  operationId: "manageBillingPayment",
+  tags: ["billing"],
+  summary: "Organizer web checkout, receipts, synchronization and management",
+  params: pathParams(["organizationId"]),
+  body: PaymentCommand,
+  success: { status: 200, description: "Payment status or session", schema: PaymentResult },
+  errors: [400, 401, 403, 409, 503],
+});
+export const paymentHookRoute = defineRoute({
+  method: "post",
+  path: "/billing/webhooks/{processor}",
+  operationId: "billingPaymentNotification",
+  tags: ["billing"],
+  summary: "Signed Stripe or Paddle notification (raw JSON)",
+  public: true,
+  params: pathParams(["processor"]),
+  success: { status: 204, description: "Notification accepted" },
+  errors: [400, 401, 503],
 });

@@ -1,4 +1,6 @@
 import {
+  paymentCommandSchema,
+  paymentResultSchema,
   assignOrganizationPlanRequestSchema,
   assignOrganizationPlanResponseSchema,
   getOrganizationEntitlementsResponseSchema,
@@ -42,3 +44,5 @@ export const ListPlanRequestsResponse = namedSchema(
   "ListPlanRequestsResponse",
   listPlanRequestsResponseSchema,
 );
+export const PaymentCommand = namedSchema("PaymentCommand", paymentCommandSchema);
+export const PaymentResult = namedSchema("PaymentResult", paymentResultSchema);

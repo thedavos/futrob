@@ -1,0 +1,124 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vite-plus/test";
+import type { PaymentOrder } from "@futrob/billing";
+import { asOrganizationId } from "@futrob/shared-kernel";
+import { paymentSettings } from "@/di/payment-settings.ts";
+import { paddle } from "./paddle.ts";
+import { culqi } from "./culqi.ts";
+import { signedNotification } from "./transport.ts";
+
+const prices = { pro: "price_pro", league: "price_league" };
+const order: PaymentOrder = {
+  id: "order1",
+  organizationId: asOrganizationId("a"),
+  plan: "pro",
+  price: prices.pro,
+  country: "PE",
+  provider: "culqi",
+  checkout: null,
+  subscription: null,
+  phase: "creating",
+  paidUntil: null,
+  customer: null,
+  url: null,
+  ending: false,
+};
+const card = {
+  accepted: true as const,
+  email: "person@example.com",
+  address: "Avenida 123",
+  address_city: "Lima",
+  first_name: "Test",
+  last_name: "Person",
+  phone_number: "123456789",
+  token: "tkn_test_token",
+};
+describe("processor adapters", () => {
+  it("keeps payments off by default and refuses invalid settings", () => {
+    expect(paymentSettings({}, "https://example.com", fetch)).toBeUndefined();
+    expect(() =>
+      paymentSettings(
+        { BILLING_ROUTES: '{"PE":"culqi"}', BILLING_MODE: "test" },
+        "https://example.com",
+        fetch,
+      ),
+    ).toThrow("CULQI_PRICE");
+  });
+  it("verifies Paddle timestamps, signatures and exact payload", () => {
+    const verify = signedNotification("paddle", "key");
+    const body = JSON.stringify({ event_id: "evt_1", data: { custom_data: { order: order.id } } });
+    const signature =
+      "ts=123;h1=" +
+      createHmac("sha256", "key")
+        .update("123:" + body)
+        .digest("hex");
+    expect(verify(body, signature, new Date(123000))).toEqual({ event: "evt_1", order: order.id });
+    expect(verify(body + " ", signature, new Date(123000))).toBeNull();
+    expect(verify(body, signature, new Date(900000))).toBeNull();
+  });
+  it("reads a completed Paddle transaction belonging to the subscription", async () => {
+    const responses = [
+      { id: "txn_demo", checkout: { url: "https://example.com/?_ptxn=txn_demo" } },
+      { status: "completed", subscription_id: "sub_demo" },
+      { id: "sub_demo", status: "active", customer_id: "ctm_demo", scheduled_change: null },
+      [
+        {
+          id: "txn_demo",
+          subscription_id: "sub_demo",
+          currency_code: "USD",
+          billing_period: { ends_at: "2027-01-01T10:00:00Z" },
+          billed_at: "2026-12-01T10:00:00Z",
+          items: [{ price: { id: prices.pro } }],
+          details: { totals: { grand_total: "900" } },
+        },
+      ],
+    ];
+    const gateway = paddle(
+      async () => Response.json({ data: responses.shift() }),
+      prices,
+      "key",
+      "hook",
+      true,
+      "test_token",
+    );
+    const session = await gateway.createCheckoutSession(order);
+    expect(await gateway.inspect({ ...order, ...session })).toMatchObject({
+      phase: "active",
+      subscription: "sub_demo",
+      receipt: { amount: 900 },
+    });
+  });
+  it("validates the monthly Culqi plan and requires a successful charge", async () => {
+    const responses = [
+      { id: prices.pro, amount: 900, currency: "USD", interval_unit_time: 3, interval_count: 1 },
+      { id: "cus_a" },
+      { id: "crd_a" },
+      { id: "sxn_a" },
+      { id: "sxn_a", status: 1 },
+      {
+        id: "sxn_a",
+        status: 3,
+        next_billing_date: 1800000000,
+        plan: { plan_id: prices.pro, currency: "USD", amount: 900 },
+        periods: [
+          {
+            period: 1,
+            status: 1,
+            charges: [{ charge_id: "chr_a", charger_status: 1, charge_day: 1799000000 }],
+          },
+        ],
+      },
+      { id: "sxn_a", delete: true },
+    ];
+    const gateway = culqi(async () => Response.json(responses.shift()), prices, "secret", "public");
+    const session = await gateway.createCheckoutSession(order, card);
+    const pending = { ...order, ...session };
+    expect((await gateway.inspect(pending)).phase).not.toBe("active");
+    expect(await gateway.inspect(pending)).toMatchObject({
+      phase: "active",
+      receipt: { reference: "chr_a", amount: 900 },
+    });
+    await gateway.cancel?.(pending);
+    expect(responses).toHaveLength(0);
+  });
+});

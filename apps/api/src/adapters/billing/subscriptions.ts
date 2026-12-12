@@ -31,6 +31,7 @@ const subscriptionRowSchema = z.object({
   actor_id: z.string().nullable(),
   plan_key: z.string(),
   status: z.enum(["trialing", "active", "past_due", "canceled"]),
+  paid_until: pgTimestampSchema.nullable(),
   trial_ends_at: pgTimestampSchema.nullable(),
   past_due_since: pgTimestampSchema.nullable(),
   canceled_at: pgTimestampSchema.nullable(),
@@ -67,7 +68,7 @@ function stateColumns(state: SubscriptionState) {
 }
 
 const UPSERT_COLUMNS = `id, subject_type, organization_id, actor_id, plan_key, status,
-  trial_ends_at, past_due_since, canceled_at, created_at, updated_at`;
+  trial_ends_at, past_due_since, canceled_at, created_at, updated_at, paid_until`;
 
 export class PostgresSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly pool: Pool) {}
@@ -92,6 +93,7 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
     const subscription: OrganizationSubscription = {
       id: row.id,
       subject: { type: "organization", organizationId: asOrganizationId(row.organization_id) },
+      paidUntil: row.paid_until ?? undefined,
       planKey: row.plan_key,
       state: stateFromRow(row),
       createdAt: row.created_at,
@@ -127,14 +129,14 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
     const columns = stateColumns(subscription.state);
     await getPgExecutor(this.pool).query(
       `INSERT INTO billing_subscriptions (${UPSERT_COLUMNS})
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        ON CONFLICT ${conflict} DO UPDATE SET
          plan_key = EXCLUDED.plan_key,
          status = EXCLUDED.status,
          trial_ends_at = EXCLUDED.trial_ends_at,
          past_due_since = EXCLUDED.past_due_since,
          canceled_at = EXCLUDED.canceled_at,
-         updated_at = EXCLUDED.updated_at`,
+         paid_until = EXCLUDED.paid_until, updated_at = EXCLUDED.updated_at`,
       [
         subscription.id,
         subject.type,
@@ -147,6 +149,7 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
         columns.canceledAt,
         subscription.createdAt.toISOString(),
         subscription.updatedAt.toISOString(),
+        "paidUntil" in subscription ? (subscription.paidUntil?.toISOString() ?? null) : null,
       ],
     );
   }
@@ -165,7 +168,7 @@ const snapshotSchema = z.object({
 const planChangeRowSchema = z.object({
   id: z.string(),
   organization_id: z.string(),
-  changed_by_actor_id: z.string(),
+  changed_by_actor_id: z.string().nullable(),
   before_json: z.null().or(pgJsonInputSchema.pipe(snapshotSchema)),
   after_json: pgJsonInputSchema.pipe(snapshotSchema),
   reason: z.string(),
@@ -217,7 +220,7 @@ export class PostgresPlanChangeAuditRepository implements PlanChangeAuditReposit
       return {
         id: row.id,
         subject: { type: "organization", organizationId: asOrganizationId(row.organization_id) },
-        changedByActorId: asActorId(row.changed_by_actor_id),
+        changedByActorId: row.changed_by_actor_id ? asActorId(row.changed_by_actor_id) : null,
         before: row.before_json === null ? null : toSnapshot(row.before_json),
         after: toSnapshot(row.after_json),
         reason: row.reason,

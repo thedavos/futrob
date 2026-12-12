@@ -15,6 +15,7 @@ import {
   shouldUseJsonLogs,
   styledConsoleCorrelationLogger,
 } from "@/context/styled-console-logger.ts";
+import { paymentSettings } from "@/di/payment-settings.ts";
 import { createModules } from "@/di/create-modules.ts";
 import {
   rateLimitSettingsFromEnv,
@@ -69,7 +70,10 @@ const rateLimit = rateLimitSettingsFromEnv(env.rateLimitFingerprintSecret, proce
   apiConsoleLogger.error(error.code, { variable: error.variable, reason: error.message }),
 );
 
+const payments = paymentSettings(process.env, env.webBaseUrl, fetch);
+if (payments && !pool) throw new Error("Payments require Postgres");
 const modules = createModules({
+  payments,
   fetcher: fetch,
   eaClubsBaseUrl: env.eaClubsBaseUrl,
   pool,
@@ -81,6 +85,21 @@ const modules = createModules({
   cachePlanCatalog: true,
   authInternal,
 });
+let syncing = false;
+const paymentTimer = modules.billing.payments
+  ? setInterval(async () => {
+      if (syncing) return;
+      syncing = true;
+      const failed = () => apiConsoleLogger.error("billing.reconciliation.failed", {});
+      try {
+        await modules.billing.payments?.reconcile(failed);
+      } catch {
+        failed();
+      } finally {
+        syncing = false;
+      }
+    }, 15000).unref()
+  : undefined;
 const rateLimitPurgeSchedule = startRateLimitWindowPurge({
   pool: rateLimitPool,
   clock: { now: () => new Date() },
@@ -131,6 +150,7 @@ let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
+  clearInterval(paymentTimer);
   apiConsoleLogger.info("server.stopping", { signal });
   await Promise.race([
     new Promise<void>((resolve) => server.close(() => resolve())),

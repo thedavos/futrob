@@ -109,6 +109,8 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
 
   readonly "billing.plan.status.trialing": { readonly date: string };
   readonly "billing.plan.status.lapsed": { readonly plan: string };
+  readonly "billing.pay.via": { readonly provider: string };
+  readonly "billing.pay.buy": { readonly plan: string; readonly price: number };
   readonly "billing.request.action": { readonly plan: string };
   readonly "billing.request.pending": {
     readonly current: string;

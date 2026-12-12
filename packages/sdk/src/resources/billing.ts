@@ -1,5 +1,8 @@
 import {
   assignOrganizationPlanRequestSchema,
+  paymentCommandSchema,
+  paymentResultSchema,
+  type PaymentCommandInput,
   assignOrganizationPlanResponseSchema,
   getOrganizationEntitlementsResponseSchema,
   getOrganizationPlanResponseSchema,
@@ -39,6 +42,19 @@ export function isPlanGatedErrorCode(code: string): code is PlanGatedErrorCode {
 
 export function createBillingResource(http: HttpClient) {
   return {
+    async payment(
+      organizationId: string,
+      input: PaymentCommandInput,
+      options: RequestOptions = {},
+    ) {
+      return http.request({
+        path: apiPath("organizations", organizationId, "billing", "payments"),
+        method: "POST",
+        body: paymentCommandSchema.parse(input),
+        options,
+        parse: (data) => paymentResultSchema.parse(data),
+      });
+    },
     /** Anonymous pricing catalog; works on a client without `getAccessToken`. */
     async listPublicPlans(options: RequestOptions = {}): Promise<ListPublicPlansResponse> {
       return http.request({
