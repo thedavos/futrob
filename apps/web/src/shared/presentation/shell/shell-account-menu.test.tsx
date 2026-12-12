@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useQuery } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -29,14 +30,22 @@ const { isSuperuser } = vi.hoisted(() => ({
   isSuperuser: vi.fn(() => ({ allowed: false })),
 }));
 
+let sessionName = "Alex";
+function readSession() {
+  return { user: { id: "user-1", name: sessionName, email: "alex@example.test" } };
+}
 vi.mock("@/modules/identity/auth-client.ts", () => ({
   authClient: {
-    useSession: () => ({
-      data: { user: { id: "user-1", name: "Alex", email: "alex@example.test" } },
-      isPending: false,
-      refetch: async () => undefined,
-    }),
-    updateUser: async () => ({ error: null }),
+    useSession: () =>
+      useQuery({
+        queryKey: ["test-session"],
+        initialData: readSession,
+        queryFn: readSession,
+      }),
+    updateUser: async ({ name }: { name: string }) => {
+      sessionName = name;
+      return { error: null };
+    },
     changePassword: vi.fn(),
   },
 }));
@@ -69,6 +78,7 @@ const viewport = {
 };
 
 beforeEach(() => {
+  sessionName = "Alex";
   isSuperuser.mockReturnValue({ allowed: false });
   vi.stubGlobal("PointerEvent", MouseEvent);
   viewport.wide = false;
@@ -258,6 +268,58 @@ describe("account menu in mobile navigation", () => {
     act(() => viewport.cross(false));
     expect(name).toHaveValue("Alex Ruiz");
     expect(name).toHaveFocus();
+  });
+
+  it.each([false, true])(
+    "refreshes the page after saving in Account (draft: %s)",
+    async (editing) => {
+      renderMobileShell("/player/profile");
+      const pageName = await screen.findByLabelText("Nombre visible");
+      if (editing) fireEvent.change(pageName, { target: { value: "Mi borrador" } });
+      const user = await openAccountMenu();
+      await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
+      const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
+      fireEvent.change(within(dialog).getByLabelText("Nombre visible"), {
+        target: { value: "Lucía Díaz" },
+      });
+      await user.click(within(dialog).getByRole("button", { name: "Guardar perfil" }));
+      await within(dialog).findByText(/Perfil guardado/);
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(pageName).toHaveValue(editing ? "Mi borrador" : "Lucía Díaz");
+      const identity = screen.getByRole("region", { name: "Identidad visible" });
+      expect(within(identity).getByText(editing ? "MB" : "LD")).toBeInTheDocument();
+    },
+  );
+
+  it("leaves Account, its draft and the mobile sheet open for modified shortcuts", async () => {
+    const router = renderMobileShell();
+    const user = await openAccountMenu();
+    const sheet = screen.getByRole("dialog", { name: "Navegación", hidden: true });
+    await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
+    const name = within(dialog).getByLabelText("Nombre visible");
+    fireEvent.change(name, { target: { value: "Mi borrador" } });
+    const link = within(dialog).getByRole("link", { name: "Gestionar datos de juego" });
+    for (const modifier of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) {
+      // Observe the click after the router, then suppress jsdom's unsupported navigation.
+      let prevented = false;
+      window.addEventListener(
+        "click",
+        (event) => {
+          prevented = event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      fireEvent.click(link, { [modifier]: true });
+      expect(prevented).toBe(false);
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    }
+    expect(name).toHaveValue("Mi borrador");
+    expect(dialog).toBeInTheDocument();
+    expect(sheet).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/player");
   });
 
   it("closes Profile and the navigation sheet when following a shortcut", async () => {

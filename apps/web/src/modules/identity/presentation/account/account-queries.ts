@@ -39,11 +39,33 @@ export function useRevokeSessionMutation(auth: AccountAuth) {
   });
 }
 
-export function useAccountDeletionQuery(enabled = true) {
+export function useAccountDeletionQuery() {
   return useQuery({
     queryKey: queryKeys.identity.accountDeletion(),
     queryFn: () => identityBrowserClient.getAccountDeletion(),
+  });
+}
+
+const deletionAvailabilityKey = [...queryKeys.identity.accountDeletion(), "availability"] as const;
+
+/** A failed availability refresh belongs in Account. Sharing the gate's error would unmount it. */
+export function useDeletionAvailabilityQuery(enabled: boolean) {
+  const client = useQueryClient();
+  const gateKey = queryKeys.identity.accountDeletion();
+  return useQuery({
+    queryKey: deletionAvailabilityKey,
     enabled,
+    // Reuse a fresh bootstrap read without extending its lifetime.
+    initialData: () => client.getQueryData<AccountDeletionStatusDto>(gateKey),
+    initialDataUpdatedAt: () => client.getQueryState(gateKey)?.dataUpdatedAt,
+    queryFn: async ({ signal }) => {
+      const status = await identityBrowserClient.getAccountDeletion();
+      // A scheduled deletion discovered here must still lock the rest of the app.
+      if (!signal.aborted && status.deletion.status === "scheduled") {
+        client.setQueryData(gateKey, status);
+      }
+      return status;
+    },
   });
 }
 
@@ -52,11 +74,10 @@ export function useRequestAccountDeletionMutation() {
   return useMutation({
     mutationFn: (password: string) => identityBrowserClient.requestAccountDeletion({ password }),
     onSuccess: (status) => {
-      queryClient.setQueryData(queryKeys.identity.accountDeletion(), status);
+      queryClient.setQueriesData({ queryKey: queryKeys.identity.accountDeletion() }, status);
     },
     // A 409 means new blockers: reload them so the section lists what to resolve.
-    onError: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.identity.accountDeletion() }),
+    onError: () => queryClient.invalidateQueries({ queryKey: deletionAvailabilityKey }),
   });
 }
 
@@ -65,7 +86,7 @@ export function useCancelAccountDeletionMutation() {
   return useMutation({
     mutationFn: () => identityBrowserClient.cancelAccountDeletion(),
     onSuccess: (status: AccountDeletionStatusDto) => {
-      queryClient.setQueryData(queryKeys.identity.accountDeletion(), status);
+      queryClient.setQueriesData({ queryKey: queryKeys.identity.accountDeletion() }, status);
     },
   });
 }

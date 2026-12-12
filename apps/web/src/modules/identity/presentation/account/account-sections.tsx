@@ -18,8 +18,6 @@ import {
   SelectValue,
   Switch,
 } from "@futrob/ui";
-import * as stylex from "@stylexjs/stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
 import { sidebarLayoutSchema, type SidebarLayoutDto } from "@futrob/api-contracts";
 import { emailChangeProblem, PASSWORD_MAX_LENGTH, passwordChangeProblem } from "@futrob/sdk";
 import {
@@ -39,11 +37,6 @@ import type { AccountAuth } from "./account-auth.ts";
 import { useAccountSessionsQuery } from "./account-queries.ts";
 import { styles } from "./account.styles.ts";
 import { SettingRow, SettingsGroup } from "./setting-row.tsx";
-
-const sectionStyles = stylex.create({
-  pills: { display: "flex", flexWrap: "wrap", gap: "0.5rem" },
-  pill: { flexGrow: { default: 1, [media.md]: 0 } },
-});
 
 const SIDEBAR_LAYOUT_LABELS = {
   navigation: "settings.sidebarLayoutNavigation",
@@ -130,7 +123,7 @@ export function PreferencesSection() {
           <ChoiceGroup
             aria-describedby="settings-sidebar-layout-hint"
             aria-labelledby="settings-sidebar-layout"
-            className={sectionStyles.pills}
+            className={styles.layoutChoices}
             disabled={preferences.isPending}
             onValueChange={(value) => {
               const sidebarLayout = sidebarLayoutSchema.parse(value);
@@ -145,7 +138,7 @@ export function PreferencesSection() {
             {sidebarLayoutSchema.options.map((value) => (
               <ChoiceGroupItem
                 appearance="pill"
-                className={sectionStyles.pill}
+                className={styles.layoutChoice}
                 dense
                 key={value}
                 value={value}

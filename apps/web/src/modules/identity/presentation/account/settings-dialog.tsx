@@ -271,6 +271,16 @@ export function SettingsDialog({
     onOpenChange(false);
   };
   const followShortcut: ShortcutHandler = (event) => {
+    // The router leaves modified clicks to the browser. Keep both overlays and drafts intact.
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     if (!scope.isDirty()) {
       leave();
       return;
@@ -347,7 +357,8 @@ function AccountPanes({
       onValueChange={(value: AccountSection) => {
         flushSync(() => setSection(value));
         // Arrow keys only move between sections; choosing one hands focus to its panel.
-        body.current?.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')?.focus();
+        // The outgoing panel can still be visible during its exit transition.
+        body.current?.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')?.focus();
       }}
       orientation={wide ? "vertical" : "horizontal"}
       value={section}

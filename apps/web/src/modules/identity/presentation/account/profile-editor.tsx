@@ -38,11 +38,12 @@ export function ProfileEditor({
   const nameId = `${id}-name`;
   const emailId = `${id}-email`;
   const emailHintId = `${id}-email-hint`;
-  const [name, setName] = useState(identity.name);
-  const [savedName, setSavedName] = useState(identity.name);
-  const mutation = useMutation({ mutationFn: save, onSuccess: (_, value) => setSavedName(value) });
+  // Both editors follow the session unless this one has its own unsaved edit.
+  const [draft, setDraft] = useState<string | null>(null);
+  const name = draft ?? identity.name;
+  const mutation = useMutation({ mutationFn: save, onSuccess: () => setDraft(null) });
   // A failed save keeps the typed name, and with it the guard.
-  const dirty = name.trim() !== savedName;
+  const dirty = name.trim() !== identity.name;
   return (
     <form
       onSubmit={(event) => {
@@ -53,7 +54,7 @@ export function ProfileEditor({
       <DirtyFormGuard
         dirty={dirty}
         onDiscard={() => {
-          setName(savedName);
+          setDraft(null);
           mutation.reset();
         }}
       />
@@ -101,7 +102,8 @@ export function ProfileEditor({
             id={nameId}
             maxLength={100}
             onChange={(event) => {
-              setName(event.target.value);
+              const value = event.target.value;
+              setDraft(value === identity.name ? null : value);
               mutation.reset();
             }}
             required
