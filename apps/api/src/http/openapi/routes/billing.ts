@@ -1,4 +1,6 @@
 import {
+  DisputeCommand,
+  DisputeResult,
   PaymentCommand,
   PaymentResult,
   AssignOrganizationPlanRequest,
@@ -129,4 +131,19 @@ export const paymentHookRoute = defineRoute({
   params: pathParams(["processor"]),
   success: { status: 204, description: "Notification accepted" },
   errors: [400, 401, 503],
+});
+
+export const disputeRoute = defineRoute({
+  method: "post",
+  path: "/billing/disputes",
+  operationId: "manageBillingDispute",
+  tags: ["billing"],
+  summary: "Platform superuser dispute register, evidence review and approved submission",
+  body: DisputeCommand,
+  success: {
+    status: 200,
+    description: "Dispute register, evidence or action result",
+    schema: DisputeResult,
+  },
+  errors: [400, 401, 403, 409, 503],
 });

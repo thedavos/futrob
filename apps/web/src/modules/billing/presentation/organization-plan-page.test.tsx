@@ -110,7 +110,10 @@ describe("organization plan page", () => {
         }),
     });
     renderRoute();
-    expect(await screen.findByRole("button", { name: /Contratar Pro/ })).toBeTruthy();
+    const buy = await screen.findByRole("button", { name: /Contratar Pro/ });
+    expect(buy.hasAttribute("disabled")).toBe(true);
+    await user.click(screen.getByRole("checkbox", { name: /Acepto los términos/ }));
+    expect(buy.hasAttribute("disabled")).toBe(false);
     expect(screen.queryByRole("button", { name: "Solicitar Pro" })).toBeNull();
     const country = screen.getByLabelText(/País de facturación/);
     await user.clear(country);

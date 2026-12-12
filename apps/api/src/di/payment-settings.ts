@@ -1,8 +1,27 @@
+import type { Pool } from "pg";
+import type { EmailSettings } from "./notifications.module.ts";
+import {
+  purgeOldEvidence,
+  observeBillingMail,
+  dispatchBillingMail,
+} from "@/adapters/billing/payments/communications.ts";
+import { ResendEmailSender } from "@/adapters/notifications/resend-email-sender.ts";
 import type { PaymentSettings, Processor } from "@futrob/billing";
 import { z } from "zod";
 import { stripe } from "@/adapters/billing/payments/stripe.ts";
 import { paddle } from "@/adapters/billing/payments/paddle.ts";
 import { culqi } from "@/adapters/billing/payments/culqi.ts";
+
+let lastPurge = 0;
+export async function runBillingMaintenance(pool: Pool, sender: EmailSettings["sender"]) {
+  if (Date.now() - lastPurge > 86400000) {
+    await purgeOldEvidence(pool);
+    lastPurge = Date.now();
+  }
+  if (sender && sender !== "memory") await dispatchBillingMail(pool, sender);
+  if (sender instanceof ResendEmailSender && process.env.BILLING_TRACK_DELIVERY === "true")
+    await observeBillingMail(pool, (id) => sender.lastEvent(id));
+}
 
 const processor = z.enum(["stripe", "paddle", "culqi"]);
 export function paymentSettings(

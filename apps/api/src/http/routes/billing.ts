@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import {
   assignOrganizationPlanResponseSchema,
   paymentResultSchema,
+  disputeResultSchema,
   getOrganizationEntitlementsResponseSchema,
   getOrganizationPlanResponseSchema,
   listPlanRequestsResponseSchema,
@@ -19,6 +20,7 @@ import { createOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/
 import {
   assignOrganizationPlanRoute,
   paymentCommandRoute,
+  disputeRoute,
   paymentHookRoute,
   cancelOrganizationPlanRequestRoute,
   getOrganizationEntitlementsRoute,
@@ -63,6 +65,19 @@ export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
   const { billing } = deps.modules;
   const secured = createServiceOpenApiRouter(deps);
 
+  secured.openapi(disputeRoute, async (c) => {
+    if (c.get("authMode") !== "bff") return failureToHttp({ code: "billing.forbidden" }, 403);
+    if (!billing.disputes)
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    try {
+      const response = await billing.disputes.execute(c.get("actorId"), c.req.valid("json"));
+      return jsonResponse(disputeResultSchema.parse(response));
+    } catch (error) {
+      if (error instanceof BillingForbidden) return failureToHttp(error, 403);
+      if (error instanceof InvalidSubscription) return failureToHttp(error, 409);
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    }
+  });
   secured.openapi(paymentCommandRoute, async (c) => {
     const input = c.req.valid("json");
     if (c.get("authMode") !== "bff") return failureToHttp({ code: "billing.forbidden" }, 403);

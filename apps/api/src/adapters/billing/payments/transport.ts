@@ -1,3 +1,4 @@
+import { parseNotice } from "./notices.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { PaymentProviderUnavailable, CheckoutDeclined, type PaymentOrder } from "@futrob/billing";
 import { z } from "zod";
@@ -81,6 +82,8 @@ export function signedNotification(kind: "stripe" | "paddle", secret: string) {
     )
       return null;
     const payload: unknown = JSON.parse(body);
+    const notice = parseNotice(kind, body);
+    if (notice) return { event: notice.eventId, order: "", notice };
     const metadata = z.object({ order: z.string().optional() }).nullish();
     if (stripe) {
       const details = z.object({ metadata }).nullish();

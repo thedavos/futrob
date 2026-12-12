@@ -1,6 +1,9 @@
 import {
   assignOrganizationPlanRequestSchema,
   paymentCommandSchema,
+  disputeCommandSchema,
+  disputeResultSchema,
+  type DisputeCommand,
   paymentResultSchema,
   type PaymentCommandInput,
   assignOrganizationPlanResponseSchema,
@@ -42,6 +45,15 @@ export function isPlanGatedErrorCode(code: string): code is PlanGatedErrorCode {
 
 export function createBillingResource(http: HttpClient) {
   return {
+    async dispute(input: DisputeCommand, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("billing", "disputes"),
+        method: "POST",
+        body: disputeCommandSchema.parse(input),
+        options,
+        parse: (data) => disputeResultSchema.parse(data),
+      });
+    },
     async payment(
       organizationId: string,
       input: PaymentCommandInput,

@@ -30,6 +30,12 @@ export const Route = createFileRoute("/api/v1/organizations/$organizationId/bill
               400,
             );
           }
+          // Replace all browser-supplied provenance. CF-Connecting-IP is trusted only on Workers.
+          if (parsed.data.action === "checkout") {
+            parsed.data.clientIp =
+              "cf" in request ? (request.headers.get("cf-connecting-ip") ?? undefined) : undefined;
+            parsed.data.userAgent = request.headers.get("user-agent")?.slice(0, 384);
+          }
           const { client } = await createAuthenticatedProductApiClient(request);
           return jsonResponse(
             await client.billing.payment(params.organizationId, parsed.data, {

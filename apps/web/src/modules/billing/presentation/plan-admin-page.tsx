@@ -122,7 +122,14 @@ export function PlanAdminPageView({ state }: { readonly state: PlanAdminState })
       body = <RetryAlert message={t("billing.admin.error")} retry={state.retry} t={t} />;
       break;
     case "ready":
-      body = <PlanAdminContent refreshRetry={state.refreshRetry} requests={state.requests} />;
+      body = (
+        <>
+          <Button variant="outline" render={<Link to="/admin/billing/disputes" />}>
+            {t("billing.disputes.title")}
+          </Button>
+          <PlanAdminContent refreshRetry={state.refreshRetry} requests={state.requests} />
+        </>
+      );
       break;
     default: {
       const _exhaustive: never = state;

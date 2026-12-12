@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { DisputeCenter } from "./dispute-center.tsx";
 
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -84,6 +85,57 @@ afterEach(() => {
 });
 
 describe("plan admin page", () => {
+  it("requires explicit approval of the displayed evidence before a Stripe submission", async () => {
+    const commands: string[] = [];
+    vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
+      if (String(request).includes("effective-access")) return Response.json(access(true));
+      const body = JSON.parse(String(init?.body));
+      commands.push(body.action);
+      if (body.action === "list")
+        return Response.json({
+          kind: "list",
+          more: false,
+          cases: [
+            {
+              provider: "stripe",
+              externalId: "dp_1",
+              amount: 900,
+              currency: "USD",
+              reason: "fraudulent",
+              status: "open",
+              reference: "in_1",
+              recorded: "2026-12-01T00:00:00.000Z",
+              deadline: null,
+              submitted: false,
+            },
+          ],
+        });
+      if (body.action === "report")
+        return Response.json({
+          kind: "report",
+          canSubmit: true,
+          text: "Verified proof",
+          digest: "a".repeat(64),
+          recommendation: "review",
+        });
+      return Response.json({ kind: "saved" });
+    });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider initialLocale="es">
+          <DisputeCenter />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Ver expediente" }));
+    const button = await screen.findByRole("button", { name: "Enviar pruebas a Stripe" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(commands).not.toContain("submit");
+    await user.click(screen.getByRole("checkbox", { name: /Revisé el expediente/ }));
+    await user.click(button);
+    await waitFor(() => expect(commands).toContain("submit"));
+  });
   it("mirrors the admin layout while permissions load", () => {
     vi.stubGlobal(
       "fetch",

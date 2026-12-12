@@ -5,7 +5,7 @@ La organización tiene una suscripción mensual. El organizador la gestiona en *
 ## Puesta en marcha
 
 1. Crea la cuenta comercial, completa la verificación y registra el banco en cada proveedor elegido. Configura la moneda de liquidación, el calendario de retiros, los impuestos, los recibos y los avisos de impago en esos paneles. En Perú, comprueba la aceptación de tu entidad antes de activar el proveedor. Que el comprador esté en EE. UU. no permite abrir una cuenta Stripe peruana.
-2. Aplica la migración 0080 con `npm run migrate -w @futrob/api` en tu base de prueba. Despliega API y web compatibles antes de habilitar cobros. Usa bases y cuentas independientes para pruebas y producción. Las claves privadas se configuran exclusivamente en el servidor API.
+2. Aplica las migraciones 0080 y 0081 con `npm run migrate -w @futrob/api` en tu base de prueba. Despliega API y web compatibles antes de habilitar cobros. Usa bases y cuentas independientes para pruebas y producción. Las claves privadas se configuran exclusivamente en el servidor API.
 3. Crea dos precios mensuales sin prueba gratuita, cupones, pago inicial distinto ni cantidades variables. Pro cuesta USD 9 y Liga USD 29. Usa los identificadores de **precio** para Stripe y Paddle, y de **plan** para Culqi. Mantén los importes alineados con `MONTHLY_PRICE_USD`. Stripe y Paddle muestran el importe definitivo en su checkout. Culqi valida importe, moneda e intervalo antes de registrar la tarjeta.
 4. Configura `WEB_BASE_URL`, `BILLING_MODE=test` y las variables de [apps/api/.env.example](../apps/api/.env.example). Reinicia la API. Elige una de las siguientes configuraciones.
 
@@ -32,6 +32,32 @@ La API Node consulta la cola cada 15 segundos. Las notificaciones válidas adela
 
 El historial muestra los últimos 24 cobros observados. El proveedor es la fuente contable para liquidaciones, comisiones, devoluciones, disputas, facturas y periodos omitidos durante una caída prolongada. Las devoluciones y contracargos requieren revisión manual y, cuando corresponda, cancelar la suscripción en el proveedor. Los cambios automáticos se auditan con actor nulo.
 
+## Disputas y reembolsos
+
+Desde **Planes y solicitudes** entra en **Disputas y reembolsos** (`/admin/billing/disputes`). Solo un superusuario puede consultar, exportar o enviar pruebas mediante el BFF. La cola prioriza las disputas abiertas y muestra una alerta cuando quedan hasta 72 horas. Mantén activos los avisos de las pasarelas y revisa sus paneles a diario, incluso cuando Futrob no indique un vencimiento.
+
+### Configuración por proveedor
+
+- **Stripe**. Añade `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `refund.created`, `refund.updated` y `refund.failed` al webhook anterior. La integración consulta el intento de pago o el cargo para recuperar 3DS cuando esté disponible. Requiere lectura de esos recursos y de disputas, además de escritura de disputas para enviar una respuesta. Comprueba las reglas de autenticación de tu cuenta.
+- **Paddle**. Suscribe `adjustment.created` y `adjustment.updated`. Los avisos de contracargo, el contracargo y su reversión se agrupan por transacción. Coordina la defensa con Paddle. Registra un cierre manual con el identificador de transacción y la misma referencia si Paddle comunica el resultado por otra vía.
+- **Culqi**. Registra el caso manualmente con su identificador, el identificador de cargo que aparece en el recibo, el importe en unidades menores, la moneda, el motivo y la fecha límite local. Usa los mismos identificadores para registrar el resultado. Sigue las instrucciones y el plazo que comunique Culqi.
+
+### Preparar una respuesta
+
+1. Coteja el caso con el proveedor. Si falta el vínculo al recibo, revisa la conciliación. Los eventos firmados pueden llegar antes del cobro. Un vínculo ambiguo o un importe incompatible impide adjuntar las pruebas del pedido.
+2. Revisa el texto en inglés, las fechas UTC y las cantidades en unidades menores. La cuenta que inició la compra y la actividad de la organización por sí solas no acreditan la identidad del titular. Las sincronizaciones incluyen tareas automáticas. Para un cobro desconocido, comprueba autenticación y uso de la cuenta. Para cancelaciones, verifica cuándo se pidió la baja y su fecha efectiva. Ante una devolución, aporta el comprobante y evita duplicarla.
+3. Añade notas verificables del contacto con el cliente. Las notas forman parte de la respuesta. Omite datos de terceros, tarjetas, secretos e información irrelevante. Puedes descargar el PDF, revisar los caracteres y presentarlo por el canal del proveedor. El SHA-256 corresponde al texto fuente.
+4. Para un caso firmado de Stripe con recibo y consentimiento, revisa el texto completo y confirma el envío definitivo. Se remite el texto en `evidence[uncategorized_text]`. Futrob verifica la huella, consulta el estado remoto, el importe, el cargo y el plazo, y usa una clave de idempotencia por disputa. Ante una respuesta incierta revisa primero el panel. Si hay pruebas previamente cargadas, reembolso que cubre la disputa, más de 19 000 caracteres o necesitas adjuntos, usa el panel de Stripe.
+5. Comprueba el resultado con la pasarela. Registrar una devolución en Futrob solo documenta una operación ya realizada. Las decisiones, los plazos y la aceptación de las pruebas dependen del proveedor y del emisor.
+
+### Consentimiento, correo y conservación
+
+El checkout exige un correo de cuenta verificado y la aceptación explícita del cobro recurrente. Guarda el texto aceptado, la versión legal, el precio ofrecido, la cuenta, el país declarado, el navegador y, en Cloudflare Workers, la IP de conexión. Al modificar las condiciones actualiza `CHECKOUT_VERSION`, el texto mostrado y `LEGAL_UPDATED_ON` juntos. Conserva las versiones publicadas. No se reconstruyen aceptaciones históricas.
+
+Configura `RESEND_API_KEY` y `EMAIL_FROM` con un dominio verificado. La API encola confirmaciones de cobro, recordatorios 72 horas antes de la renovación prevista, avisos de impago y de cancelación. Sin remitente los mensajes quedan pendientes. Con `BILLING_TRACK_DELIVERY=true` y permiso de lectura de correos, se consulta el último evento de Resend durante hasta 48 horas. Una aceptación de envío no demuestra entrega ni lectura. Vigila los fallos definitivos en `billing_communications` con `accepted_at IS NULL AND next_attempt IS NULL AND NOT obsolete`.
+
+Las tablas de pruebas rechazan cambios ordinarios y registran las consultas, descargas y solicitudes de envío, con una copia del texto aprobado. Restringe el acceso a PostgreSQL y protege copias y PDF exportados. La limpieza diaria con la facturación configurada elimina los datos identificativos del expediente tras 540 días desde el cierre, excepto casos abiertos o en revisión. Conserva los registros financieros. Revisa ese plazo, los textos legales y el tratamiento de datos con asesoría local antes de publicar.
+
 ### Incidencias
 
 Vigila `billing.reconciliation.failed` y las reservas que no salieron de creación.
@@ -47,4 +73,4 @@ Una interrupción entre la creación remota y el guardado local conserva la rese
 
 ### Validación antes de producción
 
-Prueba cada ruta con las credenciales de prueba de tu comercio. Verifica compra aprobada, rechazo inicial, abandono, cancelación, renovación, impago, recuperación, permisos de staff y facturas. Repite una notificación y comprueba que existe un solo cobro por referencia. Comprueba también la política de privacidad, el consentimiento recurrente, la configuración tributaria y el banco de destino. Solo entonces cambia a `BILLING_MODE=live` en producción con HTTPS, los precios reales y las credenciales correspondientes.
+Prueba cada ruta con las credenciales de prueba de tu comercio. Verifica compra aprobada, rechazo inicial, abandono, cancelación, renovación, impago, recuperación, permisos de staff y facturas. Repite una notificación y comprueba que existe un solo cobro por referencia. Simula además una disputa, un reembolso, una notificación duplicada y un aviso fuera de orden. Verifica el rechazo de accesos sin permisos, el PDF y la entrega del correo con cuentas de prueba. Comprueba también la política de privacidad, el consentimiento recurrente, la configuración tributaria y el banco de destino. Solo entonces cambia a `BILLING_MODE=live` en producción con HTTPS, los precios reales y las credenciales correspondientes.

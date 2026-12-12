@@ -1,3 +1,8 @@
+import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { evidencePdf } from "@/adapters/billing/payments/report-pdf.ts";
+import { ManageDisputes } from "@/application/billing/disputes.ts";
+import { PostgresCases } from "@/adapters/billing/payments/cases.ts";
+import { billingActivity } from "@/adapters/notifications/billing-activity.ts";
 import { RequirePremiumAnalyticsUseCase } from "@futrob/analytics";
 import {
   PaymentsUseCase,
@@ -97,8 +102,19 @@ export function createBillingModule(
   const releaseQuota = new ReleaseOrganizationQuotaUseCase(ledger);
   const premiumAnalyticsAccess = new BillingPremiumAnalyticsAccess(resolve);
 
-  const store = pool ? new PostgresPaymentStore(pool) : undefined;
+  const store = pool
+    ? new PostgresPaymentStore(pool, (actor) => verifiedBillingContact(pool, actor))
+    : undefined;
   return {
+    disputes: pool
+      ? new ManageDisputes({
+          evidencePdf,
+          authorization,
+          clock: shared.clock,
+          settings: shared.payments,
+          cases: new PostgresCases(pool, (...args) => billingActivity(pool, ...args)),
+        })
+      : null,
     payments:
       store && shared.payments
         ? new PaymentsUseCase({

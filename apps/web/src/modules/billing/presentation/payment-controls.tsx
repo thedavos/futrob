@@ -1,9 +1,11 @@
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MONTHLY_PRICE_USD } from "@futrob/billing";
+import { CHECKOUT_CONSENT, CHECKOUT_VERSION, MONTHLY_PRICE_USD } from "@futrob/billing";
 import type { PaymentStatus, PaymentCommandInput, RequestablePlanKey } from "@futrob/api-contracts";
 import {
   Button,
+  TextLink,
   Caption,
   Input,
   Field,
@@ -86,8 +88,10 @@ export function PaymentControls({
   });
   const checkout = async (plan: RequestablePlanKey) => {
     setFailed(false);
+    if (!accepted) return;
+    const consent = { accepted: true as const, locale, version: CHECKOUT_VERSION };
     if (data?.provider !== "culqi") {
-      action.mutate({ action: "checkout", plan, country });
+      action.mutate({ action: "checkout", plan, country, ...consent });
       return;
     }
     if (!accepted || !data.publicKey) return;
@@ -101,6 +105,7 @@ export function PaymentControls({
           action: "checkout",
           plan,
           country,
+          ...consent,
           card: { ...details, token, accepted: true },
         });
       });
@@ -121,13 +126,21 @@ export function PaymentControls({
             maxLength={2}
             disabled={action.isPending}
             value={country}
-            onChange={(e) => setCountry(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              setAccepted(false);
+              setCountry(e.target.value.toUpperCase());
+            }}
           />
         </Field>
       ) : null}
       {status.isError || failed || action.isError ? (
         <Alert variant="warning">
           <AlertDescription>{t("billing.pay.error")}</AlertDescription>
+        </Alert>
+      ) : null}
+      {data?.provider && !order && data.contactVerified === false ? (
+        <Alert variant="warning">
+          <AlertDescription>{t("billing.disputes.verified")}</AlertDescription>
         </Alert>
       ) : null}
       {data && !data.provider ? <Caption>{t("billing.pay.unavailable")}</Caption> : null}
@@ -222,19 +235,30 @@ export function PaymentControls({
                   />
                 </Field>
               ))}
-              <div {...applyStyles(styles.planLine)}>
-                <Checkbox id={id + "terms"} checked={accepted} onCheckedChange={setAccepted} />
-                <FieldLabel htmlFor={id + "terms"}>{t("billing.pay.accept")}</FieldLabel>
-              </div>
             </>
           ) : null}
+          <div {...applyStyles(styles.planLine)}>
+            <TextLink render={<Link to="/terms" target="_blank" />}>
+              {t("legal.nav.terms")}
+            </TextLink>
+            <TextLink render={<Link to="/privacy" target="_blank" />}>
+              {t("legal.nav.privacy")}
+            </TextLink>
+            <TextLink render={<Link to="/refunds" target="_blank" />}>
+              {t("legal.nav.refunds")}
+            </TextLink>
+          </div>
+          <Field className={styles.planLine}>
+            <Checkbox id={id + "terms"} checked={accepted} onCheckedChange={setAccepted} />
+            <FieldLabel htmlFor={id + "terms"}>{CHECKOUT_CONSENT[locale]}</FieldLabel>
+          </Field>
           <div {...applyStyles(styles.actions)}>
             {(["pro", "league"] as const).map((plan) => (
               <Button
                 key={plan}
                 type="submit"
                 value={plan}
-                disabled={busy || (needsCard && !accepted)}
+                disabled={busy || !accepted || data.contactVerified === false}
               >
                 {t("billing.pay.buy", {
                   plan: t(planNameKey(plan)),

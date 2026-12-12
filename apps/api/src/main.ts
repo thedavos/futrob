@@ -15,7 +15,7 @@ import {
   shouldUseJsonLogs,
   styledConsoleCorrelationLogger,
 } from "@/context/styled-console-logger.ts";
-import { paymentSettings } from "@/di/payment-settings.ts";
+import { paymentSettings, runBillingMaintenance } from "@/di/payment-settings.ts";
 import { createModules } from "@/di/create-modules.ts";
 import {
   rateLimitSettingsFromEnv,
@@ -85,6 +85,7 @@ const modules = createModules({
   cachePlanCatalog: true,
   authInternal,
 });
+
 let syncing = false;
 const paymentTimer = modules.billing.payments
   ? setInterval(async () => {
@@ -93,6 +94,7 @@ const paymentTimer = modules.billing.payments
       const failed = () => apiConsoleLogger.error("billing.reconciliation.failed", {});
       try {
         await modules.billing.payments?.reconcile(failed);
+        if (pool) await runBillingMaintenance(pool, email.sender);
       } catch {
         failed();
       } finally {

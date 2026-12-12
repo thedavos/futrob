@@ -1,3 +1,7 @@
+import { asActorId } from "@futrob/shared-kernel";
+import { observeBillingMail, dispatchBillingMail, purgeOldEvidence } from "./communications.ts";
+import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
+import { disputeResultSchema } from "@futrob/api-contracts";
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, it, expect } from "vite-plus/test";
 import {
@@ -13,6 +17,8 @@ import {
 import { seedActors } from "@/testing/seed-actors.ts";
 import { buildAppWithModules, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
+import { signedNotification } from "./transport.ts";
+import { recordNotice } from "./notices.ts";
 import { stripe } from "./stripe.ts";
 
 const db = process.env.TEST_DATABASE_URL;
@@ -21,19 +27,45 @@ describe.skipIf(!db)("subscription reconciliation", () => {
   beforeAll(async () => {
     isolated = await createIsolatedSchema(db!, "checkout");
     await migrateIsolatedSchema(isolated.pool);
-    await seedActors(isolated.pool, "organizer", "outsider");
+    await seedActors(isolated.pool, "organizer", "outsider", "admin");
+    await isolated.pool.query(
+      "INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES ('organizer','Test','test@example.org',true,now())",
+    );
   });
   afterAll(async () => {
     await isolated?.drop();
   });
   it("serializes checkout, authenticates notifications and grants only a paid period", async () => {
     let sessions = 0;
+    let submissions = 0;
+    let staged = true;
     let status = "incomplete";
     let now = new Date("2026-12-01T00:00:00Z");
     let period = new Date("2027-01-01T00:00:00Z");
     const processor = stripe(
       async (input, init) => {
         const path = new URL(String(input)).pathname;
+        if (path === "/v1/disputes/dp_test") {
+          if (init?.method === "POST") {
+            submissions++;
+            expect(String(init.body)).toContain("submit=true");
+            return Response.json({ id: "dp_test", status: "under_review" });
+          }
+          return Response.json({
+            id: "dp_test",
+            charge: "ch_1",
+            status: "needs_response",
+            amount: 900,
+            currency: "usd",
+            reason: "fraudulent",
+            evidence_details: { has_evidence: staged, submission_count: 0, due_by: 2100000000 },
+          });
+        }
+        if (path.startsWith("/v1/charges/"))
+          return Response.json({
+            id: path.split("/").at(-1),
+            payment_method_details: { card: { three_d_secure: { result: "authenticated" } } },
+          });
         if (path === "/v1/checkout/sessions") {
           sessions++;
           expect(String(init?.body)).toContain("price_pro");
@@ -51,6 +83,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
           latest_invoice: {
             id: "in_" + period.getTime(),
             amount_paid: 900,
+            charge: period.getUTCMonth() === 0 ? "ch_1" : "ch_2",
             currency: "usd",
             status: "paid",
             status_transitions: { paid_at: now.getTime() / 1000 },
@@ -97,10 +130,27 @@ describe.skipIf(!db)("subscription reconciliation", () => {
           await app.request(path + "plan", { headers: serviceHeaders("organizer") }),
         )
       ).plan.key;
-    const checkout = { action: "checkout", country: "PE", plan: "pro" };
+    const checkout = {
+      action: "checkout",
+      accepted: true,
+      locale: "es",
+      version: "2026-12-12",
+      country: "PE",
+      plan: "pro",
+    };
+    expect((await post({ ...checkout, accepted: false })).status).toBe(400);
+    expect((await post({ ...checkout, version: "expired" })).status).toBe(409);
     expect((await post(checkout, "outsider")).status).toBe(403);
     expect((await post({ ...checkout, price: 1 })).status).toBe(400);
     expect((await post({ ...checkout, country: "US" })).status).toBe(503);
+    await isolated.pool.query(
+      "UPDATE actor_contact_profiles SET email_verified=false WHERE actor_id='organizer'",
+    );
+    expect((await post(checkout)).status).toBe(400);
+    expect(sessions).toBe(0);
+    await isolated.pool.query(
+      "UPDATE actor_contact_profiles SET email_verified=true WHERE actor_id='organizer'",
+    );
     const attempts = await Promise.all([post(checkout), post(checkout)]);
     expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(sessions).toBe(1);
@@ -136,6 +186,27 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect((await read()).receipts).toHaveLength(1);
     expect((await isolated.pool.query("SELECT * FROM billing_payment_events")).rowCount).toBe(1);
     expect((await isolated.pool.query("SELECT * FROM billing_plan_changes")).rowCount).toBe(1);
+    await isolated.pool.query(
+      "INSERT INTO billing_quota_consumptions VALUES ($1,'provider_sync_jobs','test-usage','2026-12','2026-12-02')",
+      [organizationId],
+    );
+    await expect(
+      isolated.pool.query("UPDATE billing_purchase_consents SET version='wrong'"),
+    ).rejects.toThrow("append only");
+    await isolated.pool.query(
+      "UPDATE billing_communications SET next_attempt=now()+interval '1 day' WHERE kind='reminder'",
+    );
+    const sender = new InMemoryEmailSender();
+    await dispatchBillingMail(isolated.pool, sender);
+    await dispatchBillingMail(isolated.pool, sender);
+    expect(sender.outbox).toHaveLength(1);
+    expect(sender.outbox[0]?.to).toBe("test@example.org");
+    await expect(
+      isolated.pool.query("UPDATE billing_communications SET body='forged'"),
+    ).rejects.toThrow("immutable");
+    await expect(isolated.pool.query("UPDATE billing_receipts SET amount=1")).rejects.toThrow(
+      "append only",
+    );
     status = "past_due";
     now = new Date("2027-01-04T00:00:00Z");
     await refresh();
@@ -155,5 +226,197 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect((await read()).order).toBeNull();
     expect(await plan()).toBe("free");
     expect((await read()).receipts).toHaveLength(2);
+    await dispatchBillingMail(isolated.pool, sender);
+    expect(sender.outbox.map((m) => m.subject).sort()).toEqual([
+      "Futrob · Cancelación confirmada",
+      "Futrob · Pago confirmado",
+      "Futrob · Pago confirmado",
+    ]);
+    await modules.authorization.bootstrapInitialSuperuser(asActorId("admin"));
+    const admin = (command: unknown, actor = "admin") =>
+      app.request("/api/v1/billing/disputes", {
+        method: "POST",
+        headers: serviceHeaders(actor),
+        body: JSON.stringify(command),
+      });
+    const result = async (command: unknown) =>
+      parseResponse(disputeResultSchema, await admin(command));
+    const key = { provider: "stripe", externalId: "dp_test" };
+    const notice = {
+      type: "charge.dispute.created",
+      id: "evt_dp",
+      created: now.getTime() / 1000,
+      data: {
+        object: {
+          id: key.externalId,
+          charge: "ch_1",
+          status: "needs_response",
+          amount: 900,
+          currency: "usd",
+          reason: "fraudulent",
+          evidence_details: { due_by: 2100000000 },
+        },
+      },
+    };
+    const payload = JSON.stringify(notice);
+    const when = now.getTime() / 1000;
+    const mac = createHmac("sha256", "secret")
+      .update(when + "." + payload)
+      .digest("hex");
+    for (let i = 0; i < 2; i++) {
+      const response = await app.request("/api/v1/billing/webhooks/stripe", {
+        method: "POST",
+        body: payload,
+        headers: { "stripe-signature": "t=" + when + ",v1=" + mac },
+      });
+      expect(response.status).toBe(204);
+    }
+    expect((await admin({ action: "list" }, "organizer")).status).toBe(403);
+    expect((await admin({ ...key, action: "pdf" }, "outsider")).status).toBe(403);
+    expect(await result({ action: "list" })).toMatchObject({
+      cases: [{ externalId: "dp_test", status: "open" }],
+    });
+    const report = await result({ ...key, action: "report" });
+    if (report.kind !== "report") throw new Error("Missing report");
+    expect(report.text).toContain("test@example.org");
+    expect(report.text).toContain("authenticated");
+    expect(report.text).toContain("automatic jobs) 1");
+    expect(report.text).not.toContain("tkn_");
+    expect(report.canSubmit).toBe(true);
+    const pdf = await result({ ...key, action: "pdf" });
+    if (pdf.kind !== "pdf") throw new Error("Missing PDF");
+    expect(Buffer.from(pdf.base64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+    const submit = { action: "submit", ...key, digest: report.digest, approved: true };
+    expect((await admin({ ...submit, approved: false })).status).toBe(400);
+    await result({ ...key, action: "note", detail: "Customer support ticket 123" });
+    expect((await admin(submit)).status).toBe(409);
+    const changed = await result({ ...key, action: "report" });
+    if (changed.kind !== "report") throw new Error("Missing report");
+    expect((await admin({ ...submit, digest: changed.digest })).status).toBe(503);
+    expect(submissions).toBe(0);
+    staged = false;
+    expect((await admin({ ...submit, digest: changed.digest })).status).toBe(200);
+    expect((await admin({ ...submit, digest: changed.digest })).status).toBe(409);
+    expect(submissions).toBe(1);
+    const snapshot = await isolated.pool.query(
+      "SELECT detail::jsonb AS snapshot FROM billing_dispute_evidence WHERE kind='submission_requested'",
+    );
+    expect(snapshot.rows[0].snapshot).toEqual({ text: changed.text, digest: changed.digest });
+    const record = {
+      action: "record",
+      provider: "stripe",
+      externalId: "refund1",
+      reason: "refund",
+      reference: "in_" + period.getTime(),
+      amount: 900,
+      currency: "USD",
+      status: "refund",
+    };
+    expect((await admin({ ...record, reference: "unknown" })).status).toBe(409);
+    expect((await admin(record)).status).toBe(200);
+    expect(await result({ ...key, action: "report" })).toMatchObject({
+      recommendation: "refunded",
+      canSubmit: false,
+    });
+    await purgeOldEvidence(isolated.pool);
+    expect(
+      (await isolated.pool.query("SELECT order_id FROM billing_purchase_consents")).rowCount,
+    ).toBe(1);
+  });
+
+  it("retains signed Paddle adjustments received before payment and ignores replays and stale warnings", async () => {
+    const verify = signedNotification("paddle", "test-secret");
+    const now = new Date("2026-12-01T00:00:00Z");
+    const time = now.getTime() / 1000;
+    for (const action of [
+      "chargeback_reverse",
+      "chargeback_warning",
+      "chargeback_reverse",
+      "refund",
+    ]) {
+      const payload = JSON.stringify({
+        event_type: "adjustment.created",
+        event_id: "evt_" + action,
+        occurred_at: action === "chargeback_warning" ? "2026-11-27T00:00:00Z" : now.toISOString(),
+        data: {
+          id: "adj_" + action,
+          transaction_id: "txn_test",
+          action,
+          status: "approved",
+          currency_code: "USD",
+          totals: { total: "900" },
+        },
+      });
+      const mac = createHmac("sha256", "test-secret")
+        .update(time + ":" + payload)
+        .digest("hex");
+      const signature = "ts=" + time + ";h1=" + mac;
+      expect(verify(payload + " ", signature, now)).toBeNull();
+      const result = verify(payload, signature, now);
+      if (!result?.notice) throw new Error("Missing signed adjustment");
+      await recordNotice(isolated.pool, result.notice);
+    }
+    expect(
+      (
+        await isolated.pool.query(
+          "SELECT status,receipt FROM billing_current_disputes WHERE provider='paddle'",
+        )
+      ).rows,
+    ).toEqual([{ status: "won", receipt: null }]);
+    expect(
+      (await isolated.pool.query("SELECT event_id FROM billing_disputes WHERE provider='paddle'"))
+        .rowCount,
+    ).toBe(2);
+    expect(
+      (await isolated.pool.query("SELECT reference FROM billing_refunds WHERE provider='paddle'"))
+        .rows,
+    ).toEqual([{ reference: "txn_test" }]);
+  });
+
+  it("preserves aged evidence during an open case, then removes identifying data while keeping receipts", async () => {
+    const { app } = buildAppWithModules(stubFetch, [], { pool: isolated.pool });
+    const response = await app.request("/api/v1/organizations", {
+      method: "POST",
+      headers: serviceHeaders("organizer"),
+      body: JSON.stringify({ name: "Archived league", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, response);
+    await isolated.pool.query(
+      `INSERT INTO billing_orders(id,organization_id,provider,country,plan_key,price_id,phase,created_at)
+    VALUES ('historic',$1,'culqi','PE','pro','plan','closed',now()-interval '600 days')`,
+      [organizationId],
+    );
+    await isolated.pool
+      .query(`INSERT INTO billing_purchase_consents(order_id,actor_id,verified_email,locale,version,disclosure,plan_key,price_id,amount,currency,accepted_at)
+    VALUES('historic','organizer','test@example.org','es','v1','accepted','pro','plan',900,'USD',now()-interval '600 days');
+    INSERT INTO billing_receipts VALUES('historic','ref',900,'USD',now()-interval '600 days');
+    INSERT INTO billing_payment_evidence(order_id,reference,provider,plan_key,price_id,paid_until) VALUES('historic','ref','culqi','pro','plan',now()-interval '570 days');
+    INSERT INTO billing_communications(id,order_id,kind,subject,body,accepted_at,provider_message_id) VALUES('history','historic','receipt','receipt','paid',now()-interval '1 hour','id1');
+    INSERT INTO billing_disputes(provider,external_id,event_id,reference,created_at,amount,currency,reason,status,actor_id)
+    VALUES('culqi','case','one','ref',now()-interval '1 day',900,'USD','support','open','admin')`);
+    await observeBillingMail(isolated.pool, async (id) => (id === "id1" ? "delivered" : null));
+    await purgeOldEvidence(isolated.pool);
+    expect(
+      (
+        await isolated.pool.query(
+          "SELECT event FROM billing_delivery_observations WHERE communication_id='history'",
+        )
+      ).rows,
+    ).toEqual([{ event: "delivered" }]);
+    await isolated.pool
+      .query(`INSERT INTO billing_disputes(provider,external_id,event_id,reference,created_at,amount,currency,reason,status,actor_id)
+    VALUES('culqi','case','two','ref',now(),900,'USD','support','won','admin')`);
+    await purgeOldEvidence(isolated.pool);
+    expect(
+      (
+        await isolated.pool.query(
+          "SELECT order_id FROM billing_purchase_consents WHERE order_id='historic'",
+        )
+      ).rowCount,
+    ).toBe(0);
+    expect(
+      (await isolated.pool.query("SELECT order_id FROM billing_receipts WHERE order_id='historic'"))
+        .rowCount,
+    ).toBe(1);
   });
 });

@@ -1,3 +1,4 @@
+import type { PaymentNotice, PurchaseConsent } from "../policies/checkout-consent.ts";
 import type { OrganizationId } from "@futrob/shared-kernel";
 
 export type Processor = "stripe" | "paddle" | "culqi";
@@ -32,6 +33,9 @@ export interface Receipt {
   amount: number;
   currency: string;
   paidAt: Date;
+  intent?: string;
+  charge?: string;
+  authentication?: string;
 }
 export interface PaymentSnapshot {
   phase: "pending" | "active" | "past_due" | "closed";
@@ -53,18 +57,25 @@ export interface PaymentProviderPort {
   inspect(order: PaymentOrder): Promise<PaymentSnapshot>;
   createCustomerPortalSession?(order: PaymentOrder): Promise<string>;
   cancel?(order: PaymentOrder): Promise<void>;
+  submitEvidence?(
+    id: string,
+    charge: string,
+    summary: string,
+    expected: { amount: number; currency: string; reason: string },
+  ): Promise<void>;
   notification?(
     body: string,
     signature: string,
     now: Date,
-  ): { event: string; order: string } | null;
+  ): { event: string; order: string; notice?: PaymentNotice } | null;
 }
 
 export interface PaymentStore {
+  verifiedEmail(actor: PurchaseConsent["actorId"]): Promise<string | undefined>;
   current(id: OrganizationId): Promise<PaymentOrder | null>;
-  reserve(order: PaymentOrder): Promise<void>;
+  reserve(order: PaymentOrder, consent: PurchaseConsent): Promise<void>;
   save(order: PaymentOrder, receipt?: Receipt): Promise<void>;
   receipts(id: OrganizationId): Promise<Receipt[]>;
-  notify(provider: Processor, event: string, order: string): Promise<void>;
+  notify(provider: Processor, event: string, order: string, notice?: PaymentNotice): Promise<void>;
   due(): Promise<OrganizationId[]>;
 }

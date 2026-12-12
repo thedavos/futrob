@@ -1,3 +1,4 @@
+import { CHECKOUT_VERSION } from "../../domain/policies/checkout-consent.ts";
 import type {
   ActorId,
   AuthorizationPort,
@@ -34,7 +35,17 @@ export interface PaymentSettings {
 }
 export type PaymentCommand =
   | { action: "status"; country: string }
-  | { action: "checkout"; country: string; plan: PaidPlan; card?: CardRegistration }
+  | {
+      action: "checkout";
+      country: string;
+      plan: PaidPlan;
+      accepted: true;
+      version: string;
+      locale: "es" | "en";
+      clientIp?: string;
+      userAgent?: string;
+      card?: CardRegistration;
+    }
   | { action: "portal" | "cancel" | "refresh"; orderId: string };
 function conflict(): never {
   throw new InvalidSubscription({
@@ -80,6 +91,7 @@ export class PaymentsUseCase {
       const provider = key ? this.provider(key) : null;
       return {
         enabled: true,
+        contactVerified: !!(await store.verifiedEmail(actorId)),
         provider: key ?? null,
         publicKey: provider?.publicKey ?? null,
         order: order
@@ -108,6 +120,7 @@ export class PaymentsUseCase {
       const provider = this.provider(
         settings.routes[input.country] ?? settings.routes["*"] ?? unavailable(),
       );
+      if (!input.accepted || input.version !== CHECKOUT_VERSION) conflict();
       if ((provider.key === "culqi") !== !!input.card) conflict();
       const order: PaymentOrder = {
         id: this.deps.ids.generate(),
@@ -127,7 +140,13 @@ export class PaymentsUseCase {
       // Durable reservation protects non-idempotent provider calls, even across a process crash.
       await subscriptions.withOrganizationLock(organizationId, async () => {
         if (await store.current(organizationId)) conflict();
-        await store.reserve(order);
+        await store.reserve(order, {
+          actorId,
+          acceptedAt: this.deps.clock.now(),
+          locale: input.locale,
+          clientIp: input.clientIp,
+          userAgent: input.userAgent,
+        });
       });
       try {
         const session = await provider.createCheckoutSession(order, input.card);
@@ -167,7 +186,7 @@ export class PaymentsUseCase {
       this.deps.clock.now(),
     );
     if (!event) return false;
-    await this.deps.store.notify(key, event.event, event.order);
+    await this.deps.store.notify(key, event.event, event.order, event.notice);
     return true;
   }
   async reconcile(onFailure: () => void) {

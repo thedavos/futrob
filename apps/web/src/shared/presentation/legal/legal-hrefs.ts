@@ -19,7 +19,7 @@ export const LEGAL_HREFS = {
 
 export const LEGAL_PUBLIC_ORIGIN = "https://futrob.app";
 
-export const LEGAL_UPDATED_ON = "2026-11-10";
+export const LEGAL_UPDATED_ON = "2026-12-12";
 
 export type LegalNavItem = {
   readonly id: LegalDocumentId;
