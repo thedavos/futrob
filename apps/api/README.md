@@ -56,8 +56,12 @@ interrupted publication or Queue delivery. The worker publishes only the jobs th
 Replaying a message is safe because claim and completion are lease-token guarded.
 
 The API caches successful club searches for 30 seconds and club details for five minutes. A
-five-minute stale window is used only after transient provider failures. Recent matches are not
-served stale; immutable observations and normalized matches remain the durable source. Retries are
+five-minute stale window for club metadata applies only after transient provider failures.
+Basic and Plus profile reads share successful EA match responses for 30 seconds per edition,
+platform, club, match type and result limit. Each read still checks the account and period,
+and the server verifies Plus access before returning insights. Expired matches are never served.
+Other match lookups and ingestion bypass this cache. Immutable observations and normalized
+matches remain the durable source. Retries are
 limited to timeout, network, 408, 429 and 5xx responses. The shared circuit opens after three final
 transient failures, waits 60 seconds, then grants one ten-second half-open probe.
 

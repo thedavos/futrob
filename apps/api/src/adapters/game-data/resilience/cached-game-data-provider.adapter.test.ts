@@ -130,6 +130,68 @@ describe("CachedGameDataProviderAdapter", () => {
     expect((await adapter.getClubInfo(input)).isOk()).toBe(false);
   });
 
+  it("shares only fresh profile matches within a club window and retries errors", async () => {
+    let time = 0;
+    let calls = 0;
+    const adapter = new CachedGameDataProviderAdapter(
+      {
+        key: "ea-clubs",
+        capabilities: {
+          searchClubs: true,
+          getClubInfo: true,
+          getRecentMatches: true,
+          getPlayerStats: true,
+          getTeamStats: true,
+        },
+        searchClubs: async () => ok([]),
+        getClubInfo: async () => ok(club),
+        async getRecentMatches() {
+          calls++;
+          if (calls === 5)
+            return err(
+              new ProviderTimeout({
+                code: "game_data.ea_clubs_timeout",
+                message: "timeout",
+                path: "/clubs/matches",
+                cause: "aborted",
+              }),
+            );
+          return ok([]);
+        },
+        ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
+      },
+      {
+        cache: new InMemoryProviderResponseCache(),
+        clock: { now: () => new Date(time) },
+        ids: { generate: () => "lease" },
+        sleep: async () => Promise.resolve(),
+        searchTtlMs: 30_000,
+        clubTtlMs: 300_000,
+        staleMs: 300_000,
+      },
+    );
+    const basic = {
+      externalClubId: "10754",
+      platform: "common-gen5",
+      gameEdition: "fc26",
+      matchType: "leagueMatch",
+      maxResultCount: 50,
+    };
+    const input = { ...basic, purpose: "player-profile" as const };
+    await adapter.getRecentMatches(input);
+    time = 29_999;
+    await adapter.getRecentMatches(input);
+    expect(calls).toBe(1);
+    await adapter.getRecentMatches({ ...input, externalClubId: "10900" });
+    await adapter.getRecentMatches({ ...input, maxResultCount: 10 });
+    await adapter.getRecentMatches(basic);
+    expect(calls).toBe(4);
+    time = 30_000;
+    expect((await adapter.getRecentMatches(input)).isOk()).toBe(false);
+    expect((await adapter.getRecentMatches(input)).isOk()).toBe(true);
+    expect(calls).toBe(6);
+  });
+
   it("reads persisted club metadata without calling the upstream provider on cold or expired cache", async () => {
     let now = new Date("2026-08-11T20:00:00.000Z");
     let upstreamCalls = 0;

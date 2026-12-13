@@ -49,7 +49,7 @@ export class GetPlayerGameProfileUseCase {
     if (input.clubs.length === 0) return ok({ status: "needs_club" });
     if (input.accounts.length === 0) return ok({ status: "needs_game_account" });
 
-    const window = await this.windowLoader.load(input);
+    const window = await this.windowLoader.load(input, "player-profile");
     if (!window.isOk()) return err(window.error);
     const samples = window.value.matches
       .flatMap((row) => samplesFromListedMatch(row))

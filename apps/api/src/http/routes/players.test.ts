@@ -197,12 +197,12 @@ describe("apps/api personal statistics routes", () => {
   });
 
   it("checks Plus on each request without exposing raw samples or fetching EA twice", async () => {
-    let requests = 0;
+    const requests: (string | null)[] = [];
     const { app, modules } = buildAppWithModules(
       createFetch((url) => {
         if (url.includes("/clubs/info")) return Response.json(clubInfoFixture);
         if (url.includes("/clubs/matches")) {
-          requests++;
+          requests.push(new URL(url).searchParams.get("matchType"));
           return Response.json(clubMatchesFixture);
         }
         return Response.json([]);
@@ -211,12 +211,14 @@ describe("apps/api personal statistics routes", () => {
     const actor = "actor-player-plus";
     await onboardPlayerWithAccount(app, actor);
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
-    const read = async () =>
-      (
-        await app.request("/api/v1/players/me/game-profile?includeInsights=true", {
-          headers: serviceHeaders(actor),
-        })
-      ).json();
+    const read = async (includeInsights = true) => {
+      const path = "/api/v1/players/me/game-profile?externalClubId=10754";
+      const response = await app.request(includeInsights ? path + "&includeInsights=true" : path, {
+        headers: serviceHeaders(actor),
+      });
+      expect(response.status).toBe(200);
+      return parseResponse(getMyGameProfileResponseSchema, response);
+    };
     const admin = asActorId("platform-admin");
     await modules.organizations.repositories.platformRoles.assignSuperuser({
       actorId: admin,
@@ -224,16 +226,17 @@ describe("apps/api personal statistics routes", () => {
       assignedByActorId: admin,
       createdAt: new Date(),
     });
-    requests = 0;
-    const free = await read();
-    expect(free).not.toHaveProperty("insights");
-    const baseline = requests;
     await modules.billing.playerPlus.assign(admin, asActorId(actor), { status: "active" }, "test");
-    requests = 0;
+    const basic = await read(false);
+    expect(basic.status).toBe("ready");
+    expect(basic).not.toHaveProperty("insights");
+    const modes = ["friendlyMatch", "leagueMatch", "playoffMatch"];
+    expect(requests).toEqual(modes);
     const plus = await read();
+    expect(plus).toMatchObject(basic);
     expect(plus).toHaveProperty("insights");
     expect(plus).not.toHaveProperty("samples");
-    expect(requests).toBeLessThanOrEqual(baseline);
+    expect(requests).toEqual(modes);
     await modules.billing.playerPlus.assign(
       admin,
       asActorId(actor),
@@ -241,6 +244,7 @@ describe("apps/api personal statistics routes", () => {
       "test",
     );
     expect(await read()).not.toHaveProperty("insights");
+    expect(requests).toEqual(modes);
   });
 
   it("rejects a game-profile query that sends only one period bound", async () => {

@@ -27,6 +27,7 @@ export interface GetExternalClubInput {
 }
 
 export interface GetRecentMatchesInput {
+  readonly purpose?: "player-profile";
   readonly externalClubId: string;
   readonly platform: string;
   readonly gameEdition: string;
