@@ -42,7 +42,11 @@ export async function recordChange(
       .digest("hex");
     await db.query(
       `INSERT INTO billing_communications(id,order_id,kind,subject,body,scheduled_at,next_attempt)
- VALUES($1,$2,$3,$4,$5,coalesce($6,now()),coalesce($6,now())) ON CONFLICT DO NOTHING`,
+ VALUES($1,$2,$3,$4,$5,coalesce($6,now()),coalesce($6,now()))
+ ON CONFLICT (id) DO UPDATE SET obsolete=false,
+ next_attempt=CASE WHEN EXCLUDED.kind='cancel' THEN now() ELSE billing_communications.next_attempt END
+ WHERE billing_communications.kind IN ('reminder','cancel') AND billing_communications.obsolete
+ AND billing_communications.accepted_at IS NULL AND billing_communications.next_attempt IS NOT NULL`,
       [
         id,
         order.id,
@@ -65,6 +69,12 @@ export async function recordChange(
   if (order.phase !== "past_due" && previous.phase === "past_due")
     await db.query(
       "UPDATE billing_communications SET obsolete=true WHERE order_id=$1 AND kind='due' AND accepted_at IS NULL",
+      [order.id],
+    );
+  // A reactivation or an effective closure supersedes the scheduled cancellation.
+  if (previous.ending && (!order.ending || order.phase === "closed"))
+    await db.query(
+      "UPDATE billing_communications SET obsolete=true WHERE order_id=$1 AND kind='cancel' AND accepted_at IS NULL AND NOT obsolete",
       [order.id],
     );
   if (receipt || order.ending !== previous.ending || order.phase === "closed") {
@@ -103,10 +113,6 @@ export async function recordChange(
         date,
       new Date(order.paidUntil.getTime() - 72 * 3600000),
     );
-    await db.query(
-      "UPDATE billing_communications SET obsolete=false WHERE order_id=$1 AND kind='reminder' AND body LIKE $2 AND accepted_at IS NULL",
-      [order.id, "%" + date + "%"],
-    );
   }
   if ((order.phase === "closed" && previous.paid_until) || (order.ending && !previous.ending)) {
     await enqueue(
@@ -140,6 +146,10 @@ const message = z.object({
   verified_email: z.email(),
   attempts: z.number(),
 });
+const eligible = `NOT m.obsolete AND m.accepted_at IS NULL
+ AND (m.kind<>'due' OR o.phase='past_due')
+ AND (m.kind<>'cancel' OR o.ending OR o.phase='closed')
+ AND (m.kind<>'reminder' OR (o.phase='active' AND NOT o.ending AND o.paid_until>now()))`;
 export async function dispatchBillingMail(
   pool: Pool,
   sender: EmailSenderPort,
@@ -149,9 +159,7 @@ export async function dispatchBillingMail(
  SELECT m.id,c.actor_id,c.verified_email FROM billing_communications m
  JOIN billing_purchase_consents c ON c.order_id=m.order_id
  JOIN billing_orders o ON o.id=m.order_id
- WHERE NOT m.obsolete AND m.accepted_at IS NULL AND m.next_attempt<=now()
- AND (m.kind<>'due' OR o.phase='past_due')
- AND (m.kind<>'reminder' OR (o.phase='active' AND NOT o.ending AND o.paid_until>now()))
+ WHERE ${eligible} AND m.next_attempt<=now()
  ORDER BY m.next_attempt LIMIT 5 FOR UPDATE OF m SKIP LOCKED)
  UPDATE billing_communications m SET attempts=attempts+1,next_attempt=now()+interval '5 minutes'
  FROM pending p WHERE m.id=p.id RETURNING m.*,p.actor_id,p.verified_email`);
@@ -167,6 +175,13 @@ export async function dispatchBillingMail(
       );
       continue;
     }
+    // Reconciliation can invalidate a claimed notice while the contact is being checked.
+    const current = await pool.query(
+      `SELECT 1 FROM billing_communications m JOIN billing_orders o ON o.id=m.order_id
+       WHERE m.id=$1 AND m.attempts=$2 AND ${eligible}`,
+      [row.id, row.attempts],
+    );
+    if (!current.rowCount) continue;
     const response = await sender.send({
       idempotencyKey: "billing-" + row.id,
       to: email,

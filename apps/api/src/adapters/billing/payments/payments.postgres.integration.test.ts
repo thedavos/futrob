@@ -252,7 +252,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     period = new Date("2027-02-01T00:00:00Z");
     await refresh();
     expect(await plan()).toBe("pro");
-    // Flexible portal cancellation sets cancel_at alone. Keep the paid service, not the renewal.
+    // Flexible portal cancellation sets cancel_at alone. Keep access until the paid period ends.
     const queued = async () =>
       (
         await isolated.pool.query(
@@ -275,10 +275,39 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       { kind: "reminder", obsolete: true },
       { kind: "reminder", obsolete: true },
     ]);
+    // Reactivating before delivery must suppress the pending cancellation.
+    await isolated.pool.query(
+      "UPDATE billing_communications SET next_attempt=now()+interval '1 day' WHERE kind='reminder' AND order_id=$1",
+      [orderId],
+    );
+    cancelAt = null;
+    await refresh();
+    expect((await read()).order?.ending).toBe(false);
+    expect(await queued()).toEqual([
+      { kind: "cancel", obsolete: true },
+      { kind: "reminder", obsolete: true },
+      { kind: "reminder", obsolete: false },
+    ]);
     await dispatch();
-    expect(
-      sender.outbox.filter((m) => m.subject === "Futrob · Cancelación confirmada"),
-    ).toHaveLength(1);
+    const cancellations = () =>
+      sender.outbox.filter((m) => m.subject === "Futrob · Cancelación confirmada");
+    expect(cancellations()).toHaveLength(0);
+    // The portal can also reactivate while the dispatcher checks the address.
+    cancelAt = period.getTime() / 1000;
+    await refresh();
+    await dispatchBillingMail(isolated.pool, sender, async (actor) => {
+      cancelAt = null;
+      await refresh();
+      return verifiedBillingContact(isolated.pool, actor);
+    });
+    expect((await read()).order?.ending).toBe(false);
+    expect(cancellations()).toHaveLength(0);
+    // A subsequent cancellation for the same period still gets a single confirmation.
+    cancelAt = period.getTime() / 1000;
+    await refresh();
+    await dispatch();
+    expect(cancellations()).toHaveLength(1);
+    expect(cancellations()[0]?.text).toContain("Se desactivó la renovación automática.");
     now = new Date(period.getTime() - 1000);
     expect(await plan()).toBe("pro");
     period = new Date("2027-01-01T00:00:00Z");
@@ -291,6 +320,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(await plan()).toBe("free");
     expect((await read()).receipts).toHaveLength(2);
     await dispatch();
+    expect(cancellations()[1]?.text).toContain("La suscripción ha finalizado.");
     expect(sender.outbox.map((m) => m.subject).sort()).toEqual([
       "Futrob · Cancelación confirmada",
       "Futrob · Cancelación confirmada",
