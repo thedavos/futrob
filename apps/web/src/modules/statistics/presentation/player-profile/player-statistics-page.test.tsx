@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { focusManager } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -79,6 +80,7 @@ describe("PlayerStatisticsPage", () => {
 
   afterEach(() => {
     cleanup();
+    focusManager.setFocused(undefined);
     vi.clearAllMocks();
     vi.unstubAllGlobals();
   });
@@ -238,6 +240,53 @@ describe("PlayerStatisticsPage", () => {
     expect(screen.getByRole("button", { name: "Desactivar beneficio incluido" })).toBeTruthy();
   });
 
+  it("keeps a confirmed opt-out when an earlier focus read finishes late", async () => {
+    const active = { active: true, eligible: true, optedIn: true, personal: false };
+    const late = Promise.withResolvers<typeof active>();
+    playerPlan.mockResolvedValueOnce(active).mockReturnValueOnce(late.promise);
+    getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
+    const user = userEvent.setup();
+    const client = createTestQueryClient();
+    renderPage({ client });
+    const off = await screen.findByRole("button", { name: "Desactivar beneficio incluido" });
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => expect(playerPlan).toHaveBeenCalledTimes(2));
+    await user.click(off);
+    await screen.findByRole("button", { name: "Activar Player Plus incluido" });
+    await act(async () => {
+      late.resolve(active);
+      await late.promise;
+    });
+    expect(client.getQueryData(queryKeys.billing.playerPlan())).toMatchObject({
+      active: false,
+      optedIn: false,
+    });
+  });
+
+  it("refreshes a previously free profile when a personal grant arrives on focus", async () => {
+    getMyGameProfile
+      .mockResolvedValueOnce({ status: "ready", profile: gameProfileReadyFixture() })
+      .mockResolvedValue({
+        status: "ready",
+        profile: gameProfileReadyFixture(),
+        insights: { status: "partial" },
+      });
+    const client = createTestQueryClient();
+    client.setDefaultOptions({ queries: { staleTime: 30000, retry: false } });
+    renderPage({ client });
+    await screen.findByRole("heading", { name: "davos282" });
+    playerPlan.mockResolvedValueOnce({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    expect(await screen.findByText(/EA devolvió datos incompletos/)).toBeTruthy();
+  });
+
   it("hides cached insights on focus if personal access was revoked", async () => {
     playerPlan.mockResolvedValueOnce({
       active: true,
@@ -255,7 +304,6 @@ describe("PlayerStatisticsPage", () => {
     focusManager.setFocused(false);
     focusManager.setFocused(true);
     await waitFor(() => expect(screen.queryByText(/EA devolvió datos incompletos/)).toBeNull());
-    focusManager.setFocused(undefined);
   });
 
   it("applies a new date range from the filter", async () => {
@@ -380,6 +428,7 @@ describe("PlayerStatisticsPage", () => {
 
 function renderPage(
   options: {
+    readonly client?: ReturnType<typeof createTestQueryClient>;
     readonly externalClubId?: string;
     readonly onPeriodChange?: (next: { readonly from: string; readonly to: string }) => void;
   } = {},
@@ -390,7 +439,7 @@ function renderPage(
     value: ResizeObserverStub,
   });
   return render(
-    <QueryTestProvider>
+    <QueryTestProvider client={options.client}>
       <I18nProvider initialLocale="es">
         <PlayerStatisticsPage
           externalClubId={options.externalClubId ?? "10754"}

@@ -31,6 +31,7 @@ describe("player statistics period", () => {
     expect(
       gameProfileQueryFromRange({
         externalClubId: "10754",
+        includeInsights: true,
         range: { from: "2026-08-25", to: "2026-08-31" },
       }),
     ).toEqual({

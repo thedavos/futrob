@@ -165,9 +165,14 @@ function PlayerStatisticsPageLoaded({
   readonly profileReady: boolean;
 }) {
   const { t, locale } = useI18n();
-  const query = gameProfileQueryFromRange({ externalClubId, range: period });
   const plan = usePlayerPlan();
-  const profileQuery = useMyGameProfileQuery(query, profileReady, scope);
+  const active = plan.isSuccess && plan.data.active;
+  const query = gameProfileQueryFromRange({
+    externalClubId,
+    range: period,
+    includeInsights: active,
+  });
+  const profileQuery = useMyGameProfileQuery(query, profileReady && !plan.isPending, scope);
   const matchSearch = { club: externalClubId, ...period };
   const data = profileReady && !profileQuery.isError ? profileQuery.data : undefined;
   const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
@@ -265,11 +270,7 @@ function PlayerStatisticsPageLoaded({
           t={t}
         />
       ) : null}
-      {plan.isSuccess &&
-      plan.data.active &&
-      data?.status === "ready" &&
-      data.insights &&
-      !profileQuery.isPlaceholderData ? (
+      {active && data?.status === "ready" && data.insights && !profileQuery.isPlaceholderData ? (
         <PlayerComparison insights={data.insights} />
       ) : null}
       <PlayerPlanCard plan={plan} />

@@ -126,21 +126,27 @@ export function usePlayerPlusAccess(enabled: boolean) {
     });
     return () => subscription.remove();
   }, [refresh]);
-  return plan.isSuccess && plan.data.active;
+  return plan.isPending ? undefined : plan.isSuccess && plan.data.active;
 }
 
-export function useGameProfile(externalClubId: string | undefined) {
+export function useGameProfile(externalClubId: string | undefined, active: boolean | undefined) {
   const generation = useSessionGeneration();
   return useQuery({
-    queryKey: mobileQueryKeys.playerSpace(generation, "game-profile", externalClubId),
+    // A grant must not reuse a fresh free response that has no comparison.
+    queryKey: mobileQueryKeys.playerSpace(
+      generation,
+      "game-profile",
+      externalClubId,
+      active ? "plus" : "free",
+    ),
     queryFn: ({ signal }) =>
       guarded(() =>
         getFutrobClient().statistics.getMyGameProfile(
-          { externalClubId, includeInsights: "true" },
+          active ? { externalClubId, includeInsights: "true" } : { externalClubId },
           { signal },
         ),
       ),
-    enabled: externalClubId !== undefined,
+    enabled: externalClubId !== undefined && active !== undefined,
     retry: false,
   });
 }

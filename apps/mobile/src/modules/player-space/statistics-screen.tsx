@@ -25,7 +25,7 @@ export function StatisticsScreen() {
   const destinations = navigationCopy(language).destinations;
   const personal = usePersonalClub();
   const active = usePlayerPlusAccess(personal.clubId !== undefined);
-  const profile = useGameProfile(personal.clubId);
+  const profile = useGameProfile(personal.clubId, active);
 
   if (isUnauthorized(personal.profile.error) || isUnauthorized(profile.error)) {
     return <LoginRedirect />;

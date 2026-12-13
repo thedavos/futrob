@@ -78,6 +78,7 @@ function playerApi() {
         match: { ...lastMatch.match, players: [ownLine, rivalLine] },
       },
     }),
+    "/players/me/plan": json({ active: false, personal: false, eligible: false, optedIn: false }),
     "/players/me/game-profile": json({ status: "ready", profile: gameProfile }),
     "/competitions/mine": json(competitions),
     "/competitions/explore": json({ items: [explored], total: 1, nextCursor: null }),
@@ -174,7 +175,7 @@ describe("Mis partidos", () => {
 });
 
 describe("Mis estadísticas", () => {
-  it("hides cached comparisons when access ends in the background", async () => {
+  it("refreshes a free profile after a grant and hides comparisons on revocation", async () => {
     const listeners = new Set<(state: AppStateStatus) => void>();
     vi.spyOn(AppState, "addEventListener").mockImplementation((_event, listener) => {
       listeners.add(listener);
@@ -185,6 +186,9 @@ describe("Mis estadísticas", () => {
       };
     });
     const api = playerApi();
+    renderApp("/player/statistics");
+    expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
+    expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull();
     api.routes["/players/me/plan"] = json({
       active: true,
       personal: true,
@@ -196,7 +200,9 @@ describe("Mis estadísticas", () => {
       profile: gameProfile,
       insights: { status: "partial" },
     });
-    renderApp("/player/statistics");
+    act(() => {
+      for (const listener of [...listeners]) listener("active");
+    });
     expect(await screen.findByText(/Player Plus · Últimos/)).toBeInTheDocument();
     api.routes["/players/me/plan"] = json({
       active: false,
@@ -208,7 +214,7 @@ describe("Mis estadísticas", () => {
       for (const listener of [...listeners]) listener("active");
     });
     await waitFor(() => expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull());
-    expect(screen.getByLabelText("MVP: 1")).toBeInTheDocument();
+    expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
   });
 
   it("shows the EA profile of the selected club", async () => {

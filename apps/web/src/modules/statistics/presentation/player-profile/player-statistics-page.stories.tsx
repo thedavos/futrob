@@ -142,6 +142,7 @@ function hydratePlayerStatisticsQueries(
     const query = gameProfileQueryFromRange({
       externalClubId: "10754",
       range: STORY_RANGE,
+      includeInsights: active,
     });
     client.setQueryData(queryKeys.gameData.meGameProfile(query), state.profile);
   }

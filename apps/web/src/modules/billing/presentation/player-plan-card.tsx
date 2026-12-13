@@ -24,9 +24,12 @@ export function PlayerPlanCard({ plan }: { plan: ReturnType<typeof usePlayerPlan
   const change = useMutation({
     mutationFn: (enabled: boolean) => browserSdkClient().billing.setPlayerOptIn(enabled),
     onSuccess: async (data) => {
+      // A focus or interval read started before the write must not undo the confirmed choice.
+      await client.cancelQueries({ queryKey: key, exact: true });
       client.setQueryData(key, data);
       await client.invalidateQueries({
         queryKey: [...queryKeys.gameData.all, "me", "game-profile"],
+        refetchType: "none",
       });
     },
     onError: () => client.invalidateQueries({ queryKey: key }),

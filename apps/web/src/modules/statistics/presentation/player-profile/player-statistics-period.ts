@@ -64,6 +64,7 @@ export function normalizePlayerStatisticsSearch(
 }
 
 export function gameProfileQueryFromRange(input: {
+  readonly includeInsights?: boolean;
   readonly externalClubId?: string;
   readonly range: PlayerStatisticsCalendarRange;
 }): GetMyGameProfileQuery {
@@ -71,16 +72,11 @@ export function gameProfileQueryFromRange(input: {
   if (!period) {
     throw new Error("player statistics range must be a valid calendar period");
   }
-  const query = {
-    includeInsights: "true" as const,
+  const query: GetMyGameProfileQuery = {
     from: period.from.toISOString(),
     to: period.to.toISOString(),
   };
-  if (input.externalClubId === undefined) {
-    return getMyGameProfileQuerySchema.parse(query);
-  }
-  return getMyGameProfileQuerySchema.parse({
-    ...query,
-    externalClubId: input.externalClubId,
-  });
+  if (input.includeInsights) query.includeInsights = "true";
+  if (input.externalClubId !== undefined) query.externalClubId = input.externalClubId;
+  return getMyGameProfileQuerySchema.parse(query);
 }
