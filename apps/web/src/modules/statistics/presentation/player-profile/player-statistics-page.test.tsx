@@ -385,6 +385,35 @@ describe("PlayerStatisticsPage", () => {
     renderPage();
     expect(await screen.findByText(/EA devolvió datos incompletos/)).toBeTruthy();
     expect(screen.queryByText("Aún no hay apariciones tuyas")).toBeNull();
+    const link = screen.getByRole("link", { name: "Ver estos partidos" });
+    expect(link.getAttribute("href")).toBe(
+      "/player/matches?" + new URLSearchParams({ club: "10754", ...PLAYER_STATISTICS_RANGE }),
+    );
+  });
+
+  it("retains current statistics with a warning and retries a failed refresh", async () => {
+    const client = createTestQueryClient();
+    const profile = gameProfileReadyFixture();
+    getMyGameProfile.mockResolvedValue({ status: "ready", profile });
+    renderPage({ client });
+    await screen.findByText("16–4–8");
+    getMyGameProfile.mockRejectedValueOnce(
+      Object.assign(new Error("unavailable"), { status: 503 }),
+    );
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: queryKeys.gameData.meGameProfile(
+          gameProfileQueryFromRange({ externalClubId: "10754", range: PLAYER_STATISTICS_RANGE }),
+        ),
+        exact: true,
+      });
+    });
+    const warning = /No pudimos actualizar tus estadísticas/;
+    await screen.findByText(warning);
+    expect(screen.getByText("16–4–8")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
+    expect(getMyGameProfile).toHaveBeenCalledTimes(3);
   });
 
   it("keeps Plus on a transient basic refresh failure and clears it on denial", async () => {

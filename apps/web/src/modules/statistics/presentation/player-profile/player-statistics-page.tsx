@@ -215,7 +215,7 @@ function PlayerStatisticsPageLoaded({
         ) : null}
         {profileQuery.isPlaceholderData ? (
           <span role="status">{t("player.statistics.updating")}</span>
-        ) : readyProfile ? (
+        ) : readyProfile || insights?.status === "partial" ? (
           <TextLink
             render={<Link to="/player/matches" search={matchSearch} />}
             className={styles.link}
@@ -227,7 +227,8 @@ function PlayerStatisticsPageLoaded({
       {profileQuery.isPending ? <ProfileLoading t={t} /> : null}
       {profileQuery.isError ? (
         <RetryAlert
-          message={t("player.statistics.error")}
+          message={data ? t("player.competitionStats.refreshFailed") : t("player.statistics.error")}
+          variant={data ? "warning" : "destructive"}
           retry={() => void profileQuery.refetch()}
           t={t}
         />
@@ -275,6 +276,7 @@ function PlayerStatisticsPageLoaded({
       {comparisonFailure ? (
         <RetryAlert
           message={t("plus.comparisonError")}
+          variant="warning"
           retry={() => void comparisonFailure.refetch()}
           t={t}
         />
