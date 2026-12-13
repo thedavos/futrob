@@ -1,59 +1,6 @@
-import type { AccessibleCompetitionDto } from "@futrob/api-contracts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { calendarDayKind } from "@/modules/statistics/presentation/player-match-view.ts";
-import {
-  competitionFormatLabel,
-  competitionListBadgeVariant as competitionStatusBadgeVariant,
-  competitionMark as competitionFormatMark,
-  competitionStatusLabel,
-  type CompetitionBadgeTone,
-  type CompetitionMark,
-} from "@/modules/competitions/presentation/competition-labels.ts";
 import { getDateTimeFormat, getRelativeTimeFormat } from "@/shared/presentation/intl-formatters.ts";
-
-export {
-  competitionFormatLabel,
-  competitionStatusLabel,
-  type CompetitionBadgeTone,
-  type CompetitionMark,
-};
-
-export function competitionListStatus(
-  competition: AccessibleCompetitionDto["competition"],
-  t: Translator,
-): string {
-  return competitionStatusLabel(competition.status, t);
-}
-
-export function competitionListBadge(
-  competition: AccessibleCompetitionDto["competition"],
-  t: Translator,
-): string {
-  return competitionStatusLabel(competition.status, t);
-}
-
-export function competitionMark(
-  competition: AccessibleCompetitionDto["competition"],
-): CompetitionMark {
-  return competitionFormatMark(competition.format);
-}
-
-export function competitionListBadgeVariant(
-  competition: AccessibleCompetitionDto["competition"],
-): CompetitionBadgeTone {
-  return competitionStatusBadgeVariant(competition.status);
-}
-
-export function formatEncounterWhen(iso: string, timeZone: string, locale: string): string {
-  return getDateTimeFormat(locale, {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
-}
 
 export function lastMatchWhen(
   occurredAt: string,

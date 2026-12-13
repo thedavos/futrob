@@ -1,3 +1,6 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import type {
   ExploreCompetitionDto,
   ExploreCompetitionsResponse,
@@ -134,4 +137,19 @@ export function exploreAccessibleFixture(
       role: "player" as const,
     })),
   };
+}
+
+export function seedExploreAccess(
+  client: QueryClient,
+  competition: ExploreCompetitionDto["competition"],
+  allowed: boolean,
+) {
+  const scope = { organizationId: competition.organizationId, competitionId: competition.id };
+  const permission = COMPETITION_PERMISSION.update;
+  client.setQueryData(effectiveAccessQueryKey(scope, [permission]), {
+    actorId: "actor-story",
+    scope,
+    roles: [],
+    permissions: [{ permission, allowed, decidedAt: "competition" }],
+  });
 }

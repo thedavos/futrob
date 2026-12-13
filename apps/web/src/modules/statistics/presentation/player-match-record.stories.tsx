@@ -166,25 +166,19 @@ export const RecentFormMarks: Story = {
   render: () => <RecentForm matches={FORM_MATCHES} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByLabelText("Forma reciente")).toBeVisible();
-    await expect(
-      canvas.getAllByRole("button", { name: "Victoria 2 – 0 contra Night Owls" }),
-    ).toHaveLength(2);
-    await expect(
-      canvas.getAllByRole("button", { name: "Empate 1 – 1 contra Night Owls" }),
-    ).toHaveLength(2);
-    await expect(
-      canvas.getAllByRole("button", { name: "Derrota 0 – 2 contra Night Owls" }),
-    ).toHaveLength(2);
-    await expect(canvasElement.querySelector("[data-last-game-outcome='win']")?.textContent).toBe(
-      "V",
-    );
-    await expect(canvasElement.querySelector("[data-last-game-outcome='draw']")?.textContent).toBe(
-      "E",
-    );
-    await expect(canvasElement.querySelector("[data-last-game-outcome='loss']")?.textContent).toBe(
-      "D",
-    );
+    const group = canvas.getByRole("group", { name: "Forma reciente" });
+    await expect(group).toBeVisible();
+    const form = within(group);
+    for (const [name, mark] of [
+      ["Victoria 2 – 0 contra Night Owls", "V"],
+      ["Empate 1 – 1 contra Night Owls", "E"],
+      ["Derrota 0 – 2 contra Night Owls", "D"],
+    ] as const) {
+      await expect(form.getByRole("img", { name })).toBeVisible();
+      const button = form.getByRole("button", { name });
+      await expect(button).toBeVisible();
+      await expect(button).toHaveTextContent(mark);
+    }
   },
 };
 

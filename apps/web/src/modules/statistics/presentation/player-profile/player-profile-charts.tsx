@@ -1,22 +1,10 @@
 import type { PlayerGameProfileDto } from "@futrob/api-contracts";
-import * as stylex from "@stylexjs/stylex";
+import { profileLayout } from "./player-profile-layout.ts";
 import { applyStyles } from "@futrob/ui";
-import { media } from "@futrob/ui/styles/media.stylex";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PlayerProfileAttributes } from "./player-profile-attributes.tsx";
 import { PlayerProfileEvolutionChart } from "./player-profile-evolution-chart.tsx";
 import { PlayerProfileFormChart } from "./player-profile-form-chart.tsx";
-
-const styles = stylex.create({
-  charts: {
-    display: "grid",
-    gap: "1.5rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 1.9fr) minmax(0, 1fr)",
-    },
-  },
-});
 
 export function PlayerProfileCharts({
   dateFormat,
@@ -33,7 +21,7 @@ export function PlayerProfileCharts({
 }) {
   return (
     <>
-      <div {...applyStyles(styles.charts)}>
+      <div {...applyStyles(profileLayout.charts)}>
         <PlayerProfileEvolutionChart
           dateFormat={dateFormat}
           numberFormat={numberFormat}

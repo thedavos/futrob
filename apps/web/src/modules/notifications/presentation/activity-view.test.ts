@@ -1,5 +1,6 @@
 import type { ActivityEntryDto } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
+import { activityDayGroup, playerActivitySearchSchema } from "./activity-filters.ts";
 import { activityRowView, formatActivityTime } from "./activity-view.ts";
 
 const NOW = new Date("2026-10-07T12:00:00.000Z");
@@ -45,7 +46,11 @@ describe("activity row view", () => {
     ).toMatchObject({
       titleKey: "activity.selection.pending",
       tone: "default",
-      destination: { to: "/player/competitions/$competitionId/matches" },
+      destination: {
+        to: "/orgs/$orgId/competitions/$competitionId/encounters/$encounterId",
+        params: { orgId: "org-a", competitionId: "cmp-a", encounterId: "enc-1" },
+        search: { from: "player-matches" },
+      },
     });
     expect(
       activityRowView(entry({ kind: "selection_confirmation", requiresAction: false }), NOW),
@@ -79,7 +84,11 @@ describe("activity row view", () => {
       titleKey: "activity.scheduleChange.pending",
       tone: "default",
       subtitle: "Cuervos vs Halcones · Liga A",
-      destination: { to: "/player/competitions/$competitionId/matches" },
+      destination: {
+        to: "/orgs/$orgId/competitions/$competitionId/encounters/$encounterId",
+        params: { orgId: "org-a", competitionId: "cmp-a", encounterId: "enc-1" },
+        search: { from: "player-matches" },
+      },
     });
     expect(
       activityRowView(entry({ kind: "schedule_change", requiresAction: false }), NOW),
@@ -216,12 +225,24 @@ describe("activity row view", () => {
         outcome: "entry_rejected",
       },
     });
+    expect(
+      activityRowView(
+        { ...rejected, subject: { ...rejected.subject, outcome: "entry_approved" } },
+        NOW,
+      ).destination,
+    ).toEqual({
+      to: "/player/competitions/$competitionId/matches",
+      params: { competitionId: "cmp-a" },
+    });
     expect(activityRowView(rejected, NOW).destination).toEqual({
       to: "/player/competitions/$competitionId",
       params: { competitionId: "cmp-a" },
     });
     expect(
-      activityRowView(entry({ audience: "team", kind: "schedule_change" }), NOW).destination,
+      activityRowView(
+        entry({ audience: "team", kind: "schedule_change", requiresAction: false }),
+        NOW,
+      ).destination,
     ).toEqual({
       to: "/player/competitions/$competitionId/matches",
       params: { competitionId: "cmp-a" },
@@ -287,5 +308,22 @@ describe("activity row view", () => {
     expect(view.titleKey).toBe("activity.matchDispute.closed");
     expect(view.at).toEqual(new Date("2026-10-07T11:00:00.000Z"));
     expect(formatActivityTime(view.at, "en", NOW)).toBe("1 hr. ago");
+  });
+});
+
+describe("personal activity", () => {
+  it("accepts shareable filters and ignores unknown values", () => {
+    expect(playerActivitySearchSchema.parse({ filter: "pending" }).filter).toBe("pending");
+    expect(playerActivitySearchSchema.parse({ filter: "unread" }).filter).toBeUndefined();
+  });
+  it("groups by local calendar day and starts the week on Monday", () => {
+    const now = new Date(2026, 9, 7, 0, 5);
+    expect([7, 6, 5, 4].map((day) => activityDayGroup(new Date(2026, 9, day, 0, 1), now))).toEqual([
+      "today",
+      "yesterday",
+      "week",
+      "earlier",
+    ]);
+    expect(activityDayGroup(new Date(2026, 9, 4, 23, 59), new Date(2026, 9, 5))).toBe("yesterday");
   });
 });

@@ -3,8 +3,12 @@ import type {
   CompetitionDraftDto,
   CompetitionDto,
   ExploreCompetitionDto,
+  GetExploreCompetitionResponse,
 } from "@futrob/api-contracts";
-import type { ExploreCompetitionItem } from "@/application/discovery/explore-competitions.query.ts";
+import type {
+  ExploreCompetitionDetail,
+  ExploreCompetitionItem,
+} from "@/application/discovery/explore-competitions.query.ts";
 
 export function competitionDto(competition: Competition): CompetitionDto {
   return {
@@ -28,6 +32,16 @@ export function competitionDto(competition: Competition): CompetitionDto {
 }
 
 export function exploreCompetitionDto(item: ExploreCompetitionItem): ExploreCompetitionDto {
+  return {
+    competition: competitionDto(item.competition),
+    organization: { id: item.organization.id, name: item.organization.name },
+    approvedTeamCount: item.approvedTeamCount,
+  };
+}
+
+export function exploreCompetitionDetailDto(
+  item: ExploreCompetitionDetail,
+): GetExploreCompetitionResponse {
   return {
     competition: competitionDto(item.competition),
     organization: item.organization,

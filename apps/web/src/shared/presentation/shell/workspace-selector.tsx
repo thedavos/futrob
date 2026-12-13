@@ -29,6 +29,7 @@ import {
   type WorkspaceSelection,
   pathForWorkspaceSelection,
   personalWorkspaceSelection,
+  playerClubRoute,
 } from "./workspace-selection.ts";
 import type {
   WorkspaceSelectorModel,
@@ -140,10 +141,8 @@ export function WorkspaceSelector({
   const afterDiscard = useAfterDiscard();
 
   const trigger = applyStyles(styles.trigger);
-  const caret = applyStyles(styles.caret);
   const menu = applyStyles(styles.menu);
   const orgButton = applyStyles(styles.orgButton);
-  const orgIcon = applyStyles(styles.orgIcon);
   const selectedClub =
     selection.kind === WORKSPACE_SELECTION_KIND.personal
       ? (model.clubs.find((club) => club.externalClubId === selection.externalClubId) ??
@@ -161,11 +160,21 @@ export function WorkspaceSelector({
     });
   }
 
+  const route = playerClubRoute(pathname);
+  const pinned = useRouterState({ select: (state) => state.location.search?.club !== undefined });
   function chooseClub(externalClubId: string) {
     const next = personalWorkspaceSelection(externalClubId);
     afterDiscard(() => {
       onSelect(next);
-      if (!pathname.startsWith("/player")) {
+      if (route && (pinned || pathname !== route)) {
+        void navigate({
+          from: route,
+          to: route,
+          search: (prev) => ({ ...prev, club: externalClubId }),
+          replace: true,
+          ignoreBlocker: true,
+        });
+      } else if (!pathname.startsWith("/player")) {
         void navigate({ to: pathForWorkspaceSelection(next), ignoreBlocker: true });
       }
     });
@@ -225,12 +234,7 @@ export function WorkspaceSelector({
               )}
             </span>
           </span>
-          <CaretDownIcon
-            aria-hidden="true"
-            className={caret.className}
-            data-caret="expand"
-            style={caret.style}
-          />
+          <CaretDownIcon aria-hidden="true" {...applyStyles(styles.caret)} data-caret="expand" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className={menu.className} style={menu.style}>
           <TooltipProvider>
@@ -386,11 +390,7 @@ export function WorkspaceSelector({
                         variant="outline"
                       >
                         <span {...applyStyles(styles.orgIdentity)}>
-                          <BuildingsIcon
-                            aria-hidden="true"
-                            className={orgIcon.className}
-                            style={orgIcon.style}
-                          />
+                          <BuildingsIcon aria-hidden="true" {...applyStyles(styles.orgIcon)} />
                           <span {...applyStyles(styles.truncate)}>{organization.name}</span>
                         </span>
                         <RoleIcon role={organization.role} />

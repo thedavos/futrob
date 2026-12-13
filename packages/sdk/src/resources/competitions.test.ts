@@ -93,7 +93,15 @@ describe("context discovery SDK resources", () => {
     );
   });
 
-  it("loads one discoverable competition", async () => {
+  it.each([
+    { id: "org-1", name: "Liga Andina" },
+    {
+      id: "org-1",
+      name: "Liga Andina",
+      slug: "liga-andina",
+      logo: { kind: "upload", key: "organization-logos/org-1/logo.webp" },
+    },
+  ])("loads one discoverable competition", async (organization) => {
     let requestedUrl = "";
     const client = createFutrobClient({
       baseUrl: "https://app.example.com/api/v1",
@@ -118,7 +126,7 @@ describe("context discovery SDK resources", () => {
             createdAt: "2026-08-07T12:00:00.000Z",
             updatedAt: "2026-08-07T12:00:00.000Z",
           },
-          organization: { id: "org-1", name: "Liga Andina" },
+          organization,
           approvedTeamCount: 4,
         });
       }),
@@ -126,6 +134,7 @@ describe("context discovery SDK resources", () => {
 
     const result = await client.competitions.getExplore("competition-1");
 
+    expect(result.organization).toEqual(organization);
     expect(result.competition.name).toBe("Liga Norte");
     expect(requestedUrl).toBe("https://app.example.com/api/v1/competitions/explore/competition-1");
   });

@@ -63,6 +63,7 @@ import {
   PostgresOfficialMatchRepository,
 } from "@/adapters/scheduling/official-match.repository.ts";
 import { CryptoIdGenerator, SystemClock } from "@/adapters/organizations/crypto-ports.ts";
+import type { PairedEncounterReader } from "@/application/scheduling/paired-encounters.ts";
 import { InMemoryFixturePlanRepository } from "@/adapters/scheduling/fixture-plan.in-memory.repository.ts";
 import { PostgresFixturePlanRepository } from "@/adapters/scheduling/fixture-plan.repository.ts";
 import {
@@ -113,7 +114,7 @@ export function createSchedulingModule(input: {
   const encounters: EncounterScheduleRepository = encounterStore;
   const encounterWindow: EncounterWindowReaderPort = encounterStore;
   const encounterAuthorization: EncounterAuthorizationReader = encounterStore;
-  const fixturePlans: FixturePlanRepository = input.pool
+  const fixturePlans: FixturePlanRepository & PairedEncounterReader = input.pool
     ? new PostgresFixturePlanRepository(input.pool)
     : new InMemoryFixturePlanRepository();
   const fixtureAudit: FixtureAuditPort = input.pool

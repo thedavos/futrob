@@ -1,3 +1,4 @@
+import { playerClubSearchSchema } from "@/shared/presentation/shell/workspace-selection.ts";
 import { z } from "zod";
 import { getMyGameProfileQuerySchema, type GetMyGameProfileQuery } from "@futrob/api-contracts";
 import { calendarDayKey, startOfLocalDay } from "../player-match-view-calendar.ts";
@@ -10,8 +11,9 @@ export interface PlayerStatisticsCalendarRange {
 }
 
 export const playerStatisticsSearchSchema = z.object({
-  from: z.string().regex(CALENDAR_DATE_PATTERN).optional(),
-  to: z.string().regex(CALENDAR_DATE_PATTERN).optional(),
+  club: playerClubSearchSchema,
+  from: z.string().regex(CALENDAR_DATE_PATTERN).optional().catch(undefined),
+  to: z.string().regex(CALENDAR_DATE_PATTERN).optional().catch(undefined),
 });
 
 export type PlayerStatisticsSearch = z.infer<typeof playerStatisticsSearchSchema>;

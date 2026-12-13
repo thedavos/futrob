@@ -29,6 +29,7 @@ const styles = stylex.create({
     rowGap: "1rem",
   },
   panel: {
+    containerType: "inline-size",
     height: "100%",
     minWidth: 0,
     borderWidth: 1,
@@ -40,7 +41,11 @@ const styles = stylex.create({
     gap: "0.5rem",
   },
   stack: {
-    display: "grid",
+    width: "100%",
+    display: { default: "grid", "@container (max-width: 9rem)": "flex" },
+    flexDirection: "column",
+    rowGap: "0.5rem",
+    textAlign: { default: "start", "@container (max-width: 9rem)": "center" },
     gridTemplateColumns: "auto minmax(0, 1fr)",
     alignItems: "center",
     minWidth: 0,

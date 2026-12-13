@@ -9,6 +9,7 @@ import { accountDeletionGate } from "@futrob/sdk";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { changeIdentity } from "@/shared/presentation/query/identity-change.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { FailedScreen, PendingScreen } from "@/shared/presentation/status-screen.tsx";
 import {
   useAccountDeletionQuery,
@@ -58,7 +59,9 @@ export function AccountDeletionGate({
   const status = useAccountDeletionQuery();
   const cancel = useCancelAccountDeletionMutation();
 
-  if (status.isError) {
+  // A failed refresh cannot grant access, but a known grace period still allows cancellation.
+  const gate = accountDeletionGate(status.data);
+  if (status.isError && gate.kind === "open") {
     return (
       <FailedScreen
         description={t("auth.session.checkFailedDescription")}
@@ -70,7 +73,6 @@ export function AccountDeletionGate({
   }
   if (status.isPending) return <PendingScreen message={t("auth.session.checking")} />;
 
-  const gate = accountDeletionGate(status.data);
   if (gate.kind === "open") return children;
 
   const date = getDateTimeFormat(locale, { dateStyle: "long" }).format(gate.scheduledFor);
@@ -82,6 +84,14 @@ export function AccountDeletionGate({
           <h1 {...applyStyles(styles.title)}>{t("accountDeletion.title", { date })}</h1>
           <Body tone="muted">{t("accountDeletion.body")}</Body>
         </div>
+        {status.isError ? (
+          <RetryAlert
+            message={t("settings.deleteStatusError")}
+            retry={() => void status.refetch()}
+            t={t}
+            variant="warning"
+          />
+        ) : null}
         {cancel.isError ? (
           <Alert role="alert" variant="destructive">
             <AlertDescription>{t("accountDeletion.cancelError")}</AlertDescription>

@@ -54,11 +54,12 @@ function withUnrefCssPoll(plugin: Plugin): Plugin {
 }
 
 export function futrobStylex(): Plugin {
-  return withUnrefCssPoll(
+  const plugin = withUnrefCssPoll(
     withoutWatchModeImportCrawl(
       stylex.vite({
-        // Keep shared rules in the root stylesheet even when a lazy route emits CSS first.
-        cssInjectionTarget: (file) => /^styles(?:-[\w-]+)?\.css$/.test(path.basename(file)),
+        // Keep shared rules on the web root or Storybook iframe even if a lazy chunk emits CSS first.
+        cssInjectionTarget: (file) =>
+          /^(?:styles|iframe)(?:-[\w-]+)?\.css$/.test(path.basename(file)),
         useCSSLayers: { before: ["reset"] },
         runtimeInjection: false,
         dev: process.env.NODE_ENV !== "production",
@@ -69,4 +70,10 @@ export function futrobStylex(): Plugin {
       }),
     ),
   );
+
+  // Let Vite emit the manifest first. The unplugin then rewrites the hashed
+  // styles.css?url reference there along with the HTML and JS references.
+  const { generateBundle } = plugin;
+  if (generateBundle === undefined || "handler" in generateBundle) return plugin;
+  return { ...plugin, generateBundle: { order: "post", handler: generateBundle } };
 }
