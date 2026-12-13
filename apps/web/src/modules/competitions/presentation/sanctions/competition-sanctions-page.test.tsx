@@ -8,7 +8,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CompetitionSanctionDto } from "@futrob/api-contracts";
@@ -59,7 +59,7 @@ function serve({
 }: {
   readonly canManage: boolean;
   readonly list: () => Response;
-  readonly organizationAccess?: () => Response;
+  readonly organizationAccess?: () => Response | Promise<Response>;
   readonly teams?: () => Response;
 }) {
   const sent: Sent[] = [];
@@ -360,18 +360,27 @@ describe("Competition sanctions page", () => {
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
   });
 
-  it("leaves a missing competition for its organization when the API returns 404", async () => {
+  it("offers a personal exit on 404 until both organization home reads are confirmed", async () => {
+    const pending: ((response: Response) => void)[] = [];
     serve({
       canManage: false,
       list: () => failure(404, "competitions.not_found"),
-      organizationAccess: () => organizationPermissions(true, true),
+      organizationAccess: () => new Promise<Response>((resolve) => pending.push(resolve)),
     });
     renderRoute();
 
     expect(await screen.findByText("Competición no encontrada")).toBeTruthy();
+    expect(pending).toHaveLength(1);
     expect(
-      screen.getByRole("link", { name: "Volver a la organización" }).getAttribute("href"),
-    ).toBe("/orgs/org-1");
+      screen.getByRole("link", { name: "Volver al espacio personal" }).getAttribute("href"),
+    ).toBe("/player");
+    expect(screen.queryByRole("link", { name: "Volver a la organización" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Cargando sanciones" })).toBeNull();
+
+    pending[0](organizationPermissions(true, true));
+    const exit = await screen.findByRole("link", { name: "Volver a la organización" });
+    expect(exit.getAttribute("href")).toBe("/orgs/org-1");
+    expect(screen.queryByRole("link", { name: "Volver al espacio personal" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Volver a la competición" })).toBeNull();
     expect(screen.queryByText("Sin sanciones")).toBeNull();
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
@@ -416,7 +425,9 @@ describe("Competition sanctions page", () => {
         </QueryClientProvider>,
       );
 
-      const exit = await screen.findByRole("link", { name: "Volver al espacio personal" });
+      await screen.findByText("Competición no encontrada");
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      const exit = screen.getByRole("link", { name: "Volver al espacio personal" });
       expect(exit.getAttribute("href")).toBe("/player");
       expect(screen.queryByRole("link", { name: "Volver a la organización" })).toBeNull();
       await userEvent.setup().click(exit);

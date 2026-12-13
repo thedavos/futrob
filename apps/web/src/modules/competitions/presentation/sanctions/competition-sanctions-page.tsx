@@ -72,7 +72,6 @@ export function CompetitionSanctionsRoute(scope: Scope) {
   });
   const state: CompetitionSanctionsState = (() => {
     if (refusal === "not_found") {
-      if (home.loading) return { kind: "loading" };
       return { kind: refusal, canOpenOrganization: home.profile && home.competitions };
     }
     if (refusal) return { kind: refusal };

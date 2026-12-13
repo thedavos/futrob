@@ -4,7 +4,7 @@ An organizer or competition staff records sanctions on a Team or a player (warni
 
 ## Sub-features
 
-- `sanctions-list` is the `Sanciones` page: table `Sanciones de la competición` with `Sanción`, `Sancionado`, `Motivo`, `Impuesta`, `Estado` (`Vigente` / `Revocada` with date and reason). Empty: `Sin sanciones`. A 403 shows `Sanciones no disponibles` with `Volver a la competición`. A 404 shows `Competición no encontrada` with `Volver a la organización` when both the organization profile and competition list are readable. Otherwise it offers `Volver al espacio personal`.
+- `sanctions-list` is the `Sanciones` page: table `Sanciones de la competición` with `Sanción`, `Sancionado`, `Motivo`, `Impuesta`, `Estado` (`Vigente` / `Revocada` with date and reason). Empty: `Sin sanciones`. A 403 shows `Sanciones no disponibles` with `Volver a la competición`. A 404 shows `Competición no encontrada` with `Volver a la organización` when both the organization profile and competition list are readable. While permissions are pending, unavailable or insufficient, it offers `Volver al espacio personal`.
 - `sanctions-impose` is the header button `Sancionar` (only with `competitions.sanctions.manage`): dialog `Nueva sanción` with `A quién`, `Tipo`, `Equipo`, `Jugador`, `Puntos a descontar` / `Partidos de suspensión` / `Partido`, `Motivo`, `Registrar sanción`.
 - `sanctions-revoke` is `Revocar` on an active row: dialog `Revocar sanción` with `Motivo`. The row stays as `Revocada`; a revoked row has no `Revocar`.
 - `sanctions-team` is the `Sanciones` section under the roster on `Mi equipo` and `Plantilla` (org and player routes): read-only table `Sanciones del equipo`, or `Tu equipo no tiene sanciones en esta competición.`
