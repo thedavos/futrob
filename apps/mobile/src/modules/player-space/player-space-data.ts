@@ -130,17 +130,19 @@ export function usePlayerPlusAccess(enabled: boolean) {
 }
 
 export function useGameProfile(externalClubId: string | undefined, active: boolean) {
-  // Free statistics do not wait for billing. Let an in-flight read warm the EA cache before Plus.
-  const basic = useProfileQuery(externalClubId, false, !active);
-  const plus = useProfileQuery(externalClubId, true, active && !basic.isFetching);
+  // Always resolve the selected club's own profile before requesting the optional comparison.
+  const basic = useProfileQuery(externalClubId, false, true);
+  const compare =
+    active &&
+    basic.isSuccess &&
+    basic.data.status === "ready" &&
+    basic.data.profile.summary.matchesPlayed > 0;
+  const plus = useProfileQuery(externalClubId, true, compare && !basic.isFetching);
   const denied =
     plus.error instanceof FutrobApiError &&
     (plus.error.status === 401 || plus.error.status === 403);
-  const comparisonFailure =
-    active && plus.isError && !denied && basic.isSuccess && basic.data.status === "ready"
-      ? plus
-      : null;
-  const profile = active && !comparisonFailure && !(plus.isPending && basic.data) ? plus : basic;
+  const comparisonFailure = compare && plus.isError && !denied ? plus : null;
+  const profile = compare && (plus.isSuccess || denied) ? plus : basic;
   return { profile, comparisonFailure };
 }
 

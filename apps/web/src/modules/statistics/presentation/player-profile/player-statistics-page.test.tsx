@@ -326,6 +326,50 @@ describe("PlayerStatisticsPage", () => {
     ]);
   });
 
+  it("falls back to the newly selected period when only the comparison fails", async () => {
+    const client = createTestQueryClient();
+    playerPlan.mockResolvedValueOnce({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    const next = { from: "2026-08-13", to: "2026-08-14" };
+    function page(period = PLAYER_STATISTICS_RANGE) {
+      return (
+        <QueryTestProvider client={client}>
+          <I18nProvider initialLocale="es">
+            <PlayerStatisticsPage
+              externalClubId="10754"
+              scope="me"
+              onPeriodChange={() => undefined}
+              period={period}
+            />
+          </I18nProvider>
+        </QueryTestProvider>
+      );
+    }
+    getMyGameProfile.mockResolvedValue({
+      status: "ready",
+      profile: gameProfileReadyFixture(),
+      insights: { status: "partial" },
+    });
+    const view = render(page());
+    await screen.findByText(/EA devolvió datos incompletos/);
+    const profile = compactProfileFixture();
+    getMyGameProfile.mockImplementation(async (query) => {
+      if (query?.includeInsights) throw new Error("offline");
+      return {
+        status: "ready" as const,
+        profile: { ...profile, identity: { ...profile.identity, displayName: "New period" } },
+      };
+    });
+    view.rerender(page(next));
+    await screen.findByRole("button", { name: "Reintentar" });
+    expect(await screen.findByRole("heading", { name: "New period" })).toBeTruthy();
+    expect(screen.queryByText(/EA devolvió datos incompletos/)).toBeNull();
+  });
+
   it("hides cached insights on focus if personal access was revoked", async () => {
     playerPlan.mockResolvedValueOnce({
       active: true,

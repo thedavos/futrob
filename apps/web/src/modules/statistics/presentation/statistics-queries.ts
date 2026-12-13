@@ -110,36 +110,34 @@ export function usePlayerStatisticsProfile(
   active: boolean,
   scope?: string,
 ) {
-  // Load the basic profile alongside billing. Avoid competing requests for the same cold EA window.
-  const basic = useMyGameProfileQuery(filters, profileReady && !active, scope);
+  // Each selection has its own basic profile, even if billing was already resolved.
+  const basic = useMyGameProfileQuery(filters, profileReady, scope);
+  const compare =
+    profileReady &&
+    active &&
+    basic.isSuccess &&
+    !basic.isPlaceholderData &&
+    basic.data.status === "ready" &&
+    basic.data.profile.sampleSize > 0;
   const plus = useMyGameProfileQuery(
     { ...filters, includeInsights: "true" },
-    profileReady && active && !basic.isFetching,
+    compare && !basic.isFetching,
     scope,
   );
   const failureStatus = plus.isError
     ? clientHttpErrorSchema.safeParse(plus.error).data?.status
     : undefined;
-  const comparisonFailed =
-    profileReady &&
-    active &&
-    plus.isError &&
-    failureStatus !== 401 &&
-    failureStatus !== 403 &&
-    basic.isSuccess &&
-    !basic.isPlaceholderData &&
-    basic.data.status === "ready";
-  const profileQuery =
-    active && !comparisonFailed && !(plus.isPending && basic.data) ? plus : basic;
+  const denied = failureStatus === 401 || failureStatus === 403;
+  const useComparison = compare && !plus.isPlaceholderData && (plus.isSuccess || denied);
   const insights =
-    profileReady &&
-    profileQuery === plus &&
-    !plus.isPlaceholderData &&
-    plus.isSuccess &&
-    plus.data.status === "ready"
+    useComparison && plus.isSuccess && plus.data.status === "ready"
       ? plus.data.insights
       : undefined;
-  return { profileQuery, insights, comparisonFailure: comparisonFailed ? plus : null };
+  return {
+    profileQuery: useComparison ? plus : basic,
+    insights,
+    comparisonFailure: compare && plus.isError && !denied ? plus : null,
+  };
 }
 
 export function recentMatchListSummary(

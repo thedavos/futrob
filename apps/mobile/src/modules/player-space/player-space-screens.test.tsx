@@ -7,6 +7,7 @@ import type {
 } from "@futrob/api-contracts";
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { rememberPersonalClub } from "@/modules/navigation/personal-club";
 import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
 import {
   gameProfile,
@@ -240,6 +241,38 @@ describe("Mis estadísticas", () => {
     });
     await user.click(retry);
     expect(await screen.findByText(/Player Plus · Últimos/)).toBeInTheDocument();
+  });
+
+  it("loads the new club's basic statistics after a comparison failure", async () => {
+    const api = playerApi();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    api.routes["/players/me/game-profile"] = (url) => {
+      const next = url.searchParams.get("externalClubId") === "club-maderas";
+      if (next && url.searchParams.has("includeInsights"))
+        return Response.json({ code: "api.unavailable" }, { status: 503 });
+      return Response.json(
+        next
+          ? {
+              status: "ready",
+              profile: {
+                ...gameProfile,
+                identity: { ...gameProfile.identity, displayName: "New club" },
+              },
+            }
+          : { status: "ready", profile: gameProfile, insights: { status: "partial" } },
+      );
+    };
+    renderApp("/player/statistics");
+    await screen.findByText(/Player Plus · Últimos/);
+    act(() => rememberPersonalClub("club-maderas"));
+    await screen.findByRole("button", { name: "Reintentar" });
+    expect(await screen.findByText("New club")).toBeInTheDocument();
+    expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull();
   });
 
   it("shows the EA profile of the selected club while the plan read is pending", async () => {
