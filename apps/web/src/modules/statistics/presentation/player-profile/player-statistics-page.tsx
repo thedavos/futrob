@@ -167,12 +167,19 @@ function PlayerStatisticsPageLoaded({
   const { t, locale } = useI18n();
   const plan = usePlayerPlan();
   const active = plan.isSuccess && plan.data.active;
-  const query = gameProfileQueryFromRange({
-    externalClubId,
-    range: period,
-    includeInsights: active,
-  });
-  const profileQuery = useMyGameProfileQuery(query, profileReady && !plan.isPending, scope);
+  // Load the basic profile alongside billing. Avoid competing requests for the same cold EA window.
+  const range = { externalClubId, range: period };
+  const basic = useMyGameProfileQuery(
+    gameProfileQueryFromRange(range),
+    profileReady && !active,
+    scope,
+  );
+  const plus = useMyGameProfileQuery(
+    gameProfileQueryFromRange({ ...range, includeInsights: true }),
+    profileReady && active && !basic.isFetching,
+    scope,
+  );
+  const profileQuery = active && !(plus.isPending && basic.data) ? plus : basic;
   const matchSearch = { club: externalClubId, ...period };
   const data = profileReady && !profileQuery.isError ? profileQuery.data : undefined;
   const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
@@ -270,7 +277,10 @@ function PlayerStatisticsPageLoaded({
           t={t}
         />
       ) : null}
-      {active && data?.status === "ready" && data.insights && !profileQuery.isPlaceholderData ? (
+      {profileQuery === plus &&
+      data?.status === "ready" &&
+      data.insights &&
+      !profileQuery.isPlaceholderData ? (
         <PlayerComparison insights={data.insights} />
       ) : null}
       <PlayerPlanCard plan={plan} />

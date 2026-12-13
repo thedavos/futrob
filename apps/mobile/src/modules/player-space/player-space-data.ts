@@ -126,10 +126,21 @@ export function usePlayerPlusAccess(enabled: boolean) {
     });
     return () => subscription.remove();
   }, [refresh]);
-  return plan.isPending ? undefined : plan.isSuccess && plan.data.active;
+  return plan.isSuccess && plan.data.active;
 }
 
-export function useGameProfile(externalClubId: string | undefined, active: boolean | undefined) {
+export function useGameProfile(externalClubId: string | undefined, active: boolean) {
+  // Free statistics do not wait for billing. Let an in-flight read warm the EA cache before Plus.
+  const basic = useProfileQuery(externalClubId, false, !active);
+  const plus = useProfileQuery(externalClubId, true, active && !basic.isFetching);
+  return active && !(plus.isPending && basic.data) ? plus : basic;
+}
+
+function useProfileQuery(
+  externalClubId: string | undefined,
+  includeInsights: boolean,
+  enabled: boolean,
+) {
   const generation = useSessionGeneration();
   return useQuery({
     // A grant must not reuse a fresh free response that has no comparison.
@@ -137,16 +148,16 @@ export function useGameProfile(externalClubId: string | undefined, active: boole
       generation,
       "game-profile",
       externalClubId,
-      active ? "plus" : "free",
+      includeInsights ? "plus" : "free",
     ),
     queryFn: ({ signal }) =>
       guarded(() =>
         getFutrobClient().statistics.getMyGameProfile(
-          active ? { externalClubId, includeInsights: "true" } : { externalClubId },
+          includeInsights ? { externalClubId, includeInsights: "true" } : { externalClubId },
           { signal },
         ),
       ),
-    enabled: externalClubId !== undefined && active !== undefined,
+    enabled: externalClubId !== undefined && enabled,
     retry: false,
   });
 }

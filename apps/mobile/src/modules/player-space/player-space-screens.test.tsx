@@ -217,8 +217,9 @@ describe("Mis estadísticas", () => {
     expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
   });
 
-  it("shows the EA profile of the selected club", async () => {
-    playerApi();
+  it("shows the EA profile of the selected club while the plan read is pending", async () => {
+    const api = playerApi();
+    api.routes["/players/me/plan"] = () => new Promise(() => undefined);
     renderApp("/player/statistics");
 
     expect(await screen.findByRole("heading", { name: "Mis estadísticas" })).toBeInTheDocument();

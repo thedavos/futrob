@@ -107,6 +107,15 @@ describe("PlayerStatisticsPage", () => {
     expect(await screen.findByText("Asocia un club para reconocer tus partidos")).toBeTruthy();
   });
 
+  it("shows free statistics while the plan read is pending", async () => {
+    playerPlan.mockReturnValueOnce(new Promise(() => undefined));
+    getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "davos282" })).toBeTruthy();
+    expect(getMyGameProfile).toHaveBeenCalledTimes(1);
+    expect(getMyGameProfile.mock.calls[0]?.[0]?.includeInsights).toBeUndefined();
+  });
+
   it("requests the selected club and default week", async () => {
     getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
     renderPage();
