@@ -10,8 +10,12 @@ import { WORKSPACE_SELECTION_KIND, type WorkspaceSelection } from "./workspace-s
 import { buildWorkspaceSelectorModel } from "./workspace-selector-model.ts";
 
 const routerMocks = vi.hoisted(() => ({
-  navigate: vi.fn<() => void>(),
+  navigate:
+    vi.fn<
+      (options: { search?: (previous: Record<string, string>) => Record<string, string> }) => void
+    >(),
   pathname: "/player/matches",
+  club: undefined as string | undefined,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -19,14 +23,19 @@ vi.mock("@tanstack/react-router", () => ({
   // No router: the dirty-form guard falls back to the exits that never change route.
   useRouter: () => undefined,
   useBlocker: () => ({ status: "idle" }),
-  useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => string }) =>
-    select({ location: { pathname: routerMocks.pathname } }),
+  useRouterState: ({
+    select,
+  }: {
+    select: (state: { location: { pathname: string; search: { club?: string } } }) => string;
+  }) =>
+    select({ location: { pathname: routerMocks.pathname, search: { club: routerMocks.club } } }),
 }));
 
 afterEach(() => {
   cleanup();
   routerMocks.navigate.mockClear();
   routerMocks.pathname = "/player/matches";
+  routerMocks.club = undefined;
 });
 
 function renderSelector(
@@ -170,7 +179,14 @@ describe("WorkspaceSelector", () => {
     expect(screen.getByRole("menuitem", { name: "Añadir club" })).toBeTruthy();
   });
 
-  it("keeps the player on the current route when selecting a club", async () => {
+  it.each([
+    ["/player/matches", undefined, undefined],
+    ["/player/matches", "club-1", "/player/matches"],
+    ["/player/matches/ea-clubs/123", "club-1", "/player/matches"],
+    ["/player/statistics", "club-1", "/player/statistics"],
+  ])("updates the club on %s with route club %s", async (pathname, club, destination) => {
+    routerMocks.pathname = pathname;
+    routerMocks.club = club;
     const onSelect = vi.fn<(selection: WorkspaceSelection) => void>();
     const model = buildWorkspaceSelectorModel({
       memberships: [],
@@ -203,7 +219,27 @@ describe("WorkspaceSelector", () => {
       kind: WORKSPACE_SELECTION_KIND.personal,
       externalClubId: "club-2",
     });
-    expect(routerMocks.navigate).not.toHaveBeenCalled();
+    if (!destination) {
+      expect(routerMocks.navigate).not.toHaveBeenCalled();
+      return;
+    }
+    expect(routerMocks.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: destination,
+        replace: true,
+        ignoreBlocker: true,
+        search: expect.any(Function),
+      }),
+    );
+    const navigation = routerMocks.navigate.mock.calls[0]?.[0];
+    const previous = {
+      club: "club-1",
+      from: "2026-08-13",
+      to: "2026-08-14",
+      sort: "oldest",
+      view: "league",
+    };
+    expect(navigation?.search?.(previous)).toEqual({ ...previous, club: "club-2" });
   });
 
   it("shows empty copy in each section when lists are empty", async () => {

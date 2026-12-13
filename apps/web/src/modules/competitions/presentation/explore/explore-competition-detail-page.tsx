@@ -1,10 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import type { GetExploreCompetitionResponse, GetPublicRulesResponse } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
@@ -12,117 +14,133 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   Button,
+  Card,
+  CardContent,
+  Caption,
   EmptyState,
   EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
   EmptyStateIcon,
   EmptyStateTitle,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderDescription,
-  PageHeaderTitle,
+  Heading,
+  Separator,
   Skeleton,
-  TextLink,
-  typography,
   useCopyToClipboard,
   useToast,
 } from "@futrob/ui";
-import { CheckIcon, ShareNetworkIcon } from "@phosphor-icons/react";
+import {
+  ArrowUpRightIcon,
+  CheckIcon,
+  LinkSimpleIcon,
+  ShareNetworkIcon,
+} from "@phosphor-icons/react";
 import trophyUrl from "@/assets/trophy.webp";
 import { CompetitionsClientError } from "@/modules/competitions/presentation/competitions-browser-client.ts";
-import { useExploreCompetitionQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import {
-  competitionFormatLabel,
-  competitionListBadgeVariant,
-  competitionPlatformLabel,
-  competitionRegionLabel,
-  competitionScheduleLabel,
-  competitionStatusLabel,
-  competitionTeamsLabel,
-} from "@/modules/competitions/presentation/competition-labels.ts";
+  useExploreCompetitionQuery,
+  useMyAccessibleCompetitionsQuery,
+} from "@/modules/competitions/presentation/competition-queries.ts";
 import { useMyMembershipsQuery } from "@/modules/organizations/presentation/organization-queries.ts";
+import {
+  portalPath,
+  type PortalRead,
+  type PortalRef,
+} from "@/modules/public-portal/presentation/public-portal-model.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { ExploreCompetitionApplication } from "./explore-competition-application.tsx";
-import { styles } from "./explore-competitions-page.styles.ts";
-import { exploreCompetitionShareUrl } from "./explore-search.ts";
-import { EXPLORE_ACTIONS, exploreViewerRelation } from "./explore-viewer-relation.ts";
+import { can } from "@/shared/presentation/permissions/index.ts";
+import { useEffectivePermissions } from "@/shared/presentation/query/use-effective-permissions.ts";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { ExploreCompetitionApplication } from "./explore-competition-application.tsx";
+import { CompetitionFacts, CompetitionIdentity, RulesSummary } from "./explore-detail-info.tsx";
+import { detailStyles as styles } from "./explore-detail.styles.ts";
+import { exploreCompetitionShareUrl } from "./explore-search.ts";
+import { exploreDetailContext } from "./explore-viewer-relation.ts";
+
+type DetailOptions = {
+  readonly application?: { readonly teamName: string } | null;
+  readonly readRules: (input: { data: PortalRef }) => Promise<PortalRead<GetPublicRulesResponse>>;
+};
 
 export function ExploreCompetitionDetailPage({
-  application = null,
+  application,
   competitionId,
-  notice = null,
-}: {
-  /** Set by the landing «Unirme» handoff: focus the application with this team name. */
-  readonly application?: { readonly teamName: string } | null;
+  notice,
+  readRules,
+}: DetailOptions & {
   readonly competitionId: string;
-  /** Shown above the competition, such as the club association that failed in onboarding. */
   readonly notice?: ReactNode;
 }) {
-  const { locale, t } = useI18n();
-  const { copyToClipboard, isCopied } = useCopyToClipboard();
-  const toast = useToast();
-  async function share(url: string) {
-    // The label stays put; the toast region announces the copy once.
-    if (await copyToClipboard(url)) {
-      toast.show({
-        id: "explore-share-link",
-        title: t("player.competitions.detail.shareCopied"),
-        variant: "success",
-      });
-    }
-  }
+  const { t } = useI18n();
   const query = useExploreCompetitionQuery(competitionId);
-  const membershipsQuery = useMyMembershipsQuery();
-  const item = query.data;
-  const notFound =
-    query.isError &&
-    query.error instanceof CompetitionsClientError &&
-    (query.error.status === 404 || query.error.code === "competitions.not_discoverable");
-  const relation = item
-    ? exploreViewerRelation({
-        organizationId: item.organization.id,
-        competitionId: item.competition.id,
-        memberships: membershipsQuery.data?.memberships ?? [],
-        accessibleCompetitionIds: [],
-      })
-    : "visitor";
-  const actions = EXPLORE_ACTIONS[relation];
-  const scheduleLabel = item
-    ? competitionScheduleLabel(item.competition.schedule, locale, t)
-    : null;
-
+  const item = query.isSuccess ? query.data : undefined;
+  const error = query.error instanceof CompetitionsClientError ? query.error : null;
+  const denied = error?.status === 403;
+  const missing = error?.status === 404 || error?.code === "competitions.not_discoverable";
+  const label = query.isPending
+    ? t("player.competitions.detail.loading")
+    : denied
+      ? t("player.competitions.detail.denied")
+      : t("player.competitions.detail.notFound.title");
   return (
     <main {...applyStyles(styles.main)}>
-      <div {...applyStyles(styles.breadcrumb)}>
-        <Breadcrumb aria-label={t("common.breadcrumb")}>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/player/competitions" />}>
-                {t("player.competitions.explore.breadcrumb.competitions")}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/player/competitions/explore" />}>
-                {t("player.competitions.explore.breadcrumb.explore")}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>
-                {item?.competition.name ?? t("player.competitions.detail.loading")}
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-      </div>
-
+      <Breadcrumb aria-label={t("common.breadcrumb")}>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink className={styles.link} render={<Link to="/player/competitions" />}>
+              {t("player.competitions.explore.breadcrumb.competitions")}
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbLink
+              className={styles.link}
+              render={<Link to="/player/competitions/explore" />}
+            >
+              {t("player.competitions.explore.breadcrumb.explore")}
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>{item?.competition.name ?? label}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       {notice}
-      {query.isPending ? <DetailSkeleton /> : null}
-      {notFound ? <DetailNotFound /> : null}
-      {query.isError && !notFound ? (
+      {query.isPending ? (
+        <div aria-busy="true" aria-label={label} role="status" {...applyStyles(styles.grid)}>
+          <Skeleton className={styles.loadingHero} />
+          <Skeleton className={styles.loadingBody} />
+          <Skeleton className={styles.loadingBody} />
+        </div>
+      ) : null}
+      {denied || missing ? (
+        <EmptyState fill>
+          <EmptyStateIcon>
+            <img alt="" data-outline="none" decoding="async" loading="lazy" src={trophyUrl} />
+          </EmptyStateIcon>
+          <EmptyStateCopy>
+            <EmptyStateTitle>{label}</EmptyStateTitle>
+            <EmptyStateDescription>
+              {t(
+                denied
+                  ? "player.competitions.detail.deniedDescription"
+                  : "player.competitions.detail.notFound.subtitle",
+              )}
+            </EmptyStateDescription>
+          </EmptyStateCopy>
+          <EmptyStateActions>
+            <Button
+              role="link"
+              render={<Link to="/player/competitions/explore" />}
+              variant="outline"
+            >
+              {t("player.competitions.detail.notFound.cta")}
+            </Button>
+          </EmptyStateActions>
+        </EmptyState>
+      ) : query.isError ? (
         <RetryAlert
           message={t("player.competitions.detail.error")}
           retry={() => void query.refetch()}
@@ -130,137 +148,184 @@ export function ExploreCompetitionDetailPage({
         />
       ) : null}
       {item ? (
-        <>
-          <PageHeader>
-            <PageHeaderTitle>{item.competition.name}</PageHeaderTitle>
-            <PageHeaderDescription>
-              <Badge variant={competitionListBadgeVariant(item.competition.status)}>
-                {competitionStatusLabel(item.competition.status, t)}
-              </Badge>
-            </PageHeaderDescription>
-            <PageHeaderActions>
-              <div {...applyStyles(styles.detailActions)}>
-                <Button
-                  onClick={() => void share(exploreCompetitionShareUrl(item.competition.id))}
-                  variant="outline"
-                >
-                  {isCopied ? <CheckIcon aria-hidden /> : <ShareNetworkIcon aria-hidden />}
-                  {t("player.competitions.detail.share")}
-                </Button>
-                {actions.manage ? (
-                  <TextLink
-                    render={
-                      <Link
-                        params={{
-                          orgId: item.organization.id,
-                          competitionId: item.competition.id,
-                        }}
-                        to="/orgs/$orgId/competitions/$competitionId"
-                      />
-                    }
-                  >
-                    {t("player.competitions.detail.manage")}
-                  </TextLink>
-                ) : null}
-              </div>
-            </PageHeaderActions>
-          </PageHeader>
-          <dl {...applyStyles(styles.detailList)}>
-            <DetailItem
-              label={t("player.competitions.detail.meta.format")}
-              value={competitionFormatLabel(item.competition.format, t)}
-            />
-            <DetailItem
-              label={t("player.competitions.detail.meta.region")}
-              value={competitionRegionLabel(item.competition.region, t)}
-            />
-            <DetailItem
-              label={t("player.competitions.detail.meta.platform")}
-              value={competitionPlatformLabel(item.competition.platform)}
-            />
-            <DetailItem
-              label={t("player.competitions.detail.meta.edition")}
-              value={item.competition.gameEdition}
-            />
-            <DetailItem
-              label={t("player.competitions.detail.meta.timeZone")}
-              value={item.competition.timeZone}
-            />
-            <DetailItem
-              label={t("player.competitions.detail.meta.organizer")}
-              value={item.organization.name}
-            />
-            <DetailItem
-              label={t("player.competitions.detail.meta.teams")}
-              value={competitionTeamsLabel(item.approvedTeamCount, item.competition.teams.max, t)}
-            />
-            {scheduleLabel ? (
-              <DetailItem
-                label={t("player.competitions.detail.meta.startsOn")}
-                value={scheduleLabel}
-              />
-            ) : null}
-          </dl>
-          {actions.manage ? null : (
-            <ExploreCompetitionApplication
-              competitionId={item.competition.id}
-              prefill={application}
-              status={item.competition.status}
-            />
-          )}
-        </>
+        <CompetitionDetail
+          key={item.competition.id}
+          item={item}
+          application={application}
+          readRules={readRules}
+        />
       ) : null}
     </main>
   );
 }
 
-function DetailItem({ label, value }: { readonly label: string; readonly value: string }) {
-  return (
-    <div {...applyStyles(styles.detailItem)}>
-      <dt {...applyStyles(typography.caption, styles.detailTerm)}>{label}</dt>
-      <dd {...applyStyles(typography.body)}>{value}</dd>
-    </div>
-  );
-}
-
-function DetailSkeleton() {
+function CompetitionDetail({
+  item,
+  application,
+  readRules,
+}: DetailOptions & { readonly item: GetExploreCompetitionResponse }) {
   const { t } = useI18n();
+  const { id: competitionId, organizationId, status } = item.competition;
+  const memberships = useMyMembershipsQuery({
+    enabled: !item.organization.slug || !item.organization.logo,
+  });
+  const accessible = useMyAccessibleCompetitionsQuery();
+  const access = useEffectivePermissions({ organizationId, competitionId }, [
+    COMPETITION_PERMISSION.update,
+  ]);
+  const { relation, logo, portal, sharePublic } = exploreDetailContext(
+    item,
+    memberships.isSuccess ? memberships.data.memberships : [],
+    can(access.allowed, COMPETITION_PERMISSION.update),
+    accessible.isSuccess
+      ? accessible.data.competitions.map(({ competition }) => competition.id)
+      : [],
+  );
+  const rules = useQuery({
+    queryKey: queryKeys.competitions.exploreRules(portal?.organizationSlug ?? "", competitionId),
+    enabled: !!portal,
+    queryFn: async () => {
+      if (!portal) return null;
+      const result = await readRules({ data: portal });
+      if (result.status === "error") throw new Error("Public rules unavailable");
+      return result.status === "ready" ? result.data.rules : null;
+    },
+    retry: false,
+  });
+  const manager = relation === "manager";
+  const accessFailed = access.query.isError || (!manager && accessible.isError);
+  const checking = access.query.isPending || (!manager && accessible.isPending);
+  const portalHref =
+    portal && !rules.isLoading && !(rules.isSuccess && rules.data === null)
+      ? portalPath(portal)
+      : null;
   return (
-    <div
-      aria-busy="true"
-      aria-label={t("player.competitions.detail.loading")}
-      role="status"
-      {...applyStyles(styles.body)}
-    >
-      <Skeleton {...applyStyles(styles.skeletonTitle)} />
-      <Skeleton {...applyStyles(styles.skeletonLine)} />
-      <div {...applyStyles(styles.detailList)}>
-        {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} {...applyStyles(styles.skeletonMeta)} />
-        ))}
+    <div {...applyStyles(styles.grid)}>
+      <CompetitionIdentity item={item} logo={logo} />
+      <aside aria-label={t("player.competitions.detail.actions")} {...applyStyles(styles.action)}>
+        <Card>
+          <CardContent className={styles.card}>
+            {accessFailed ? (
+              <RetryAlert
+                message={t("competition.overview.accessError")}
+                retry={() => {
+                  if (access.query.isError) void access.query.refetch();
+                  if (accessible.isError) void accessible.refetch();
+                }}
+                t={t}
+              />
+            ) : checking ? (
+              <Skeleton
+                role="status"
+                aria-label={t("player.competitions.detail.actionLoading")}
+                className={styles.loadingBody}
+              />
+            ) : manager ? (
+              <>
+                <Heading>{t("player.competitions.detail.management")}</Heading>
+                <Button
+                  role="link"
+                  className={styles.button}
+                  render={
+                    <Link
+                      params={{ orgId: organizationId, competitionId }}
+                      to="/orgs/$orgId/competitions/$competitionId"
+                    />
+                  }
+                >
+                  {t("player.competitions.detail.manage")}
+                </Button>
+              </>
+            ) : (
+              <ExploreCompetitionApplication
+                competitionId={competitionId}
+                prefill={application}
+                status={status}
+                participating={relation === "participant"}
+              />
+            )}
+            <Separator />
+            <div {...applyStyles(styles.actions)}>
+              {portalHref ? (
+                <Button
+                  variant="outline"
+                  role="link"
+                  className={styles.button}
+                  render={<a href={portalHref} />}
+                >
+                  {t("competition.overview.viewPortal")}
+                  <ArrowUpRightIcon aria-hidden />
+                </Button>
+              ) : null}
+              {sharePublic && portalHref && rules.isSuccess ? (
+                <ShareLink path={portalHref} audience="public" />
+              ) : null}
+              <ShareLink path={exploreCompetitionShareUrl(competitionId)} audience="player" />
+            </div>
+          </CardContent>
+        </Card>
+      </aside>
+      <div {...applyStyles(styles.stack)}>
+        <CompetitionFacts item={item} />
+        {portal && rules.isLoading ? (
+          <Skeleton
+            className={styles.loadingBody}
+            role="status"
+            aria-label={t("portal.rules.competitionTitle")}
+          />
+        ) : null}
+        {portal && rules.isSuccess && rules.data ? (
+          <RulesSummary rules={rules.data} portal={portal} />
+        ) : null}
+        {portal && rules.isError ? (
+          <RetryAlert
+            message={t("player.competitions.detail.rulesError")}
+            retry={() => void rules.refetch()}
+            t={t}
+          />
+        ) : null}
       </div>
     </div>
   );
 }
 
-function DetailNotFound() {
+function ShareLink({
+  path,
+  audience,
+}: {
+  readonly path: string;
+  readonly audience: "public" | "player";
+}) {
   const { t } = useI18n();
+  const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const toast = useToast();
+  const [failed, setFailed] = useState(false);
+  const Icon = isCopied ? CheckIcon : audience === "public" ? ShareNetworkIcon : LinkSimpleIcon;
+  async function copy() {
+    const copied = await copyToClipboard(new URL(path, window.location.origin).href);
+    setFailed(!copied);
+    if (copied)
+      toast.show({
+        id: "explore-share-link",
+        title: t("player.competitions.detail.shareCopied"),
+        variant: "success",
+      });
+  }
   return (
-    <EmptyState fill>
-      <EmptyStateIcon>
-        <img alt="" data-outline="none" decoding="async" loading="lazy" src={trophyUrl} />
-      </EmptyStateIcon>
-      <EmptyStateCopy>
-        <EmptyStateTitle>{t("player.competitions.detail.notFound.title")}</EmptyStateTitle>
-        <EmptyStateDescription>
-          {t("player.competitions.detail.notFound.subtitle")}
-        </EmptyStateDescription>
-      </EmptyStateCopy>
-      <EmptyStateActions>
-        <Button render={<Link to="/player/competitions/explore" />} variant="outline">
-          {t("player.competitions.detail.notFound.cta")}
-        </Button>
-      </EmptyStateActions>
-    </EmptyState>
+    <>
+      <Button
+        className={styles.button}
+        onClick={() => void copy()}
+        variant={audience === "public" ? "outline" : "ghost"}
+      >
+        <Icon aria-hidden />
+        {t(
+          audience === "public"
+            ? "player.competitions.detail.sharePublic"
+            : "player.competitions.detail.share",
+        )}
+      </Button>
+      {failed ? <Caption role="alert">{t("player.competitions.detail.copyError")}</Caption> : null}
+    </>
   );
 }

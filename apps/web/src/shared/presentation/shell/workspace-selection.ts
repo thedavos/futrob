@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { ONBOARDING_PATH, type OnboardingPath } from "@futrob/identity";
 
 export const WORKSPACE_SELECTION_KIND = {
@@ -126,6 +127,27 @@ export function selectionAfterAssociatingClub(current: WorkspaceSelection): Work
     return personalWorkspaceSelection(current.externalClubId);
   }
   return personalWorkspaceSelection();
+}
+
+// TanStack parses unquoted numeric search parameters as numbers.
+export const playerClubSearchSchema = z
+  .union([z.string().trim().min(1).max(80), z.number().int().transform(String)])
+  .optional()
+  .catch(undefined);
+
+export function playerClubRoute(pathname: string) {
+  if (pathname === "/player/statistics") return pathname;
+  if (pathname === "/player/matches" || pathname.startsWith("/player/matches/"))
+    return "/player/matches";
+  return undefined;
+}
+
+export function resolveRouteClub(
+  pathname: string,
+  club: string | undefined,
+  associatedClubIds: readonly string[],
+) {
+  return playerClubRoute(pathname) && club && associatedClubIds.includes(club) ? club : undefined;
 }
 
 export function resolvePersonalExternalClubId(

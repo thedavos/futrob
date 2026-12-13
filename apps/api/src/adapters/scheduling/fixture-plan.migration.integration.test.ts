@@ -44,6 +44,32 @@ suite("0025 competition fixtures migration", () => {
     });
   });
 
+  it("backfills the encounter cursor key and keeps it in sync with renumbering", async () => {
+    await withSchema(async (client) => {
+      await applyMigrations(client, (file) => file < "0080");
+      await insertTenant(client, "org-a", "comp-a");
+      await insertPlan(client, "plan-a", "org-a", "comp-a", "generation-1");
+      await client.query(`
+        INSERT INTO fixture_stages (id, fixture_plan_id, organization_id, competition_id, kind, stage_order)
+          VALUES ('stage', 'plan-a', 'org-a', 'comp-a', 'league', 2);
+        INSERT INTO fixture_rounds (id, fixture_plan_id, stage_id, organization_id, competition_id,
+                                    round_number, scheduled_start_at)
+          VALUES ('round', 'plan-a', 'stage', 'org-a', 'comp-a', 3, now());
+        INSERT INTO fixture_encounters (id, fixture_plan_id, stage_id, round_id, organization_id,
+          competition_id, encounter_order, home_slot, away_slot, scheduled_start_at, official_match_count)
+          VALUES ('enc', 'plan-a', 'stage', 'round', 'org-a', 'comp-a', 1,
+                  '{"kind":"team"}', '{"kind":"team"}', now(), 1);
+      `);
+      await applyMigrations(client, (file) => file.startsWith("0080_"));
+      const readKey = () =>
+        client.query("SELECT stage_order, round_number FROM fixture_encounters");
+      expect((await readKey()).rows).toEqual([{ stage_order: 2, round_number: 3 }]);
+      await client.query("UPDATE fixture_stages SET stage_order = 4 WHERE id = 'stage'");
+      await client.query("UPDATE fixture_rounds SET round_number = 5 WHERE id = 'round'");
+      expect((await readKey()).rows).toEqual([{ stage_order: 4, round_number: 5 }]);
+    });
+  });
+
   it("enforces tenant-scoped fixture graphs and generation idempotency", async () => {
     await withSchema(async (client) => {
       await applyMigrations(client);
@@ -100,9 +126,14 @@ async function withSchema(run: (client: PoolClient) => Promise<void>): Promise<v
   }
 }
 
-async function applyMigrations(client: PoolClient): Promise<void> {
+async function applyMigrations(
+  client: PoolClient,
+  include: (file: string) => boolean = () => true,
+): Promise<void> {
   const directory = resolve(import.meta.dirname, "../../../migrations");
-  const files = (await readdir(directory)).filter((file) => file.endsWith(".sql")).sort();
+  const files = (await readdir(directory))
+    .filter((file) => file.endsWith(".sql") && include(file))
+    .sort();
   for (const file of files) {
     await client.query(await readFile(resolve(directory, file), "utf8"));
   }

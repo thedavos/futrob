@@ -13,7 +13,13 @@ import {
 import type { Pool } from "pg";
 import { z } from "zod";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
-import { idRowSchema, planRowSchema, rehydratePlan } from "./fixture-plan-rows.ts";
+import type { PairedEncounterReader } from "@/application/scheduling/paired-encounters.ts";
+import {
+  idRowSchema,
+  planRowSchema,
+  rehydratePlan,
+  pairedEncounterRowSchema,
+} from "./fixture-plan-rows.ts";
 import {
   bumpFixturePlanRevision,
   insertFixtureEncounters,
@@ -27,7 +33,7 @@ const activeEncounterPlacementRowSchema = z.object({
   resolution_mode: z.enum(["independent_matches", "aggregate_score"]).nullable(),
 });
 
-export class PostgresFixturePlanRepository implements FixturePlanRepository {
+export class PostgresFixturePlanRepository implements FixturePlanRepository, PairedEncounterReader {
   constructor(private readonly pool: Pool) {}
 
   async findByGenerationVersion(
@@ -103,6 +109,45 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository {
       ),
     );
     return plans.filter((plan): plan is FixturePlan => plan !== null);
+  }
+
+  async listActivePairedEncounters(
+    input: Parameters<PairedEncounterReader["listActivePairedEncounters"]>[0],
+  ) {
+    const { organizationId, competitionId, limit, after } = input;
+    // Match the Date cursor and the expression in fixture_encounters_paired_keyset_index.
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT e.id, e.scheduled_start_at, e.official_match_count,
+              e.home_slot->>'teamId' AS home_team_id, e.away_slot->>'teamId' AS away_team_id,
+              e.round_id, e.round_number, counts.total_rounds, e.stage_id, s.kind AS stage_kind, e.stage_order,
+              (SELECT resolution_mode FROM encounter_series WHERE encounter_id = e.id) AS resolution_mode
+       FROM fixture_encounters e
+       JOIN fixture_plans p ON p.id = e.fixture_plan_id
+         AND p.organization_id = e.organization_id AND p.competition_id = e.competition_id
+       JOIN fixture_stages s ON s.id = e.stage_id
+       CROSS JOIN LATERAL (
+         SELECT count(*)::int AS total_rounds FROM fixture_rounds WHERE stage_id = e.stage_id
+       ) counts
+       WHERE e.organization_id = $1 AND e.competition_id = $2 AND p.status = 'active'
+         AND e.home_slot @> '{"kind":"team"}' AND e.away_slot @> '{"kind":"team"}'
+         AND NOT e.closed_without_result
+         AND (date_trunc('milliseconds', e.scheduled_start_at AT TIME ZONE 'UTC'),
+              e.stage_order, e.round_number, e.id COLLATE "C")
+           > ($4::timestamptz AT TIME ZONE 'UTC', $5::bigint, $6::bigint, $7::text)
+       ORDER BY date_trunc('milliseconds', e.scheduled_start_at AT TIME ZONE 'UTC'),
+                e.stage_order, e.round_number, e.id COLLATE "C"
+       LIMIT $3`,
+      [
+        organizationId,
+        competitionId,
+        limit,
+        after?.scheduledStartAt.toISOString() ?? "-infinity",
+        after?.stageOrder ?? 0,
+        after?.roundNumber ?? 0,
+        after?.encounterId ?? "",
+      ],
+    );
+    return result.rows.map((row) => pairedEncounterRowSchema.parse(row));
   }
 
   async listActiveTeamIds(

@@ -1,8 +1,26 @@
 import * as stylex from "@stylexjs/stylex";
 import { typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
+
 export const styles = stylex.create({
+  period: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.75rem",
+    flexWrap: "wrap",
+  },
+  periodInfo: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: "0.25rem",
+  },
+  returnLink: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: "var(--control-height-touch)",
+  },
   stack: {
     display: "flex",
     flexDirection: "column",
@@ -70,10 +88,7 @@ export const styles = stylex.create({
       default: "100%",
       "@container (min-width: 36rem)": "auto",
     },
-    minHeight: {
-      default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
-    },
+    minHeight: "var(--control-height-touch)",
     borderRadius: "var(--corner-lg)",
     borderColor: {
       default: colors.borderStrong,
@@ -109,6 +124,7 @@ export const styles = stylex.create({
     gap: "0.75rem",
   },
   sortTrigger: {
+    minHeight: "var(--control-height-touch)",
     width: "max-content",
     minWidth: "10rem",
     maxWidth: "100%",

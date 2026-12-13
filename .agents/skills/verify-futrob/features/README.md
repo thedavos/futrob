@@ -40,12 +40,12 @@ Each feature file starts with an H1 and one paragraph. Then exactly four H2s: `S
 - [Missing routes](./not-found.md) covers unmatched URLs (HTTP 404) and the global unexpected-error page.
 - [Auth](./auth.md) covers login, signup, signup consent links, email verification, password reset, session gate, and secret-mismatch failure.
 - [Onboarding (player)](./onboarding-player.md) covers intention → optional account/club → `/player`, and the landing club handoff.
-- [Player matches](./player-matches.md) covers personal matches, empty club state, and official stats separation.
+- [Player matches](./player-matches.md) covers personal EA statistics, date filters, list and detail return paths, empty club state, and separation from official stats.
 - [Competition setup](./competition-setup.md) covers org + draft + setup in the UI, with the CLI golden path as the API twin.
 - [Fixture management](./fixture-management.md) covers generating every format with a preview, replacing a calendar, editing an Encounter's date or pairing, and the denied paths.
 - [Swiss format](./swiss-format.md) covers the Swiss setup, plan upsell, Swiss fixture generation, rows, withdrawal, round closing and the standings.
-- [Explore competitions](./explore-competitions.md) covers the authenticated catalog, URL filters, detail and share.
-- [Results / Match Center](./results-match-center.md) covers the encounters lists, preview, Team negotiation, organizer review, conflicts, recovery and permissions.
+- [Explore competitions](./explore-competitions.md) covers the authenticated catalog, filters, scoped detail actions, application states, portal rules and link sharing.
+- [Results / Match Center](./results-match-center.md) covers player home and competition match entry points, return paths, the encounters lists, preview, Team negotiation, organizer review, conflicts, recovery and permissions.
 - [Competition lifecycle](./competition-lifecycle.md) covers pause, resume, finish, archive and delete-draft from the overview, the freed plan slot, the portal visibility, the server gates and the audit rows.
 - [Sanctions](./sanctions.md) covers the competition `Sanciones` page, impose and revoke, the Team's read-only section on `Mi equipo`, standings deductions and permissions.
 - [Audit](./audit.md) covers organization settings and competition audit navigation, filters, pagination, linked objects and denied reads.
@@ -63,5 +63,4 @@ Each feature file starts with an H1 and one paragraph. Then exactly four H2s: `S
 - Official competition reads after publish: standings `/orgs/$orgId/competitions/$competitionId/standings` (`Clasificación`), rankings `.../rankings`, team performance `.../team-performance` (`Rendimiento de equipos`), rules `.../rules` (`Reglamento`). Sidebar entries on a competition; not this seed.
 - Encounter reschedule (`Solicitar reprogramación` on the Encounter). Visible from `results-match-center`; driving it is not that feature's seed.
 - Public entry-invitation link `/entry-invitations/link/$code` (`apps/web/src/routes/entry-invitations/link.$code.tsx`). Signed-out preview; not the authenticated accept routes already listed above.
-- Player competition matches `/player/competitions/$competitionId/matches` — same Encounter list as the Team route in `results-match-center`, after resolving the organization from the viewer's accessible competitions. The competitions index still opens `/orgs/$orgId/competitions/$competitionId/matches`.
 - Team invitations from setup participants (`Invitar equipo`) — visible on the mapped wizard; driving invitations is not this seed.

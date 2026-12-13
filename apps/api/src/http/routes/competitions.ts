@@ -42,6 +42,7 @@ import {
   competitionDraftDto,
   competitionDto,
   exploreCompetitionDto,
+  exploreCompetitionDetailDto,
 } from "@/http/mappers/competition.ts";
 import { teamDto } from "@/http/mappers/team.ts";
 import {
@@ -107,7 +108,7 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
     );
     if (!result.isOk()) return failureToHttp(result.error);
     return jsonResponse(
-      getExploreCompetitionResponseSchema.parse(exploreCompetitionDto(result.value)),
+      getExploreCompetitionResponseSchema.parse(exploreCompetitionDetailDto(result.value)),
     );
   });
 

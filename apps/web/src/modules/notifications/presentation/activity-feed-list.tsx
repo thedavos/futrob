@@ -3,7 +3,9 @@
 import type { ActivityEntryDto } from "@futrob/api-contracts";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Caption, Skeleton } from "@futrob/ui";
+import { activityDayGroup } from "./activity-filters.ts";
+import { CaretRightIcon } from "@phosphor-icons/react";
+import { applyStyles, Badge, Heading, typography, Caption, Skeleton } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -21,6 +23,10 @@ const styles = stylex.create({
     padding: 0,
     listStyleType: "none",
   },
+  group: { marginBlock: "0.75rem 0.25rem", color: colors.mutedForeground },
+  detail: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" },
+  interactive: { backgroundColor: { default: null, ":hover": colors.muted } },
+  expanded: { whiteSpace: "normal", overflowWrap: "anywhere" },
   item: {
     minWidth: 0,
   },
@@ -93,23 +99,46 @@ function toneStyle(tone: ActivityTone) {
   }
 }
 
-function RowContent({ view, now }: { readonly view: ActivityRowView; readonly now: Date }) {
+function RowContent({
+  view,
+  now,
+  grouped,
+}: {
+  readonly grouped: boolean;
+  readonly view: ActivityRowView;
+  readonly now: Date;
+}) {
   const { locale, t } = useI18n();
   const IconComponent = view.icon;
+  const time = (
+    <Caption as="span" className={styles.time}>
+      <time dateTime={view.at.toISOString()}>{formatActivityTime(view.at, locale, now)}</time>
+    </Caption>
+  );
   return (
     <>
       <IconComponent aria-hidden {...applyStyles(styles.icon, toneStyle(view.tone))} />
       <span {...applyStyles(styles.copy)}>
-        <span {...applyStyles(styles.title)}>{t(view.titleKey)}</span>
+        <span {...applyStyles(styles.title, grouped && styles.expanded)}>{t(view.titleKey)}</span>
         {view.subtitle ? (
-          <Caption as="span" truncate>
+          <Caption as="span" truncate={!grouped}>
             {view.subtitle}
           </Caption>
         ) : null}
+        {grouped ? (
+          <span {...applyStyles(styles.detail)}>
+            {view.pending ? <Badge variant="neutral">{t("activity.pending")}</Badge> : null}
+            {time}
+          </span>
+        ) : null}
       </span>
-      <Caption as="span" className={styles.time}>
-        <time dateTime={view.at.toISOString()}>{formatActivityTime(view.at, locale, now)}</time>
-      </Caption>
+      {grouped ? (
+        view.destination ? (
+          <CaretRightIcon aria-hidden {...applyStyles(styles.icon)} />
+        ) : null
+      ) : (
+        time
+      )}
     </>
   );
 }
@@ -118,27 +147,39 @@ function RowContent({ view, now }: { readonly view: ActivityRowView; readonly no
 export function ActivityFeedList({
   activities,
   label,
+  grouped = false,
   now = new Date(),
 }: {
   readonly activities: readonly ActivityEntryDto[];
   /** Accessible name of the list, usually the heading of its section. */
   readonly label: string;
+  readonly grouped?: boolean;
   readonly now?: Date;
 }) {
+  const { t } = useI18n();
   return (
     <ul aria-label={label} {...applyStyles(styles.list)}>
-      {activities.map((activity) => {
+      {activities.map((activity, index) => {
         const view = activityRowView(activity, now);
         const destination = view.destination;
+        const group = activityDayGroup(view.at, now);
+        const previous = activities[index - 1];
+        const startsGroup =
+          grouped && (!previous || activityDayGroup(new Date(previous.lastEventAt), now) !== group);
         return (
           <li key={view.id} {...applyStyles(styles.item)}>
+            {startsGroup ? (
+              <Heading as="h2" className={[typography.label, styles.group]}>
+                {t(`activity.day.${group}`)}
+              </Heading>
+            ) : null}
             {destination ? (
-              <Link {...destination} {...applyStyles(styles.row)}>
-                <RowContent now={now} view={view} />
+              <Link {...destination} {...applyStyles(styles.row, styles.interactive)}>
+                <RowContent grouped={grouped} now={now} view={view} />
               </Link>
             ) : (
               <div {...applyStyles(styles.row)}>
-                <RowContent now={now} view={view} />
+                <RowContent grouped={grouped} now={now} view={view} />
               </div>
             )}
           </li>

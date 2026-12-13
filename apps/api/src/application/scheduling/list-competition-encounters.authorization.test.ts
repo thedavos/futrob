@@ -101,7 +101,10 @@ async function list(
         competition: { name: "Liga", timeZone: "UTC" } as never,
       }),
     },
-    fixturePlans: { listActive: async () => [plan(f, encounters)] },
+    fixturePlans: {
+      listActivePairedEncounters: async () => [],
+      listActive: async () => [plan(f, encounters)],
+    },
     teams: {
       findByIds: async (organizationId, ids) =>
         ids.map((id) => ({

@@ -26,8 +26,9 @@ import { changeOrganizationLogo } from "./change-organization-logo.ts";
 import { grantScopeQuery } from "./member-grants-model.ts";
 import { organizationsBrowserClient } from "./organizations-browser-client.ts";
 
-export function useMyMembershipsQuery() {
+export function useMyMembershipsQuery({ enabled = true } = {}) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.organizations.mine(),
     queryFn: () => organizationsBrowserClient.listMine(),
   });
@@ -77,7 +78,10 @@ export function useUpdateOrganizationProfileMutation(organizationId: string) {
       organizationsBrowserClient.updateProfile(organizationId, input),
     onSuccess: async (profile) => {
       queryClient.setQueryData(queryKeys.organizations.profile(organizationId), profile);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.exploreDetails }),
+      ]);
     },
   });
 }
@@ -89,7 +93,10 @@ export function useChangeOrganizationLogoMutation(organizationId: string) {
     mutationFn: (file: File | null) => changeOrganizationLogo(organizationId, file),
     onSuccess: async (profile) => {
       queryClient.setQueryData(queryKeys.organizations.profile(organizationId), profile);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.exploreDetails }),
+      ]);
     },
   });
 }

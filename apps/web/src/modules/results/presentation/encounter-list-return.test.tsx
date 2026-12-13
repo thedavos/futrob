@@ -16,6 +16,7 @@ import type {
   ListCompetitionDisputesResponse,
   ListCompetitionEncountersResponse,
 } from "@futrob/api-contracts";
+import { HomeHero } from "@/modules/player-home/presentation/home-hero.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   competitionEncountersSearchSchema,
@@ -29,7 +30,11 @@ import {
 } from "./competition-disputes-filters.ts";
 import { CompetitionDisputesRoute } from "./competition-disputes-page.tsx";
 import { CompetitionEncountersRoute } from "./competition-encounters-page.tsx";
-import { encounterDetailSearchSchema, encounterListReturn } from "./encounter-list-return.ts";
+import {
+  encounterDetailSearchSchema,
+  encounterListReturn,
+  type EncounterListOrigin,
+} from "./encounter-list-return.ts";
 import { EncounterPageView } from "./encounter-page.tsx";
 import { encounterView } from "./encounter-page.fixtures.ts";
 
@@ -78,13 +83,20 @@ const list: ListCompetitionEncountersResponse = {
 };
 
 /** The list and Match Center routes as the app declares them, without the signed-in shell. */
-function renderApp(initialEntry: string) {
+function renderApp(initialEntry: string, compact = false) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => Response.json(list)),
   );
   const rootRoute = createRootRoute({ component: Outlet });
-  const listRoute = (path: string, origin: "encounters" | "matches") => {
+  const homeRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/player",
+    component: () => (
+      <HomeHero compact={compact} slot={{ kind: "next-encounter", encounter: encounterView() }} />
+    ),
+  });
+  const listRoute = (path: string, origin: EncounterListOrigin) => {
     const route = createRoute({
       getParentRoute: () => rootRoute,
       path,
@@ -101,7 +113,7 @@ function renderApp(initialEntry: string) {
             }}
             organizationId="org-1"
             origin={origin}
-            page={origin === "matches" ? "competitionPlayer.matches" : "competition.encounters"}
+            page={origin === "encounters" ? "competition.encounters" : "competitionPlayer.matches"}
           />
         );
       },
@@ -113,6 +125,10 @@ function renderApp(initialEntry: string) {
     "encounters",
   );
   const matchesRoute = listRoute("/orgs/$orgId/competitions/$competitionId/matches", "matches");
+  const playerMatchesRoute = listRoute(
+    "/player/competitions/$competitionId/matches",
+    "player-matches",
+  );
   const encounterRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/orgs/$orgId/competitions/$competitionId/encounters/$encounterId",
@@ -136,7 +152,13 @@ function renderApp(initialEntry: string) {
     },
   });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([encountersRoute, matchesRoute, encounterRoute]),
+    routeTree: rootRoute.addChildren([
+      homeRoute,
+      encountersRoute,
+      matchesRoute,
+      playerMatchesRoute,
+      encounterRoute,
+    ]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
   });
   render(
@@ -157,6 +179,24 @@ afterEach(() => {
 });
 
 describe("Match Center return to its list", () => {
+  it.each([true, false])(
+    "returns from the Home fixture to competition matches (compact %s)",
+    async (compact) => {
+      const user = userEvent.setup();
+      const router = renderApp("/player", compact);
+      await user.click(
+        await screen.findByRole("link", { name: compact ? /vs/ : "Ver enfrentamiento" }),
+      );
+      const breadcrumb = await screen.findByRole("navigation", { name: "Ruta del enfrentamiento" });
+      expect(router.state.location.href).toBe(
+        "/orgs/org-1/competitions/competition-1/encounters/encounter-1?from=player-matches",
+      );
+      await user.click(within(breadcrumb).getByRole("link", { name: "Partidos" }));
+      await screen.findByRole("link", { name: "Abrir Halcones FC vs Cuervos FC" });
+      expect(router.state.location.href).toBe("/player/competitions/competition-1/matches");
+    },
+  );
+
   it("goes back from an Encounter to «Partidos» with the filters it was opened with", async () => {
     const user = userEvent.setup();
     const router = renderApp(

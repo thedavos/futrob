@@ -22,10 +22,11 @@ import {
 
 const styles = stylex.create({
   root: {
-    marginInlineStart: "auto",
+    maxWidth: "100%",
     flexShrink: 0,
   },
   trigger: {
+    minHeight: "var(--control-height-touch)",
     flexShrink: 0,
   },
   form: {
@@ -35,9 +36,10 @@ const styles = stylex.create({
   },
   fields: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+    gridTemplateColumns: "minmax(0, 1fr)",
     gap: "0.75rem",
   },
+  control: { minHeight: "var(--control-height-touch)", minWidth: 0 },
 });
 
 export function PlayerProfilePeriodFilter({
@@ -92,7 +94,9 @@ export function PlayerProfilePeriodFilter({
                   {t("player.statistics.period.from")}
                 </FieldLabel>
                 <Input
-                  dense
+                  aria-invalid={invalid}
+                  aria-describedby={invalid ? "player-statistics-range-error" : undefined}
+                  className={styles.control}
                   id="player-statistics-from"
                   onChange={(event) =>
                     setDraft((current) => ({ ...current, from: event.target.value }))
@@ -106,7 +110,9 @@ export function PlayerProfilePeriodFilter({
                   {t("player.statistics.period.to")}
                 </FieldLabel>
                 <Input
-                  dense
+                  aria-invalid={invalid}
+                  aria-describedby={invalid ? "player-statistics-range-error" : undefined}
+                  className={styles.control}
                   id="player-statistics-to"
                   onChange={(event) =>
                     setDraft((current) => ({ ...current, to: event.target.value }))
@@ -118,10 +124,12 @@ export function PlayerProfilePeriodFilter({
             </div>
             {invalid ? (
               <Field>
-                <FieldError>{t("player.statistics.period.invalid")}</FieldError>
+                <FieldError id="player-statistics-range-error" role="alert" match>
+                  {t("player.statistics.period.invalid")}
+                </FieldError>
               </Field>
             ) : null}
-            <Button disabled={invalid} type="submit">
+            <Button className={styles.control} disabled={invalid} type="submit">
               {t("player.statistics.period.apply")}
             </Button>
           </form>

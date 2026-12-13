@@ -30,6 +30,8 @@ import {
   personalWorkspaceSelection,
   resolveDefaultWorkspaceSelection,
   resolvePersonalExternalClubId,
+  playerClubSearchSchema,
+  resolveRouteClub,
   workspaceSelectionFromPathname,
 } from "./workspace-selection.ts";
 import {
@@ -76,15 +78,16 @@ export function useWorkspaceSelectedClubId() {
         ? value.selection.externalClubId
         : undefined,
     profileReady: value.playerIdentityReady,
-  } satisfies {
-    readonly externalClubId: string | undefined;
-    readonly profileReady: boolean;
+    player: value.playerProfile,
   };
 }
 
 function useWorkspaceSelectionState() {
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const routeClub = useRouterState({
+    select: (state) => playerClubSearchSchema.parse(state.location.search?.club),
+  });
   const onboardingQuery = useOnboardingStatusQuery();
   const membershipsQuery = useMyMembershipsQuery();
   const profileQuery = useMyPlayerProfileQuery();
@@ -197,7 +200,9 @@ function useWorkspaceSelectionState() {
 
   const selection = useMemo(() => {
     const stored = readStoredWorkspaceSelection();
-    const preferredClubId = preferredPersonalExternalClubId(override, stored);
+    const preferredClubId =
+      resolveRouteClub(pathname, routeClub, associatedClubIds) ??
+      preferredPersonalExternalClubId(override, stored);
     const withPersonalClub = (base: WorkspaceSelection): WorkspaceSelection => {
       if (base.kind !== WORKSPACE_SELECTION_KIND.personal) {
         return withLabels(base, memberships, competitions);
@@ -239,6 +244,7 @@ function useWorkspaceSelectionState() {
     onboardingQuery.data?.path,
     override,
     pathname,
+    routeClub,
   ]);
 
   const selectedPersonalClub =
@@ -330,6 +336,7 @@ function useWorkspaceSelectionState() {
     [selection],
   );
 
+  const playerProfile = profileQuery.isSuccess ? profileQuery.data : undefined;
   const playerIdentityReady = !profileQuery.isPending;
 
   return useMemo(
@@ -342,6 +349,7 @@ function useWorkspaceSelectionState() {
       associatedClubName,
       playerIdentity,
       playerIdentityReady,
+      playerProfile,
       allowedPermissions,
       capability,
       navPending,
@@ -360,6 +368,7 @@ function useWorkspaceSelectionState() {
       navPending,
       playerIdentity,
       playerIdentityReady,
+      playerProfile,
       prefetchSelectableAccess,
       select,
       selection,
