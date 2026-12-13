@@ -25,7 +25,7 @@ export function StatisticsScreen() {
   const destinations = navigationCopy(language).destinations;
   const personal = usePersonalClub();
   const active = usePlayerPlusAccess(personal.clubId !== undefined);
-  const profile = useGameProfile(personal.clubId, active);
+  const { profile, comparisonFailure } = useGameProfile(personal.clubId, active);
 
   if (isUnauthorized(personal.profile.error) || isUnauthorized(profile.error)) {
     return <LoginRedirect />;
@@ -88,6 +88,14 @@ export function StatisticsScreen() {
     return (
       <>
         <GameProfile profile={stats} copy={copy} />
+        {comparisonFailure ? (
+          <ErrorState
+            title={copy.statistics.comparisonError}
+            retryLabel={copy.retry}
+            retrying={comparisonFailure.isFetching}
+            onRetry={() => void comparisonFailure.refetch()}
+          />
+        ) : null}
         {active && profile.data.insights ? (
           <Comparison copy={copy} insights={profile.data.insights} />
         ) : null}

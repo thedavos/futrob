@@ -65,6 +65,7 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
       "No data",
   },
   statistics: {
+    comparisonError: "We couldn’t load the Player Plus comparison.",
     compare: "Player Plus · Last 10 matches",
     previous: "Previous 5 → Latest 5 · EA averages",
     passes: "Pass accuracy",

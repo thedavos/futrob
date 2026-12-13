@@ -580,6 +580,7 @@ export const es = {
   "plus.saved": "Cambio de Player Plus guardado.",
   "plus.partial": "EA devolvió datos incompletos. Vuelve a intentar la comparación más tarde.",
   "plus.few": "Necesitas 10 partidos jugados para comparar. Prueba con un periodo más amplio.",
+  "plus.comparisonError": "No pudimos cargar la comparativa de Player Plus.",
   "plus.compare": "Player Plus · Comparar rendimiento",
   "plus.about":
     "Promedios en tus 10 apariciones más recientes del periodo seleccionado. Los datos proceden de EA.",

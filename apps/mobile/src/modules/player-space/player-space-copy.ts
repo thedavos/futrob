@@ -101,6 +101,7 @@ const es = {
       "Sin datos",
   },
   statistics: {
+    comparisonError: "No pudimos cargar la comparativa de Player Plus.",
     compare: "Player Plus · Últimos 10 partidos",
     previous: "5 anteriores → 5 últimos · Promedios de EA",
     passes: "Precisión de pase",

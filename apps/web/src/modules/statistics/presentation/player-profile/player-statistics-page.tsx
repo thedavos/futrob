@@ -33,7 +33,7 @@ import myStatsUrl from "@/assets/illustration-my-stats.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
-import { playerDataScope, useMyGameProfileQuery } from "../statistics-queries.ts";
+import { playerDataScope, usePlayerStatisticsProfile } from "../statistics-queries.ts";
 import { PlayerProfileIdentity, type PlayerStatsIdentity } from "./player-profile-identity.tsx";
 import { PlayerProfileKpis } from "./player-profile-kpis.tsx";
 import { PlayerProfilePeriodFilter } from "./player-profile-period-filter.tsx";
@@ -167,19 +167,12 @@ function PlayerStatisticsPageLoaded({
   const { t, locale } = useI18n();
   const plan = usePlayerPlan();
   const active = plan.isSuccess && plan.data.active;
-  // Load the basic profile alongside billing. Avoid competing requests for the same cold EA window.
-  const range = { externalClubId, range: period };
-  const basic = useMyGameProfileQuery(
-    gameProfileQueryFromRange(range),
-    profileReady && !active,
+  const { profileQuery, insights, comparisonFailure } = usePlayerStatisticsProfile(
+    gameProfileQueryFromRange({ externalClubId, range: period }),
+    profileReady,
+    active,
     scope,
   );
-  const plus = useMyGameProfileQuery(
-    gameProfileQueryFromRange({ ...range, includeInsights: true }),
-    profileReady && active && !basic.isFetching,
-    scope,
-  );
-  const profileQuery = active && !(plus.isPending && basic.data) ? plus : basic;
   const matchSearch = { club: externalClubId, ...period };
   const data = profileReady && !profileQuery.isError ? profileQuery.data : undefined;
   const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
@@ -277,11 +270,13 @@ function PlayerStatisticsPageLoaded({
           t={t}
         />
       ) : null}
-      {profileQuery === plus &&
-      data?.status === "ready" &&
-      data.insights &&
-      !profileQuery.isPlaceholderData ? (
-        <PlayerComparison insights={data.insights} />
+      {insights ? <PlayerComparison insights={insights} /> : null}
+      {comparisonFailure ? (
+        <RetryAlert
+          message={t("plus.comparisonError")}
+          retry={() => void comparisonFailure.refetch()}
+          t={t}
+        />
       ) : null}
       <PlayerPlanCard plan={plan} />
     </main>

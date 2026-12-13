@@ -217,6 +217,31 @@ describe("Mis estadísticas", () => {
     expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
   });
 
+  it("keeps free statistics and retries Plus separately after a failed comparison", async () => {
+    const api = playerApi();
+    const user = userEvent.setup();
+    let grant!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      grant = resolve;
+    });
+    api.routes["/players/me/plan"] = () => pending;
+    renderApp("/player/statistics");
+    await screen.findByLabelText("MVP: 1");
+    api.routes["/players/me/game-profile"] = async () => {
+      throw new Error("offline");
+    };
+    grant(Response.json({ active: true, personal: true, eligible: false, optedIn: false }));
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(screen.getByLabelText("MVP: 1")).toBeInTheDocument();
+    api.routes["/players/me/game-profile"] = json({
+      status: "ready",
+      profile: gameProfile,
+      insights: { status: "partial" },
+    });
+    await user.click(retry);
+    expect(await screen.findByText(/Player Plus · Últimos/)).toBeInTheDocument();
+  });
+
   it("shows the EA profile of the selected club while the plan read is pending", async () => {
     const api = playerApi();
     api.routes["/players/me/plan"] = () => new Promise(() => undefined);

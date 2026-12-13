@@ -11,6 +11,7 @@ import {
   type GetMyStatisticsQuery,
   type PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
+import { clientHttpErrorSchema } from "@/shared/infrastructure/http/client-http-error.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   statisticsBrowserClient,
@@ -101,6 +102,44 @@ export function useMyGameProfileQuery(
     enabled,
     retry: false,
   });
+}
+
+export function usePlayerStatisticsProfile(
+  filters: Omit<GetMyGameProfileQueryInput, "includeInsights">,
+  profileReady: boolean,
+  active: boolean,
+  scope?: string,
+) {
+  // Load the basic profile alongside billing. Avoid competing requests for the same cold EA window.
+  const basic = useMyGameProfileQuery(filters, profileReady && !active, scope);
+  const plus = useMyGameProfileQuery(
+    { ...filters, includeInsights: "true" },
+    profileReady && active && !basic.isFetching,
+    scope,
+  );
+  const failureStatus = plus.isError
+    ? clientHttpErrorSchema.safeParse(plus.error).data?.status
+    : undefined;
+  const comparisonFailed =
+    profileReady &&
+    active &&
+    plus.isError &&
+    failureStatus !== 401 &&
+    failureStatus !== 403 &&
+    basic.isSuccess &&
+    !basic.isPlaceholderData &&
+    basic.data.status === "ready";
+  const profileQuery =
+    active && !comparisonFailed && !(plus.isPending && basic.data) ? plus : basic;
+  const insights =
+    profileReady &&
+    profileQuery === plus &&
+    !plus.isPlaceholderData &&
+    plus.isSuccess &&
+    plus.data.status === "ready"
+      ? plus.data.insights
+      : undefined;
+  return { profileQuery, insights, comparisonFailure: comparisonFailed ? plus : null };
 }
 
 export function recentMatchListSummary(

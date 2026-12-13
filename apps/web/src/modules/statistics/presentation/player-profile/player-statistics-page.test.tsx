@@ -299,6 +299,33 @@ describe("PlayerStatisticsPage", () => {
     expect(await screen.findByText(/EA devolvió datos incompletos/)).toBeTruthy();
   });
 
+  it("keeps the current free profile when loading Plus fails and retries just the comparison", async () => {
+    const profile = gameProfileReadyFixture();
+    getMyGameProfile
+      .mockResolvedValueOnce({ status: "ready", profile })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ status: "ready", profile, insights: { status: "partial" } });
+    const client = createTestQueryClient();
+    const user = userEvent.setup();
+    renderPage({ client });
+    await screen.findByRole("heading", { name: "davos282" });
+    client.setQueryData(queryKeys.billing.playerPlan(), {
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(screen.getByRole("heading", { name: "davos282" })).toBeTruthy();
+    await user.click(retry);
+    expect(await screen.findByText(/EA devolvió datos incompletos/)).toBeTruthy();
+    expect(getMyGameProfile.mock.calls.map(([query]) => query?.includeInsights)).toEqual([
+      undefined,
+      "true",
+      "true",
+    ]);
+  });
+
   it("hides cached insights on focus if personal access was revoked", async () => {
     playerPlan.mockResolvedValueOnce({
       active: true,

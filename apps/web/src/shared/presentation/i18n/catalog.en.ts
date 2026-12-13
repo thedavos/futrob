@@ -577,6 +577,7 @@ export const en: Catalog = {
   "plus.saved": "Player Plus change saved.",
   "plus.partial": "EA returned incomplete data. Try comparing again later.",
   "plus.few": "You need 10 appearances to compare. Try a wider date range.",
+  "plus.comparisonError": "We couldn’t load the Player Plus comparison.",
   "plus.compare": "Player Plus · Compare performance",
   "plus.about":
     "Averages across your 10 most recent appearances in the selected period. Data from EA.",
