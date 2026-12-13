@@ -1,3 +1,7 @@
+import {
+  playerGameAccountFixture,
+  playerProfileFixture,
+} from "@/modules/teams/presentation/player-story-fixtures.ts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -5,13 +9,41 @@ import {
   recentProviderMatchDetailFixture,
   recentProviderMatchFixture,
 } from "./player-matches-page.fixtures.ts";
-import { myRecentMatchQueryOptions, recentMatchListSummary } from "./statistics-queries.ts";
+import {
+  playerDataScope,
+  recentMatchesKey,
+  myRecentMatchQueryOptions,
+  recentMatchListSummary,
+} from "./statistics-queries.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("personal provider match detail query", () => {
+  it("isolates an edited account even when its ID and the selected club stay the same", () => {
+    function keys(identifier: string, profileId = "me") {
+      const scope = playerDataScope(
+        playerProfileFixture({
+          profile: { id: profileId, createdAt: "2026-01-01T00:00:00.000Z" },
+          gameAccounts: [playerGameAccountFixture({ id: "same", identifier })],
+        }),
+      );
+      return [
+        recentMatchesKey("10754", scope),
+        myRecentMatchQueryOptions(
+          { providerKey: "ea-clubs", externalClubId: "10754", externalMatchId: "match" },
+          scope,
+        ).queryKey,
+      ];
+    }
+    const before = keys("first");
+    for (const changed of [keys("edited"), keys("first", "someone-else")]) {
+      expect(changed[0]).not.toEqual(before[0]);
+      expect(changed[1]).not.toEqual(before[1]);
+    }
+  });
+
   it("reads the list summary without putting it in the detail cache", async () => {
     const row = recentProviderMatchFixture({ externalMatchId: "match-1" });
     const detail = recentProviderMatchDetailFixture({

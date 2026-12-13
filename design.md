@@ -472,16 +472,17 @@ formateo local en la presentación; cuatro teselas pares usan la misma escala de
 #### Composición Stat Inicio {#composicion-stat-inicio}
 
 Referencia: `shared/presentation/stats/home-kpi.tsx` (`HomeKpiGroup`, `HomeKpiStat`,
-`HomeKpiSkeletonGroup`), consumido en `home-performance.tsx` (Inicio del jugador),
-`organization-home-kpis.tsx` y `competition-overview-kpis.tsx`. Es la tesela de
+`HomeKpiSkeletonGroup`), consumido en `organization-home-kpis.tsx` y `competition-overview-kpis.tsx`. Es la tesela de
 dashboard: cifra grande, sin hint, icono lima como ancla. Reutilizarla en otras homes o
 resúmenes de una sola cifra (organización, portal autenticado, bloques equivalentes).
 
 - `StatGroup` sustituido por grid de producto: 2 columnas por defecto, 4 desde `lg`;
-  gap 16 px (`1rem`) en ambos ejes. En Inicio la fila ocupa todo el ancho bajo el héroe.
+  gap 16 px (`1rem`) en ambos ejes. En Inicio de organización la fila ocupa todo el ancho bajo el héroe.
 - Panel: `surface` (`#1C2023`), borde `border` 1 px (`#343B40`), `corner-lg`, padding 16 px,
   sin sombra. `Stat` aporta solo el gap interno de 4 px; el layout visible es un grid de
-  dos columnas (`auto` + `minmax(0, 1fr)`), `align-items: center`, gap 12 px.
+  dos columnas (`auto` + `minmax(0, 1fr)`), `align-items: center`, gap 12 px. Si el
+  espacio interior de la tesela es de 9 rem o menos, apilar icono y texto centrados
+  para que se lean el decimal del rating y «Sin datos».
 - Isla de icono a la izquierda: círculo `corner-full`, padding 12 px, glifo Phosphor
   regular 32 px. Fondo `color-mix(in oklab, var(--primary) 20%, transparent)` (`#CAFF35`
   al 20 %); icono `primary`. No usar `accent` sólido (`#293514`) aquí: la isla es lima
@@ -491,8 +492,7 @@ resúmenes de una sola cifra (organización, portal autenticado, bloques equival
   (`Sin datos`) usa `size="empty"`: misma fila y tipo que `score` (peso 600, tracking,
   caja 30→36 px), cuerpo 20 px y `tone` `muted`, para que el copy quepa sin romper el
   ritmo de las teselas.
-- Métricas de Inicio: partidos, victorias, rating, goles+asistencias. Rating `muted` /
-  `empty` cuando el promedio no existe. Un cero real sigue en `default`.
+- Un cero real sigue en `default`. Reservar `empty` para datos ausentes.
 
 #### Composición Stat perfil {#composicion-stat-perfil}
 
@@ -522,35 +522,71 @@ Referencia: `player-home-page.tsx`, `home-card.tsx`, `home-hero.tsx`,
 Destino `/player` tras onboarding. La matriz de 12 combinaciones (EA, partidos,
 competiciones, invitaciones) decide cada bloque; ver [espacio personal](#espacio-personal-del-jugador).
 
-#### Cuadrícula
+#### Orden y contenido
 
-Tres filas, gap 16 px, `align-items: stretch`. Desde `lg`: héroe `2fr` + columna lateral
-`1fr` (invitaciones y EA, gap 16 px, se estiran a la altura del héroe); stats a todo el
-ancho; abajo dos columnas iguales (último partido | competiciones). En estrecho, una
-columna. El `PageHeader` («Inicio» + descripción del club + CTA) lleva margen inferior
-16 px. CTA del encabezado: botón `default` lima; prioriza partidos, actualizar partidos
-y competiciones.
+El encabezado conserva el club activo y «Actividad» (`/player/activity`). Antes del
+resumen aparece como máximo una confirmación o reprogramación abierta, sin vencer,
+que el equipo deba responder. Tomar la primera aplicable de la consulta personal de
+pendientes. «Ver pendientes» abre `/player/activity?filter=pending`.
 
-#### Card de sección (cromo)
+Mantener el orden de lectura y objetivos táctiles de al menos 44 px.
 
-`Card` `flat` a toda la altura del slot. Encabezado y escena no se mezclan.
+**Escritorio** (viewport desde 64 rem). Con club activo y cuenta EA vinculada,
+mostrar dos columnas (1.06fr y 1fr) separadas por 20 px. El encabezado lleva el
+escudo junto al club. Las tarjetas conservan su posición durante la cuenta atrás.
 
-- **Cromo:** `CardHeader` padding 20 px, fila, `space-between`, gap 12 px, `z-index` 1,
-  fondo de card (sin foto). Título: `typography.title` (18 px, peso 600), `foreground`. Acción:
-  `TextLink` `text="caption"` (12 px) peso **500**, lima (`primary`), sin subrayado,
-  gap 4 px al chevron de 16 px. Copy: «Ver todos» (partidos), «Ver todas» (competiciones).
-- **Cuerpo con encabezado:** padding horizontal y inferior 20 px; sin padding-top extra
-  (el header ya lo da).
-- **Cuerpo sin encabezado** (vacíos centrados, teselas sueltas): padding 24 px.
-- **Escena en el cuerpo:** la foto y las marcas de agua viven solo en `CardContent`
-  (último partido). El cromo permanece sólido. El héroe de próximo enfrentamiento puede
-  llevar la escena en toda la card porque no usa este cromo de título+enlace.
+- A la izquierda, «Última actuación · EA» muestra fecha, identificador, MVP si lo
+  confirma EA y las cifras de rating, goles y asistencias disponibles, sin camiseta.
+  En el pie, marcador con ambos escudos y «Ver mi partido». Sin participación,
+  destacar el marcador del club y mostrar «No jugaste» con «Ver partido».
+- A la derecha, «Próximo partido» muestra los dos equipos, hora, fecha, zona y
+  «Calendario». En el pie, competición, jornada si existe y «Ver enfrentamiento».
+  Este botón toma el énfasis lima de «Ver mi partido» en las dos horas previas al
+  inicio, o cuando falta la actuación. Atenuar el fondo detrás de la hora.
+- Debajo, los cuatro indicadores y la forma reciente ocupan el ancho completo.
+  La fila siguiente sitúa la actividad a la izquierda y los accesos rápidos a la derecha.
+  Si la barra lateral deja poco espacio, permitir que los botones bajen de línea.
+
+**Móvil y tableta** (viewport menor de 64 rem). Apilar los bloques con 12 px de
+separación. Desde 48 rem de contenedor, usar dos columnas (1.35fr y 1fr) separadas
+por 24 px. La primera destaca el partido principal y la segunda reúne el resto.
+
+- **Última actuación · EA** abre el resumen cuando el jugador participó en el último
+  partido del club activo y faltan más de dos horas para jugar o no hay cita próxima.
+  Mostrar identificador, rating, goles y asistencias disponibles, fecha y marcador.
+  Conservar ceros reales, indicar si falta el rating y reservar MVP para la marca
+  explícita del proveedor. El nombre y la insignia MVP van sobre la fila de cifras,
+  sin camiseta. Los escudos acompañan al marcador. «Ver mi partido» abre el detalle
+  del proveedor. A continuación, la fila
+  compacta de «Próximo partido» muestra fecha, hora en la zona de la competición y
+  rival. Mostrar ambos equipos si el club activo no identifica un único lado.
+- **Próximo partido** abre el resumen desde 120 minutos antes del inicio programado
+  hasta la hora de inicio inclusive, o si falta la actuación en el último partido.
+  Mostrar equipos, competición, jornada si existe, fecha, hora y zona. Debajo, el
+  resultado compacto de EA enlaza al detalle. Si el jugador no participó, mostrar
+  «No jugaste» y omitir las cifras personales.
+
+**En todas las vistas**
+
+- La fila de próximo partido y «Ver enfrentamiento» abren el Centro de partido con
+  `from=player-matches`. El regreso lleva a `/player/competitions/$competitionId/matches`.
+  «Calendario» en escritorio y en la fila compacta abre esa lista directamente.
+- «Forma reciente · EA» conserva las cuatro teselas de `HomeKpiStat` antes de los
+  accesos rápidos. Usar el resumen personal de EA del club activo para partidos
+  jugados, victorias, rating medio y goles más asistencias. Conservar los ceros
+  reales y mostrar «Sin datos» si falta la métrica. Usar dos columnas en móvil
+  y cuatro en escritorio. «Ver estadísticas» abre `/player/statistics`.
+- Debajo de las teselas, mostrar hasta cinco resultados recientes con su propia
+  muestra. Mantener las observaciones de EA separadas de los resultados aprobados
+  de competición.
+- Dejar «Mis partidos» accesible junto al último resultado o en los accesos rápidos.
+  Mostrar las competiciones accesibles, las invitaciones y la cuenta EA en filas
+  compactas. Si falta vincular EA, acercar esa acción al bloque principal.
 
 #### Superficie de partido {#superficie-de-partido}
 
 Tratamiento compartido de “escena”: no expresa W/D/L ni tiñe la fila. Misma receta en
-el héroe de próximo enfrentamiento (card entera), el **contenido** de Último partido y
-cada fila de Mis partidos.
+el próximo enfrentamiento destacado y cada fila de Mis partidos.
 
 - Foto: `apps/web/src/assets/background-match.webp`, `object-fit: cover`, `pointer-events: none`,
   bajo el contenido (`z-index` 0). Es un fondo geométrico grafito con franjas y una
@@ -559,19 +595,18 @@ cada fila de Mis partidos.
   `filter: grayscale(1)`. Local: `left: -5rem`, `bottom: 0`. Visitante: `right: -5rem`,
   `top: 0`. El contenedor recorta el overflow. El contenido de lectura va a `z-index` 1.
 - Escudos de identidad (los chicos del marcador) conservan color y tamaño de lectura:
-  56 px en el héroe de fixture (120 px el grande del VS); 64→96 px en filas y último
-  partido según contenedor (`4rem` / `6rem`). No aplicar grayscale al crest de lectura.
+  56→88 px en el próximo enfrentamiento y 64→96 px en filas de Mis partidos
+  según contenedor. No aplicar grayscale al crest de lectura.
 
 #### Marcador y actuación
 
-Último partido reutiliza las piezas de la fila de Mis partidos. Stack del cuerpo: columna,
-gap **32 px** (`2rem`), ancho 100 %.
+En las filas de Mis partidos, conservar `ProviderMatchScore` y `MatchAppearanceStrip`.
 
 1. **Meta:** `caption` 12 px. Badge de tipo (Liga / Copa / …) + «·» + desenlace
    (Victoria / Empate / Derrota, peso 600, icono 14 px) + «·» + `<time>` tabular
    `muted-foreground`, peso 500.
-2. **Marcador:** fila centrada, gap **32 px** en Último partido (en Mis partidos: 16 px,
-   64 px desde contenedor 32 rem). Club: columna
+2. **Marcador:** fila centrada, gap 16 px,
+   64 px desde contenedor 32 rem. Club: columna
    centrada, gap 4 px; nombre `caption` 12 px, peso 600, `muted-foreground`, ellipsis.
    Centro: chip «Finalizado» (`caption` 12 px, peso 600, `foreground` sobre `muted`,
    pill, padding 8×2 px) + pill del score (`muted`, `corner-lg`, padding 14×10 px,
@@ -584,36 +619,43 @@ gap **32 px** (`2rem`), ancho 100 %.
    cifra `foreground` tabular. Rating: badge lima/estado con estrella y cifra peso 500.
    Sin aparición: caption «No jugaste», sin franja.
 
-El héroe de próximo enfrentamiento no usa este marcador: crests 120 px, «VS» 24 px / 700 /
-`muted-foreground`, fecha peso 500 `foreground`, badge de jornada lima diluida
-(`primary` sobre mix 20 %). CTA del héroe anclado abajo (`margin-top: auto`).
+#### Estados de Inicio {#vacio-centrado-de-inicio}
 
-#### Lista de competiciones
+Sin cuenta ni club, orientar al jugador para empezar. Con cuenta y sin club, ofrecer
+la selección de club. Sin partidos de EA, ofrecer actualizar o revisar la vinculación.
+Sin próximo partido, enlazar a los partidos de la única competición accesible o al
+listado si hay varias. Sin competiciones, ofrecer explorar y conservar el acceso
+a «Mis competiciones» sin contador. Usar esqueletos por bloque y reintento local.
+Conservar los datos disponibles durante una actualización recuperable.
 
-Columna, gap **12 px** (`0.75rem`) entre filas — el padre es dueño del hueco. Cada fila:
-min-height 44 px, gap 12 px, enlace sin subrayado. Marca 20 px `muted-foreground`
-(liga = balón, copa = trofeo; supercopa = trofeo + corona lima 11 px a `-0.50rem` del
-tope, no mover). Nombre peso 600, ellipsis; caption de formato · estado, gap 2 px bajo
-el nombre. Badge de estado a la derecha + chevron 16 px muted.
+### Detalle de competición del jugador
 
-#### Vacío centrado de Inicio {#vacio-centrado-de-inicio}
+En `/player/competitions/$competitionId`, las migas vuelven a Competiciones o Explorar.
+Desde 56 rem de contenedor, la columna principal ocupa dos tercios y el panel de acciones
+permanece visible al desplazarse. En móvil, colocar ese panel justo después de la portada.
 
-Misma composición para último partido sin datos y competiciones sin lista: **sin**
-`CardHeader`. Cuerpo padding 24 px. Columna centrada, `flex-grow: 1`, gap 12 px,
-texto centrado.
-
-- Isla de icono: círculo muted (`muted-foreground` 20 %), padding 12 px, glifo 32 px
-  `muted-foreground` (calendario / trofeo). No usar la isla lima de Stat.
-- Copy: max 24 rem. Título 18 px / 600. Subtítulo `Subtitle` (14 px, 400, muted).
-  Gap 4 px entre título y apoyo.
-- **Con CTAs** solo si hay un siguiente paso (último partido: outline lima «Actualizar
-  partidos» + secondary «Revisar vinculación»; gap 12 px). **Sin botones** cuando el
-  vacío solo anticipa contenido (competiciones: «Sin competiciones por ahora»).
+- La portada combina la imagen existente, el estado, el nombre, la organización y las
+  etiquetas de formato, plataforma, edición y región. Si falla la imagen, mantener la
+  superficie grafito. Usar el logo de la organización asociada o su monograma.
+  El detalle de Explorar aporta el logo y el slug incluso sin membresía. Si una respuesta
+  antigua los omite, solo usar la membresía de esa misma organización. La identidad
+  visual y el acceso al portal no conceden permisos de gestión ni participación.
+- Mostrar los equipos aprobados. La barra solo aparece si existe un cupo máximo.
+  Mostrar las fechas disponibles y la zona horaria. Resumir las reglas públicas por fase
+  y enlazar el reglamento cuando el portal tenga datos.
+- «Gestionar» requiere `competitions.update` en esa organización y competición.
+  Una participación confirmada o solicitud aprobada lleva a los partidos de esa competición.
+  Conservar las solicitudes pendientes y rechazadas. Solo ofrecer el formulario cuando
+  la inscripción esté abierta y las consultas de acceso y solicitud lo permitan.
+- El enlace para jugadores abre el detalle con sesión. El enlace público usa la ruta del
+  portal con el slug confirmado de la organización en estado publicado, pausado o finalizado.
+  Una competición no listada conserva la navegación al portal, sin acción de copia pública.
+  Ningún enlace copiado incluye precarga, invitación, parámetros ni fragmentos.
 
 ### Mis estadísticas
 
 Referencia: `player-profile/player-statistics-page.tsx` y sus stories.
-Orden de lectura: PageHeader → identidad del jugador/club y filtro de periodo → cuatro stats
+Orden de lectura: PageHeader → identidad del jugador/club y filtro de periodo → muestra EA y enlace a partidos → cuatro stats
 ([composición perfil](#composicion-stat-perfil), no la isla lima de Inicio)
 → aviso de datos parciales cuando aplique → evolución y forma → atributos.
 Evolución tiene más ancho que forma (1.9:1 en escritorio); en estrecho se apilan. Atributos
@@ -624,6 +666,16 @@ es rendimiento personal de partidos EA. No etiquetar esas observaciones como est
 competitivas oficiales. Las proyecciones oficiales continúan requiriendo aprobación en `results`.
 Esta distinción corrige la antigua descripción visual de esta pantalla como solo oficial,
 sin modificar reglas del backend.
+
+El escudo del club activo (o sus iniciales), la cuenta y el selector de fechas permanecen
+visibles mientras se carga la muestra. El esqueleto reproduce los cuatro KPI y los paneles.
+Si cambia solo el periodo, identificar la muestra previa mientras se actualiza y ocultar
+«Ver estos partidos» hasta resolver la consulta. Al cambiar de jugador, cuenta o club,
+retirar los datos anteriores. Los gráficos se cargan bajo demanda al tener participaciones.
+
+«Ver estos partidos» conserva el club asociado y el periodo en `/player/matches` mediante
+`club`, `from` y `to`. Ambas fechas son locales e inclusivas. Una muestra sin participaciones
+también puede llevar a partidos del club. La ventana disponible contiene hasta 50 partidos de EA.
 
 Estados: cargando perfil, error con reintento, falta de club, falta de cuenta de juego,
 muestra vacía, datos parciales y perfil listo. El filtro sigue accesible durante estos estados.
@@ -646,12 +698,16 @@ por texto/forma e icono (verde/ámbar/rojo), no tiñendo la fila ni el fondo. Un
 reconocimiento (MVP) usa `warning` / `emphasis`; el acento lima identifica interacción
 y el dígito líder, no la fila entera.
 
-Recientes y Todos son vistas de datos EA, no filtros de oficialidad. «No jugaste»
+Aplicar primero el periodo válido y después la modalidad (Todos, Liga, Playoff o Amistosos).
+El resumen, la agrupación y el orden usan esa selección. Mostrar el total del club y cuántos
+jugó la persona. «Quitar fechas» conserva club, modalidad y orden. «Mis estadísticas» recupera
+el mismo periodo. Ignorar fechas incompletas, imposibles o invertidas y clubes sin asociación.
+«No jugaste»
 conserva la fila del club y oculta la franja de actuación. La versión estrecha conserva
 ambos equipos, score y acción sin scroll de página. Al volver del detalle, preservar
 vista, orden, filtros y posición. No llamar aprobado a un partido solo porque proviene
-de EA. Último partido en Inicio reutiliza este marcador y esta franja; no duplicar una
-tercera receta.
+de EA. El resumen de [Inicio del jugador](#inicio-del-jugador) conserva la misma
+distinción entre el marcador del club y la actuación personal.
 
 ### Detalle del partido personal
 
@@ -714,7 +770,7 @@ Futrob
 ├── Autenticación
 ├── Aplicación autenticada
 │   ├── Espacio personal del jugador
-│   │   ├── Mis partidos (Recientes + Todos)
+│   │   ├── Mis partidos (modalidad y periodo opcional)
 │   │   │   └── Detalle de ProviderMatch
 │   │   ├── Mis estadísticas
 │   │   ├── Datos de juego
@@ -954,9 +1010,10 @@ crear una organización ni aceptar una invitación.
 
 **General (personal):** Inicio · Competiciones · Clubes EA · Invitaciones.
 
-- **Inicio del jugador:** tres filas (próximo enfrentamiento + invitaciones/EA; rendimiento; último partido + competiciones). Vacío = sin club y sin cuenta EA; con club se usa la cuadrícula de datos. La matriz de 12 combinaciones (EA, partidos, competiciones, invitaciones) decide cada bloque; el CTA del encabezado prioriza partidos, actualizar partidos y competiciones. Cada bloque tiene carga, error recuperable y datos. Composición visual: [Inicio del jugador](#inicio-del-jugador).
-- **Mis partidos:** una lista de `ProviderMatch` del `ExternalClub` seleccionado en el selector de contexto (requiere `PlayerExternalClubAssociation`; si hay varios, el primero hasta que el jugador elija otro). Recientes = últimos 7 días de calendario; Todos = el conjunto que trae el proveedor. Recientes y Todos marcan el tipo de partido (liga, playoff, amistoso) y las tarjetas de la aparición cuando el jugador alineó con ese club. Si no alineó con ese club (identificador en el rival o ausente del partido), la fila permanece con el badge «No jugaste» y sin estadísticas personales; el marcador y el W/D/L siguen el club seleccionado. Un badge de hat-trick, póker o repóker aparece cuando la aparición del club seleccionado tiene 3, 4 o 5+ goles. El historial competitivo oficial se consulta mediante `GET /players/me/matches`; no confundirlo con el perfil EA de Mis estadísticas.
-- **Detalle de partido personal:** `/player/matches/:providerKey/:externalMatchId` abre desde una fila de Mis partidos y conserva `view` y `sort` al volver. Busca solo en la misma ventana final de 50 `ProviderMatch`: no es un registro persistido ni un acceso directo del proveedor. Un breadcrumb (Mis partidos → clubes) sustituye el enlace de volver; debajo reutiliza la misma fila de marcador de Mis partidos, sin el enlace de abrir el partido ni la franja de aparición. La fila puede aparecer desde la caché de la lista, pero el detalle consulta su recurso para obtener las plantillas completas. Debajo, pestañas tipo pills cubren Resumen (comparación de equipos, rendimiento personal y destacados), Jugadores (plantillas) y Datos del partido. Presenta primero el club seleccionado y después el rival; dentro de cada plantilla ordena por rating descendente, deja ratings desconocidos al final y muestra todas las estadísticas persistidas sin convertir `null` en cero. Si el jugador participó, el resumen muestra su rendimiento; si no participó, la fila indica «No jugaste» y no se muestra un panel personal ficticio. Una identidad inválida o ausente usa un estado `not_found`; una ventana parcial incompleta conserva el error recuperable del proveedor.
+- **Inicio del jugador:** pendientes urgentes, actuación personal o próximo partido según la hora y la participación, forma reciente de EA, accesos rápidos y actividad. Ver [Inicio del jugador](#inicio-del-jugador).
+- **Actividad personal** (`/player/activity`). «Todas» es la vista inicial. «Pendientes» pide al servidor acciones abiertas antes de paginar. «Partidos» e «Invitaciones» filtran las páginas cargadas y mantienen «Cargar más» mientras haya cursor. El filtro se conserva en la URL. Agrupar por día local en Hoy, Ayer, Esta semana (desde el lunes) y Anteriores. Las filas enlazan al recurso que permite responder. Al fallar una página, conservar las filas y reintentar. Al perder acceso, ocultarlas y ofrecer volver a Inicio.
+- **Mis partidos:** una lista de `ProviderMatch` del `ExternalClub` seleccionado en el selector de contexto (requiere `PlayerExternalClubAssociation`; si hay varios, el primero hasta que el jugador elija otro). La vista inicial es Todos. Los enlaces antiguos con `view=recent` abren Todos. Las filas muestran el tipo de partido (liga, playoff, amistoso) y las tarjetas de la aparición cuando el jugador alineó con ese club. Si no alineó con ese club (identificador en el rival o ausente del partido), la fila permanece con el badge «No jugaste» y sin estadísticas personales; el marcador y el W/D/L siguen el club seleccionado. Un badge de hat-trick, póker o repóker aparece cuando la aparición del club seleccionado tiene 3, 4 o 5+ goles. El historial competitivo oficial se consulta mediante `GET /players/me/matches`; no confundirlo con el perfil EA de Mis estadísticas.
+- **Detalle de partido personal:** `/player/matches/:providerKey/:externalMatchId` abre desde el último partido de Inicio o una fila de Mis partidos y conserva `club`, `from`, `to`, `view`, `sort` y la posición de la lista al volver. Busca solo en la misma ventana final de 50 `ProviderMatch`: no es un registro persistido ni un acceso directo del proveedor. Un breadcrumb (Mis partidos → clubes) sustituye el enlace de volver; debajo reutiliza la misma fila de marcador de Mis partidos, sin el enlace de abrir el partido ni la franja de aparición. La fila puede aparecer desde la caché de la lista, pero el detalle consulta su recurso para obtener las plantillas completas. Debajo, pestañas tipo pills cubren Resumen (comparación de equipos, rendimiento personal y destacados), Jugadores (plantillas) y Datos del partido. Presenta primero el club seleccionado y después el rival; dentro de cada plantilla ordena por rating descendente, deja ratings desconocidos al final y muestra todas las estadísticas persistidas sin convertir `null` en cero. Si el jugador participó, el resumen muestra su rendimiento; si no participó, la fila indica «No jugaste» y no se muestra un panel personal ficticio. Una identidad inválida o ausente usa un estado `not_found`; una ventana parcial incompleta conserva el error recuperable del proveedor.
 - **Mis estadísticas:** perfil de rendimiento personal EA, según el patrón de pantalla de este documento; las proyecciones oficiales son una fuente separada.
 - **Competiciones / Clubes EA:** listados; al abrir una entidad se activa el grupo Contexto.
 - **Datos de juego:** vincular o actualizar identificador de jugador (subdestino desde Clubes EA o perfil).
@@ -1151,7 +1208,7 @@ Sync EA → candidatos → capitán asigna → preview → rival confirma → ap
 
 #### Registro de jugador independiente
 
-Registro → onboarding → continuar como jugador → vincular identificador de juego y club externo (ambos opcionales) → confirmar → crear o asegurar el perfil personal → espacio personal → consultar Recientes (si hay club asociado) y Oficiales/estadísticas cuando existan → aceptar invitación o crear organización más adelante.
+Registro → onboarding → continuar como jugador → vincular identificador de juego y club externo (ambos opcionales) → confirmar → crear o asegurar el perfil personal → espacio personal → consultar Mis partidos y Mis estadísticas si hay club asociado → aceptar invitación o crear organización más adelante.
 
 #### Acceso de usuario existente
 
@@ -1165,12 +1222,10 @@ Sin sidebar administrativo. Header de competición + tabs horizontales sticky. S
 ### Estados vacíos y permisos
 
 - Ruta no aplicable al formato: omitir.
-- Ruta aplicable sin datos: empty state con siguiente acción, salvo el vacío de
-  competiciones en Inicio (solo anticipa contenido; ver [vacío centrado](#vacio-centrado-de-inicio)).
-- Inicio, último partido sin muestra: vacío centrado con CTAs (actualizar / revisar vinculación).
-- Inicio, sin competiciones: mismo vacío centrado **sin** botones.
+- Ruta aplicable sin datos: empty state con siguiente acción.
+- Inicio sin muestra, club o calendario: ver [estados de Inicio](#vacio-centrado-de-inicio).
 - Jugador sin club asociado en Mis partidos: empty state para asociar un club; el identificador de juego no alcanza.
-- Jugador sin partidos recientes y con partidos más antiguos: empty de Recientes con acción hacia Todos.
+- Si el periodo no contiene partidos, ofrecer «Quitar fechas» y permitir cambiar la modalidad.
 - Jugador sin muestra en Mis estadísticas: empty state que explica la ausencia de apariciones para el contexto/periodo. En una vista de estadísticas oficiales, explicar que los datos aparecen tras aprobar resultados; no exigir invitación como condición universal.
 - Sin permiso: 403 con salida segura; no disfrazar como vacío. Usar `AccessDeniedState`
   (`apps/web/src/shared/presentation/access-denied-state.tsx`): ilustración de permisos, copy ES/EN
@@ -1582,10 +1637,10 @@ const logo = stylex.create({ mark: { height: "2rem", width: "auto" } });
 
 Fondos de producto (no son marca; viven en `apps/web/src/assets/`):
 
-| Activo                    | Uso                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| `background-match.webp`   | [Superficie de partido](#superficie-de-partido): héroe, contenido de Último partido, filas. |
-| `background-default.webp` | Cards de onboarding / vacío con foto, sin escena de partido.                                |
+| Activo                    | Uso                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `background-match.webp`   | [Superficie de partido](#superficie-de-partido): próximo enfrentamiento y filas de Mis partidos. |
+| `background-default.webp` | Cards de onboarding / vacío con foto, sin escena de partido.                                     |
 
 Regenerar los SVG del logo, favicons e imágenes web con
 `npm run generate:assets -w @futrob/web`. El generador toma el trazado canónico de

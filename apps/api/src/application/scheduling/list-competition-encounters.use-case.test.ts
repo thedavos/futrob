@@ -182,7 +182,10 @@ function dependencies(
               } as Competition,
             },
     },
-    fixturePlans: { listActive: async () => options.plans ?? [plan()] },
+    fixturePlans: {
+      listActivePairedEncounters: async () => [],
+      listActive: async () => options.plans ?? [plan()],
+    },
     teams: {
       findByIds: async (_organization, teamIds) =>
         teamIds.flatMap((teamId) => {

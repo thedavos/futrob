@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 86">
+  <path d="M6 5h68v41Q72 67 40 83 8 67 6 46Z" fill="#ffc35b"/>
+  <path d="M10 9h60v36Q68 64 40 78 12 64 10 45Z" fill="#103c36"/>
+  <path fill="#ffc35b" d="M14 13h52v14H14z"/>
+  <text fill="#123d36" x="40" y="23" font-size="9" font-weight="900" font-family="sans-serif" text-anchor="middle" letter-spacing=".7">MADERAS</text>
+  <path fill="#f4f1e8" d="M40 29 27 46h7L23 58h14v9h6v-9h14L46 46h7Z"/>
+  <path fill="#ffc35b" d="m20 35-7 11h3l-3 4h7l7-10-6 4 3-5ZM60 35l7 11h-3l3 4h-7l-7-10 6 4-3-5Z"/>
+</svg>

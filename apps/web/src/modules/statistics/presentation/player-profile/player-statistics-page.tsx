@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense } from "react";
+import { ArrowRightIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { PlayerGameProfileDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
@@ -17,20 +18,21 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
   PageHeader,
-  PageHeaderDescription,
+  TextLink,
   PageHeaderTitle,
   Skeleton,
 } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
+
+import { ProfileKpiGroup } from "@/shared/presentation/stats/profile-kpi.tsx";
+import { profileLayout } from "./player-profile-layout.ts";
 import clubFinderUrl from "@/assets/club-finder.svg";
 import gamepadUrl from "@/assets/gamepad.svg";
 import myStatsUrl from "@/assets/illustration-my-stats.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
-import { useMyGameProfileQuery } from "../statistics-queries.ts";
-import { PlayerProfileIdentity } from "./player-profile-identity.tsx";
+import { playerDataScope, useMyGameProfileQuery } from "../statistics-queries.ts";
+import { PlayerProfileIdentity, type PlayerStatsIdentity } from "./player-profile-identity.tsx";
 import { PlayerProfileKpis } from "./player-profile-kpis.tsx";
 import { PlayerProfilePeriodFilter } from "./player-profile-period-filter.tsx";
 import {
@@ -55,50 +57,55 @@ const styles = stylex.create({
     flexWrap: "wrap",
     alignItems: "center",
     gap: "1rem",
-    marginBottom: "2rem",
+    justifyContent: "space-between",
+    marginBottom: "0.75rem",
   },
+  sample: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: "1rem",
+    marginBottom: "1rem",
+    minHeight: "var(--control-height-touch)",
+  },
+  link: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: "var(--control-height-touch)",
+    gap: "0.375rem",
+  },
+  identitySkeleton: { height: "3.5rem", width: "min(16rem, 100%)" },
+  filter: { marginInlineStart: "auto", maxWidth: "100%" },
   ready: {
     display: "flex",
     flexDirection: "column",
     gap: "2rem",
   },
-  loading: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1rem",
-  },
-  loadingGrid: {
-    display: "grid",
-    gap: "1rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-      [media.lg]: "repeat(4, minmax(0, 1fr))",
-    },
-  },
-  skeletonStat: {
-    height: "6.5rem",
-  },
-  skeletonChart: {
-    height: "18rem",
-  },
-  muted: {
-    color: colors.mutedForeground,
-  },
+  skeletonStat: { height: "6.75rem", borderRadius: "var(--corner-lg)" },
+  skeletonChart: { height: "25rem", borderRadius: "var(--corner-lg)" },
+  skeletonAttributes: { height: "27rem", borderRadius: "var(--corner-lg)" },
 });
 
 export function PlayerStatisticsPage({
   externalClubId: clubIdProp,
+  identity,
+  scope,
   onPeriodChange,
   period,
 }: {
   readonly externalClubId?: string;
+  readonly identity?: PlayerStatsIdentity;
+  readonly scope?: string;
   readonly onPeriodChange: (next: PlayerStatisticsCalendarRange) => void;
   readonly period: PlayerStatisticsCalendarRange;
 }) {
   if (clubIdProp !== undefined) {
     return (
       <PlayerStatisticsPageLoaded
+        key={JSON.stringify([scope, clubIdProp])}
+        identity={identity}
+        scope={scope}
         externalClubId={clubIdProp}
         onPeriodChange={onPeriodChange}
         period={period}
@@ -117,9 +124,22 @@ function PlayerStatisticsFromWorkspace({
   readonly period: PlayerStatisticsCalendarRange;
 }) {
   const selectedClub = useWorkspaceSelectedClubId();
+  const { player, externalClubId } = selectedClub;
+  const club = player?.externalClubs.find((c) => c.externalClubId === externalClubId);
+  const scope = player?.gameAccounts.length ? playerDataScope(player) : undefined;
+  const identity = club
+    ? {
+        clubName: club.externalClubName,
+        imageUrl: club.imageUrl,
+        identifier: player?.gameAccounts[0]?.identifier,
+      }
+    : undefined;
   return (
     <PlayerStatisticsPageLoaded
-      externalClubId={selectedClub.externalClubId}
+      key={JSON.stringify([scope, externalClubId])}
+      identity={identity}
+      scope={scope}
+      externalClubId={externalClubId}
       onPeriodChange={onPeriodChange}
       period={period}
       profileReady={selectedClub.profileReady}
@@ -129,18 +149,24 @@ function PlayerStatisticsFromWorkspace({
 
 function PlayerStatisticsPageLoaded({
   externalClubId,
+  identity,
+  scope,
   onPeriodChange,
   period,
   profileReady,
 }: {
   readonly externalClubId: string | undefined;
+  readonly identity?: PlayerStatsIdentity;
+  readonly scope?: string;
   readonly onPeriodChange: (next: PlayerStatisticsCalendarRange) => void;
   readonly period: PlayerStatisticsCalendarRange;
   readonly profileReady: boolean;
 }) {
   const { t, locale } = useI18n();
   const query = gameProfileQueryFromRange({ externalClubId, range: period });
-  const profileQuery = useMyGameProfileQuery(query, profileReady);
+  const profileQuery = useMyGameProfileQuery(query, profileReady, scope);
+  const matchSearch = { club: externalClubId, ...period };
+  const data = profileReady && !profileQuery.isError ? profileQuery.data : undefined;
   const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     maximumFractionDigits: 2,
   });
@@ -153,26 +179,43 @@ function PlayerStatisticsPageLoaded({
     month: "short",
   });
   const readyProfile =
-    profileQuery.data?.status === "ready" && profileQuery.data.profile.sampleSize > 0
-      ? profileQuery.data.profile
-      : null;
+    data?.status === "ready" && data.profile.sampleSize > 0 ? data.profile : null;
 
   return (
     <main {...applyStyles(styles.main)}>
       <PageHeader>
         <PageHeaderTitle>{t("player.statistics.title")}</PageHeaderTitle>
-        {readyProfile ? null : (
-          <PageHeaderDescription>{t("player.statistics.description")}</PageHeaderDescription>
-        )}
       </PageHeader>
       <div {...applyStyles(styles.identityRow)}>
-        {readyProfile ? <PlayerProfileIdentity profile={readyProfile} t={t} /> : null}
-        <PlayerProfilePeriodFilter
-          dateFormat={dateFormat}
-          onApply={onPeriodChange}
-          range={period}
-          t={t}
-        />
+        {profileQuery.isPending && !identity ? (
+          <Skeleton className={styles.identitySkeleton} />
+        ) : (
+          <PlayerProfileIdentity profile={readyProfile} identity={identity} t={t} />
+        )}
+        <div {...applyStyles(styles.filter)}>
+          <PlayerProfilePeriodFilter
+            dateFormat={dateFormat}
+            onApply={onPeriodChange}
+            range={period}
+            t={t}
+          />
+        </div>
+      </div>
+      <div {...applyStyles(styles.sample)}>
+        <Caption>{t("player.statistics.window")}</Caption>
+        {profileQuery.isPending ? (
+          <Caption role="status">{t("player.statistics.loading")}</Caption>
+        ) : null}
+        {profileQuery.isPlaceholderData ? (
+          <span role="status">{t("player.statistics.updating")}</span>
+        ) : readyProfile ? (
+          <TextLink
+            render={<Link to="/player/matches" search={matchSearch} />}
+            className={styles.link}
+          >
+            {t("player.statistics.viewMatches")} <ArrowRightIcon size={17} aria-hidden />
+          </TextLink>
+        ) : null}
       </div>
       {profileQuery.isPending ? <ProfileLoading t={t} /> : null}
       {profileQuery.isError ? (
@@ -182,7 +225,7 @@ function PlayerStatisticsPageLoaded({
           t={t}
         />
       ) : null}
-      {profileQuery.data?.status === "needs_club" ? (
+      {data?.status === "needs_club" ? (
         <ProfileEmpty
           actionHref="/player/ea-clubs"
           actionLabel={t("shell.workspace.addClub")}
@@ -191,7 +234,7 @@ function PlayerStatisticsPageLoaded({
           title={t("player.statistics.needsClub.title")}
         />
       ) : null}
-      {profileQuery.data?.status === "needs_game_account" ? (
+      {data?.status === "needs_game_account" ? (
         <ProfileEmpty
           actionHref="/player/game-accounts"
           actionLabel={t("player.gameData.review")}
@@ -200,10 +243,11 @@ function PlayerStatisticsPageLoaded({
           title={t("player.statistics.needsGameAccount.title")}
         />
       ) : null}
-      {profileQuery.data?.status === "ready" && profileQuery.data.profile.sampleSize === 0 ? (
+      {data?.status === "ready" && data.profile.sampleSize === 0 ? (
         <ProfileEmpty
           actionHref="/player/matches"
-          actionLabel={t("player.nav.matches")}
+          matchSearch={matchSearch}
+          actionLabel={t("player.statistics.viewMatches")}
           description={t("player.statistics.emptyDescription")}
           illustrationSrc={myStatsUrl}
           title={t("player.statistics.emptyTitle")}
@@ -265,7 +309,13 @@ function ProfileReady({
 
 function ChartSectionFallback({ t }: { readonly t: Translator }) {
   return (
-    <Skeleton aria-label={t("player.statistics.loading")} {...applyStyles(styles.skeletonChart)} />
+    <>
+      <div aria-label={t("player.statistics.loading")} {...applyStyles(profileLayout.charts)}>
+        <Skeleton className={styles.skeletonChart} />
+        <Skeleton className={styles.skeletonChart} />
+      </div>
+      <Skeleton className={styles.skeletonAttributes} />
+    </>
   );
 }
 
@@ -274,27 +324,28 @@ function ProfileLoading({ t }: { readonly t: Translator }) {
     <section
       aria-busy="true"
       aria-label={t("player.statistics.loading")}
-      {...applyStyles(styles.loading)}
+      {...applyStyles(styles.ready)}
     >
-      <Caption {...applyStyles(styles.muted)}>{t("player.statistics.loading")}</Caption>
-      <div {...applyStyles(styles.loadingGrid)}>
-        <Skeleton {...applyStyles(styles.skeletonStat)} />
-        <Skeleton {...applyStyles(styles.skeletonStat)} />
-        <Skeleton {...applyStyles(styles.skeletonStat)} />
-        <Skeleton {...applyStyles(styles.skeletonStat)} />
-      </div>
-      <Skeleton {...applyStyles(styles.skeletonChart)} />
+      <ProfileKpiGroup>
+        <Skeleton className={styles.skeletonStat} />
+        <Skeleton className={styles.skeletonStat} />
+        <Skeleton className={styles.skeletonStat} />
+        <Skeleton className={styles.skeletonStat} />
+      </ProfileKpiGroup>
+      <ChartSectionFallback t={t} />
     </section>
   );
 }
 
 function ProfileEmpty({
   actionHref,
+  matchSearch,
   actionLabel,
   description,
   illustrationSrc,
   title,
 }: {
+  readonly matchSearch?: PlayerStatisticsCalendarRange & { readonly club?: string };
   readonly actionHref: "/player/ea-clubs" | "/player/game-accounts" | "/player/matches";
   readonly actionLabel: string;
   readonly description: string;
@@ -311,7 +362,16 @@ function ProfileEmpty({
         <EmptyStateDescription>{description}</EmptyStateDescription>
       </EmptyStateCopy>
       <EmptyStateActions>
-        <Button render={<Link to={actionHref} />} role="link">
+        <Button
+          render={
+            actionHref === "/player/matches" ? (
+              <Link to="/player/matches" search={matchSearch} />
+            ) : (
+              <Link to={actionHref} />
+            )
+          }
+          role="link"
+        >
           {actionLabel}
         </Button>
       </EmptyStateActions>

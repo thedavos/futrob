@@ -7,9 +7,13 @@ import {
   type FixturePlanRepository,
 } from "@futrob/scheduling";
 import type { CompetitionId, EncounterId, OrganizationId, TeamId } from "@futrob/shared-kernel";
+import {
+  orderedPairedEncounters,
+  type PairedEncounterReader,
+} from "@/application/scheduling/paired-encounters.ts";
 import { versionKey } from "./fixture-plan-rows.ts";
 
-export class InMemoryFixturePlanRepository implements FixturePlanRepository {
+export class InMemoryFixturePlanRepository implements FixturePlanRepository, PairedEncounterReader {
   readonly rows = new Map<string, FixturePlan>();
   private readonly generationVersions = new Map<string, string>();
 
@@ -45,6 +49,13 @@ export class InMemoryFixturePlanRepository implements FixturePlanRepository {
         plan.competitionId === competitionId &&
         plan.status === "active",
     );
+  }
+
+  async listActivePairedEncounters(
+    input: Parameters<PairedEncounterReader["listActivePairedEncounters"]>[0],
+  ) {
+    const plans = await this.listActive(input.organizationId, input.competitionId);
+    return orderedPairedEncounters(plans, input.after).slice(0, input.limit);
   }
 
   async listActiveTeamIds(

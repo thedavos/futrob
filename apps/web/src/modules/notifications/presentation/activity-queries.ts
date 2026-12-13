@@ -10,10 +10,12 @@ import {
   type ActivityFeedSource,
 } from "./activity-sources.ts";
 
-function feedKey(source: ActivityFeedSource) {
+const openActions = { status: "open", requiresAction: true } as const;
+
+function feedKey(source: ActivityFeedSource, onlyPending: boolean) {
   return source.kind === "organization"
     ? queryKeys.activities.organizationFeed(source.organizationId)
-    : queryKeys.activities.mineFeed();
+    : queryKeys.activities.mineFeed(onlyPending ? openActions : {});
 }
 
 export function useRecentActivityQuery(source: ActivityFeedSource) {
@@ -31,7 +33,7 @@ export function useRecentActivityQuery(source: ActivityFeedSource) {
   });
 }
 
-export function useActivityFeedQuery(source: ActivityFeedSource) {
+export function useActivityFeedQuery(source: ActivityFeedSource, onlyPending = false) {
   return useInfiniteQuery<
     ListActivitiesResponse,
     Error,
@@ -39,12 +41,12 @@ export function useActivityFeedQuery(source: ActivityFeedSource) {
     ReturnType<typeof feedKey>,
     string | undefined
   >({
-    queryKey: feedKey(source),
+    queryKey: feedKey(source, onlyPending),
     queryFn: ({ pageParam }) => {
       const query = { limit: ACTIVITY_FEED_PAGE_SIZE, cursor: pageParam };
       return source.kind === "organization"
         ? activityBrowserClient.listForOrganization(source.organizationId, query)
-        : activityBrowserClient.listMine(query);
+        : activityBrowserClient.listMine(onlyPending ? { ...query, ...openActions } : query);
     },
     initialPageParam: undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -57,7 +59,7 @@ export function useActivityFeedQuery(source: ActivityFeedSource) {
  * sent to the server so it narrows the rows before the page limit, never after.
  */
 export function usePendingActivitiesQuery(source: PendingActivitySource) {
-  const pending = { status: "open", requiresAction: true, limit: PENDING_ACTIVITY_LIMIT } as const;
+  const pending = { ...openActions, limit: PENDING_ACTIVITY_LIMIT } as const;
   const scope = { competitionId: source.competitionId };
   return useQuery({
     queryKey:

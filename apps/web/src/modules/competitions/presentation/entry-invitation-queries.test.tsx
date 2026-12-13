@@ -15,7 +15,10 @@ import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { CompetitionsClientError } from "./competitions-browser-client.ts";
 import { useCompetitionEntryInvitations } from "./entry-invitations/use-competition-entry-invitations.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import { useEntryInvitationCommands } from "./entry-invitation-queries.ts";
+import {
+  useEntryInvitationCommands,
+  useRespondToEntryInvitation,
+} from "./entry-invitation-queries.ts";
 
 const getEntryInvitationLink = vi.fn<() => Promise<EntryInvitationLinkResponse>>();
 const revokeEntryInvitation = vi.fn<() => Promise<void>>();
@@ -23,6 +26,7 @@ const listSentEntryInvitations = vi.fn<() => Promise<ListSentEntryInvitationsRes
 
 vi.mock("./entry-invitations-browser-client.ts", () => ({
   getEntryInvitationLink: () => getEntryInvitationLink(),
+  declineEntryInvitation: async () => undefined,
   revokeEntryInvitation: () => revokeEntryInvitation(),
   listSentEntryInvitations: () => listSentEntryInvitations(),
 }));
@@ -141,4 +145,24 @@ it("retries the invitation link query after showing the competition error", asyn
     `${window.location.origin}/entry-invitations/link/share-1`,
   );
   expect(getEntryInvitationLink).toHaveBeenCalledTimes(2);
+});
+
+it("invalidates personal pending and paged activity after an invitation response", async () => {
+  const client = new QueryClient();
+  const filters = { status: "open", requiresAction: true } as const;
+  const keys = [
+    queryKeys.activities.mine({ ...filters, limit: 50 }),
+    queryKeys.activities.mineFeed(filters),
+    queryKeys.activities.mineFeed(),
+  ];
+  for (const key of keys) client.setQueryData(key, {});
+  const { result } = renderHook(() => useRespondToEntryInvitation({ invitationId: "inv-1" }), {
+    wrapper: ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await act(async () => {
+    await result.current.decline.mutateAsync("inv-1");
+  });
+  for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 });

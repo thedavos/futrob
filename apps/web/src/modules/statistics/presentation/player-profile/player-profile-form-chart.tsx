@@ -3,7 +3,6 @@ import * as stylex from "@stylexjs/stylex";
 import {
   applyProps,
   applyStyles,
-  Badge,
   Body,
   Caption,
   Card,
@@ -13,14 +12,13 @@ import {
   Heading,
   Separator,
   StatValue,
-  vis,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { preventChartMouseFocus } from "./player-profile-chart-focus.ts";
-import { outcomeLabel, outcomeShortLabel } from "./player-profile-copy.ts";
+import { PlayerFormBadges } from "./player-form-badges.tsx";
 import {
   chartTooltipContentSchema,
   chartTooltipFromParsed,
@@ -141,25 +139,6 @@ const styles = stylex.create({
     alignItems: "flex-start",
     gap: "0.5rem",
     width: "100%",
-  },
-  formRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "flex-start",
-    gap: "0.375rem",
-  },
-  formBadge: {
-    minWidth: {
-      default: "2.25rem",
-      [media.maxSm]: "2.75rem",
-    },
-    minHeight: {
-      default: "2.25rem",
-      [media.maxSm]: "2.75rem",
-    },
-    justifyContent: "center",
-    borderRadius: "var(--corner-md)",
-    fontVariantNumeric: "tabular-nums",
   },
   swatchWin: { backgroundColor: colors.success },
   swatchDraw: { backgroundColor: colors.warning },
@@ -291,18 +270,7 @@ export function PlayerProfileFormChart({
                 <Separator />
                 <div {...applyStyles(styles.lastFive)}>
                   <Caption>{t("player.statistics.form.lastFive")}</Caption>
-                  <div {...applyStyles(styles.formRow)}>
-                    {recent.map((outcome, index) => (
-                      <Badge
-                        key={`${outcome}-${index}`}
-                        {...applyStyles(styles.formBadge)}
-                        variant={formBadgeVariant(outcome)}
-                      >
-                        {outcomeShortLabel(outcome, t)}
-                        <span {...applyStyles(vis.srOnly)}>{outcomeLabel(outcome, t)}</span>
-                      </Badge>
-                    ))}
-                  </div>
+                  <PlayerFormBadges recent={recent} t={t} />
                 </div>
               </>
             )}
@@ -344,25 +312,6 @@ function formSlices(profile: PlayerGameProfileDto, t: Translator): readonly Form
     },
   ];
   return slices.filter((slice) => slice.outcome !== "unknown" || slice.value > 0);
-}
-
-function formBadgeVariant(
-  outcome: MatchOutcome,
-): "primary" | "warning" | "destructive" | "outline" {
-  switch (outcome) {
-    case "win":
-      return "primary";
-    case "draw":
-      return "warning";
-    case "loss":
-      return "destructive";
-    case "unknown":
-      return "outline";
-    default: {
-      const _exhaustive: never = outcome;
-      return _exhaustive;
-    }
-  }
 }
 
 function FormTooltip({

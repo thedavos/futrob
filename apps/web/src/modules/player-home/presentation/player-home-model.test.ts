@@ -6,6 +6,8 @@ import type {
 } from "@futrob/api-contracts";
 import {
   resolvePlayerHome,
+  homeLead,
+  fixtureLabel,
   type PlayerHomeFacts,
   type PlayerHomeLayout,
 } from "./player-home-model.ts";
@@ -151,7 +153,7 @@ const matrix: readonly {
   readonly facts: PlayerHomeFacts;
   readonly expected: Pick<
     PlayerHomeLayout,
-    "hero" | "invitations" | "eaCard" | "performance" | "bottomLeft" | "bottomRight" | "headerCta"
+    "hero" | "invitations" | "eaCard" | "performance" | "lastMatch" | "competitions"
   >;
 }[] = [
   {
@@ -162,9 +164,8 @@ const matrix: readonly {
       invitations: pendingInvites,
       eaCard: linkedEa,
       performance: statsPerf,
-      bottomLeft: lastSlot,
-      bottomRight: listComps,
-      headerCta: "matches",
+      lastMatch: lastSlot,
+      competitions: listComps,
     },
   },
   {
@@ -175,9 +176,8 @@ const matrix: readonly {
       invitations: emptyInvites,
       eaCard: linkedEa,
       performance: statsPerf,
-      bottomLeft: lastSlot,
-      bottomRight: listComps,
-      headerCta: "matches",
+      lastMatch: lastSlot,
+      competitions: listComps,
     },
   },
   {
@@ -188,9 +188,8 @@ const matrix: readonly {
       invitations: pendingInvites,
       eaCard: linkedEa,
       performance: statsPerf,
-      bottomLeft: lastSlot,
-      bottomRight: emptyComps,
-      headerCta: "matches",
+      lastMatch: lastSlot,
+      competitions: emptyComps,
     },
   },
   {
@@ -201,9 +200,8 @@ const matrix: readonly {
       invitations: emptyInvites,
       eaCard: linkedEa,
       performance: statsPerf,
-      bottomLeft: lastSlot,
-      bottomRight: emptyComps,
-      headerCta: "matches",
+      lastMatch: lastSlot,
+      competitions: emptyComps,
     },
   },
   {
@@ -214,9 +212,8 @@ const matrix: readonly {
       invitations: pendingInvites,
       eaCard: linkedEa,
       performance: emptyPerf,
-      bottomLeft: emptyLast,
-      bottomRight: listComps,
-      headerCta: "refresh-matches",
+      lastMatch: emptyLast,
+      competitions: listComps,
     },
   },
   {
@@ -227,9 +224,8 @@ const matrix: readonly {
       invitations: emptyInvites,
       eaCard: linkedEa,
       performance: emptyPerf,
-      bottomLeft: emptyLast,
-      bottomRight: listComps,
-      headerCta: "refresh-matches",
+      lastMatch: emptyLast,
+      competitions: listComps,
     },
   },
   {
@@ -240,9 +236,8 @@ const matrix: readonly {
       invitations: pendingInvites,
       eaCard: linkedEa,
       performance: emptyPerf,
-      bottomLeft: emptyLast,
-      bottomRight: emptyComps,
-      headerCta: "refresh-matches",
+      lastMatch: emptyLast,
+      competitions: emptyComps,
     },
   },
   {
@@ -258,9 +253,8 @@ const matrix: readonly {
       invitations: emptyInvites,
       eaCard: linkedEa,
       performance: emptyPerf,
-      bottomLeft: emptyLast,
-      bottomRight: emptyComps,
-      headerCta: "refresh-matches",
+      lastMatch: emptyLast,
+      competitions: emptyComps,
     },
   },
   {
@@ -271,9 +265,8 @@ const matrix: readonly {
       invitations: pendingInvites,
       eaCard: unlinkedEa,
       performance: lockedPerf,
-      bottomLeft: lockedLast,
-      bottomRight: listComps,
-      headerCta: "competitions",
+      lastMatch: lockedLast,
+      competitions: listComps,
     },
   },
   {
@@ -288,9 +281,8 @@ const matrix: readonly {
       invitations: emptyInvites,
       eaCard: unlinkedEa,
       performance: lockedPerf,
-      bottomLeft: lockedLast,
-      bottomRight: listComps,
-      headerCta: "competitions",
+      lastMatch: lockedLast,
+      competitions: listComps,
     },
   },
   {
@@ -306,9 +298,8 @@ const matrix: readonly {
       invitations: pendingInvites,
       eaCard: unlinkedEa,
       performance: lockedPerf,
-      bottomLeft: lockedLast,
-      bottomRight: emptyComps,
-      headerCta: null,
+      lastMatch: lockedLast,
+      competitions: emptyComps,
     },
   },
   {
@@ -325,9 +316,8 @@ const matrix: readonly {
       invitations: emptyInvites,
       eaCard: unlinkedEa,
       performance: lockedPerf,
-      bottomLeft: lockedLast,
-      bottomRight: emptyComps,
-      headerCta: null,
+      lastMatch: lockedLast,
+      competitions: emptyComps,
     },
   },
 ];
@@ -337,9 +327,20 @@ describe("resolvePlayerHome", () => {
     expect(resolvePlayerHome(input)).toMatchObject({ kind: "dashboard", ...expected });
   });
 
-  it("uses A2 when there are competitions but no upcoming encounter", () => {
+  it("keeps the only competition as a fallback when no encounter is scheduled", () => {
     expect(resolvePlayerHome(facts({ nextEncounter: null })).hero).toEqual({
       kind: "no-upcoming",
+      competitionId: competition.competition.id,
+    });
+  });
+
+  it("does not choose between several competitions without a fixture", () => {
+    const other = { ...competition, competition: { ...competition.competition, id: "cup" } };
+    expect(
+      resolvePlayerHome(facts({ competitions: [competition, other], nextEncounter: null })).hero,
+    ).toEqual({
+      kind: "no-upcoming",
+      competitionId: null,
     });
   });
 
@@ -357,13 +358,12 @@ describe("resolvePlayerHome", () => {
       ),
     ).toEqual({
       kind: "onboarding",
-      headerCta: null,
       hero: { kind: "onboarding" },
       invitations: { kind: "onboarding" },
       eaCard: unlinkedEa,
       performance: { kind: "onboarding" },
-      bottomLeft: { kind: "onboarding" },
-      bottomRight: { kind: "onboarding" },
+      lastMatch: { kind: "onboarding" },
+      competitions: { kind: "onboarding" },
     });
   });
 
@@ -379,13 +379,51 @@ describe("resolvePlayerHome", () => {
       ),
     ).toEqual({
       kind: "select-club",
-      headerCta: "refresh-matches",
       hero: { kind: "select-club" },
       invitations: emptyInvites,
       eaCard: linkedEa,
       performance: { kind: "onboarding" },
-      bottomLeft: { kind: "onboarding" },
-      bottomRight: listComps,
+      lastMatch: { kind: "onboarding" },
+      competitions: listComps,
     });
+  });
+});
+
+describe("adaptive player Home", () => {
+  const afterMatch = new Date("2026-09-06T06:00:00Z");
+  it("leads with the latest appearance until the two-hour reminder window", () => {
+    const layout = resolvePlayerHome(facts());
+    expect(homeLead(layout, afterMatch)).toBe("player");
+    expect(homeLead(layout, new Date("2026-09-07T23:59:59Z"))).toBe("player");
+    expect(homeLead(layout, new Date("2026-09-08T00:00:00Z"))).toBe("matchday");
+    expect(homeLead(layout, new Date("2026-09-08T02:00:01Z"))).toBe("player");
+    expect(homeLead(resolvePlayerHome(facts({ nextEncounter: null })), afterMatch)).toBe("player");
+  });
+  it("keeps a club-only result secondary and never substitutes a personal appearance", () => {
+    const missed = {
+      kind: "not_played" as const,
+      match: lastMatch.match,
+      listedExternalClubId: lastMatch.listedExternalClubId,
+      listedMvpDisplayName: null,
+    };
+    const layout = resolvePlayerHome(facts({ matches: { kind: "some", last: missed } }));
+    expect(homeLead(layout, afterMatch)).toBe("matchday");
+    expect(homeLead(resolvePlayerHome(facts({ matches: { kind: "none" } })), afterMatch)).toBe(
+      "matchday",
+    );
+    expect(homeLead(resolvePlayerHome(facts({ club: { kind: "none" } })), afterMatch)).toBe(
+      "setup",
+    );
+  });
+  it("only abbreviates a fixture when the selected club identifies one side", () => {
+    expect(fixtureLabel(nextEncounter, "club-cuervos")).toBe("vs MADERAS FC");
+    expect(fixtureLabel(nextEncounter, "club-maderas")).toBe("vs Cuervos FC1");
+    expect(fixtureLabel(nextEncounter, "other")).toBe("Cuervos FC1 vs MADERAS FC");
+    expect(
+      fixtureLabel(
+        { ...nextEncounter, home: { ...nextEncounter.home, externalClub: null } },
+        "club-cuervos",
+      ),
+    ).toBe("Cuervos FC1 vs MADERAS FC");
   });
 });

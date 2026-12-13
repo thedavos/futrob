@@ -84,6 +84,8 @@ export const styles = stylex.create({
     color: colors.mutedForeground,
   },
   chevron: {
+    minWidth: "var(--control-height-touch)",
+    minHeight: "var(--control-height-touch)",
     flexShrink: 0,
   },
   center: {

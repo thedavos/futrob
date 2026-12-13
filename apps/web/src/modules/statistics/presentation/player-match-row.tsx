@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlayerMatchContext } from "./player-matches-context.ts";
 import { Link } from "@tanstack/react-router";
 import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
 import { applyStyles, Badge, Button } from "@futrob/ui";
@@ -53,6 +54,7 @@ export function ProviderMatchRow({
   readonly t: Translator;
   readonly view: PlayerMatchesView;
 }) {
+  const context = usePlayerMatchContext();
   const { match } = item;
   const occurredAt = new Date(match.occurredAt);
   const mode = providerMatchMode(item);
@@ -158,14 +160,16 @@ export function ProviderMatchRow({
                   homeGoals: match.home.goals,
                 })}
                 data-match-chevron=""
-                dense
                 render={
                   <Link
                     params={{
                       providerKey: match.provider.key,
                       externalMatchId: match.provider.externalMatchId,
                     }}
-                    search={{ view, sort: sortOrder }}
+                    search={{ ...context, view, sort: sortOrder }}
+                    state={(previous) => ({
+                      playerListScrollKey: previous.playerListScrollKey ?? previous.__TSR_key,
+                    })}
                     to="/player/matches/$providerKey/$externalMatchId"
                   />
                 }

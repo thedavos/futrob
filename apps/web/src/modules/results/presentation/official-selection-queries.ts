@@ -60,6 +60,11 @@ export function useSelectionRead<Intent>({
   readonly send: (attempt: Attempt<Intent>) => Promise<OfficialSelectionCommandResponse>;
 }): SelectionRead<Intent> {
   const queryClient = useQueryClient();
+  const refreshAfterSelection = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.activities.all }),
+    ]);
   const useStandalone = preloaded === undefined;
   const query = useQuery({
     queryKey,
@@ -101,7 +106,7 @@ export function useSelectionRead<Intent>({
             code: error instanceof FutrobApiError ? error.code : null,
           };
         }
-        await queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all });
+        await refreshAfterSelection();
         return { ok: true };
       },
     };
@@ -127,7 +132,7 @@ export function useSelectionRead<Intent>({
             code: error instanceof FutrobApiError ? error.code : null,
           };
         }
-        await queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all });
+        await refreshAfterSelection();
         return { ok: true };
       },
     };

@@ -4,6 +4,21 @@ import { applyStyles, Logo, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+
+// Each scene holds for 4s and blends for 2s. Keep the player opaque underneath
+// and hide the cup only once the team covers it, so the panel never fades to black.
+const cupFade = stylex.keyframes({
+  "0%, 22.222%": { opacity: 0 },
+  "33.333%, 66.667%": { opacity: 1 },
+  "77.778%, 100%": { opacity: 0 },
+});
+
+const teamFade = stylex.keyframes({
+  "0%, 55.556%": { opacity: 0 },
+  "66.667%, 88.889%": { opacity: 1 },
+  "100%": { opacity: 0 },
+});
+
 const styles = stylex.create({
   main: {
     display: "grid",
@@ -12,7 +27,7 @@ const styles = stylex.create({
     color: colors.foreground,
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 700px) minmax(0, 1fr)",
+      [media.lg]: "min(50%, max(700px, 100% - 100svh)) minmax(0, 1fr)",
     },
   },
   formPanel: {
@@ -72,8 +87,8 @@ const styles = stylex.create({
     },
     padding: {
       default: null,
-      [media.lg]: "3.5rem",
-      [media.xl]: "5rem",
+      [media.lg]: "3rem",
+      [media.xl]: "clamp(3rem, 20svh - 6.25rem, 5rem)",
     },
   },
   image: {
@@ -87,6 +102,20 @@ const styles = stylex.create({
     objectFit: "cover",
     objectPosition: "center 30%",
   },
+  slide: {
+    display: { default: "block", [media.reduceMotion]: "none" },
+    opacity: 0,
+    animationDuration: "18s",
+    animationIterationCount: "infinite",
+    animationTimingFunction: "ease-in-out",
+  },
+  cup: {
+    animationName: cupFade,
+    objectPosition: "center top",
+  },
+  team: {
+    animationName: teamFade,
+  },
   wash: {
     position: "absolute",
     top: 0,
@@ -97,6 +126,7 @@ const styles = stylex.create({
       "linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), color-mix(in oklab, var(--background) 40%, transparent), color-mix(in oklab, var(--background) 15%, transparent))",
   },
   copy: {
+    containerType: "inline-size",
     position: "relative",
     zIndex: 10,
     display: "flex",
@@ -104,6 +134,9 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: "1.5rem",
     color: colors.foreground,
+  },
+  headline: {
+    fontSize: "min(12cqi, 6.75svh, var(--text-6xl))",
   },
   highlight: {
     color: colors.primary,
@@ -128,11 +161,30 @@ export function AuthTunnelShell({ children }: Readonly<{ children: ReactNode }>)
       </section>
 
       <section {...applyStyles(styles.visual)}>
-        <img alt="" aria-hidden="true" src="/auth/tunnel-hero.jpg" {...applyStyles(styles.image)} />
+        <img
+          alt=""
+          aria-hidden="true"
+          src="/auth/tunnel-hero.webp"
+          {...applyStyles(styles.image)}
+        />
+        <img
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          src="/auth/tunnel-cup.webp"
+          {...applyStyles(styles.image, styles.slide, styles.cup)}
+        />
+        <img
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          src="/auth/tunnel-team.webp"
+          {...applyStyles(styles.image, styles.slide, styles.team)}
+        />
         <div aria-hidden="true" {...applyStyles(styles.wash)} />
 
         <div {...applyStyles(styles.copy)}>
-          <p {...applyStyles(typography.display)}>
+          <p {...applyStyles(typography.display, styles.headline)}>
             {t("auth.tunnel.headlinePrefix")}{" "}
             <span {...applyStyles(styles.highlight)}>{t("auth.tunnel.headlineHighlight")}</span>
             {t("auth.tunnel.headlineSuffix")}
