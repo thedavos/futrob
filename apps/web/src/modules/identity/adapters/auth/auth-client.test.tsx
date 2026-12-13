@@ -28,7 +28,7 @@ describe("authClient session resource", () => {
       import("./auth-client.ts"),
       import("nanostores"),
     ]);
-    cleanSessionStores = () => cleanStores(...Object.values(authClient.$store.atoms));
+    cleanSessionStores = () => cleanStores(authClient.$store.atoms.session);
 
     function SessionProbe() {
       const session = authClient.useSession();
