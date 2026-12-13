@@ -1021,9 +1021,11 @@ export const es = {
   "sanctions.list.empty.title": "Sin sanciones",
   "sanctions.list.empty.description":
     "Cuando sanciones a un equipo o a un jugador aparecerá aquí, con su motivo y quién la impuso.",
-  "sanctions.list.notFound.title": "Sanciones no disponibles",
-  "sanctions.list.notFound.description":
-    "Esta competición no es de esta organización o tu cuenta no puede ver sus sanciones.",
+  "sanctions.list.forbidden.title": "Sanciones no disponibles",
+  "sanctions.list.forbidden.description":
+    "No tienes permiso para ver las sanciones de esta competición.",
+  "sanctions.list.notFound.title": "Competición no encontrada",
+  "sanctions.list.notFound.description": "No encontramos esta competición en la organización.",
   "sanctions.team.title": "Sanciones",
   "sanctions.team.label": "Sanciones del equipo",
   "sanctions.team.loading": "Cargando las sanciones del equipo",

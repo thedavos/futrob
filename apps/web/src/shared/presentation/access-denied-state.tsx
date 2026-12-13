@@ -27,10 +27,13 @@ export function AccessDeniedState({
   title,
   description,
   exit,
+  additionalExit,
 }: {
   readonly title?: string;
   readonly description?: string;
   readonly exit: AccessDeniedExit;
+  /** Keep the original target in place when a second destination becomes available. */
+  readonly additionalExit?: AccessDeniedExit;
 }) {
   const { t } = useI18n();
   return (
@@ -49,6 +52,13 @@ export function AccessDeniedState({
           {exit.label}
         </Button>
       </EmptyStateActions>
+      {additionalExit ? (
+        <EmptyStateActions>
+          <Button nativeButton={false} render={additionalExit.link} role="link" variant="outline">
+            {additionalExit.label}
+          </Button>
+        </EmptyStateActions>
+      ) : null}
     </EmptyState>
   );
 }

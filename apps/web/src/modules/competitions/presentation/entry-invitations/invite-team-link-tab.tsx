@@ -29,10 +29,10 @@ import {
   CircleNotchIcon,
   CopyIcon,
   InfoIcon,
-  WarningCircleIcon,
   WhatsappLogoIcon,
 } from "@phosphor-icons/react";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   entryInvitationErrorMessage,
@@ -196,19 +196,15 @@ export function InviteTeamLinkTab({
             </p>
           </div>
           {link.kind === "error" ? (
-            <Alert variant="destructive">
-              <WarningCircleIcon aria-hidden="true" />
-              <AlertDescription>
-                {entryInvitationErrorMessage(
-                  t,
-                  link.error,
-                  t("competitions.entryInvitation.link.loadFailed"),
-                )}{" "}
-                <Button onClick={onRetry} type="button" variant="link">
-                  {t("common.retry")}
-                </Button>
-              </AlertDescription>
-            </Alert>
+            <RetryAlert
+              message={entryInvitationErrorMessage(
+                t,
+                link.error,
+                t("competitions.entryInvitation.link.loadFailed"),
+              )}
+              retry={onRetry}
+              t={t}
+            />
           ) : (
             <>
               <Field>
