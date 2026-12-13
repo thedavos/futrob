@@ -4,18 +4,20 @@ import { media } from "@futrob/ui/styles/media.stylex";
 
 export const coverStyles = stylex.create({
   stack: {
+    containerType: "inline-size",
     display: "flex",
     flexDirection: "column",
     gap: space.s6,
     minWidth: 0,
   },
+  championAction: { alignSelf: { default: "stretch", [media.sm]: "flex-start" } },
   topGrid: {
     display: "grid",
     gap: space.s4,
     alignItems: "stretch",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 1.3fr) minmax(0, 1fr)",
+      "@container (min-width: 60rem)": "minmax(0, 1.3fr) minmax(0, 1fr)",
     },
   },
   twoCols: {
@@ -24,7 +26,7 @@ export const coverStyles = stylex.create({
     alignItems: "stretch",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.lg]: "repeat(2, minmax(0, 1fr))",
+      "@container (min-width: 60rem)": "repeat(2, minmax(0, 1fr))",
     },
   },
   podium: {
@@ -33,7 +35,7 @@ export const coverStyles = stylex.create({
     minWidth: 0,
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.sm]: "minmax(0, 1.25fr) minmax(0, 1fr)",
+      "@container (min-width: 36rem)": "minmax(0, 1.25fr) minmax(0, 1fr)",
     },
   },
   podiumSingle: {
@@ -45,7 +47,7 @@ export const coverStyles = stylex.create({
     justifyContent: "space-between",
     gap: space.s5,
     minHeight: "12.5rem",
-    padding: space.s5,
+    padding: "min(1.25rem, 24px)",
     borderRadius: "var(--corner-xl)",
     borderWidth: 1,
     borderStyle: "solid",
@@ -53,10 +55,11 @@ export const coverStyles = stylex.create({
     backgroundColor: colors.accent,
   },
   leaderTop: {
+    flexWrap: "wrap",
     display: "flex",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    gap: space.s3,
+    gap: space.s2,
   },
   leaderRank: {
     color: colors.primary,
@@ -67,12 +70,14 @@ export const coverStyles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   leaderFoot: {
+    flexDirection: { default: "row", "@container (max-width: 16rem)": "column" },
     display: "flex",
     alignItems: "flex-end",
     justifyContent: "space-between",
     gap: space.s3,
   },
   leaderIdentity: {
+    alignSelf: "stretch",
     display: "flex",
     flexDirection: "column",
     gap: "0.25rem",
@@ -105,6 +110,7 @@ export const coverStyles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   chasers: {
+    gridTemplateColumns: "minmax(0, 1fr)",
     display: "grid",
     gap: space.s3,
     margin: 0,
@@ -112,6 +118,7 @@ export const coverStyles = stylex.create({
     listStyle: "none",
   },
   chaser: {
+    flexWrap: { default: "nowrap", "@container (max-width: 16rem)": "wrap" },
     display: "flex",
     alignItems: "center",
     gap: space.s3,
@@ -133,6 +140,8 @@ export const coverStyles = stylex.create({
     flexShrink: 0,
   },
   chaserCopy: {
+    flexBasis: { default: "auto", "@container (max-width: 16rem)": "100%" },
+    order: { default: 0, "@container (max-width: 16rem)": 1 },
     display: "flex",
     flexDirection: "column",
     gap: "0.125rem",
@@ -140,6 +149,7 @@ export const coverStyles = stylex.create({
     flexGrow: 1,
   },
   chaserPoints: {
+    marginInlineStart: "auto",
     fontSize: "1.375rem",
     fontWeight: "var(--font-weight-bold)",
     color: colors.foreground,
@@ -157,6 +167,7 @@ export const coverStyles = stylex.create({
     flexShrink: 0,
   },
   pitchCard: {
+    containerType: "inline-size",
     overflow: "hidden",
     display: "flex",
     flexDirection: "column",
@@ -177,7 +188,7 @@ export const coverStyles = stylex.create({
     justifyContent: "space-between",
     flexGrow: 1,
     gap: space.s5,
-    padding: space.s5,
+    padding: "min(1.25rem, 24px)",
   },
   pitchTop: {
     display: "flex",
@@ -188,7 +199,10 @@ export const coverStyles = stylex.create({
   },
   pitchMatchup: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr)",
+      "@container (min-width: 18rem)": "minmax(0, 1fr) auto minmax(0, 1fr)",
+    },
     alignItems: "center",
     gap: space.s3,
     textAlign: "center",
@@ -245,12 +259,13 @@ export const coverStyles = stylex.create({
     minWidth: 0,
   },
   sectionHeader: {
+    flexWrap: "wrap",
     display: "flex",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.s3,
-    padding: "1.25rem",
+    padding: "min(1.25rem, 20px)",
   },
   sectionAction: {
     display: "inline-flex",
@@ -259,10 +274,10 @@ export const coverStyles = stylex.create({
     color: colors.primary,
     fontWeight: "var(--font-weight-medium)",
     textDecoration: "none",
-    flexShrink: 0,
+    maxWidth: "100%",
   },
   sectionBody: {
-    paddingInline: "1.25rem",
+    paddingInline: "min(1.25rem, 20px)",
     paddingBottom: "1.25rem",
     paddingTop: 0,
     flexGrow: 1,

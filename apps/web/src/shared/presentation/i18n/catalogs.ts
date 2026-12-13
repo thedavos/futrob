@@ -660,6 +660,10 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "portal.bracket.side.groupRank": { readonly group: string; readonly rank: number };
   readonly "portal.bracket.side.stageRank": { readonly rank: number };
   readonly "portal.teams.position": { readonly position: number };
+  readonly "portal.resultShare.limited": { readonly seconds: number | undefined };
+  readonly "portal.standingsShare.zipLimited": { readonly seconds: number | undefined };
+  readonly "portal.standingsShare.zipDetails": { readonly count: number; readonly format: string };
+  readonly "portal.standingsShare.page": { readonly page: number; readonly total: number };
   readonly "portal.standings.deducted": { readonly count: number };
   readonly "portal.standings.deducted.label": { readonly count: number };
   readonly "portal.header.organizationLink": { readonly name: string };

@@ -1,3 +1,4 @@
+import { standingsTimestamp } from "./public-portal-summary-model.ts";
 import { useId, useState } from "react";
 import { CheckCircleIcon, FlagCheckeredIcon, TableIcon } from "@phosphor-icons/react";
 import type { GetPublicStandingsResponse, PublicStandingTableDto } from "@futrob/api-contracts";
@@ -29,10 +30,13 @@ import {
   PortalPointsDeducted,
   PortalTeamIdentity,
 } from "./public-portal-shared.tsx";
+import type { ReadStandings } from "./standings-poster-panel.tsx";
+import { StandingsShareButton } from "./standings-share-button.tsx";
 import { PortalStandingsSummaryStrip } from "./public-portal-standings-summary.tsx";
 import { standingsStyles } from "./public-portal-standings.styles.ts";
 import { PortalEmpty } from "./public-portal-states.tsx";
-import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { sharedStyles } from "./public-portal-shared.styles.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Standings = GetPublicStandingsResponse["standings"];
 
@@ -50,9 +54,11 @@ function Abbr({ full, short }: { readonly full: string; readonly short: string }
  */
 export function PortalStandingsView({
   portalRef,
+  readStandings,
   standings,
 }: {
   readonly portalRef?: PortalRef;
+  readonly readStandings?: ReadStandings | undefined;
   readonly standings: Standings;
 }) {
   const { locale, t } = useI18n();
@@ -71,11 +77,7 @@ export function PortalStandingsView({
     );
   }
 
-  const updated = standings.updatedAt
-    ? getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(standings.updatedAt),
-      )
-    : null;
+  const updated = standings.updatedAt ? standingsTimestamp(standings.updatedAt, locale) : null;
   const isSwiss = standings.swiss !== null;
   const tiebreakCopy = isSwiss ? t("standings.tiebreak.swiss") : t("standings.tiebreak.league");
 
@@ -132,7 +134,7 @@ export function PortalStandingsView({
           <Button
             aria-controls={tables.map((_table, index) => `${tableId}-${index}`).join(" ")}
             aria-expanded={allColumns}
-            className={standingsStyles.columnsToggle}
+            className={[standingsStyles.columnsToggle, sharedStyles.wrapLabel]}
             onClick={() => setAllColumns((value) => !value)}
             type="button"
             variant="outline"
@@ -152,8 +154,10 @@ export function PortalStandingsView({
             id={`${tableId}-${index}`}
             isSwiss={isSwiss}
             portalRef={portalRef}
+            readStandings={readStandings}
             // The public contract carries no stage ids: position plus label is the identity.
             key={`${index}:${table.groupLabel ?? ""}`}
+            updatedAt={standings.updatedAt}
             table={table}
           />
         ))}
@@ -165,17 +169,21 @@ export function PortalStandingsView({
 /** One table: a league or Swiss stage, or one group with its own positions and cut (#359). */
 function PortalStandingsTable({
   allColumns,
+  updatedAt,
   headingId,
   id,
   isSwiss,
   portalRef,
+  readStandings,
   table,
 }: {
+  readonly updatedAt: string | null;
   readonly allColumns: boolean;
   readonly headingId: string;
   readonly id: string;
   readonly isSwiss: boolean;
   readonly portalRef?: PortalRef;
+  readonly readStandings?: ReadStandings | undefined;
   readonly table: PublicStandingTableDto;
 }) {
   const { locale, t } = useI18n();
@@ -187,11 +195,28 @@ function PortalStandingsTable({
   const title = table.groupLabel ? t("standings.group.title", { label: table.groupLabel }) : null;
 
   return (
-    <div {...applyStyles(standingsStyles.groupTable)}>
-      {title ? (
-        <h3 id={groupHeadingId} {...applyStyles(typography.title)}>
-          {title}
-        </h3>
+    <div
+      id={table.graphic ? "table-" + table.graphic.ref : undefined}
+      {...applyStyles(standingsStyles.groupTable)}
+    >
+      {title || table.graphic ? (
+        <div {...applyStyles(standingsStyles.metaBar)}>
+          {title ? (
+            <h3 id={groupHeadingId} {...applyStyles(typography.title)}>
+              {title}
+            </h3>
+          ) : null}
+          {portalRef && table.graphic && updatedAt && table.rows.length > 0 ? (
+            <StandingsShareButton
+              key={table.graphic.versions[0]}
+              updatedAt={updatedAt}
+              portalRef={portalRef}
+              readStandings={readStandings}
+              graphic={table.graphic}
+              table={table}
+            />
+          ) : null}
+        </div>
       ) : null}
       <Table containerLabelledBy={title ? groupHeadingId : headingId} id={id}>
         <TableHeader>
@@ -203,56 +228,19 @@ function PortalStandingsTable({
             <TableHead align="end" scope="col">
               <Abbr full={t("standings.col.played.full")} short={t("standings.col.played")} />
             </TableHead>
-            <TableHead
-              align="end"
-              className={!allColumns ? standingsStyles.secondaryCol : undefined}
-              scope="col"
-            >
-              <Abbr
-                full={t("portal.standings.col.wins.full")}
-                short={t("portal.standings.col.wins")}
-              />
-            </TableHead>
-            <TableHead
-              align="end"
-              className={!allColumns ? standingsStyles.secondaryCol : undefined}
-              scope="col"
-            >
-              <Abbr
-                full={t("portal.standings.col.draws.full")}
-                short={t("portal.standings.col.draws")}
-              />
-            </TableHead>
-            <TableHead
-              align="end"
-              className={!allColumns ? standingsStyles.secondaryCol : undefined}
-              scope="col"
-            >
-              <Abbr
-                full={t("portal.standings.col.losses.full")}
-                short={t("portal.standings.col.losses")}
-              />
-            </TableHead>
-            <TableHead
-              align="end"
-              className={!allColumns ? standingsStyles.secondaryCol : undefined}
-              scope="col"
-            >
-              <Abbr
-                full={t("portal.standings.col.goalsFor.full")}
-                short={t("portal.standings.col.goalsFor")}
-              />
-            </TableHead>
-            <TableHead
-              align="end"
-              className={!allColumns ? standingsStyles.secondaryCol : undefined}
-              scope="col"
-            >
-              <Abbr
-                full={t("portal.standings.col.goalsAgainst.full")}
-                short={t("portal.standings.col.goalsAgainst")}
-              />
-            </TableHead>
+            {(["wins", "draws", "losses", "goalsFor", "goalsAgainst"] as const).map((column) => (
+              <TableHead
+                key={column}
+                align="end"
+                className={!allColumns ? standingsStyles.secondaryCol : undefined}
+                scope="col"
+              >
+                <Abbr
+                  full={t(`portal.standings.col.${column}.full`)}
+                  short={t(`portal.standings.col.${column}`)}
+                />
+              </TableHead>
+            ))}
             <TableHead align="end" scope="col">
               <Abbr
                 full={t("standings.col.goalDifference.full")}

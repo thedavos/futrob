@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   getPublicCalendarQuerySchema,
+  getPublicResultGraphicQuerySchema,
+  getPublicPortraitGraphicQuerySchema,
   getPublicCompetitionQuerySchema,
   getPublicStandingsQuerySchema,
   getPublicTeamsQuerySchema,
@@ -8,10 +10,15 @@ import {
   publicOrganizationSlugSchema,
   publicRankingKindSchema,
   publicTeamRefSchema,
+  publicTableRefSchema,
+  publicFixtureRefSchema,
+  publicResultRefSchema,
 } from "@futrob/api-contracts";
 import {
   GetPublicBracketResponse,
   GetPublicCalendarResponse,
+  GetPublicFixtureResponse,
+  GetPublicResultResponse,
   GetPublicCompetitionResponse,
   GetPublicCoverResponse,
   GetPublicOrganizationResponse,
@@ -67,13 +74,14 @@ export const getPublicCoverRoute = defineRoute({
   method: "get",
   path: `${BASE}/cover`,
   operationId: "getPublicCover",
+  query: z.object({ include: z.literal("graphics").optional() }),
   tags: ["public-portal"],
   summary: "Read the complete public cover of a published competition in one request",
   description:
     `${CACHE_NOTE} Enforces the publication gate once and returns the hero summary ` +
     "(`coverImageUrl`, `progress`, `championName`), official standings (with tables, deductions " +
     "and team refs), calendar entries with administrative origin, and bounded individual leaders " +
-    "(`scorer`, `assister`, `rating`).",
+    "(`scorer`, `assister`, `rating`). Use `include=graphics` for the optional champion graphic on a finished listed competition. This opt-in read uses no-store.",
   public: true,
   params: publicKeyParams,
   success: {
@@ -81,7 +89,7 @@ export const getPublicCoverRoute = defineRoute({
     description: "Allowlisted composite cover payload",
     schema: GetPublicCoverResponse,
   },
-  errors: [404],
+  errors: [400, 404],
   errorDescriptions: { 404: NOT_PUBLISHED },
 });
 
@@ -96,7 +104,7 @@ export const getPublicStandingsRoute = defineRoute({
     "league, group or Swiss stage; without it the response omits `tables` and `rows` is the " +
     "first table, the shape older clients accept (#359). `deductions` adds `pointsDeducted` " +
     "(points active sanctions took away, already out of `points`; never the sanction) and " +
-    "`team_refs` adds `teamRef` to every row, `rows` included (#368).",
+    "`team_refs` adds `teamRef` to every row, `rows` included (#368). With tables and deductions, graphics opts into versioned five-row pages of complete, listed official tables and no-store.",
   public: true,
   params: publicKeyParams,
   query: getPublicStandingsQuerySchema,
@@ -115,7 +123,7 @@ export const getPublicCalendarRoute = defineRoute({
   operationId: "getPublicCalendar",
   tags: ["public-portal"],
   summary: "Read the calendar and official scores of a published competition",
-  description: `${CACHE_NOTE} With \`include=origin\`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches.`,
+  description: `${CACHE_NOTE} With \`include=origin\`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches. Adding \`share\` to the comma-separated include list requires a listed competition, adds resultRef to official entries only and overrides caching with no-store. The graphics option keeps direct calendar access, uses no-store and adds resultRef only when graphics are enabled for a listed competition. The fixtures option also uses no-store and adds fixtureRef for a future, paired encounter without a result in a listed competition in play, only when graphics are enabled.`,
   public: true,
   params: publicKeyParams,
   query: getPublicCalendarQuerySchema,
@@ -127,6 +135,26 @@ export const getPublicCalendarRoute = defineRoute({
   },
   errors: [404],
   errorDescriptions: { 404: NOT_PUBLISHED },
+});
+
+export const getPublicResultRoute = defineRoute({
+  method: "get",
+  path: `${BASE}/results/{resultRef}`,
+  operationId: "getPublicResult",
+  query: z.object({ include: z.literal("social").optional() }),
+  tags: ["public-portal"],
+  summary: "Read a shareable official result",
+  description:
+    "Anonymous, no-store. Requires a listed, published, paused or finished competition and a current approved result in its active fixture. The link survives corrections. The opaque version tracks changes to the projection. With include=social, socialPreview is true only when social images are enabled.",
+  public: true,
+  params: publicKeyParams.extend({ resultRef: publicResultRefSchema }),
+  success: {
+    status: 200,
+    description: "Public teams and official scores in fixture order",
+    schema: GetPublicResultResponse,
+  },
+  errors: [400, 404],
+  errorDescriptions: { 404: "No result available for public sharing at this address" },
 });
 
 export const getPublicTeamsRoute = defineRoute({
@@ -297,4 +325,91 @@ export const resolvePublicCompetitionCoverRoute = defineRoute({
   errorDescriptions: {
     404: "`public_portal.media_not_found`: a preset cover, or a competition the portal does not show",
   },
+});
+
+export const getPublicResultGraphicRoute = defineRoute({
+  method: "get",
+  path: `${BASE}/results/{resultRef}/graphic`,
+  operationId: "getPublicResultGraphic",
+  summary: "Read the current official result as a PNG",
+  description:
+    "Anonymous and no-store. Use the version from getPublicResult as v. Stale versions, unavailable results and disabled graphics return the same 404.",
+  tags: ["public-portal"],
+  public: true,
+  params: publicKeyParams.extend({ resultRef: publicResultRefSchema }),
+  query: getPublicResultGraphicQuerySchema,
+  success: {
+    status: 200,
+    description: "1080 × 1350 feed, 1080 × 1920 story or 1200 × 630 social card",
+    mediaType: "image/png",
+    schema: z.string().meta({ format: "binary" }),
+  },
+  errors: [400, 404, 429, 503],
+});
+
+export const getPublicFixtureRoute = defineRoute({
+  method: "get",
+  path: `${BASE}/fixtures/{fixtureRef}`,
+  operationId: "getPublicFixture",
+  tags: ["public-portal"],
+  public: true,
+  summary: "Read an upcoming fixture for a share graphic",
+  description:
+    "Anonymous and no-store. Only for listed competitions in play with graphics enabled. The link opens the current calendar. Kickoff uses the competition time zone.",
+  params: publicKeyParams.extend({ fixtureRef: publicFixtureRefSchema }),
+  success: {
+    status: 200,
+    description: "Public kickoff and both named sides",
+    schema: GetPublicFixtureResponse,
+  },
+  errors: [400, 404],
+});
+const portraitPng = {
+  status: 200,
+  description: "1080 × 1350 feed or 1080 × 1920 story",
+  mediaType: "image/png",
+  schema: z.string().meta({ format: "binary" }),
+} as const;
+
+export const getPublicFixtureGraphicRoute = defineRoute({
+  method: "get",
+  path: `${BASE}/fixtures/{fixtureRef}/graphic`,
+  operationId: "getPublicFixtureGraphic",
+  summary: "Read the upcoming fixture as a PNG",
+  description:
+    "Anonymous and no-store. Use the version from getPublicFixture as v. Stale versions, unavailable fixtures and disabled graphics return the same 404.",
+  tags: ["public-portal"],
+  public: true,
+  params: publicKeyParams.extend({ fixtureRef: publicFixtureRefSchema }),
+  query: getPublicPortraitGraphicQuerySchema,
+  success: portraitPng,
+  errors: [400, 404, 429, 503],
+});
+export const getPublicStandingsGraphicRoute = defineRoute({
+  method: "get",
+  path: `${BASE}/standings/{tableRef}/graphic`,
+  operationId: "getPublicStandingsGraphic",
+  summary: "Read an official standings page as a PNG",
+  description:
+    "Anonymous and no-store. Use one page version from getPublicStandings (include=tables,deductions,graphics) as v. Stale versions, unavailable tables and disabled graphics return the same 404.",
+  tags: ["public-portal"],
+  public: true,
+  params: publicKeyParams.extend({ tableRef: publicTableRefSchema }),
+  query: getPublicPortraitGraphicQuerySchema,
+  success: portraitPng,
+  errors: [400, 404, 429, 503],
+});
+export const getPublicChampionGraphicRoute = defineRoute({
+  method: "get",
+  path: `${BASE}/champions/{championRef}/graphic`,
+  operationId: "getPublicChampionGraphic",
+  summary: "Read the official champion as a PNG",
+  description:
+    "Anonymous and no-store. Use championGraphic.version from getPublicCover (include=graphics) as v. Stale versions, unavailable champions and disabled graphics return the same 404.",
+  tags: ["public-portal"],
+  public: true,
+  params: publicKeyParams.extend({ championRef: publicTeamRefSchema }),
+  query: getPublicPortraitGraphicQuerySchema,
+  success: portraitPng,
+  errors: [400, 404, 429, 503],
 });

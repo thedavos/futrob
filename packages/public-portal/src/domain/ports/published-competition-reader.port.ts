@@ -3,6 +3,7 @@ import type {
   CalendarDate,
   CompetitionCover,
   CompetitionFormat,
+  CompetitionExploreListing,
   CompetitionPlatform,
   CompetitionRegion,
   CompetitionStatus,
@@ -23,6 +24,7 @@ export interface PublicCompetitionSource {
   readonly scope: PublicCompetitionScope;
   readonly name: string;
   readonly status: CompetitionStatus;
+  readonly exploreListing: CompetitionExploreListing;
   readonly format: CompetitionFormat;
   readonly platform: CompetitionPlatform;
   readonly gameEdition: string;

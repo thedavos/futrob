@@ -21,6 +21,7 @@ export {
 } from "./schemas.ts";
 export {
   buildEaClubCrestUrl,
+  isEaClubCrestUrl,
   crestAssetIdFromCustomKit,
   parseEaCrestAssetId,
 } from "./crest-url.ts";

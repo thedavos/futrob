@@ -3,6 +3,27 @@ import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
 export const sharedStyles = stylex.create({
+  filterTrigger: {
+    height: "auto",
+    minHeight: {
+      default: "var(--control-height-touch)",
+      [media.sm]: "var(--control-height-dense)",
+    },
+    paddingBlock: space.s1,
+    width: "100%",
+    minWidth: 0,
+  },
+  filterMenu: {
+    maxWidth: "var(--available-width)",
+    maxHeight: "var(--available-height)",
+    overflowY: "auto",
+    overflowWrap: "anywhere",
+  },
+  wrapLabel: {
+    maxWidth: "100%",
+    whiteSpace: "normal",
+    textAlign: "center",
+  },
   form: {
     display: "inline-flex",
     alignItems: "center",
@@ -57,6 +78,7 @@ export const sharedStyles = stylex.create({
     borderColor: colors.border,
   },
   list: {
+    containerType: "inline-size",
     display: "flex",
     flexDirection: "column",
     margin: 0,
@@ -70,6 +92,7 @@ export const sharedStyles = stylex.create({
     overflow: "hidden",
   },
   listBare: {
+    containerType: "inline-size",
     display: "flex",
     flexDirection: "column",
     margin: 0,
@@ -88,21 +111,46 @@ export const sharedStyles = stylex.create({
     paddingBlock: space.s3,
     paddingInline: space.s4,
     gridTemplateColumns: {
-      default: "minmax(0, 1fr) auto",
-      [media.md]: "8.5rem minmax(0, 1fr) auto",
+      default: "minmax(0, 1fr)",
+      "@container (min-width: 16rem)": "minmax(0, 1fr) auto",
+      "@container (min-width: 44rem)": "8.5rem minmax(0, 1fr) auto",
     },
+  },
+  rowAction: {
+    position: "relative",
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr)",
+      "@container (min-width: 44rem)": "8.5rem minmax(0, 1fr) auto",
+    },
+  },
+  whenWithAction: {
+    display: "flex",
+    alignItems: "center",
+    minHeight: { default: "1.75rem", [media.sm]: 0 },
+    paddingInlineEnd: { default: "var(--control-height-touch)", [media.sm]: 0 },
+  },
+  // Align the visible 28px frame with the card padding, keeping the full 44px target inside.
+  action: {
+    display: "flex",
+    position: { default: "absolute", [media.sm]: "static" },
+    top: space.s1,
+    insetInlineEnd: space.s2,
+  },
+  statusAction: {
+    flexWrap: "wrap",
+    justifyContent: { default: "flex-start", [media.md]: "flex-end" },
   },
   rowCompact: {
     paddingInline: 0,
     gridTemplateColumns: {
-      default: "minmax(0, 1fr) auto",
-      [media.sm]: "minmax(0, 1fr) auto",
+      default: "minmax(0, 1fr)",
+      "@container (min-width: 16rem)": "minmax(0, 1fr) auto",
     },
   },
   when: {
     gridColumn: {
       default: "1 / -1",
-      [media.md]: "auto",
+      "@container (min-width: 44rem)": "auto",
     },
     fontVariantNumeric: "tabular-nums",
   },
@@ -113,7 +161,7 @@ export const sharedStyles = stylex.create({
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.sm]: "minmax(0, 1fr) auto minmax(0, 1fr)",
+      "@container (min-width: 36rem)": "minmax(0, 1fr) auto minmax(0, 1fr)",
     },
     alignItems: "center",
     gap: {
@@ -127,13 +175,13 @@ export const sharedStyles = stylex.create({
     alignItems: "center",
     justifyContent: {
       default: "flex-start",
-      [media.sm]: "flex-end",
+      "@container (min-width: 36rem)": "flex-end",
     },
     gap: space.s2,
     minWidth: 0,
     textAlign: {
       default: "start",
-      [media.sm]: "end",
+      "@container (min-width: 36rem)": "end",
     },
   },
   sideAway: {
@@ -160,7 +208,7 @@ export const sharedStyles = stylex.create({
     gap: "0.25rem",
     justifySelf: {
       default: "start",
-      [media.sm]: "center",
+      "@container (min-width: 36rem)": "center",
     },
     paddingInline: "0.625rem",
     paddingBlock: "0.25rem",
@@ -182,9 +230,10 @@ export const sharedStyles = stylex.create({
     paddingInline: "0.125rem",
   },
   statusCell: {
+    flexWrap: "wrap",
     display: "flex",
     alignItems: "center",
-    justifyContent: "flex-end",
+    justifyContent: { default: "flex-end", "@container (max-width: 16rem)": "flex-start" },
     gap: space.s2,
     flexShrink: 0,
   },

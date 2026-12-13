@@ -1,6 +1,16 @@
 import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
+  getPublicResultResponseSchema,
+  getPublicFixtureResponseSchema,
+  type GetPublicFixtureResponse,
+  publicTableRefSchema,
+  publicTeamRefSchema,
+  publicFixtureRefSchema,
+  getPublicResultGraphicQuerySchema,
+  getPublicPortraitGraphicQuerySchema,
+  type GetPublicPortraitGraphicQuery,
+  type GetPublicResultGraphicQuery,
   getPublicCompetitionResponseSchema,
   getPublicCoverResponseSchema,
   getPublicOrganizationResponseSchema,
@@ -11,8 +21,10 @@ import {
   getPublicTeamsResponseSchema,
   listPublicCompetitionsResponseSchema,
   resolvePublicMediaResponseSchema,
+  publicResultRefSchema,
   type GetPublicBracketResponse,
   type GetPublicCalendarResponse,
+  type GetPublicResultResponse,
   type GetPublicCompetitionResponse,
   type GetPublicCoverResponse,
   type GetPublicOrganizationResponse,
@@ -26,6 +38,7 @@ import {
   type PublicRankingKindDto,
 } from "@futrob/api-contracts";
 import type { HttpClient, RequestOptions } from "../http.ts";
+import { readResultPng } from "../internal/result-png.ts";
 import { apiPath } from "../internal/path.ts";
 
 /** Where a published competition lives publicly: `/{organizationSlug}/{competitionKey}` (ADR-0024). */
@@ -49,6 +62,20 @@ export function createPublicPortalResource(http: HttpClient) {
       ref.competitionKey,
       ...rest,
     );
+  function readGraphic(
+    target: string,
+    query: GetPublicResultGraphicQuery,
+    options: RequestOptions,
+  ) {
+    const { format, locale, v } = query;
+    return http.request({
+      method: "GET",
+      path: `${target}?format=${format}&locale=${locale}&v=${v}`,
+      options,
+      accept: "image/png",
+      readBinary: (response) => readResultPng(response, format),
+    });
+  }
   return {
     /** Every published, paused or finished competition by public address (sitemap source). */
     async listCompetitions(options: RequestOptions = {}): Promise<ListPublicCompetitionsResponse> {
@@ -77,40 +104,125 @@ export function createPublicPortalResource(http: HttpClient) {
     },
     async getCover(
       ref: PublicCompetitionRef,
-      options: RequestOptions = {},
+      options: RequestOptions & { readonly includeGraphics?: boolean } = {},
     ): Promise<GetPublicCoverResponse> {
+      const { includeGraphics, ...requestOptions } = options;
       return http.request({
-        path: path(ref, "cover"),
+        path: path(ref, "cover") + (includeGraphics ? "?include=graphics" : ""),
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => getPublicCoverResponseSchema.parse(data),
       });
     },
+    async getChampionGraphic(
+      ref: PublicCompetitionRef,
+      championRef: string,
+      query: GetPublicPortraitGraphicQuery,
+      options: RequestOptions = {},
+    ): Promise<Uint8Array<ArrayBuffer>> {
+      return readGraphic(
+        path(ref, "champions", publicTeamRefSchema.parse(championRef), "graphic"),
+        getPublicPortraitGraphicQuerySchema.parse(query),
+        options,
+      );
+    },
     async getStandings(
       ref: PublicCompetitionRef,
-      options: RequestOptions = {},
+      options: RequestOptions & { readonly includeGraphics?: boolean } = {},
     ): Promise<GetPublicStandingsResponse> {
+      const { includeGraphics, ...requestOptions } = options;
       return http.request({
         // One table per stage and group (#359), with each row's deduction and team reference
         // (#368); without them the API keeps the older shape.
-        path: `${path(ref, "standings")}?include=tables,deductions,team_refs`,
+        path: `${path(ref, "standings")}?include=tables,deductions,team_refs${includeGraphics ? ",graphics" : ""}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => getPublicStandingsResponseSchema.parse(data),
       });
     },
+    async getStandingsGraphic(
+      ref: PublicCompetitionRef,
+      tableRef: string,
+      query: GetPublicPortraitGraphicQuery,
+      options: RequestOptions = {},
+    ): Promise<Uint8Array<ArrayBuffer>> {
+      return readGraphic(
+        path(ref, "standings", publicTableRefSchema.parse(tableRef), "graphic"),
+        getPublicPortraitGraphicQuerySchema.parse(query),
+        options,
+      );
+    },
     async getCalendar(
       ref: PublicCompetitionRef,
-      options: RequestOptions = {},
+      options: RequestOptions & {
+        readonly includeShare?: boolean;
+        readonly includeGraphics?: boolean;
+        readonly includeFixtures?: boolean;
+      } = {},
     ): Promise<GetPublicCalendarResponse> {
+      const { includeShare, includeGraphics, includeFixtures, ...requestOptions } = options;
+      const include = includeShare
+        ? "origin,share"
+        : includeGraphics
+          ? "origin,graphics"
+          : "origin";
       return http.request({
-        // Says which official results an organizer recorded administratively (#356); an API
-        // that predates it ignores the query and entries read without `resultOrigin`.
-        path: `${path(ref, "calendar")}?include=origin`,
+        path: `${path(ref, "calendar")}?include=${include}${includeFixtures ? ",fixtures" : ""}`,
         method: "GET",
-        options,
+        options: requestOptions,
         parse: (data) => getPublicCalendarResponseSchema.parse(data),
       });
+    },
+    async getResult(
+      ref: PublicCompetitionRef,
+      resultRef: string,
+      options: RequestOptions & { readonly includeSocial?: boolean } = {},
+    ): Promise<GetPublicResultResponse> {
+      const { includeSocial, ...requestOptions } = options;
+      return http.request({
+        path:
+          path(ref, "results", publicResultRefSchema.parse(resultRef)) +
+          (includeSocial ? "?include=social" : ""),
+        method: "GET",
+        options: requestOptions,
+        parse: (data) => getPublicResultResponseSchema.parse(data),
+      });
+    },
+    async getResultGraphic(
+      ref: PublicCompetitionRef,
+      resultRef: string,
+      query: GetPublicResultGraphicQuery,
+      options: RequestOptions = {},
+    ): Promise<Uint8Array<ArrayBuffer>> {
+      return readGraphic(
+        path(ref, "results", publicResultRefSchema.parse(resultRef), "graphic"),
+        getPublicResultGraphicQuerySchema.parse(query),
+        options,
+      );
+    },
+    async getFixture(
+      ref: PublicCompetitionRef,
+      fixtureRef: string,
+      options: RequestOptions = {},
+    ): Promise<GetPublicFixtureResponse> {
+      return http.request({
+        path: path(ref, "fixtures", publicFixtureRefSchema.parse(fixtureRef)),
+        method: "GET",
+        options,
+        parse: (data) => getPublicFixtureResponseSchema.parse(data),
+      });
+    },
+    async getFixtureGraphic(
+      ref: PublicCompetitionRef,
+      fixtureRef: string,
+      query: GetPublicPortraitGraphicQuery,
+      options: RequestOptions = {},
+    ): Promise<Uint8Array<ArrayBuffer>> {
+      return readGraphic(
+        path(ref, "fixtures", publicFixtureRefSchema.parse(fixtureRef), "graphic"),
+        getPublicPortraitGraphicQuerySchema.parse(query),
+        options,
+      );
     },
     async getTeams(
       ref: PublicCompetitionRef,

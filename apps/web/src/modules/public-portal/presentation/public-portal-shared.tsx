@@ -99,12 +99,14 @@ const ENCOUNTER_STATUS_META = {
 >;
 
 export function PortalEncounterRow({
+  action,
   compact = false,
   entry,
   timeOnly = false,
   timeZone,
 }: {
   readonly compact?: boolean;
+  readonly action?: ReactNode;
   readonly entry: PublicCalendarEntryDto;
   readonly timeOnly?: boolean;
   readonly timeZone: string;
@@ -123,9 +125,19 @@ export function PortalEncounterRow({
           home: entry.homeTeamName,
           away: entry.awayTeamName,
         })}
-        {...applyStyles(sharedStyles.row, compact && sharedStyles.rowCompact)}
+        {...applyStyles(
+          sharedStyles.row,
+          !!action && sharedStyles.rowAction,
+          compact && sharedStyles.rowCompact,
+        )}
       >
-        <Caption className={[sharedStyles.when, compact && sharedStyles.whenCompact]}>
+        <Caption
+          className={[
+            sharedStyles.when,
+            compact && sharedStyles.whenCompact,
+            !!action && sharedStyles.whenWithAction,
+          ]}
+        >
           <time dateTime={entry.scheduledStartAt}>
             {timeOnly
               ? kickoffTimeOnly(entry.scheduledStartAt, timeZone, locale)
@@ -189,15 +201,18 @@ export function PortalEncounterRow({
             </Text>
           </div>
         </div>
-        <div {...applyStyles(sharedStyles.statusCell)}>
-          <Badge variant={meta.variant}>
+        <div {...applyStyles(sharedStyles.statusCell, !!action && sharedStyles.statusAction)}>
+          <Badge className={sharedStyles.wrapLabel} variant={meta.variant}>
             <StatusIcon aria-hidden="true" {...applyStyles(sharedStyles.statusIcon)} />
             {t(meta.label)}
           </Badge>
           {entry.status === "official" && entry.resultOrigin ? (
             // The organization decided this result; the public never sees its reason (#356).
-            <Badge variant="outline">{t(`portal.encounter.origin.${entry.resultOrigin}`)}</Badge>
+            <Badge className={sharedStyles.wrapLabel} variant="outline">
+              {t(`portal.encounter.origin.${entry.resultOrigin}`)}
+            </Badge>
           ) : null}
+          {action ? <div {...applyStyles(sharedStyles.action)}>{action}</div> : null}
         </div>
       </article>
     </li>
@@ -205,12 +220,14 @@ export function PortalEncounterRow({
 }
 
 export function PortalEncounterList({
+  renderAction,
   bare = false,
   compact = false,
   entries,
   timeOnly = false,
   timeZone,
 }: {
+  readonly renderAction?: (entry: PublicCalendarEntryDto) => ReactNode;
   readonly bare?: boolean;
   readonly compact?: boolean;
   readonly entries: readonly PublicCalendarEntryDto[];
@@ -221,6 +238,7 @@ export function PortalEncounterList({
     <ul {...applyStyles(bare ? sharedStyles.listBare : sharedStyles.list)}>
       {entries.map((entry) => (
         <PortalEncounterRow
+          action={renderAction?.(entry)}
           compact={compact}
           entry={entry}
           key={`${entry.roundNumber}:${entry.scheduledStartAt}:${entry.homeTeamName}:${entry.awayTeamName}`}

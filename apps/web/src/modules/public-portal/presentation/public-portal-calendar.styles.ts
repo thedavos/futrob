@@ -13,6 +13,14 @@ export const calendarStyles = stylex.create({
     gap: space.s4,
     minWidth: 0,
   },
+  viewOption: {
+    overflowWrap: "normal",
+    paddingInline: { default: space.s2, "@container (max-width: 14rem)": space.s1 },
+    whiteSpace: "normal",
+  },
+  viewIcon: {
+    display: { default: null, "@container (max-width: 12rem)": "none" },
+  },
   toolbar: {
     display: "flex",
     flexWrap: "wrap",
@@ -22,6 +30,8 @@ export const calendarStyles = stylex.create({
     minWidth: 0,
   },
   controls: {
+    minWidth: 0,
+    maxWidth: "100%",
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
@@ -30,11 +40,8 @@ export const calendarStyles = stylex.create({
   },
   filterSlot: {
     flexGrow: { default: 1, [media.sm]: 0 },
-    minWidth: { default: "9rem", [media.sm]: "10.5rem" },
-  },
-  filterTrigger: {
-    width: "100%",
-    minWidth: 0,
+    minWidth: { default: "min(9rem, 100%)", [media.sm]: "min(10.5rem, 100%)" },
+    maxWidth: "100%",
   },
   metaBar: {
     display: "flex",
@@ -61,12 +68,21 @@ export const calendarStyles = stylex.create({
     minWidth: 0,
   },
   group: {
+    scrollMarginTop: "8rem",
     display: "flex",
     flexDirection: "column",
     gap: space.s3,
     minWidth: 0,
   },
   groupHeader: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: space.s2,
+  },
+  withAction: { alignItems: "center", justifyContent: "space-between" },
+  stackedHeading: { flexDirection: "column", gap: space.s1 },
+  groupHeading: {
+    flexGrow: 1,
     display: "flex",
     flexWrap: "wrap",
     alignItems: "baseline",

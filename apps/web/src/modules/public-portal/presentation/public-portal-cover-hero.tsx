@@ -11,6 +11,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx";
 import { kickoffLabel, scoreLabel, scoreSummary } from "./public-portal-model.ts";
 import { coverStyles } from "./public-portal-cover.styles.ts";
+import { sharedStyles } from "./public-portal-shared.styles.ts";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export function CoverPodiumBlock({ rows }: { readonly rows: readonly PublicStandingRowDto[] }) {
@@ -145,7 +146,7 @@ export function CoverFeaturedMatchCard({
             <Badge variant="primary">
               {t("portal.calendar.round", { round: entry.roundNumber })}
             </Badge>
-            <Badge variant={badge.variant}>
+            <Badge className={sharedStyles.wrapLabel} variant={badge.variant}>
               <StatusIcon aria-hidden="true" {...applyStyles(coverStyles.statusIcon)} />
               {badge.label}
             </Badge>

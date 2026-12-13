@@ -57,3 +57,5 @@ packages/ui/src/fonts/satoshi/Satoshi-*.woff2
 packages/ui/src/fonts/satoshi/FFL.txt
 apps/mobile/assets/fonts/Satoshi-*.ttf
 apps/mobile/assets/fonts/FFL.txt
+# Build inputs for the Node result renderer. Includes licensed Satoshi files.
+apps/api/assets/result-graphics/

@@ -47,6 +47,13 @@ export interface PublicCompetition {
   readonly progress?: PublicCompetitionProgress | null;
   /** Populated only when requested via `include=champion`. */
   readonly championName?: string | null;
+  /** Distribution metadata. Only the graphic adapter consumes the source revision. */
+  readonly championShare?: {
+    readonly ref: string;
+    readonly name: string;
+    readonly crestUrl: string | null;
+    readonly revision: string;
+  };
 }
 
 export interface PublicCover {
@@ -100,6 +107,12 @@ export type PublicStandingStageKind = "league" | "groups" | "swiss";
 
 /** One table: a league or Swiss stage, or one group. No stage or group id is published. */
 export interface PublicStandingTable {
+  readonly share?: {
+    readonly ref: string;
+    readonly competitionName: string;
+    /** Only for image versioning and rendering, in the same order as the rows. */
+    readonly crestUrls: readonly (string | null)[];
+  };
   /** Null on a table stored before standings were split by stage (#359). */
   readonly stageKind: PublicStandingStageKind | null;
   /** "A", "B"… for a group; null for any other table. */
@@ -132,7 +145,27 @@ export interface PublicMatchScore {
 /** How an organizer officialized an Encounter without the teams' EA matches (#356). */
 export type PublicResultOrigin = "manual_result" | "walkover" | "administrative_defeat";
 
+export interface PublicResult {
+  readonly ref: string;
+  /** Version input only. Never expose the source revision on the wire. */
+  readonly revision: number;
+  readonly competitionName: string;
+  readonly stageKind: PublicStandingStageKind | PublicBracketStageKind;
+  readonly roundNumber: number;
+  readonly home: { readonly name: string; readonly crestUrl: string | null };
+  readonly away: { readonly name: string; readonly crestUrl: string | null };
+  readonly score: readonly PublicMatchScore[];
+  readonly resultOrigin: PublicResultOrigin | null;
+}
+
+export interface PublicFixture extends Omit<PublicResult, "revision" | "score" | "resultOrigin"> {
+  readonly scheduledStartAt: Date;
+  readonly timeZone: string;
+}
+
 export interface PublicCalendarEntry {
+  readonly fixtureRef?: string;
+  readonly resultRef?: string;
   readonly roundNumber: number;
   readonly scheduledStartAt: Date;
   readonly homeTeamName: string;

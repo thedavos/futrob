@@ -1,3 +1,10 @@
+import {
+  championGraphic,
+  standingGraphic,
+  readPublicFixture,
+  readPublicResult,
+  resultGraphicResponse,
+} from "./public-result-graphic.ts";
 import type { Hono } from "hono";
 import {
   getPublicBracketResponseSchema,
@@ -30,11 +37,17 @@ import { createBffOpenApiRouter, createOpenApiRouter } from "@/http/openapi/rout
 import {
   getPublicBracketRoute,
   getPublicCalendarRoute,
+  getPublicFixtureRoute,
+  getPublicFixtureGraphicRoute,
+  getPublicResultRoute,
+  getPublicResultGraphicRoute,
   getPublicCompetitionRoute,
   getPublicCoverRoute,
   getPublicOrganizationRoute,
   getPublicRankingRoute,
   getPublicRulesRoute,
+  getPublicChampionGraphicRoute,
+  getPublicStandingsGraphicRoute,
   getPublicStandingsRoute,
   getPublicTeamRoute,
   getPublicTeamsRoute,
@@ -108,10 +121,14 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
 
   router.openapi(getPublicCoverRoute, async (c) => {
     const params = c.req.valid("param");
-    const result = await publicPortal.getCover.execute({ key: keyOf(params) });
+    const requested = c.req.valid("query").include === "graphics";
+    const result = await publicPortal.getCover.execute({
+      key: keyOf(params),
+      graphics: requested && !!deps.resultGraphicsEnabled,
+    });
     if (!result.isOk()) return failureToHttp(result.error);
     const { competition, standings, calendar, rankings } = result.value;
-    const { coverImage, ...portada } = competition;
+    const { coverImage, championShare, ...portada } = competition;
     const tables = standings.tables.map((table) => ({
       ...table,
       rows: table.rows.map((row) => standingRowToWire(row, TEAM_PAGE_ROW_FIELDS)),
@@ -121,8 +138,16 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
       rows: ranking.rows,
       updatedAt: ranking.updatedAt ? ranking.updatedAt.toISOString() : null,
     });
-    return publicJsonResponse(
+    const respond = requested ? jsonResponse : publicJsonResponse;
+    return respond(
       getPublicCoverResponseSchema.parse({
+        championGraphic: championGraphic(
+          championShare,
+          competition.name,
+          params,
+          webBaseUrl,
+          publicPortal.graphics.template,
+        ),
         competition: {
           ...portada,
           coverImageUrl: mediaUrl(
@@ -150,14 +175,45 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
     );
   });
 
+  for (const route of [
+    getPublicResultGraphicRoute,
+    getPublicFixtureGraphicRoute,
+    getPublicStandingsGraphicRoute,
+    getPublicChampionGraphicRoute,
+  ] as const) {
+    router.openapi(route, (c) =>
+      resultGraphicResponse(
+        deps,
+        webBaseUrl,
+        c.req.valid("param"),
+        c.req.valid("query"),
+        c.req.raw.signal,
+      ),
+    );
+  }
+
   router.openapi(getPublicStandingsRoute, async (c) => {
-    const result = await publicPortal.getStandings.execute({ key: keyOf(c.req.valid("param")) });
-    if (!result.isOk()) return failureToHttp(result.error);
+    const params = c.req.valid("param");
     const includes = publicIncludes(c.req.valid("query").include);
-    const rowsToWire = (rows: readonly PublicStandingRow[]) =>
-      rows.map((row) => standingRowToWire(row, includes));
-    const tables = result.value.tables.map((table) => ({ ...table, rows: rowsToWire(table.rows) }));
+    const requested = includes.has("graphics");
+    const graphics =
+      requested &&
+      includes.has("tables") &&
+      includes.has("deductions") &&
+      !!deps.resultGraphicsEnabled;
+    const result = await publicPortal.getStandings.execute({ key: keyOf(params), graphics });
+    if (!result.isOk()) return failureToHttp(result.error);
     const { swiss, updatedAt } = result.value;
+    const tables = result.value.tables.map((table) => ({
+      stageKind: table.stageKind,
+      groupLabel: table.groupLabel,
+      qualifyingSpots: table.qualifyingSpots,
+      rows: table.rows.map((row) => standingRowToWire(row, includes)),
+      graphic: graphics
+        ? standingGraphic(table, updatedAt, params, webBaseUrl, publicPortal.graphics.template)
+        : undefined,
+    }));
+    const respond = requested ? jsonResponse : publicJsonResponse;
     const { standings } = getPublicStandingsResponseSchema.parse({
       standings: {
         tables,
@@ -168,25 +224,51 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
         updatedAt: updatedAt ? updatedAt.toISOString() : null,
       },
     });
-    if (includes.has("tables")) return publicJsonResponse({ standings });
+    if (includes.has("tables")) return respond({ standings });
     // Older clients validate `standings` strictly, so an unknown `tables` key would fail them.
     const { tables: _requestedOnly, ...withoutTables } = standings;
-    return publicJsonResponse({ standings: withoutTables });
+    return respond({ standings: withoutTables });
   });
 
   router.openapi(getPublicCalendarRoute, async (c) => {
-    const result = await publicPortal.getCalendar.execute({ key: keyOf(c.req.valid("param")) });
+    const includes = publicIncludes(c.req.valid("query").include);
+    const graphics = includes.has("graphics");
+    const fixtures = includes.has("fixtures");
+    const share = includes.has("share")
+      ? "required"
+      : graphics && deps.resultGraphicsEnabled
+        ? "if_listed"
+        : undefined;
+    const result = await publicPortal.getCalendar.execute({
+      key: keyOf(c.req.valid("param")),
+      share,
+      fixtures: fixtures && !!deps.resultGraphicsEnabled,
+    });
     if (!result.isOk()) return failureToHttp(result.error);
-    // Older clients validate entries strictly, so `resultOrigin` is sent only when asked for.
-    const withOrigin = c.req.valid("query").include === "origin";
-    return publicJsonResponse(
+    const respond = fixtures || graphics || share ? jsonResponse : publicJsonResponse;
+    return respond(
       getPublicCalendarResponseSchema.parse({
         calendar: {
           timeZone: result.value.timeZone,
-          entries: result.value.entries.map((entry) => calendarEntryToWire(entry, withOrigin)),
+          entries: result.value.entries.map((entry) =>
+            calendarEntryToWire(entry, includes.has("origin")),
+          ),
         },
       }),
     );
+  });
+
+  router.openapi(getPublicFixtureRoute, async (c) => {
+    const read = await readPublicFixture(deps, webBaseUrl, c.req.valid("param"));
+    return read.isOk() ? jsonResponse(read.value) : failureToHttp(read.error);
+  });
+
+  router.openapi(getPublicResultRoute, async (c) => {
+    const result = await readPublicResult(publicPortal, webBaseUrl, c.req.valid("param"));
+    if (!result.isOk()) return failureToHttp(result.error);
+    if (deps.resultGraphicsEnabled && c.req.valid("query").include === "social")
+      return jsonResponse({ ...result.value, socialPreview: true as const });
+    return jsonResponse(result.value);
   });
 
   router.openapi(getPublicTeamsRoute, async (c) => {
@@ -326,6 +408,8 @@ function standingRowToWire(row: PublicStandingRow, includes: ReadonlySet<string>
 function calendarEntryToWire(entry: PublicCalendarEntry, withOrigin: boolean) {
   return {
     roundNumber: entry.roundNumber,
+    resultRef: entry.resultRef,
+    fixtureRef: entry.fixtureRef,
     scheduledStartAt: entry.scheduledStartAt.toISOString(),
     homeTeamName: entry.homeTeamName,
     awayTeamName: entry.awayTeamName,

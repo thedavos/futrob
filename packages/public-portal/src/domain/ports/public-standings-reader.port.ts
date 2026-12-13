@@ -29,6 +29,8 @@ export interface PublicStandingsSourceRow {
 }
 
 export interface PublicStandingsSourceTable {
+  /** Opaque, scoped reference from a stored official projection, never a raw stage id. */
+  readonly ref?: string;
   readonly stageKind: PublicStandingStageKind | null;
   readonly groupLabel: string | null;
   /** Places a later stage draws from this table, read from the active fixture. */

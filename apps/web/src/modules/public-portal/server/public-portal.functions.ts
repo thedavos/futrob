@@ -5,6 +5,12 @@ import {
   publicOrganizationSlugSchema,
   publicRankingKindSchema,
   publicTeamRefSchema,
+  publicTableRefSchema,
+  STANDINGS_GRAPHIC_PAGE_SIZE,
+  publicFixtureRefSchema,
+  type GetPublicFixtureResponse,
+  publicResultRefSchema,
+  type GetPublicResultResponse,
   type GetPublicBracketResponse,
   type GetPublicCalendarResponse,
   type GetPublicCompetitionResponse,
@@ -66,15 +72,71 @@ export const getPublicPortalCompetition = createServerFn({ method: "GET" })
 
 export const getPublicPortalCover = createServerFn({ method: "GET" })
   .validator(refInput)
-  .handler(({ data }): Promise<PortalRead<GetPublicCoverResponse>> =>
-    readPublic((client) => client.publicPortal.getCover(refOf(data))),
-  );
+  .handler(async ({ data }): Promise<PortalRead<GetPublicCoverResponse>> => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("cache-control", "no-store");
+    return readPublic((client) =>
+      client.publicPortal.getCover(refOf(data), { includeGraphics: true }),
+    );
+  });
 
 export const getPublicPortalCalendar = createServerFn({ method: "GET" })
   .validator(refInput)
-  .handler(({ data }): Promise<PortalRead<GetPublicCalendarResponse>> =>
-    readPublic((client) => client.publicPortal.getCalendar(refOf(data))),
-  );
+  .handler(async ({ data }): Promise<PortalRead<GetPublicCalendarResponse>> => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("cache-control", "no-store");
+    return readPublic((client) =>
+      client.publicPortal.getCalendar(refOf(data), {
+        includeGraphics: true,
+        includeFixtures: true,
+      }),
+    );
+  });
+
+export const getShareablePortalStandings = createServerFn({ method: "GET" })
+  .validator(refInput)
+  .handler(async ({ data }): Promise<PortalRead<GetPublicStandingsResponse>> => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("cache-control", "no-store");
+    return readPublic((client) =>
+      client.publicPortal.getStandings(refOf(data), { includeGraphics: true }),
+    );
+  });
+
+// One standings read plus at most 20 public profiles per Worker invocation.
+// Resolve pages sequentially so only five team requests run at once.
+const crestPagesPerRead = 4;
+export const getPublicStandingsCrests = createServerFn({ method: "GET" })
+  .validator(
+    refInput.extend({ tableRef: publicTableRefSchema, page: z.number().int().nonnegative() }),
+  )
+  .handler(async ({ data }) => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("cache-control", "no-store");
+    return readPublic(async ({ publicPortal }) => {
+      const ref = refOf(data);
+      const { standings } = await publicPortal.getStandings(ref, { includeGraphics: true });
+      const table = standings.tables.find((item) => item.graphic?.ref === data.tableRef);
+      if (!table?.graphic?.versions[data.page]) return null;
+      const versions = table.graphic.versions.slice(data.page, data.page + crestPagesPerRead);
+      const pages = [];
+      for (const [offset, version] of versions.entries()) {
+        const start = (data.page + offset) * STANDINGS_GRAPHIC_PAGE_SIZE;
+        const rows = table.rows.slice(start, start + STANDINGS_GRAPHIC_PAGE_SIZE);
+        const badges = await Promise.all(
+          rows.map(async ({ teamRef, teamName }) => {
+            if (!teamRef) return { ref: null, crestUrl: null };
+            const { team } = await publicPortal.getTeam(ref, teamRef);
+            if (team.ref !== teamRef || team.name !== teamName) return null;
+            return { ref: team.ref, crestUrl: team.crestUrl };
+          }),
+        );
+        if (badges.includes(null)) return null;
+        pages.push({ version, badges });
+      }
+      return pages;
+    });
+  });
 
 export const getPublicPortalStandings = createServerFn({ method: "GET" })
   .validator(refInput)
@@ -119,3 +181,21 @@ export const getPublicPortalOrganization = createServerFn({ method: "GET" })
   .handler(({ data }): Promise<PortalRead<GetPublicOrganizationResponse>> =>
     readPublic((client) => client.publicPortal.getOrganization(data.organizationSlug)),
   );
+
+export const getPublicPortalResult = createServerFn({ method: "GET" })
+  .validator(refInput.extend({ resultRef: publicResultRefSchema }))
+  .handler(async ({ data }): Promise<PortalRead<GetPublicResultResponse>> => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("cache-control", "no-store");
+    return readPublic((client) =>
+      client.publicPortal.getResult(refOf(data), data.resultRef, { includeSocial: true }),
+    );
+  });
+
+export const getPublicPortalFixture = createServerFn({ method: "GET" })
+  .validator(refInput.extend({ fixtureRef: publicFixtureRefSchema }))
+  .handler(async ({ data }): Promise<PortalRead<GetPublicFixtureResponse>> => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("cache-control", "no-store");
+    return readPublic((client) => client.publicPortal.getFixture(refOf(data), data.fixtureRef));
+  });

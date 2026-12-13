@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import type {
   GetPublicRankingResponse,
+  GetPublicCoverResponse,
   GetPublicStandingsResponse,
   PublicCalendarEntryDto,
   PublicRankingKindDto,
@@ -36,6 +37,7 @@ import {
   upcomingEntries,
   type PortalRef,
 } from "./public-portal-model.ts";
+import { ChampionShareButton } from "./champion-share-button.tsx";
 import { CoverFeaturedMatchCard, CoverPodiumBlock } from "./public-portal-cover-hero.tsx";
 import { PortalEncounterList, PortalPointsDeducted } from "./public-portal-shared.tsx";
 import { PortalEmpty, PortalError } from "./public-portal-states.tsx";
@@ -307,12 +309,14 @@ function CoverCalendarSection({
  * paired with Official Table, Individual Leaders, and latest/upcoming calendar cards.
  */
 export function PortalCoverView({
+  championGraphic,
   calendar,
   leaders = [],
   onCalendarRetry,
   portalRef,
   standings = null,
 }: {
+  readonly championGraphic?: GetPublicCoverResponse["championGraphic"];
   readonly calendar: PortalCalendar | null;
   readonly leaders?: readonly CoverLeaderItem[];
   /**
@@ -333,6 +337,7 @@ export function PortalCoverView({
   const calendarFailed = onCalendarRetry !== undefined;
 
   if (
+    !championGraphic &&
     !calendarFailed &&
     entries.length === 0 &&
     standingRows.length === 0 &&
@@ -351,6 +356,13 @@ export function PortalCoverView({
 
   return (
     <div {...applyStyles(coverStyles.stack)}>
+      {championGraphic ? (
+        <ChampionShareButton
+          key={championGraphic.version}
+          graphic={championGraphic}
+          portalRef={portalRef}
+        />
+      ) : null}
       {hasPodium || hasFeatured ? (
         <div {...applyStyles(hasPodium && hasFeatured ? coverStyles.topGrid : coverStyles.stack)}>
           {hasPodium ? <CoverPodiumBlock rows={standingRows} /> : null}

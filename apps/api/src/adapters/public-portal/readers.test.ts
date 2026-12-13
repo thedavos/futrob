@@ -86,10 +86,50 @@ describe("public portal official scores", () => {
     { homeGoals: 1, awayGoals: 3 },
   ];
 
+  it("scopes the same paired fixture to its tenant and competition and only exposes it on request", async () => {
+    const reader = new SchedulingPublicCalendarReader(
+      { listActive: async () => [plan] },
+      { listScoresByCompetition: async () => [] },
+    );
+    const refs = await Promise.all(
+      [
+        scope,
+        { ...scope, organizationId: asOrganizationId("another-org") },
+        { ...scope, competitionId: asCompetitionId("another-comp") },
+      ].map(
+        async (scope) =>
+          (await reader.list(scope, { share: false, fixtures: true }))[0]?.fixture?.ref,
+      ),
+    );
+    expect(new Set(refs).size).toBe(3);
+    for (const ref of refs) expect(ref).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect((await reader.list(scope, { share: true }))[0]?.fixture).toBeUndefined();
+  });
+
+  it("never shares a previous approval when the latest revision is voided", async () => {
+    const { result } = readers([slot(1, [teamA, 2], [teamB, 1])]);
+    const calendar = new SchedulingPublicCalendarReader(
+      { listActive: async () => [plan] },
+      {
+        listScoresByCompetition: async () => [
+          { ...result, revision: 2, status: "voided" },
+          { ...result, revision: 1 },
+        ],
+      },
+    );
+    const [entry] = await calendar.list(scope, { share: true, fixtures: true });
+    expect(entry?.fixture).toBeUndefined();
+    expect(entry?.officialScore).toBeNull();
+    expect(entry?.share).toBeUndefined();
+  });
+
   it("orients each calendar and bracket slot to the Encounter's teams", async () => {
     const slots = [slot(2, [teamB, 3], [teamA, 1]), slot(1, [teamA, 2], [teamB, 0])];
 
     expect(await published(slots)).toEqual({ calendar: expected, bracket: expected });
+    const [shared] = await readers(slots).calendar.list(scope, { share: true });
+    expect(shared?.share?.ref).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(shared?.officialScore).toEqual(expected);
     // The stored EA observation is left as recorded.
     expect(slots[0]).toMatchObject({ homeTeamId: teamB, homeGoals: 3 });
   });

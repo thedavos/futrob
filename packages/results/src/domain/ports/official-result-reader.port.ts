@@ -13,9 +13,11 @@ export interface OfficialResultReaderPort {
     competitionId: CompetitionId,
     organizationId?: OrganizationId,
   ): Promise<OfficialResult[]>;
+  /** Approved summaries by default. Request voided revisions to check the latest status first. */
   listScoresByCompetition(
     competitionId: CompetitionId,
     organizationId?: OrganizationId,
+    options?: { readonly includeVoided: boolean },
   ): Promise<OfficialResultScoreSummary[]>;
   listScoresByEncounters?(
     competitionId: CompetitionId,

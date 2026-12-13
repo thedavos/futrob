@@ -1,0 +1,324 @@
+import { useId, useMemo, useRef, useState } from "react";
+import { DownloadSimpleIcon, FileZipIcon, ShareNetworkIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
+import type { PublicCalendarEntryDto } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
+import {
+  AdaptiveDialog,
+  AdaptiveDialogBody,
+  AdaptiveDialogClose,
+  AdaptiveDialogContent,
+  AdaptiveDialogDescription,
+  AdaptiveDialogFooter,
+  AdaptiveDialogHeader,
+  AdaptiveDialogTitle,
+  AdaptiveDialogTrigger,
+  applyStyles,
+  Button,
+  Progress,
+  ProgressIndicator,
+  ProgressLabel,
+  ProgressTrack,
+  ProgressValue,
+  Text,
+  useObjectUrl,
+} from "@futrob/ui";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { readRoundMatch, sameScore } from "./round-match.ts";
+import { calendarRounds } from "./public-portal-model.ts";
+import type { RoundSource } from "./round-share-button.tsx";
+import type { GraphicProps } from "./use-result-graphic.ts";
+import type { createPngZip } from "./png-zip.ts";
+import { imageShareHint, prepareImageShare, shareData } from "./web-share.ts";
+import { styles } from "./result-share-dialog.styles.ts";
+
+type Format = GraphicProps["format"];
+export type PreparedRound = {
+  readonly source: RoundSource;
+  readonly timeZone: string;
+  readonly versions: readonly string[];
+};
+
+export type RoundValidation = {
+  readonly checking: boolean;
+  readonly onPrepared: (value: PreparedRound | null) => void;
+};
+
+type Source = RoundValidation & {
+  readonly text: string;
+  readonly url: string;
+  readonly source: RoundSource;
+  readonly timeZone: string;
+  readonly onWithdrawn: () => void;
+};
+
+export function RoundArchive(
+  props: Source & {
+    readonly title: string;
+    readonly disabled: boolean;
+  },
+) {
+  const { t, locale } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [format, setFormat] = useState<Format | null>(null);
+  const title = t("portal.roundShare.zipTitle");
+  return (
+    <AdaptiveDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setFormat(null);
+        else props.onPrepared(null);
+        setOpen(next);
+      }}
+    >
+      <AdaptiveDialogTrigger
+        aria-label={title}
+        disabled={props.disabled}
+        render={<Button variant="outline" className={styles.action} />}
+      >
+        <FileZipIcon aria-hidden="true" />
+        {t("portal.roundShare.zip")}
+      </AdaptiveDialogTrigger>
+      <AdaptiveDialogContent closeLabel={t("common.close")}>
+        <AdaptiveDialogHeader>
+          <AdaptiveDialogTitle>{title}</AdaptiveDialogTitle>
+          <AdaptiveDialogDescription>
+            {format
+              ? props.title + " · " + t(`portal.resultShare.${format}`)
+              : t("portal.roundShare.zipHint")}
+          </AdaptiveDialogDescription>
+        </AdaptiveDialogHeader>
+        {open &&
+          (format ? (
+            <PrepareZip key={locale} {...props} format={format} />
+          ) : (
+            <AdaptiveDialogFooter className={styles.actions}>
+              {(["feed", "story"] as const).map((option) => (
+                <Button
+                  key={option}
+                  variant="outline"
+                  className={styles.action}
+                  onClick={() => setFormat(option)}
+                >
+                  {t(`portal.resultShare.${option}`)} · {option === "feed" ? "4:5" : "9:16"}
+                </Button>
+              ))}
+            </AdaptiveDialogFooter>
+          ))}
+      </AdaptiveDialogContent>
+    </AdaptiveDialog>
+  );
+}
+
+function sameEntry(before: PublicCalendarEntryDto, after: PublicCalendarEntryDto) {
+  return (
+    before.status === after.status &&
+    before.resultRef === after.resultRef &&
+    before.fixtureRef === after.fixtureRef &&
+    before.scheduledStartAt === after.scheduledStartAt &&
+    before.homeTeamName === after.homeTeamName &&
+    before.awayTeamName === after.awayTeamName &&
+    before.resultOrigin === after.resultOrigin &&
+    sameScore(before.score, after.score)
+  );
+}
+
+// Calendar references survive corrections. Recheck each image revision before
+// exposing files for the first time and when returning from the system share sheet.
+export async function checkPreparedRound(prepared: PreparedRound, signal: AbortSignal) {
+  const {
+    source: { round, sharing },
+    timeZone,
+    versions,
+  } = prepared;
+  for (const [index, version] of versions.entries()) {
+    signal.throwIfAborted();
+    if ((await readRoundMatch(prepared, index, signal))?.version !== version)
+      return { status: "not_found" } as const;
+  }
+  signal.throwIfAborted();
+  const read = await sharing.readCalendar(signal);
+  signal.throwIfAborted();
+  if (read.status !== "ready") return read;
+  const calendar = read.data.calendar;
+  const latest = calendarRounds(calendar.entries).find(
+    (item) => item.roundNumber === round.roundNumber,
+  );
+  if (
+    !latest ||
+    calendar.timeZone !== timeZone ||
+    latest.entries.length !== round.entries.length ||
+    !latest.entries.every((entry, index) => sameEntry(round.entries[index]!, entry))
+  ) {
+    return { status: "not_found" } as const;
+  }
+  return read;
+}
+
+function PrepareZip(props: Source & { readonly format: Format }) {
+  const { source, format, onWithdrawn } = props;
+  const { matches, round, sharing } = source;
+  const { portalRef } = matches;
+  const { t, locale } = useI18n();
+  const id = useId();
+  const [completed, setCompleted] = useState(0);
+  const partial = useRef<ReturnType<typeof createPngZip> | null>(null);
+  const versions = useRef<string[]>([]);
+  const query = useQuery({
+    queryKey: ["round-zip", portalRef, round.roundNumber, format, locale, id],
+    retry: false,
+    networkMode: "always",
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: async ({ signal }) => {
+      const { createPngZip } = await import("./png-zip.ts");
+      signal.throwIfAborted();
+      const archive = (partial.current ??= createPngZip(
+        `futrob-round-${round.roundNumber}-${locale}-${format}`,
+      ));
+      const api = browserSdkClient().publicPortal;
+      function withdraw() {
+        signal.throwIfAborted();
+        onWithdrawn();
+        return null;
+      }
+      try {
+        while (archive.count < round.entries.length) {
+          const index = archive.count;
+          const entry = round.entries[index]!;
+          const v = (await readRoundMatch(props, index, signal))?.version;
+          signal.throwIfAborted();
+          if (!v) return withdraw();
+          const options = { v, format, locale };
+          const bytes =
+            entry.status === "scheduled"
+              ? await api.getFixtureGraphic(portalRef, entry.fixtureRef, options, { signal })
+              : await api.getResultGraphic(portalRef, entry.resultRef, options, { signal });
+          signal.throwIfAborted();
+          archive.append(bytes);
+          versions.current.push(v);
+          setCompleted(archive.count);
+        }
+        const prepared = { source, timeZone: props.timeZone, versions: versions.current };
+        const read = await checkPreparedRound(prepared, signal);
+        signal.throwIfAborted();
+        if (read.status === "error") throw new Error("Public calendar read failed");
+        if (read.status !== "ready") return withdraw();
+        const result = archive.finish();
+        props.onPrepared(prepared);
+        return result;
+      } catch (error) {
+        if (error instanceof FutrobApiError && [401, 403, 404].includes(error.status))
+          return withdraw();
+        throw error;
+      }
+    },
+  });
+  const file = query.data?.zip ?? null;
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<"cancelled" | "shareFailed" | null>(null);
+  const payload = useMemo(() => {
+    if (!query.data) return null;
+    const data = {
+      files: query.data.files,
+      title:
+        sharing.competitionName + " · " + t("portal.calendar.round", { round: round.roundNumber }),
+      text: props.text,
+      url: props.url,
+    };
+    return prepareImageShare(data);
+  }, [query.data, sharing.competitionName, round.roundNumber, t, props.text, props.url]);
+  async function shareImages() {
+    if (!payload || busy || props.checking) return;
+    setBusy(true);
+    setNotice(null);
+    setNotice(await shareData(payload));
+    setBusy(false);
+  }
+  const url = useObjectUrl(file);
+  const limit =
+    query.error instanceof FutrobApiError && query.error.status === 429 ? query.error : null;
+  const total = round.entries.length;
+  return (
+    <>
+      <AdaptiveDialogBody>
+        <Progress value={completed} max={total}>
+          <ProgressLabel aria-live="polite">
+            {t(
+              props.checking || (!file && completed === total)
+                ? "portal.roundShare.checking"
+                : payload
+                  ? (imageShareHint(payload) ?? "portal.standingsShare.imagesReady")
+                  : file
+                    ? "portal.standingsShare.zipReady"
+                    : "portal.standingsShare.preparingZip",
+            )}
+          </ProgressLabel>
+          <ProgressValue>{() => `${completed} / ${total}`}</ProgressValue>
+          <ProgressTrack>
+            <ProgressIndicator />
+          </ProgressTrack>
+        </Progress>
+        {!props.checking && notice && (
+          <div role="status" {...applyStyles(styles.archiveNotice)}>
+            <Text>
+              {t(
+                notice === "cancelled"
+                  ? "portal.resultShare.cancelled"
+                  : "portal.standingsShare.shareFailed",
+              )}
+            </Text>
+          </div>
+        )}
+        {query.isError && (
+          <div role="alert" {...applyStyles(styles.archiveNotice)}>
+            <Text>
+              {limit
+                ? t("portal.standingsShare.zipLimited", { seconds: limit.retryAfterSeconds })
+                : t("portal.standingsShare.zipError")}
+            </Text>
+          </div>
+        )}
+      </AdaptiveDialogBody>
+      <AdaptiveDialogFooter>
+        {file && url && !props.checking ? (
+          <>
+            {payload && (
+              <Button
+                className={styles.action}
+                disabled={busy}
+                focusableWhenDisabled
+                onClick={shareImages}
+              >
+                <ShareNetworkIcon aria-hidden="true" />
+                {t("portal.standingsShare.shareImages")}
+              </Button>
+            )}
+            <Button
+              variant={payload ? "outline" : "default"}
+              className={styles.action}
+              nativeButton={false}
+              render={<a href={url} download={file.name} />}
+            >
+              <DownloadSimpleIcon aria-hidden="true" />
+              {t("portal.standingsShare.downloadZip")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <AdaptiveDialogClose render={<Button variant="outline" />}>
+              {t("common.cancel")}
+            </AdaptiveDialogClose>
+            {query.isError && (
+              <Button onClick={() => void query.refetch()}>
+                {t("portal.standingsShare.resumeZip")}
+              </Button>
+            )}
+          </>
+        )}
+      </AdaptiveDialogFooter>
+    </>
+  );
+}

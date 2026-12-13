@@ -201,7 +201,7 @@ export const styles = stylex.create({
       default: "row",
       [media.lg]: "column",
     },
-    gridAutoColumns: "minmax(16rem, 1fr)",
+    gridAutoColumns: "minmax(min(16rem, 100%), 1fr)",
   },
   bracketEncounter: {
     display: "flex",

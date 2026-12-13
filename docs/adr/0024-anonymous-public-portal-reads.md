@@ -177,7 +177,123 @@ reintentable, no un 404. El bracket solo aparece como pestaña en formatos con e
 organizador abre el portal desde la vista general de la competición (`Ver portal público`) cuando
 su estado es público.
 
-**Caché explícita para la futura capa pública.** Las respuestas 200 envían
+**Enlaces a resultados oficiales.** El calendario con `include=share` y el recurso
+`.../results/{resultRef}` exigen además `exploreListing=listed`. El estado `registration`
+no habilita esta lectura. El calendario normal conserva el acceso directo a competiciones
+no listadas y su contrato anterior. Solo se ofrece una referencia cuando hay dos equipos
+identificados y un marcador oficial vigente en el fixture activo. Se elige la última revisión
+antes de comprobar la aprobación. Una anulación no recupera una revisión anterior.
+
+La referencia opaca se deriva de organización, competición y enfrentamiento. Permanece estable
+al corregir un resultado. La versión incluye la revisión y la proyección pública, incluidos
+los escudos verificados y la URL basada en `WEB_BASE_URL`. No se devuelven ids de equipos,
+evidencias, motivos administrativos ni datos de cuentas. Se conserva el orden de los partidos
+y la orientación del fixture según los equipos fijados al aprobar. La página
+`/{organizationSlug}/{competitionKey}/results/{resultRef}` carga el resultado sin pasar por
+la portada y permite volver al calendario. Un enlace retirado recibe el mismo 404 que uno
+desconocido. La página, la lectura de detalle y el calendario con `include=share` usan
+`no-store`.
+
+El calendario web solicita `include=origin,graphics` con `no-store`. Esta opción conserva
+la lectura por enlace de una competición no listada. La API añade referencias solo con
+la función activa y para resultados aptos de competiciones listadas. Si se pide también
+`share`, prevalece la lectura estricta de enlaces. Al abrir el diálogo se vuelve a leer el
+resultado. El cliente prepara el PNG del formato elegido y mantiene la URL local solo
+mientras se muestra. Compartir, descargar y copiar exigen una acción explícita.
+
+La página del resultado y el calendario comparten el diálogo. La página muestra la acción
+cuando recibe `socialPreview: true` en la lectura con `include=social`, que hoy acredita el
+mismo interruptor para todos los formatos del resultado. Al abrir se comprueban de nuevo la
+disponibilidad y la versión antes de pedir el PNG. Si cambia la proyección, la página actualiza
+también su marcador y metadatos. La acción se oculta sin esa señal. Si el resultado se retira,
+la página pasa al estado de enlace no disponible.
+
+**Partidos programados.** El parámetro adicional `fixtures` conserva el contrato de los
+clientes que solo solicitan `graphics`. Con el mismo interruptor activo, el calendario puede
+devolver `fixtureRef` cuando la competición está listada y en estado `published`. El cruce
+debe pertenecer al fixture activo, tener dos equipos con nombre público, seguir pendiente de
+inicio y carecer de resultados, incluidos los anulados. La referencia tiene un espacio distinto
+del de los resultados y se deriva del ámbito y del enfrentamiento. La lectura de
+`.../fixtures/{fixtureRef}` devuelve los datos públicos y una versión que incluye hora, zona,
+equipos, escudos, etapa, jornada, destino y plantilla. Su recurso `/graphic` reutiliza los
+límites y la comprobación de acceso antes y después de generar. Las respuestas usan
+`no-store`. Reprogramar cambia la versión. El inicio, la pausa, el cierre, una aprobación
+anticipada o retirar la publicación revocan la imagen. El QR abre el calendario para que
+también sirva después del inicio.
+
+**Campeón.** La lectura opcional `cover?include=graphics` devuelve `championGraphic` solo
+para competiciones finalizadas y listadas con imágenes habilitadas. La portada y el resumen
+resuelven primero la identidad ganadora en la fuente oficial. Si falta el equipo en primer
+lugar, el siguiente equipo visible no hereda su título. La imagen exige además un perfil
+público vigente del mismo equipo. Solo se permite su escudo verificado.
+
+Para una liga se exige una única tabla oficial guardada con un único primer puesto activo,
+partidos jugados y resultados oficiales en todos los cruces emparejados del calendario.
+El sistema suizo exige también clasificación final. En formatos con eliminatorias se toma
+el ganador resuelto de una final oficial completa, sin deducirlo de los goles ni de la fase
+anterior. Un pase libre no genera una imagen. La URL pública vuelve a la portada. La versión
+incluye la fuente del título, la plantilla, el equipo, su escudo y el destino. El PNG vuelve
+a comprobar la elegibilidad y la versión antes y después de consultar la caché en memoria.
+La lectura opcional y el PNG usan `no-store`. La portada ordinaria conserva su contrato.
+
+**Tablas oficiales.** `standings?include=tables,deductions,team_refs,graphics` solicita metadatos
+opcionales por tabla. Con el interruptor de imágenes activo, una competición publicada, pausada
+o finalizada y listada requiere una proyección guardada de su organización, al menos un partido
+jugado en esa tabla y todos los nombres públicos resueltos. Un descanso suizo por sí solo no basta.
+La referencia opaca separa organización, competición, fase y grupo. El enlace estable termina en
+`/standings#table-{tableRef}`. Cada versión de `graphic.versions` identifica una página de hasta
+cinco filas en el orden oficial. El hash incorpora la tabla completa, la hora de actualización,
+la plantilla, la URL, la página y los escudos verificados en el orden de las filas.
+Las conexiones se leen por lote dentro de la organización. Las URL de escudo quedan en
+la proyección interna de difusión y se excluyen de la respuesta JSON de la tabla. Node
+descarga solo los escudos de la página solicitada y reutiliza los repetidos en ese PNG.
+Una corrección o el cambio de un escudo invalida todas las páginas de esa tabla.
+`/standings/{tableRef}/graphic` exige la versión vigente y aplica los mismos controles antes y
+después de obtener el PNG. Tanto la lectura con `graphics` como la imagen usan `no-store`.
+Deslistar mantiene la consulta directa sin ofrecer imágenes. Las copias descargadas quedan
+fuera del control del portal.
+
+**Imagen única de la tabla.** Para tablas con varias páginas el navegador compone el PNG
+completo al solicitarlo. La función web anónima de escudos vuelve a leer la tabla con
+`graphics` por lote de hasta cuatro páginas consecutivas de la misma competición y tabla.
+Resuelve cada página por separado mediante el SDK, con hasta cinco fichas en paralelo
+y veinte por invocación. Devuelve únicamente la versión de cada página y
+las referencias y URL de escudo verificadas, con `no-store`. Las plantillas y las cuentas
+de las fichas de equipo quedan fuera de esa respuesta. Los escudos son imágenes estáticas
+públicas con CORS anónimo, igual que en la imagen de jornada. El navegador valida
+primero la URL canónica del escudo. Solo para el lienzo añade al recurso estático
+el parámetro `origin` con el origen de la página, sin ruta, parámetros ni fragmento.
+Así las cachés distinguen los permisos de lectura de cada origen incluso si el CDN
+omite `Vary: Origin`. La solicitud omite el referente y las credenciales. El Worker no
+contacta con EA y la API sigue usando la URL canónica.
+La vista valida de nuevo la tabla tras cargar los escudos y al cambiar de formato. Al volver
+a la pestaña repite la lectura de escudos y comprueba la versión del grupo completo.
+
+**Vista del enlace de resultado.** El HTML solicita `include=social` al leer el resultado.
+La respuesta solo añade `socialPreview: true` si la API tiene imágenes activadas. Si falta
+ese campo, se conserva la tarjeta general. Open Graph y Twitter usan la URL canónica del
+resultado sin parámetros y una imagen de 1200 × 630 con el idioma y la versión vigentes.
+La ruta web `/media/public/organizations/{slug}/competitions/{key}/results/{ref}/social.png`
+permite la lectura sin JavaScript y mantiene bloqueado `/api/` en robots.txt. Fija el formato
+`social` y reutiliza el límite, el SDK anónimo y la validación de acceso de cada PNG.
+Los servicios externos pueden conservar una vista anterior incluso después de retirarla.
+
+**PNG bajo demanda.** Con `RESULT_GRAPHICS_ENABLED=true` en la API, el recurso
+`.../results/{resultRef}/graphic?format=feed&locale=es&v={version}` devuelve `image/png`.
+La versión de la proyección incluye la plantilla. El servidor compara esa versión y la
+elegibilidad antes de buscar la imagen en memoria y de nuevo antes de entregarla. Una
+corrección invalida la URL de imagen anterior. La denegación, la versión obsoleta y la
+función desactivada reciben el mismo 404. La respuesta siempre lleva `no-store`.
+
+Node compone el PNG a partir de la proyección pública, las formas de Satoshi y los recursos
+de marca preparados en la compilación. Solo el adaptador de EA puede descargar escudos del
+CDN verificado. Las iniciales reemplazan un escudo ausente o inválido. La caché local limitada
+separa versión, formato e idioma y comparte trabajo simultáneo. El BFF aplica un límite por IP
+y devuelve los bytes verificados por el SDK. No hay R2, trabajos ni publicaciones automáticas.
+El QR de los formatos verticales lleva a la página del resultado, que vuelve a validar el acceso. No se pueden retirar
+copias descargadas o reenviadas.
+
+**Caché explícita para la futura capa pública.** Las demás respuestas 200 envían
 `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`
 (`PUBLIC_READ_CACHE_CONTROL`, en `@futrob/api-contracts`). El navegador siempre revalida; una caché compartida puede servir
 30 s y una copia vieja otros 60 s mientras refresca. Las proyecciones oficiales se ejecutan en

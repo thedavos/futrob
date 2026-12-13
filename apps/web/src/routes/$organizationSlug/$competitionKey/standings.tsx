@@ -5,11 +5,14 @@ import {
 } from "@/modules/public-portal/presentation/public-portal-route.tsx";
 import { PortalStandingsLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import { PortalStandingsView } from "@/modules/public-portal/presentation/public-portal-standings.tsx";
-import { getPublicPortalStandings } from "@/modules/public-portal/server/public-portal.functions.ts";
+import { getShareablePortalStandings } from "@/modules/public-portal/server/public-portal.functions.ts";
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/standings")({
-  staleTime: 30_000,
-  loader: async ({ params }) => sectionData(await getPublicPortalStandings({ data: params })),
+  preload: false,
+  staleTime: 0,
+  gcTime: 0,
+  headers: () => ({ "Cache-Control": "no-store" }),
+  loader: async ({ params }) => sectionData(await getShareablePortalStandings({ data: params })),
   pendingComponent: PortalStandingsLoading,
   errorComponent: PortalSectionError,
   component: PortalStandingsRoute,
@@ -18,5 +21,11 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey/standin
 function PortalStandingsRoute() {
   const { standings } = Route.useLoaderData();
   const portalRef = Route.useParams();
-  return <PortalStandingsView portalRef={portalRef} standings={standings} />;
+  return (
+    <PortalStandingsView
+      portalRef={portalRef}
+      standings={standings}
+      readStandings={(signal) => getShareablePortalStandings({ data: portalRef, signal })}
+    />
+  );
 }

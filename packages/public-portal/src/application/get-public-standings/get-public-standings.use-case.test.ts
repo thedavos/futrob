@@ -49,6 +49,52 @@ function table(input: {
 }
 
 describe("GetPublicStandingsUseCase", () => {
+  it.each(["published", "paused", "finished"] as const)(
+    "offers only complete, played, listed snapshots for sharing when %s",
+    async (status) => {
+      const ref = "a".repeat(22);
+      const played = {
+        ...table({
+          stageKind: "groups",
+          groupLabel: "A",
+          rows: [row(1, BARRANCO, 3), row(2, SURQUILLO, 0)],
+        }),
+        ref,
+      };
+      const standings = countingStandings(async () => ({
+        tables: [
+          played,
+          {
+            ...table({ stageKind: "swiss", rows: [{ ...row(1, BARRANCO, 3), played: 0 }] }),
+            ref: "b".repeat(22),
+          },
+          table({ rows: [row(1, BARRANCO, 3)] }),
+        ],
+        swiss: null,
+        updatedAt: UPDATED_AT,
+      }));
+      const shares = async (graphics: boolean, listed = true, names = TEAM_NAMES) => {
+        const read = await new GetPublicStandingsUseCase({
+          competitions: publishedReader(
+            competitionSource({ status, exploreListing: listed ? "listed" : "unlisted" }),
+          ),
+          standings,
+          teams: teamDirectory(names, undefined, new Map([[SURQUILLO, "surquillo.png"]])),
+        }).execute({ key: PUBLIC_KEY, graphics });
+        return read.isOk() && read.value.tables.map((t) => t.share);
+      };
+      expect(await shares(true)).toEqual([
+        { ref, competitionName: "Copa Barranco", crestUrls: [null, "surquillo.png"] },
+        undefined,
+        undefined,
+      ]);
+      const none = [undefined, undefined, undefined];
+      expect(await shares(false)).toEqual(none);
+      expect(await shares(true, false)).toEqual(none);
+      expect(await shares(true, true, new Map([[BARRANCO, "Barranco FC"]]))).toEqual(none);
+    },
+  );
+
   it("returns the official table in snapshot order with public team names", async () => {
     const standings = countingStandings(async () => ({
       tables: [table({ rows: [row(1, BARRANCO, 3), row(2, SURQUILLO, 0)], qualifyingSpots: 2 })],

@@ -42,24 +42,6 @@ export function publicIncludes(include: string | undefined): ReadonlySet<string>
   return new Set(include ? include.split(",") : []);
 }
 
-/**
- * Web paths that serve an uploaded image by its public address, never by the R2 key (which
- * holds the organization id). The API builds absolute URLs from them; the web serves them.
- */
-const publicOrganizationMediaPath = (organizationSlug: string) =>
-  `/media/public/organizations/${encodeURIComponent(organizationSlug)}`;
-
-export function publicOrganizationLogoPath(organizationSlug: string): string {
-  return `${publicOrganizationMediaPath(organizationSlug)}/logo`;
-}
-
-export function publicCompetitionCoverPath(
-  organizationSlug: string,
-  competitionKey: string,
-): string {
-  return `${publicOrganizationMediaPath(organizationSlug)}/competitions/${encodeURIComponent(competitionKey)}/cover`;
-}
-
 export const publicCompetitionStatusSchema = z.enum(["published", "paused", "finished"]);
 export type PublicCompetitionStatusDto = z.infer<typeof publicCompetitionStatusSchema>;
 
@@ -139,7 +121,19 @@ export const publicStandingRowSchema = z.strictObject({
 export type PublicStandingRowDto = z.infer<typeof publicStandingRowSchema>;
 
 /** One table: a league or Swiss stage, or one group (#359). No stage or group id is published. */
+export const STANDINGS_GRAPHIC_PAGE_SIZE = 5;
+export const publicTableRefSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+const resultVersionSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const publicStandingTableSchema = z.strictObject({
+  /** Only on eligible tables when graphics are requested. Each version addresses one page in order. */
+  graphic: z
+    .strictObject({
+      ref: publicTableRefSchema,
+      competitionName: z.string(),
+      url: z.string().url(),
+      versions: z.array(resultVersionSchema).min(1),
+    })
+    .optional(),
   /** Null on a table stored before standings were split by stage. */
   stageKind: z.enum(["league", "groups", "swiss"]).nullable(),
   /** "A", "B"… for a group; null for any other table. */
@@ -156,7 +150,7 @@ export type PublicStandingTableDto = z.infer<typeof publicStandingTableSchema>;
  * shape older clients validate strictly: no `tables` key, the first table in `rows`.
  */
 export const getPublicStandingsQuerySchema = z.object({
-  include: includeListSchema(["tables", "deductions", "team_refs"]),
+  include: includeListSchema(["tables", "deductions", "team_refs", "graphics"]),
 });
 export type GetPublicStandingsQuery = z.infer<typeof getPublicStandingsQuerySchema>;
 
@@ -210,15 +204,25 @@ export const publicResultOriginSchema = z.enum([
 export type PublicResultOriginDto = z.infer<typeof publicResultOriginSchema>;
 
 /**
- * `include=origin` adds `resultOrigin` to each calendar entry (#356). Without it the response
- * keeps the shape older clients validate strictly.
+ * `origin` adds administrative attribution (#356). `share` requires a listed competition
+ * and adds references to eligible scores. `graphics` keeps direct calendar access and
+ * requests references only when graphics are enabled and the competition is listed.
+ * `fixtures` opts in separately to upcoming matchups in competitions in play.
  */
 export const getPublicCalendarQuerySchema = z.object({
-  include: z.enum(["origin"]).optional(),
+  include: includeListSchema(["origin", "share", "graphics", "fixtures"]),
 });
 export type GetPublicCalendarQuery = z.infer<typeof getPublicCalendarQuerySchema>;
 
+export const publicResultRefSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+
+export const publicFixtureRefSchema = publicResultRefSchema;
+
 export const publicCalendarEntrySchema = z.strictObject({
+  /** Only requested with fixtures, for an eligible upcoming matchup. */
+  fixtureRef: publicFixtureRefSchema.optional(),
+  /** Only on a share-eligible official result requested with share or graphics. */
+  resultRef: publicResultRefSchema.optional(),
   roundNumber: z.number().int().positive(),
   scheduledStartAt: z.string().datetime(),
   homeTeamName: z.string(),
@@ -232,6 +236,57 @@ export const publicCalendarEntrySchema = z.strictObject({
   resultOrigin: publicResultOriginSchema.nullable().optional(),
 });
 export type PublicCalendarEntryDto = z.infer<typeof publicCalendarEntrySchema>;
+
+const resultTeamSchema = z.strictObject({
+  name: z.string(),
+  crestUrl: z.string().url().nullable(),
+});
+export const RESULT_GRAPHIC_DIMENSIONS = {
+  feed: { width: 1080, height: 1350 },
+  story: { width: 1080, height: 1920 },
+  social: { width: 1200, height: 630 },
+} as const;
+export const RESULT_GRAPHIC_MAX_BYTES = 4 * 1024 * 1024;
+export const getPublicPortraitGraphicQuerySchema = z.strictObject({
+  format: z.enum(["feed", "story"]),
+  locale: z.enum(["es", "en"]),
+  v: resultVersionSchema,
+});
+export type GetPublicPortraitGraphicQuery = z.infer<typeof getPublicPortraitGraphicQuerySchema>;
+/** Only an official score has a landscape link card. */
+export const getPublicResultGraphicQuerySchema = getPublicPortraitGraphicQuerySchema.extend({
+  format: z.enum(["feed", "story", "social"]),
+});
+export type GetPublicResultGraphicQuery = z.infer<typeof getPublicResultGraphicQuerySchema>;
+
+const sharedMatchSchema = z.strictObject({
+  version: resultVersionSchema,
+  url: z.string().url(),
+  competitionName: z.string(),
+  stageKind: z.enum(["league", "groups", "knockout", "playoffs", "swiss"]),
+  roundNumber: z.number().int().positive(),
+  home: resultTeamSchema,
+  away: resultTeamSchema,
+});
+export const getPublicResultResponseSchema = z.strictObject({
+  /** Opt-in for SSR. Missing on older APIs and when graphics are disabled. */
+  socialPreview: z.literal(true).optional(),
+  result: sharedMatchSchema.extend({
+    ref: publicResultRefSchema,
+    score: publicScoreSchema.unwrap(),
+    resultOrigin: publicResultOriginSchema.nullable(),
+  }),
+});
+export type GetPublicResultResponse = z.infer<typeof getPublicResultResponseSchema>;
+
+export const getPublicFixtureResponseSchema = z.strictObject({
+  fixture: sharedMatchSchema.extend({
+    ref: publicFixtureRefSchema,
+    scheduledStartAt: z.string().datetime(),
+    timeZone: z.string().min(1),
+  }),
+});
+export type GetPublicFixtureResponse = z.infer<typeof getPublicFixtureResponseSchema>;
 
 export const publicCalendarSchema = z.strictObject({
   timeZone: z.string(),
@@ -414,6 +469,16 @@ export type GetPublicRankingResponse = z.infer<typeof getPublicRankingResponseSc
  * calendar entries with administrative origin, and bounded leaders (`scorer`, `assister`, `rating`).
  */
 export const getPublicCoverResponseSchema = z.strictObject({
+  /** Present only on eligible finished covers requested with include=graphics. */
+  championGraphic: z
+    .strictObject({
+      ref: publicTeamRefSchema,
+      url: z.string().url(),
+      version: resultVersionSchema,
+      competitionName: z.string().min(1),
+      champion: resultTeamSchema,
+    })
+    .optional(),
   competition: publicCompetitionSchema,
   standings: publicStandingsSchema,
   calendar: publicCalendarSchema,

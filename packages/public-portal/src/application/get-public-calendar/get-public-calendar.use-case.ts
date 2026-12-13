@@ -5,7 +5,11 @@ import type { PublicCompetitionKey } from "../../domain/public-competition-key.t
 import type { PublicCalendarReaderPort } from "../../domain/ports/public-calendar-reader.port.ts";
 import type { PublicTeamDirectoryPort } from "../../domain/ports/public-team-directory.port.ts";
 import type { PublishedCompetitionReaderPort } from "../../domain/ports/published-competition-reader.port.ts";
-import { resolvePublishedCompetition } from "../resolve-published-competition.ts";
+import {
+  canShareFixtures,
+  isListedForSharing,
+  resolvePublishedCompetition,
+} from "../resolve-published-competition.ts";
 import { toPublicCalendarEntries } from "../public-calendar-entries.ts";
 
 export interface GetPublicCalendarDependencies {
@@ -24,16 +28,28 @@ export class GetPublicCalendarUseCase {
    */
   async execute(input: {
     readonly key: PublicCompetitionKey;
+    /** Direct distribution requires listing. Ordinary calendar visits can opt in to eligible links only. */
+    readonly fixtures?: boolean;
+    readonly share?: "required" | "if_listed";
   }): Promise<Result<PublicCalendar, PublicCompetitionNotFound>> {
-    const resolved = await resolvePublishedCompetition(this.deps.competitions, input.key);
+    const resolved = await resolvePublishedCompetition(
+      this.deps.competitions,
+      input.key,
+      input.share === "required" ? "share" : "view",
+    );
     if (!resolved.isOk()) return err(resolved.error);
     const { scope, timeZone } = resolved.value;
 
-    const source = await this.deps.calendar.list(scope);
+    const share = input.share !== undefined && isListedForSharing(resolved.value);
+    const fixtures = !!input.fixtures && canShareFixtures(resolved.value);
+    const source = await this.deps.calendar.list(scope, { share, fixtures });
     const teams = await this.deps.teams.identitiesOf(
       scope,
       source.flatMap((entry) => [entry.homeTeamId, entry.awayTeamId]),
     );
-    return ok({ timeZone, entries: toPublicCalendarEntries(source, teams, this.deps.clock.now()) });
+    return ok({
+      timeZone,
+      entries: toPublicCalendarEntries(source, teams, this.deps.clock.now(), share, fixtures),
+    });
   }
 }

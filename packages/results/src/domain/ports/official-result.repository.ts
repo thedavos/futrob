@@ -85,6 +85,7 @@ export interface OfficialResultRepository {
   listScoresByCompetition(
     competitionId: CompetitionId,
     organizationId?: OrganizationId,
+    options?: { readonly includeVoided: boolean },
   ): Promise<OfficialResultScoreSummary[]>;
   listScoresByEncounters?(
     competitionId: CompetitionId,

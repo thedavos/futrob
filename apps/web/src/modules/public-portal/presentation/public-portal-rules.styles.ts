@@ -13,10 +13,11 @@ export const rulesStyles = stylex.create({
     },
   },
   cardBody: {
+    paddingInline: "min(1.25rem, 24px)",
     display: "flex",
     flexDirection: "column",
     gap: space.s5,
-    padding: space.s5,
+    paddingBlock: space.s5,
   },
   section: {
     display: "flex",

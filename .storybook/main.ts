@@ -139,6 +139,9 @@ const config: StorybookConfig = {
     options: {},
   },
   async viteFinal(viteConfig) {
+    // StyleX emits one shared sheet. Keep it in the preview entry even when the first
+    // story opened in a static build doesn't import the chunk that collected the CSS.
+    viteConfig.build = { ...viteConfig.build, cssCodeSplit: false };
     const statisticsStoryClient = mockFileFor("statistics-browser-client");
     const teamsStoryClient = mockFileFor("teams-browser-client");
     const gameDataStoryClient = mockFileFor("game-data-browser-client");

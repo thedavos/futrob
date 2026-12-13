@@ -50,7 +50,8 @@ export function publicBracketStatusLabel(status: PublicBracketNodeStatus, t: Tra
   }
 }
 
-const px = (value: number) => `${value}px`;
+// Scale the layout and its SVG together with the card typography (16 units per rem).
+const rem = (units: number) => `${units / 16}rem`;
 
 function wireStyles(
   wire: PublicBracketWire,
@@ -130,6 +131,8 @@ export function PublicBracketCanvas({
   readonly timeZone: string;
 }) {
   const { nodeWidth, championWidth } = PUBLIC_BRACKET_GEOMETRY;
+  // Fit one match in the scroll region. Positions stay proportional to the SVG viewBox.
+  const horizontal = (units: number) => `${(units / stage.width) * 100}%`;
   const nodesById = new Map(stage.nodes.map((node) => [node.id, node]));
 
   return (
@@ -137,19 +140,20 @@ export function PublicBracketCanvas({
       {...applyStyles(
         bracketStyles.canvas,
         bracketStyles.canvasSize(
-          px(stage.width),
-          px(stage.height + PUBLIC_BRACKET_HEADINGS_HEIGHT),
+          `calc(min(${rem(nodeWidth)}, 100cqi) * ${stage.width / nodeWidth})`,
+          rem(stage.height + PUBLIC_BRACKET_HEADINGS_HEIGHT),
         ),
       )}
     >
       <svg
         aria-hidden="true"
-        height={stage.height}
+        height={rem(stage.height)}
+        preserveAspectRatio="none"
         viewBox={`0 0 ${stage.width} ${stage.height}`}
-        width={stage.width}
+        width="100%"
         {...applyStyles(
           bracketStyles.wires,
-          bracketStyles.at("0px", px(PUBLIC_BRACKET_HEADINGS_HEIGHT)),
+          bracketStyles.at("0px", rem(PUBLIC_BRACKET_HEADINGS_HEIGHT)),
         )}
       >
         {stage.wires.map((wire) => (
@@ -179,8 +183,8 @@ export function PublicBracketCanvas({
             <div
               {...applyStyles(
                 bracketStyles.columnHeading,
-                bracketStyles.nodeWidth(px(nodeWidth)),
-                bracketStyles.at(px(column.x), "0px"),
+                bracketStyles.nodeWidth(horizontal(nodeWidth)),
+                bracketStyles.at(horizontal(column.x), "0px"),
               )}
             >
               <Heading as="h3" id={headingId}>
@@ -203,8 +207,11 @@ export function PublicBracketCanvas({
                     key={node.id}
                     {...applyStyles(
                       bracketStyles.node,
-                      bracketStyles.nodeWidth(px(nodeWidth)),
-                      bracketStyles.at(px(node.x), px(node.y + PUBLIC_BRACKET_HEADINGS_HEIGHT)),
+                      bracketStyles.nodeWidth(horizontal(nodeWidth)),
+                      bracketStyles.at(
+                        horizontal(node.x),
+                        rem(node.y + PUBLIC_BRACKET_HEADINGS_HEIGHT),
+                      ),
                     )}
                   >
                     <article
@@ -216,7 +223,7 @@ export function PublicBracketCanvas({
                             ? `${t("portal.bracket.encounter", { order: node.encounter.order })} · ${t("bracket.twoLegs")}`
                             : t("portal.bracket.encounter", { order: node.encounter.order })}
                         </Caption>
-                        <Caption as="span">
+                        <Caption as="span" className={bracketStyles.dateTime}>
                           <time dateTime={node.encounter.scheduledStartAt}>
                             {dayFormat.format(new Date(node.encounter.scheduledStartAt))}
                           </time>
@@ -253,7 +260,7 @@ export function PublicBracketCanvas({
                             {publicBracketStatusLabel(status, t)}
                           </span>
                         </span>
-                        <Caption as="span" className={bracketStyles.kickoff}>
+                        <Caption as="span" className={bracketStyles.dateTime}>
                           <time dateTime={node.encounter.scheduledStartAt}>
                             {kickoffTimeOnly(node.encounter.scheduledStartAt, timeZone, locale)}
                           </time>
@@ -273,10 +280,10 @@ export function PublicBracketCanvas({
           {...applyStyles(
             bracketStyles.champion,
             championName !== null && bracketStyles.championWon,
-            bracketStyles.nodeWidth(px(championWidth)),
+            bracketStyles.nodeWidth(horizontal(championWidth)),
             bracketStyles.at(
-              px(stage.champion.x),
-              px(stage.champion.y + PUBLIC_BRACKET_HEADINGS_HEIGHT),
+              horizontal(stage.champion.x),
+              rem(stage.champion.y + PUBLIC_BRACKET_HEADINGS_HEIGHT),
             ),
           )}
         >

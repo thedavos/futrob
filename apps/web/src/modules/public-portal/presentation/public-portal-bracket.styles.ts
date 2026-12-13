@@ -44,10 +44,6 @@ export const bracketStyles = stylex.create({
     flexBasis: { default: "100%", [media.sm]: "15rem" },
     minWidth: 0,
   },
-  filterTrigger: {
-    width: "100%",
-    minWidth: 0,
-  },
   filterSummary: {
     display: "flex",
     flexWrap: "wrap",
@@ -82,6 +78,7 @@ export const bracketStyles = stylex.create({
     listStyle: "none",
   },
   scroller: {
+    containerType: "inline-size",
     overflowX: "auto",
     overflowY: "hidden",
     overscrollBehaviorX: "contain",
@@ -145,8 +142,9 @@ export const bracketStyles = stylex.create({
   },
   card: {
     display: "grid",
-    gridTemplateRows: "2rem 2.25rem 2.25rem 2rem",
-    height: "8.5rem",
+    // Keep the team rows centered on the two incoming wires when metadata wraps.
+    gridTemplateRows: "1fr 2.25rem 2.25rem 1fr",
+    height: { default: "8.5rem", "@container (max-width: 14rem)": "9.5rem" },
     overflow: "hidden",
     borderWidth: 1,
     borderStyle: "solid",
@@ -165,7 +163,7 @@ export const bracketStyles = stylex.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.s2,
-    paddingInline: space.s3,
+    paddingInline: "min(0.75rem, 12px)",
     minWidth: 0,
   },
   sideRow: {
@@ -173,7 +171,7 @@ export const bracketStyles = stylex.create({
     gridTemplateColumns: "minmax(0, 1fr) auto",
     alignItems: "center",
     gap: space.s2,
-    paddingInline: space.s3,
+    paddingInline: "min(0.75rem, 12px)",
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: colors.borderSubtle,
@@ -209,7 +207,7 @@ export const bracketStyles = stylex.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.s2,
-    paddingInline: space.s3,
+    paddingInline: "min(0.75rem, 12px)",
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: colors.border,
@@ -228,7 +226,7 @@ export const bracketStyles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  kickoff: {
+  dateTime: {
     flexShrink: 0,
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
@@ -253,7 +251,7 @@ export const bracketStyles = stylex.create({
     justifyContent: "center",
     gap: "0.25rem",
     minHeight: "6.5rem",
-    paddingInline: space.s3,
+    paddingInline: "min(0.75rem, 12px)",
     paddingBlock: space.s3,
     borderWidth: 1,
     borderStyle: "solid",
@@ -274,14 +272,15 @@ export const bracketStyles = stylex.create({
     color: colors.emphasis,
   },
   championName: {
+    textAlign: "center",
     overflowWrap: "anywhere",
   },
   listGrid: {
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.md]: "repeat(2, minmax(0, 1fr))",
-      [media.xl]: "repeat(4, minmax(0, 1fr))",
+      "@container (min-width: 44rem)": "repeat(2, minmax(0, 1fr))",
+      "@container (min-width: 76rem)": "repeat(4, minmax(0, 1fr))",
     },
     gap: space.s6,
   },

@@ -1,4 +1,4 @@
-import { asActorId, asTeamId } from "@futrob/shared-kernel";
+import { asActorId, asTeamId, asOrganizationId } from "@futrob/shared-kernel";
 import type {
   ExternalClubConnectionRepository,
   ExternalClubCrestRepository,
@@ -12,6 +12,7 @@ import {
   type IsolatedSchema,
   migrateIsolatedSchema,
 } from "@/testing/isolated-schema.ts";
+import { InMemoryTeamRepository } from "./team.repositories.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
 import {
   InMemoryPlayerExternalClubAssociationRepository,
@@ -385,7 +386,24 @@ async function postgresConnections(): Promise<ClubConnections> {
 }
 
 const crestCases: Array<[string, () => Promise<ClubConnections>]> = [
-  ["in-memory", async () => new InMemoryExternalClubConnectionRepository()],
+  [
+    "in-memory",
+    async () => {
+      const teams = new InMemoryTeamRepository();
+      for (const name of ["team-a", "team-b"]) {
+        const id = asTeamId(name);
+        teams.rows.set(id, {
+          id,
+          organizationId: asOrganizationId("org-crest"),
+          name,
+          createdAt,
+          createdByActorId: asActorId("tenant-organizer"),
+          creationKey: null,
+        });
+      }
+      return new InMemoryExternalClubConnectionRepository(teams);
+    },
+  ],
 ];
 if (databaseUrl) crestCases.push(["Postgres", postgresConnections]);
 
@@ -414,6 +432,26 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
     if (!request) throw new Error(`no crest lookup due for ${team}`);
     return request;
   }
+
+  it("only reads the requested team's connection in its own organization", async () => {
+    const connections = await createRepository();
+    const other = asTeamId("team-b");
+    await connections.upsert(clubA);
+    await connections.upsert({ ...clubB, teamId: other });
+    await connections.recordCrestCheck({
+      club: await requestFor(connections),
+      answer: answered("111"),
+      checkedAt: at(1),
+    });
+    const org = asOrganizationId("org-crest");
+    const batch = await connections.findByTeams(org, [teamId, teamId]);
+    expect([...batch.keys()]).toEqual([teamId]);
+    expect(batch.get(teamId)?.crestAssetId).toBe("111");
+    expect((await connections.findByTeams(org, [])).size).toBe(0);
+    expect((await connections.findByTeams(asOrganizationId("another"), [teamId, other])).size).toBe(
+      0,
+    );
+  });
 
   it("stores a crest only for the save still connected, clearing it on switching club", async () => {
     const connections = await createRepository();

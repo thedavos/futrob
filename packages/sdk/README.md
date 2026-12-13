@@ -48,6 +48,58 @@ Los reintentos cubren errores de red y respuestas `408`/`429`/`5xx`, respetando 
 (con backoff exponencial acotado a 15 s). Un request abortado nunca se reintenta y lanza el
 error de abort; un timeout lanza `FutrobRequestTimeoutError`.
 
+## Imágenes de resultados públicos
+
+Para el campeón usa `publicPortal.getCover(ref, { includeGraphics: true })`. Si la portada
+devuelve `championGraphic`, usa
+`publicPortal.getChampionGraphic(ref, championGraphic.ref, { format: "story", locale: "es", v: championGraphic.version }, { signal })`.
+Comparte el archivo por acción expresa del usuario con `championGraphic.url`. Descarta la
+imagen ante un 404 y vuelve a leer la portada. El nombre de la cabecera por sí solo no
+habilita la descarga.
+
+Para tablas usa `publicPortal.getStandings(ref, { includeGraphics: true })`. Cada tabla apta
+devuelve `graphic`. Sus `versions` corresponden en orden a páginas de hasta
+`STANDINGS_GRAPHIC_PAGE_SIZE` filas. Usa
+`publicPortal.getStandingsGraphic(ref, graphic.ref, { format: "feed", locale: "es", v }, { signal })`
+con la versión de la página elegida. El enlace `graphic.url` apunta a la tabla completa.
+Ante un 404 descarta la imagen y vuelve a consultar la tabla antes de ofrecer otra descarga.
+
+Para ofrecer imágenes en el calendario usa `publicPortal.getCalendar(ref, { includeGraphics: true })`.
+Una competición no listada sigue siendo accesible por enlace. Solo se incluye `resultRef` en
+resultados aptos cuando la API tiene activadas las imágenes. Si también solicitas
+`includeShare`, prevalece su requisito de listado y la respuesta solo acredita el enlace.
+
+Para partidos programados agrega `includeFixtures: true`. En una competición listada en juego
+con imágenes activas, `fixtureRef` identifica un cruce futuro de dos equipos sin historial de
+resultado. `publicPortal.getFixture(ref, fixtureRef, { signal })` devuelve `fixture`, con la
+fecha, la zona horaria y la URL del calendario. Usa `publicPortal.getFixtureGraphic` con el
+mismo formato e idioma del ejemplo y `v: fixture.version`. Vuelve a leer después de una
+reprogramación. Una vez iniciado el partido o aprobado su resultado la imagen deja de estar
+disponible.
+
+Solicita `publicPortal.getCalendar(ref, { includeShare: true })` para obtener un
+`resultRef` cuando la competición esté listada y el resultado sea oficial. El calendario
+ordinario conserva su contrato. La lectura binaria valida el tipo, el tamaño máximo de
+4 MiB y las dimensiones del PNG. Los errores HTTP siguen usando `FutrobApiError`.
+
+```ts
+const { result } = await client.publicPortal.getResult(ref, resultRef, { signal });
+const png = await client.publicPortal.getResultGraphic(
+  ref,
+  result.ref,
+  { format: "story", locale: "es", v: result.version },
+  { signal },
+);
+```
+
+El resultado es un `Uint8Array`. Un 404 obliga a descartar la imagen anterior. Si el
+resultado sigue disponible, vuelve a leerlo para obtener su versión vigente.
+
+Para la tarjeta de enlace, solicita `publicPortal.getResult(ref, resultRef, { includeSocial: true })`.
+Si la respuesta incluye `socialPreview: true`, usa `format: "social"` con el idioma y la versión
+actual en `getResultGraphic`. El SDK comprueba que el PNG mida 1200 × 630. Los demás recursos
+admiten solo `feed` y `story`. Sin la señal, conserva la imagen general del sitio.
+
 ## Namespaces anidados en `teams`
 
 La superficie plana histórica (`client.teams.addToRoster(...)`, etc.) sigue funcionando.

@@ -17,6 +17,7 @@ export const teamsStyles = stylex.create({
     gap: space.s3,
   },
   searchBox: {
+    maxWidth: "100%",
     width: { default: "100%", [media.sm]: "16rem" },
   },
   grid: {
@@ -27,11 +28,12 @@ export const teamsStyles = stylex.create({
     listStyle: "none",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-      [media.lg]: "repeat(3, minmax(0, 1fr))",
+      "@container (min-width: 36rem)": "repeat(2, minmax(0, 1fr))",
+      "@container (min-width: 60rem)": "repeat(3, minmax(0, 1fr))",
     },
   },
   card: {
+    containerType: "inline-size",
     display: "flex",
     flexDirection: "column",
     height: "100%",
@@ -44,12 +46,15 @@ export const teamsStyles = stylex.create({
     padding: space.s4,
   },
   cardTop: {
+    textAlign: { default: "start", "@container (max-width: 14rem)": "center" },
+    flexDirection: { default: "row", "@container (max-width: 14rem)": "column" },
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.s3,
   },
   identity: {
+    flexDirection: { default: "row", "@container (max-width: 14rem)": "column" },
     display: "flex",
     alignItems: "center",
     gap: space.s3,

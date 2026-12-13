@@ -30,7 +30,27 @@ describe("public portal SDK resource", () => {
         if (url.endsWith("/standings?include=tables,deductions,team_refs")) {
           return Response.json({ standings: { rows: [], swiss: null, updatedAt: null } });
         }
-        if (url.endsWith("/calendar?include=origin")) {
+        if (url.endsWith("/results/" + "a".repeat(22))) {
+          return Response.json({
+            result: {
+              ref: "a".repeat(22),
+              version: "b".repeat(64),
+              url: "https://futrob.app/liga-norte/copa/results/" + "a".repeat(22),
+              competitionName: competition.name,
+              stageKind: "league",
+              roundNumber: 1,
+              home: { name: "Barranco", crestUrl: null },
+              away: { name: "Real", crestUrl: null },
+              score: [{ homeGoals: 1, awayGoals: 0 }],
+              resultOrigin: null,
+            },
+          });
+        }
+        if (
+          url.endsWith("/calendar?include=origin") ||
+          url.endsWith("/calendar?include=origin,graphics") ||
+          url.endsWith("/calendar?include=origin,share")
+        ) {
           return Response.json({ calendar: { timeZone: "America/Lima", entries: [] } });
         }
         if (url.endsWith("/teams?include=refs")) return Response.json({ teams: [] });
@@ -51,6 +71,9 @@ describe("public portal SDK resource", () => {
     await client.publicPortal.getCompetition(ref);
     await client.publicPortal.getStandings(ref);
     await client.publicPortal.getCalendar(ref);
+    await client.publicPortal.getCalendar(ref, { includeShare: true });
+    await client.publicPortal.getCalendar(ref, { includeGraphics: true });
+    await client.publicPortal.getResult(ref, "a".repeat(22));
     await client.publicPortal.getTeams(ref);
     await client.publicPortal.getRules(ref);
     await client.publicPortal.getBracket(ref);
@@ -63,6 +86,9 @@ describe("public portal SDK resource", () => {
         "?include=cover",
         "/standings?include=tables,deductions,team_refs",
         "/calendar?include=origin",
+        "/calendar?include=origin,share",
+        "/calendar?include=origin,graphics",
+        "/results/" + "a".repeat(22),
         "/teams?include=refs",
         "/rules",
         "/bracket",
@@ -338,5 +364,66 @@ describe("public portal SDK resource", () => {
       completed: false,
     });
     expect(Object.keys(cover.rankings).sort()).toEqual(["assister", "rating", "scorer"]);
+  });
+});
+
+describe("public result PNG transport", () => {
+  const query = { format: "feed", locale: "es", v: "b".repeat(64) } as const;
+  const ref = "a".repeat(22);
+  const client = (fetchImpl: typeof fetch) =>
+    createFutrobClient({ baseUrl: "https://app.example.com/api/v1", fetchImpl }).publicPortal;
+  it("sends the version and format, retains structured errors and honors cancellation", async () => {
+    const controller = new AbortController();
+    const api = client(
+      mockFetch((input, init) => {
+        expect(requestUrl(input)).toBe(
+          `https://app.example.com/api/v1/public/organizations/liga-norte/competitions/copa/results/${ref}/graphic?format=feed&locale=es&v=${query.v}`,
+        );
+        expect(new Headers(init?.headers).get("accept")).toBe("image/png");
+        expect(init?.signal?.aborted).toBe(controller.signal.aborted);
+        init?.signal?.throwIfAborted();
+        return Response.json(
+          {
+            code: "public_portal.competition_not_found",
+            messageKey: "errors.public_portal.competition_not_found",
+          },
+          { status: 404 },
+        );
+      }),
+    );
+    await expect(
+      api.getResultGraphic(REF, ref, query, { signal: controller.signal }),
+    ).rejects.toMatchObject({ status: 404 });
+    controller.abort();
+    await expect(
+      api.getResultGraphic(REF, ref, query, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
+  it("refuses JSON success, invalid signatures, excessive declared size and overflowing streams", async () => {
+    for (const response of [
+      Response.json({}),
+      new Response("invalid", { headers: { "content-type": "image/png" } }),
+      new Response("invalid", {
+        headers: { "content-type": "image/png", "content-length": "99999999" },
+      }),
+    ]) {
+      await expect(
+        client(mockFetch(() => response)).getResultGraphic(REF, ref, query),
+      ).rejects.toThrow(TypeError);
+    }
+    let canceled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        c.enqueue(new Uint8Array(1024 * 1024));
+      },
+      cancel() {
+        canceled = true;
+      },
+    });
+    const response = new Response(body, { headers: { "content-type": "image/png" } });
+    await expect(
+      client(mockFetch(() => response)).getResultGraphic(REF, ref, query),
+    ).rejects.toThrow(RangeError);
+    expect(canceled).toBe(true);
   });
 });

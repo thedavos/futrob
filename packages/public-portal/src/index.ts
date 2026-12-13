@@ -15,6 +15,8 @@ export {
   PublicTeamNotFound,
   type PublicPortalReadError,
 } from "./domain/errors/public-portal.errors.ts";
+export { GetPublicFixtureUseCase } from "./application/get-public-fixture/get-public-fixture.use-case.ts";
+export { GetPublicResultUseCase } from "./application/get-public-result/get-public-result.use-case.ts";
 export { publicMediaVersion } from "./domain/policies/public-media-version.ts";
 export type {
   PublicBracket,
@@ -35,6 +37,8 @@ export type {
   PublicOrganization,
   PublicOrganizationCompetition,
   PublicEncounterStatus,
+  PublicFixture,
+  PublicResult,
   PublicResultOrigin,
   PublicMatchScore,
   PublicRanking,

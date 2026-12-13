@@ -94,7 +94,13 @@ function SharePortalButton({ portalRef }: { readonly portalRef: PortalRef }) {
   };
 
   return (
-    <Button dense onClick={handleShare} type="button" variant="outline">
+    <Button
+      className={layoutStyles.sharePage}
+      dense
+      onClick={handleShare}
+      type="button"
+      variant="outline"
+    >
       {isCopied ? (
         <CheckIcon aria-hidden="true" size={16} />
       ) : (
@@ -161,6 +167,7 @@ export function PublicPortalLayout({
         </span>
       ) : null}
       <div
+        data-slot="public-portal"
         aria-busy={busyLabel ? true : undefined}
         aria-label={busyLabel}
         role={busyLabel ? "group" : undefined}

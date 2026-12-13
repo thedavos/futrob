@@ -213,6 +213,10 @@ export function calendarDayLabel(iso: string, timeZone: string, locale: string):
   }).format(new Date(iso));
 }
 
+export function calendarRoundId(roundNumber: number) {
+  return "round-" + roundNumber;
+}
+
 export interface CalendarRound {
   readonly roundNumber: number;
   readonly entries: readonly PublicCalendarEntryDto[];

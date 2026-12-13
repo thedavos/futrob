@@ -17,6 +17,7 @@ export const teamStyles = stylex.create({
     gap: "0.25rem",
   },
   identity: {
+    flexDirection: { default: "row", "@container (max-width: 16rem)": "column" },
     display: "flex",
     alignItems: "center",
     gap: space.s4,
@@ -73,6 +74,7 @@ export const teamStyles = stylex.create({
     minWidth: 0,
   },
   standingFigures: {
+    flexWrap: "wrap",
     display: "flex",
     alignItems: "center",
     gap: space.s3,

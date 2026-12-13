@@ -37,6 +37,7 @@ import {
   type PortalRef,
 } from "./public-portal-model.ts";
 import { PortalRankingSummaryStrip } from "./public-portal-rankings-summary.tsx";
+import { sharedStyles } from "./public-portal-shared.styles.ts";
 import { rankingsStyles } from "./public-portal-rankings.styles.ts";
 import { PortalEmpty } from "./public-portal-states.tsx";
 import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -211,12 +212,12 @@ export function PortalRankingView({
                   >
                     <SelectTrigger
                       aria-label={t("competition.rankings.teamFilter")}
-                      className={rankingsStyles.filterTrigger}
+                      className={sharedStyles.filterTrigger}
                       dense
                     >
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className={sharedStyles.filterMenu}>
                       {teamItems.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
                           {item.label}

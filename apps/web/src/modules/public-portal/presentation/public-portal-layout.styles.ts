@@ -4,6 +4,8 @@ import { media } from "@futrob/ui/styles/media.stylex";
 
 export const layoutStyles = stylex.create({
   page: {
+    containerType: "inline-size",
+    overflowWrap: "anywhere",
     display: "flex",
     minHeight: "100svh",
     flexDirection: "column",
@@ -15,8 +17,8 @@ export const layoutStyles = stylex.create({
     maxWidth: "72rem",
     marginInline: "auto",
     paddingInline: {
-      default: "1.25rem",
-      [media.sm]: "2rem",
+      default: "min(1.25rem, 20px)",
+      [media.sm]: "min(2rem, 32px)",
     },
   },
   headerBand: {
@@ -36,15 +38,17 @@ export const layoutStyles = stylex.create({
     minHeight: "3.5rem",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: space.s4,
+    gap: space.s3,
   },
   brandGroup: {
+    flexShrink: { default: 1, "@container (max-width: 20rem)": 0 },
     display: "flex",
     alignItems: "center",
     gap: space.s3,
     minWidth: 0,
   },
   brand: {
+    minWidth: "min(2.75rem, 44px)",
     display: "inline-flex",
     minHeight: "2.75rem",
     alignItems: "center",
@@ -54,11 +58,11 @@ export const layoutStyles = stylex.create({
     flexShrink: 0,
   },
   brandLogo: {
-    height: "1.625rem",
+    height: "min(1.625rem, 40px)",
     width: "auto",
   },
   orgContext: {
-    display: { default: "none", [media.sm]: "inline-flex" },
+    display: { default: "none", "@container (min-width: 40rem)": "inline-flex" },
     alignItems: "center",
     gap: space.s2,
     minWidth: 0,
@@ -69,14 +73,20 @@ export const layoutStyles = stylex.create({
     textDecorationLine: { default: "none", ":hover": "underline" },
     textUnderlineOffset: "0.2em",
   },
+  sharePage: {
+    whiteSpace: "normal",
+    maxWidth: "100%",
+  },
   topBarRight: {
+    maxWidth: "100%",
     display: "flex",
     alignItems: "center",
     gap: space.s3,
-    flexShrink: 0,
+    flexShrink: { default: 0, "@container (max-width: 20rem)": 1 },
+    minWidth: 0,
   },
   timeZoneLabel: {
-    display: { default: "none", [media.md]: "inline" },
+    display: { default: "none", "@container (min-width: 48rem)": "inline" },
   },
   heroSection: {
     position: "relative",
@@ -168,6 +178,8 @@ export const layoutStyles = stylex.create({
     overflowWrap: "anywhere",
   },
   statusBadge: {
+    maxWidth: "100%",
+    whiteSpace: "normal",
     display: "inline-flex",
     alignItems: "center",
     gap: "0.375rem",
@@ -225,12 +237,16 @@ export const layoutStyles = stylex.create({
     },
   },
   tab: {
+    width: "max-content",
+    maxWidth: "calc(100vw - 40px)",
+    textAlign: "center",
+    justifyContent: "center",
     display: "inline-flex",
     minHeight: "var(--control-height)",
     alignItems: "center",
     gap: space.s2,
     paddingInline: space.s3,
-    whiteSpace: "nowrap",
+    whiteSpace: "normal",
     color: {
       default: colors.mutedForeground,
       ":hover": colors.foreground,
@@ -264,6 +280,7 @@ export const layoutStyles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   main: {
+    containerType: "inline-size",
     display: "flex",
     flexGrow: 1,
     flexDirection: "column",
@@ -288,12 +305,13 @@ export const layoutStyles = stylex.create({
     gap: space.s4,
   },
   footerLink: {
+    minHeight: "2.75rem",
     display: "inline-flex",
     alignItems: "center",
     gap: "0.25rem",
   },
   timeZoneBone: {
-    width: "10rem",
+    width: "min(10rem, 55vw)",
     height: "1rem",
   },
   titleBone: {

@@ -37,6 +37,7 @@ import {
 } from "./public-portal-bracket-model.ts";
 import { hasBracket } from "./public-portal-model.ts";
 import { PortalEmpty } from "./public-portal-states.tsx";
+import { sharedStyles } from "./public-portal-shared.styles.ts";
 import { bracketStyles } from "./public-portal-bracket.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
@@ -161,10 +162,10 @@ export function PortalBracketView({
                 }
                 value={activeTeam ?? ALL_TEAMS}
               >
-                <SelectTrigger className={bracketStyles.filterTrigger} dense id={teamSelectId}>
+                <SelectTrigger className={sharedStyles.filterTrigger} dense id={teamSelectId}>
                   {activeTeam ?? allLabel}
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className={sharedStyles.filterMenu}>
                   <SelectItem value={ALL_TEAMS}>{allLabel}</SelectItem>
                   {teamOptions.map((name) => (
                     <SelectItem key={name} value={name}>

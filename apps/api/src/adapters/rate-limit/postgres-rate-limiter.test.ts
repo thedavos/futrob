@@ -54,6 +54,11 @@ const TEST_POLICIES: RateLimitPolicies = {
     actorMaxAttempts: 1,
     ipMaxAttempts: 1,
   },
+  [RATE_LIMIT_POLICY.publicResultGraphic]: {
+    windowSeconds: 60,
+    actorMaxAttempts: 1,
+    ipMaxAttempts: 1,
+  },
   [RATE_LIMIT_POLICY.publicCompetitionExplore]: {
     windowSeconds: 60,
     actorMaxAttempts: 1,

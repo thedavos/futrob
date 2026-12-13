@@ -1,3 +1,4 @@
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import type {
   GetPublicRankingResponse,
   GetPublicStandingsResponse,
@@ -171,4 +172,16 @@ export function publicRankingSummary(
     teamCount: teams.size,
     bestPerMatch,
   };
+}
+
+// Keep server, browser, caption and downloaded table on the same projection timestamp.
+export function standingsTimestamp(iso: string, locale: string) {
+  return (
+    getDateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      hourCycle: "h23",
+      timeZone: "UTC",
+    }).format(new Date(iso)) + " UTC"
+  );
 }

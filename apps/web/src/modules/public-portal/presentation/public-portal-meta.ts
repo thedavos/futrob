@@ -1,6 +1,18 @@
-import type { GetPublicOrganizationResponse, PublicCompetitionDto } from "@futrob/api-contracts";
+import {
+  publicResultSocialPath,
+  RESULT_GRAPHIC_DIMENSIONS,
+  type GetPublicResultResponse,
+  type GetPublicOrganizationResponse,
+  type PublicCompetitionDto,
+} from "@futrob/api-contracts";
 import { COMPETITION_COVER_ASSETS } from "@/modules/competitions/presentation/competition-cover-assets.ts";
-import { absoluteUrl, DEFAULT_SOCIAL_IMAGE } from "@/shared/infrastructure/seo/page-head.ts";
+import {
+  absoluteUrl,
+  DEFAULT_SOCIAL_IMAGE,
+  publicPageHead,
+} from "@/shared/infrastructure/seo/page-head.ts";
+import { resultSummary } from "./result-summary.ts";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   PORTAL_SECTIONS,
@@ -35,7 +47,8 @@ type CompetitionImage = Pick<PublicCompetitionDto, "name" | "coverPreset" | "cov
 
 interface SocialImage {
   readonly url: string;
-  /** Known only for the bundled presets; an upload's size is whatever the organizer sent. */
+  /** A generated PNG has known dimensions. An uploaded cover or logo may have any size. */
+  readonly landscapePng?: boolean;
   readonly size: { readonly width: number; readonly height: number } | null;
 }
 
@@ -73,8 +86,8 @@ function socialHead(input: {
           ]
         : []),
       { property: "og:image:alt", content: imageAlt },
-      // Covers and logos are not 1.91:1 banners, so they preview as a small card.
-      { name: "twitter:card", content: "summary" },
+      ...(image.landscapePng ? [{ property: "og:image:type", content: "image/png" }] : []),
+      { name: "twitter:card", content: image.landscapePng ? "summary_large_image" : "summary" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
       { name: "twitter:image", content: image.url },
@@ -147,5 +160,32 @@ export function portalTeamHead(input: {
     url: `${origin}${portalTeamPath(ref, teamRef)}`,
     image: competitionSocialImage(origin, competition),
     imageAlt: competition.name,
+  });
+}
+
+/** Always derive the destination and asset host from the canonical public projection. */
+export function portalResultHead(
+  data: GetPublicResultResponse & { ref: PortalRef },
+  locale: Locale,
+  t: Translator,
+) {
+  const { result, ref } = data;
+  const url = new URL(result.url);
+  const description = resultSummary(result, t);
+  const title = `${result.home.name} – ${result.away.name} · ${result.competitionName} | Futrob`;
+  if (!data.socialPreview)
+    return publicPageHead({ origin: url.origin, path: url.pathname, title, description });
+  const image = new URL(
+    publicResultSocialPath(ref.organizationSlug, ref.competitionKey, result.ref),
+    url.origin,
+  );
+  image.searchParams.set("locale", locale);
+  image.searchParams.set("v", result.version);
+  return socialHead({
+    title,
+    description,
+    url: url.origin + url.pathname,
+    image: { url: image.href, size: RESULT_GRAPHIC_DIMENSIONS.social, landscapePng: true },
+    imageAlt: description,
   });
 }

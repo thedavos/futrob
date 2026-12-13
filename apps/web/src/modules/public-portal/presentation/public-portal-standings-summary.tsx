@@ -1,3 +1,4 @@
+import { standingsTimestamp } from "./public-portal-summary-model.ts";
 import { CheckCircleIcon, ShieldIcon, SoccerBallIcon, TrophyIcon } from "@phosphor-icons/react";
 import type { GetPublicStandingsResponse } from "@futrob/api-contracts";
 import { StatHint } from "@futrob/ui";
@@ -5,7 +6,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
 import { publicStandingsSummary, type PublicStandingsGoalsLeader } from "./public-portal-model.ts";
-import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Standings = GetPublicStandingsResponse["standings"];
 
@@ -45,11 +46,7 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
     maximumFractionDigits: 1,
   });
   const unavailable = t("standings.summary.unavailable");
-  const updated = standings.updatedAt
-    ? getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(standings.updatedAt),
-      )
-    : null;
+  const updated = standings.updatedAt ? standingsTimestamp(standings.updatedAt, locale) : null;
 
   const leaderHint = (() => {
     if (!summary.leader) return null;

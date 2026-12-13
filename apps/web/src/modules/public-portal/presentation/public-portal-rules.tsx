@@ -18,6 +18,7 @@ import { competitionFormatLabel } from "@/modules/competitions/presentation/comp
 import { PlatformRules } from "@/modules/competitions/presentation/competition-rules-parts.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PortalEmpty } from "./public-portal-states.tsx";
+import { sharedStyles } from "./public-portal-shared.styles.ts";
 import { rulesStyles } from "./public-portal-rules.styles.ts";
 
 type Rules = GetPublicRulesResponse["rules"];
@@ -94,7 +95,9 @@ export function PortalRulesView({ rules }: { readonly rules: Rules }) {
               <Heading as="h2" className={typography.title} id={headingId}>
                 {t("portal.rules.competitionTitle")}
               </Heading>
-              <Badge variant="neutral">{competitionFormatLabel(rules.format, t)}</Badge>
+              <Badge className={sharedStyles.wrapLabel} variant="neutral">
+                {competitionFormatLabel(rules.format, t)}
+              </Badge>
             </div>
             <MetaList columns={2}>
               <MetaItem>

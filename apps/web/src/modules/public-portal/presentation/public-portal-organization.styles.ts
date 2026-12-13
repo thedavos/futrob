@@ -4,6 +4,7 @@ import { media } from "@futrob/ui/styles/media.stylex";
 
 export const organizationStyles = stylex.create({
   hero: {
+    flexDirection: { default: "row", "@container (max-width: 16rem)": "column" },
     display: "flex",
     alignItems: "center",
     gap: space.s4,
@@ -45,11 +46,12 @@ export const organizationStyles = stylex.create({
     listStyle: "none",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-      [media.lg]: "repeat(3, minmax(0, 1fr))",
+      "@container (min-width: 36rem)": "repeat(2, minmax(0, 1fr))",
+      "@container (min-width: 60rem)": "repeat(3, minmax(0, 1fr))",
     },
   },
   card: {
+    flexDirection: { default: "row", "@container (max-width: 16rem)": "column" },
     display: "flex",
     height: "100%",
     minHeight: "2.75rem",

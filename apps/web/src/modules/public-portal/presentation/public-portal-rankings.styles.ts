@@ -78,10 +78,8 @@ export const rankingsStyles = stylex.create({
   },
   teamSlot: {
     flexGrow: { default: 1, [media.sm]: 0 },
-    minWidth: "12rem",
-  },
-  filterTrigger: {
-    width: "100%",
+    minWidth: "min(12rem, 100%)",
+    maxWidth: "100%",
   },
   filterCount: {
     marginLeft: { default: 0, [media.md]: "auto" },

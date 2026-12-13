@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { ClockIcon, ColumnsIcon, ListBulletsIcon } from "@phosphor-icons/react";
-import type { PublicEncounterStatusDto } from "@futrob/api-contracts";
+import type { PublicCalendarEntryDto, PublicEncounterStatusDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Button,
@@ -26,13 +26,21 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   calendarDayLabel,
   calendarDays,
+  calendarRoundId,
   calendarRounds,
   calendarTeamNames,
   filterCalendarEntries,
   type PortalCalendarFilters,
 } from "./public-portal-model.ts";
+import {
+  MatchShareButton,
+  type ResultSharing,
+  type FixtureSharing,
+} from "./result-share-dialog.tsx";
+import { shareableRound, RoundShareButton, type RoundSharing } from "./round-share-button.tsx";
 import { PortalEncounterList } from "./public-portal-shared.tsx";
 import { PortalEmpty } from "./public-portal-states.tsx";
+import { sharedStyles } from "./public-portal-shared.styles.ts";
 import { calendarStyles } from "./public-portal-calendar.styles.ts";
 import type { PortalCalendar } from "./public-portal-cover.tsx";
 
@@ -58,11 +66,15 @@ export function PortalNoFixture() {
 }
 
 function GroupSection({
+  action,
+  id,
   children,
   headingClassName,
   meta,
   title,
 }: {
+  readonly action?: ReactNode;
+  readonly id?: string;
   readonly children: ReactNode;
   readonly headingClassName?: typeof calendarStyles.dayHeading;
   readonly meta: string;
@@ -70,12 +82,17 @@ function GroupSection({
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} {...applyStyles(calendarStyles.group)}>
-      <div {...applyStyles(calendarStyles.groupHeader)}>
-        <Heading as="h2" className={headingClassName} id={headingId}>
-          {title}
-        </Heading>
-        <Caption as="p">{meta}</Caption>
+    <section id={id} aria-labelledby={headingId} {...applyStyles(calendarStyles.group)}>
+      <div {...applyStyles(calendarStyles.groupHeader, !!action && calendarStyles.withAction)}>
+        <div
+          {...applyStyles(calendarStyles.groupHeading, !!action && calendarStyles.stackedHeading)}
+        >
+          <Heading as="h2" className={headingClassName} id={headingId}>
+            {title}
+          </Heading>
+          <Caption as="p">{meta}</Caption>
+        </div>
+        {action}
       </div>
       {children}
     </section>
@@ -89,11 +106,35 @@ function GroupSection({
 export function PortalCalendarView({
   calendar,
   initialTeam = null,
+  sharing,
 }: {
   readonly calendar: PortalCalendar;
+  readonly sharing?: ResultSharing & Partial<FixtureSharing> & { readonly round?: RoundSharing };
   readonly initialTeam?: string | null;
 }) {
   const { locale, t } = useI18n();
+  const renderAction = (entry: PublicCalendarEntryDto) => {
+    if (!sharing) return null;
+    const matchup = t("portal.encounter.label", {
+      home: entry.homeTeamName,
+      away: entry.awayTeamName,
+    });
+    if (entry.status === "official" && entry.score?.length && entry.resultRef)
+      return (
+        <MatchShareButton iconOnly {...sharing} resultRef={entry.resultRef} matchup={matchup} />
+      );
+    if (entry.status === "scheduled" && !entry.score && entry.fixtureRef && sharing.readFixture)
+      return (
+        <MatchShareButton
+          iconOnly
+          portalRef={sharing.portalRef}
+          readFixture={sharing.readFixture}
+          fixtureRef={entry.fixtureRef}
+          matchup={matchup}
+        />
+      );
+    return null;
+  };
   const teamSelectId = useId();
   const roundSelectId = useId();
   const statusSelectId = useId();
@@ -123,6 +164,7 @@ export function PortalCalendarView({
     activeFilters.team !== null || activeFilters.round !== null || activeFilters.status !== null;
   const filtered = filterCalendarEntries(calendar.entries, activeFilters);
   const rounds = calendarRounds(filtered);
+  const roundSizes = new Map(allRounds.map((round) => [round.roundNumber, round.entries.length]));
   const days = calendarDays(filtered, calendar.timeZone);
 
   const teamItems = [
@@ -174,12 +216,12 @@ export function PortalCalendarView({
       >
         <div {...applyStyles(calendarStyles.toolbar)}>
           <TabsList aria-label={t("portal.calendar.views.label")}>
-            <TabsTrigger value="rounds">
-              <ColumnsIcon aria-hidden="true" />
+            <TabsTrigger className={calendarStyles.viewOption} value="rounds">
+              <ColumnsIcon aria-hidden="true" {...applyStyles(calendarStyles.viewIcon)} />
               {t("portal.calendar.views.rounds")}
             </TabsTrigger>
-            <TabsTrigger value="agenda">
-              <ListBulletsIcon aria-hidden="true" />
+            <TabsTrigger className={calendarStyles.viewOption} value="agenda">
+              <ListBulletsIcon aria-hidden="true" {...applyStyles(calendarStyles.viewIcon)} />
               {t("portal.calendar.views.agenda")}
             </TabsTrigger>
           </TabsList>
@@ -206,13 +248,13 @@ export function PortalCalendarView({
                 >
                   <SelectTrigger
                     aria-label={t("portal.calendar.filter.team")}
-                    className={calendarStyles.filterTrigger}
+                    className={sharedStyles.filterTrigger}
                     dense
                     id={teamSelectId}
                   >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className={sharedStyles.filterMenu}>
                     {teamItems.map((item) => (
                       <SelectItem key={item.value} value={item.value}>
                         {item.label}
@@ -240,13 +282,13 @@ export function PortalCalendarView({
                 >
                   <SelectTrigger
                     aria-label={t("portal.calendar.filter.round")}
-                    className={calendarStyles.filterTrigger}
+                    className={sharedStyles.filterTrigger}
                     dense
                     id={roundSelectId}
                   >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className={sharedStyles.filterMenu}>
                     {roundItems.map((item) => (
                       <SelectItem key={item.value} value={item.value}>
                         {item.label}
@@ -276,13 +318,13 @@ export function PortalCalendarView({
               >
                 <SelectTrigger
                   aria-label={t("portal.calendar.filter.status")}
-                  className={calendarStyles.filterTrigger}
+                  className={sharedStyles.filterTrigger}
                   dense
                   id={statusSelectId}
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className={sharedStyles.filterMenu}>
                   {statusItems.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                       {item.label}
@@ -320,16 +362,27 @@ export function PortalCalendarView({
                 const officialCount = round.entries.filter(
                   (entry) => entry.status === "official",
                 ).length;
+                const complete = round.entries.length === roundSizes.get(round.roundNumber);
                 return (
                   <GroupSection
                     key={round.roundNumber}
+                    id={calendarRoundId(round.roundNumber)}
+                    action={
+                      sharing?.round && complete && shareableRound(round) ? (
+                        <RoundShareButton matches={sharing} round={round} sharing={sharing.round} />
+                      ) : null
+                    }
                     meta={t("portal.calendar.roundSummary", {
                       official: officialCount,
                       total: round.entries.length,
                     })}
                     title={t("portal.calendar.round", { round: round.roundNumber })}
                   >
-                    <PortalEncounterList entries={round.entries} timeZone={calendar.timeZone} />
+                    <PortalEncounterList
+                      renderAction={renderAction}
+                      entries={round.entries}
+                      timeZone={calendar.timeZone}
+                    />
                   </GroupSection>
                 );
               })}
@@ -353,6 +406,7 @@ export function PortalCalendarView({
                     title={calendarDayLabel(day.firstIso, calendar.timeZone, locale)}
                   >
                     <PortalEncounterList
+                      renderAction={renderAction}
                       entries={day.entries}
                       timeOnly
                       timeZone={calendar.timeZone}

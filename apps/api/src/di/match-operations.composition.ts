@@ -276,6 +276,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
   });
 
   const publicPortal = createPublicPortalModule({
+    fetcher: input.fetcher,
     clock,
     organizations: organizations.repositories.organizations,
     discovery: competitions.discovery,

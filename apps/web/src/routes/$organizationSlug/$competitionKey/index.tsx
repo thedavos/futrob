@@ -18,6 +18,9 @@ interface CoverLoaderData {
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/")({
   preload: false,
+  staleTime: 0,
+  gcTime: 0,
+  headers: () => ({ "Cache-Control": "no-store" }),
   loader: async ({ params, parentMatchPromise }): Promise<CoverLoaderData> => {
     const parentMatch = await parentMatchPromise;
     if (parentMatch.loaderData?.coverFailed) return { cover: null, failed: true, leaders: [] };
@@ -58,6 +61,7 @@ function PortalCoverRoute() {
   return (
     <PortalCoverView
       calendar={cover.calendar}
+      championGraphic={cover.championGraphic}
       leaders={leaders}
       portalRef={portalRef}
       standings={cover.standings}
