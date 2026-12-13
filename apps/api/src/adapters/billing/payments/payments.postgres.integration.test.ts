@@ -87,6 +87,8 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         if (version !== "2025-09-30.clover")
           return Response.json({ error: "unsupported expansion" }, { status: 400 });
         const price = upgraded ? "price_league" : "price_pro";
+        const prorated = upgraded && period.getTime() === Date.parse("2027-02-01");
+        const charge = prorated ? "ch_upgrade" : "ch_" + (period.getUTCMonth() + 1);
         return Response.json({
           id: "sub_demo",
           customer: "cus_demo",
@@ -95,16 +97,14 @@ describe.skipIf(!db)("subscription reconciliation", () => {
           cancel_at: cancelAt,
           items: { data: [{ id: "si_demo", price: { id: price } }] },
           latest_invoice: {
-            billing_reason: upgraded ? "subscription_update" : "subscription_cycle",
-            id: upgraded ? "in_upgrade" : "in_" + period.getTime(),
-            amount_paid: upgraded ? 1500 : 900,
+            billing_reason: prorated ? "subscription_update" : "subscription_cycle",
+            id: prorated ? "in_upgrade" : "in_" + period.getTime(),
+            amount_paid: prorated ? 1500 : upgraded ? 2900 : 900,
             payments: {
               data: [
                 {
                   status: "paid",
-                  payment: {
-                    charge: upgraded ? "ch_upgrade" : period.getUTCMonth() === 0 ? "ch_1" : "ch_2",
-                  },
+                  payment: { charge },
                 },
               ],
             },
@@ -125,7 +125,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
                   parent: {
                     subscription_item_details: {
                       subscription_item: "si_demo",
-                      proration: upgraded,
+                      proration: prorated,
                     },
                   },
                   pricing: { price_details: { price } },
@@ -349,28 +349,49 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(cancellations()).toHaveLength(2);
     expect(cancellations()[1]?.idempotencyKey).not.toBe(cancellations()[0]?.idempotencyKey);
     expect(cancellations()[1]?.text).toContain("Se desactivó la renovación automática.");
+    // Renewal and a new cancellation may both happen before the next sync.
+    // Leave March's notice pending and verify April supersedes it exactly once.
+    const pendingCancellationIds = async () =>
+      (
+        await isolated.pool.query<{ id: string }>(
+          "SELECT id FROM billing_communications WHERE order_id=$1 AND kind='cancel' AND NOT obsolete AND accepted_at IS NULL",
+          [orderId],
+        )
+      ).rows.map((item) => item.id);
+    let previousIds: string[] = [];
+    for (const end of ["2027-03-01", "2027-04-01"]) {
+      now = period;
+      period = new Date(end);
+      cancelAt = period.getTime() / 1000;
+      await refresh();
+      const ids = await pendingCancellationIds();
+      expect(ids).toHaveLength(1);
+      expect(ids).not.toEqual(previousIds);
+      await refresh();
+      expect(await pendingCancellationIds()).toEqual(ids);
+      expect((await read()).order).toMatchObject({ ending: true, paidUntil: period.toISOString() });
+      previousIds = ids;
+    }
+    await dispatch();
+    await dispatch();
+    expect(cancellations()).toHaveLength(3);
     now = new Date(period.getTime() - 1000);
     expect(await plan()).toBe("league");
     upgraded = false;
     period = new Date("2027-01-01T00:00:00Z");
     expect((await post({ action: "refresh", orderId })).status).toBe(409);
     expect(await plan()).toBe("league");
-    now = new Date("2027-02-01T00:00:00Z");
+    now = new Date("2027-04-01T00:00:00Z");
     status = "canceled";
     await refresh();
     expect((await read()).order).toBeNull();
     expect(await plan()).toBe("free");
-    expect((await read()).receipts).toHaveLength(3);
+    expect((await read()).receipts).toHaveLength(5);
     await dispatch();
-    expect(cancellations()[2]?.text).toContain("La suscripción ha finalizado.");
-    expect(sender.outbox.map((m) => m.subject).sort()).toEqual([
-      "Futrob · Cancelación confirmada",
-      "Futrob · Cancelación confirmada",
-      "Futrob · Cancelación confirmada",
-      "Futrob · Pago confirmado",
-      "Futrob · Pago confirmado",
-      "Futrob · Pago confirmado",
-    ]);
+    expect(cancellations()[3]?.text).toContain("La suscripción ha finalizado.");
+    expect(cancellations()).toHaveLength(4);
+    expect(sender.outbox.filter((m) => m.subject === "Futrob · Pago confirmado")).toHaveLength(5);
+    expect(sender.outbox).toHaveLength(9);
     await modules.authorization.bootstrapInitialSuperuser(asActorId("admin"));
     const admin = (command: unknown, actor = "admin") =>
       app.request("/api/v1/billing/disputes", {

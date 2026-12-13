@@ -70,9 +70,13 @@ export async function recordChange(
       "UPDATE billing_communications SET obsolete=true WHERE order_id=$1 AND kind='due' AND accepted_at IS NULL",
       [order.id],
     );
-  // A paid plan change may keep the same renewal date and cancellation flag.
-  const planChanged = previous.plan_key !== order.plan;
-  if (previous.ending && (!order.ending || order.phase === "closed" || planChanged))
+  // A reactivation and another cancellation can happen between two observations.
+  const newCancellation =
+    order.ending &&
+    (!previous.ending ||
+      previous.plan_key !== order.plan ||
+      previous.paid_until?.getTime() !== order.paidUntil?.getTime());
+  if (previous.ending && (!order.ending || order.phase === "closed" || newCancellation))
     await db.query(
       "UPDATE billing_communications SET obsolete=true WHERE order_id=$1 AND kind='cancel' AND accepted_at IS NULL AND NOT obsolete",
       [order.id],
@@ -120,10 +124,7 @@ export async function recordChange(
       addDays(order.paidUntil, -3),
     );
   }
-  if (
-    (order.phase === "closed" && previous.paid_until) ||
-    (order.ending && (!previous.ending || planChanged))
-  ) {
+  if ((order.phase === "closed" && previous.paid_until) || newCancellation) {
     // The order lock records a transition once. Its ID stays stable across delivery retries.
     await enqueue(
       "cancel",
