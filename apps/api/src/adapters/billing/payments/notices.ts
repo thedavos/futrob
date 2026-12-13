@@ -55,7 +55,7 @@ export function parseNotice(provider: Processor, body: string): PaymentNotice | 
           ? state
           : state === "warning_closed"
             ? "closed"
-            : state === "needs_response" || state === "warning_needs_response"
+            : ["needs_response", "warning_needs_response", "appeal_needs_response"].includes(state)
               ? "open"
               : "review",
     };

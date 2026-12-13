@@ -39,8 +39,17 @@ const subscription = z.object({
   status: z.string(),
   customer: remoteId,
   cancel_at_period_end: z.boolean(),
+  cancel_at: epoch.nullish(),
   items: z.object({
-    data: z.array(z.object({ id: remoteId, price: z.object({ id: remoteId }) })).length(1),
+    data: z
+      .array(
+        z.object({
+          id: remoteId,
+          price: z.object({ id: remoteId }),
+          current_period_end: epoch.optional(),
+        }),
+      )
+      .length(1),
   }),
   latest_invoice: z
     .object({
@@ -166,7 +175,16 @@ export function stripe(
         ),
       );
       if (sub.id !== id) unavailable();
-      const link = { subscription: id, customer: sub.customer, ending: sub.cancel_at_period_end };
+      const item = sub.items.data[0] ?? unavailable();
+      // Flexible portal cancellations set cancel_at alone. A later cancellation still allows the next renewal.
+      const ending = (periodEnd: Date | undefined) =>
+        sub.cancel_at_period_end ||
+        (sub.cancel_at != null && (!periodEnd || sub.cancel_at <= periodEnd));
+      const link = {
+        subscription: id,
+        customer: sub.customer,
+        ending: ending(item.current_period_end),
+      };
       if (["canceled", "incomplete_expired"].includes(sub.status))
         return { ...link, phase: "closed" };
       const invoice = sub.latest_invoice;
@@ -205,7 +223,6 @@ export function stripe(
           authentication = undefined;
         }
       }
-      const item = sub.items.data[0] ?? unavailable();
       const price = item.price.id;
       // A renewal can start with deferred prorations for the previous billing cycle.
       // Match the actual subscription item using either Stripe invoice schema.
@@ -242,6 +259,7 @@ export function stripe(
       return {
         ...link,
         phase: "active",
+        ending: ending(item.current_period_end ?? line.period.end),
         price,
         paidUntil: line.period.end,
         receipt: {

@@ -12,7 +12,10 @@ import {
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 import { recordNotice } from "./notices.ts";
 
-const rowColumns = `provider,external_id AS "externalId",currency,amount::float8 AS amount,reason,status,deadline,receipt AS reference,submitted,created_at AS recorded`;
+const rowColumns = `provider,external_id AS "externalId",currency,amount::float8 AS amount,reason,status,deadline,receipt AS reference,created_at AS recorded`;
+const currentCases = `billing_current_disputes d JOIN (
+  SELECT provider,event_id,provider_status FROM billing_disputes
+) e USING(provider,event_id)`;
 const date = z.date().transform((value) => value.toISOString());
 const caseSchema = disputeRowSchema.extend({ deadline: date.nullable(), recorded: date });
 const fullCase = caseSchema.extend({
@@ -66,9 +69,13 @@ export class PostgresCases implements DisputeRegister {
     return getPgExecutor(this.pool);
   }
   async list(offset: number) {
+    // An initial response doesn't satisfy an appeal. Keep the submission history intact for the report.
     const r = await this.db.query(
-      `SELECT ${rowColumns} FROM billing_current_disputes ORDER BY
- (status='open' AND NOT submitted) DESC,deadline ASC NULLS LAST,created_at DESC,provider,external_id LIMIT 51 OFFSET $1`,
+      `SELECT * FROM (
+        SELECT ${rowColumns}, submitted AND provider_status IS DISTINCT FROM 'appeal_needs_response' AS submitted
+        FROM ${currentCases}
+      ) queue ORDER BY (status='open' AND NOT submitted) DESC, deadline ASC NULLS LAST,
+        recorded DESC,provider,"externalId" LIMIT 51 OFFSET $1`,
       [offset],
     );
     return {
@@ -78,9 +85,8 @@ export class PostgresCases implements DisputeRegister {
   }
   async find(key: DisputeKey) {
     const r = await this.db.query(
-      `SELECT ${rowColumns},order_id,charge_id AS charge,payment_intent,actor_id,paid_until,authentication,
- (SELECT e.provider_status FROM billing_disputes e WHERE e.provider=d.provider AND e.event_id=d.event_id) AS "providerStatus"
- FROM billing_current_disputes d WHERE provider=$1 AND external_id=$2`,
+      `SELECT ${rowColumns},submitted,order_id,charge_id AS charge,payment_intent,actor_id,paid_until,authentication,
+ provider_status AS "providerStatus" FROM ${currentCases} WHERE provider=$1 AND external_id=$2`,
       [key.provider, key.externalId],
     );
     return fullCase.parse(r.rows[0] ?? caseConflict());

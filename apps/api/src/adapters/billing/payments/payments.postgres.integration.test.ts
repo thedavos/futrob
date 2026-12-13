@@ -42,6 +42,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     let preflightChecks = 0;
     let staged = true;
     let status = "incomplete";
+    let cancelAt: number | null = null;
     let now = new Date("2026-12-01T00:00:00Z");
     let period = new Date("2027-01-01T00:00:00Z");
     const processor = stripe(
@@ -89,6 +90,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
           customer: "cus_demo",
           status,
           cancel_at_period_end: false,
+          cancel_at: cancelAt,
           items: { data: [{ id: "si_demo", price: { id: "price_pro" } }] },
           latest_invoice: {
             billing_reason: "subscription_cycle",
@@ -250,9 +252,39 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     period = new Date("2027-02-01T00:00:00Z");
     await refresh();
     expect(await plan()).toBe("pro");
+    // Flexible portal cancellation sets cancel_at alone. Keep the paid service, not the renewal.
+    const queued = async () =>
+      (
+        await isolated.pool.query(
+          `SELECT kind, obsolete FROM billing_communications WHERE order_id=$1
+       AND kind IN ('cancel','reminder') AND accepted_at IS NULL ORDER BY kind, scheduled_at`,
+          [orderId],
+        )
+      ).rows;
+    expect(await queued()).toContainEqual({ kind: "reminder", obsolete: false });
+    cancelAt = period.getTime() / 1000;
+    await refresh();
+    await refresh();
+    expect((await read()).order).toMatchObject({
+      phase: "active",
+      ending: true,
+      paidUntil: period.toISOString(),
+    });
+    expect(await queued()).toEqual([
+      { kind: "cancel", obsolete: false },
+      { kind: "reminder", obsolete: true },
+      { kind: "reminder", obsolete: true },
+    ]);
+    await dispatch();
+    expect(
+      sender.outbox.filter((m) => m.subject === "Futrob · Cancelación confirmada"),
+    ).toHaveLength(1);
+    now = new Date(period.getTime() - 1000);
+    expect(await plan()).toBe("pro");
     period = new Date("2027-01-01T00:00:00Z");
     expect((await post({ action: "refresh", orderId })).status).toBe(409);
     expect(await plan()).toBe("pro");
+    now = new Date("2027-02-01T00:00:00Z");
     status = "canceled";
     await refresh();
     expect((await read()).order).toBeNull();
@@ -260,6 +292,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect((await read()).receipts).toHaveLength(2);
     await dispatch();
     expect(sender.outbox.map((m) => m.subject).sort()).toEqual([
+      "Futrob · Cancelación confirmada",
       "Futrob · Cancelación confirmada",
       "Futrob · Pago confirmado",
       "Futrob · Pago confirmado",
@@ -353,6 +386,39 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       "SELECT detail::jsonb AS snapshot FROM billing_dispute_evidence WHERE kind='submission_requested'",
     );
     expect(snapshot.rows[0].snapshot).toEqual({ text: changed.text, digest: changed.digest });
+    // A new appeal deadline needs attention even after the original response was sent.
+    const due = notice.created + 3600;
+    await sendNotice({
+      ...notice,
+      type: "charge.dispute.updated",
+      id: "evt_appeal",
+      created: notice.created + 1,
+      data: {
+        object: {
+          ...notice.data.object,
+          status: "appeal_needs_response",
+          evidence_details: { due_by: due },
+        },
+      },
+    });
+    expect(await result({ action: "list" })).toMatchObject({
+      cases: [
+        {
+          externalId: key.externalId,
+          status: "open",
+          submitted: false,
+          deadline: new Date(due * 1000).toISOString(),
+        },
+      ],
+    });
+    const appeal = await result({ ...key, action: "report" });
+    if (appeal.kind !== "report") throw new Error("Missing appeal");
+    expect(appeal.text).toContain("appeal_needs_response");
+    expect(appeal.canSubmit).toBe(false);
+    const checks = preflightChecks;
+    expect((await admin({ ...submit, digest: appeal.digest })).status).toBe(409);
+    expect(preflightChecks).toBe(checks);
+    expect(submissions).toBe(1);
     const record = {
       action: "record",
       provider: "stripe",

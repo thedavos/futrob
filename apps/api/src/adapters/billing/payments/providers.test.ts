@@ -92,6 +92,8 @@ describe("processor adapters", () => {
   it("uses only the current Stripe item and accepts a proration-only immediate change", async () => {
     let reason = "subscription_cycle";
     let paged = false;
+    let classic = false;
+    let cancelAt: number | null = null;
     const gateway = stripe(
       async (input) => {
         if (
@@ -113,7 +115,8 @@ describe("processor adapters", () => {
           id: "sub_plan",
           customer: "customer",
           status: "active",
-          cancel_at_period_end: false,
+          cancel_at_period_end: classic,
+          cancel_at: cancelAt,
           items: { data: [{ id: "si_current", price: { id: prices.league } }] },
           latest_invoice: {
             id: "in_change",
@@ -159,7 +162,17 @@ describe("processor adapters", () => {
     });
     paged = true;
     reason = "subscription_cycle";
-    expect(await gateway.inspect(active)).toMatchObject({ paidUntil: new Date(1802900000000) });
+    expect(await gateway.inspect(active)).toMatchObject({
+      paidUntil: new Date(1802900000000),
+      ending: false,
+    });
+    classic = true;
+    expect(await gateway.inspect(active)).toMatchObject({ ending: true });
+    classic = false;
+    cancelAt = 1802900000 + 86400;
+    expect(await gateway.inspect(active)).toMatchObject({ ending: false });
+    cancelAt = 1802900000;
+    expect(await gateway.inspect(active)).toMatchObject({ ending: true });
   });
   it("validates the monthly Culqi plan and requires a successful charge", async () => {
     const responses = [
