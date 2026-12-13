@@ -110,7 +110,7 @@ Configura los archivos locales con estas relaciones:
 | `INTERNAL_JOB_SECRET`           | Mismo valor en web y API para crons y jobs internos.                                  |
 | `RATE_LIMIT_FINGERPRINT_SECRET` | En `apps/api/.env`, un secreto aleatorio independiente (ADR-0034).                    |
 | `FUTROB_API_BASE_URL`           | En web, `http://localhost:8787/api/v1`.                                               |
-| `SENTRY_DSN`                    | Vacío en local. En producción, secreto de Wrangler (web) o del entorno (API y auth).  |
+| `SENTRY_DSN`                    | Vacío en local. En producción, secreto del Worker (web) o del entorno (API y auth).   |
 | `EXPO_PUBLIC_SENTRY_DSN`        | Vacío en local. Expo Go no envía eventos.                                             |
 
 Mantén `ENVIRONMENT=development` en web para el desarrollo local. Los archivos de entorno están excluidos de Git; no publiques sus valores.

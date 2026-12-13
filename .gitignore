@@ -9,6 +9,7 @@ packages/*/dist/
 storybook-static/
 packages/*/storybook-static/
 .wrangler/
+.cloudflare/
 .demo/
 .dev.vars
 coverage/
