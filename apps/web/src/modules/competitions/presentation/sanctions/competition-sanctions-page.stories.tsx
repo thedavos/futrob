@@ -271,6 +271,8 @@ export const NotFound: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Competición no encontrada")).toBeVisible();
+    const personal = canvas.getByRole("link", { name: "Volver al espacio personal" });
+    await expect(personal).toHaveAttribute("href", "/player");
     const exit = canvas.getByRole("link", { name: "Volver a la organización" });
     await expect(exit).toHaveAttribute("href", "/orgs/org-1");
   },
@@ -280,7 +282,9 @@ export const NotFoundPersonal: Story = {
   name: "Competición no encontrada sin acceso al inicio de la organización · 404",
   args: { scenario: "notFoundPersonal" },
   play: async ({ canvasElement }) => {
-    const exit = within(canvasElement).getByRole("link", { name: "Volver al espacio personal" });
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("link", { name: "Volver a la organización" })).toBeNull();
+    const exit = canvas.getByRole("link", { name: "Volver al espacio personal" });
     await expect(exit).toHaveAttribute("href", "/player");
   },
 };

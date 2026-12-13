@@ -168,6 +168,35 @@ function renderRoute(view: "competition" | "team" = "competition") {
   return queryClient;
 }
 
+function renderSanctionsWithWorkspace() {
+  const root = createRootRoute();
+  const sanctions = createRoute({
+    getParentRoute: () => root,
+    path: "/",
+    component: () => (
+      <CompetitionSanctionsRoute competitionId="competition-1" organizationId="org-1" />
+    ),
+  });
+  const personal = createRoute({
+    getParentRoute: () => root,
+    path: "/player",
+    component: () => <h1>Inicio personal</h1>,
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([sanctions, personal]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <I18nProvider initialLocale="es">
+        <RouterProvider router={router} />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -360,30 +389,37 @@ describe("Competition sanctions page", () => {
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
   });
 
-  it("offers a personal exit on 404 until both organization home reads are confirmed", async () => {
+  it("preserves the focused personal exit when the organization exit becomes available after a 404", async () => {
     const pending: ((response: Response) => void)[] = [];
     serve({
       canManage: false,
       list: () => failure(404, "competitions.not_found"),
       organizationAccess: () => new Promise<Response>((resolve) => pending.push(resolve)),
     });
-    renderRoute();
+    renderSanctionsWithWorkspace();
+    const user = userEvent.setup();
 
     expect(await screen.findByText("Competición no encontrada")).toBeTruthy();
     expect(pending).toHaveLength(1);
-    expect(
-      screen.getByRole("link", { name: "Volver al espacio personal" }).getAttribute("href"),
-    ).toBe("/player");
+    const personal = screen.getByRole("link", { name: "Volver al espacio personal" });
+    expect(personal.getAttribute("href")).toBe("/player");
+    await user.tab();
+    expect(document.activeElement).toBe(personal);
     expect(screen.queryByRole("link", { name: "Volver a la organización" })).toBeNull();
     expect(screen.queryByRole("status", { name: "Cargando sanciones" })).toBeNull();
 
     pending[0](organizationPermissions(true, true));
     const exit = await screen.findByRole("link", { name: "Volver a la organización" });
     expect(exit.getAttribute("href")).toBe("/orgs/org-1");
-    expect(screen.queryByRole("link", { name: "Volver al espacio personal" })).toBeNull();
+    expect(document.activeElement).toBe(personal);
+    expect(personal.getAttribute("href")).toBe("/player");
+    expect(screen.getByRole("link", { name: "Volver al espacio personal" })).toBe(personal);
     expect(screen.queryByRole("link", { name: "Volver a la competición" })).toBeNull();
     expect(screen.queryByText("Sin sanciones")).toBeNull();
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
+
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Inicio personal" })).toBeTruthy();
   });
 
   it.each([
@@ -399,31 +435,7 @@ describe("Competition sanctions page", () => {
         list: () => failure(404, "competitions.not_found"),
         organizationAccess,
       });
-      const root = createRootRoute();
-      const sanctions = createRoute({
-        getParentRoute: () => root,
-        path: "/",
-        component: () => (
-          <CompetitionSanctionsRoute competitionId="competition-1" organizationId="org-1" />
-        ),
-      });
-      const personal = createRoute({
-        getParentRoute: () => root,
-        path: "/player",
-        component: () => <h1>Inicio personal</h1>,
-      });
-      const router = createRouter({
-        routeTree: root.addChildren([sanctions, personal]),
-        history: createMemoryHistory({ initialEntries: ["/"] }),
-      });
-      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-      render(
-        <QueryClientProvider client={client}>
-          <I18nProvider initialLocale="es">
-            <RouterProvider router={router} />
-          </I18nProvider>
-        </QueryClientProvider>,
-      );
+      const client = renderSanctionsWithWorkspace();
 
       await screen.findByText("Competición no encontrada");
       await waitFor(() => expect(client.isFetching()).toBe(0));

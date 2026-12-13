@@ -174,15 +174,16 @@ export function CompetitionSanctionsPageView({
           case "not_found":
             return (
               <AccessDeniedState
-                description={t("sanctions.list.notFound.description")}
-                exit={
+                additionalExit={
                   state.canOpenOrganization
                     ? {
                         label: t("common.backToOrganization"),
                         link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId" />,
                       }
-                    : { label: t("player.backToWorkspace"), link: <Link to="/player" /> }
+                    : undefined
                 }
+                description={t("sanctions.list.notFound.description")}
+                exit={{ label: t("player.backToWorkspace"), link: <Link to="/player" /> }}
                 title={t("sanctions.list.notFound.title")}
               />
             );
