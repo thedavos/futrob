@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useQuery } from "@tanstack/react-query";
+import { createAuthClient } from "better-auth/react";
+import { cleanStores } from "nanostores";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -31,22 +32,11 @@ const { isSuperuser } = vi.hoisted(() => ({
 }));
 
 let sessionName = "Alex";
-function readSession() {
-  return { user: { id: "user-1", name: sessionName, email: "alex@example.test" } };
-}
+let failSessionRefresh = false;
+let auth: ReturnType<typeof createAuthClient>;
 vi.mock("@/modules/identity/auth-client.ts", () => ({
-  authClient: {
-    useSession: () =>
-      useQuery({
-        queryKey: ["test-session"],
-        initialData: readSession,
-        queryFn: readSession,
-      }),
-    updateUser: async ({ name }: { name: string }) => {
-      sessionName = name;
-      return { error: null };
-    },
-    changePassword: vi.fn(),
+  get authClient() {
+    return auth;
   },
 }));
 vi.mock("@/modules/teams/presentation/player-queries.ts", async (importOriginal) => ({
@@ -79,6 +69,24 @@ const viewport = {
 
 beforeEach(() => {
   sessionName = "Alex";
+  failSessionRefresh = false;
+  auth = createAuthClient({
+    baseURL: "http://localhost/api/auth",
+    sessionOptions: { refetchOnWindowFocus: false },
+    fetchOptions: {
+      customFetchImpl: async (url, init) => {
+        if (String(url).endsWith("/update-user")) {
+          sessionName = JSON.parse(String(init?.body)).name;
+          return Response.json({ status: true });
+        }
+        if (failSessionRefresh) return Response.json({ code: "offline" }, { status: 503 });
+        return Response.json({
+          session: { id: "session-1" },
+          user: { id: "user-1", name: sessionName, email: "alex@example.test" },
+        });
+      },
+    },
+  });
   isSuperuser.mockReturnValue({ allowed: false });
   vi.stubGlobal("PointerEvent", MouseEvent);
   viewport.wide = false;
@@ -111,6 +119,8 @@ beforeEach(() => {
 let savedLayout = "navigation";
 afterEach(() => {
   cleanup();
+  // Dispose Better Auth listeners before jsdom tears down the window.
+  cleanStores(...Object.values(auth.$store.atoms));
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -270,25 +280,36 @@ describe("account menu in mobile navigation", () => {
     expect(name).toHaveFocus();
   });
 
-  it.each([false, true])(
-    "refreshes the page after saving in Account (draft: %s)",
-    async (editing) => {
+  it.each([
+    { draft: undefined, offline: false, expected: "Lucía Díaz", initials: "LD" },
+    { draft: "Alex ", offline: false, expected: "Lucía Díaz", initials: "LD" },
+    { draft: "Mi borrador", offline: false, expected: "Mi borrador", initials: "MB" },
+    { draft: undefined, offline: true, expected: "Lucía Díaz", initials: "LD" },
+  ])(
+    "syncs a saved name across editors (draft: $draft, session refresh fails: $offline)",
+    async ({ draft, offline, expected, initials }) => {
       renderMobileShell("/player/profile");
       const pageName = await screen.findByLabelText("Nombre visible");
-      if (editing) fireEvent.change(pageName, { target: { value: "Mi borrador" } });
+      if (draft) fireEvent.change(pageName, { target: { value: draft } });
       const user = await openAccountMenu();
       await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
       const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
-      fireEvent.change(within(dialog).getByLabelText("Nombre visible"), {
-        target: { value: "Lucía Díaz" },
-      });
-      await user.click(within(dialog).getByRole("button", { name: "Guardar perfil" }));
+      const editor = within(dialog).getByLabelText("Nombre visible");
+      fireEvent.change(editor, { target: { value: "Lucía Díaz" } });
+      failSessionRefresh = offline;
+      const save = within(dialog).getByRole("button", { name: "Guardar perfil" });
+      await user.click(save);
       await within(dialog).findByText(/Perfil guardado/);
+      expect(sessionName).toBe("Lucía Díaz");
+      expect(editor).toHaveValue("Lucía Díaz");
+      const dialogIdentity = within(dialog).getByRole("region", { name: "Identidad visible" });
+      expect(within(dialogIdentity).getByText("LD")).toBeInTheDocument();
+      expect(save).toBeDisabled();
       await user.keyboard("{Escape}");
       await waitFor(() => expect(dialog).not.toBeInTheDocument());
-      expect(pageName).toHaveValue(editing ? "Mi borrador" : "Lucía Díaz");
+      expect(pageName).toHaveValue(expected);
       const identity = screen.getByRole("region", { name: "Identidad visible" });
-      expect(within(identity).getByText(editing ? "MB" : "LD")).toBeInTheDocument();
+      expect(within(identity).getByText(initials)).toBeInTheDocument();
     },
   );
 

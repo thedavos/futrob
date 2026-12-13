@@ -40,6 +40,12 @@ export function ProfileEditor({
   const emailHintId = `${id}-email-hint`;
   // Both editors follow the session unless this one has its own unsaved edit.
   const [draft, setDraft] = useState<string | null>(null);
+  // Keep spaces while typing, but only carry actual edits across session changes.
+  const [previousName, setPreviousName] = useState(identity.name);
+  if (previousName !== identity.name) {
+    setPreviousName(identity.name);
+    if (draft?.trim() === previousName || draft?.trim() === identity.name) setDraft(null);
+  }
   const name = draft ?? identity.name;
   const mutation = useMutation({ mutationFn: save, onSuccess: () => setDraft(null) });
   // A failed save keeps the typed name, and with it the guard.

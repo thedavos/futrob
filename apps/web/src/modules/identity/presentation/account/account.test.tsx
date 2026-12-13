@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -17,7 +26,11 @@ import {
   resetLiveStatus,
   useLiveStatus,
 } from "@/shared/presentation/live-status-region.tsx";
-import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import {
+  createTestQueryClient,
+  QueryTestProvider,
+} from "@/shared/presentation/query/query-test-utils.tsx";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { ProfileEditor } from "./profile-editor.tsx";
 import { SettingsDialog, type AccountSection } from "./settings-dialog.tsx";
@@ -27,6 +40,7 @@ import {
   PlayerProfileIdentitySkeleton,
 } from "./player-profile-skeleton.tsx";
 import type { AccountAuth } from "./account-auth.ts";
+import { useMeBootstrapQuery } from "../identity-queries.ts";
 import { AccountDeletionGate } from "../account-deletion-gate.tsx";
 import {
   ensureIdentityEpoch,
@@ -70,11 +84,13 @@ function frame(
   children: ReactNode,
   persistLocale: (locale: string) => Promise<void> = async () => undefined,
 ) {
-  return render(
+  const client = createTestQueryClient();
+  const view = render(
     <I18nProvider initialLocale="es" persistLocale={persistLocale}>
-      <QueryTestProvider>{children}</QueryTestProvider>
+      <QueryTestProvider client={client}>{children}</QueryTestProvider>
     </I18nProvider>,
   );
+  return { ...view, client };
 }
 
 describe("personal account", () => {
@@ -765,23 +781,166 @@ describe("account dialog", () => {
       expect(error).not.toBeInTheDocument();
     });
 
-    it("locks the app if the availability refresh discovers a scheduled deletion", async () => {
-      let scheduled = false;
-      stubApi({
-        "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
-        "GET /api/v1/identity/account/deletion": () =>
-          Response.json(scheduled ? SCHEDULED : ACTIVE),
+    function pendingRead() {
+      let resolve!: (response: Response) => void;
+      const promise = new Promise<Response>((finish) => {
+        resolve = finish;
       });
-      await openAccount(fakeAuth(), undefined, "preferences", true);
+      return { promise, resolve };
+    }
+
+    async function openWithPendingBootstrap(readDeletion: FetchRoute, cancelDeletion?: FetchRoute) {
+      const pending = pendingRead();
+      const bootstrap = {
+        onboarding: {
+          completed: true,
+          completedAt: "2026-09-01T00:00:00.000Z",
+          version: 1,
+          path: "player",
+          currentStep: null,
+        },
+        preferences: { sidebarLayout: "navigation" },
+        postAuthDestination: { kind: "personal" },
+        memberships: [],
+        accessibleCompetitions: [],
+        organizationCompetitions: [],
+        player: { profile: null, gameAccounts: [], externalClubs: [] },
+        teams: { teams: [], activeRosterMembershipId: null },
+      };
+      const calls = stubApi({
+        "/api/v1/identity/preferences": () => Response.json(bootstrap.preferences),
+        "GET /api/v1/identity/account/deletion": readDeletion,
+        ...(cancelDeletion && { "DELETE /api/v1/identity/account/deletion": cancelDeletion }),
+        "GET /api/v1/me/bootstrap": () => pending.promise,
+      });
+      const { client } = await openAccount(fakeAuth(), undefined, "preferences", true);
+      client.setQueryDefaults(queryKeys.identity.onboardingStatus(), { gcTime: Infinity });
+      const { result } = renderHook(() => useMeBootstrapQuery(true), {
+        wrapper: ({ children }) => (
+          <QueryTestProvider client={client}>{children}</QueryTestProvider>
+        ),
+      });
+      await waitFor(() =>
+        expect(calls.some(({ path }) => path === "/api/v1/me/bootstrap")).toBe(true),
+      );
+      return {
+        client,
+        async finish(deletion: typeof ACTIVE | typeof SCHEDULED) {
+          pending.resolve(Response.json({ ...bootstrap, deletion }));
+          await waitFor(() => expect(result.current.isSuccess).toBe(true));
+          expect(client.getQueryData(queryKeys.identity.onboardingStatus())).toEqual(
+            bootstrap.onboarding,
+          );
+        },
+      };
+    }
+
+    const graceTitle = { name: "Tu cuenta se eliminará el 10 de diciembre de 2026" };
+
+    it("keeps the grace screen when an older bootstrap returns active after Account sees scheduled", async () => {
+      let scheduled = false;
+      const { client, finish } = await openWithPendingBootstrap(() =>
+        Response.json(scheduled ? SCHEDULED : ACTIVE),
+      );
       scheduled = true;
       await openDelete();
-      expect(
-        await screen.findByRole("heading", {
-          name: "Tu cuenta se eliminará el 10 de diciembre de 2026",
-        }),
-      ).toBeVisible();
+      const heading = await screen.findByRole("heading", graceTitle);
+      await finish(ACTIVE);
+      expect(client.getQueryData(queryKeys.identity.accountDeletion())).toMatchObject(SCHEDULED);
+      expect(heading).toBeVisible();
       expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
     });
+
+    it.each([true, false])(
+      "rechecks a scheduled bootstrap after a concurrent active gate read (still scheduled: %s)",
+      async (scheduled) => {
+        const read = vi.fn(() => Response.json(ACTIVE));
+        const { client, finish } = await openWithPendingBootstrap(read);
+        const queryKey = queryKeys.identity.accountDeletion();
+        await client.refetchQueries({ queryKey, exact: true });
+        expect(read).toHaveBeenCalledTimes(2);
+        const latest = scheduled ? SCHEDULED : ACTIVE;
+        read.mockImplementation(() => Response.json(latest));
+        await finish(SCHEDULED);
+        await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+        await waitFor(() => expect(client.isFetching({ queryKey })).toBe(0));
+        expect(client.getQueryData(queryKey)).toMatchObject(latest);
+        if (scheduled) expect(await screen.findByRole("heading", graceTitle)).toBeVisible();
+        else expect(screen.getByRole("dialog", { name: "Cuenta" })).toBeVisible();
+      },
+    );
+
+    it.each([
+      { source: "bootstrap", scheduled: true },
+      { source: "bootstrap", scheduled: false },
+      { source: "Account", scheduled: true },
+      { source: "Account", scheduled: false },
+    ])(
+      "confirms a deletion seen by $source during a gate read (still scheduled: $scheduled)",
+      async ({ source, scheduled }) => {
+        const older = pendingRead();
+        const confirmation = pendingRead();
+        const read = vi
+          .fn<FetchRoute>()
+          .mockReturnValueOnce(Response.json(ACTIVE))
+          .mockReturnValueOnce(older.promise);
+        if (source === "Account") read.mockReturnValueOnce(Response.json(SCHEDULED));
+        read.mockReturnValueOnce(confirmation.promise);
+        const { client, finish } = await openWithPendingBootstrap(read);
+        const queryKey = queryKeys.identity.accountDeletion();
+        const refresh = client.refetchQueries({ queryKey, exact: true });
+        await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        if (source === "bootstrap") await finish(SCHEDULED);
+        else await openDelete();
+        const heading = await screen.findByRole("heading", graceTitle);
+        await act(async () => {
+          older.resolve(Response.json(ACTIVE));
+          await refresh;
+        });
+        expect(client.getQueryData(queryKey)).toMatchObject(SCHEDULED);
+        expect(heading).toBeVisible();
+        expect(read).toHaveBeenCalledTimes(source === "Account" ? 4 : 3);
+        const latest = scheduled ? SCHEDULED : ACTIVE;
+        confirmation.resolve(Response.json(latest));
+        await waitFor(() => expect(client.isFetching({ queryKey })).toBe(0));
+        expect(client.getQueryData(queryKey)).toMatchObject(latest);
+        if (scheduled) expect(heading).toBeVisible();
+        else expect(await screen.findByRole("dialog", { name: "Cuenta" })).toBeVisible();
+      },
+    );
+
+    it.each(["cancel", "retry"])(
+      "keeps the grace date and lets the user %s after a failed confirmation",
+      async (action) => {
+        const older = pendingRead();
+        const read = vi
+          .fn<FetchRoute>()
+          .mockReturnValueOnce(Response.json(ACTIVE))
+          .mockReturnValueOnce(older.promise)
+          .mockReturnValueOnce(Response.json({ code: "api.internal" }, { status: 503 }))
+          .mockReturnValueOnce(Response.json(ACTIVE));
+        const cancel = vi.fn(() => Response.json(ACTIVE));
+        const { client, finish } = await openWithPendingBootstrap(read, cancel);
+        const queryKey = queryKeys.identity.accountDeletion();
+        const refresh = client.refetchQueries({ queryKey, exact: true });
+        await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        await finish(SCHEDULED);
+        await waitFor(() => expect(client.getQueryState(queryKey)?.status).toBe("error"));
+        await act(async () => {
+          older.resolve(Response.json(ACTIVE));
+          await refresh;
+        });
+        expect(screen.getByRole("heading", graceTitle)).toBeVisible();
+        expect(screen.queryByRole("dialog", { name: "Cuenta" })).toBeNull();
+        const cancelButton = screen.getByRole("button", { name: "Cancelar eliminación" });
+        const retryButton = screen.getByRole("button", { name: "Reintentar" });
+        expect(cancelButton).toBeEnabled();
+        fireEvent.click(action === "cancel" ? cancelButton : retryButton);
+        expect(await screen.findByRole("dialog", { name: "Cuenta" })).toBeVisible();
+        expect(cancel).toHaveBeenCalledTimes(action === "cancel" ? 1 : 0);
+        expect(read).toHaveBeenCalledTimes(action === "cancel" ? 3 : 4);
+      },
+    );
 
     it("explains each responsibility to hand over instead of offering the request", async () => {
       stubApi({
@@ -857,15 +1016,19 @@ describe("account dialog", () => {
 
 describe("account deletion grace period", () => {
   it("shows only the date and the way to cancel, and cancelling restores the app", async () => {
-    let status: unknown = SCHEDULED;
-    stubApi({
-      "GET /api/v1/identity/account/deletion": () => Response.json(status),
-      "DELETE /api/v1/identity/account/deletion": () => {
-        status = ACTIVE;
-        return Response.json(ACTIVE);
-      },
+    let finishRead!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finishRead = resolve;
     });
-    frame(
+    const read = vi
+      .fn<FetchRoute>()
+      .mockReturnValueOnce(Response.json(SCHEDULED))
+      .mockReturnValueOnce(pending);
+    stubApi({
+      "GET /api/v1/identity/account/deletion": read,
+      "DELETE /api/v1/identity/account/deletion": () => Response.json(ACTIVE),
+    });
+    const { client } = frame(
       <AccountDeletionGate signOut={async () => undefined}>
         <p>Inicio del jugador</p>
       </AccountDeletionGate>,
@@ -878,9 +1041,17 @@ describe("account deletion grace period", () => {
     ).toBeVisible();
     expect(screen.queryByText("Inicio del jugador")).toBeNull();
 
+    const queryKey = queryKeys.identity.accountDeletion();
+    const refresh = client.refetchQueries({ queryKey, exact: true });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar eliminación" }));
-
-    expect(await screen.findByText("Inicio del jugador")).toBeVisible();
+    const home = await screen.findByText("Inicio del jugador");
+    await act(async () => {
+      finishRead(Response.json(SCHEDULED));
+      await refresh;
+    });
+    expect(client.getQueryData(queryKey)).toMatchObject(ACTIVE);
+    expect(home).toBeVisible();
   });
 });
 
