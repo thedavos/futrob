@@ -47,6 +47,7 @@ export function parseNotice(provider: Processor, body: string): PaymentNotice | 
       intent: d.payment_intent ?? undefined,
       occurred: new Date(data.created * 1000),
       reason: d.reason ?? type,
+      providerStatus: state,
       deadline: d.evidence_details?.due_by ? new Date(d.evidence_details.due_by * 1000) : undefined,
       status: refund
         ? state
@@ -54,7 +55,7 @@ export function parseNotice(provider: Processor, body: string): PaymentNotice | 
           ? state
           : state === "warning_closed"
             ? "closed"
-            : state.endsWith("needs_response")
+            : state === "needs_response" || state === "warning_needs_response"
               ? "open"
               : "review",
     };
@@ -124,8 +125,8 @@ export async function recordNotice(pool: Pool, n: PaymentNotice, actor: ActorId 
   else
     await getPgExecutor(pool).query(
       `INSERT INTO billing_disputes
- (provider,event_id,external_id,created_at,reference,payment_intent,charge_id,amount,currency,status,actor_id,reason,deadline)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT DO NOTHING`,
-      [...columns, n.reason, n.deadline],
+ (provider,event_id,external_id,created_at,reference,payment_intent,charge_id,amount,currency,status,actor_id,reason,deadline,provider_status)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT DO NOTHING`,
+      [...columns, n.reason, n.deadline, n.providerStatus],
     );
 }

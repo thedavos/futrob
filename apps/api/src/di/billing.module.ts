@@ -1,10 +1,10 @@
 import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
 import { evidencePdf } from "@/adapters/billing/payments/report-pdf.ts";
-import { ManageDisputes } from "@/application/billing/disputes.ts";
 import { PostgresCases } from "@/adapters/billing/payments/cases.ts";
 import { billingActivity } from "@/adapters/notifications/billing-activity.ts";
 import { RequirePremiumAnalyticsUseCase } from "@futrob/analytics";
 import {
+  ManageDisputes,
   PaymentsUseCase,
   type PaymentSettings,
   AssignOrganizationPlanUseCase,

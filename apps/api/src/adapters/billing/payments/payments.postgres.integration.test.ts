@@ -39,6 +39,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
   it("serializes checkout, authenticates notifications and grants only a paid period", async () => {
     let sessions = 0;
     let submissions = 0;
+    let preflightChecks = 0;
     let staged = true;
     let status = "incomplete";
     let now = new Date("2026-12-01T00:00:00Z");
@@ -52,6 +53,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
             expect(String(init.body)).toContain("submit=true");
             return Response.json({ id: "dp_test", status: "under_review" });
           }
+          preflightChecks++;
           return Response.json({
             id: "dp_test",
             charge: "ch_1",
@@ -75,6 +77,13 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         if (path === "/v1/checkout/sessions/cs_demo")
           return Response.json({ status: "complete", subscription: "sub_demo" });
         expect(path).toBe("/v1/subscriptions/sub_demo");
+        // Simulate an account whose pre-Basil default rejects invoice.payments.
+        const version = new Headers(init?.headers).get("Stripe-Version") ?? "2024-06-20";
+        expect(new URL(String(input)).searchParams.getAll("expand[]")).toContain(
+          "latest_invoice.payments",
+        );
+        if (version !== "2025-09-30.clover")
+          return Response.json({ error: "unsupported expansion" }, { status: 400 });
         return Response.json({
           id: "sub_demo",
           customer: "cus_demo",
@@ -85,7 +94,14 @@ describe.skipIf(!db)("subscription reconciliation", () => {
             billing_reason: "subscription_cycle",
             id: "in_" + period.getTime(),
             amount_paid: 900,
-            charge: period.getUTCMonth() === 0 ? "ch_1" : "ch_2",
+            payments: {
+              data: [
+                {
+                  status: "paid",
+                  payment: { charge: period.getUTCMonth() === 0 ? "ch_1" : "ch_2" },
+                },
+              ],
+            },
             currency: "usd",
             status: "paid",
             status_transitions: { paid_at: now.getTime() / 1000 },
@@ -274,19 +290,38 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         },
       },
     };
-    const payload = JSON.stringify(notice);
-    const when = now.getTime() / 1000;
-    const mac = createHmac("sha256", "secret")
-      .update(when + "." + payload)
-      .digest("hex");
-    for (let i = 0; i < 2; i++) {
+    const sendNotice = async (event: typeof notice) => {
+      const payload = JSON.stringify(event);
+      const when = now.getTime() / 1000;
+      const mac = createHmac("sha256", "secret")
+        .update(when + "." + payload)
+        .digest("hex");
       const response = await app.request("/api/v1/billing/webhooks/stripe", {
         method: "POST",
         body: payload,
         headers: { "stripe-signature": "t=" + when + ",v1=" + mac },
       });
       expect(response.status).toBe(204);
-    }
+    };
+    // An inquiry and a formal dispute may concern exactly the same charge.
+    await sendNotice({
+      ...notice,
+      id: "evt_inquiry",
+      created: notice.created - 60,
+      data: { object: { ...notice.data.object, status: "warning_needs_response" } },
+    });
+    const inquiry = await result({ ...key, action: "report" });
+    if (inquiry.kind !== "report") throw new Error("Missing inquiry");
+    expect(inquiry.text).toContain("warning_needs_response");
+    expect(inquiry.text).toContain("test@example.org");
+    expect(inquiry.canSubmit).toBe(false);
+    expect(
+      (await admin({ ...key, action: "submit", digest: inquiry.digest, approved: true })).status,
+    ).toBe(409);
+    expect(preflightChecks).toBe(0);
+    expect(submissions).toBe(0);
+    await sendNotice(notice);
+    await sendNotice(notice);
     expect((await admin({ action: "list" }, "organizer")).status).toBe(403);
     expect((await admin({ ...key, action: "pdf" }, "outsider")).status).toBe(403);
     expect(await result({ action: "list" })).toMatchObject({

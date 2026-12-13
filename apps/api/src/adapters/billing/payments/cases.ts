@@ -2,19 +2,23 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Pool } from "pg";
 import type { ActorId } from "@futrob/shared-kernel";
-import type { DisputeCommand, DisputeRow } from "@futrob/api-contracts";
 import { disputeRowSchema } from "@futrob/api-contracts";
-import { disputeReview, InvalidSubscription } from "@futrob/billing";
+import {
+  type DisputeEntry,
+  type DisputeKey,
+  type DisputeRegister,
+  InvalidSubscription,
+} from "@futrob/billing";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 import { recordNotice } from "./notices.ts";
 
-export type CaseKey = Pick<DisputeRow, "provider" | "externalId">;
 const rowColumns = `provider,external_id AS "externalId",currency,amount::float8 AS amount,reason,status,deadline,receipt AS reference,submitted,created_at AS recorded`;
 const date = z.date().transform((value) => value.toISOString());
 const caseSchema = disputeRowSchema.extend({ deadline: date.nullable(), recorded: date });
 const fullCase = caseSchema.extend({
   order_id: z.string().nullable(),
-  charge_id: z.string().nullable(),
+  charge: z.string().nullable(),
+  providerStatus: z.string().nullable(),
   actor_id: z.string().nullable(),
   paid_until: z.date().nullable(),
   authentication: z.string().nullable(),
@@ -53,7 +57,7 @@ type Activity = (
   start: Date,
   end: Date,
 ) => Promise<{ kind: string; total: number; buyer: number; first: Date; last: Date }[]>;
-export class PostgresCases {
+export class PostgresCases implements DisputeRegister {
   constructor(
     private readonly pool: Pool,
     private readonly activity: Activity,
@@ -68,20 +72,20 @@ export class PostgresCases {
       [offset],
     );
     return {
-      kind: "list" as const,
       cases: r.rows.slice(0, 50).map((item) => caseSchema.parse(item)),
       more: r.rows.length > 50,
     };
   }
-  async find(key: CaseKey) {
+  async find(key: DisputeKey) {
     const r = await this.db.query(
-      `SELECT ${rowColumns},order_id,charge_id,payment_intent,actor_id,paid_until,authentication
- FROM billing_current_disputes WHERE provider=$1 AND external_id=$2`,
+      `SELECT ${rowColumns},order_id,charge_id AS charge,payment_intent,actor_id,paid_until,authentication,
+ (SELECT e.provider_status FROM billing_disputes e WHERE e.provider=d.provider AND e.event_id=d.event_id) AS "providerStatus"
+ FROM billing_current_disputes d WHERE provider=$1 AND external_id=$2`,
       [key.provider, key.externalId],
     );
     return fullCase.parse(r.rows[0] ?? caseConflict());
   }
-  async record(actor: ActorId, input: Extract<DisputeCommand, { action: "record" }>, now: Date) {
+  async record(actor: ActorId, input: DisputeEntry, now: Date) {
     const refund = input.status === "refund";
     const linked = await this.db.query(
       `SELECT e.order_id FROM billing_payment_evidence e JOIN billing_receipts r USING(order_id,reference)
@@ -116,19 +120,20 @@ export class PostgresCases {
       actor,
     );
   }
-  async log(key: CaseKey, actor: ActorId, kind: string, detail: string) {
+  async log(key: DisputeKey, actor: ActorId, kind: string, detail: string) {
     const item = await this.find(key);
     await this.db.query(
       `INSERT INTO billing_dispute_evidence(order_id,provider,external_id,actor_id,kind,detail) VALUES($1,$2,$3,$4,$5,$6)`,
       [item.order_id, key.provider, key.externalId, actor, kind, detail],
     );
   }
-  async report(key: CaseKey, now: Date) {
+  async report(key: DisputeKey) {
     const item = await this.find(key);
     const ref = item.reference;
     const lines = [
       "Futrob | Digital service for managing football competitions",
       "Case " + item.externalId + " / " + item.provider + " / " + item.status,
+      "Provider status " + (item.providerStatus ?? "unknown"),
       "Recorded " +
         item.recorded +
         " / " +
@@ -136,7 +141,7 @@ export class PostgresCases {
       "Disputed amount (minor units) " + item.amount + " " + item.currency,
       "Reason " + JSON.stringify(item.reason),
       "Response deadline " + (item.deadline ?? "unknown"),
-      "Receipt " + (ref ?? "not matched") + " / Charge " + (item.charge_id ?? "unknown"),
+      "Receipt " + (ref ?? "not matched") + " / Charge " + (item.charge ?? "unknown"),
       "3DS result " + (item.authentication ?? "not reported"),
     ];
     const result = await this.db.query(
@@ -241,7 +246,7 @@ export class PostgresCases {
         );
       const refunds = await this.db.query(
         `SELECT DISTINCT ON (external_id) * FROM billing_refunds WHERE provider=$1 AND (reference=$2 OR payment_intent=$3 OR charge_id=$4) ORDER BY external_id,created_at DESC`,
-        [key.provider, ref, item.payment_intent, item.charge_id],
+        [key.provider, ref, item.payment_intent, item.charge],
       );
       lines.push("", "REFUND RECORDS");
       for (const r of refunds.rows) {
@@ -275,24 +280,14 @@ export class PostgresCases {
     for (const r of notes.rows)
       lines.push(date.parse(r.recorded_at) + " " + JSON.stringify(r.detail));
     const body = lines.join("\n");
-    const decision = disputeReview({
-      provider: key.provider,
-      status: item.status,
-      deadline: item.deadline ? new Date(item.deadline) : null,
-      now,
-      submitted: item.submitted,
-      linked: !!p && p.paid_currency === item.currency && p.paid_amount >= item.amount,
-      signed: !item.actor_id,
-      charge: item.charge_id,
-      used,
-      refunded,
-    });
     return {
-      kind: "report" as const,
+      item,
       text: body,
       digest: createHash("sha256").update(body).digest("hex"),
-      ...decision,
-      canSubmit: decision.canSubmit && body.length <= 19000,
+      linked: !!p && p.paid_currency === item.currency && p.paid_amount >= item.amount,
+      signed: !item.actor_id,
+      used,
+      refunded,
     };
   }
 }

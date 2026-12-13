@@ -115,4 +115,10 @@ export { CheckoutDeclined } from "./domain/errors/billing.errors.ts";
 export * from "./application/payments/payments.use-case.ts";
 export { MONTHLY_PRICE_USD } from "./domain/value-objects/plan-key.ts";
 export * from "./domain/policies/checkout-consent.ts";
-export { disputeReview } from "./domain/policies/dispute-review.ts";
+export { disputeReview, STRIPE_RESPONSE_STATUS } from "./domain/policies/dispute-review.ts";
+export type * from "./domain/ports/dispute-register.port.ts";
+export {
+  ManageDisputes,
+  type ManageDisputesInput,
+  type ManageDisputesResult,
+} from "./application/manage-disputes/manage-disputes.use-case.ts";

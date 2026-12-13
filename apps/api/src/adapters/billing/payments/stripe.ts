@@ -1,4 +1,4 @@
-import type { PaymentProviderPort } from "@futrob/billing";
+import { STRIPE_RESPONSE_STATUS, type PaymentProviderPort } from "@futrob/billing";
 import { z } from "zod";
 import {
   epoch,
@@ -73,7 +73,10 @@ export function stripe(
   secret: string,
   hook: string,
 ): PaymentProviderPort {
-  const api = transport(fetcher, "https://api.stripe.com/v1", secret);
+  // Pin the invoice payments expansion and subscription item schema independently of the account default.
+  const api = transport(fetcher, "https://api.stripe.com/v1", secret, {
+    "Stripe-Version": "2025-09-30.clover",
+  });
   return {
     key: "stripe",
     prices,
@@ -119,7 +122,7 @@ export function stripe(
         .object({
           id: remoteId,
           charge: remoteId,
-          status: z.literal("needs_response"),
+          status: z.literal(STRIPE_RESPONSE_STATUS),
           amount: z.literal(expected.amount),
           currency: z.literal(expected.currency.toLowerCase()),
           reason: z.literal(expected.reason),
@@ -145,7 +148,7 @@ export function stripe(
             { idempotency: "futrob-dispute-" + id },
           ),
         );
-      if (result.id !== id || result.status === "needs_response") unavailable();
+      if (result.id !== id || result.status === STRIPE_RESPONSE_STATUS) unavailable();
     },
     async inspect(o) {
       let id = o.subscription;

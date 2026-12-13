@@ -16,7 +16,12 @@ export function url(value: string) {
 export function planUrl(origin: string, o: PaymentOrder) {
   return new URL("/orgs/" + encodeURIComponent(o.organizationId) + "/settings/plan", origin).href;
 }
-export function transport(fetcher: typeof fetch, origin: string, key: string) {
+export function transport(
+  fetcher: typeof fetch,
+  origin: string,
+  key: string,
+  extraHeaders: Readonly<Record<string, string>> = {},
+) {
   return async (
     path: string,
     body?:
@@ -29,6 +34,7 @@ export function transport(fetcher: typeof fetch, origin: string, key: string) {
   ) => {
     const form = body instanceof URLSearchParams;
     const headers = new Headers({
+      ...extraHeaders,
       Authorization: "Bearer " + key,
       "Content-Type": form ? "application/x-www-form-urlencoded" : "application/json",
     });

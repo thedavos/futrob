@@ -26,4 +26,5 @@ export interface PaymentNotice {
   deadline?: Date;
   occurred: Date;
   status: string;
+  providerStatus?: string;
 }
