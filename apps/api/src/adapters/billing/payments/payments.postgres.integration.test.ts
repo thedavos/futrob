@@ -724,5 +724,17 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       await app.request(path + "plan", { headers }),
     );
     expect(plan.plan.key).toBe("pro");
+    expect(plan.recentChanges.map((entry) => entry.changedByActorId)).toEqual([
+      "system:billing",
+      "system:billing",
+    ]);
+    expect(
+      (
+        await isolated.pool.query(
+          "SELECT changed_by_actor_id FROM billing_plan_changes WHERE organization_id=$1",
+          [organizationId],
+        )
+      ).rows,
+    ).toEqual([{ changed_by_actor_id: null }, { changed_by_actor_id: null }]);
   });
 });

@@ -30,7 +30,7 @@ La ruta web y el BFF usan `POST /api/v1/organizations/{organizationId}/billing/p
 
 La API Node consulta la cola cada 15 segundos. Las notificaciones válidas adelantan la comprobación. Un pedido pendiente se vuelve a consultar a los 45 segundos durante los primeros 15 minutos y luego cada 30 minutos. Las suscripciones activas se comprueban cada seis horas. **Verificar pago** permite consultar antes. Mantén al menos una instancia activa. La fecha pagada limita el acceso a siete días adicionales aunque el proveedor deje de responder. El impago inicial nunca concede acceso. Una cancelación efectiva lo retira sin borrar competiciones.
 
-El historial muestra los últimos 24 cobros observados. El proveedor es la fuente contable para liquidaciones, comisiones, devoluciones, disputas, facturas y periodos omitidos durante una caída prolongada. Las devoluciones y contracargos requieren revisión manual y, cuando corresponda, cancelar la suscripción en el proveedor. Los cambios automáticos se auditan con actor nulo.
+El historial muestra los últimos 24 cobros observados. En la API v1, `recentChanges[].changedByActorId` reserva `system:billing` para cambios automáticos. El registro de auditoría conserva el actor nulo y el identificador de sistema no corresponde a una cuenta de usuario. El proveedor es la fuente contable para liquidaciones, comisiones, devoluciones, disputas, facturas y periodos omitidos durante una caída prolongada. Las devoluciones y contracargos requieren revisión manual y, cuando corresponda, cancelar la suscripción en el proveedor. Los cambios automáticos se auditan con actor nulo.
 
 ## Disputas y reembolsos
 

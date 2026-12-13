@@ -58,7 +58,8 @@ export function organizationPlanDto(overview: OrganizationPlanUsage) {
     pendingRequest: overview.pendingRequest ? planRequestDto(overview.pendingRequest) : null,
     recentChanges: overview.recentChanges.map((change) => ({
       id: change.id,
-      changedByActorId: change.changedByActorId,
+      // The v1 SDK requires a string. Keep system changes unattributed in the audit store.
+      changedByActorId: change.changedByActorId ?? "system:billing",
       before: change.before ? snapshotDto(change.before) : null,
       after: snapshotDto(change.after),
       reason: change.reason,

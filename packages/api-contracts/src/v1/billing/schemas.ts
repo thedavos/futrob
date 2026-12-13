@@ -86,7 +86,7 @@ const planChangeSnapshotSchema = z
 export const planChangeSchema = z
   .object({
     id: z.string(),
-    changedByActorId: z.string().nullable(),
+    changedByActorId: z.string(),
     before: planChangeSnapshotSchema.nullable(),
     after: planChangeSnapshotSchema,
     reason: z.string(),

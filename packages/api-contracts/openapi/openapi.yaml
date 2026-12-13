@@ -24176,9 +24176,7 @@ components:
               id:
                 type: string
               changedByActorId:
-                type:
-                  - string
-                  - "null"
+                type: string
               before:
                 type:
                   - object

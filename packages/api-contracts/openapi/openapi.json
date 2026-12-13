@@ -35306,10 +35306,7 @@
                   "type": "string"
                 },
                 "changedByActorId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": "string"
                 },
                 "before": {
                   "type": [
