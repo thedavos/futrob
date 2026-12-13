@@ -1,3 +1,7 @@
+import { useCallback } from "react";
+import { AppState } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import {
   useInfiniteQuery,
   useMutation,
@@ -99,6 +103,30 @@ export function useRecentMatch(
     enabled,
     retry: false,
   });
+}
+
+/** Recheck access without repeatedly fetching EA match data. */
+export function usePlayerPlusAccess(enabled: boolean) {
+  const generation = useSessionGeneration();
+  const plan = useQuery({
+    queryKey: mobileQueryKeys.playerSpace(generation, "player-plan"),
+    queryFn: ({ signal }) => guarded(() => getFutrobClient().billing.getPlayerPlan({ signal })),
+    enabled,
+    retry: false,
+    refetchInterval: 30_000,
+  });
+  const { refetch } = plan;
+  const refresh = useCallback(() => {
+    if (enabled) void refetch({ cancelRefetch: false });
+  }, [enabled, refetch]);
+  useFocusEffect(refresh);
+  useExternalSync(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => subscription.remove();
+  }, [refresh]);
+  return plan.isSuccess && plan.data.active;
 }
 
 export function useGameProfile(externalClubId: string | undefined) {

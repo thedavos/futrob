@@ -73,7 +73,10 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly pool: Pool) {}
 
   async actorExists(id: ActorId) {
-    const result = await getPgExecutor(this.pool).query("SELECT 1 FROM actors WHERE id=$1", [id]);
+    const result = await getPgExecutor(this.pool).query(
+      "SELECT 1 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE",
+      [id],
+    );
     return result.rows.length > 0;
   }
   async optedIn(id: ActorId) {
@@ -85,7 +88,9 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
   }
   async setOptIn(id: ActorId, enabled: boolean, now: Date) {
     await getPgExecutor(this.pool).query(
-      "INSERT INTO billing_player_plus_preferences (actor_id, enabled, updated_at) VALUES ($1,$2,$3) ON CONFLICT (actor_id) DO UPDATE SET enabled=EXCLUDED.enabled, updated_at=EXCLUDED.updated_at",
+      `INSERT INTO billing_player_plus_preferences (actor_id, enabled, updated_at)
+       SELECT id, $2, $3 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE
+       ON CONFLICT (actor_id) DO UPDATE SET enabled=EXCLUDED.enabled, updated_at=EXCLUDED.updated_at`,
       [id, enabled, now],
     );
   }
@@ -190,7 +195,6 @@ const snapshotSchema = z.object({
 
 const planChangeRowSchema = z.object({
   id: z.string(),
-  organization_id: z.string(),
   changed_by_actor_id: z.string(),
   before_json: z.null().or(pgJsonInputSchema.pipe(snapshotSchema)),
   after_json: pgJsonInputSchema.pipe(snapshotSchema),
@@ -230,19 +234,28 @@ export class PostgresPlanChangeAuditRepository implements PlanChangeAuditReposit
   }
 
   async listForOrganization(organizationId: OrganizationId, limit: number) {
+    return this.list({ type: "organization", organizationId }, limit);
+  }
+
+  async listForActor(actorId: ActorId, limit: number) {
+    return this.list({ type: "actor", actorId }, limit);
+  }
+
+  private async list(subject: PlanChangeAuditEntry["subject"], limit: number) {
+    const column = subject.type === "actor" ? "actor_id" : "organization_id";
     const result = await getPgExecutor(this.pool).query(
-      `SELECT id, organization_id, changed_by_actor_id, before_json, after_json, reason, occurred_at
+      `SELECT id, changed_by_actor_id, before_json, after_json, reason, occurred_at
        FROM billing_plan_changes
-       WHERE organization_id = $1
+       WHERE ${column} = $1
        ORDER BY occurred_at DESC, id DESC
        LIMIT $2`,
-      [organizationId, limit],
+      [subject.type === "actor" ? subject.actorId : subject.organizationId, limit],
     );
     return result.rows.map((raw): PlanChangeAuditEntry => {
       const row = planChangeRowSchema.parse(raw);
       return {
         id: row.id,
-        subject: { type: "organization", organizationId: asOrganizationId(row.organization_id) },
+        subject,
         changedByActorId: asActorId(row.changed_by_actor_id),
         before: row.before_json === null ? null : toSnapshot(row.before_json),
         after: toSnapshot(row.after_json),
@@ -331,6 +344,13 @@ export class InMemoryPlanChangeAuditRepository implements PlanChangeAuditReposit
     this.entries.push(entry);
   }
 
+  async listForActor(actorId: ActorId, limit: number) {
+    return [...this.entries]
+      .reverse()
+      .filter((entry) => entry.subject.type === "actor" && entry.subject.actorId === actorId)
+      .slice(0, limit);
+  }
+
   async listForOrganization(organizationId: OrganizationId, limit: number) {
     return [...this.entries]
       .filter(
@@ -340,4 +360,11 @@ export class InMemoryPlanChangeAuditRepository implements PlanChangeAuditReposit
       .sort((a, b) => compareTime(b.occurredAt, a.occurredAt) || b.id.localeCompare(a.id))
       .slice(0, limit);
   }
+}
+
+/** ADR-0030 keeps actor tombstones and historical audit entries, but no personal settings. */
+export async function removeDeletedActorBilling(pool: Pool, actorId: ActorId) {
+  const db = getPgExecutor(pool);
+  await db.query("DELETE FROM billing_player_plus_preferences WHERE actor_id=$1", [actorId]);
+  await db.query("DELETE FROM billing_subscriptions WHERE actor_id=$1", [actorId]);
 }

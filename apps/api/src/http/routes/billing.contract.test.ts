@@ -18,8 +18,8 @@ const ORGANIZER = "actor-billing-organizer";
 const SUPERUSER = "actor-billing-superuser";
 const OUTSIDER = "actor-billing-outsider";
 
-async function setup() {
-  const { app, modules } = buildAppWithModules(stubFetch);
+async function setup(clock?: { now(): Date }) {
+  const { app, modules } = buildAppWithModules(stubFetch, [], { clock });
   await modules.organizations.repositories.platformRoles.assignSuperuser({
     actorId: asActorId(SUPERUSER),
     role: "superuser",
@@ -283,6 +283,49 @@ describe("Player Plus", () => {
     expect((await set(ORGANIZER, false)).status).toBe(200);
     await plan("pro");
     expect(await read()).toMatchObject({ active: false });
+  });
+
+  it("times personal trials on the server, denies unauthorized inspection and reports cancellation history", async () => {
+    let now = new Date("2026-10-22T12:00:00Z");
+    const { app } = await setup({ now: () => now });
+    const path = "/api/v1/billing/player-plus";
+    const inspect = (actor = SUPERUSER) =>
+      app.request(path + "?actorId=" + OUTSIDER, { headers: serviceHeaders(actor) });
+    const change = (state: { status: string; trialEndsAt?: string }) =>
+      app.request(path, {
+        method: "PUT",
+        headers: serviceHeaders(SUPERUSER),
+        body: JSON.stringify({ actorId: OUTSIDER, state, reason: "beta" }),
+      });
+    expect((await inspect(ORGANIZER)).status).toBe(403);
+    expect((await inspect(OUTSIDER)).status).toBe(403);
+    expect(await (await inspect()).json()).toMatchObject({ state: null, recentChanges: [] });
+    expect((await change({ status: "trialing", trialEndsAt: "2099-01-01T00:00:00Z" })).status).toBe(
+      400,
+    );
+    expect((await change({ status: "trialing" })).status).toBe(200);
+    now = new Date("2026-10-23T12:00:00Z");
+    expect((await change({ status: "trialing" })).status).toBe(200);
+    const trial = { status: "trialing", trialEndsAt: "2026-11-05T12:00:00.000Z" };
+    expect(await (await inspect()).json()).toMatchObject({ state: trial, personal: true });
+    now = new Date(trial.trialEndsAt);
+    expect(await (await inspect()).json()).toMatchObject({ state: trial, personal: false });
+    expect((await change({ status: "canceled" })).status).toBe(200);
+    const response = await inspect();
+    await expectMatchesOpenApi(response.clone(), "get", "/billing/player-plus");
+    expect(await response.json()).toMatchObject({
+      state: { status: "canceled" },
+      personal: false,
+      recentChanges: [
+        {
+          before: { state: trial },
+          after: { state: { status: "canceled" } },
+          changedByActorId: SUPERUSER,
+          reason: "beta",
+        },
+        { before: null, after: { state: trial } },
+      ],
+    });
   });
 
   it("keeps manual personal subscriptions separate from organization access", async () => {

@@ -1,4 +1,5 @@
 import {
+  addDays,
   err,
   ok,
   type ActorId,
@@ -8,14 +9,18 @@ import {
   type OrganizationId,
   type TransactionPort,
 } from "@futrob/shared-kernel";
-import type { ActorSubscription } from "../../domain/entities/subscription.ts";
+import type {
+  ActorSubscription,
+  PlanChangeAuditEntry,
+  SubscriptionState,
+} from "../../domain/entities/subscription.ts";
 import { BillingForbidden, InvalidSubscription } from "../../domain/errors/billing.errors.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
 import type {
   SubscriptionRepository,
   PlanChangeAuditRepository,
 } from "../../domain/ports/subscription.repository.ts";
-import type { RequestedSubscriptionState } from "../assign-organization-plan/assign-organization-plan.use-case.ts";
+
 import type {
   ResolveActorEntitlementsUseCase,
   ResolveOrganizationEntitlementsUseCase,
@@ -34,7 +39,9 @@ interface Dependencies {
   ids: IdGeneratorPort;
   authorization: AuthorizationPort;
   transaction: TransactionPort;
-  audit: PlanChangeAuditRepository;
+  audit: Pick<PlanChangeAuditRepository, "append"> & {
+    listForActor(id: ActorId, limit: number): Promise<readonly PlanChangeAuditEntry[]>;
+  };
   personal: ResolveActorEntitlementsUseCase;
   organizations: ResolveOrganizationEntitlementsUseCase;
   createdAndOrganized(actorId: ActorId): Promise<readonly OrganizationId[]>;
@@ -74,53 +81,67 @@ export class PlayerPlus {
     return ok(await this.read(actorId));
   }
 
+  private async checkOperator(operator: ActorId) {
+    const permission = BILLING_PERMISSION.plansAssign;
+    const decision = await this.deps.authorization.decide({
+      actorId: operator,
+      permission,
+      scope: {},
+    });
+    return decision.allowed
+      ? null
+      : new BillingForbidden({
+          code: "billing.forbidden",
+          message: "Only a platform superuser can manage plans",
+          permission,
+        });
+  }
+
+  private invalidAccount() {
+    return new InvalidSubscription({
+      code: "billing.invalid_subscription",
+      message: "A valid account and reason are required",
+    });
+  }
+
+  async inspect(operator: ActorId, actorId: ActorId) {
+    const denied = await this.checkOperator(operator);
+    if (denied) return err(denied);
+    const { subscriptions, personal, audit } = this.deps;
+    return subscriptions.withActorLock(actorId, async () => {
+      if (!(await subscriptions.actorExists(actorId))) return err(this.invalidAccount());
+      const subscription = await subscriptions.findForActor(actorId);
+      const rights = await personal.execute(actorId);
+      const recentChanges = await audit.listForActor(actorId, 10);
+      return ok({
+        state: subscription?.state ?? null,
+        personal: rights.playerPremiumInsights,
+        recentChanges,
+      });
+    });
+  }
+
   async assign(
     operator: ActorId,
     actorId: ActorId,
-    requested: RequestedSubscriptionState,
+    requested: { status: SubscriptionState["status"] },
     reason: string,
   ) {
-    const { authorization, subscriptions, clock, ids, audit, transaction } = this.deps;
-    const permission = BILLING_PERMISSION.plansAssign;
-    if (!(await authorization.decide({ actorId: operator, permission, scope: {} })).allowed) {
-      return err(
-        new BillingForbidden({
-          code: "billing.forbidden",
-          message: "Only a platform superuser can assign plans",
-          permission,
-        }),
-      );
-    }
-    if (
-      !reason.trim() ||
-      reason.trim().length > 500 ||
-      !(await subscriptions.actorExists(actorId))
-    ) {
-      return err(
-        new InvalidSubscription({
-          code: "billing.invalid_subscription",
-          message: "A valid account and reason are required",
-        }),
-      );
-    }
+    const { subscriptions, clock, ids, audit, transaction } = this.deps;
+    const denied = await this.checkOperator(operator);
+    if (denied) return err(denied);
+    if (!reason.trim() || reason.trim().length > 500) return err(this.invalidAccount());
     return subscriptions.withActorLock(actorId, () =>
       transaction.runInTransaction(async () => {
+        if (!(await subscriptions.actorExists(actorId))) return err(this.invalidAccount());
         const now = clock.now();
-        if (requested.status === "trialing" && !(requested.trialEndsAt.getTime() > now.getTime())) {
-          return err(
-            new InvalidSubscription({
-              code: "billing.invalid_subscription",
-              message: "A trial must end in the future",
-            }),
-          );
-        }
         const before = await subscriptions.findForActor(actorId);
         if (!before && requested.status === "canceled") return ok(null);
         if (
           before?.state.status === requested.status &&
           (requested.status !== "trialing" ||
             (before.state.status === "trialing" &&
-              before.state.trialEndsAt.getTime() === requested.trialEndsAt.getTime()))
+              before.state.trialEndsAt.getTime() > now.getTime()))
         )
           return ok(null);
         const subscription: ActorSubscription = {
@@ -134,7 +155,9 @@ export class PlayerPlus {
               ? { status: "past_due", pastDueSince: now }
               : requested.status === "canceled"
                 ? { status: "canceled", canceledAt: now }
-                : requested,
+                : requested.status === "trialing"
+                  ? { status: "trialing", trialEndsAt: addDays(now, 14) }
+                  : { status: "active" },
         };
         await subscriptions.save(subscription);
         await audit.append({

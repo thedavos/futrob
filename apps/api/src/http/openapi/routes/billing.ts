@@ -1,4 +1,6 @@
 import {
+  playerPlusQuerySchema,
+  playerPlusDetailsSchema,
   playerPlanSchema,
   playerOptInSchema,
   assignPlayerPlusSchema,
@@ -133,12 +135,28 @@ export const setPlayerOptInRoute = defineRoute({
   success: { status: 200, description: "My plan", schema: playerPlan },
   errors: [400, 401, 403],
 });
+export const getPlayerPlusRoute = defineRoute({
+  method: "get",
+  path: "/billing/player-plus",
+  operationId: "getPlayerPlus",
+  tags: ["billing"],
+  summary: "Read a personal subscription and its ten most recent changes as platform superuser",
+  query: playerPlusQuerySchema,
+  success: {
+    status: 200,
+    description: "Personal subscription and audit",
+    schema: namedSchema("PlayerPlusDetails", playerPlusDetailsSchema),
+  },
+  errors: [400, 401, 403],
+});
 export const assignPlayerPlusRoute = defineRoute({
   method: "put",
   path: "/billing/player-plus",
   operationId: "assignPlayerPlus",
   tags: ["billing"],
   summary: "Manage a personal subscription as platform superuser",
+  description:
+    "A trial lasts 14 days from server time. Repeating an ongoing trial does not extend it.",
   body: namedSchema("AssignPlayerPlus", assignPlayerPlusSchema),
   success: {
     status: 200,

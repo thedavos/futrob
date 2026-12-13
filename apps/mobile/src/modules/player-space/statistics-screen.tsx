@@ -5,7 +5,12 @@ import { navigationCopy } from "@/modules/navigation/navigation-copy";
 import { theme } from "@/theme/theme";
 import { Card, EmptyState, ErrorState, List, ListItem, LoadingState, Screen, Text } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
-import { isUnauthorized, useGameProfile, usePersonalClub } from "./player-space-data";
+import {
+  isUnauthorized,
+  usePlayerPlusAccess,
+  useGameProfile,
+  usePersonalClub,
+} from "./player-space-data";
 import { LoginRedirect, PrerequisiteState } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
@@ -19,6 +24,7 @@ export function StatisticsScreen() {
   const copy = playerSpaceCopy(language);
   const destinations = navigationCopy(language).destinations;
   const personal = usePersonalClub();
+  const active = usePlayerPlusAccess(personal.clubId !== undefined);
   const profile = useGameProfile(personal.clubId);
 
   if (isUnauthorized(personal.profile.error) || isUnauthorized(profile.error)) {
@@ -82,7 +88,9 @@ export function StatisticsScreen() {
     return (
       <>
         <GameProfile profile={stats} copy={copy} />
-        {profile.data.insights ? <Comparison copy={copy} insights={profile.data.insights} /> : null}
+        {active && profile.data.insights ? (
+          <Comparison copy={copy} insights={profile.data.insights} />
+        ) : null}
       </>
     );
   }

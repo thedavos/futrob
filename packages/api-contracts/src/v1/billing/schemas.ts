@@ -206,10 +206,19 @@ export const playerPlanSchema = z
   .strict();
 export type PlayerPlan = z.infer<typeof playerPlanSchema>;
 export const playerOptInSchema = z.object({ enabled: z.boolean() }).strict();
-export const assignPlayerPlusSchema = z
+export const playerPlusQuerySchema = z
+  .object({ actorId: z.string().trim().min(1).max(160) })
+  .strict();
+export const playerPlusDetailsSchema = z
   .object({
-    actorId: z.string().trim().min(1).max(160),
-    state: requestedSubscriptionStateSchema,
+    state: subscriptionStateSchema.nullable(),
+    personal: z.boolean(),
+    recentChanges: z.array(planChangeSchema),
+  })
+  .strict();
+export const assignPlayerPlusSchema = playerPlusQuerySchema
+  .extend({
+    state: z.object({ status: z.enum(["active", "trialing", "past_due", "canceled"]) }).strict(),
     reason: z.string().trim().min(1).max(500),
   })
   .strict();

@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { AppState, type AppStateStatus } from "react-native";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
   ExploreCompetitionDto,
@@ -173,6 +174,43 @@ describe("Mis partidos", () => {
 });
 
 describe("Mis estadísticas", () => {
+  it("hides cached comparisons when access ends in the background", async () => {
+    const listeners = new Set<(state: AppStateStatus) => void>();
+    vi.spyOn(AppState, "addEventListener").mockImplementation((_event, listener) => {
+      listeners.add(listener);
+      return {
+        remove: () => {
+          listeners.delete(listener);
+        },
+      };
+    });
+    const api = playerApi();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    api.routes["/players/me/game-profile"] = json({
+      status: "ready",
+      profile: gameProfile,
+      insights: { status: "partial" },
+    });
+    renderApp("/player/statistics");
+    expect(await screen.findByText(/Player Plus · Últimos/)).toBeInTheDocument();
+    api.routes["/players/me/plan"] = json({
+      active: false,
+      personal: false,
+      eligible: false,
+      optedIn: false,
+    });
+    act(() => {
+      for (const listener of [...listeners]) listener("active");
+    });
+    await waitFor(() => expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull());
+    expect(screen.getByLabelText("MVP: 1")).toBeInTheDocument();
+  });
+
   it("shows the EA profile of the selected club", async () => {
     playerApi();
     renderApp("/player/statistics");

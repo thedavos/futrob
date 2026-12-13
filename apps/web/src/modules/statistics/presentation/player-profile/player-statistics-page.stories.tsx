@@ -128,6 +128,7 @@ function hydratePlayerStatisticsQueries(
     state.profile !== "error" &&
     state.profile.status === "ready" &&
     !!state.profile.insights;
+  client.setQueryDefaults(queryKeys.billing.playerPlan(), { enabled: false });
   client.setQueryData(queryKeys.billing.playerPlan(), {
     personal: active,
     active,

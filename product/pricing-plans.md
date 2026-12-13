@@ -43,7 +43,9 @@ Los cupos de sync son hipótesis de coste: cambiarlos es una actualización de d
 
 El complemento `player_premium` utiliza el permiso personal `playerPremiumInsights`.
 El superusuario gestiona altas, pruebas de 14 días y cancelaciones en `/admin/billing`.
-No hay checkout ni cobro automático.
+Antes de modificar una cuenta, consulta su estado personal y los últimos diez cambios
+con fecha, operador y motivo. El servidor calcula los 14 días desde el alta y repetir
+la solicitud durante la prueba no extiende el plazo. No hay checkout ni cobro automático.
 
 Pro y Liga incluyen la opción de activar Player Plus para el creador original de la
 organización mientras mantenga el rol `organizer`. En `/player/statistics` puede activar o

@@ -1,6 +1,8 @@
 import {
   playerPlanSchema,
   playerOptInSchema,
+  playerPlusQuerySchema,
+  playerPlusDetailsSchema,
   assignPlayerPlusSchema,
   playerAssignmentResultSchema,
   type AssignPlayerPlus,
@@ -59,6 +61,15 @@ export function createBillingResource(http: HttpClient) {
         body: playerOptInSchema.parse({ enabled }),
         options,
         parse: (data) => playerPlanSchema.parse(data),
+      });
+    },
+    async getPlayerPlus(actorId: string, options: RequestOptions = {}) {
+      const parameters = new URLSearchParams(playerPlusQuerySchema.parse({ actorId }));
+      return http.request({
+        path: `${apiPath("billing", "player-plus")}?${parameters}`,
+        method: "GET",
+        options,
+        parse: (data) => playerPlusDetailsSchema.parse(data),
       });
     },
     async assignPlayerPlus(input: AssignPlayerPlus, options: RequestOptions = {}) {

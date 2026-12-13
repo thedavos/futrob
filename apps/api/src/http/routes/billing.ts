@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import {
+  playerPlusDetailsSchema,
   assignOrganizationPlanResponseSchema,
   getOrganizationEntitlementsResponseSchema,
   getOrganizationPlanResponseSchema,
@@ -11,9 +12,16 @@ import type { OrganizationSubscription, RequestedSubscriptionState } from "@futr
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { failureToHttp } from "@/http/errors.ts";
-import { organizationPlanDto, planRequestDto, subscriptionDto } from "@/http/mappers/billing.ts";
+import {
+  planChangeDto,
+  stateDto,
+  organizationPlanDto,
+  planRequestDto,
+  subscriptionDto,
+} from "@/http/mappers/billing.ts";
 import { createOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
+  getPlayerPlusRoute,
   getPlayerPlanRoute,
   setPlayerOptInRoute,
   assignPlayerPlusRoute,
@@ -52,14 +60,27 @@ export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
     const result = await billing.playerPlus.setOptIn(c.get("actorId"), c.req.valid("json").enabled);
     return result.isOk() ? jsonResponse(result.value) : failureToHttp(result.error);
   });
+  secured.openapi(getPlayerPlusRoute, async (c) => {
+    const result = await billing.playerPlus.inspect(
+      c.get("actorId"),
+      asActorId(c.req.valid("query").actorId),
+    );
+    if (result.isErr()) return failureToHttp(result.error);
+    const { state, personal, recentChanges } = result.value;
+    return jsonResponse(
+      playerPlusDetailsSchema.parse({
+        state: state ? stateDto(state) : null,
+        personal,
+        recentChanges: recentChanges.map(planChangeDto),
+      }),
+    );
+  });
   secured.openapi(assignPlayerPlusRoute, async (c) => {
     const { actorId, state, reason } = c.req.valid("json");
     const result = await billing.playerPlus.assign(
       c.get("actorId"),
       asActorId(actorId),
-      state.status === "trialing"
-        ? { status: "trialing", trialEndsAt: new Date(state.trialEndsAt) }
-        : state,
+      state,
       reason,
     );
     return result.isOk() ? jsonResponse({ saved: true }) : failureToHttp(result.error);

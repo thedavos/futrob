@@ -5,15 +5,22 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { styles } from "./plan-admin.styles.ts";
 
-export function PlayerPlanCard() {
-  const { t } = useI18n();
-  const client = useQueryClient();
-  const key = queryKeys.billing.playerPlan();
-  const plan = useQuery({
-    queryKey: key,
+export function usePlayerPlan() {
+  return useQuery({
+    queryKey: queryKeys.billing.playerPlan(),
+    refetchOnWindowFocus: "always",
+    refetchInterval: 30_000,
+    refetchOnMount: true,
+    staleTime: 0,
     queryFn: ({ signal }) => browserSdkClient().billing.getPlayerPlan({ signal }),
     retry: false,
   });
+}
+
+export function PlayerPlanCard({ plan }: { plan: ReturnType<typeof usePlayerPlan> }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const key = queryKeys.billing.playerPlan();
   const change = useMutation({
     mutationFn: (enabled: boolean) => browserSdkClient().billing.setPlayerOptIn(enabled),
     onSuccess: async (data) => {

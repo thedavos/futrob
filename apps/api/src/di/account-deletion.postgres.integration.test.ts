@@ -2,6 +2,7 @@ import type { EmailMessage } from "@futrob/notifications";
 import { asActorId, ok } from "@futrob/shared-kernel";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { PostgresSubscriptionRepository } from "@/adapters/billing/subscriptions.ts";
 import { createModules } from "@/di/create-modules.ts";
 import {
   createIsolatedSchema,
@@ -228,6 +229,21 @@ suite("account deletion on Postgres", () => {
   });
 
   it("anonymizes at the deadline, keeps history, and a second run changes nothing", async () => {
+    const operator = asActorId("actor-bea");
+    const store = new PostgresSubscriptionRepository(isolated.pool);
+    await modules.organizations.repositories.platformRoles.assignSuperuser({
+      actorId: operator,
+      role: "superuser",
+      assignedByActorId: operator,
+      createdAt: now,
+    });
+    const plus = modules.billing.playerPlus;
+    await store.setOptIn(alex, true, now);
+    expect((await plus.assign(operator, alex, { status: "active" }, "beta")).isOk()).toBe(true);
+    const details = await plus.inspect(operator, alex);
+    expect(details.isOk() && details.value.recentChanges).toMatchObject([
+      { changedByActorId: operator, reason: "beta" },
+    ]);
     now = new Date(DEADLINE.getTime() - 1);
     await expect(modules.accountDeletion.run.execute()).resolves.toEqual({
       deleted: 0,
@@ -235,6 +251,7 @@ suite("account deletion on Postgres", () => {
       revocationsFailed: 0,
     });
 
+    expect(await store.optedIn(alex)).toBe(true);
     now = DEADLINE;
     await expect(modules.accountDeletion.run.execute()).resolves.toEqual({
       deleted: 1,
@@ -248,6 +265,14 @@ suite("account deletion on Postgres", () => {
     expect(await count(`identity_subjects WHERE actor_id = $1`)).toBe(0);
     expect(await count(`actor_contact_profiles WHERE actor_id = $1`)).toBe(0);
     expect(await count(`actors WHERE id = $1 AND deleted_at = $2`, [alex, DEADLINE])).toBe(1);
+    // Personal billing data goes, the audit survives and a late write cannot restore access.
+    expect(await count("billing_player_plus_preferences WHERE actor_id = $1")).toBe(0);
+    expect(await count("billing_subscriptions WHERE actor_id = $1")).toBe(0);
+    expect(await count("billing_plan_changes WHERE actor_id = $1")).toBe(1);
+    expect((await plus.assign(operator, alex, { status: "active" }, "late")).isErr()).toBe(true);
+    expect((await plus.inspect(operator, alex)).isErr()).toBe(true);
+    await store.setOptIn(alex, true, now);
+    expect(await store.optedIn(alex)).toBe(false);
     // Other contexts: memberships, game identifiers, live rosters and personal stats go.
     expect(await count(`organization_memberships WHERE actor_id = $1`)).toBe(0);
     expect(await count(`player_game_accounts WHERE player_profile_id = 'profile-alex'`, [])).toBe(

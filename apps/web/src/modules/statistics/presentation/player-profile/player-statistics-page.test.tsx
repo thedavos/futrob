@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -156,6 +157,26 @@ describe("PlayerStatisticsPage", () => {
     expect(optIn).toHaveBeenCalledWith(true);
     expect(await screen.findByText(/Tu valoración media subió/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Desactivar beneficio incluido" })).toBeTruthy();
+  });
+
+  it("hides cached insights on focus if personal access was revoked", async () => {
+    playerPlan.mockResolvedValueOnce({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    getMyGameProfile.mockResolvedValue({
+      status: "ready",
+      profile: gameProfileReadyFixture(),
+      insights: { status: "partial" },
+    });
+    renderPage();
+    expect(await screen.findByText(/EA devolvió datos incompletos/)).toBeTruthy();
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => expect(screen.queryByText(/EA devolvió datos incompletos/)).toBeNull());
+    focusManager.setFocused(undefined);
   });
 
   it("applies a new date range from the filter", async () => {

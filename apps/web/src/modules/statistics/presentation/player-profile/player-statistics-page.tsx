@@ -1,7 +1,7 @@
 "use client";
 
 import { PlayerComparison } from "./player-comparison.tsx";
-import { PlayerPlanCard } from "@/modules/billing/presentation/player-plan-card.tsx";
+import { PlayerPlanCard, usePlayerPlan } from "@/modules/billing/presentation/player-plan-card.tsx";
 import { lazy, Suspense } from "react";
 import { Link } from "@tanstack/react-router";
 import type { PlayerGameProfileDto } from "@futrob/api-contracts";
@@ -142,6 +142,7 @@ function PlayerStatisticsPageLoaded({
 }) {
   const { t, locale } = useI18n();
   const query = gameProfileQueryFromRange({ externalClubId, range: period });
+  const plan = usePlayerPlan();
   const profileQuery = useMyGameProfileQuery(query, profileReady);
   const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     maximumFractionDigits: 2,
@@ -220,12 +221,14 @@ function PlayerStatisticsPageLoaded({
           t={t}
         />
       ) : null}
-      {profileQuery.data?.status === "ready" &&
+      {plan.isSuccess &&
+      plan.data.active &&
+      profileQuery.data?.status === "ready" &&
       profileQuery.data.insights &&
       !profileQuery.isError ? (
         <PlayerComparison insights={profileQuery.data.insights} />
       ) : null}
-      <PlayerPlanCard />
+      <PlayerPlanCard plan={plan} />
     </main>
   );
 }
