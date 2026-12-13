@@ -162,6 +162,7 @@ describe("toPlayerGameProfileDto", () => {
     const dto = toPlayerGameProfileDto({
       samples: [],
       partial: false,
+      appearancesBeforeGap: null,
       status: "ready",
       profile: buildPlayerGameProfile([
         appearanceSample({

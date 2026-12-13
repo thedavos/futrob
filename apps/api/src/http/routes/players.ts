@@ -186,7 +186,11 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
       profile.value.status === "ready" &&
       (await deps.modules.billing.playerPlus.read(c.get("actorId"))).active
     ) {
-      const insights = comparePlayerForm(profile.value.samples, profile.value.partial);
+      const insights = comparePlayerForm(
+        profile.value.samples,
+        profile.value.partial,
+        profile.value.appearancesBeforeGap,
+      );
       return jsonResponse(getMyGameProfileResponseSchema.parse({ ...dto, insights }));
     }
     return jsonResponse(getMyGameProfileResponseSchema.parse(dto));

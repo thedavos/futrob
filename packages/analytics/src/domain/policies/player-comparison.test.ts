@@ -24,6 +24,9 @@ describe("Player Plus", () => {
     });
   });
   it("does not invent observations when coverage is missing", () => {
+    expect(comparePlayerForm(samples, false, 0)).toEqual({ status: "partial" });
+    expect(comparePlayerForm(samples, false, 9)).toEqual({ status: "partial" });
+    expect(comparePlayerForm(samples, false, 10)).toMatchObject({ status: "ready" });
     expect(comparePlayerForm(samples, true)).toEqual({ status: "partial" });
     expect(comparePlayerForm(samples.slice(0, 9), false)).toEqual({
       status: "insufficient",

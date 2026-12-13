@@ -55,3 +55,24 @@ export function createGameDataPersistence(
     providerHealth,
   };
 }
+
+export function startProfileCachePurge(
+  pool: Pool | undefined,
+  clock: ClockPort,
+  onError: (error: Error) => void,
+) {
+  if (!pool) return null;
+  const cache = new PostgresProviderResponseCache(pool);
+  let running = false;
+  const timer = setInterval(() => {
+    if (running) return;
+    running = true;
+    void cache
+      .purgeExpiredProfiles(clock.now())
+      .catch(onError)
+      .finally(() => {
+        running = false;
+      });
+  }, 60_000).unref();
+  return () => clearInterval(timer);
+}

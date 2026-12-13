@@ -34,8 +34,13 @@ function summarize(rows: readonly Sample[]) {
 }
 
 /** Only played, deduplicated appearances in the current selection, newest first. */
-export function comparePlayerForm(samples: readonly Sample[], partial: boolean) {
-  if (partial) return { status: "partial" as const };
+export function comparePlayerForm(
+  samples: readonly Sample[],
+  partial: boolean,
+  appearancesBeforeGap: number | null = null,
+) {
+  if (partial || (appearancesBeforeGap !== null && appearancesBeforeGap < 10))
+    return { status: "partial" as const };
   if (samples.length < 10) return { status: "insufficient" as const, count: samples.length };
   const current = samples.slice(0, 5);
   const previous = samples.slice(5, 10);

@@ -130,6 +130,66 @@ describe("CachedGameDataProviderAdapter", () => {
     expect((await adapter.getClubInfo(input)).isOk()).toBe(false);
   });
 
+  it("waits for another profile reader across multiple cache polls", async () => {
+    const cache = new InMemoryProviderResponseCache();
+    let release: () => void = () => {};
+    const upstream = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let polls = 0;
+    let calls = 0;
+    const input = {
+      externalClubId: "10754",
+      platform: "common-gen5",
+      gameEdition: "fc26",
+      matchType: "leagueMatch",
+      maxResultCount: 50,
+      purpose: "player-profile" as const,
+    };
+    const reader = () =>
+      new CachedGameDataProviderAdapter(
+        {
+          key: "ea-clubs",
+          capabilities: {
+            searchClubs: true,
+            getClubInfo: true,
+            getRecentMatches: true,
+            getPlayerStats: true,
+            getTeamStats: true,
+          },
+          searchClubs: async () => ok([]),
+          getClubInfo: async () => ok(club),
+          async getRecentMatches() {
+            calls++;
+            await upstream;
+            return ok([]);
+          },
+          ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
+        },
+        {
+          cache,
+          clock: { now: () => new Date(0) },
+          ids: { generate: () => "lease" },
+          sleep: async () => {
+            polls++;
+            if (polls === 2) {
+              release();
+              await leader;
+            }
+          },
+          searchTtlMs: 30_000,
+          clubTtlMs: 300_000,
+          staleMs: 300_000,
+        },
+      );
+    const leader = reader().getRecentMatches(input);
+    const follower = await reader().getRecentMatches(input);
+    release();
+    expect(follower).toEqual(await leader);
+    expect(calls).toBe(1);
+    expect(polls).toBe(2);
+  });
+
   it("shares only fresh profile matches within a club window and retries errors", async () => {
     let time = 0;
     let calls = 0;

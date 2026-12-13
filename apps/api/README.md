@@ -60,6 +60,8 @@ five-minute stale window for club metadata applies only after transient provider
 Basic and Plus profile reads share successful EA match responses for 30 seconds per edition,
 platform, club, match type and result limit. Each read still checks the account and period,
 and the server verifies Plus access before returning insights. Expired matches are never served.
+Concurrent readers wait up to 5.25 seconds for a profile refresh. Each API process removes
+up to 500 expired profile entries per minute, skipping rows being refreshed or locked.
 Other match lookups and ingestion bypass this cache. Immutable observations and normalized
 matches remain the durable source. Retries are
 limited to timeout, network, 408, 429 and 5xx responses. The shared circuit opens after three final

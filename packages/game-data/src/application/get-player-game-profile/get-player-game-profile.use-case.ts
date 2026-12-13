@@ -34,6 +34,7 @@ export type PlayerGameProfileResult =
       readonly profile: PlayerGameProfile;
       readonly samples: readonly PlayerGameAppearanceSample[];
       readonly partial: boolean;
+      readonly appearancesBeforeGap: number | null;
     };
 
 export class GetPlayerGameProfileUseCase {
@@ -51,12 +52,24 @@ export class GetPlayerGameProfileUseCase {
 
     const window = await this.windowLoader.load(input, "player-profile");
     if (!window.isOk()) return err(window.error);
-    const samples = window.value.matches
-      .flatMap((row) => samplesFromListedMatch(row))
-      .filter((sample) => isInPeriod(sample.occurredAt, input.period));
+    const selected = window.value.matches.filter((row) =>
+      isInPeriod(row.match.occurredAt, input.period),
+    );
+    const samples = selected.flatMap(samplesFromListedMatch);
+    // Rows are newest first. A missing lineup can hide an appearance, including on a tied timestamp.
+    const gap = selected.find(
+      (row) =>
+        row.kind === "not_played" &&
+        (row.match.metadata.completeness !== "complete" ||
+          !row.match.players.some((player) => player.externalClubId === row.listedExternalClubId)),
+    );
+    const appearancesBeforeGap = gap
+      ? samples.filter((sample) => sample.occurredAt > gap.match.occurredAt).length
+      : null;
     return ok({
       status: "ready",
       samples,
+      appearancesBeforeGap,
       partial: window.value.coverage === "partial",
       profile: buildPlayerGameProfile(samples, input.accounts[0]?.identifier ?? null),
     });

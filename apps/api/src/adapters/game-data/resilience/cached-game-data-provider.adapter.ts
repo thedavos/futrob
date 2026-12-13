@@ -23,6 +23,8 @@ import { logCorrelatedInfo } from "@/context/request-correlation.ts";
 
 const REFRESH_LEASE_MS = 45_000;
 const FOLLOWER_POLL_MS = 50;
+// Up to 5.25 seconds for a concurrent profile refresh, with fewer reads as the wait grows.
+const PROFILE_POLL_DELAYS_MS = [50, 100, 200, 400, 500, 500, 500, 500, 500, 500, 500, 500, 500];
 const PROFILE_MATCH_TTL_MS = 30_000;
 const profileMatchesSchema: z.ZodType<ProviderMatch[]> = z.array(
   providerMatchSchema.extend({ occurredAt: z.coerce.date() }),
@@ -148,11 +150,14 @@ export class CachedGameDataProviderAdapter
         this.logCache(operation, "cache_stale");
         return ok(schema.parse(cached.value));
       }
-      await this.deps.sleep(FOLLOWER_POLL_MS);
-      cached = await this.deps.cache.read(key);
-      if (cached && cached.freshUntil > this.deps.clock.now()) {
-        this.logCache(operation, "cache_hit");
-        return ok(schema.parse(cached.value));
+      const waits = operation === "profile-matches" ? PROFILE_POLL_DELAYS_MS : [FOLLOWER_POLL_MS];
+      for (const delay of waits) {
+        await this.deps.sleep(delay);
+        cached = await this.deps.cache.read(key);
+        if (cached && cached.freshUntil > this.deps.clock.now()) {
+          this.logCache(operation, "cache_hit");
+          return ok(schema.parse(cached.value));
+        }
       }
       if (cached && cached.staleUntil > this.deps.clock.now()) {
         this.logCache(operation, "cache_stale");
