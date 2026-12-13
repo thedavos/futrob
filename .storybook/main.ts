@@ -25,6 +25,11 @@ function webPresentation(file: string): string {
 
 const browserClientMocks: readonly BrowserClientMock[] = [
   {
+    file: resolve(configDir, "mocks/public-portal.ts"),
+    skip: "mocks/public-portal",
+    names: ["public-portal.functions"],
+  },
+  {
     file: webPresentation("modules/statistics/presentation/player-matches-story-client.ts"),
     skip: "player-matches-story-client",
     names: ["statistics-browser-client"],
