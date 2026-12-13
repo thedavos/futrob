@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MS_PER_DAY } from "@futrob/shared-kernel";
 import { disputeCommandSchema, type DisputeCommand, type DisputeRow } from "@futrob/api-contracts";
 import {
   Alert,
@@ -109,7 +110,7 @@ function Register() {
                     <Caption>{t("billing.disputes.submitted")}</Caption>
                   ) : row.status === "open" &&
                     row.deadline &&
-                    Date.parse(row.deadline) - query.dataUpdatedAt <= 72 * 3600000 ? (
+                    Date.parse(row.deadline) - query.dataUpdatedAt <= 3 * MS_PER_DAY ? (
                     <Alert variant="warning">
                       <AlertDescription>{t("billing.disputes.urgent")}</AlertDescription>
                     </Alert>

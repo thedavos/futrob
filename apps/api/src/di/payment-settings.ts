@@ -1,3 +1,4 @@
+import { MS_PER_DAY } from "@futrob/shared-kernel";
 import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
 import type { Pool } from "pg";
 import type { EmailSettings } from "./notifications.module.ts";
@@ -15,7 +16,7 @@ import { culqi } from "@/adapters/billing/payments/culqi.ts";
 
 let lastPurge = 0;
 export async function runBillingMaintenance(pool: Pool, sender: EmailSettings["sender"]) {
-  if (Date.now() - lastPurge > 86400000) {
+  if (Date.now() - lastPurge > MS_PER_DAY) {
     await purgeOldEvidence(pool);
     lastPurge = Date.now();
   }

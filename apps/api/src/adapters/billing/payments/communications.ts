@@ -1,4 +1,4 @@
-import { asActorId, type ActorId } from "@futrob/shared-kernel";
+import { addDays, asActorId, type ActorId } from "@futrob/shared-kernel";
 import { createHash } from "node:crypto";
 import type { PaymentOrder, Receipt } from "@futrob/billing";
 import type { EmailSenderPort } from "@futrob/notifications";
@@ -9,27 +9,26 @@ import { getPgExecutor, runInPgAtomicScope } from "@/adapters/persistence/pg-tra
 export async function recordChange(
   pool: Pool,
   order: PaymentOrder,
-  previous: { phase: string; ending: boolean; paid_until: Date | null },
+  previous: { phase: string; ending: boolean; paid_until: Date | null; plan_key: string },
   receipt?: Receipt,
 ) {
   const db = getPgExecutor(pool);
-  if (previous.phase !== order.phase || previous.ending !== order.ending || receipt) {
-    await db.query(
-      `INSERT INTO billing_dispute_evidence(order_id,provider,kind,detail)
-    VALUES($1,$2,'subscription',$3)`,
-      [
-        order.id,
-        order.provider,
-        JSON.stringify({
-          plan: order.plan,
-          phase: order.phase,
-          ending: order.ending,
-          paidUntil: order.paidUntil,
-          receipt: receipt?.reference,
-        }),
-      ],
-    );
-  }
+  if (previous.phase === order.phase && previous.ending === order.ending && !receipt) return;
+  const transition = await db.query<{ id: string }>(
+    `INSERT INTO billing_dispute_evidence(order_id,provider,kind,detail)
+    VALUES($1,$2,'subscription',$3) RETURNING id`,
+    [
+      order.id,
+      order.provider,
+      JSON.stringify({
+        plan: order.plan,
+        phase: order.phase,
+        ending: order.ending,
+        paidUntil: order.paidUntil,
+        receipt: receipt?.reference,
+      }),
+    ],
+  );
   const contact = await db.query("SELECT locale FROM billing_purchase_consents WHERE order_id=$1", [
     order.id,
   ]);
@@ -44,9 +43,8 @@ export async function recordChange(
     await db.query(
       `INSERT INTO billing_communications(id,order_id,kind,subject,body,scheduled_at,next_attempt)
  VALUES($1,$2,$3,$4,$5,coalesce($6,now()),coalesce($6,now()))
- ON CONFLICT (id) DO UPDATE SET obsolete=false,
- next_attempt=CASE WHEN EXCLUDED.kind='cancel' THEN now() ELSE billing_communications.next_attempt END
- WHERE billing_communications.kind IN ('reminder','cancel') AND billing_communications.obsolete
+ ON CONFLICT (id) DO UPDATE SET obsolete=false
+ WHERE billing_communications.kind='reminder' AND billing_communications.obsolete
  AND billing_communications.accepted_at IS NULL AND billing_communications.next_attempt IS NOT NULL`,
       [
         id,
@@ -73,7 +71,8 @@ export async function recordChange(
       [order.id],
     );
   // A paid plan change may keep the same renewal date and cancellation flag.
-  if (previous.ending && (!order.ending || order.phase === "closed" || receipt))
+  const planChanged = previous.plan_key !== order.plan;
+  if (previous.ending && (!order.ending || order.phase === "closed" || planChanged))
     await db.query(
       "UPDATE billing_communications SET obsolete=true WHERE order_id=$1 AND kind='cancel' AND accepted_at IS NULL AND NOT obsolete",
       [order.id],
@@ -118,16 +117,17 @@ export async function recordChange(
       es ? "Próxima renovación" : "Upcoming renewal",
       (es ? "La renovación mensual está prevista para " : "Monthly renewal is scheduled for ") +
         date,
-      new Date(order.paidUntil.getTime() - 72 * 3600000),
+      addDays(order.paidUntil, -3),
     );
   }
   if (
     (order.phase === "closed" && previous.paid_until) ||
-    (order.ending && (!previous.ending || receipt))
+    (order.ending && (!previous.ending || planChanged))
   ) {
+    // The order lock records a transition once. Its ID stays stable across delivery retries.
     await enqueue(
       "cancel",
-      order.phase + "-" + order.paidUntil?.toISOString(),
+      z.string().parse(transition.rows[0]?.id),
       es ? "Cancelación confirmada" : "Cancellation confirmed",
       order.phase === "closed"
         ? es

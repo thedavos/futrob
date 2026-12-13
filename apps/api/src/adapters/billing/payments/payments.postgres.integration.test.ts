@@ -333,6 +333,22 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(cancellations()).toHaveLength(1);
     expect(cancellations()[0]?.text).toContain("Futrob Liga");
     expect(cancellations()[0]?.text).toContain("Se desactivó la renovación automática.");
+    // Each actual cancellation gets its own delivery, even for the same period and plan.
+    cancelAt = null;
+    await refresh();
+    expect((await read()).order?.ending).toBe(false);
+    cancelAt = period.getTime() / 1000;
+    await refresh();
+    await refresh();
+    expect(await pendingNotices()).toEqual([
+      { kind: "cancel", body: expect.stringContaining("Futrob Liga") },
+    ]);
+    await dispatch();
+    await refresh();
+    await dispatch();
+    expect(cancellations()).toHaveLength(2);
+    expect(cancellations()[1]?.idempotencyKey).not.toBe(cancellations()[0]?.idempotencyKey);
+    expect(cancellations()[1]?.text).toContain("Se desactivó la renovación automática.");
     now = new Date(period.getTime() - 1000);
     expect(await plan()).toBe("league");
     upgraded = false;
@@ -346,8 +362,9 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(await plan()).toBe("free");
     expect((await read()).receipts).toHaveLength(3);
     await dispatch();
-    expect(cancellations()[1]?.text).toContain("La suscripción ha finalizado.");
+    expect(cancellations()[2]?.text).toContain("La suscripción ha finalizado.");
     expect(sender.outbox.map((m) => m.subject).sort()).toEqual([
+      "Futrob · Cancelación confirmada",
       "Futrob · Cancelación confirmada",
       "Futrob · Cancelación confirmada",
       "Futrob · Pago confirmado",

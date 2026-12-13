@@ -2,7 +2,7 @@ import { stripe } from "./stripe.ts";
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 import type { PaymentOrder } from "@futrob/billing";
-import { asOrganizationId } from "@futrob/shared-kernel";
+import { asOrganizationId, MS_PER_DAY } from "@futrob/shared-kernel";
 import { paymentSettings } from "@/di/payment-settings.ts";
 import { paddle } from "./paddle.ts";
 import { culqi } from "./culqi.ts";
@@ -169,7 +169,7 @@ describe("processor adapters", () => {
     classic = true;
     expect(await gateway.inspect(active)).toMatchObject({ ending: true });
     classic = false;
-    cancelAt = 1802900000 + 86400;
+    cancelAt = 1802900000 + MS_PER_DAY / 1000;
     expect(await gateway.inspect(active)).toMatchObject({ ending: false });
     cancelAt = 1802900000;
     expect(await gateway.inspect(active)).toMatchObject({ ending: true });

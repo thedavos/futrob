@@ -83,11 +83,16 @@ export class PostgresPaymentStore implements PaymentStore {
   async save(o: PaymentOrder, receipt?: Receipt) {
     return joinOrRunInPgTransaction(this.pool, async () => {
       const before = await this.db.query(
-        "SELECT phase,ending,paid_until FROM billing_orders WHERE id=$1 AND organization_id=$2 FOR UPDATE",
+        "SELECT phase,ending,paid_until,plan_key FROM billing_orders WHERE id=$1 AND organization_id=$2 FOR UPDATE",
         [o.id, o.organizationId],
       );
       const previous = z
-        .object({ phase: z.string(), ending: z.boolean(), paid_until: z.date().nullable() })
+        .object({
+          phase: z.string(),
+          ending: z.boolean(),
+          paid_until: z.date().nullable(),
+          plan_key: z.string(),
+        })
         .parse(before.rows[0]);
       await this.db.query(
         `UPDATE billing_orders SET phase=$2,checkout_id=$3,checkout_url=$4,
