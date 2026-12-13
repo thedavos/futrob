@@ -104,6 +104,12 @@ export function useMyGameProfileQuery(
   });
 }
 
+function accessDenied(error: Error | null) {
+  if (!error) return false;
+  const status = clientHttpErrorSchema.safeParse(error).data?.status;
+  return status === 401 || status === 403;
+}
+
 export function usePlayerStatisticsProfile(
   filters: Omit<GetMyGameProfileQueryInput, "includeInsights">,
   profileReady: boolean,
@@ -115,26 +121,24 @@ export function usePlayerStatisticsProfile(
   const compare =
     profileReady &&
     active &&
-    basic.isSuccess &&
+    !accessDenied(basic.error) &&
     !basic.isPlaceholderData &&
-    basic.data.status === "ready" &&
-    basic.data.profile.sampleSize > 0;
+    basic.data?.status === "ready";
   const plus = useMyGameProfileQuery(
     { ...filters, includeInsights: "true" },
     compare && !basic.isFetching,
     scope,
   );
-  const failureStatus = plus.isError
-    ? clientHttpErrorSchema.safeParse(plus.error).data?.status
-    : undefined;
-  const denied = failureStatus === 401 || failureStatus === 403;
+  const denied = accessDenied(plus.error);
   const useComparison = compare && !plus.isPlaceholderData && (plus.isSuccess || denied);
   const insights =
     useComparison && plus.isSuccess && plus.data.status === "ready"
       ? plus.data.insights
       : undefined;
+  const profileQuery = useComparison ? plus : basic;
   return {
-    profileQuery: useComparison ? plus : basic,
+    profileQuery,
+    data: profileReady && !accessDenied(profileQuery.error) ? profileQuery.data : undefined,
     insights,
     comparisonFailure: compare && plus.isError && !denied ? plus : null,
   };

@@ -129,21 +129,23 @@ export function usePlayerPlusAccess(enabled: boolean) {
   return plan.isSuccess && plan.data.active;
 }
 
+function accessDenied(error: Error | null) {
+  return error instanceof FutrobApiError && (error.status === 401 || error.status === 403);
+}
+
 export function useGameProfile(externalClubId: string | undefined, active: boolean) {
   // Always resolve the selected club's own profile before requesting the optional comparison.
   const basic = useProfileQuery(externalClubId, false, true);
-  const compare =
-    active &&
-    basic.isSuccess &&
-    basic.data.status === "ready" &&
-    basic.data.profile.summary.matchesPlayed > 0;
+  const compare = active && !accessDenied(basic.error) && basic.data?.status === "ready";
   const plus = useProfileQuery(externalClubId, true, compare && !basic.isFetching);
-  const denied =
-    plus.error instanceof FutrobApiError &&
-    (plus.error.status === 401 || plus.error.status === 403);
+  const denied = accessDenied(plus.error);
   const comparisonFailure = compare && plus.isError && !denied ? plus : null;
   const profile = compare && (plus.isSuccess || denied) ? plus : basic;
-  return { profile, comparisonFailure };
+  const refreshFailure =
+    profile.isRefetchError && !accessDenied(profile.error) && profile.data.status === "ready"
+      ? profile
+      : null;
+  return { profile, comparisonFailure, refreshFailure };
 }
 
 function useProfileQuery(

@@ -25,14 +25,18 @@ export function StatisticsScreen() {
   const destinations = navigationCopy(language).destinations;
   const personal = usePersonalClub();
   const active = usePlayerPlusAccess(personal.clubId !== undefined);
-  const { profile, comparisonFailure } = useGameProfile(personal.clubId, active);
+  const { profile, comparisonFailure, refreshFailure } = useGameProfile(personal.clubId, active);
 
   if (isUnauthorized(personal.profile.error) || isUnauthorized(profile.error)) {
     return <LoginRedirect />;
   }
 
   function body() {
-    const failed = personal.profile.isError ? personal.profile : profile.isError ? profile : null;
+    const failed = personal.profile.isError
+      ? personal.profile
+      : profile.isError && !refreshFailure
+        ? profile
+        : null;
     if (failed) {
       return (
         <ErrorState
@@ -77,17 +81,25 @@ export function StatisticsScreen() {
       );
     }
     const stats = profile.data.profile;
-    if (stats.summary.matchesPlayed === 0) {
-      return (
-        <EmptyState
-          title={copy.statistics.emptyTitle}
-          description={copy.statistics.emptyDescription}
-        />
-      );
-    }
+    const insights = active ? profile.data.insights : undefined;
     return (
       <>
-        <GameProfile profile={stats} copy={copy} />
+        {stats.summary.matchesPlayed > 0 ? (
+          <GameProfile profile={stats} copy={copy} />
+        ) : insights?.status !== "partial" ? (
+          <EmptyState
+            title={copy.statistics.emptyTitle}
+            description={copy.statistics.emptyDescription}
+          />
+        ) : null}
+        {refreshFailure ? (
+          <ErrorState
+            title={copy.statistics.error}
+            retryLabel={copy.retry}
+            retrying={refreshFailure.isFetching}
+            onRetry={() => void refreshFailure.refetch()}
+          />
+        ) : null}
         {comparisonFailure ? (
           <ErrorState
             title={copy.statistics.comparisonError}
@@ -96,9 +108,7 @@ export function StatisticsScreen() {
             onRetry={() => void comparisonFailure.refetch()}
           />
         ) : null}
-        {active && profile.data.insights ? (
-          <Comparison copy={copy} insights={profile.data.insights} />
-        ) : null}
+        {insights ? <Comparison copy={copy} insights={insights} /> : null}
       </>
     );
   }

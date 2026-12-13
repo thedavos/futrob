@@ -167,14 +167,13 @@ function PlayerStatisticsPageLoaded({
   const { t, locale } = useI18n();
   const plan = usePlayerPlan();
   const active = plan.isSuccess && plan.data.active;
-  const { profileQuery, insights, comparisonFailure } = usePlayerStatisticsProfile(
+  const { profileQuery, data, insights, comparisonFailure } = usePlayerStatisticsProfile(
     gameProfileQueryFromRange({ externalClubId, range: period }),
     profileReady,
     active,
     scope,
   );
   const matchSearch = { club: externalClubId, ...period };
-  const data = profileReady && !profileQuery.isError ? profileQuery.data : undefined;
   const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     maximumFractionDigits: 2,
   });
@@ -251,7 +250,9 @@ function PlayerStatisticsPageLoaded({
           title={t("player.statistics.needsGameAccount.title")}
         />
       ) : null}
-      {data?.status === "ready" && data.profile.sampleSize === 0 ? (
+      {data?.status === "ready" &&
+      data.profile.sampleSize === 0 &&
+      insights?.status !== "partial" ? (
         <ProfileEmpty
           actionHref="/player/matches"
           matchSearch={matchSearch}

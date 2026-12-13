@@ -8,7 +8,14 @@ import type {
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { rememberPersonalClub } from "@/modules/navigation/personal-club";
-import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
+import { createTestMobileQueryClient } from "@/modules/query/create-query-client";
+import { mobileQueryKeys } from "@/modules/query/query-keys";
+import {
+  getSessionGeneration,
+  clearSession,
+  getSession,
+  saveSession,
+} from "@/modules/identity/session-store";
 import {
   gameProfile,
   lastMatch,
@@ -273,6 +280,70 @@ describe("Mis estadísticas", () => {
     await screen.findByRole("button", { name: "Reintentar" });
     expect(await screen.findByText("New club")).toBeInTheDocument();
     expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull();
+  });
+
+  it("shows partial coverage when EA returns no appearances", async () => {
+    const api = playerApi();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    const empty = {
+      ...gameProfile,
+      sampleSize: 0,
+      evolution: [],
+      summary: { ...gameProfile.summary, matchesPlayed: 0 },
+    };
+    api.routes["/players/me/game-profile"] = (url) =>
+      Response.json(
+        url.searchParams.has("includeInsights")
+          ? { status: "ready", profile: empty, insights: { status: "partial" } }
+          : { status: "ready", profile: empty },
+      );
+    renderApp("/player/statistics");
+    expect(await screen.findByText("EA devolvió datos incompletos.")).toBeInTheDocument();
+  });
+
+  it("keeps current Plus statistics on a failed refresh but drops them on denial", async () => {
+    const api = playerApi();
+    const queryClient = createTestMobileQueryClient();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    api.routes["/players/me/game-profile"] = (url) =>
+      Response.json(
+        url.searchParams.has("includeInsights")
+          ? { status: "ready", profile: gameProfile, insights: { status: "partial" } }
+          : { status: "ready", profile: gameProfile },
+      );
+    renderApp("/player/statistics", { queryClient });
+    await screen.findByText(/Player Plus · Últimos/);
+    const queryKey = mobileQueryKeys.playerSpace(
+      getSessionGeneration(),
+      "game-profile",
+      "club-cuervos",
+      "free",
+    );
+    async function fail(status: number) {
+      api.routes["/players/me/game-profile"] = () => apiError(status);
+      await act(async () => {
+        await queryClient.invalidateQueries({ queryKey, exact: true });
+      });
+      await waitFor(() =>
+        expect(queryClient.getQueryState(queryKey)?.error).toMatchObject({ status }),
+      );
+    }
+    await fail(503);
+    expect(screen.getByText(/Player Plus · Últimos/)).toBeInTheDocument();
+    expect(screen.getByLabelText("MVP: 1")).toBeInTheDocument();
+    await fail(403);
+    await waitFor(() => expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull());
+    expect(screen.queryByLabelText("MVP: 1")).toBeNull();
   });
 
   it("shows the EA profile of the selected club while the plan read is pending", async () => {

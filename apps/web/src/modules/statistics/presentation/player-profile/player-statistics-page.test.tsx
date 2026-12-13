@@ -19,6 +19,7 @@ import {
 import { PlayerStatisticsPage } from "./player-statistics-page.tsx";
 import {
   PLAYER_STATISTICS_RANGE,
+  gameProfileEmptySampleFixture,
   gameProfileReadyFixture,
   gameProfileUnavailableGoalsFixture,
   gameProfileUnknownOnlyFormFixture,
@@ -368,6 +369,55 @@ describe("PlayerStatisticsPage", () => {
     await screen.findByRole("button", { name: "Reintentar" });
     expect(await screen.findByRole("heading", { name: "New period" })).toBeTruthy();
     expect(screen.queryByText(/EA devolvió datos incompletos/)).toBeNull();
+  });
+
+  it("shows partial coverage even when no appearances were returned", async () => {
+    playerPlan.mockResolvedValueOnce({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    const profile = gameProfileEmptySampleFixture();
+    getMyGameProfile
+      .mockResolvedValueOnce({ status: "ready", profile })
+      .mockResolvedValue({ status: "ready", profile, insights: { status: "partial" } });
+    renderPage();
+    expect(await screen.findByText(/EA devolvió datos incompletos/)).toBeTruthy();
+    expect(screen.queryByText("Aún no hay apariciones tuyas")).toBeNull();
+  });
+
+  it("keeps Plus on a transient basic refresh failure and clears it on denial", async () => {
+    playerPlan.mockResolvedValueOnce({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    const client = createTestQueryClient();
+    const profile = gameProfileReadyFixture();
+    getMyGameProfile
+      .mockResolvedValueOnce({ status: "ready", profile })
+      .mockResolvedValue({ status: "ready", profile, insights: { status: "partial" } });
+    renderPage({ client });
+    const warning = /EA devolvió datos incompletos/;
+    await screen.findByText(warning);
+    const key = queryKeys.gameData.meGameProfile(
+      gameProfileQueryFromRange({ externalClubId: "10754", range: PLAYER_STATISTICS_RANGE }),
+    );
+    async function fail(status: number) {
+      getMyGameProfile.mockRejectedValueOnce(Object.assign(new Error("failed"), { status }));
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: key, exact: true });
+      });
+      await waitFor(() => expect(client.getQueryState(key)?.error).toMatchObject({ status }));
+    }
+    await fail(503);
+    expect(screen.getByText(warning)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "davos282" })).toBeTruthy();
+    await fail(403);
+    await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
+    expect(screen.queryByRole("heading", { name: "davos282" })).toBeNull();
   });
 
   it("hides cached insights on focus if personal access was revoked", async () => {
