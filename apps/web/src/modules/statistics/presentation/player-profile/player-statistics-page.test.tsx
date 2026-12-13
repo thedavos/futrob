@@ -242,8 +242,11 @@ describe("PlayerStatisticsPage", () => {
 
   it("keeps a confirmed opt-out when an earlier focus read finishes late", async () => {
     const active = { active: true, eligible: true, optedIn: true, personal: false };
-    const late = Promise.withResolvers<typeof active>();
-    playerPlan.mockResolvedValueOnce(active).mockReturnValueOnce(late.promise);
+    let finishRead!: (plan: typeof active) => void;
+    const late = new Promise<typeof active>((resolve) => {
+      finishRead = resolve;
+    });
+    playerPlan.mockResolvedValueOnce(active).mockReturnValueOnce(late);
     getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
     const user = userEvent.setup();
     const client = createTestQueryClient();
@@ -255,8 +258,8 @@ describe("PlayerStatisticsPage", () => {
     await user.click(off);
     await screen.findByRole("button", { name: "Activar Player Plus incluido" });
     await act(async () => {
-      late.resolve(active);
-      await late.promise;
+      finishRead(active);
+      await late;
     });
     expect(client.getQueryData(queryKeys.billing.playerPlan())).toMatchObject({
       active: false,
