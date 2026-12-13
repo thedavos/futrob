@@ -514,6 +514,41 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect((await admin({ ...submit, digest: appeal.digest })).status).toBe(409);
     expect(preflightChecks).toBe(checks);
     expect(submissions).toBe(1);
+    // A prior partial refund does not cover a dispute for the remaining balance.
+    const remaining = { ...key, externalId: "dp_balance" };
+    const refund = (id: string, amount: number, status: string) =>
+      sendNotice({
+        ...notice,
+        id: "evt_" + id + "_" + status,
+        type: "refund.created",
+        created: notice.created - 60,
+        data: { object: { ...notice.data.object, id, charge: "ch_2", amount, status } },
+      });
+    await refund("re_first", 500, "succeeded");
+    await refund("re_first", 500, "succeeded");
+    await refund("re_failed", 400, "failed");
+    await sendNotice({
+      ...notice,
+      id: "evt_balance",
+      data: {
+        object: { ...notice.data.object, id: remaining.externalId, charge: "ch_2", amount: 400 },
+      },
+    });
+    const partial = await result({ ...remaining, action: "report" });
+    if (partial.kind !== "report") throw new Error("Missing partial refund");
+    expect(partial.text).toContain("re_first succeeded 500 USD");
+    expect(partial.recommendation).not.toBe("refunded");
+    expect(partial.canSubmit).toBe(true);
+    await refund("re_second", 400, "succeeded");
+    expect(await result({ ...remaining, action: "report" })).toMatchObject({
+      recommendation: "refunded",
+      canSubmit: false,
+    });
+    expect(
+      (await admin({ ...remaining, action: "submit", digest: partial.digest, approved: true }))
+        .status,
+    ).toBe(409);
+    expect(submissions).toBe(1);
     const record = {
       action: "record",
       provider: "stripe",

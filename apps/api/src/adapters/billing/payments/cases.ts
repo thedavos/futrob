@@ -47,6 +47,8 @@ const proof = z.object({
   paid_amount: z.coerce.number(),
   paid_currency: z.string(),
   paid_plan: z.string(),
+  payment_intent: z.string().nullable(),
+  charge_id: z.string().nullable(),
 });
 export function caseConflict(): never {
   throw new InvalidSubscription({
@@ -152,7 +154,7 @@ export class PostgresCases implements DisputeRegister {
     ];
     const result = await this.db.query(
       `SELECT c.*,o.organization_id,o.country,o.customer_id,o.subscription_id,r.paid_at,
- r.amount AS paid_amount,r.currency AS paid_currency,e.plan_key AS paid_plan
+ r.amount AS paid_amount,r.currency AS paid_currency,e.plan_key AS paid_plan,e.payment_intent,e.charge_id
  FROM billing_purchase_consents c JOIN billing_orders o ON o.id=c.order_id
  JOIN billing_receipts r ON r.order_id=c.order_id JOIN billing_payment_evidence e ON e.order_id=r.order_id AND e.reference=r.reference
  WHERE c.order_id=$1 AND r.reference=$2`,
@@ -251,10 +253,16 @@ export class PostgresCases implements DisputeRegister {
               : ""),
         );
       const refunds = await this.db.query(
-        `SELECT DISTINCT ON (external_id) * FROM billing_refunds WHERE provider=$1 AND (reference=$2 OR payment_intent=$3 OR charge_id=$4) ORDER BY external_id,created_at DESC`,
-        [key.provider, ref, item.payment_intent, item.charge],
+        `SELECT DISTINCT ON (external_id) * FROM billing_refunds
+         WHERE provider=$1 AND (reference=$2 OR payment_intent=$3 OR charge_id=$4)
+         AND (charge_id IS NULL OR $4 IS NULL OR charge_id=$4)
+         AND (payment_intent IS NULL OR $3 IS NULL OR payment_intent=$3)
+         ORDER BY external_id,created_at DESC,
+           (status IN ('failed','canceled')) DESC, (status IN ('succeeded','approved')) DESC, event_id DESC`,
+        [key.provider, ref, item.payment_intent ?? p.payment_intent, item.charge ?? p.charge_id],
       );
       lines.push("", "REFUND RECORDS");
+      let refundedAmount = 0;
       for (const r of refunds.rows) {
         lines.push(
           date.parse(r.created_at) +
@@ -271,11 +279,12 @@ export class PostgresCases implements DisputeRegister {
         );
         if (
           ["recorded", "succeeded", "approved"].includes(r.status) &&
-          Number(r.amount) >= item.amount &&
-          r.currency === item.currency
+          r.currency === p.paid_currency
         )
-          refunded = true;
+          refundedAmount += Number(r.amount);
       }
+      // A dispute can concern only the balance left after a partial refund.
+      refunded = p.paid_amount > 0 && refundedAmount >= p.paid_amount;
       if (!refunds.rowCount) lines.push("No matching refunds recorded.");
     } else lines.push("Missing receipt or consent. Verify with provider.");
     const notes = await this.db.query(
