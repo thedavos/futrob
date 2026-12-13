@@ -515,6 +515,16 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(preflightChecks).toBe(checks);
     expect(submissions).toBe(1);
     // A prior partial refund does not cover a dispute for the remaining balance.
+    const record = {
+      action: "record",
+      provider: "stripe",
+      externalId: "refund1",
+      reason: "refund",
+      reference: "in_" + period.getTime(),
+      amount: 900,
+      currency: "USD",
+      status: "refund",
+    };
     const remaining = { ...key, externalId: "dp_balance" };
     const refund = (id: string, amount: number, status: string) =>
       sendNotice({
@@ -524,6 +534,13 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         created: notice.created - 60,
         data: { object: { ...notice.data.object, id, charge: "ch_2", amount, status } },
       });
+    const manualRefund = {
+      ...record,
+      externalId: "internal_refund",
+      amount: 500,
+      reference: "in_" + Date.parse("2027-02-01"),
+    };
+    expect((await admin(manualRefund)).status).toBe(200);
     await refund("re_first", 500, "succeeded");
     await refund("re_first", 500, "succeeded");
     await refund("re_failed", 400, "failed");
@@ -537,9 +554,14 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     const partial = await result({ ...remaining, action: "report" });
     if (partial.kind !== "report") throw new Error("Missing partial refund");
     expect(partial.text).toContain("re_first succeeded 500 USD");
+    expect(partial.text).toContain("internal_refund recorded 500 USD (minor units) / manual");
     expect(partial.recommendation).not.toBe("refunded");
     expect(partial.canSubmit).toBe(true);
     await refund("re_second", 400, "succeeded");
+    // A later operator note with the same ID must not replace the signed outcome.
+    expect((await admin({ ...manualRefund, externalId: "re_second", amount: 400 })).status).toBe(
+      200,
+    );
     expect(await result({ ...remaining, action: "report" })).toMatchObject({
       recommendation: "refunded",
       canSubmit: false,
@@ -549,18 +571,18 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         .status,
     ).toBe(409);
     expect(submissions).toBe(1);
-    const record = {
-      action: "record",
-      provider: "stripe",
-      externalId: "refund1",
-      reason: "refund",
-      reference: "in_" + period.getTime(),
-      amount: 900,
-      currency: "USD",
-      status: "refund",
-    };
     expect((await admin({ ...record, reference: "unknown" })).status).toBe(409);
     expect((await admin(record)).status).toBe(200);
+    const unverified = await result({ ...key, action: "report" });
+    if (unverified.kind !== "report") throw new Error("Missing manual refund");
+    expect(unverified.recommendation).not.toBe("refunded");
+    expect(unverified.text).toContain("refund1 recorded 900 USD (minor units) / manual");
+    await sendNotice({
+      ...notice,
+      type: "refund.created",
+      id: "evt_total",
+      data: { object: { ...notice.data.object, id: "refund1", status: "succeeded" } },
+    });
     expect(await result({ ...key, action: "report" })).toMatchObject({
       recommendation: "refunded",
       canSubmit: false,

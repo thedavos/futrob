@@ -253,11 +253,11 @@ export class PostgresCases implements DisputeRegister {
               : ""),
         );
       const refunds = await this.db.query(
-        `SELECT DISTINCT ON (external_id) * FROM billing_refunds
+        `SELECT DISTINCT ON (external_id, (provider='stripe' AND actor_id IS NOT NULL)) * FROM billing_refunds
          WHERE provider=$1 AND (reference=$2 OR payment_intent=$3 OR charge_id=$4)
          AND (charge_id IS NULL OR $4 IS NULL OR charge_id=$4)
          AND (payment_intent IS NULL OR $3 IS NULL OR payment_intent=$3)
-         ORDER BY external_id,created_at DESC,
+         ORDER BY external_id, (provider='stripe' AND actor_id IS NOT NULL), created_at DESC,
            (status IN ('failed','canceled')) DESC, (status IN ('succeeded','approved')) DESC, event_id DESC`,
         [key.provider, ref, item.payment_intent ?? p.payment_intent, item.charge ?? p.charge_id],
       );
@@ -277,11 +277,13 @@ export class PostgresCases implements DisputeRegister {
             " (minor units)" +
             (r.actor_id ? " / manual" : ""),
         );
-        if (
-          ["recorded", "succeeded", "approved"].includes(r.status) &&
-          r.currency === p.paid_currency
-        )
-          refundedAmount += Number(r.amount);
+        // A manual Stripe entry can describe the same refund under an internal ticket ID.
+        // Preserve it as evidence, but only signed successes count towards the charge.
+        const confirmed =
+          key.provider === "stripe"
+            ? r.actor_id === null && r.status === "succeeded"
+            : ["recorded", "succeeded", "approved"].includes(r.status);
+        if (confirmed && r.currency === p.paid_currency) refundedAmount += Number(r.amount);
       }
       // A dispute can concern only the balance left after a partial refund.
       refunded = p.paid_amount > 0 && refundedAmount >= p.paid_amount;
