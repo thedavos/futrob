@@ -248,7 +248,7 @@ export const Rosters: Story = {
 
 export const Mobile: Story = {
   args: { scenario: "ready" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
   render: (args) => <DetailStory {...args} />,
 };
 

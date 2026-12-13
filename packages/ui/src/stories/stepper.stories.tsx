@@ -75,9 +75,7 @@ export const BranchLengths: Story = {
 
 export const Mobile: Story = {
   args: { currentStepId: "account" },
-  parameters: {
-    viewport: { defaultViewport: "mobile1" },
-  },
+  globals: { viewport: { value: "mobile1" } },
 };
 
 export const EnglishMobile: Story = {
@@ -91,7 +89,5 @@ export const EnglishMobile: Story = {
       { id: "review", label: "Confirm" },
     ],
   },
-  parameters: {
-    viewport: { defaultViewport: "mobile1" },
-  },
+  globals: { viewport: { value: "mobile1" } },
 };

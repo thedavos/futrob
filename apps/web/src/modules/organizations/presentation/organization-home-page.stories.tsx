@@ -357,14 +357,14 @@ export const ForbiddenEmpty = story(
 export const Mobile: Story = {
   name: "Mobile",
   args: { scenario: "ready" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
   render: (args) => <OrganizationHomeStoryShell key={args.scenario} scenario={args.scenario} />,
 };
 
 export const LoadingMobile: Story = {
   name: "Cargando · mobile",
   args: { scenario: "loading" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
   render: (args) => <OrganizationHomeStoryShell key={args.scenario} scenario={args.scenario} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

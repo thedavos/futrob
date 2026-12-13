@@ -413,7 +413,7 @@ export const Rechazar: Story = {
 export const Mobile: Story = {
   name: "Mobile",
   args: { scenario: "conInvitaciones" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
   render: (args) => <InvitationsStoryShell key={args.scenario} {...args} />,
 };
 

@@ -82,5 +82,5 @@ export const Refunds: Story = {
 export const PrivacyNarrow: Story = {
   args: { documentId: LEGAL_DOCUMENT_ID.privacy },
   render: () => renderDocument(LEGAL_DOCUMENT_ID.privacy),
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
 };

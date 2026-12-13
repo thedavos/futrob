@@ -310,7 +310,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<StoryArgs>;
 
-const narrow = { viewport: { defaultViewport: "mobile1" } };
+const narrow = { viewport: { value: "mobile1" } };
 
 export const Playground: Story = {
   args: { scenario: "leaguePlayoffs", locale: "es", initialView: "agenda" },
@@ -563,7 +563,8 @@ export const OpenSlots: Story = {
 
 export const NarrowAgenda: Story = {
   name: "Agenda · 320",
-  parameters: { ...narrow, a11y: { test: "error" } },
+  globals: narrow,
+  parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("tab", { name: "Agenda" })).toBeVisible();
@@ -575,7 +576,7 @@ export const NarrowAgenda: Story = {
 export const NarrowFallsBackToAgenda: Story = {
   name: "Calendario en móvil → Agenda",
   args: { initialView: "month" },
-  parameters: narrow,
+  globals: narrow,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("tab", { name: "Agenda" })).toHaveAttribute(
@@ -592,7 +593,7 @@ export const NarrowFallsBackToAgenda: Story = {
 export const NarrowRoundsEnglish: Story = {
   name: "Jornadas · EN 320",
   args: { locale: "en", initialView: "rounds" },
-  parameters: narrow,
+  globals: narrow,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { level: 3, name: "Matchday 1" })).toBeVisible();
@@ -664,7 +665,7 @@ export const Loading: Story = {
 export const LoadingNarrow: Story = {
   name: "Cargando · 320",
   args: { scenario: "loading" },
-  parameters: narrow,
+  globals: narrow,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
@@ -699,7 +700,8 @@ export const Swiss: Story = {
 export const SwissEnglishNarrow: Story = {
   name: "Suizo · EN 360",
   args: { scenario: "swissManage", locale: "en" },
-  parameters: { ...narrow, a11y: { test: "error" } },
+  globals: narrow,
+  parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { name: "Swiss stage" })).toBeVisible();
@@ -803,7 +805,8 @@ export const GenerateLeaguePlayoffs: Story = {
 export const GenerateKnockout: Story = {
   name: "Generar · eliminación directa · 320",
   args: { scenario: "generateKnockout" },
-  parameters: { ...narrow, a11y: { test: "error" } },
+  globals: narrow,
+  parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/algunos pasan la primera ronda con descanso/)).toBeVisible();

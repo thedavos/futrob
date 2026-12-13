@@ -177,7 +177,6 @@ export const LoadingNarrow: Story = {
   globals: { viewport: { value: "phone390" } },
   parameters: {
     viewport: {
-      defaultViewport: "phone390",
       options: {
         phone390: { name: "Phone 390", styles: { width: "390px", height: "844px" } },
       },

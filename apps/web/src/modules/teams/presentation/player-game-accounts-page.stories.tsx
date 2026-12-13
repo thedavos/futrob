@@ -286,13 +286,13 @@ export const ErrorState: Story = {
 export const Mobile: Story = {
   name: "Mobile",
   args: { scenario: "ready" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
   render: (args) => <GameDataStoryShell key={args.scenario} {...args} />,
 };
 
 export const EmptyMobile: Story = {
   name: "Empty mobile",
   args: { scenario: "empty" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
   render: (args) => <GameDataStoryShell key={args.scenario} {...args} />,
 };
