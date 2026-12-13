@@ -92,7 +92,15 @@ const sanctions: readonly CompetitionSanctionDto[] = [
   },
 ];
 
-type Scenario = "ready" | "readOnly" | "empty" | "loading" | "forbidden" | "notFound" | "error";
+type Scenario =
+  | "ready"
+  | "readOnly"
+  | "empty"
+  | "loading"
+  | "forbidden"
+  | "notFound"
+  | "notFoundPersonal"
+  | "error";
 
 const STATES: Record<Scenario, CompetitionSanctionsState> = {
   ready: { kind: "ready", data: { sanctions: [...sanctions] } },
@@ -100,7 +108,8 @@ const STATES: Record<Scenario, CompetitionSanctionsState> = {
   empty: { kind: "ready", data: { sanctions: [] } },
   loading: { kind: "loading" },
   forbidden: { kind: "forbidden" },
-  notFound: { kind: "not_found" },
+  notFound: { kind: "not_found", canOpenOrganization: true },
+  notFoundPersonal: { kind: "not_found", canOpenOrganization: false },
   error: { kind: "error", retry: () => undefined },
 };
 
@@ -154,6 +163,7 @@ const meta = {
         "loading",
         "forbidden",
         "notFound",
+        "notFoundPersonal",
         "error",
       ] satisfies Scenario[],
     },
@@ -263,6 +273,15 @@ export const NotFound: Story = {
     await expect(canvas.getByText("Competición no encontrada")).toBeVisible();
     const exit = canvas.getByRole("link", { name: "Volver a la organización" });
     await expect(exit).toHaveAttribute("href", "/orgs/org-1");
+  },
+};
+
+export const NotFoundPersonal: Story = {
+  name: "Competición no encontrada sin acceso al inicio de la organización · 404",
+  args: { scenario: "notFoundPersonal" },
+  play: async ({ canvasElement }) => {
+    const exit = within(canvasElement).getByRole("link", { name: "Volver al espacio personal" });
+    await expect(exit).toHaveAttribute("href", "/player");
   },
 };
 

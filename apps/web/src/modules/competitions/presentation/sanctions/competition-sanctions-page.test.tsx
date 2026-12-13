@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
@@ -12,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CompetitionSanctionDto } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
@@ -52,10 +54,12 @@ type Sent = { readonly method: string; readonly path: string; readonly body: unk
 function serve({
   canManage,
   list,
+  organizationAccess,
   teams,
 }: {
   readonly canManage: boolean;
   readonly list: () => Response;
+  readonly organizationAccess?: () => Response;
   readonly teams?: () => Response;
 }) {
   const sent: Sent[] = [];
@@ -68,6 +72,12 @@ function serve({
       const body: unknown = init?.body ? JSON.parse(String(init.body)) : null;
       sent.push({ method, path: url.pathname, body });
       if (url.pathname === "/api/v1/authorization/effective-access") {
+        if (
+          !url.searchParams.has("competitionId") &&
+          url.searchParams.get("organizationId") === "org-1"
+        ) {
+          return organizationAccess?.() ?? failure(403, "api.forbidden");
+        }
         return Response.json({
           actorId: "actor-1",
           scope: { organizationId: "org-1", competitionId: "competition-1" },
@@ -117,6 +127,23 @@ function serve({
     }),
   );
   return sent;
+}
+
+function organizationPermissions(profile: boolean, competitions: boolean) {
+  return Response.json({
+    actorId: "actor-1",
+    scope: { organizationId: "org-1" },
+    roles: [],
+    permissions: [
+      { permission: ORGANIZATION_PERMISSION.read, allowed: profile, decidedAt: "organization" },
+      { permission: COMPETITION_PERMISSION.read, allowed: competitions, decidedAt: "organization" },
+      {
+        permission: COMPETITION_PERMISSION.sanctionsRead,
+        allowed: true,
+        decidedAt: "organization",
+      },
+    ],
+  });
 }
 
 function renderRoute(view: "competition" | "team" = "competition") {
@@ -334,7 +361,11 @@ describe("Competition sanctions page", () => {
   });
 
   it("leaves a missing competition for its organization when the API returns 404", async () => {
-    serve({ canManage: false, list: () => failure(404, "competitions.not_found") });
+    serve({
+      canManage: false,
+      list: () => failure(404, "competitions.not_found"),
+      organizationAccess: () => organizationPermissions(true, true),
+    });
     renderRoute();
 
     expect(await screen.findByText("Competición no encontrada")).toBeTruthy();
@@ -345,6 +376,53 @@ describe("Competition sanctions page", () => {
     expect(screen.queryByText("Sin sanciones")).toBeNull();
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
   });
+
+  it.each([
+    ["both reads are denied", () => organizationPermissions(false, false)],
+    ["profile read is denied", () => organizationPermissions(false, true)],
+    ["competition list read is denied", () => organizationPermissions(true, false)],
+    ["access is unavailable", () => failure(503, "api.unavailable")],
+  ] as const)(
+    "returns to the personal workspace after a 404 when %s",
+    async (_, organizationAccess) => {
+      serve({
+        canManage: false,
+        list: () => failure(404, "competitions.not_found"),
+        organizationAccess,
+      });
+      const root = createRootRoute();
+      const sanctions = createRoute({
+        getParentRoute: () => root,
+        path: "/",
+        component: () => (
+          <CompetitionSanctionsRoute competitionId="competition-1" organizationId="org-1" />
+        ),
+      });
+      const personal = createRoute({
+        getParentRoute: () => root,
+        path: "/player",
+        component: () => <h1>Inicio personal</h1>,
+      });
+      const router = createRouter({
+        routeTree: root.addChildren([sanctions, personal]),
+        history: createMemoryHistory({ initialEntries: ["/"] }),
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <I18nProvider initialLocale="es">
+            <RouterProvider router={router} />
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+
+      const exit = await screen.findByRole("link", { name: "Volver al espacio personal" });
+      expect(exit.getAttribute("href")).toBe("/player");
+      expect(screen.queryByRole("link", { name: "Volver a la organización" })).toBeNull();
+      await userEvent.setup().click(exit);
+      expect(await screen.findByRole("heading", { name: "Inicio personal" })).toBeTruthy();
+    },
+  );
 
   it.each(["competition", "team"] as const)(
     "removes cached %s sanctions after a refreshed read is denied",
