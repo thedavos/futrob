@@ -37,9 +37,10 @@ export async function recordChange(
   const es = contact.rows[0].locale === "es";
   const name = order.plan === "pro" ? "Pro" : es ? "Liga" : "League";
   const enqueue = async (kind: string, key: string, subject: string, body: string, due?: Date) => {
-    const id = createHash("sha256")
-      .update(JSON.stringify([order.id, kind, key]))
-      .digest("hex");
+    // Immutable notices can be reactivated only for the plan named in their body.
+    const identity = [order.id, kind, key];
+    if (kind === "reminder" || kind === "cancel") identity.push(order.plan);
+    const id = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
     await db.query(
       `INSERT INTO billing_communications(id,order_id,kind,subject,body,scheduled_at,next_attempt)
  VALUES($1,$2,$3,$4,$5,coalesce($6,now()),coalesce($6,now()))
@@ -71,8 +72,8 @@ export async function recordChange(
       "UPDATE billing_communications SET obsolete=true WHERE order_id=$1 AND kind='due' AND accepted_at IS NULL",
       [order.id],
     );
-  // A reactivation or an effective closure supersedes the scheduled cancellation.
-  if (previous.ending && (!order.ending || order.phase === "closed"))
+  // A paid plan change may keep the same renewal date and cancellation flag.
+  if (previous.ending && (!order.ending || order.phase === "closed" || receipt))
     await db.query(
       "UPDATE billing_communications SET obsolete=true WHERE order_id=$1 AND kind='cancel' AND accepted_at IS NULL AND NOT obsolete",
       [order.id],
@@ -114,7 +115,10 @@ export async function recordChange(
       new Date(order.paidUntil.getTime() - 72 * 3600000),
     );
   }
-  if ((order.phase === "closed" && previous.paid_until) || (order.ending && !previous.ending)) {
+  if (
+    (order.phase === "closed" && previous.paid_until) ||
+    (order.ending && (!previous.ending || receipt))
+  ) {
     await enqueue(
       "cancel",
       order.phase + "-" + order.paidUntil?.toISOString(),
