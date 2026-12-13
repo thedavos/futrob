@@ -88,7 +88,13 @@ export async function recordChange(
     await enqueue(
       "receipt",
       receipt.reference,
-      es ? "Pago confirmado" : "Payment confirmed",
+      receipt.settledByCredit
+        ? es
+          ? "Renovación con saldo a favor"
+          : "Renewal paid with account credit"
+        : es
+          ? "Pago confirmado"
+          : "Payment confirmed",
       receipt.currency +
         " " +
         (receipt.amount / 100).toFixed(2) +

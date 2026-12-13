@@ -56,7 +56,11 @@ const subscription = z.object({
       id: remoteId,
       status: z.string().nullable(),
       billing_reason: z.string().nullish(),
-      amount_paid: z.number(),
+      amount_paid: z.int().nonnegative(),
+      amount_due: z.int().optional(),
+      total: z.int().optional(),
+      starting_balance: z.int().optional(),
+      ending_balance: z.int().nullish(),
       payment_intent: remoteId.nullish(),
       charge: remoteId.nullish(),
       payments: z
@@ -256,6 +260,17 @@ export function stripe(
             )
           : undefined) ??
         unavailable();
+      // Zero collected is not proof of payment. Require a positive renewal invoice
+      // fully covered by a matching reduction in the customer's credit balance.
+      const settledByCredit =
+        invoice.billing_reason === "subscription_cycle" &&
+        invoice.amount_paid === 0 &&
+        invoice.amount_due === 0 &&
+        invoice.total != null &&
+        invoice.total > 0 &&
+        invoice.starting_balance != null &&
+        invoice.starting_balance <= -invoice.total &&
+        invoice.ending_balance === invoice.starting_balance + invoice.total;
       return {
         ...link,
         phase: "active",
@@ -264,6 +279,7 @@ export function stripe(
         paidUntil: line.period.end,
         receipt: {
           reference: invoice.id,
+          settledByCredit,
           intent,
           charge,
           authentication,

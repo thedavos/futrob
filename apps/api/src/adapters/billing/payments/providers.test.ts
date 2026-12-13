@@ -174,9 +174,44 @@ describe("processor adapters", () => {
     cancelAt = 1802900000;
     expect(await gateway.inspect(active)).toMatchObject({ ending: true });
   });
+  const monthlyPlan = {
+    id: prices.pro,
+    amount: 900,
+    currency: "USD",
+    interval_unit_time: 3,
+    interval_count: 1,
+  };
+  it.each([
+    { count: 1, has_initial_charge: true, amount: 1900 },
+    { count: 0, has_initial_charge: true, amount: 1900 },
+    { count: 1, has_initial_charge: false, amount: 0 },
+    { count: 0, has_initial_charge: false, amount: 1900 },
+    undefined,
+  ])(
+    "rejects unverified or nonstandard Culqi initial cycles before registering the card (%j)",
+    async (initial_cycles) => {
+      const calls: string[] = [];
+      const gateway = culqi(
+        async (url) => {
+          calls.push(new URL(String(url)).pathname);
+          return Response.json({ ...monthlyPlan, initial_cycles });
+        },
+        prices,
+        "secret",
+        "public",
+      );
+      await expect(gateway.createCheckoutSession(order, card)).rejects.toMatchObject({
+        code: "billing.checkout_declined",
+      });
+      expect(calls).toEqual(["/v2/recurrent/plans/price_pro"]);
+    },
+  );
   it("validates the monthly Culqi plan and requires a successful charge", async () => {
     const responses = [
-      { id: prices.pro, amount: 900, currency: "USD", interval_unit_time: 3, interval_count: 1 },
+      {
+        ...monthlyPlan,
+        initial_cycles: { count: 0, has_initial_charge: false, amount: 0, interval_unit_time: 1 },
+      },
       { id: "cus_a" },
       { id: "crd_a" },
       { id: "sxn_a" },

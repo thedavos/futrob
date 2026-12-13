@@ -244,8 +244,18 @@ export class PaymentsUseCase {
       url: s.phase === "pending" && !s.subscription ? order.url : null,
     };
     if (s.phase === "active") {
-      if (!s.paidUntil || !s.receipt || !s.price || !s.subscription || s.receipt.amount <= 0)
-        conflict();
+      if (!s.paidUntil || !s.receipt || !s.price || !s.subscription) conflict();
+      if (s.receipt.amount <= 0) {
+        const prices = this.provider(order.provider).prices;
+        if (
+          s.receipt.amount !== 0 ||
+          !s.receipt.settledByCredit ||
+          !order.paidUntil ||
+          !order.subscription ||
+          (s.price !== prices.pro && s.price !== prices.league)
+        )
+          conflict();
+      }
       if (order.paidUntil && s.paidUntil < order.paidUntil) conflict();
       if (!order.paidUntil && s.price !== order.price) conflict();
       if (s.price !== order.price) {

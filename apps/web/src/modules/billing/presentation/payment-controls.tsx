@@ -53,7 +53,7 @@ export function PaymentControls({
   const [confirm, setConfirm] = useState(false);
   const client = useQueryClient();
   const status = useQuery<PaymentStatus>({
-    queryKey: [...queryKeys.billing.all, "payments", organizationId, country],
+    queryKey: queryKeys.billing.paymentStatus(organizationId, country),
     enabled: /^[A-Z]{2}$/.test(country),
     refetchInterval: (query) => (query.state.data?.order?.phase === "pending" ? 15000 : false),
     retry: false,
@@ -83,7 +83,11 @@ export function PaymentControls({
     },
     onSettled: async () => {
       setConfirm(false);
-      await client.invalidateQueries({ queryKey: queryKeys.billing.all });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.billing.payments(organizationId) }),
+        client.invalidateQueries({ queryKey: queryKeys.billing.plan(organizationId) }),
+        client.invalidateQueries({ queryKey: queryKeys.billing.planRequests() }),
+      ]);
     },
   });
   const checkout = async (plan: RequestablePlanKey) => {

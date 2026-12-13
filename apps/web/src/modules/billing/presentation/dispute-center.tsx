@@ -26,9 +26,9 @@ import { useIsSuperuser } from "@/shared/presentation/permissions/index.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { styles } from "./plan-admin.styles.ts";
 
-const key = ["billing", "disputes"] as const;
 const providers = ["stripe", "paddle", "culqi"] as const;
 const states = ["open", "review", "won", "lost", "closed", "refund"] as const;
 type Selected = Pick<DisputeRow, "provider" | "externalId">;
@@ -54,7 +54,7 @@ function Register() {
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Selected | null>(null);
   const query = useQuery({
-    queryKey: [...key, offset],
+    queryKey: queryKeys.billing.disputeList(offset),
     gcTime: 0,
     refetchInterval: 60000,
     retry: false,
@@ -163,7 +163,9 @@ function useWrite() {
       }
     },
     onSuccess: (_, input) =>
-      input.action === "pdf" ? undefined : client.invalidateQueries({ queryKey: key }),
+      input.action === "pdf"
+        ? undefined
+        : client.invalidateQueries({ queryKey: queryKeys.billing.disputes() }),
   });
 }
 
@@ -174,7 +176,7 @@ function Report({ selected }: { selected: Selected }) {
   const [approval, setApproval] = useState("");
   const write = useWrite();
   const query = useQuery({
-    queryKey: [...key, selected],
+    queryKey: queryKeys.billing.disputeReport(selected),
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) => {

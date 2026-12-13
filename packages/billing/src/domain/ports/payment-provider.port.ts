@@ -33,6 +33,7 @@ export interface Receipt {
   amount: number;
   currency: string;
   paidAt: Date;
+  settledByCredit?: boolean;
   intent?: string;
   charge?: string;
   authentication?: string;

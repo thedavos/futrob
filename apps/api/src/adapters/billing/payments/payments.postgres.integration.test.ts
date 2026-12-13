@@ -593,4 +593,98 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         .rowCount,
     ).toBe(1);
   });
+
+  it("accepts a Stripe renewal settled by credit only after a paid subscription", async () => {
+    let now = new Date("2026-12-01T00:00:00Z");
+    let first = true;
+    let cash = false;
+    let balance = -1200;
+    let price = "price_league";
+    const provider = stripe(
+      async () =>
+        Response.json({
+          id: "sub_credit",
+          customer: "cus_credit",
+          status: "active",
+          cancel_at_period_end: false,
+          items: { data: [{ id: "si_credit", price: { id: price } }] },
+          latest_invoice: {
+            id: first ? "in_first" : "in_renewal",
+            billing_reason: "subscription_cycle",
+            status: "paid",
+            currency: "usd",
+            amount_paid: cash ? 2900 : 0,
+            amount_due: cash ? 2900 : 0,
+            total: cash ? 2900 : 900,
+            starting_balance: cash ? 0 : balance,
+            ending_balance: cash ? 0 : -300,
+            status_transitions: { paid_at: now.getTime() / 1000 },
+            lines: {
+              data: [
+                {
+                  subscription_item: "si_credit",
+                  proration: false,
+                  price: { id: price },
+                  period: { end: Date.parse(first ? "2027-01-01" : "2027-02-01") / 1000 },
+                },
+              ],
+            },
+          },
+        }),
+      "https://futrob.test",
+      { pro: "price_pro", league: "price_league" },
+      "test",
+      "hook",
+    );
+    const { app } = buildAppWithModules(stubFetch, [], {
+      pool: isolated.pool,
+      clock: { now: () => now },
+      payments: { routes: { PE: "stripe" }, providers: { stripe: provider } },
+    });
+    const headers = serviceHeaders("outsider");
+    const created = await app.request("/api/v1/organizations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "Credit League", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
+    await isolated.pool.query(
+      `INSERT INTO billing_orders(id,organization_id,provider,country,plan_key,price_id,phase,subscription_id)
+       VALUES('order_credit',$1,'stripe','PE','league','price_league','pending','sub_credit')`,
+      [organizationId],
+    );
+    const path = "/api/v1/organizations/" + organizationId + "/billing/";
+    const post = (body: unknown) =>
+      app.request(path + "payments", { method: "POST", headers, body: JSON.stringify(body) });
+    const refresh = async () => (await post({ action: "refresh", orderId: "order_credit" })).status;
+    expect(await refresh()).toBe(409);
+    cash = true;
+    expect(await refresh()).toBe(200);
+    first = false;
+    cash = false;
+    now = new Date("2027-01-01T00:00:00Z");
+    price = "unknown";
+    expect(await refresh()).toBe(409);
+    price = "price_pro";
+    balance = 0;
+    expect(await refresh()).toBe(409);
+    balance = -1200;
+    expect(await refresh()).toBe(200);
+    expect(await refresh()).toBe(200);
+    const current = await parseResponse(
+      paymentStatusSchema,
+      await post({ action: "status", country: "PE" }),
+    );
+    expect(current.order).toMatchObject({ plan: "pro", paidUntil: "2027-02-01T00:00:00.000Z" });
+    expect(current.receipts).toHaveLength(2);
+    expect(current.receipts).toContainEqual(
+      expect.objectContaining({ reference: "in_renewal", amount: 0 }),
+    );
+    now = new Date("2027-01-10T00:00:00Z");
+    const plan = await parseResponse(
+      getOrganizationPlanResponseSchema,
+      await app.request(path + "plan", { headers }),
+    );
+    expect(plan.plan.key).toBe("pro");
+  });
 });

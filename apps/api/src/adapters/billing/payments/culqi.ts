@@ -27,6 +27,11 @@ const plan = z.object({
   currency: z.string(),
   interval_unit_time: z.number(),
   interval_count: z.number(),
+  initial_cycles: z.object({
+    count: z.literal(0),
+    has_initial_charge: z.literal(false),
+    amount: z.literal(0),
+  }),
 });
 
 export function culqi(
