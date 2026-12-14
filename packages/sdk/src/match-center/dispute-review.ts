@@ -169,3 +169,15 @@ export function buildOperatorIntent(
     }
   }
 }
+
+/** Only show the failed field while it is still invalid. Do not advance to the next error on edit. */
+export function currentReviewWarning(
+  reported: Extract<OperatorIntentCheck, { ok: false }>["missing"] | null,
+  command: OperatorCommand,
+  view: OfficialSelectionViewDto,
+  draft: OperatorDraft,
+) {
+  if (!reported || command !== draft.open) return null;
+  const check = buildOperatorIntent(command, view, draft.input, draft.submission);
+  return !check.ok && check.missing === reported ? reported : null;
+}
