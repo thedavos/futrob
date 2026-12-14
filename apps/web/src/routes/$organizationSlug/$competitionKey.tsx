@@ -1,12 +1,22 @@
-import { Outlet, createFileRoute, notFound, useLocation, useRouter } from "@tanstack/react-router";
+import {
+  Outlet,
+  createFileRoute,
+  defaultStringifySearch,
+  notFound,
+  useLocation,
+  useMatches,
+  useRouter,
+} from "@tanstack/react-router";
 import {
   parsePortalRef,
   portalPath,
+  portalTeamPath,
 } from "@/modules/public-portal/presentation/public-portal-model.ts";
 import {
   portalHead,
   portalSectionAt,
 } from "@/modules/public-portal/presentation/public-portal-meta.ts";
+import { publicBracketMatchesTeam } from "@/modules/public-portal/presentation/public-portal-bracket-model.ts";
 import { PublicPortalLayout } from "@/modules/public-portal/presentation/public-portal-layout.tsx";
 import { PORTAL_UNAVAILABLE } from "@/modules/public-portal/presentation/public-portal-route.tsx";
 import { PortalFrameLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
@@ -71,9 +81,10 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
       coverFailed,
     };
   },
-  head: ({ loaderData, matches }) => {
+  head: ({ loaderData, match, matches }) => {
     const t = createTranslator(rootLocaleFromMatches(matches));
-    if (!loaderData) {
+    // A section can return 404 after the competition summary has already loaded.
+    if (!loaderData || match.status === "notFound") {
       return { meta: [{ title: `${t("portal.notFound.title")} | Futrob` }, NOINDEX_META] };
     }
     const { competition, origin, ref } = loaderData;
@@ -90,16 +101,73 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey")({
 });
 
 function PortalLayoutRoute() {
-  const { championName, competition, progress, ref } = Route.useLoaderData();
+  const { championName, competition, origin, progress, ref } = Route.useLoaderData();
   const { pathname } = useLocation();
   const section = portalSectionAt(ref, pathname);
+  // Missing progress alone doesn't tell us whether the calendar is empty.
+  const coverWithoutFixtures = useMatches({
+    select: (matches) => {
+      const page = matches.at(-1);
+      if (page?.routeId !== "/$organizationSlug/$competitionKey/" || page.status !== "success")
+        return false;
+      const cover = page.loaderData?.cover;
+      return cover?.calendar.entries.length === 0 && cover.competition.status !== "finished";
+    },
+  });
+  // Share the loaded public resource and only the filters a new visitor can reproduce.
+  const sharePath = useMatches({
+    select: (matches) => {
+      const page = matches.at(-1);
+      if (page?.status !== "success") return null;
+      if (page.routeId === "/$organizationSlug/$competitionKey/teams_/$teamRef") {
+        return page.loaderData ? portalTeamPath(ref, page.loaderData.team.ref) : null;
+      }
+      if (!section) return null;
+      const path = portalPath(ref, section);
+      if (page.routeId === "/$organizationSlug/$competitionKey/calendar") {
+        const read = page.loaderData?.calendar;
+        if (read?.status !== "ready") return null;
+        const { team } = page.search;
+        return team &&
+          read.data.calendar.entries.some(
+            (entry) => entry.homeTeamName === team || entry.awayTeamName === team,
+          )
+          ? path + defaultStringifySearch({ team })
+          : path;
+      }
+      if (page.routeId === "/$organizationSlug/$competitionKey/bracket") {
+        const { team, view } = page.search;
+        const bracket = page.loaderData?.bracket;
+        if (!bracket) return path;
+        const assigned =
+          team &&
+          bracket.stages.some((stage) =>
+            stage.rounds.some((round) =>
+              round.encounters.some((match) => publicBracketMatchesTeam(match, team)),
+            ),
+          );
+        return path + defaultStringifySearch({ team: assigned ? team : undefined, view });
+      }
+      if (page.routeId === "/$organizationSlug/$competitionKey/rankings") {
+        const { kind, team } = page.search;
+        const listed = team && page.loaderData?.ranking.rows.some((row) => row.teamName === team);
+        return path + defaultStringifySearch({ kind, team: listed ? team : undefined });
+      }
+      if (page.routeId === "/$organizationSlug/$competitionKey/" && page.loaderData?.failed)
+        return null;
+      return path;
+    },
+  });
   return (
     <PublicPortalLayout
       championName={championName}
+      coverWithoutFixtures={coverWithoutFixtures}
       competition={competition}
+      origin={origin}
       portalRef={ref}
       progress={progress}
       section={section}
+      sharePath={sharePath}
     >
       <Outlet />
     </PublicPortalLayout>

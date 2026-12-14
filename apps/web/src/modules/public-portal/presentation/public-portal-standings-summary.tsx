@@ -5,7 +5,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
 import { publicStandingsSummary, type PublicStandingsGoalsLeader } from "./public-portal-model.ts";
-import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Standings = GetPublicStandingsResponse["standings"];
 
@@ -36,7 +36,13 @@ function goalsLeaderHint(
   return null;
 }
 
-export function PortalStandingsSummaryStrip({ standings }: { readonly standings: Standings }) {
+export function PortalStandingsSummaryStrip({
+  standings,
+  updated,
+}: {
+  readonly standings: Standings;
+  readonly updated: string | null;
+}) {
   const { locale, t } = useI18n();
   const summary = publicStandingsSummary(standings);
   const integer = getNumberFormat(locale);
@@ -45,11 +51,6 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
     maximumFractionDigits: 1,
   });
   const unavailable = t("standings.summary.unavailable");
-  const updated = standings.updatedAt
-    ? getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(standings.updatedAt),
-      )
-    : null;
 
   const leaderHint = (() => {
     if (!summary.leader) return null;

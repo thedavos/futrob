@@ -50,6 +50,10 @@ export function OrganizationAvatar({
         alt={alt}
         data-outline="none"
         data-slot="organization-logo"
+        ref={(image) => {
+          // The browser may have already emitted the error before hydration.
+          if (image?.complete && image.naturalWidth === 0) setFailedSource(source);
+        }}
         onError={() => setFailedSource(source)}
         src={source}
         {...applyStyles(sizeStyles[size], styles.bareImage)}

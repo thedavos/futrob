@@ -47,6 +47,8 @@ vi.mock("@/modules/public-portal/server/public-portal.functions.ts", () => porta
 const { Route: PortalLayoutRoute } = await import("@/routes/$organizationSlug/$competitionKey.tsx");
 const { Route: PortalCoverRoute } =
   await import("@/routes/$organizationSlug/$competitionKey/index.tsx");
+const { Route: PortalRulesRoute } =
+  await import("@/routes/$organizationSlug/$competitionKey/rules.tsx");
 const { Route: PortalTeamsRoute } =
   await import("@/routes/$organizationSlug/$competitionKey/teams.tsx");
 
@@ -326,7 +328,7 @@ describe("team and organization page loaders", () => {
     };
     portalServer.getPublicPortalCover.mockResolvedValue({ status: "ready", data: coverData });
 
-    const { router, layoutRoute, indexRoute } = coldCoverRouter();
+    const { router, layoutRoute, indexRoute } = coldPortalRouter();
 
     await router.load();
 
@@ -344,7 +346,7 @@ describe("team and organization page loaders", () => {
       status: "ready",
       data: { competition: publicCompetitionFixture },
     });
-    const { router, layoutRoute, indexRoute } = coldCoverRouter();
+    const { router, layoutRoute, indexRoute } = coldPortalRouter();
 
     await router.load();
 
@@ -358,24 +360,52 @@ describe("team and organization page loaders", () => {
   });
 });
 
-/** The real portal layout + cover loaders, cold-loaded at the cover URL. */
-function coldCoverRouter() {
+describe("rules page metadata", () => {
+  it("drops the competition preview if the rules disappear after the layout loads", async () => {
+    portalServer.getPublicPortalCompetition.mockResolvedValue({
+      status: "ready",
+      data: { competition: publicCompetitionFixture },
+    });
+    portalServer.getPublicPortalRules.mockResolvedValue({ status: "not_found" });
+    const { router, layoutRoute } = coldPortalRouter("/rules");
+    await router.load();
+    const layout = router.state.matches.find((match) => match.routeId === layoutRoute.id);
+    expect(layout?.status).toBe("notFound");
+    expect(layout?.meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
+    expect(layout?.meta).not.toContainEqual(expect.objectContaining({ property: "og:title" }));
+    expect(layout?.links ?? []).toEqual([]);
+  });
+});
+
+/** Real portal layout, cover and rules options on a fresh navigation. */
+function coldPortalRouter(section = "") {
   const rootRoute = createRootRoute();
   const realLayout = PortalLayoutRoute.options as unknown as Parameters<typeof createRoute>[0];
   const realIndex = PortalCoverRoute.options as unknown as Parameters<typeof createRoute>[0];
+  type LayoutHeadContext = Parameters<NonNullable<typeof PortalLayoutRoute.options.head>>[0];
   const layoutRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/$organizationSlug/$competitionKey",
     loader: realLayout.loader,
+    // The isolated router has the same loader and params but a different generated route tree.
+    head: (context) =>
+      PortalLayoutRoute.options.head?.(context as unknown as LayoutHeadContext) ?? {},
+    notFoundComponent: realLayout.notFoundComponent,
   });
   const indexRoute = createRoute({
     getParentRoute: () => layoutRoute,
     path: "/",
     loader: realIndex.loader,
   });
+  const realRules = PortalRulesRoute.options as unknown as Parameters<typeof createRoute>[0];
+  const rulesRoute = createRoute({
+    getParentRoute: () => layoutRoute,
+    path: "/rules",
+    loader: realRules.loader,
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([layoutRoute.addChildren([indexRoute])]),
-    history: createMemoryHistory({ initialEntries: ["/liga-norte/cmp_apertura"] }),
+    routeTree: rootRoute.addChildren([layoutRoute.addChildren([indexRoute, rulesRoute])]),
+    history: createMemoryHistory({ initialEntries: [`/liga-norte/cmp_apertura${section}`] }),
   });
   return { router, layoutRoute, indexRoute };
 }

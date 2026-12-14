@@ -1,204 +1,215 @@
-import { useId, useState } from "react";
-import {
-  CalendarBlankIcon,
-  ClockIcon,
-  ListBulletsIcon,
-  SealCheckIcon,
-  TreeStructureIcon,
-} from "@phosphor-icons/react";
-import type { CompetitionFormatDto, GetPublicBracketResponse } from "@futrob/api-contracts";
-import {
-  applyStyles,
-  Badge,
-  Button,
-  Caption,
-  Heading,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  Text,
-  vis,
-} from "@futrob/ui";
+import { useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { CalendarBlankIcon, ClockIcon, SealCheckIcon } from "@phosphor-icons/react";
+import type {
+  CompetitionFormatDto,
+  GetPublicBracketResponse,
+  PublicCompetitionStatusDto,
+} from "@futrob/api-contracts";
+import { applyStyles, Badge, Caption, Heading, Tabs, TabsContent } from "@futrob/ui";
 import pendingBracketUrl from "@/assets/illustration-pending-bracket.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { BracketViewport, focusBracketItem } from "./public-portal-bracket-viewport.tsx";
 import { PublicBracketCanvas } from "./public-portal-bracket-canvas.tsx";
+import { BracketNavigation } from "./public-portal-bracket-navigation.tsx";
+import { BracketDetails } from "./public-portal-bracket-details.tsx";
+import { BracketPath } from "./public-portal-bracket-match.tsx";
 import { PublicBracketList } from "./public-portal-bracket-list.tsx";
 import {
   layoutPublicBracketStage,
-  publicBracketChampionName,
   publicBracketMatchesTeam,
   publicBracketStatusCounts,
   publicBracketTeamNames,
 } from "./public-portal-bracket-model.ts";
-import { hasBracket } from "./public-portal-model.ts";
-import { PortalEmpty } from "./public-portal-states.tsx";
+import { hasBracket, type PortalRef } from "./public-portal-model.ts";
+import { PortalEmptySection } from "./public-portal-empty-section.tsx";
 import { bracketStyles } from "./public-portal-bracket.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Bracket = NonNullable<GetPublicBracketResponse["bracket"]>;
-type ViewMode = "canvas" | "list";
+type BracketSelection = {
+  readonly team?: string;
+  readonly view?: "list";
+};
 
-const ALL_TEAMS = "all";
-
-/**
- * Public bracket (Alternative A): visual SVG draw + accessible list switcher (UX-BRK-001),
- * status summary, team path follower, and Champion card without fake bye scores (UX-BRK-002).
- */
 export function PortalBracketView({
   bracket,
   format,
+  portalRef,
+  status,
+  championName = null,
+  selection,
+  onSelectionChange,
 }: {
+  readonly championName?: string | null;
+  readonly selection?: BracketSelection;
+  readonly onSelectionChange?: (selection: BracketSelection) => void;
   readonly bracket: Bracket | null;
   readonly format: CompetitionFormatDto;
+  readonly portalRef?: PortalRef;
+  readonly status?: PublicCompetitionStatusDto;
 }) {
   const { locale, t } = useI18n();
-  const teamSelectId = useId();
-  const [view, setView] = useState<ViewMode>("canvas");
-  const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
+  const teamSelect = useRef<HTMLButtonElement>(null);
+  const summary = useRef<HTMLButtonElement>(null);
+  const featuredCard = useRef<HTMLButtonElement>(null);
+  const hydrated = useHydrated();
+  const [localSelection, setLocalSelection] = useState<BracketSelection>({});
+  const { team, view } = selection ?? localSelection;
+  const change = onSelectionChange ?? setLocalSelection;
 
-  if (!hasBracket(format)) {
+  const applicable = hasBracket(format);
+  const layouts = applicable
+    ? bracket?.stages.map(layoutPublicBracketStage).filter((stage) => stage.nodes.length > 0)
+    : undefined;
+  if (!bracket || !layouts?.length) {
+    const finishedWithoutDraw = applicable && status === "finished";
+    const showCalendar = format === "knockout";
+    const title = applicable
+      ? "portal.bracket.empty.pending"
+      : "portal.bracket.empty.notApplicable";
     return (
-      <PortalEmpty
-        description={t("bracket.noBracket.description")}
+      <PortalEmptySection
+        title={t(finishedWithoutDraw ? "portal.bracket.empty.finished" : title)}
+        description={finishedWithoutDraw ? undefined : t(`portal.bracket.empty.${format}`)}
         illustration={pendingBracketUrl}
-        title={t("bracket.noBracket.title")}
+        portalRef={portalRef}
+        destination={showCalendar ? "calendar" : "standings"}
+        label={t(showCalendar ? "portal.viewCalendar" : "portal.viewTable")}
+        detail={t(`competitionRules.format.${format}`)}
       />
     );
   }
-  if (!bracket || bracket.stages.length === 0) {
-    return (
-      <PortalEmpty
-        description={t("bracket.empty.description")}
-        illustration={pendingBracketUrl}
-        title={t("bracket.empty.title")}
-      />
-    );
-  }
 
-  const layouts = bracket.stages.map(layoutPublicBracketStage);
   const teamOptions = publicBracketTeamNames(bracket, locale);
-  const activeTeam = selectedTeam && teamOptions.includes(selectedTeam) ? selectedTeam : null;
+  const activeTeam = team && teamOptions.includes(team) ? team : null;
   const counts = publicBracketStatusCounts(layouts);
-  const allNodes = layouts.flatMap((stage) => stage.nodes);
-  const highlighted = allNodes.filter((node) =>
-    publicBracketMatchesTeam(node.encounter, activeTeam),
-  ).length;
+  // Only concrete assignments belong to the team's path. A winner slot is not a prediction.
+  const path = activeTeam
+    ? layouts
+        .flatMap((stage) =>
+          stage.nodes
+            .filter((node) => publicBracketMatchesTeam(node.encounter, activeTeam))
+            .map((node) => ({ stage: stage.kind, node })),
+        )
+        .reverse()
+    : [];
+  const latest = path[0];
   const dayFormat = getDateTimeFormat(locale, {
     timeZone: bracket.timeZone,
     day: "numeric",
     month: "short",
   });
-  const allLabel = t("bracket.filter.allTeams");
+  const statusBadges = !activeTeam && (
+    <ul aria-label={t("bracket.summary.label")} {...applyStyles(bracketStyles.summary)}>
+      {counts.official > 0 ? (
+        <li>
+          <Badge variant="approved">
+            <SealCheckIcon aria-hidden="true" />
+            {t("bracket.summary.official", { count: counts.official })}
+          </Badge>
+        </li>
+      ) : null}
+      {counts.awaiting > 0 ? (
+        <li>
+          <Badge variant="warning">
+            <ClockIcon aria-hidden="true" />
+            {t("bracket.summary.awaiting", { count: counts.awaiting })}
+          </Badge>
+        </li>
+      ) : null}
+      {counts.upcoming > 0 ? (
+        <li>
+          <Badge variant="neutral">
+            <CalendarBlankIcon aria-hidden="true" />
+            {t("bracket.summary.upcoming", { count: counts.upcoming })}
+          </Badge>
+        </li>
+      ) : null}
+    </ul>
+  );
 
   return (
     <div {...applyStyles(bracketStyles.stack)}>
       <Tabs
         className={bracketStyles.tabs}
         onValueChange={(value) => {
-          if (value === "canvas" || value === "list") setView(value);
+          change({ team: activeTeam ?? undefined, view: value === "list" ? "list" : undefined });
         }}
-        value={view}
+        value={view ?? "canvas"}
         variant="pills"
       >
-        <div {...applyStyles(bracketStyles.toolbar)}>
-          <div {...applyStyles(bracketStyles.toolbarStart)}>
-            <TabsList aria-label={t("bracket.views.label")}>
-              <TabsTrigger value="canvas">
-                <TreeStructureIcon aria-hidden="true" />
-                {t("bracket.views.canvas")}
-              </TabsTrigger>
-              <TabsTrigger value="list">
-                <ListBulletsIcon aria-hidden="true" />
-                {t("bracket.views.list")}
-              </TabsTrigger>
-            </TabsList>
+        <BracketNavigation
+          team={activeTeam}
+          teams={teamOptions}
+          view={view}
+          tieCount={path.length}
+          teamSelect={teamSelect}
+          onTeamChange={(team) => change({ view, team })}
+        >
+          {statusBadges}
+        </BracketNavigation>
 
-            <ul aria-label={t("bracket.summary.label")} {...applyStyles(bracketStyles.summary)}>
-              {counts.official > 0 ? (
-                <li>
-                  <Badge variant="approved">
-                    <SealCheckIcon aria-hidden="true" />
-                    {t("bracket.summary.official", { count: counts.official })}
-                  </Badge>
-                </li>
-              ) : null}
-              {counts.awaiting > 0 ? (
-                <li>
-                  <Badge variant="warning">
-                    <ClockIcon aria-hidden="true" />
-                    {t("bracket.summary.awaiting", { count: counts.awaiting })}
-                  </Badge>
-                </li>
-              ) : null}
-              {counts.upcoming > 0 ? (
-                <li>
-                  <Badge variant="neutral">
-                    <CalendarBlankIcon aria-hidden="true" />
-                    {t("bracket.summary.upcoming", { count: counts.upcoming })}
-                  </Badge>
-                </li>
-              ) : null}
-            </ul>
-          </div>
-
-          {teamOptions.length > 1 ? (
-            <div {...applyStyles(bracketStyles.filter)}>
-              <label htmlFor={teamSelectId} {...applyStyles(vis.srOnly)}>
-                {t("bracket.filter.team")}
-              </label>
-              <Select
-                items={[
-                  { label: allLabel, value: ALL_TEAMS },
-                  ...teamOptions.map((name) => ({ label: name, value: name })),
-                ]}
-                onValueChange={(value) =>
-                  setSelectedTeam(!value || value === ALL_TEAMS ? null : String(value))
+        {team && !activeTeam ? (
+          <Caption as="p" role="status">
+            {t("portal.bracket.missingTeam")}
+          </Caption>
+        ) : null}
+        <BracketDetails
+          championName={championName}
+          stages={layouts}
+          timeZone={bracket.timeZone}
+          teamName={activeTeam}
+          onFollow={(team) => {
+            change({ team, view });
+            teamSelect.current?.focus();
+            teamSelect.current?.scrollIntoView({ block: "center" });
+          }}
+        >
+          <TabsContent
+            role={hydrated ? "tabpanel" : "region"}
+            className={bracketStyles.panel}
+            value="canvas"
+            aria-label={t("bracket.views.canvas")}
+          >
+            {latest ? (
+              <BracketPath
+                entries={[latest]}
+                timeZone={bracket.timeZone}
+                jump={
+                  hydrated
+                    ? { ref: summary, onClick: () => focusBracketItem(featuredCard.current) }
+                    : undefined
                 }
-                value={activeTeam ?? ALL_TEAMS}
-              >
-                <SelectTrigger className={bracketStyles.filterTrigger} dense id={teamSelectId}>
-                  {activeTeam ?? allLabel}
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_TEAMS}>{allLabel}</SelectItem>
-                  {teamOptions.map((name) => (
-                    <SelectItem key={name} value={name}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
-        </div>
-
-        <div {...applyStyles(bracketStyles.filterSummary)}>
-          <Caption as="p">{t("portal.header.timeZone", { zone: bracket.timeZone })}</Caption>
-          {activeTeam ? (
-            <>
-              <Text aria-live="polite" as="p" look="caption" tone="muted">
-                {t("bracket.filter.summary", { shown: highlighted, total: allNodes.length })}
-              </Text>
-              <Button dense onClick={() => setSelectedTeam(null)} type="button" variant="ghost">
-                {t("bracket.filter.clear")}
-              </Button>
-            </>
-          ) : null}
-        </div>
-
-        <TabsContent className={bracketStyles.panel} value="canvas">
-          {layouts.map((stage) => {
-            const stageLabel = t(`portal.bracket.stage.${stage.kind}`);
-            const championName = publicBracketChampionName(stage);
-            return (
-              <section key={stage.kind} {...applyStyles(bracketStyles.stage)}>
-                <div {...applyStyles(bracketStyles.stageHeader)}>
-                  <Heading as="h2">{stageLabel}</Heading>
+              />
+            ) : null}
+            {layouts.map((stage) => {
+              const stageLabel = t(`portal.bracket.stage.${stage.kind}`);
+              return (
+                <section key={stage.kind} {...applyStyles(bracketStyles.stage)}>
+                  <div {...applyStyles(bracketStyles.stageHeader)}>
+                    <Heading as="h2">{stageLabel}</Heading>
+                    <Caption as="p">
+                      {t("portal.header.timeZone", { zone: bracket.timeZone })}
+                    </Caption>
+                  </div>
+                  <BracketViewport
+                    stage={stage}
+                    teamName={activeTeam}
+                    onBackToSummary={latest ? () => focusBracketItem(summary.current) : undefined}
+                    targetX={path.find((entry) => entry.stage === stage.kind)?.node.x}
+                  >
+                    <PublicBracketCanvas
+                      featured={latest ? { node: latest.node, ref: featuredCard } : undefined}
+                      championName={stage === layouts.at(-1) ? championName : null}
+                      dayFormat={dayFormat}
+                      locale={locale}
+                      stage={stage}
+                      t={t}
+                      teamName={activeTeam}
+                      timeZone={bracket.timeZone}
+                    />
+                  </BracketViewport>
                   <ul aria-label={t("bracket.facts")} {...applyStyles(bracketStyles.facts)}>
                     <li>
                       <Badge>
@@ -229,45 +240,38 @@ export function PortalBracketView({
                       </li>
                     ) : null}
                   </ul>
-                </div>
-                <Caption as="p">{t("bracket.hint")}</Caption>
-                {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-                <div
-                  aria-label={t("bracket.canvasLabel", { stage: stageLabel })}
-                  role="region"
-                  tabIndex={0}
-                  {...applyStyles(bracketStyles.scroller)}
-                >
-                  <PublicBracketCanvas
-                    championName={championName}
-                    dayFormat={dayFormat}
-                    locale={locale}
+                </section>
+              );
+            })}
+          </TabsContent>
+
+          <TabsContent
+            role={hydrated ? "tabpanel" : "region"}
+            className={bracketStyles.panel}
+            value="list"
+            aria-label={t("bracket.views.list")}
+          >
+            {activeTeam ? (
+              <BracketPath list entries={path} timeZone={bracket.timeZone} />
+            ) : (
+              layouts.map((stage) => (
+                <section key={stage.kind} {...applyStyles(bracketStyles.stage)}>
+                  <div {...applyStyles(bracketStyles.stageHeader)}>
+                    <Heading as="h2">{t(`portal.bracket.stage.${stage.kind}`)}</Heading>
+                    <Caption as="p">
+                      {t("portal.header.timeZone", { zone: bracket.timeZone })}
+                    </Caption>
+                  </div>
+                  <PublicBracketList
+                    championName={stage === layouts.at(-1) ? championName : null}
                     stage={stage}
-                    t={t}
-                    teamName={activeTeam}
                     timeZone={bracket.timeZone}
                   />
-                </div>
-              </section>
-            );
-          })}
-        </TabsContent>
-
-        <TabsContent className={bracketStyles.panel} value="list">
-          {layouts.map((stage) => (
-            <section key={stage.kind} {...applyStyles(bracketStyles.stage)}>
-              <Heading as="h2">{t(`portal.bracket.stage.${stage.kind}`)}</Heading>
-              <PublicBracketList
-                championName={publicBracketChampionName(stage)}
-                locale={locale}
-                stage={stage}
-                t={t}
-                teamName={activeTeam}
-                timeZone={bracket.timeZone}
-              />
-            </section>
-          ))}
-        </TabsContent>
+                </section>
+              ))
+            )}
+          </TabsContent>
+        </BracketDetails>
       </Tabs>
     </div>
   );
