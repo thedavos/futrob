@@ -8,6 +8,8 @@ import {
 import {
   asPublicCompetitionKey,
   type PublicCompetition,
+  type PublicResult,
+  type PublicFixture,
   type PublicStandingTable,
 } from "@futrob/public-portal";
 import { ok, err } from "@futrob/shared-kernel";
@@ -28,6 +30,16 @@ export async function readPublicResult(
     resultRef: params.resultRef,
   });
   if (!read.isOk()) return err(read.error);
+  const result = versionedResult(read.value, params, webBaseUrl, portal.graphics.template);
+  return ok(getPublicResultResponseSchema.parse({ result }));
+}
+
+function versionedResult(
+  detail: PublicResult,
+  params: Omit<Address, "resultRef">,
+  webBaseUrl: string,
+  template: string,
+) {
   const {
     ref,
     revision,
@@ -38,7 +50,7 @@ export async function readPublicResult(
     away,
     score,
     resultOrigin,
-  } = read.value;
+  } = detail;
   const url = `${webBaseUrl}/${encodeURIComponent(params.organizationSlug)}/${encodeURIComponent(params.competitionKey)}/results/${ref}`;
   const result = {
     ref,
@@ -52,9 +64,9 @@ export async function readPublicResult(
     resultOrigin,
   };
   const version = createHash("sha256")
-    .update(JSON.stringify([portal.graphics.template, revision, result]))
+    .update(JSON.stringify([template, revision, result]))
     .digest("hex");
-  return ok(getPublicResultResponseSchema.parse({ result: { ...result, version } }));
+  return { ...result, version };
 }
 
 type FixtureAddress = Omit<Address, "resultRef"> & { fixtureRef: string };
@@ -67,8 +79,18 @@ export async function readPublicFixture(deps: AppDeps, webBaseUrl: string, param
     fixtureRef: params.fixtureRef,
   });
   if (read.isErr()) return err(read.error);
+  const fixture = versionedFixture(read.value, params, webBaseUrl, portal.graphics.template);
+  return ok(getPublicFixtureResponseSchema.parse({ fixture }));
+}
+
+function versionedFixture(
+  detail: PublicFixture,
+  params: Omit<Address, "resultRef">,
+  webBaseUrl: string,
+  template: string,
+) {
   const { ref, competitionName, stageKind, roundNumber, scheduledStartAt, timeZone, home, away } =
-    read.value;
+    detail;
   const url = `${webBaseUrl}/${encodeURIComponent(params.organizationSlug)}/${encodeURIComponent(params.competitionKey)}/calendar`;
   const fixture = {
     ref,
@@ -82,9 +104,27 @@ export async function readPublicFixture(deps: AppDeps, webBaseUrl: string, param
     url,
   };
   const version = createHash("sha256")
-    .update(JSON.stringify(["fixture-v2", portal.graphics.template, fixture]))
+    .update(JSON.stringify(["fixture-v2", template, fixture]))
     .digest("hex");
-  return ok(getPublicFixtureResponseSchema.parse({ fixture: { ...fixture, version } }));
+  return { ...fixture, version };
+}
+
+export function roundGraphicVersions(
+  details: readonly (PublicFixture | PublicResult)[] | undefined,
+  params: Omit<Address, "resultRef">,
+  webBaseUrl: string,
+  template: string,
+) {
+  if (!details) return undefined;
+  return Object.fromEntries(
+    details.map((detail) => {
+      const { ref, version } =
+        "score" in detail
+          ? versionedResult(detail, params, webBaseUrl, template)
+          : versionedFixture(detail, params, webBaseUrl, template);
+      return [ref, version];
+    }),
+  );
 }
 
 type ChampionAddress = Omit<Address, "resultRef"> & { championRef: string };

@@ -1906,6 +1906,51 @@ describe("calendar and cover", () => {
     }
   });
 
+  it.each(["corrected", "removed"])(
+    "checks a 32-match ZIP in a single round read and withdraws it when the last match is %s",
+    async (change) => {
+      stubImageUrls();
+      try {
+        const roundRef = "r".repeat(22);
+        const entries = Array.from({ length: 32 }, (_, i) => ({
+          ...firstRound[0]!,
+          roundRef,
+          homeTeamName: "Home " + i,
+          awayTeamName: "Away " + i,
+          resultRef: String(i).padStart(22, "0"),
+        }));
+        const { archive, readResult, readCalendar, version } = await openRoundZip(entries);
+        const graphicVersions = Object.fromEntries(
+          entries.map((entry) => [entry.resultRef, version]),
+        );
+        const calendar = { ...roundCalendar, entries };
+        readCalendar.mockResolvedValue({ status: "ready", data: { calendar, graphicVersions } });
+        fireEvent.click(archive.getByRole("button", { name: /Publicación/ }));
+        await archive.findByRole("button", { name: "Descargar ZIP" });
+        expect(readResult).toHaveBeenCalledTimes(32);
+        expect(readCalendar).toHaveBeenLastCalledWith(expect.anything(), roundRef);
+        readResult.mockClear();
+        readCalendar.mockClear();
+        const changed = { ...graphicVersions };
+        if (change === "removed") delete changed[entries[31]!.resultRef];
+        else changed[entries[31]!.resultRef] = "2".repeat(64);
+        readCalendar.mockResolvedValueOnce({
+          status: "ready",
+          data: { calendar, graphicVersions: changed },
+        });
+        fireEvent(window, new Event("visibilitychange"));
+        await screen.findByText(
+          "La jornada cambió o dejó de estar disponible. Actualiza la página.",
+        );
+        expect(readCalendar).toHaveBeenCalledTimes(1);
+        expect(readResult).not.toHaveBeenCalled();
+        expect(screen.queryByRole("button", { name: "Descargar ZIP" })).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it("rechecks up to four images at once and stops after a stale batch", async () => {
     stubImageUrls();
     try {

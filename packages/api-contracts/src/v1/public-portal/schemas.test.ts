@@ -133,6 +133,18 @@ describe("public portal wire schemas", () => {
     }
   });
 
+  it("accepts only opaque match references and SHA-256 versions in the round response", () => {
+    const calendar = { timeZone: "America/Lima", entries: [calendarEntry] };
+    const ref = "r".repeat(22);
+    const version = "a".repeat(64);
+    const parse = (graphicVersions: object) =>
+      getPublicCalendarResponseSchema.safeParse({ calendar, graphicVersions }).success;
+    expect(parse({ [ref]: version })).toBe(true);
+    expect(parse({ "internal-id": version })).toBe(false);
+    expect(parse({ [ref]: { revision: 3 } })).toBe(false);
+    expect(parse({ [ref]: "pending" })).toBe(false);
+  });
+
   it("admits only goals on a calendar score", () => {
     const body = (score: unknown) => ({
       calendar: {

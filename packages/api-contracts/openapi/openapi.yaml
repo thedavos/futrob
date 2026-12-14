@@ -9170,6 +9170,12 @@ paths:
           in: path
         - schema:
             type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          required: false
+          name: roundRef
+          in: query
+        - schema:
+            type: string
             pattern: ^(origin|share|graphics|fixtures)(,(origin|share|graphics|fixtures))*$
           required: false
           name: include
@@ -9213,7 +9219,10 @@ paths:
         access, uses no-store and adds resultRef only when graphics are enabled
         for a listed competition. The fixtures option also uses no-store and
         adds fixtureRef for a future, paired encounter without a result in a
-        listed competition in play, only when graphics are enabled."
+        listed competition in play, only when graphics are enabled. An optional
+        roundRef selects one listed round with a graphicVersions map keyed by
+        eligible result and fixture references. This distribution read requires
+        enabled graphics, uses no-store and omits private revisions."
       security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/champions/{championRef}/graphic:
     get:
@@ -24736,6 +24745,11 @@ components:
             - timeZone
             - entries
           additionalProperties: false
+        graphicVersions:
+          type: object
+          additionalProperties:
+            type: string
+            pattern: ^[a-f0-9]{64}$
       required:
         - calendar
       additionalProperties: false

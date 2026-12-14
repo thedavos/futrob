@@ -197,6 +197,9 @@ responses use `no-store` and the renderer needs no persistent storage or backgro
 
 The sharing calendar exposes an opaque `roundRef` and a `stageKind`. Round numbers repeat
 across stages. Use the reference for grouping and for the shared calendar link.
+For ZIP validation, add `roundRef` to `/calendar?include=origin,graphics,fixtures`.
+Only that round and its `graphicVersions` map are returned. This uncached read requires
+listing and enabled graphics. A missing match or version invalidates the archive.
 For upcoming matchups the web calendar also requests `fixtures` in the include list.
 Deploy the updated API before the web client. The same switch and limits apply. Only a listed
 competition in `published` state with a future, paired encounter and no result history can

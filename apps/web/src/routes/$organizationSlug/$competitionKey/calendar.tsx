@@ -42,7 +42,8 @@ function PortalCalendarRoute() {
             round: {
               competitionName: competition.name,
               calendarUrl: absoluteUrl(origin, portalPath(portalRef, "calendar")),
-              readCalendar: (signal) => getPublicPortalCalendar({ data: portalRef, signal }),
+              readCalendar: (signal, roundRef) =>
+                getPublicPortalCalendar({ data: { ...portalRef, roundRef }, signal }),
             },
             readFixture: (fixtureRef, signal) =>
               getPublicPortalFixture({ data: { ...portalRef, fixtureRef }, signal }),

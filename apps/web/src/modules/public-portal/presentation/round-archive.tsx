@@ -132,9 +132,11 @@ export async function checkPreparedRound(prepared: PreparedRound, signal: AbortS
     timeZone,
     versions,
   } = prepared;
-  const matches = await readRoundMatches(prepared, signal, versions);
-  if (!matches) return { status: "not_found" } as const;
-  const read = await sharing.readCalendar(signal);
+  if (versions.length !== round.entries.length) return { status: "not_found" } as const;
+  // Calendars issued before round references still need the individual version checks.
+  if (!round.roundRef && !(await readRoundMatches(prepared, signal, versions)))
+    return { status: "not_found" } as const;
+  const read = await sharing.readCalendar(signal, round.roundRef);
   signal.throwIfAborted();
   if (read.status !== "ready") return read;
   const calendar = read.data.calendar;
@@ -145,7 +147,12 @@ export async function checkPreparedRound(prepared: PreparedRound, signal: AbortS
     !latest ||
     calendar.timeZone !== timeZone ||
     latest.entries.length !== round.entries.length ||
-    !latest.entries.every((entry, index) => sameEntry(round.entries[index]!, entry))
+    !latest.entries.every((entry, index) => {
+      if (!sameEntry(round.entries[index]!, entry)) return false;
+      if (!round.roundRef) return true;
+      const ref = entry.resultRef ?? entry.fixtureRef;
+      return ref && read.data.graphicVersions?.[ref] === versions[index];
+    })
   ) {
     return { status: "not_found" } as const;
   }

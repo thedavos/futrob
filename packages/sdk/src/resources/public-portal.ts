@@ -161,16 +161,18 @@ export function createPublicPortalResource(http: HttpClient) {
         readonly includeShare?: boolean;
         readonly includeGraphics?: boolean;
         readonly includeFixtures?: boolean;
+        readonly roundRef?: string;
       } = {},
     ): Promise<GetPublicCalendarResponse> {
-      const { includeShare, includeGraphics, includeFixtures, ...requestOptions } = options;
+      const { includeShare, includeGraphics, includeFixtures, roundRef, ...requestOptions } =
+        options;
       const include = includeShare
         ? "origin,share"
         : includeGraphics
           ? "origin,graphics"
           : "origin";
       return http.request({
-        path: `${path(ref, "calendar")}?include=${include}${includeFixtures ? ",fixtures" : ""}`,
+        path: `${path(ref, "calendar")}?include=${include}${includeFixtures ? ",fixtures" : ""}${roundRef === undefined ? "" : "&roundRef=" + encodeURIComponent(roundRef)}`,
         method: "GET",
         options: requestOptions,
         parse: (data) => getPublicCalendarResponseSchema.parse(data),

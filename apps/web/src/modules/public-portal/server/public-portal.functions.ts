@@ -8,6 +8,7 @@ import {
   publicTableRefSchema,
   STANDINGS_GRAPHIC_PAGE_SIZE,
   publicFixtureRefSchema,
+  publicRoundRefSchema,
   type GetPublicFixtureResponse,
   publicResultRefSchema,
   type GetPublicResultResponse,
@@ -86,12 +87,13 @@ export const getPublicPortalCover = createServerFn({ method: "GET" })
   );
 
 export const getPublicPortalCalendar = createServerFn({ method: "GET" })
-  .validator(refInput)
+  .validator(refInput.extend({ roundRef: publicRoundRefSchema.optional() }))
   .handler(({ data }): Promise<PortalRead<GetPublicCalendarResponse>> =>
     readUncached((client) =>
       client.publicPortal.getCalendar(refOf(data), {
         includeGraphics: true,
         includeFixtures: true,
+        roundRef: data.roundRef,
       }),
     ),
   );

@@ -4,6 +4,7 @@ import {
   readPublicFixture,
   readPublicResult,
   resultGraphicResponse,
+  roundGraphicVersions,
 } from "./public-result-graphic.ts";
 import type { Hono } from "hono";
 import {
@@ -234,7 +235,11 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
   });
 
   router.openapi(getPublicCalendarRoute, async (c) => {
-    const includes = publicIncludes(c.req.valid("query").include);
+    const params = c.req.valid("param");
+    const { include, roundRef } = c.req.valid("query");
+    if (roundRef && !deps.resultGraphicsEnabled)
+      return failureToHttp({ code: "public_portal.competition_not_found" });
+    const includes = publicIncludes(include);
     const graphics = includes.has("graphics");
     const fixtures = includes.has("fixtures");
     const share = includes.has("share")
@@ -243,20 +248,28 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
         ? "if_listed"
         : undefined;
     const result = await publicPortal.getCalendar.execute({
-      key: keyOf(c.req.valid("param")),
+      key: keyOf(params),
+      roundRef,
       share,
       fixtures: fixtures && !!deps.resultGraphicsEnabled,
     });
     if (!result.isOk()) return failureToHttp(result.error);
-    const respond = fixtures || graphics || share ? jsonResponse : publicJsonResponse;
+    const expanded = fixtures || graphics || !!share || !!roundRef;
+    const respond = expanded ? jsonResponse : publicJsonResponse;
+    const { timeZone, entries, graphics: details } = result.value;
+    const graphicVersions = roundGraphicVersions(
+      details,
+      params,
+      webBaseUrl,
+      publicPortal.graphics.template,
+    );
+    const rows = entries.map((entry) =>
+      calendarEntryToWire(entry, includes.has("origin"), expanded),
+    );
     return respond(
       getPublicCalendarResponseSchema.parse({
-        calendar: {
-          timeZone: result.value.timeZone,
-          entries: result.value.entries.map((entry) =>
-            calendarEntryToWire(entry, includes.has("origin"), graphics || !!share || fixtures),
-          ),
-        },
+        calendar: { timeZone, entries: rows },
+        graphicVersions,
       }),
     );
   });

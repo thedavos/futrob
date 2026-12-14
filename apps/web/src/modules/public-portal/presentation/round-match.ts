@@ -59,7 +59,6 @@ export async function readRoundMatches(
   versions?: readonly string[],
 ) {
   const { entries } = round.source.round;
-  if (versions && versions.length !== entries.length) return null;
   const verified: RoundMatch[] = [];
   const batch = 4;
   for (let start = 0; start < entries.length; start += batch) {

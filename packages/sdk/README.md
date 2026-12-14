@@ -72,6 +72,12 @@ Una competición no listada sigue siendo accesible por enlace. Solo se incluye `
 resultados aptos cuando la API tiene activadas las imágenes. Si también solicitas
 `includeShare`, prevalece su requisito de listado y la respuesta solo acredita el enlace.
 
+Para revalidar un ZIP de jornada, pasa `{ includeGraphics: true, includeFixtures: true, roundRef }`
+a `getCalendar`. La respuesta limita el calendario a esa jornada y añade `graphicVersions`,
+un mapa de versiones por `resultRef` o `fixtureRef`. Comprueba tanto los encuentros en orden
+como sus versiones. Descarta el ZIP si falta una versión, cambia cualquier dato o se retira
+el acceso. Esta consulta requiere una competición listada y gráficos activos.
+
 Para partidos programados agrega `includeFixtures: true`. En una competición listada en juego
 con imágenes activas, `fixtureRef` identifica un cruce futuro de dos equipos sin historial de
 resultado. `publicPortal.getFixture(ref, fixtureRef, { signal })` devuelve `fixture`, con la

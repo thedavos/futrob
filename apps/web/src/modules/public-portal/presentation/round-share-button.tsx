@@ -36,7 +36,10 @@ import { canShareData, shareData } from "./web-share.ts";
 export interface RoundSharing {
   readonly competitionName: string;
   readonly calendarUrl: string;
-  readonly readCalendar: (signal: AbortSignal) => Promise<PortalRead<GetPublicCalendarResponse>>;
+  readonly readCalendar: (
+    signal: AbortSignal,
+    roundRef?: string,
+  ) => Promise<PortalRead<GetPublicCalendarResponse>>;
 }
 
 type OfficialEntry = PublicCalendarEntryDto & {

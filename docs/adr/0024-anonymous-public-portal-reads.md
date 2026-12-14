@@ -213,6 +213,15 @@ la página pasa al estado de enlace no disponible.
 del fixture. La agrupación, el filtro, el ancla `#round-{roundRef}` y las comprobaciones
 de vigencia usan esa identidad. La numeración puede repetirse entre fases.
 
+Al completar un ZIP o volver a la pestaña, el cliente consulta el calendario con
+`roundRef` e `include=origin,graphics,fixtures`. La API exige listado y gráficos activos,
+lee el fixture y los resultados una vez y resuelve los escudos de esa jornada en lote.
+La respuesta `no-store` limita las filas a esa ronda y añade `graphicVersions` por
+referencia pública de partido, calculadas igual que en el detalle individual. No expone
+revisiones internas. Si falta una versión, cambia el orden o el contenido de un encuentro,
+o se retira el acceso, se descarta el ZIP. El calendario sin ese parámetro conserva su
+contrato. Las dos comprobaciones de cada PNG siguen siendo independientes.
+
 **Partidos programados.** El parámetro adicional `fixtures` conserva el contrato de los
 clientes que solo solicitan `graphics`. Con el mismo interruptor activo, el calendario puede
 devolver `fixtureRef` cuando la competición está listada y en estado `published`. El cruce

@@ -1142,6 +1142,13 @@ describe("public fixture distribution", () => {
         .entries[0]?.fixtureRef,
     ).toBe(fixture.ref);
     expect((await portal.getFixture(address, fixture.ref)).fixture).toEqual(fixture);
+    const round = () =>
+      portal.getCalendar(address, {
+        includeGraphics: true,
+        includeFixtures: true,
+        roundRef: rounds[0]!.roundRef,
+      });
+    expect((await round()).graphicVersions?.[fixture.ref]).toBe(fixture.version);
     const downloaded = await portal.getFixtureGraphic(address, fixture.ref, {
       format: "feed",
       locale: "es",
@@ -1149,6 +1156,7 @@ describe("public fixture distribution", () => {
     });
     expect(Buffer.from(await png.arrayBuffer()).equals(downloaded)).toBe(true);
     now = new Date(fixture.scheduledStartAt);
+    expect((await round()).graphicVersions?.[fixture.ref]).toBeUndefined();
     expect(await fixtures(ctx)).not.toContain(ref);
     for (const url of [path, image]) {
       const denied = await ctx.anonymous(url);
@@ -1210,6 +1218,11 @@ describe("public fixture distribution", () => {
       body: JSON.stringify({ exploreListing: "unlisted" }),
     });
     expect(await fixtures(ctx)).toEqual([]);
+    const denied = await ctx.anonymous(
+      `/${ctx.competitionId}/calendar?include=graphics,fixtures&roundRef=${"r".repeat(22)}`,
+    );
+    expect(denied.status).toBe(404);
+    expect(denied.headers.get("cache-control")).toBe("no-store");
     expect((await ctx.anonymous(`/${ctx.competitionId}/fixtures/${active[0]}`)).status).toBe(404);
   });
 });
@@ -1331,6 +1344,38 @@ describe("public result distribution", () => {
     });
     const ref = { organizationSlug: ctx.slug, competitionKey: competitionId };
     const query = { format: "feed", locale: "es", v: result.version } as const;
+    const full = await client.publicPortal.getCalendar(ref, { includeGraphics: true });
+    expect(full).not.toHaveProperty("graphicVersions");
+    const { entries } = full.calendar;
+    const roundRef = entries.find((row) => row.resultRef === result.ref)!.roundRef!;
+    const round = () =>
+      client.publicPortal.getCalendar(ref, {
+        includeGraphics: true,
+        includeFixtures: true,
+        roundRef,
+      });
+    const list = vi.spyOn(modules.scheduling.fixturePlans, "listActive");
+    const scores = vi.spyOn(modules.results.results, "listScoresByCompetition");
+    const rows = await round();
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(scores).toHaveBeenCalledTimes(1);
+    const pathForRound = `/${competitionId}/calendar?include=origin,graphics,fixtures&roundRef=${roundRef}`;
+    const responseForRound = await anonymous(pathForRound);
+    expect(responseForRound.headers.get("cache-control")).toBe("no-store");
+    await expectMatchesOpenApi(responseForRound, "get", `${PUBLIC_PATH}/calendar`);
+    expect((await ctx.withoutGraphics().anonymous(pathForRound)).status).toBe(404);
+    expect((await anonymous(pathForRound.replace(roundRef, "bad"))).status).toBe(400);
+    const unrelated = await client.publicPortal.getCalendar(ref, {
+      includeGraphics: true,
+      roundRef: "z".repeat(22),
+    });
+    expect(unrelated.calendar.entries).toEqual([]);
+    expect(unrelated.graphicVersions).toEqual({});
+    expect(rows.calendar.entries).toHaveLength(
+      entries.filter((row) => row.roundRef === roundRef).length,
+    );
+    expect(rows.graphicVersions?.[result.ref]).toBe(result.version);
+    expect(JSON.stringify(rows)).not.toContain("revision");
     expect(await client.publicPortal.getResult(ref, result.ref)).toEqual({ result });
     expect(await client.publicPortal.getResult(ref, result.ref, { includeSocial: true })).toEqual({
       result,
@@ -1364,6 +1409,7 @@ describe("public result distribution", () => {
     const next = (await parseResponse(getPublicResultResponseSchema, await anonymous(path))).result;
     expect(next.score).toEqual([{ homeGoals: 2, awayGoals: 1 }]);
     expect(next.version).not.toBe(result.version);
+    expect((await round()).graphicVersions?.[result.ref]).toBe(next.version);
     expect(next.url).toBe(result.url);
     expect((await anonymous(graphic)).status).toBe(404);
     const oldCard = await anonymous(graphicUrl(path, result.version, "social"));
@@ -1378,6 +1424,7 @@ describe("public result distribution", () => {
     expect(updated.status).toBe(200);
     expect(originalPng.equals(Buffer.from(await updated.arrayBuffer()))).toBe(false);
     await repo.markVoided(corrected.id);
+    expect((await round()).graphicVersions?.[result.ref]).toBeUndefined();
     expect((await anonymous(cardUrl)).status).toBe(404);
     expect((await anonymous(correctedUrl)).status).toBe(404);
     expect((await anonymous(path)).status).toBe(404);
@@ -1916,14 +1963,30 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     ea.crests.set("10754", "99160122");
     await connect("10754");
     const pending = await read();
+    const calendarPath = `/${ctx.competitionId}/calendar?include=graphics`;
+    const { calendar } = await parseResponse(
+      getPublicCalendarResponseSchema,
+      await ctx.anonymous(calendarPath),
+    );
+    const roundRef = calendar.entries.find((entry) => entry.resultRef === pending.ref)!.roundRef!;
+    const roundVersion = async () =>
+      (
+        await parseResponse(
+          getPublicCalendarResponseSchema,
+          await ctx.anonymous(calendarPath + "&roundRef=" + roundRef),
+        )
+      ).graphicVersions?.[pending.ref];
+    expect(await roundVersion()).toBe(pending.version);
     expect(pending.home.crestUrl).toBeNull();
     await runCrestChecks();
     const verified = await read();
     expect(verified.home.crestUrl).toBe(crestOf("99160122"));
     expect(verified.version).not.toBe(pending.version);
+    expect(await roundVersion()).toBe(verified.version);
     expect((await ctx.anonymous(graphicUrl(link, pending.version))).status).toBe(404);
     await connect("20002");
     expect(await read()).toEqual(pending);
+    expect(await roundVersion()).toBe(pending.version);
   });
 
   it("publishes only the crest EA names for the connected club, through connection, switch and retry (#399)", async () => {

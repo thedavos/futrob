@@ -207,6 +207,10 @@ export const publicResultOriginSchema = z.enum([
 ]);
 export type PublicResultOriginDto = z.infer<typeof publicResultOriginSchema>;
 
+export const publicResultRefSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+export const publicFixtureRefSchema = publicResultRefSchema;
+export const publicRoundRefSchema = publicResultRefSchema;
+
 /**
  * `origin` adds administrative attribution (#356). `share` requires a listed competition
  * and adds references to eligible scores. `graphics` keeps direct calendar access and
@@ -214,20 +218,15 @@ export type PublicResultOriginDto = z.infer<typeof publicResultOriginSchema>;
  * `fixtures` opts in separately to upcoming matchups in competitions in play.
  */
 export const getPublicCalendarQuerySchema = z.object({
+  /** One listed round with current versions for ZIP verification. */
+  roundRef: publicRoundRefSchema.optional(),
   include: includeListSchema(["origin", "share", "graphics", "fixtures"]),
 });
 export type GetPublicCalendarQuery = z.infer<typeof getPublicCalendarQuerySchema>;
 
-export const publicResultRefSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
-
-export const publicFixtureRefSchema = publicResultRefSchema;
-
 export const publicCalendarEntrySchema = z.strictObject({
   /** Fixture round identity scoped to the competition. Numbers repeat across stages. */
-  roundRef: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{22}$/)
-    .optional(),
+  roundRef: publicRoundRefSchema.optional(),
   stageKind: z.enum(["league", "groups", "knockout", "playoffs", "swiss"]).optional(),
   /** Only requested with fixtures, for an eligible upcoming matchup. */
   fixtureRef: publicFixtureRefSchema.optional(),
@@ -305,6 +304,8 @@ export const publicCalendarSchema = z.strictObject({
 
 export const getPublicCalendarResponseSchema = z.strictObject({
   calendar: publicCalendarSchema,
+  /** Only for roundRef. Keyed by the eligible result or fixture reference. */
+  graphicVersions: z.record(publicResultRefSchema, resultVersionSchema).optional(),
 });
 export type GetPublicCalendarResponse = z.infer<typeof getPublicCalendarResponseSchema>;
 
