@@ -9,6 +9,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import "@/styles.css";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -589,7 +590,12 @@ export const LargeTextRoundPicker: Story = {
   },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
-    const trigger = await within(canvasElement).findByRole("button", { name: "Jornada 1" });
+    const canvas = within(canvasElement);
+    const trigger = await canvas.findByRole("button", { name: "Jornada 1" });
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    const filters = canvas.getByRole("button", { name: "Jornada y estado" });
+    await expect(filters).toBeVisible();
+    await expect(filters.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
     await userEvent.click(trigger);
     const popup = await page.findByRole("dialog", { name: "Ir a otra jornada" });
     const rounds = within(popup).getAllByRole("link");
