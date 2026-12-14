@@ -198,20 +198,31 @@ function CoverCalendarSection({
         {Array.from(targets, ([hash, entry], index) => {
           const round = entry.roundNumber;
           const other = entries.find((item) => item !== entry && item.roundNumber === round);
-          const distinguish = targets.size > 1 && other;
+          let accessibleLabel: string | undefined;
           let label = t(targets.size === 1 ? "portal.cover.viewRound" : "portal.calendar.round", {
             round,
           });
-          if (distinguish) {
+          if (targets.size > 1 && other) {
             const iso = entry.scheduledStartAt;
             const sameDay =
               zonedDateKey(iso, timeZone) === zonedDateKey(other.scheduledStartAt, timeZone);
-            const date = sameDay
-              ? kickoffTimeOnly(iso, timeZone, locale)
-              : getDateTimeFormat(locale, { day: "numeric", month: "short", timeZone }).format(
-                  new Date(iso),
-                );
-            label = `${t("portal.calendar.roundShort", { round })} · ${date}`;
+            const when = (start: string) =>
+              sameDay
+                ? kickoffTimeOnly(start, timeZone, locale)
+                : getDateTimeFormat(locale, { day: "numeric", month: "short", timeZone }).format(
+                    new Date(start),
+                  );
+            const kickoff = when(iso);
+            const club =
+              entry.homeTeamName === other.homeTeamName ? entry.awayTeamName : entry.homeTeamName;
+            const detail = kickoff === when(other.scheduledStartAt) ? club : kickoff;
+            const shortRound = t("portal.calendar.roundShort", { round });
+            label = `${shortRound} · ${detail}`;
+            const matchup = t("portal.encounter.label", {
+              home: entry.homeTeamName,
+              away: entry.awayTeamName,
+            });
+            accessibleLabel = `${detail === entry.homeTeamName ? shortRound : label} · ${matchup}`;
           }
           return (
             <Fragment key={hash}>
@@ -222,20 +233,15 @@ function CoverCalendarSection({
                 params={portalRef}
                 to="/$organizationSlug/$competitionKey/calendar"
                 hash={hash}
-                aria-label={
-                  distinguish
-                    ? label +
-                      " · " +
-                      t("portal.encounter.label", {
-                        home: entry.homeTeamName,
-                        away: entry.awayTeamName,
-                      })
-                    : undefined
-                }
+                aria-label={accessibleLabel}
                 {...applyStyles(typography.label, coverStyles.roundLink)}
               >
                 {label}
-                <CaretRightIcon aria-hidden="true" size={16} />
+                <CaretRightIcon
+                  aria-hidden="true"
+                  size={16}
+                  {...applyStyles(coverStyles.roundCaret)}
+                />
               </Link>
             </Fragment>
           );

@@ -1515,6 +1515,47 @@ describe("calendar and cover", () => {
     },
   );
 
+  it("visibly identifies both simultaneous fixtures and focuses each match from the cover", async () => {
+    const scheduled = publicCalendarFixture[2];
+    if (!scheduled) throw new Error("missing fixture");
+    const match = { ...scheduled, roundNumber: 1 };
+    const entries = [
+      match,
+      { ...match, homeTeamName: "Atlético Norte", awayTeamName: "Unión Oeste" },
+      { ...match, homeTeamName: "Puerto FC", awayTeamName: "Los Halcones" },
+    ];
+    const calendar = { timeZone: "America/Lima", entries };
+    const cover = await renderEs(
+      <PortalCoverView
+        competition={{ ...publicCompetitionFixture, format: "league-playoffs" }}
+        calendar={calendar}
+        portalRef={portalRefFixture}
+      />,
+    );
+    const section = within(screen.getByRole("region", { name: "Próximos enfrentamientos" }));
+    const links = entries.slice(1).map(({ homeTeamName, awayTeamName }) => {
+      const name = homeTeamName + " contra " + awayTeamName;
+      const link = section.getByRole("link", { name: new RegExp(name) });
+      expect(link.textContent).toContain(homeTeamName);
+      return { name, hash: new URL(link.getAttribute("href") ?? "", window.location.origin).hash };
+    });
+    cover.unmount();
+    const previous = window.location.href;
+    try {
+      for (const { name, hash } of links) {
+        window.history.replaceState(null, "", hash);
+        const view = await renderEs(
+          <PortalCalendarView calendar={calendar} />,
+          "/liga-norte/cmp_apertura/calendar" + hash,
+        );
+        expect(document.activeElement).toBe(screen.getByRole("article", { name }));
+        view.unmount();
+      }
+    } finally {
+      window.history.replaceState(null, "", previous);
+    }
+  });
+
   it("links each visible round once in match order on both cover lists", async () => {
     const [result, , scheduled] = publicCalendarFixture;
     if (!result || !scheduled) throw new Error("missing matches");

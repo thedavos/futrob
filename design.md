@@ -1283,8 +1283,10 @@ de alto y lleva al encabezado de esa jornada en el calendario sin filtros.
 En liga con playoffs o grupos con eliminatorias, dos fases pueden repetir la
 numeración. Si el número figura en varios partidos, enlazar el encuentro exacto
 por jornada, hora y clubes publicados, sin inferir su fase. Si ambas filas
-comparten número, distinguir sus enlaces por fecha u hora del torneo y anunciar
-los dos clubes. Mantener el foco en el encuentro al llegar al calendario.
+comparten número, distinguir sus enlaces por fecha u hora del torneo. Si la cifra
+visible coincide, mostrar el club local en cada enlace («J1 · Atlético Norte»)
+o el visitante si se repite el local. Permitir que los nombres largos ocupen
+varias líneas. Anunciar ambos clubes y enfocar el encuentro al llegar al calendario.
 
 En cada partido de portada, el nombre del club y su escudo, cuando se muestra,
 abren su calendario filtrado. Esto incluye el destacado, el próximo cruce y las listas
