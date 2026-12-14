@@ -260,14 +260,22 @@ describe("Official result controls (#356)", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("keeps a refused sanction private without opening the linked draft", async () => {
-    serveSanction(() =>
-      Response.json({ code: "api.forbidden", messageKey: "errors.api.forbidden" }, { status: 403 }),
-    );
-    renderControls({ entry: entryFromSanction });
-    expect(await screen.findByText(/tu cuenta no puede ver sus sanciones/)).toBeTruthy();
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
+  it.each([
+    [403, "api.forbidden", "No tienes permiso para ver las sanciones de esta competición."],
+    [404, "competitions.not_found", "No encontramos esta competición en la organización."],
+  ] as const)(
+    "explains a %i without exposing the linked sanction or draft",
+    async (status, code, message) => {
+      serveSanction(() => Response.json({ code, messageKey: `errors.${code}` }, { status }));
+      const submit = renderControls({ entry: entryFromSanction });
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.getByRole("alert")).toBe(document.activeElement);
+      expect(screen.queryByRole("link", { name: "Ver sanciones" })).toBeNull();
+      expect(screen.queryByText(sanction.reason)).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(submit).not.toHaveBeenCalled();
+    },
+  );
 
   it("allows retry after a failed check and opens only after validation", async () => {
     const fetch = serveSanction(() => Response.json({ sanctions: [sanction] }));

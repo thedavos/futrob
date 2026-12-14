@@ -80,7 +80,8 @@ export function SanctionEntryCheck({
       </Text>
     );
   }
-  if (validLink && query.isError && !isRefusal(query.error)) {
+  const refusal = isRefusal(query.error);
+  if (validLink && query.isError && !refusal) {
     return (
       <div ref={focusMessage} tabIndex={-1}>
         <RetryAlert message={t("sanctions.list.error")} retry={() => void query.refetch()} t={t} />
@@ -88,18 +89,18 @@ export function SanctionEntryCheck({
     );
   }
   if (validLink && query.isSuccess && query.data) return children(entry);
+  const message =
+    refusal === "forbidden"
+      ? t("sanctions.list.forbidden.description")
+      : refusal === "not_found"
+        ? t("sanctions.list.notFound.description")
+        : t("encounter.administrative.invalidSanction");
   return (
     <>
       <Alert ref={focusMessage} tabIndex={-1} variant="warning">
         <AlertDescription>
           <div {...applyStyles(styles.alertRow)}>
-            <span>
-              {t(
-                isRefusal(query.error)
-                  ? "sanctions.list.notFound.description"
-                  : "encounter.administrative.invalidSanction",
-              )}
-            </span>
+            <span>{message}</span>
             {validLink && query.isSuccess ? (
               <Button
                 variant="outline"
