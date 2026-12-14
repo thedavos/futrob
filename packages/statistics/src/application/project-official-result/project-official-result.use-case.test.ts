@@ -1166,9 +1166,36 @@ describe("ProjectOfficialResultUseCase", () => {
       { officialSlot: 2, teamId: away, externalClubId: "club-2" },
     ]);
 
+    // Simulate the materialized rows from before the per-leg orientation fix.
+    // Only derived data is stale. The approved result still carries the right IDs.
+    const approved = JSON.stringify(result);
+    const swapped = (teamId: typeof home | null) => (teamId === home ? away : home);
+    const snapshot = projected.standings!;
+    await harness.standings.upsert({
+      ...snapshot,
+      tables: snapshot.tables.map((table) => ({
+        ...table,
+        rows: table.rows.map((row) => ({ ...row, teamId: swapped(row.teamId) })),
+      })),
+    });
+    await harness.contributions.saveMany(
+      projected.players.map((row) => ({ ...row, teamId: swapped(row.teamId) })),
+    );
+    await harness.teamContributions.saveMany(
+      projected.teams.map((row) =>
+        row.officialSlot === 1 ? { ...row, teamId: swapped(row.teamId) } : row,
+      ),
+    );
+    const stale = statisticsState(harness, result.competitionId);
+    expect(flatStandings(stale.standings)?.rows[0]).toMatchObject({ teamId: away, points: 3 });
+    expect(stale.players).toContainEqual(
+      expect.objectContaining({ externalPlayerId: "scorer", teamId: away }),
+    );
+
     const { rebuild } = makeRebuild(harness);
     expect((await rebuild.execute({ competitionId: result.competitionId })).isOk()).toBe(true);
     expect(statisticsState(harness, result.competitionId)).toEqual(projected);
+    expect(JSON.stringify(await harness.officialResults.getById(result.id))).toBe(approved);
   });
 
   it("does not attribute a club explicitly unmatched at approval to the live encounter team", async () => {
