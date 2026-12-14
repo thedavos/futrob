@@ -169,18 +169,26 @@ function PrepareZip(props: Source & { readonly format: Format }) {
   const { t, locale } = useI18n();
   const id = useId();
   const [completed, setCompleted] = useState(0);
+  const [wait, setWait] = useState<number | null>(null);
   const partial = useRef<ReturnType<typeof createPngZip> | null>(null);
   const versions = useRef<string[]>([]);
   const query = useQuery({
     queryKey: ["round-zip", portalRef, calendarRoundId(round), format, locale, id],
     // TanStack cancels the retry on unmount. Each attempt starts at the first missing PNG.
-    retry: (failureCount, error) => failureCount < 2 && retryAfter(error) !== null,
+    retry: (failureCount, error) => {
+      const seconds = retryAfter(error);
+      if (failureCount >= 2 || seconds === null) return false;
+      setWait(seconds);
+      return true;
+    },
     retryDelay: (_, error) => (retryAfter(error) ?? 0) * 1000,
     networkMode: "always",
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: async ({ signal }) => {
+      // TanStack retains the previous failureReason while the retry is in flight.
+      setWait(null);
       const { createPngZip } = await import("./png-zip.ts");
       signal.throwIfAborted();
       const archive = (partial.current ??= createPngZip(
@@ -248,7 +256,6 @@ function PrepareZip(props: Source & { readonly format: Format }) {
   const limit =
     query.error instanceof FutrobApiError && query.error.status === 429 ? query.error : null;
   const total = round.entries.length;
-  const wait = query.isPending ? retryAfter(query.failureReason) : null;
   return (
     <>
       <AdaptiveDialogBody>

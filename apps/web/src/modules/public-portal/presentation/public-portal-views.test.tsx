@@ -1823,11 +1823,16 @@ describe("calendar and cover", () => {
       const reached = new Promise<void>((resolve) => {
         reachedLimit = resolve;
       });
-      png.mockImplementation(async () => {
+      let finishNext!: () => void;
+      const nextPending = new Promise<void>((resolve) => {
+        finishNext = resolve;
+      });
+      png.mockImplementation(async (_, ref) => {
         if (png.mock.calls.length === 21) {
           reachedLimit();
           throw futrobApiError(429, "api.rate_limited", { retryAfterSeconds: 60 });
         }
+        if (ref === entries[21]!.resultRef) await nextPending;
         return new Uint8Array([1]);
       });
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -1840,11 +1845,22 @@ describe("calendar and cover", () => {
           await vi.advanceTimersByTimeAsync(59000);
         });
         expect(png).toHaveBeenCalledTimes(21);
+        expect(archive.getByText(/se reanudará en 60 s/)).toBeTruthy();
         expect(archive.queryByRole("button", { name: "Descargar ZIP" })).toBeNull();
         if (cancel) fireEvent.click(archive.getByRole("button", { name: "Cancelar" }));
         await act(async () => {
           await vi.advanceTimersByTimeAsync(1001);
         });
+        if (!cancel) {
+          expect(archive.getByText("21 / 32")).toBeTruthy();
+          expect(archive.queryByText(/se reanudará/)).toBeNull();
+          expect(archive.getByText("Preparando imágenes")).toBeTruthy();
+          expect(archive.queryByRole("button", { name: "Descargar ZIP" })).toBeNull();
+          await act(async () => {
+            finishNext();
+            await vi.advanceTimersByTimeAsync(1);
+          });
+        }
         const refs = entries.map((e) => e.resultRef);
         expect(png.mock.calls.map((call) => call[1])).toEqual(
           cancel ? refs.slice(0, 21) : [...refs.slice(0, 21), ...refs.slice(20)],
