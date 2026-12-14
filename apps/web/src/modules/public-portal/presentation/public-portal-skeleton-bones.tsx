@@ -1,59 +1,42 @@
 import { Link } from "@tanstack/react-router";
 import type { PublicRankingKindDto } from "@futrob/api-contracts";
-import {
-  applyStyles,
-  Card,
-  CardContent,
-  Heading,
-  MetaItem,
-  MetaList,
-  MetaTerm,
-  MetaValue,
-  Skeleton,
-  TextLink,
-  typography,
-} from "@futrob/ui";
-import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { applyStyles, Heading, Skeleton, TextLink, typography } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { PortalRef, PortalSection } from "./public-portal-model.ts";
+import { coverStyles } from "./public-portal-cover.styles.ts";
 import { rulesStyles } from "./public-portal-rules.styles.ts";
+import { sharedStyles } from "./public-portal-shared.styles.ts";
 import { boneStyles } from "./public-portal-skeleton.styles.ts";
+import { teamsStyles } from "./public-portal-teams.styles.ts";
 import { RankingsBones, StandingsBones } from "./public-portal-skeleton-tables.tsx";
 import { styles } from "./public-portal.styles.ts";
 
-const COVER_ROWS = [0, 1, 2] as const;
+const COVER_ROWS = [0, 1] as const;
 const CALENDAR_ROUNDS = [0, 1] as const;
 const CALENDAR_ROWS = [0, 1, 2] as const;
-const TEAM_CARDS = [0, 1, 2, 3, 4, 5] as const;
+const TEAM_ROWS = [0, 1, 2, 3, 4, 5] as const;
 const BRACKET_ROUNDS = [0, 1] as const;
 const BRACKET_ENCOUNTERS = [0, 1] as const;
-const RULE_GENERAL = [
-  "portal.rules.format",
-  "portal.rules.teams",
-  "portal.rules.roster",
-] as const satisfies readonly ParameterlessMessageKey[];
-const RULE_STAGE = [
-  "portal.rules.points",
-  "portal.rules.matches",
-  "portal.rules.resolution",
-  "portal.rules.rescheduling",
-] as const satisfies readonly ParameterlessMessageKey[];
-
 function EncounterBones({ count }: { readonly count: readonly number[] }) {
   return (
     <ul aria-hidden="true" {...applyStyles(styles.list)}>
       {count.map((index) => (
-        <li key={index} {...applyStyles(styles.listItem)}>
-          <div {...applyStyles(styles.encounter)}>
-            <Skeleton {...applyStyles(styles.whenBone, styles.encounterWhen)} />
-            <div {...applyStyles(styles.encounterTeams)}>
-              <Skeleton {...applyStyles(styles.teamNameBone)} />
-              <Skeleton {...applyStyles(styles.versusBone)} />
-              <Skeleton {...applyStyles(styles.teamNameBone)} />
+        <li key={index} {...applyStyles(sharedStyles.listItem)}>
+          <div {...applyStyles(sharedStyles.row)}>
+            <div {...applyStyles(sharedStyles.meta)}>
+              <Skeleton {...applyStyles(styles.whenBone)} />
+              <div {...applyStyles(sharedStyles.statusCell)}>
+                <Skeleton {...applyStyles(styles.badgeBone)} />
+              </div>
             </div>
-            <div {...applyStyles(styles.encounterSide)}>
-              <Skeleton {...applyStyles(styles.scoreBone)} />
-              <Skeleton {...applyStyles(styles.badgeBone)} />
+            <div {...applyStyles(sharedStyles.matchup)}>
+              <div {...applyStyles(sharedStyles.side, sharedStyles.sideHome)}>
+                <Skeleton {...applyStyles(styles.teamNameBone)} />
+              </div>
+              <div {...applyStyles(sharedStyles.side, sharedStyles.sideAway)}>
+                <Skeleton {...applyStyles(styles.teamNameBone)} />
+              </div>
+              <Skeleton {...applyStyles(styles.scoreBone, sharedStyles.rowVs)} />
             </div>
           </div>
         </li>
@@ -62,31 +45,22 @@ function EncounterBones({ count }: { readonly count: readonly number[] }) {
   );
 }
 
-function MetaBones({ terms }: { readonly terms: readonly ParameterlessMessageKey[] }) {
-  const { t } = useI18n();
-  return (
-    <MetaList columns={2}>
-      {terms.map((term) => (
-        <MetaItem key={term}>
-          <MetaTerm>{t(term)}</MetaTerm>
-          <MetaValue>
-            <Skeleton {...applyStyles(styles.metaValueBone)} />
-          </MetaValue>
-        </MetaItem>
-      ))}
-    </MetaList>
-  );
-}
-
 function CoverBones({ portalRef }: { readonly portalRef: PortalRef | null }) {
   const { t } = useI18n();
   return (
-    <div {...applyStyles(styles.rounds)}>
-      <div aria-hidden="true" {...applyStyles(boneStyles.coverTopGrid)}>
-        <Skeleton {...applyStyles(boneStyles.coverHeroBone)} />
-        <Skeleton {...applyStyles(boneStyles.coverHeroBone)} />
-      </div>
-      <div {...applyStyles(styles.columns)}>
+    <div {...applyStyles(coverStyles.topGrid)}>
+      <div {...applyStyles(coverStyles.stack)}>
+        <Skeleton aria-hidden="true" {...applyStyles(boneStyles.coverHeroBone)} />
+        {portalRef ? (
+          <TextLink
+            className={coverStyles.sectionAction}
+            render={<Link params={portalRef} to="/$organizationSlug/$competitionKey/calendar" />}
+          >
+            {t("portal.cover.calendarLink")}
+          </TextLink>
+        ) : (
+          <Skeleton aria-hidden="true" {...applyStyles(styles.linkBone)} />
+        )}
         <section {...applyStyles(styles.section)}>
           <Heading as="h2">{t("portal.cover.results")}</Heading>
           <EncounterBones count={COVER_ROWS} />
@@ -96,17 +70,10 @@ function CoverBones({ portalRef }: { readonly portalRef: PortalRef | null }) {
           <EncounterBones count={COVER_ROWS} />
         </section>
       </div>
-      {portalRef ? (
-        <p>
-          <TextLink
-            render={<Link params={portalRef} to="/$organizationSlug/$competitionKey/calendar" />}
-          >
-            {t("portal.cover.calendarLink")}
-          </TextLink>
-        </p>
-      ) : (
-        <Skeleton aria-hidden="true" {...applyStyles(styles.linkBone)} />
-      )}
+      <div aria-hidden="true" {...applyStyles(coverStyles.stack)}>
+        <Skeleton {...applyStyles(boneStyles.coverSummaryBone)} />
+        <Skeleton {...applyStyles(boneStyles.coverSummaryBone)} />
+      </div>
     </div>
   );
 }
@@ -114,6 +81,7 @@ function CoverBones({ portalRef }: { readonly portalRef: PortalRef | null }) {
 function CalendarBones() {
   return (
     <div {...applyStyles(styles.rounds)}>
+      <Skeleton aria-hidden="true" {...applyStyles(boneStyles.calendarSummary)} />
       <div aria-hidden="true" {...applyStyles(boneStyles.toolbarRow)}>
         <Skeleton {...applyStyles(boneStyles.toolbarPillBone)} />
         <Skeleton {...applyStyles(boneStyles.toolbarFilterBone)} />
@@ -133,14 +101,20 @@ function TeamsBones() {
   return (
     <section {...applyStyles(styles.section)}>
       <Heading as="h2">{t("portal.section.teams")}</Heading>
-      <ul aria-hidden="true" {...applyStyles(boneStyles.teamsGrid)}>
-        {TEAM_CARDS.map((index) => (
-          <li key={index} {...applyStyles(boneStyles.teamTileBone)}>
-            <div {...applyStyles(boneStyles.teamTileRow)}>
+      <ul aria-hidden="true" {...applyStyles(teamsStyles.list)}>
+        {TEAM_ROWS.map((index) => (
+          <li key={index} {...applyStyles(teamsStyles.team, teamsStyles.row)}>
+            <div {...applyStyles(teamsStyles.identity)}>
               <Skeleton {...applyStyles(boneStyles.crestBone)} />
-              <Skeleton {...applyStyles(styles.teamCardBone)} />
+              <Skeleton {...applyStyles(styles.teamNameBone)} />
             </div>
-            <Skeleton {...applyStyles(boneStyles.subLineBone)} />
+            <div {...applyStyles(teamsStyles.record)}>
+              <Skeleton {...applyStyles(boneStyles.subLineBone)} />
+            </div>
+            <div {...applyStyles(teamsStyles.points)}>
+              <Skeleton {...applyStyles(styles.badgeBone)} />
+            </div>
+            <Skeleton {...applyStyles(teamsStyles.calendarLink, boneStyles.calendarBone)} />
           </li>
         ))}
       </ul>
@@ -188,27 +162,17 @@ function RulesBones() {
   const { t } = useI18n();
   return (
     <div {...applyStyles(rulesStyles.columns)}>
-      <Card>
-        <CardContent className={rulesStyles.cardBody}>
-          <section {...applyStyles(rulesStyles.section)}>
-            <Heading as="h2" className={typography.title}>
-              {t("portal.rules.competitionTitle")}
-            </Heading>
-            <MetaBones terms={RULE_GENERAL} />
-          </section>
-          <section {...applyStyles(rulesStyles.section)}>
-            <Skeleton aria-hidden="true" {...applyStyles(styles.headingBone)} />
-            <MetaBones terms={RULE_STAGE} />
-          </section>
-        </CardContent>
-      </Card>
-      <Card aria-hidden="true">
-        <CardContent className={rulesStyles.cardBody}>
-          <Skeleton {...applyStyles(styles.headingBone)} />
-          <Skeleton {...applyStyles(styles.factsBone)} />
-          <Skeleton {...applyStyles(styles.factsBone)} />
-        </CardContent>
-      </Card>
+      <div {...applyStyles(rulesStyles.stack)}>
+        <Heading as="h2" className={typography.title}>
+          {t("portal.rules.competitionTitle")}
+        </Heading>
+        <Skeleton aria-hidden="true" {...applyStyles(boneStyles.ruleStage)} />
+        <Skeleton aria-hidden="true" {...applyStyles(boneStyles.ruleStage)} />
+      </div>
+      <div aria-hidden="true" {...applyStyles(rulesStyles.stack)}>
+        <Skeleton {...applyStyles(styles.headingBone)} />
+        <Skeleton {...applyStyles(boneStyles.ruleStage)} />
+      </div>
     </div>
   );
 }

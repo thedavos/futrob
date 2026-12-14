@@ -1,6 +1,11 @@
-import { useId, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { CheckCircleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { type ReactNode, useId, useRef, useState } from "react";
+import { Link, useHydrated } from "@tanstack/react-router";
+import {
+  CaretDownIcon,
+  CaretUpIcon,
+  CheckCircleIcon,
+  CrownSimpleIcon,
+} from "@phosphor-icons/react";
 import type { GetPublicRankingResponse, PublicRankingKindDto } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -8,23 +13,13 @@ import {
   Button,
   Caption,
   EmptyState,
-  EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
   EmptyStateTitle,
-  Field,
-  InputWithIcon,
   Score,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Table,
   TableBody,
   TableCell,
-  TableHead,
-  TableHeader,
   TableRow,
   typography,
   vis,
@@ -34,42 +29,47 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   PORTAL_RANKING_KINDS,
   rankingUsesPerMatchRate,
+  rankingComparisonLabel,
+  type PortalProgress,
   type PortalRef,
 } from "./public-portal-model.ts";
+import { portalUpdateLabel } from "./public-portal-shared.tsx";
+import { PortalDirectoryFilters } from "./public-portal-directory-filters.tsx";
+import { PortalRankingsHeader } from "./public-portal-rankings-header.tsx";
 import { PortalRankingSummaryStrip } from "./public-portal-rankings-summary.tsx";
 import { rankingsStyles } from "./public-portal-rankings.styles.ts";
-import { PortalEmpty } from "./public-portal-states.tsx";
-import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { useActivePortalTab } from "./use-active-portal-tab.ts";
+import { PortalEmptySection } from "./public-portal-empty-section.tsx";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Ranking = GetPublicRankingResponse["ranking"];
 
-const ALL_TEAMS = "all";
-
-function Abbr({ full, short }: { readonly full: string; readonly short: string }) {
-  return (
-    <abbr title={full} {...applyStyles(rankingsStyles.abbr)}>
-      {short}
-    </abbr>
-  );
-}
+const ALL_TEAMS = "";
 
 function RankingKinds({
   current,
+  team,
   portalRef,
 }: {
   readonly current: PublicRankingKindDto;
+  readonly team?: string;
   readonly portalRef: PortalRef;
 }) {
   const { t } = useI18n();
+  const strip = useActivePortalTab<HTMLElement>(current);
   return (
-    <nav aria-label={t("portal.rankings.kinds")} {...applyStyles(rankingsStyles.kindsWrap)}>
+    <nav
+      ref={strip}
+      aria-label={t("portal.rankings.kinds")}
+      {...applyStyles(rankingsStyles.kindsWrap)}
+    >
       <ul {...applyStyles(rankingsStyles.kinds)}>
         {PORTAL_RANKING_KINDS.map((kind) => (
           <li key={kind}>
             <Link
               aria-current={kind === current ? "page" : undefined}
               params={portalRef}
-              search={{ kind }}
+              search={{ kind, team }}
               to="/$organizationSlug/$competitionKey/rankings"
               {...applyStyles(
                 typography.label,
@@ -86,33 +86,38 @@ function RankingKinds({
   );
 }
 
-/**
- * Public player rankings (Alternative A): pill kind tabs, 4 ProfileKpiStat summary cards,
- * approved badge + criterion metadata, player/team filters, and dense table.
- */
 export function PortalRankingView({
   portalRef,
+  progress,
   ranking,
+  timeZone = "UTC",
+  team,
+  onTeamChange,
 }: {
+  readonly timeZone?: string;
+  readonly team?: string;
+  readonly onTeamChange?: (team: string | undefined) => void;
   readonly portalRef: PortalRef;
+  readonly progress?: Pick<PortalProgress, "official" | "total"> | null;
   readonly ranking: Ranking;
 }) {
   const { locale, t } = useI18n();
   const headingId = useId();
+  const hydrated = useHydrated();
   const [query, setQuery] = useState("");
-  const [teamFilter, setTeamFilter] = useState<string | null>(null);
+  const [localTeam, setLocalTeam] = useState(team);
+  const teamFilter = onTeamChange ? team : localTeam;
+  const changeTeam = onTeamChange ?? setLocalTeam;
+  const searchRef = useRef<HTMLInputElement>(null);
+  function clearFilters() {
+    setQuery("");
+    changeTeam(undefined);
+    searchRef.current?.focus();
+  }
 
   const integer = getNumberFormat(locale);
-  const valueFormat = getNumberFormat(locale, { maximumFractionDigits: 2 });
-  const rateFormat = getNumberFormat(locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  const updated = ranking.updatedAt
-    ? getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(ranking.updatedAt),
-      )
-    : null;
+  const updated = portalUpdateLabel(ranking.updatedAt, timeZone, locale);
+  const empty = ranking.rows.length === 0;
 
   const teams = [
     ...new Set(
@@ -121,17 +126,18 @@ export function PortalRankingView({
   ].sort((left, right) => left.localeCompare(right, locale));
 
   const activeTeam = teamFilter && teams.includes(teamFilter) ? teamFilter : null;
+  const teamRows = activeTeam
+    ? ranking.rows.filter((row) => row.teamName === activeTeam)
+    : ranking.rows;
   const normalizedQuery = query.trim().toLocaleLowerCase(locale);
-  const filteredRows = ranking.rows.filter((row) => {
-    if (activeTeam !== null && row.teamName !== activeTeam) return false;
+  const filteredRows = teamRows.filter((row) => {
     if (normalizedQuery.length > 0) {
       const hay = `${row.playerName} ${row.teamName ?? ""}`.toLocaleLowerCase(locale);
       if (!hay.includes(normalizedQuery)) return false;
     }
     return true;
   });
-  const hasFilters = normalizedQuery.length > 0 || activeTeam !== null;
-  const usesRate = rankingUsesPerMatchRate(ranking.kind);
+  const hasFilters = normalizedQuery.length > 0 || !!teamFilter;
   const teamItems = [
     { value: ALL_TEAMS, label: t("competition.rankings.allTeams") },
     ...teams.map((name) => ({ value: name, label: name })),
@@ -143,7 +149,7 @@ export function PortalRankingView({
         {t(`competition.rankings.table.${ranking.kind}`)}
       </h2>
 
-      <RankingKinds current={ranking.kind} portalRef={portalRef} />
+      <RankingKinds team={activeTeam ?? undefined} current={ranking.kind} portalRef={portalRef} />
 
       <div
         aria-label={t("competition.rankings.meta.label")}
@@ -154,181 +160,251 @@ export function PortalRankingView({
           <CheckCircleIcon aria-hidden="true" size={14} />
           {t("competition.rankings.officialBadge")}
         </Badge>
-        <Caption as="span" className={rankingsStyles.metaStrong}>
-          {t(`competition.rankings.criterion.${ranking.kind}`)}
-        </Caption>
+        {!empty ? (
+          <Caption as="span" className={rankingsStyles.metaStrong}>
+            {t(`competition.rankings.criterion.${ranking.kind}`)}
+          </Caption>
+        ) : null}
         {updated && ranking.updatedAt ? (
-          <>
-            <span aria-hidden="true" {...applyStyles(typography.caption, rankingsStyles.metaSep)}>
-              ·
-            </span>
-            <Caption as="span">
-              <time dateTime={ranking.updatedAt}>
-                {t("standings.table.updated", { time: updated })}
-              </time>
-            </Caption>
-          </>
+          <Caption as="span">
+            <time dateTime={ranking.updatedAt}>
+              {t("standings.table.updated", { time: updated })}
+            </time>
+          </Caption>
         ) : null}
       </div>
 
-      {ranking.rows.length === 0 ? (
-        <PortalEmpty
-          description={t("portal.rankings.empty.description")}
+      {empty ? (
+        <PortalEmptySection
+          title={t(`portal.rankings.empty.title.${ranking.kind}`)}
+          description={t(`portal.rankings.empty.description.${ranking.kind}`)}
           illustration={emptyStatsUrl}
-          title={t("portal.rankings.empty.title")}
+          portalRef={portalRef}
+          destination="calendar"
+          label={t("portal.viewCalendar")}
+          detail={
+            progress && progress.total > 0 && progress.official <= progress.total
+              ? t("portal.calendar.roundSummary", progress)
+              : undefined
+          }
         />
       ) : (
         <>
-          <PortalRankingSummaryStrip ranking={ranking} />
-
-          <div
-            aria-label={t("competition.rankings.filters.label")}
-            role="search"
-            {...applyStyles(rankingsStyles.filters)}
-          >
-            <div {...applyStyles(rankingsStyles.searchSlot)}>
-              <Field name="portal-rankings-search">
-                <InputWithIcon
-                  aria-label={t("competition.rankings.search")}
-                  dense
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t("competition.rankings.search")}
-                  startIcon={MagnifyingGlassIcon}
-                  type="search"
-                  value={query}
-                />
-              </Field>
-            </div>
-            {teams.length > 1 ? (
-              <div {...applyStyles(rankingsStyles.teamSlot)}>
-                <Field name="portal-rankings-team">
-                  <Select
-                    items={teamItems}
-                    onValueChange={(value) =>
-                      setTeamFilter(!value || value === ALL_TEAMS ? null : String(value))
-                    }
-                    value={activeTeam ?? ALL_TEAMS}
-                  >
-                    <SelectTrigger
-                      aria-label={t("competition.rankings.teamFilter")}
-                      className={rankingsStyles.filterTrigger}
-                      dense
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {teamItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
-            ) : null}
-            <Caption aria-live="polite" as="p" className={rankingsStyles.filterCount}>
-              {t("competition.rankings.filters.count", {
-                shown: integer.format(filteredRows.length),
-                total: integer.format(ranking.rows.length),
-              })}
+          {teamFilter && !activeTeam ? (
+            <Caption as="p" role="status">
+              {t("portal.rankings.missingTeam")}
             </Caption>
-          </div>
-
-          {filteredRows.length === 0 ? (
-            <EmptyState>
-              <EmptyStateCopy>
-                <EmptyStateTitle>{t("competition.rankings.noMatches.title")}</EmptyStateTitle>
-                <EmptyStateDescription>
-                  {t("competition.rankings.noMatches.description")}
-                </EmptyStateDescription>
-              </EmptyStateCopy>
-              {hasFilters ? (
-                <EmptyStateActions>
+          ) : null}
+          <RankingResults
+            key={ranking.kind}
+            headingId={headingId}
+            ranking={{ ...ranking, rows: teamRows }}
+            filtered={!!activeTeam}
+            visibleRows={filteredRows}
+          >
+            <div {...applyStyles(rankingsStyles.toolbar, rankingsStyles.beforeSummary)}>
+              <div {...applyStyles(rankingsStyles.search)}>
+                <PortalDirectoryFilters
+                  label={t("competition.rankings.filters.label")}
+                  search={searchRef}
+                  searchLabel={t("competition.rankings.search")}
+                  query={query}
+                  onQueryChange={setQuery}
+                  filterLabel={t("competition.rankings.teamFilter")}
+                  items={teamItems}
+                  value={activeTeam ?? ALL_TEAMS}
+                  onValueChange={(value) => changeTeam(value || undefined)}
+                />
+              </div>
+              <div {...applyStyles(rankingsStyles.resultBar)}>
+                <span
+                  aria-hidden="true"
+                  {...applyStyles(typography.heading, rankingsStyles.kindTitle)}
+                >
+                  {t(`competition.rankings.kind.${ranking.kind}`)}
+                </span>
+                <Caption aria-live="polite" as="p">
+                  {t("competition.rankings.filters.count", {
+                    shown: integer.format(filteredRows.length),
+                    total: integer.format(ranking.rows.length),
+                  })}
+                </Caption>
+                {hasFilters && hydrated ? (
                   <Button
-                    onClick={() => {
-                      setQuery("");
-                      setTeamFilter(null);
-                    }}
+                    className={rankingsStyles.clear}
+                    onClick={clearFilters}
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                   >
                     {t("competition.rankings.clearFilters")}
                   </Button>
-                </EmptyStateActions>
-              ) : null}
-            </EmptyState>
-          ) : (
-            <Table containerLabelledBy={headingId} dense>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">
-                    <Abbr
-                      full={t("standings.col.position.full")}
-                      short={t("standings.col.position")}
-                    />
-                  </TableHead>
-                  <TableHead scope="col">{t("portal.rankings.col.player")}</TableHead>
-                  <TableHead align="end" scope="col">
-                    <Abbr
-                      full={t("portal.rankings.col.matches.full")}
-                      short={t("portal.rankings.col.matches")}
-                    />
-                  </TableHead>
-                  {usesRate ? (
-                    <TableHead align="end" className={rankingsStyles.wideOnly} scope="col">
-                      <Abbr
-                        full={t("portal.rankings.col.perMatch.full")}
-                        short={t("portal.rankings.col.perMatch")}
-                      />
-                    </TableHead>
-                  ) : null}
-                  <TableHead align="end" aria-sort="descending" scope="col">
-                    {t(`competition.rankings.metric.${ranking.kind}`)}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredRows.map((row) => (
-                  <TableRow key={`${row.position}:${row.playerName}`}>
-                    <TableCell className={rankingsStyles.positionCell}>
-                      {row.position === 1 ? (
-                        <span aria-hidden="true" {...applyStyles(rankingsStyles.leaderBar)} />
-                      ) : null}
-                      <Score as="span" size="table">
-                        {integer.format(row.position)}
-                      </Score>
-                    </TableCell>
-                    <TableCell>
-                      <div {...applyStyles(rankingsStyles.identity)}>
-                        <span {...applyStyles(rankingsStyles.playerName)}>{row.playerName}</span>
-                        <Caption as="span">{row.teamName ?? "—"}</Caption>
-                      </div>
-                    </TableCell>
-                    <TableCell align="end">{integer.format(row.matchesPlayed)}</TableCell>
-                    {usesRate ? (
-                      <TableCell align="end" className={rankingsStyles.wideOnly}>
-                        {row.matchesPlayed > 0
-                          ? rateFormat.format(row.value / row.matchesPlayed)
-                          : "—"}
-                      </TableCell>
-                    ) : null}
-                    <TableCell
-                      align="end"
-                      className={[
-                        rankingsStyles.metricCell,
-                        row.position === 1 && rankingsStyles.metricLeader,
-                      ]}
-                    >
-                      {valueFormat.format(row.value)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+                ) : null}
+              </div>
+            </div>
+          </RankingResults>
         </>
       )}
     </section>
+  );
+}
+
+// Free text narrows the list without changing the published leader or comparison.
+function RankingResults({
+  ranking,
+  visibleRows,
+  filtered,
+  headingId,
+  children,
+}: {
+  readonly ranking: Ranking;
+  readonly visibleRows: Ranking["rows"];
+  readonly filtered: boolean;
+  readonly headingId: string;
+  readonly children: ReactNode;
+}) {
+  const { locale, t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const hydrated = useHydrated();
+  const detailsId = useId();
+  const [first, second] = ranking.rows;
+  if (!first) return null;
+  const integer = getNumberFormat(locale);
+  const valueFormat = getNumberFormat(locale, { maximumFractionDigits: 2 });
+  const rateFormat = getNumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+  const usesRate = rankingUsesPerMatchRate(ranking.kind);
+  const label = filtered
+    ? t("portal.rankings.teamLeader", { position: first.position })
+    : t("competition.rankings.summary.leader");
+  const comparison = second
+    ? (rankingComparisonLabel(first.value, second, valueFormat, t) ?? second.playerName)
+    : t("competition.rankings.summary.leadAlone");
+  const Caret = expanded ? CaretUpIcon : CaretDownIcon;
+  const toggle = (
+    <Button
+      variant="ghost"
+      type="button"
+      disabled={!hydrated}
+      aria-controls={expanded ? detailsId : undefined}
+      aria-expanded={expanded}
+      onClick={() => setExpanded(!expanded)}
+    >
+      {t("portal.rankings.details")} <Caret aria-hidden="true" />
+    </Button>
+  );
+  return (
+    <div {...applyStyles(rankingsStyles.stack)}>
+      <PortalRankingSummaryStrip
+        ranking={ranking}
+        label={label}
+        inTable={visibleRows[0] === first}
+        comparison={comparison}
+        toggle={toggle}
+        detailsId={expanded ? detailsId : undefined}
+      />
+      {children}
+      {visibleRows.length === 0 ? (
+        <EmptyState>
+          <EmptyStateCopy>
+            <EmptyStateTitle>{t("competition.rankings.noMatches.title")}</EmptyStateTitle>
+            <EmptyStateDescription>
+              {t("competition.rankings.noMatches.description")}
+            </EmptyStateDescription>
+          </EmptyStateCopy>
+        </EmptyState>
+      ) : (
+        <Table containerLabelledBy={headingId} dense>
+          <PortalRankingsHeader kind={ranking.kind} />
+          <TableBody>
+            {visibleRows.map((row) => {
+              const leader = row === first;
+              return (
+                <TableRow
+                  className={[rankingsStyles.row, leader && rankingsStyles.leaderRow]}
+                  key={`${row.position}:${row.playerName}:${row.teamName}`}
+                >
+                  <TableCell className={rankingsStyles.positionCell}>
+                    {leader ? (
+                      <span
+                        aria-hidden="true"
+                        {...applyStyles(
+                          rankingsStyles.leaderBar,
+                          row.position !== 1 && rankingsStyles.desktopOnly,
+                        )}
+                      />
+                    ) : null}
+                    <div {...applyStyles(rankingsStyles.position)}>
+                      <Score as="span" size="table">
+                        {integer.format(row.position)}
+                      </Score>
+                      {leader ? (
+                        <span
+                          role="img"
+                          aria-label={label}
+                          title={label}
+                          {...applyStyles(rankingsStyles.crown)}
+                        >
+                          <CrownSimpleIcon weight="fill" size={18} aria-hidden="true" />
+                        </span>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div {...applyStyles(rankingsStyles.player)}>
+                      <div {...applyStyles(rankingsStyles.identity)}>
+                        <span
+                          {...applyStyles(
+                            rankingsStyles.playerName,
+                            leader && rankingsStyles.firstPlayer,
+                          )}
+                        >
+                          {row.playerName}
+                        </span>
+                        <Caption
+                          as="span"
+                          className={[rankingsStyles.wrap, rankingsStyles.mobileOnly]}
+                        >
+                          {row.teamName ?? "—"}
+                        </Caption>
+                        {leader ? (
+                          <Caption as="span" className={rankingsStyles.comparison}>
+                            {comparison}
+                          </Caption>
+                        ) : null}
+                      </div>
+                      {leader ? (
+                        <div {...applyStyles(rankingsStyles.desktopOnly)}>{toggle}</div>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  <TableCell className={rankingsStyles.teamColumn}>{row.teamName ?? "—"}</TableCell>
+                  <TableCell align="end">{integer.format(row.matchesPlayed)}</TableCell>
+                  {usesRate ? (
+                    <TableCell align="end" className={rankingsStyles.wideOnly}>
+                      {row.matchesPlayed > 0
+                        ? rateFormat.format(row.value / row.matchesPlayed)
+                        : "—"}
+                    </TableCell>
+                  ) : null}
+                  <TableCell
+                    align="end"
+                    className={[
+                      rankingsStyles.metricCell,
+                      leader && rankingsStyles.firstMetric,
+                      row.position === 1 && rankingsStyles.metricLeader,
+                    ]}
+                  >
+                    {valueFormat.format(row.value)}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { portalRankingSearchSchema } from "@/modules/public-portal/presentation/public-portal-model.ts";
 import {
   PortalSectionError,
@@ -7,6 +7,8 @@ import {
 import { PortalRankingsLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import { PortalRankingView } from "@/modules/public-portal/presentation/public-portal-tables.tsx";
 import { getPublicPortalRanking } from "@/modules/public-portal/server/public-portal.functions.ts";
+
+const portal = getRouteApi("/$organizationSlug/$competitionKey");
 
 /**
  * The ranking kind lives in the URL so each one can be linked. It stays optional so the bare
@@ -31,5 +33,19 @@ function RankingsPending() {
 function PortalRankingsRoute() {
   const { ranking } = Route.useLoaderData();
   const portalRef = Route.useParams();
-  return <PortalRankingView portalRef={portalRef} ranking={ranking} />;
+  const { kind, team } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { competition, progress } = portal.useLoaderData();
+  return (
+    <PortalRankingView
+      team={team}
+      onTeamChange={(next) => {
+        void navigate({ search: { kind, team: next }, replace: true, resetScroll: false });
+      }}
+      timeZone={competition.timeZone}
+      progress={progress}
+      portalRef={portalRef}
+      ranking={ranking}
+    />
+  );
 }
