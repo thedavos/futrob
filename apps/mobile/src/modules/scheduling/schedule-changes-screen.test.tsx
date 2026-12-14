@@ -1,4 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
+import { createMobileQueryClient } from "@/modules/query/create-query-client";
+import { mockAppState } from "../../../test/app-state";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
   EncounterViewDto,
@@ -186,7 +189,53 @@ describe("rescheduling on the Encounter route", () => {
       ],
     }));
     const user = userEvent.setup();
-    renderApp(ROUTE);
+    const list = vi.fn(() =>
+      Response.json({
+        competition: view.competition,
+        encounters: [
+          {
+            encounterId: view.encounterId,
+            round: {
+              id: "round-4",
+              number: 4,
+              total: 10,
+              stage: { id: "stage-1", kind: "league", order: 1 },
+            },
+            scheduledStartAt:
+              harness.state.list.requests[0]?.application?.appliedEncounterStartAt ??
+              view.scheduledStartAt,
+            officialMatchCount: 1,
+            resolutionMode: view.resolutionMode,
+            home: view.home,
+            away: view.away,
+            status: "awaiting_result",
+            score: null,
+            administrativeKind: null,
+          },
+        ],
+      }),
+    );
+    harness.api.routes["/organizations/org-1/competitions/competition-liga/encounters"] = list;
+    harness.api.routes["/authorization/effective-access/batch"] = (_url, init) =>
+      fx.accessBatch(init);
+    const access = harness.api.routes["/authorization/effective-access"]!;
+    harness.api.routes["/authorization/effective-access"] = (url, init) =>
+      url.searchParams.has("encounterId")
+        ? access(url, init)
+        : Response.json({
+            actorId: "actor-tigres",
+            scope: { organizationId: "org-1", competitionId: "competition-liga" },
+            roles: [],
+            permissions: [
+              { permission: "competitions.read", allowed: true, decidedAt: "competition" },
+            ],
+          });
+    renderApp("/orgs/org-1/competitions/competition-liga/fixture", {
+      queryClient: createMobileQueryClient(),
+    });
+    const row = await screen.findByRole("button", { name: /Cuervos FC1 vs Tigres FC/ });
+    expect(screen.getByText(/4 dic 2026, 20:00/)).toBeTruthy();
+    await user.click(row);
 
     expect(
       await screen.findByRole("heading", { name: "Cuervos FC1 VS Tigres FC" }),
@@ -219,9 +268,14 @@ describe("rescheduling on the Encounter route", () => {
         },
       },
     ]);
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    await screen.findByRole("button", { name: /Cuervos FC1 vs Tigres FC/ });
+    expect(await screen.findByText(/5 dic 2026, 20:00/)).toBeTruthy();
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
-  it("sends a new request on the competition's wall clock", async () => {
+  it("sends a new request on the competition's wall clock after reauthorization", async () => {
+    const appState = mockAppState();
     const creation: ListScheduleChangeRequestsResponse["creation"] = {
       blockedReason: null,
       teams: [{ teamId: "team-tigres", blockedReason: null }],
@@ -250,7 +304,13 @@ describe("rescheduling on the Encounter route", () => {
     await user.type(within(dialog).getByLabelText("Fecha"), "2026-12-10");
     await user.type(within(dialog).getByLabelText("Hora"), "21:30");
     await user.type(within(dialog).getByLabelText("Motivo para el rival"), "Torneo local");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar solicitud" }));
+    await act(async () => appState("background"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Sin solicitudes de reprogramación")).toBeNull();
+    await act(async () => appState("active"));
+    const resumed = within(await screen.findByRole("dialog"));
+    expect(resumed.getByLabelText("Motivo para el rival")).toHaveProperty("value", "Torneo local");
+    await user.click(resumed.getByRole("button", { name: "Enviar solicitud" }));
 
     expect(
       await screen.findByText("Solicitud enviada. El horario no cambia hasta que el rival acepte."),

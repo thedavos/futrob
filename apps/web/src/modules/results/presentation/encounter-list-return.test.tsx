@@ -13,6 +13,7 @@ import { cleanup, render, screen, within, waitFor, fireEvent } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
+  GetMatchCenterResponse,
   ListCompetitionDisputesResponse,
   ListCompetitionEncountersResponse,
 } from "@futrob/api-contracts";
@@ -42,7 +43,8 @@ import { cachedEncounterHeader, preloadMatchCenter } from "./match-center-query.
 import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { leagueFixture } from "@/modules/scheduling/presentation/fixture-calendar.fixtures.ts";
-import { noSelection } from "./official-selection.fixtures.ts";
+import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
+import { noSelection, pendingSelection } from "./official-selection.fixtures.ts";
 import { encounterView, readyCandidates, m1 } from "./encounter-page.fixtures.ts";
 
 const { session } = vi.hoisted(() => ({ session: vi.fn() }));
@@ -75,8 +77,8 @@ function pendingResponse() {
   return { promise, resolve };
 }
 
-function detail(encounterId: string) {
-  return Response.json({
+function matchCenter(encounterId: string): GetMatchCenterResponse {
+  return {
     encounter: encounterView({ encounterId }),
     candidates: { status: "ready", data: readyCandidates([m1]) },
     scheduleChanges: { status: "forbidden" },
@@ -87,7 +89,10 @@ function detail(encounterId: string) {
       away: { status: "not_applicable" },
     },
     operatorSelection: { status: "not_applicable" },
-  });
+  };
+}
+function detail(encounterId: string) {
+  return Response.json(matchCenter(encounterId));
 }
 const league = { id: "plan-1:stage:1", kind: "league", order: 1 } as const;
 
@@ -141,12 +146,12 @@ function renderApp(
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
     compact = false,
     scroll = false,
-    authorize,
+    authorizeBatch,
   }: {
     client?: QueryClient;
     scroll?: boolean;
     compact?: boolean;
-    authorize?: (url: URL) => Promise<Response>;
+    authorizeBatch?: (init?: RequestInit) => Response | Promise<Response>;
   } = {},
 ) {
   session.mockReturnValue({
@@ -165,7 +170,10 @@ function renderApp(
       }
       const url = new URL(String(input), "https://web.test");
       if (url.pathname === "/api/v1/authorization/effective-access") {
-        return authorize?.(url) ?? readAccess(true);
+        return readAccess(true);
+      }
+      if (url.pathname === "/api/v1/authorization/effective-access/batch") {
+        return authorizeBatch?.(init) ?? fx.accessBatch(init);
       }
       const id = /encounters\/([^/]+)\/match-center$/.exec(String(input))?.[1];
       return id ? read(id) : Response.json(list);
@@ -345,29 +353,91 @@ describe("Match Center return to its list", () => {
     const client = new QueryClient();
     const read = vi.fn(detail);
     const pending = pendingResponse();
-    const authorize = vi.fn((_url: URL) => pending.promise);
-    renderApp("/player/competitions/competition-1/matches", read, { client, authorize });
+    const authorizeBatch = vi.fn((_init?: RequestInit) => pending.promise);
+    renderApp("/player/competitions/competition-1/matches", read, { client, authorizeBatch });
     const link = await screen.findByRole("link", { name: "Abrir Cuervos FC vs Maderas FC" });
     fireEvent.focus(link);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(authorize).not.toHaveBeenCalled();
+    expect(authorizeBatch).not.toHaveBeenCalled();
     fireEvent.click(link);
     await screen.findByRole("navigation", { name: "Ruta del enfrentamiento" });
-    await waitFor(() => expect(authorize).toHaveBeenCalled());
-    expect(Object.fromEntries(authorize.mock.calls.at(-1)![0].searchParams)).toEqual({
-      organizationId: "org-1",
-      competitionId: "competition-1",
-      encounterId: "encounter-1",
-      permissions: "encounters.read",
+    await waitFor(() => expect(authorizeBatch).toHaveBeenCalled());
+    const init = authorizeBatch.mock.calls[0]![0];
+    const { organizationId, competitionId, encounterId } = scope;
+    const encounter = { organizationId, competitionId, encounterId };
+    expect(JSON.parse(String(init?.body))).toEqual({
+      requests: [
+        {
+          scope: encounter,
+          permissions: ["encounters.read", "encounters.official-selection.propose"],
+        },
+        {
+          scope: { ...encounter, teamId: "team-home" },
+          permissions: ["encounters.official-selection.propose"],
+        },
+      ],
     });
     expect(screen.queryByText(/Partido EA m-1/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Proponer selección" })).toBeNull();
-    pending.resolve(readAccess(false));
+    pending.resolve(fx.accessBatch(init, (permission) => permission !== "encounters.read"));
     await screen.findByText("Sin acceso a este enfrentamiento");
     expect(screen.queryByText("Cuervos FC vs Maderas FC")).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
   });
+
+  it.each(["encounter", "team"])(
+    "drops preloaded evidence after losing %s proposal access while retaining read",
+    async (lost) => {
+      const client = new QueryClient();
+      const pending = pendingResponse();
+      const read = vi.fn<(id: string) => Response | Promise<Response>>((id) =>
+        Response.json({
+          ...matchCenter(id),
+          teamSelections: {
+            home: { status: "ready", data: pendingSelection(["open_dispute"]) },
+            away: { status: "not_applicable" },
+          },
+        }),
+      );
+      renderApp("/player/competitions/competition-1/matches", read, {
+        client,
+        authorizeBatch: (init) =>
+          fx.accessBatch(
+            init,
+            (permission, grant) =>
+              permission !== "encounters.official-selection.propose" ||
+              (lost === "team" ? grant.teamId !== "team-home" : grant.teamId !== undefined),
+          ),
+      });
+      const link = await screen.findByRole("link", { name: "Abrir Cuervos FC vs Maderas FC" });
+      fireEvent.focus(link);
+      await waitFor(() =>
+        expect(
+          client.getQueryState([...queryKeys.encounters.matchCenter(scope), "intent"])?.status,
+        ).toBe("success"),
+      );
+      read.mockImplementation(() => pending.promise);
+      fireEvent.click(link);
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      expect(screen.queryByText(/Partido EA m-1/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Abrir disputa" })).toBeNull();
+      pending.resolve(
+        Response.json({
+          ...matchCenter("encounter-1"),
+          access: { homeCanPropose: false, awayCanPropose: false, canApproveResults: false },
+          candidates: { status: "forbidden" },
+          teamSelections: {
+            home: { status: "not_applicable" },
+            away: { status: "not_applicable" },
+          },
+        }),
+      );
+      await screen.findByText("Candidatos restringidos");
+      expect(screen.queryByText(/Partido EA m-1/)).toBeNull();
+      expect(read).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("uses a just-completed preload once and skips a missing session or a different actor", async () => {
     const user = userEvent.setup();

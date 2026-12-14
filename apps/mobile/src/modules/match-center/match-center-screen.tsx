@@ -97,7 +97,10 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
     candidates.kind === "ready" && candidates.data.status === "ready"
       ? candidates.data.candidates
       : [];
-  const view = encounter.kind === "ready" ? encounter.view : null;
+  // Keep draft owners mounted under the permission-scoped key, but remove their
+  // native controls (including modal portals) until a fresh read authorizes them.
+  const covered = state.cover !== null;
+  const view = state.encounter.kind === "ready" ? state.encounter.view : null;
   const organizationReview = useOrganizationReview(review);
   const shared = view && {
     view,
@@ -114,18 +117,22 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
   const panels =
     shared && decision ? (
       <>
-        <TeamSelectionSection
-          {...shared}
-          state={team}
-          draft={draft}
-          dispatch={dispatch}
-          decision={decision}
-        />
-        {organizationReview ? <ReviewSection {...shared} review={organizationReview} /> : null}
+        {!covered ? (
+          <TeamSelectionSection
+            {...shared}
+            state={team}
+            draft={draft}
+            dispatch={dispatch}
+            decision={decision}
+          />
+        ) : null}
+        {organizationReview ? (
+          <ReviewSection covered={covered} {...shared} review={organizationReview} />
+        ) : null}
       </>
     ) : null;
   const footer =
-    primary && decision && !(primary === "propose" && !listed.length) ? (
+    !covered && primary && decision && !(primary === "propose" && !listed.length) ? (
       <View
         style={{
           paddingVertical: theme.spacing[2],
@@ -179,68 +186,75 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
         ) : null}
         {view && shared && decision ? (
           <>
-            <EncounterHeader view={view} copy={copy} at={shared.at} />
+            {!covered ? <EncounterHeader view={view} copy={copy} at={shared.at} /> : null}
             {sanction && organizationReview?.read.kind === "ready" ? (
               <SanctionControl
+                covered={covered}
                 key={JSON.stringify(sanction)}
                 {...shared}
                 read={organizationReview.read}
                 entry={sanction}
               />
             ) : null}
-            <View accessibilityLiveRegion="polite" style={{ gap: theme.spacing[2] }}>
-              {!primary && decision.next ? <Text role="label">{decision.next}</Text> : null}
-              {decision.status === "approved" ? (
-                <>
-                  {decision.approved.preview ? (
-                    <>
-                      <SlotLines
-                        {...shared}
-                        previews={decision.approved.preview.slots}
-                        sent={decision.approved.proposal?.slots}
-                      />
-                      <SeriesLine {...shared} preview={decision.approved.preview} />
-                    </>
-                  ) : null}
-                  {view.administrativeDecision && decision.scoreMatches ? (
-                    <Text>{copy.administrative[view.administrativeDecision.kind]}</Text>
-                  ) : null}
-                </>
-              ) : (
-                <Text role="caption" color="muted-foreground">
-                  {decision.status === "voided" ? copy.nextVoid : copy.nextPending}
-                </Text>
-              )}
-              {decision.showCorrection ? <Text>{copy.nextCorrection}</Text> : null}
-              {decision.missingEvidence && decision.allowed.includes("confirm") ? (
-                <Text color="warning">{copy.missingEvidence}</Text>
-              ) : null}
-            </View>
+            {!covered ? (
+              <View accessibilityLiveRegion="polite" style={{ gap: theme.spacing[2] }}>
+                {!primary && decision.next ? <Text role="label">{decision.next}</Text> : null}
+                {decision.status === "approved" ? (
+                  <>
+                    {decision.approved.preview ? (
+                      <>
+                        <SlotLines
+                          {...shared}
+                          previews={decision.approved.preview.slots}
+                          sent={decision.approved.proposal?.slots}
+                        />
+                        <SeriesLine {...shared} preview={decision.approved.preview} />
+                      </>
+                    ) : null}
+                    {view.administrativeDecision && decision.scoreMatches ? (
+                      <Text>{copy.administrative[view.administrativeDecision.kind]}</Text>
+                    ) : null}
+                  </>
+                ) : (
+                  <Text role="caption" color="muted-foreground">
+                    {decision.status === "voided" ? copy.nextVoid : copy.nextPending}
+                  </Text>
+                )}
+                {decision.showCorrection ? <Text>{copy.nextCorrection}</Text> : null}
+                {decision.missingEvidence && decision.allowed.includes("confirm") ? (
+                  <Text color="warning">{copy.missingEvidence}</Text>
+                ) : null}
+              </View>
+            ) : null}
             {!draftFirst ? panels : null}
-            {decision.canAssign && listed.length > 0 ? (
+            {!covered && decision.canAssign && listed.length > 0 ? (
               <SlotsSection
                 {...shared}
                 preview={decision.preview}
                 onClear={(slot) => dispatch({ type: "clear_slot", slot })}
               />
             ) : null}
-            <CandidatesSection
-              {...shared}
-              state={candidates}
-              approvedResult={decision.status === "approved"}
-              assignments={decision.canAssign ? draft.input.assignments : NO_ASSIGNMENTS}
-              canAssign={decision.canAssign}
-              approved={decision.approved.assignments ?? NO_ASSIGNMENTS}
-              proposed={decision.proposed}
-              onAssign={(slot, key) => dispatch({ type: "assign", slot, key })}
-            />
+            {!covered ? (
+              <CandidatesSection
+                {...shared}
+                state={candidates}
+                approvedResult={decision.status === "approved"}
+                assignments={decision.canAssign ? draft.input.assignments : NO_ASSIGNMENTS}
+                canAssign={decision.canAssign}
+                approved={decision.approved.assignments ?? NO_ASSIGNMENTS}
+                proposed={decision.proposed}
+                onAssign={(slot, key) => dispatch({ type: "assign", slot, key })}
+              />
+            ) : null}
             {draftFirst ? panels : null}
             <EncounterScheduleChanges
-              {...route}
+              covered={covered}
+              changes={state.changes}
               view={view}
               renderWalkover={(requestId, winningTeamId) =>
                 organizationReview?.read.kind === "ready" ? (
                   <WalkoverControl
+                    covered={covered}
                     key={JSON.stringify([requestId, winningTeamId])}
                     {...shared}
                     read={organizationReview.read}

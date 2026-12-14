@@ -1,4 +1,4 @@
-import { useReducer, useState } from "react";
+import { useReducer, useState, type ReactNode } from "react";
 import {
   ADMINISTRATIVE_COMMAND,
   administrativeAcknowledgementRequired,
@@ -34,7 +34,7 @@ import {
 } from "./selection-record";
 import { useCommandAttempt, type ReviewIntent, type VoidIntent } from "./use-match-center";
 
-type Props = Shared & { read: Ready<ReviewIntent> };
+type Props = Shared & { covered: boolean; read: Ready<ReviewIntent> };
 
 export function canRecordResult(encounter: Shared["view"], read: Ready<ReviewIntent>) {
   return (
@@ -65,6 +65,7 @@ export function WalkoverControl({ requestId, winningTeamId, ...props }: Props & 
       />
     );
   }
+  if (props.covered) return null;
   // A previous approval can remain in history after a correction or annulment.
   const resultId = read.view.approvedResultId;
   if (!resultId || (view.approvedResultId !== undefined && view.approvedResultId !== resultId))
@@ -91,12 +92,13 @@ const voidReducer = commandDraftReducer<
   { type: "reason"; text: string }
 >("", (_, event) => event.text);
 
-function VoidControl({ read, resultId, ...shared }: Props & { resultId: string }) {
+function VoidControl({ read, covered, resultId, ...shared }: Props & { resultId: string }) {
   const { view, copy, candidates } = shared;
   const text = copy.review.void;
   const [draft, dispatch] = useReducer(voidReducer, emptyDraft<"void", VoidIntent, string>(""));
   const [missing, setMissing] = useState(false);
   const send = useCommandAttempt<"void", VoidIntent>(dispatch);
+  if (covered) return null;
   const version = readVersionOf(read.view);
   const fresh = !read.refreshing && !read.refreshFailed;
   const pending = draft.submission.status === "pending";
@@ -214,10 +216,16 @@ type LinkedResult = {
   trigger: string;
   caption: string;
   openOnEntry?: boolean;
+  authorize?: (control: ReactNode) => ReactNode;
   onClose?: () => void;
 };
 
-export function RecordControl({ read, linked, ...shared }: Props & { linked?: LinkedResult }) {
+export function RecordControl({
+  read,
+  covered,
+  linked,
+  ...shared
+}: Props & { linked?: LinkedResult }) {
   const { copy, view } = shared;
   const text = copy.review.record_administrative_result;
   const teams = {
@@ -239,6 +247,7 @@ export function RecordControl({ read, linked, ...shared }: Props & { linked?: Li
   const [reviewVersion, setReviewVersion] = useState<number | null>(null);
   const [reported, setReported] = useState<AdministrativeMissing | null>(null);
   const send = useCommandAttempt<AdministrativeCommand, AdministrativeIntent>(dispatch);
+  if (covered) return null;
   const version = readVersionOf(read.view);
   const reviewing = reviewVersion !== null;
   const { input, submission } = draft;
@@ -290,7 +299,7 @@ export function RecordControl({ read, linked, ...shared }: Props & { linked?: Li
         : missing
           ? copy.resultMissing[missing]
           : null;
-  return (
+  const control = (
     <>
       <Button
         variant="outline"
@@ -390,4 +399,5 @@ export function RecordControl({ read, linked, ...shared }: Props & { linked?: Li
       ) : null}
     </>
   );
+  return linked?.authorize ? linked.authorize(control) : control;
 }

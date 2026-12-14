@@ -69,12 +69,16 @@ export function useOrganizationReview(state: ReviewPanelState) {
 
 export function ReviewSection({
   review,
+  covered,
   ...shared
-}: Shared & { readonly review: NonNullable<ReturnType<typeof useOrganizationReview>> }) {
+}: Shared & {
+  readonly covered: boolean;
+  readonly review: NonNullable<ReturnType<typeof useOrganizationReview>>;
+}) {
   const { copy } = shared;
   const { read, accepted, draft, dispatch } = review;
-  return (
-    <View style={{ gap: theme.spacing[3] }}>
+  const heading = covered ? null : (
+    <>
       <SectionHeading title={copy.reviewTitle} description={copy.reviewDescription} />
       <Text accessibilityLiveRegion="polite" role="label">
         {accepted ? copy.review[accepted].success : ""}
@@ -84,19 +88,26 @@ export function ReviewSection({
       {read.kind === "error" ? (
         <ErrorState title={copy.reviewError} retryLabel={copy.retry} onRetry={read.retry} />
       ) : null}
+    </>
+  );
+  return (
+    <View style={covered ? { display: "none" } : { gap: theme.spacing[3] }}>
+      {heading}
       {read.kind === "ready" ? (
-        <ReviewReady {...shared} read={read} draft={draft} dispatch={dispatch} />
+        <ReviewReady covered={covered} {...shared} read={read} draft={draft} dispatch={dispatch} />
       ) : null}
     </View>
   );
 }
 
 function ReviewReady({
+  covered,
   read,
   draft,
   dispatch,
   ...shared
 }: Shared & {
+  readonly covered: boolean;
   readonly read: Ready<ReviewIntent>;
   readonly draft: OperatorDraft;
   readonly dispatch: Dispatch<OperatorDraftEvent>;
@@ -123,7 +134,7 @@ function ReviewReady({
     return null;
   }
 
-  return (
+  const summary = covered ? null : (
     <>
       <RefreshRow
         label={copy.reviewRefresh}
@@ -157,10 +168,21 @@ function ReviewReady({
           {copy.reviewNoCommands}
         </Text>
       )}
+    </>
+  );
+  return (
+    <>
+      {summary}
       {record || voidId ? (
-        <ResultControls {...shared} read={read} voidId={voidId} key={voidId ?? "record"} />
+        <ResultControls
+          covered={covered}
+          {...shared}
+          read={read}
+          voidId={voidId}
+          key={voidId ?? "record"}
+        />
       ) : null}
-      {draft.open ? (
+      {!covered && draft.open ? (
         <ReviewDialog
           {...shared}
           key={draft.open}
@@ -172,7 +194,7 @@ function ReviewReady({
           onSubmit={() => submit(draft.open!)}
         />
       ) : null}
-      <History {...shared} selection={view} />
+      {!covered ? <History {...shared} selection={view} /> : null}
     </>
   );
 }

@@ -21,7 +21,11 @@ export function useSanctionEntry() {
   return parsed.success ? parsed.data : null;
 }
 
-type Props = Shared & { read: Ready<ReviewIntent>; entry: z.infer<typeof sanctionLink> };
+type Props = Shared & {
+  covered: boolean;
+  read: Ready<ReviewIntent>;
+  entry: z.infer<typeof sanctionLink>;
+};
 
 export function SanctionControl({ entry, ...props }: Props) {
   const { view, read, copy } = props;
@@ -38,35 +42,37 @@ export function SanctionControl({ entry, ...props }: Props) {
     officialMatchCount: view.officialMatchCount,
   });
   if (!canRecordResult(view, read)) return null;
+  if (!winner)
+    return props.covered ? null : <Text accessibilityRole="alert">{sanctions.unavailable}</Text>;
   return (
-    <SanctionsRead scope={scope}>
-      {(rows) => {
-        const source = rows.find((s) => s.id === entry.originId);
-        if (
-          !winner ||
-          !source ||
-          source.teamId !== entry.loser ||
-          activeDefeatEncounter(source) !== view.encounterId
-        ) {
-          return <Text accessibilityRole="alert">{sanctions.unavailable}</Text>;
-        }
-        return (
-          <RecordControl
-            {...props}
-            linked={{
-              trigger: sanctions.officialize,
-              openOnEntry: entryVersion === readVersionOf(read.view),
-              onClose: () => setEntryVersion(null),
-              caption: sanctions.origin(teamNameOf(view, copy)(source.teamId)),
-              prefill: {
-                kind: "administrative_defeat",
-                winningTeamId: winner,
-                origin: { type: "sanction", id: source.id },
-              },
+    <RecordControl
+      {...props}
+      linked={{
+        trigger: sanctions.officialize,
+        openOnEntry: entryVersion === readVersionOf(read.view),
+        onClose: () => setEntryVersion(null),
+        caption: sanctions.origin(teamNameOf(view, copy)(entry.loser)),
+        prefill: {
+          kind: "administrative_defeat",
+          winningTeamId: winner,
+          origin: { type: "sanction", id: entry.originId },
+        },
+        // Recheck the source before exposing the draft, including after foregrounding.
+        authorize: (control) => (
+          <SanctionsRead scope={scope}>
+            {(rows) => {
+              const source = rows.find((s) => s.id === entry.originId);
+              return source &&
+                source.teamId === entry.loser &&
+                activeDefeatEncounter(source) === view.encounterId ? (
+                control
+              ) : (
+                <Text accessibilityRole="alert">{sanctions.unavailable}</Text>
+              );
             }}
-          />
-        );
+          </SanctionsRead>
+        ),
       }}
-    </SanctionsRead>
+    />
   );
 }

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type {
   EncounterViewDto,
   EncounterProviderSyncDto,
@@ -25,9 +25,18 @@ import {
 } from "@futrob/sdk";
 import { randomUUID } from "expo-crypto";
 import { getFutrobClient } from "@/modules/api/futrob-client";
+import {
+  useEncounterScheduleChanges,
+  type ScheduleChangesState,
+} from "@/modules/scheduling/use-schedule-changes";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
-import { useMatchDetail, useResolvePermission, type MatchScope } from "./match-center-query";
+import {
+  useMatchDetail,
+  useRefreshEncounterReads,
+  useResolvePermission,
+  type MatchScope,
+} from "./match-center-query";
 
 export type TeamSide = "home" | "away";
 
@@ -78,6 +87,7 @@ export type ReviewPanelState =
 
 export interface MatchCenter {
   readonly cover: EncounterState | null;
+  readonly changes: ScheduleChangesState;
   readonly encounter: EncounterState;
   readonly candidates: CandidatesState;
   readonly team: TeamPanelState;
@@ -100,11 +110,12 @@ const retryUnlessRefused = (attempt: number, error: Error) =>
  */
 export function useMatchCenter(scope: MatchScope): MatchCenter {
   const { organizationId, competitionId, encounterId } = scope;
-  const generation = useSessionGeneration();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshEncounterReads(scope);
   const [chosenSide, setChosenSide] = useState<TeamSide | null>(null);
 
-  const { query: matchCenterQuery, refused, matchCenter, header, active } = useMatchDetail(scope);
+  const detail = useMatchDetail(scope);
+  const changes = useEncounterScheduleChanges(scope, detail);
+  const { query: matchCenterQuery, refused, matchCenter, header, active } = detail;
   const view = matchCenter?.encounter;
   const belongsHere = view?.competition.id === competitionId;
 
@@ -118,22 +129,7 @@ export function useMatchCenter(scope: MatchScope): MatchCenter {
   const actingTeamId = belongsHere && view && side ? view[side].teamId : "";
   const operates = belongsHere && matchCenter?.access.canApproveResults === true;
 
-  const reread = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: mobileQueryKeys.encounters(generation) }),
-      queryClient.invalidateQueries({ queryKey: mobileQueryKeys.playerHomeAll(generation) }),
-      ...["fixture", "standings"].map((resource) =>
-        queryClient.invalidateQueries({
-          queryKey: mobileQueryKeys.competitionRead(
-            generation,
-            organizationId,
-            competitionId,
-            resource,
-          ),
-        }),
-      ),
-    ]);
-  };
+  const reread = () => refresh("result");
   const reloadMatchCenter = async () => {
     await matchCenterQuery.refetch();
   };
@@ -317,7 +313,7 @@ export function useMatchCenter(scope: MatchScope): MatchCenter {
             retrying: matchCenterQuery.isFetching,
           }
         : { kind: "loading" };
-  return { encounter, candidates, team, review, cover };
+  return { encounter, candidates, team, review, cover, changes };
 }
 
 function buildSelectionRead<Intent>({

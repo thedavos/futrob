@@ -18,7 +18,7 @@ import { CreateRequestDialog, ResponseDialog, type OnClosed } from "./reschedule
 import { ResolveDialog } from "./resolve-dialog";
 import { ScheduleChangeHistory, type WalkoverAction } from "./schedule-change-history";
 import { formatCompetitionInstant, rescheduleCopy, type RescheduleCopy } from "./reschedule-copy";
-import { useEncounterScheduleChanges, type ScheduleChangesState } from "./use-schedule-changes";
+import type { ScheduleChangesState } from "./use-schedule-changes";
 
 type OpenDialog =
   | { readonly kind: "create" }
@@ -36,22 +36,21 @@ type OpenDialog =
  * key) instead of fetching it twice.
  */
 export function EncounterScheduleChanges({
-  organizationId,
-  competitionId,
-  encounterId,
+  covered,
+  changes,
   view,
   renderWalkover,
 }: {
-  readonly organizationId: string;
-  readonly competitionId: string;
-  readonly encounterId: string;
+  readonly covered: boolean;
+  readonly changes: ScheduleChangesState;
   readonly view: EncounterViewDto;
   readonly renderWalkover?: WalkoverAction;
 }) {
   const { language } = useMobileCopy();
-  const { changes } = useEncounterScheduleChanges({ organizationId, competitionId, encounterId });
   return (
     <ScheduleChangesSection
+      key={changes.kind}
+      covered={covered}
       state={changes}
       view={view}
       renderWalkover={renderWalkover}
@@ -62,12 +61,14 @@ export function EncounterScheduleChanges({
 }
 
 export function ScheduleChangesSection({
+  covered,
   state,
   view,
   copy,
   language,
   renderWalkover,
 }: {
+  readonly covered: boolean;
   readonly state: ScheduleChangesState;
   readonly view: EncounterViewDto;
   readonly copy: RescheduleCopy;
@@ -111,8 +112,8 @@ export function ScheduleChangesSection({
     }
   };
 
-  return (
-    <View style={{ gap: theme.spacing[4] }}>
+  const summary = covered ? null : (
+    <>
       <View style={{ gap: theme.spacing[2] }}>
         <Text role="title" accessibilityRole="header">
           {copy.title}
@@ -180,9 +181,15 @@ export function ScheduleChangesSection({
       {state.kind === "ready" && state.requests.length === 0 ? (
         <EmptyState title={copy.empty} description={copy.emptyHelp} />
       ) : null}
+    </>
+  );
+  return (
+    <View style={covered ? { display: "none" } : { gap: theme.spacing[4] }}>
+      {summary}
       {state.kind === "ready"
         ? state.requests.map((request) => (
             <RequestCard
+              covered={covered}
               key={request.id}
               request={request}
               view={view}
@@ -203,6 +210,7 @@ export function ScheduleChangesSection({
         : null}
       {state.kind === "ready" && dialog ? (
         <OpenedDialog
+          covered={covered}
           dialog={dialog}
           state={state}
           view={view}
@@ -224,6 +232,7 @@ function OpenedDialog({
   canCreate,
   ...shared
 }: {
+  readonly covered: boolean;
   readonly dialog: OpenDialog;
   readonly state: Extract<ScheduleChangesState, { kind: "ready" }>;
   readonly view: EncounterViewDto;
@@ -259,6 +268,7 @@ function OpenedDialog({
 }
 
 function RequestCard({
+  covered,
   request,
   view,
   copy,
@@ -268,6 +278,7 @@ function RequestCard({
   onOpen,
   renderWalkover,
 }: {
+  readonly covered: boolean;
   readonly request: ScheduleChangeRequestDto;
   readonly view: EncounterViewDto;
   readonly copy: RescheduleCopy;
@@ -304,8 +315,12 @@ function RequestCard({
   const deadline = at(proposal.responseDeadline);
   const canResolve = canResolveScheduleChange(request) && !refreshFailed;
 
-  return (
-    <Card>
+  const resolution =
+    historyOpen && request.status === "resolved_by_organizer"
+      ? request.actions.find((action) => action.toVersion === request.version)
+      : undefined;
+  const details = covered ? null : (
+    <>
       <View style={{ gap: theme.spacing[2] }}>
         <Text role="label" color={request.status === "escalated" ? "warning" : "muted-foreground"}>
           {copy.status[request.status]}
@@ -356,14 +371,17 @@ function RequestCard({
         onPress={() => setHistoryOpen((value) => !value)}
       />
       {historyOpen ? (
-        <ScheduleChangeHistory
-          request={request}
-          copy={copy}
-          at={at}
-          teamName={teamName}
-          renderWalkover={renderWalkover}
-        />
+        <ScheduleChangeHistory request={request} copy={copy} at={at} teamName={teamName} />
       ) : null}
+    </>
+  );
+  return (
+    <Card>
+      {details}
+      {resolution?.kind !== "schedule_change_expired" &&
+      resolution?.resolution?.outcome === "walkover_intended"
+        ? renderWalkover?.(request.id, resolution.resolution.winningTeamId)
+        : null}
     </Card>
   );
 }

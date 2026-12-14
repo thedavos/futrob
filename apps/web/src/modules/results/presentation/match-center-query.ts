@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { verifyMatchCenterAccess } from "@futrob/sdk";
+import { readAuthorizedMatchCenter } from "@futrob/sdk";
 import { z } from "zod";
 import { hasBrowserWindow } from "@futrob/ui";
 import {
@@ -125,13 +125,12 @@ async function readDetail(client: QueryClient, scope: MatchCenterScope, signal: 
   const sdk = browserSdkClient();
   const intent = intentOptions(scope);
   try {
-    const data = client.getQueryState(intent.queryKey)
+    const preload = client.getQueryState(intent.queryKey)
       ? await client
           .fetchQuery(intent)
           .finally(() => client.removeQueries({ queryKey: intent.queryKey, exact: true }))
-      : await sdk.encounters.getMatchCenter(scope.organizationId, scope.encounterId, { signal });
-    const access = await verifyMatchCenterAccess(sdk, scope, data, signal);
-    return access === "allowed" ? data : access;
+      : undefined;
+    return await readAuthorizedMatchCenter(sdk, scope, signal, preload);
   } catch (error) {
     // Replace old detail on refusal so even a later network failure cannot revive it.
     const refusal = error instanceof Error && isRefusal(error);

@@ -14,7 +14,13 @@ import type {
 import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
-import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
+import { mobileQueryKeys } from "@/modules/query/query-keys";
+import {
+  clearSession,
+  getSession,
+  getSessionGeneration,
+  saveSession,
+} from "@/modules/identity/session-store";
 import { formatInCompetitionZone } from "./match-center-copy";
 import { apiError, installFakeApi, type FakeRoute } from "../../../test/fake-api";
 import { currentLocation, setTestScreenFocused } from "../../../test/expo-router";
@@ -301,6 +307,7 @@ function matchCenterApi({
 
   const api = installFakeApi({
     ...baseRoutes,
+    "/authorization/effective-access/batch": (_url, init) => fx.accessBatch(init),
     "/authorization/effective-access": (url, init) =>
       url.searchParams.get("encounterId") === "encounter-1" &&
       url.searchParams.get("permissions") === "encounters.read"
@@ -564,6 +571,30 @@ describe("Match Center on the Encounter route", () => {
       }),
     );
     await screen.findByText("Enfrentamiento no disponible");
+    expect(harness.sent).toEqual([]);
+  });
+
+  it("drops preloaded evidence after losing team permission while retaining encounter read", async () => {
+    const access = { home: true };
+    const harness = matchCenterApi({ access, selection: fx.pendingSelection(["open_dispute"]) });
+    const client = createMobileQueryClient();
+    const path = "/organizations/org-1/encounters/encounter-1/match-center";
+    const key = mobileQueryKeys.matchCenter(
+      getSessionGeneration(),
+      "org-1",
+      "competition-1",
+      "encounter-1",
+    );
+    const preload = await harness.api.routes[path]!(new URL(path, "https://mobile.test"));
+    client.setQueryData([...key, "intent"], await preload.json());
+    access.home = false;
+    harness.api.routes["/authorization/effective-access/batch"] = (_url, init) =>
+      fx.accessBatch(init, (permission) => permission === "encounters.read");
+    harness.api.routes["/encounters/encounter-1/candidates"] = () => apiError(403);
+    renderApp(ROUTE, { queryClient: client });
+    await screen.findByText("Candidatos restringidos");
+    expect(screen.queryByText(/EA · m-1/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Abrir disputa" })).toBeNull();
     expect(harness.sent).toEqual([]);
   });
 
@@ -1309,7 +1340,8 @@ describe("Match Center on the Encounter route", () => {
     expect(harness.sent).toEqual([]);
   });
 
-  it("annuls exactly the approved result and records the corrected pair once", async () => {
+  it("annuls exactly the approved result and records the corrected pair once across reauthorization", async () => {
+    const appState = mockAppState();
     const approved: OfficialSelectionViewDto = {
       ...fx.approvedSelection(),
       allowedActions: ["void"],
@@ -1345,7 +1377,11 @@ describe("Match Center on the Encounter route", () => {
     expect(confirmVoid.getByText("Escribe un motivo para continuar.")).toBeTruthy();
     await user.type(confirmVoid.getByLabelText("Motivo"), "Partido equivocado  ");
     expect(confirmVoid.queryByText("Escribe un motivo para continuar.")).toBeNull();
-    await user.click(confirmVoid.getByRole("button", { name: "Confirmar anulación" }));
+    await act(async () => appState("background"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Revisión de la organización")).toBeNull();
+    await act(async () => appState("active"));
+    await user.click(await screen.findByRole("button", { name: "Confirmar anulación" }));
     expect(
       await screen.findByText("Resultado anulado. Puedes registrar otro resultado."),
     ).toBeTruthy();
@@ -1369,7 +1405,15 @@ describe("Match Center on the Encounter route", () => {
     expect(harness.sent).toHaveLength(1);
     await user.click(review.getByRole("checkbox", { name: /Confirmo/ }));
     await user.click(review.getByRole("button", { name: "Oficializar resultado" }));
-    await user.click(await review.findByRole("button", { name: "Reintentar" }));
+    await review.findByRole("button", { name: "Reintentar" });
+    await act(async () => setTestScreenFocused(false));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(/EA · m-2/)).toBeNull();
+    await act(async () => setTestScreenFocused(true));
+    const resumed = within(await screen.findByRole("dialog"));
+    expect(resumed.getByLabelText("Motivo")).toHaveProperty("value", "Marcador corregido");
+    expect(harness.sent).toHaveLength(2);
+    await user.click(resumed.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Resultado administrativo oficializado.")).toBeTruthy();
     expect(screen.queryByText("Resultado anulado. Puedes registrar otro resultado.")).toBeNull();
     expect(harness.sent[1]).toMatchObject({
@@ -1423,6 +1467,17 @@ describe("Match Center on the Encounter route", () => {
     expect(form.getByText(/Global: Cuervos FC 0–6 Maderas FC/)).toBeTruthy();
     expect(form.getByLabelText<HTMLInputElement>("Motivo").value).toBe("");
     await user.type(form.getByLabelText("Motivo"), "Decisión verificada");
+    await act(async () => setTestScreenFocused(false));
+    const source = Promise.withResolvers<Response>();
+    const previousRead = harness.api.routes[sanctionsPath]!;
+    harness.api.routes[sanctionsPath] = () => source.promise;
+    await act(async () => setTestScreenFocused(true));
+    await screen.findByText("Revisión de la organización");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    source.resolve(Response.json({ sanctions: [defeat] }));
+    harness.api.routes[sanctionsPath] = previousRead;
+    form = within(await screen.findByRole("dialog"));
+    expect(form.getByLabelText("Motivo")).toHaveProperty("value", "Decisión verificada");
     await user.click(form.getByRole("checkbox", { name: /Confirmo/ }));
     expect(harness.sent).toHaveLength(0);
     // Hold the post-approval refresh so the pending state is observable.
@@ -1570,7 +1625,7 @@ describe("Match Center on the Encounter route", () => {
     await user.click(await screen.findByRole("button", { name: /Ver historial de propuestas/ }));
     const open = screen.getByRole("button", { name: "Oficializar walkover" });
     await user.click(open);
-    const form = within(screen.getByRole("dialog"));
+    let form = within(screen.getByRole("dialog"));
     expect(form.getByText(/La resolución de la reprogramación/)).toBeTruthy();
     expect(form.getByText("Victoria por incomparecencia · Maderas FC")).toBeTruthy();
     expect(form.queryByRole("radio", { name: "Cuervos FC" })).toBeNull();
@@ -1580,6 +1635,12 @@ describe("Match Center on the Encounter route", () => {
     await user.click(form.getByRole("button", { name: "Oficializar resultado" }));
     expect(form.getByText("Escribe un motivo para continuar.")).toBeTruthy();
     await user.type(form.getByLabelText("Motivo"), "Ausencia verificada");
+    await act(async () => setTestScreenFocused(false));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Ausencia")).toBeNull();
+    await act(async () => setTestScreenFocused(true));
+    form = within(await screen.findByRole("dialog"));
+    expect(form.getByLabelText("Motivo")).toHaveProperty("value", "Ausencia verificada");
     await user.click(form.getByRole("button", { name: "Oficializar resultado" }));
     expect(form.getByText("Confirma la decisión para continuar.")).toBeTruthy();
     expect(harness.sent).toHaveLength(0);
@@ -1779,6 +1840,31 @@ describe("Match Center on the Encounter route", () => {
     await user.click(screen.getByRole("button", { name: "Actualizar expediente" }));
     expect(await screen.findAllByText("Aún no hay propuesta")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Registrar resultado administrativo" })).toBeNull();
+  });
+
+  it("discards the annulment draft if approval access is lost and later restored", async () => {
+    const access = { approve: true };
+    const harness = matchCenterApi({
+      access,
+      selection: { ...fx.resolvedByApproval(), allowedActions: ["void"] },
+    });
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+    const open = () => screen.findByRole("button", { name: "Anular resultado" });
+    await user.click(await open());
+    await user.type(screen.getByLabelText("Motivo"), "Private");
+    await act(async () => setTestScreenFocused(false));
+    access.approve = false;
+    await act(async () => setTestScreenFocused(true));
+    await screen.findByText(/EA · m-1/);
+    expect(screen.queryByText("Revisión de la organización")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => setTestScreenFocused(false));
+    access.approve = true;
+    await act(async () => setTestScreenFocused(true));
+    await user.click(await open());
+    expect(screen.getByLabelText("Motivo")).toHaveProperty("value", "");
+    expect(harness.sent).toHaveLength(0);
   });
 
   it("drops the annulment and private history when approval permission is revoked", async () => {

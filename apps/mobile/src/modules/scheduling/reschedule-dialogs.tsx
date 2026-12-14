@@ -42,6 +42,7 @@ export interface Shared {
   readonly teamName: (teamId: string) => string;
   /** The last reread failed: keep the draft and its key, but send only after a good read. */
   readonly paused: boolean;
+  readonly covered: boolean;
   readonly onCancel: () => void;
   readonly onClosed: OnClosed;
 }
@@ -92,6 +93,7 @@ export function CreateRequestDialog({
   const [failure, setFailure] = useState<ScheduleChangeRecovery | null>(null);
   const inFlight = useRef(false);
   const commandKey = useCommandKey();
+  if (shared.covered) return null;
 
   async function submit() {
     if (inFlight.current || paused) return;
@@ -243,6 +245,7 @@ export function ResponseDialog({
   const [failure, setFailure] = useState<ScheduleChangeRecovery | null>(null);
   const inFlight = useRef(false);
   const commandKey = useCommandKey();
+  if (shared.covered) return null;
 
   const proposal = currentScheduleChangeProposal(request);
   const rivalTeamId = counterProposalTeamId(request, view);
