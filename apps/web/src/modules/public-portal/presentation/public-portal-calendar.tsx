@@ -252,6 +252,7 @@ export function PortalCalendarView({
             />
             <PortalEncounterList
               anchors={highlights}
+              linkMatches={view === "rounds" && group.entries.length > 1}
               entries={group.entries}
               selectedTeam={activeFilters.team}
               agenda={view === "agenda"}

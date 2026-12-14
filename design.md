@@ -1280,6 +1280,11 @@ el orden de los partidos. Si solo hay una jornada distinta, alinear «Ver jornad
 a la derecha. Si hay dos, dividir el pie en dos enlaces de igual ancho con un
 separador vertical y «Jornada N» en cada mitad. Cada enlace mide al menos 44 px
 de alto y lleva al encabezado de esa jornada en el calendario sin filtros.
+En liga con playoffs o grupos con eliminatorias, dos fases pueden repetir la
+numeración. Si el número figura en varios partidos, enlazar el encuentro exacto
+por jornada, hora y clubes publicados, sin inferir su fase. Si ambas filas
+comparten número, distinguir sus enlaces por fecha u hora del torneo y anunciar
+los dos clubes. Mantener el foco en el encuentro al llegar al calendario.
 
 En cada partido de portada, el nombre del club y su escudo, cuando se muestra,
 abren su calendario filtrado. Esto incluye el destacado, el próximo cruce y las listas
@@ -1519,6 +1524,8 @@ de destino. Todas las tablas siguen visibles en el orden y con el corte publicad
 Con varios grupos, junto a las flechas en móvil o al enlace «Grupos» en escritorio,
 ofrecer un icono de compartir de 44 px con el nombre del grupo en su etiqueta
 accesible. Usar el enlace público de Tabla y el fragmento del encabezado publicado.
+Usar la etiqueta única del grupo para que el enlace no cambie al reordenar las
+tablas. Si la etiqueta se repite, distinguir las tablas por su posición.
 Sin JavaScript se puede seleccionar el enlace sin cerrar «Más estadísticas».
 El botón de la cabecera sigue compartiendo la tabla completa.
 Al volver desde la ficha con «Volver a la tabla», centrar y enfocar la fila de
@@ -1551,10 +1558,11 @@ coincidencias, conservar los filtros y la acción para limpiarlos.
 
 En los líderes de portada y en rankings, destacar al primer jugador de cada listado
 junto a su club, partidos y cifra. Mostrar el margen frente al siguiente jugador
-publicado o indicar que tienen el mismo valor visible, sin cambiar el orden oficial.
+publicado a partir de las cifras visibles o indicar que coinciden, sin cambiar el orden oficial.
 En portada, omitir la comparación si solo hay un jugador y enlazar toda la fila
 a la categoría correspondiente.
 El filtro de equipo conserva las posiciones generales y destaca al primero de ese club.
+Al cambiar de categoría, recordar el equipo aunque no figure en la lista intermedia.
 Compartir conserva el equipo solo si figura en la categoría. La búsqueda libre se queda
 en la página. En móvil, mantener el resumen encima de la búsqueda y el club bajo
 el jugador. Desde 64 rem, usar todo el ancho para la tabla y separar el equipo

@@ -389,7 +389,6 @@ export function featuredCoverEncounter(
 
 export {
   featuredStandings,
-  standingsGroupId,
   type FeaturedStandings,
   publicRankingSummary,
   publicStandingsCut,

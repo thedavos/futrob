@@ -15,20 +15,17 @@ import {
   typography,
   vis,
 } from "@futrob/ui";
+import { standingsGroupIds } from "./public-portal-fragments.ts";
+import { PortalFormStrip } from "./public-portal-form-strip.tsx";
 import type { Destination } from "./public-portal-group-navigation.tsx";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
-  standingsGroupId,
   publicStandingsCut,
   publicStandingsTables,
   type PortalRef,
 } from "./public-portal-model.ts";
-import {
-  portalUpdateLabel,
-  PortalFormStrip,
-  PortalPointsDeducted,
-} from "./public-portal-shared.tsx";
+import { portalUpdateLabel, PortalPointsDeducted } from "./public-portal-shared.tsx";
 import {
   focusReturningTeam,
   PortalTeamIdentity,
@@ -77,13 +74,14 @@ export function PortalStandingsView({
 
   const updated = portalUpdateLabel(standings.updatedAt, timeZone, locale);
   const isSwiss = standings.swiss !== null;
-  // Fragment ids use table positions. The arrows skip stages without a group label.
+  const groupIds = standingsGroupIds(tables);
   const groups: Destination[] = [];
   const groupIndexes = tables.map((table, index) => {
-    if (!table.groupLabel) return undefined;
+    const id = groupIds[index];
+    if (!table.groupLabel || !id) return undefined;
     const groupIndex = groups.length;
     groups.push({
-      id: standingsGroupId(index),
+      id,
       title: t("standings.group.title", { label: table.groupLabel }),
     });
     return groupIndex;

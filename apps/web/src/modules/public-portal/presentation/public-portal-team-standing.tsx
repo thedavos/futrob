@@ -2,7 +2,8 @@ import type { PublicTeamStandingDto } from "@futrob/api-contracts";
 import { applyStyles, Badge, Caption, Score, Text } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
-import { PortalFormStrip, PortalPointsDeducted } from "./public-portal-shared.tsx";
+import { PortalFormStrip } from "./public-portal-form-strip.tsx";
+import { PortalPointsDeducted } from "./public-portal-shared.tsx";
 import { teamStyles as styles } from "./public-portal-team.styles.ts";
 
 type StandingProps = {

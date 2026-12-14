@@ -16,7 +16,7 @@ export interface Destination {
 }
 
 // Client navigation scrolls to a fragment but leaves keyboard focus on the document.
-export function focusLinkedGroup(heading: HTMLHeadingElement | null) {
+export function focusLinkedGroup(heading: HTMLElement | null) {
   if (
     heading &&
     document.activeElement === document.body &&

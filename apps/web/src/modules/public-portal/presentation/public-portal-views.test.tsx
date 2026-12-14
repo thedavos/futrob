@@ -1022,8 +1022,10 @@ describe("calendar and cover", () => {
     const checkDestinations = () => {
       for (const matchup of ["Atlético Norte contra Real Sur", "Real Sur contra Deportivo Este"]) {
         const link = summary.getByRole("link", { name: new RegExp(matchup) });
-        const row = screen.getByRole("article", { name: matchup });
-        expect(link.getAttribute("href")).toBe(`#${row.id}`);
+        const target = document.getElementById(link.getAttribute("href")?.slice(1) ?? "");
+        if (!target) throw new Error("missing summary destination");
+        const row = within(target).getByRole("article");
+        expect(row).toBe(screen.getByRole("article", { name: matchup }));
         expect(within(row).getByText("Volver al resumen").getAttribute("href")).toBe(`#${link.id}`);
       }
     };
@@ -1382,8 +1384,8 @@ describe("calendar and cover", () => {
     expect(local.getByText(/10 nov/)).toBeTruthy();
     const remaining = within(screen.getByRole("region", { name: "Próximos enfrentamientos" }));
     expect(remaining.getAllByRole("article")).toHaveLength(1);
-    expect(remaining.getByRole("link", { name: "Ver jornada 2" }).getAttribute("href")).toBe(
-      "/liga-norte/cmp_apertura/calendar#calendar-round-2",
+    expect(remaining.getByRole("link", { name: "Ver jornada 2" }).getAttribute("href")).toMatch(
+      /^\/liga-norte\/cmp_apertura\/calendar#calendar-match-/,
     );
     expect(remaining.getByText("J2")).toBeTruthy();
     expect(remaining.getByText("Jornada 2")).toBeTruthy();
@@ -1460,12 +1462,65 @@ describe("calendar and cover", () => {
     expect(assists.textContent).not.toMatch(/ElTanque|ahead|Same value|null/);
   });
 
+  it.each(["league-playoffs", "groups-knockout"] as const)(
+    "lands on the exact result when both stages have round one in %s",
+    async (format) => {
+      const [league] = publicCalendarFixture;
+      if (!league) throw new Error("missing result");
+      const playoff = {
+        ...league,
+        homeTeamName: "Águilas & Sur + #1",
+        scheduledStartAt: "2026-12-03T01:00:00Z",
+      };
+      const final = {
+        ...league,
+        homeTeamName: "Finalista",
+        roundNumber: 2,
+        // The calendar may highlight the other match when equal kickoffs reorder.
+        scheduledStartAt: playoff.scheduledStartAt,
+      };
+      const calendar = { timeZone: "America/Lima", entries: [final, playoff, league] };
+      const cover = await renderEs(
+        <PortalCoverView
+          calendar={calendar}
+          competition={{ ...publicCompetitionFixture, format }}
+          portalRef={portalRefFixture}
+        />,
+      );
+      const recent = within(screen.getByRole("region", { name: "Últimos resultados" }));
+      const hashes = recent
+        .getAllByRole("link")
+        .map((link) => new URL(link.getAttribute("href") ?? "", window.location.origin).hash)
+        .filter(Boolean);
+      expect(hashes).toHaveLength(2);
+      const [first, second] = hashes;
+      expect(first).not.toBe(second);
+      cover.unmount();
+      const previous = window.location.hash;
+      try {
+        window.history.replaceState(null, "", first);
+        await renderEs(
+          <PortalCalendarView calendar={{ ...calendar, entries: [playoff, final, league] }} />,
+          "/liga-norte/cmp_apertura/calendar" + first,
+        );
+        const target = screen.getByRole("article", { name: "Águilas & Sur + #1 contra Real Sur" });
+        expect(document.activeElement).toBe(target);
+        expect("#" + target.id).toBe(first);
+        expect(
+          "#" + screen.getByRole("article", { name: "Atlético Norte contra Real Sur" }).id,
+        ).toBe(second);
+      } finally {
+        window.history.replaceState(null, "", previous || window.location.pathname);
+      }
+    },
+  );
+
   it("links each visible round once in match order on both cover lists", async () => {
     const [result, , scheduled] = publicCalendarFixture;
     if (!result || !scheduled) throw new Error("missing matches");
     await renderEs(
       <PortalCoverView
-        competition={publicCompetitionFixture}
+        competition={{ ...publicCompetitionFixture, format: "league" }}
         calendar={{
           timeZone: "America/Lima",
           entries: [
@@ -1739,7 +1794,7 @@ describe("calendar and cover", () => {
     );
     expect(screen.getByRole("heading", { name: /Tabla oficial · Grupo A/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Tabla · Grupo A" }).getAttribute("href")).toBe(
-      "/liga-norte/cmp_apertura/standings#standings-group-1",
+      "/liga-norte/cmp_apertura/standings#standings-group-A",
     );
   });
 
@@ -1787,7 +1842,7 @@ describe("calendar and cover", () => {
     expect(screen.getByRole("heading", { name: "Tabla oficial · Grupo B" })).toBeTruthy();
     for (const name of ["Tabla · Grupo B", "Ver tabla completa"]) {
       expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(
-        "/liga-norte/cmp_apertura/standings#standings-group-2",
+        "/liga-norte/cmp_apertura/standings#standings-group-B",
       );
     }
   });
@@ -2105,10 +2160,10 @@ describe("tables", () => {
     );
     expect(screen.getByRole("button", { name: "Grupo B" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Grupo siguiente" }).getAttribute("href")).toBe(
-      "#standings-group-3",
+      "#standings-group-A",
     );
     expect(screen.getByRole("link", { name: "Grupo anterior" }).getAttribute("href")).toBe(
-      "#standings-group-1",
+      "#standings-group-B",
     );
     for (const name of ["Grupo anterior", "Grupo siguiente"]) {
       expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
@@ -2134,7 +2189,7 @@ describe("tables", () => {
     fireEvent.click(screen.getByRole("button", { name: "Compartir Grupo A" }));
     expect(share).toHaveBeenCalledWith({
       title: "Apertura · Grupo A",
-      url: "https://futrob.app" + path + "#standings-group-3",
+      url: "https://futrob.app" + path + "#standings-group-A",
     });
   });
 
@@ -2175,7 +2230,7 @@ describe("tables", () => {
     const initial = within(container);
     const index = initial.getByRole("navigation", { name: "Grupos" });
     expect(within(index).getByRole("link", { name: "Grupo B" }).getAttribute("href")).toBe(
-      "#standings-group-2",
+      "#standings-group-B",
     );
     expect(initial.queryByRole("button", { name: "Grupo A" })).toBeNull();
     fireEvent.click(initial.getByLabelText("Compartir Grupo B"));
@@ -2183,7 +2238,7 @@ describe("tables", () => {
       initial.getByRole("textbox", { name: "Enlace público · Apertura · Grupo B" }),
     ).toHaveProperty(
       "value",
-      "https://futrob.app/liga-norte/cmp_apertura/standings#standings-group-2",
+      "https://futrob.app/liga-norte/cmp_apertura/standings#standings-group-B",
     );
     const toggle = initial.getByText("Más estadísticas");
     fireEvent.click(toggle);
@@ -2338,6 +2393,9 @@ describe("tables", () => {
     );
 
     const search = screen.getByRole("searchbox", { name: "Buscar jugador" });
+    fireEvent.change(search, { target: { value: "  atletico " } });
+    expect(screen.getByRole("cell", { name: /Nico_10/ })).toBeTruthy();
+    expect(screen.queryByRole("cell", { name: "Real Sur" })).toBeNull();
     fireEvent.change(search, { target: { value: "nadie" } });
     expect(screen.getByText("Ningún jugador coincide")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Ver calendario/ })).toBeNull();
@@ -2393,6 +2451,40 @@ describe("tables", () => {
     expect(screen.queryByRole("cell", { name: /Nico_10/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
     expect(onTeamChange).toHaveBeenCalledWith(undefined);
+  });
+
+  it("keeps the club on the way back from a category without its players", async () => {
+    await renderEs(
+      <PortalRankingView
+        portalRef={portalRefFixture}
+        ranking={{
+          ...publicRankingFixture,
+          kind: "assister",
+          rows: publicRankingFixture.rows.slice(0, 1),
+        }}
+        team="Real Sur"
+      />,
+      "/liga-norte/cmp_apertura/rankings?kind=assister&team=Real+Sur",
+    );
+    expect(screen.getByText(/El equipo no figura en este ranking/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Goleadores" }).getAttribute("href")).toBe(
+      "/liga-norte/cmp_apertura/rankings?kind=scorer&team=Real+Sur",
+    );
+  });
+
+  it("compares the displayed ratings when the raw lead is below half a hundredth", async () => {
+    const ranking = {
+      ...publicRankingFixture,
+      kind: "rating" as const,
+      rows: publicRankingFixture.rows.map((row, index) => ({
+        ...row,
+        value: index === 0 ? 7.00625 : 7.004,
+      })),
+    };
+    await renderEs(<PortalRankingView portalRef={portalRefFixture} ranking={ranking} />);
+    const leader = within(screen.getByRole("row", { name: /Nico_10/ }));
+    expect(leader.getByText("7,01")).toBeTruthy();
+    expect(leader.getByText("+0,01 sobre ElTanque")).toBeTruthy();
   });
 
   it("reports equal metrics without changing rank or dividing ratings by matches", async () => {

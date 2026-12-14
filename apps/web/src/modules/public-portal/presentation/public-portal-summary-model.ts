@@ -7,6 +7,7 @@ import type {
   PublicStandingRowDto,
   PublicStandingTableDto,
 } from "@futrob/api-contracts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 
 /**
@@ -26,11 +27,6 @@ export function publicStandingsTables(
       rows: standings.rows,
     },
   ];
-}
-
-/** Public standings have no group ids. Both pages use the published table order. */
-export function standingsGroupId(index: number) {
-  return `standings-group-${index + 1}`;
 }
 
 export interface FeaturedStandings {
@@ -185,7 +181,10 @@ export function rankingUsesPerMatchRate(kind: PublicRankingKindDto): boolean {
 }
 
 function rankingLead(first: number, second: number) {
-  return Number((first - second).toFixed(2));
+  // Match Intl rounding at display precision, with a locale-independent decimal separator.
+  const metric = getNumberFormat("en", { maximumFractionDigits: 2, useGrouping: false });
+  const difference = Number(metric.format(first)) - Number(metric.format(second));
+  return Number(difference.toFixed(2));
 }
 
 /** Compare the displayed metrics without inferring a shared rank or a change of position. */
@@ -196,10 +195,8 @@ export function rankingComparisonLabel(
   t: Translator,
 ) {
   const player = next.playerName;
-  if (number.format(value) === number.format(next.value)) {
-    return t("portal.rankings.sameValue", { player });
-  }
   const lead = rankingLead(value, next.value);
+  if (lead === 0) return t("portal.rankings.sameValue", { player });
   return lead > 0 ? t("portal.rankings.ahead", { value: number.format(lead), player }) : null;
 }
 

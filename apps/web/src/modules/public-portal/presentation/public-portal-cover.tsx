@@ -24,14 +24,16 @@ import {
 } from "@futrob/ui";
 import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
 import emptyResultsUrl from "@/assets/illustration-empty-matches.webp";
+import { standingsGroupIds, calendarMatchId } from "./public-portal-fragments.ts";
 import { PortalEmptyLayout, PortalEmptySection } from "./public-portal-empty-section.tsx";
 import { CoverStandingsCard } from "./public-portal-cover-standings.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   calendarRoundId,
+  kickoffTimeOnly,
+  zonedDateKey,
   featuredCoverEncounter,
   featuredStandings,
-  standingsGroupId,
   latestResults,
   organizationSlugLabel,
   publicStandingsTables,
@@ -43,7 +45,7 @@ import { CoverFeaturedMatchCard, CoverGuideLinks } from "./public-portal-cover-h
 import { PortalEncounterList } from "./public-portal-shared.tsx";
 import { PortalError } from "./public-portal-states.tsx";
 import { coverStyles } from "./public-portal-cover.styles.ts";
-import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const COVER_LIMIT = 3;
 
@@ -163,19 +165,25 @@ function CoverLeadersCard({
 
 function CoverCalendarSection({
   entries,
+  repeatedRounds,
   portalRef,
   timeZone,
   title,
 }: {
   readonly entries: readonly PublicCalendarEntryDto[];
+  readonly repeatedRounds: ReadonlySet<number>;
   readonly portalRef: PortalRef;
   readonly timeZone: string;
   readonly title: string;
 }) {
   const headingId = useId();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   if (!entries.length) return null;
-  const rounds = [...new Set(entries.map((entry) => entry.roundNumber))];
+  const targets = new Map<string, PublicCalendarEntryDto>();
+  for (const entry of entries) {
+    const round = entry.roundNumber;
+    targets.set(repeatedRounds.has(round) ? calendarMatchId(entry) : calendarRoundId(round), entry);
+  }
   return (
     <Card aria-labelledby={headingId} className={coverStyles.sectionCard}>
       <CardHeader className={coverStyles.sectionHeader}>
@@ -187,24 +195,51 @@ function CoverCalendarSection({
         <PortalEncounterList cover calendarRef={portalRef} entries={entries} timeZone={timeZone} />
       </CardContent>
       <CardFooter className={coverStyles.roundFooter}>
-        {rounds.map((round, index) => (
-          <Fragment key={round}>
-            {index > 0 ? (
-              <span aria-hidden="true" {...applyStyles(coverStyles.roundDivider)} />
-            ) : null}
-            <Link
-              params={portalRef}
-              to="/$organizationSlug/$competitionKey/calendar"
-              hash={calendarRoundId(round)}
-              {...applyStyles(typography.label, coverStyles.roundLink)}
-            >
-              {rounds.length === 1
-                ? t("portal.cover.viewRound", { round })
-                : t("portal.calendar.round", { round })}
-              <CaretRightIcon aria-hidden="true" size={16} />
-            </Link>
-          </Fragment>
-        ))}
+        {Array.from(targets, ([hash, entry], index) => {
+          const round = entry.roundNumber;
+          const other = entries.find((item) => item !== entry && item.roundNumber === round);
+          const distinguish = targets.size > 1 && other;
+          let label = t(targets.size === 1 ? "portal.cover.viewRound" : "portal.calendar.round", {
+            round,
+          });
+          if (distinguish) {
+            const iso = entry.scheduledStartAt;
+            const sameDay =
+              zonedDateKey(iso, timeZone) === zonedDateKey(other.scheduledStartAt, timeZone);
+            const date = sameDay
+              ? kickoffTimeOnly(iso, timeZone, locale)
+              : getDateTimeFormat(locale, { day: "numeric", month: "short", timeZone }).format(
+                  new Date(iso),
+                );
+            label = `${t("portal.calendar.roundShort", { round })} · ${date}`;
+          }
+          return (
+            <Fragment key={hash}>
+              {index > 0 ? (
+                <span aria-hidden="true" {...applyStyles(coverStyles.roundDivider)} />
+              ) : null}
+              <Link
+                params={portalRef}
+                to="/$organizationSlug/$competitionKey/calendar"
+                hash={hash}
+                aria-label={
+                  distinguish
+                    ? label +
+                      " · " +
+                      t("portal.encounter.label", {
+                        home: entry.homeTeamName,
+                        away: entry.awayTeamName,
+                      })
+                    : undefined
+                }
+                {...applyStyles(typography.label, coverStyles.roundLink)}
+              >
+                {label}
+                <CaretRightIcon aria-hidden="true" size={16} />
+              </Link>
+            </Fragment>
+          );
+        })}
       </CardFooter>
     </Card>
   );
@@ -229,6 +264,15 @@ export function PortalCoverView({
   const entries = calendar?.entries ?? [];
   const finished = competition.status === "finished";
   const hasTeams = competition.approvedTeamCount > 0;
+  // League and group rounds can restart at one in the knockout stage.
+  const repeatedRounds = new Set<number>();
+  if (competition.format === "league-playoffs" || competition.format === "groups-knockout") {
+    const seen = new Set<number>();
+    for (const { roundNumber } of entries) {
+      if (seen.has(roundNumber)) repeatedRounds.add(roundNumber);
+      seen.add(roundNumber);
+    }
+  }
   const results = latestResults(entries, COVER_LIMIT);
   const upcoming = finished ? [] : upcomingEntries(entries, COVER_LIMIT);
   const featured = results[0] ?? upcoming[0] ?? (finished ? null : featuredCoverEncounter(entries));
@@ -238,7 +282,7 @@ export function PortalCoverView({
   const table = comparison?.table ?? tables.find((item) => item.rows.length > 0);
   const groupAnchor =
     table?.groupLabel && tables.filter((item) => item.groupLabel).length > 1
-      ? standingsGroupId(tables.indexOf(table))
+      ? standingsGroupIds(tables)[tables.indexOf(table)]
       : undefined;
   // A group's first-place team is never the overall leader. A playoff table isn't a final podium.
   const leader = table?.rows[0];
@@ -267,6 +311,7 @@ export function PortalCoverView({
   const moreFixtures =
     calendar && !onCalendarRetry && upcoming.length > 1 ? (
       <CoverCalendarSection
+        repeatedRounds={repeatedRounds}
         portalRef={portalRef}
         entries={upcoming.slice(1)}
         timeZone={calendar.timeZone}
@@ -299,6 +344,7 @@ export function PortalCoverView({
                 timeZone={calendar.timeZone}
               />
               <CoverCalendarSection
+                repeatedRounds={repeatedRounds}
                 portalRef={portalRef}
                 entries={results.slice(1)}
                 timeZone={calendar.timeZone}

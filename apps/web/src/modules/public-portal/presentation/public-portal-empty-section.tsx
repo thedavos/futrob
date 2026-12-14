@@ -1,15 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import {
-  BookOpenIcon,
-  CalendarBlankIcon,
-  CaretRightIcon,
-  HouseIcon,
-  ShieldIcon,
-  TableIcon,
-  UsersThreeIcon,
-} from "@phosphor-icons/react";
+import { CaretRightIcon, ShieldIcon } from "@phosphor-icons/react";
 import {
   applyStyles,
   Caption,
@@ -20,15 +12,12 @@ import {
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
-import { portalOrganizationLink, type PortalRef } from "./public-portal-model.ts";
-
-const destinations = {
-  cover: { to: "/$organizationSlug/$competitionKey", icon: HouseIcon },
-  calendar: { to: "/$organizationSlug/$competitionKey/calendar", icon: CalendarBlankIcon },
-  standings: { to: "/$organizationSlug/$competitionKey/standings", icon: TableIcon },
-  teams: { to: "/$organizationSlug/$competitionKey/teams", icon: UsersThreeIcon },
-  rules: { to: "/$organizationSlug/$competitionKey/rules", icon: BookOpenIcon },
-} as const;
+import { portalSectionRoute, SECTION_ICONS } from "./public-portal-navigation.tsx";
+import {
+  portalOrganizationLink,
+  type PortalRef,
+  type PortalSection,
+} from "./public-portal-model.ts";
 
 interface EmptyContent {
   readonly title: string;
@@ -68,11 +57,11 @@ export function PortalEmptySection({
   ...content
 }: EmptyContent & {
   readonly portalRef?: PortalRef;
-  readonly destination: keyof typeof destinations | "organization";
+  readonly destination: PortalSection | "organization";
   readonly label: string;
   readonly detail?: string;
 }) {
-  const Icon = destination === "organization" ? ShieldIcon : destinations[destination].icon;
+  const Icon = destination === "organization" ? ShieldIcon : SECTION_ICONS[destination];
   return (
     <PortalEmptyLayout {...content}>
       {portalRef ? (
@@ -80,7 +69,7 @@ export function PortalEmptySection({
           {...applyStyles(typography.label, styles.emptyLink)}
           {...(destination === "organization"
             ? portalOrganizationLink(portalRef.organizationSlug)
-            : { params: portalRef, to: destinations[destination].to })}
+            : { params: portalRef, to: portalSectionRoute(destination) })}
         >
           <Icon aria-hidden="true" size={18} {...applyStyles(styles.linkIcon)} />
           <span {...applyStyles(styles.emptyLinkLabel)}>{label}</span>{" "}

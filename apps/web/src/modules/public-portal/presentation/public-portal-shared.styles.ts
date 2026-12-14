@@ -96,62 +96,6 @@ export const sharedStyles = stylex.create({
     fontWeight: "var(--font-weight-semibold)",
     whiteSpace: "nowrap",
   },
-  form: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "0.25rem",
-    verticalAlign: "middle",
-  },
-  formNarrow: {
-    display: { default: "flex", [media.sm]: "none" },
-    marginTop: "0.375rem",
-  },
-  formSlot: {
-    display: "inline-grid",
-    placeItems: "center",
-    width: "1.375rem",
-    height: "1.375rem",
-  },
-  formResult: {
-    borderRadius: "0.3125rem",
-    borderWidth: 1,
-    borderStyle: "solid",
-    fontSize: "0.6875rem",
-    lineHeight: 1,
-    fontWeight: "var(--font-weight-bold)",
-  },
-  formCompact: {
-    width: "1.1875rem",
-    height: "1.1875rem",
-  },
-  formWin: {
-    backgroundColor: colors.approvedSubtle,
-    borderColor: "color-mix(in oklab, var(--success) 32%, transparent)",
-    color: colors.success,
-  },
-  formDraw: {
-    backgroundColor: "color-mix(in oklab, var(--warning) 14%, transparent)",
-    borderColor: "color-mix(in oklab, var(--warning) 32%, transparent)",
-    color: colors.warning,
-  },
-  formLoss: {
-    backgroundColor: "color-mix(in oklab, var(--danger) 14%, transparent)",
-    borderColor: "color-mix(in oklab, var(--danger) 32%, transparent)",
-    color: colors.danger,
-  },
-  formLatest: {
-    borderColor: "currentColor",
-  },
-  formDot: {
-    width: "0.25rem",
-    height: "0.25rem",
-    borderRadius: "var(--corner-full)",
-    backgroundColor: colors.mutedForeground,
-    opacity: 0.6,
-  },
-  formEmpty: {
-    color: colors.mutedForeground,
-  },
   list: {
     display: "flex",
     flexDirection: "column",
@@ -187,6 +131,15 @@ export const sharedStyles = stylex.create({
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
       [wide]: "minmax(11rem, 21%) minmax(0, 1fr) minmax(11rem, 21%)",
+    },
+  },
+  coverTarget: {
+    scrollMarginTop: "7rem",
+    outlineOffset: "-3px",
+    backgroundColor: {
+      default: null,
+      ":target": colors.surfaceRaised,
+      ":focus": colors.surfaceRaised,
     },
   },
   jumpTarget: {

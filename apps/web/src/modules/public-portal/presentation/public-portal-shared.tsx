@@ -3,12 +3,13 @@ import type { PublicCalendarEntryDto, PublicEncounterStatusDto } from "@futrob/a
 import * as stylex from "@stylexjs/stylex";
 import { ArrowUpIcon, CalendarBlankIcon, ClockIcon, SealCheckIcon } from "@phosphor-icons/react";
 import { applyStyles, Badge, Caption, Score, typography, vis, type Icon } from "@futrob/ui";
+import { calendarMatchId } from "./public-portal-fragments.ts";
 import { PortalMatchScore, PortalMatchTeam, PortalRoundTime } from "./public-portal-matchup.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getBrowserTimeZone, timeZoneCity } from "@/shared/presentation/time-zone-options.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
-import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { focusLinkedGroup } from "./public-portal-group-navigation.tsx";
 import { kickoffLabel, kickoffTimeOnly, type PortalRef } from "./public-portal-model.ts";
 import { matchupStyles } from "./public-portal-matchup.styles.ts";
 import { heroStyles } from "./public-portal-cover-hero.styles.ts";
@@ -168,74 +169,6 @@ export function PortalRowClocks({
   );
 }
 
-const FORM_SLOTS = 5;
-
-type FormOutcome = "win" | "draw" | "loss";
-
-const FORM_STYLE = {
-  win: sharedStyles.formWin,
-  draw: sharedStyles.formDraw,
-  loss: sharedStyles.formLoss,
-} as const satisfies Record<FormOutcome, (typeof sharedStyles)[keyof typeof sharedStyles]>;
-
-export function PortalFormStrip({
-  compact = false,
-  form,
-  narrow = false,
-  t,
-}: {
-  readonly compact?: boolean;
-  readonly form: readonly FormOutcome[];
-  readonly narrow?: boolean;
-  readonly t: Translator;
-}) {
-  if (!form.length) {
-    return (
-      <>
-        <span {...applyStyles(narrow && sharedStyles.formNarrow, vis.srOnly)}>
-          {t("portal.standings.formUnavailable")}
-        </span>
-        {!narrow ? (
-          <span aria-hidden="true" {...applyStyles(sharedStyles.formEmpty)}>
-            —
-          </span>
-        ) : null}
-      </>
-    );
-  }
-
-  const visible = form.slice(-FORM_SLOTS);
-  const slot = applyStyles(sharedStyles.formSlot, compact && sharedStyles.formCompact);
-  return (
-    <span {...applyStyles(sharedStyles.form, narrow && sharedStyles.formNarrow)}>
-      <span {...applyStyles(vis.srOnly)}>
-        {t("standings.col.form.full")}:{" "}
-        {visible.map((result) => t(`standings.form.${result}`)).join(", ")}
-      </span>
-      {Array.from({ length: FORM_SLOTS - visible.length }, (_, index) => (
-        <span key={`gap-${index}`} aria-hidden="true" {...slot}>
-          <span {...applyStyles(sharedStyles.formDot)} />
-        </span>
-      ))}
-      {visible.map((result, index) => (
-        <span
-          key={index}
-          aria-hidden="true"
-          {...applyStyles(
-            sharedStyles.formSlot,
-            compact && sharedStyles.formCompact,
-            sharedStyles.formResult,
-            FORM_STYLE[result],
-            index === visible.length - 1 && sharedStyles.formLatest,
-          )}
-        >
-          {t(`standings.form.${result}.short`)}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 const ENCOUNTER_STATUS_META = {
   official: {
     label: "portal.encounter.status.official",
@@ -263,6 +196,7 @@ const ENCOUNTER_STATUS_META = {
 
 export function PortalEncounterRow({
   anchor,
+  matchId,
   cover = false,
   calendarRef,
   entry,
@@ -273,6 +207,7 @@ export function PortalEncounterRow({
 }: {
   readonly viewerZone?: string;
   readonly anchor?: string;
+  readonly matchId?: string;
   readonly cover?: boolean;
   readonly calendarRef?: PortalRef;
   readonly entry: PublicCalendarEntryDto;
@@ -307,10 +242,20 @@ export function PortalEncounterRow({
     );
 
   return (
-    <li {...applyStyles(sharedStyles.listItem)}>
+    // A summary jump and a cover link can point to the same match independently.
+    <li
+      id={anchor}
+      tabIndex={anchor ? -1 : undefined}
+      {...applyStyles(
+        sharedStyles.listItem,
+        !!anchor && sharedStyles.jumpTarget,
+        !!anchor && stylex.defaultMarker(),
+      )}
+    >
       <article
-        id={anchor}
-        tabIndex={anchor ? -1 : undefined}
+        id={matchId}
+        ref={matchId ? focusLinkedGroup : undefined}
+        tabIndex={matchId ? -1 : undefined}
         aria-label={t("portal.encounter.label", {
           home: entry.homeTeamName,
           away: entry.awayTeamName,
@@ -319,8 +264,7 @@ export function PortalEncounterRow({
           sharedStyles.row,
           cover && sharedStyles.rowCompact,
           agenda && matchupStyles.agendaRow,
-          !!anchor && sharedStyles.jumpTarget,
-          !!anchor && stylex.defaultMarker(),
+          !!matchId && sharedStyles.coverTarget,
         )}
       >
         <div {...applyStyles(sharedStyles.meta, agenda && matchupStyles.agendaMeta)}>
@@ -369,6 +313,7 @@ export function PortalEncounterRow({
 
 export function PortalEncounterList({
   anchors,
+  linkMatches = false,
   cover = false,
   calendarRef,
   entries,
@@ -377,6 +322,7 @@ export function PortalEncounterList({
   timeZone,
 }: {
   readonly anchors?: ReadonlyMap<PublicCalendarEntryDto, string>;
+  readonly linkMatches?: boolean;
   readonly cover?: boolean;
   readonly calendarRef?: PortalRef;
   readonly entries: readonly PublicCalendarEntryDto[];
@@ -393,6 +339,7 @@ export function PortalEncounterList({
       {entries.map((entry) => (
         <PortalEncounterRow
           anchor={anchors?.get(entry)}
+          matchId={linkMatches ? calendarMatchId(entry) : undefined}
           calendarRef={calendarRef}
           cover={cover}
           entry={entry}

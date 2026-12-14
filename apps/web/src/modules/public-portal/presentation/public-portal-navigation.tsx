@@ -60,7 +60,7 @@ const SECTION_LABELS = {
   rules: "portal.section.rules",
 } as const satisfies Record<PortalSection, ParameterlessMessageKey>;
 
-const SECTION_ICONS = {
+export const SECTION_ICONS = {
   cover: HouseIcon,
   calendar: CalendarBlankIcon,
   standings: TableIcon,
@@ -90,6 +90,7 @@ export function PortalNavigation({
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   const currentLink = useRef<HTMLAnchorElement>(null);
+  const restoreTriggerFocus = useRef(false);
   const current = section ?? "teams";
   const tabs = competition ? portalSections(competition.format) : PORTAL_SECTIONS;
   const interactive = Boolean(hydrated && competition && portalRef);
@@ -179,6 +180,9 @@ export function PortalNavigation({
             ref={(menu) => {
               // Keep the picker open if someone expanded it while the scripts loaded.
               if (menu?.open) setOpen(true);
+              else if (menu && menu.querySelector("summary") === document.activeElement) {
+                restoreTriggerFocus.current = true;
+              }
             }}
             {...applyStyles(native.menu, stylex.defaultMarker())}
           >
@@ -199,6 +203,12 @@ export function PortalNavigation({
           <Sheet open={open} onOpenChange={setOpen}>
             <div {...applyStyles(styles.sectionTrigger)}>
               <SheetTrigger
+                ref={(trigger: HTMLElement | null) => {
+                  if (trigger && restoreTriggerFocus.current) {
+                    restoreTriggerFocus.current = false;
+                    trigger.focus({ preventScroll: true });
+                  }
+                }}
                 render={<Button aria-label={t("portal.nav.open")} size="icon" variant="ghost" />}
               >
                 <ListIcon aria-hidden="true" size={20} />

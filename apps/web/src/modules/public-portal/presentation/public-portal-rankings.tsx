@@ -34,7 +34,7 @@ import {
   type PortalRef,
 } from "./public-portal-model.ts";
 import { portalUpdateLabel } from "./public-portal-shared.tsx";
-import { PortalDirectoryFilters } from "./public-portal-directory-filters.tsx";
+import { PortalDirectoryFilters, portalSearchName } from "./public-portal-directory-filters.tsx";
 import { PortalRankingsHeader } from "./public-portal-rankings-header.tsx";
 import { PortalRankingSummaryStrip } from "./public-portal-rankings-summary.tsx";
 import { rankingsStyles } from "./public-portal-rankings.styles.ts";
@@ -129,14 +129,14 @@ export function PortalRankingView({
   const teamRows = activeTeam
     ? ranking.rows.filter((row) => row.teamName === activeTeam)
     : ranking.rows;
-  const normalizedQuery = query.trim().toLocaleLowerCase(locale);
-  const filteredRows = teamRows.filter((row) => {
-    if (normalizedQuery.length > 0) {
-      const hay = `${row.playerName} ${row.teamName ?? ""}`.toLocaleLowerCase(locale);
-      if (!hay.includes(normalizedQuery)) return false;
-    }
-    return true;
-  });
+  const normalizedQuery = portalSearchName(query, locale);
+  const filteredRows = normalizedQuery
+    ? teamRows.filter((row) =>
+        portalSearchName(`${row.playerName} ${row.teamName ?? ""}`, locale).includes(
+          normalizedQuery,
+        ),
+      )
+    : teamRows;
   const hasFilters = normalizedQuery.length > 0 || !!teamFilter;
   const teamItems = [
     { value: ALL_TEAMS, label: t("competition.rankings.allTeams") },
@@ -149,7 +149,7 @@ export function PortalRankingView({
         {t(`competition.rankings.table.${ranking.kind}`)}
       </h2>
 
-      <RankingKinds team={activeTeam ?? undefined} current={ranking.kind} portalRef={portalRef} />
+      <RankingKinds team={teamFilter} current={ranking.kind} portalRef={portalRef} />
 
       <div
         aria-label={t("competition.rankings.meta.label")}
