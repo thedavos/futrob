@@ -2824,28 +2824,34 @@ describe("calendar and cover", () => {
     expect(onlyRound.queryByRole("button", { name: "Round 1" })).toBeNull();
   });
 
-  it("focuses the linked round when entering the calendar from the cover", async () => {
-    const previous = window.location.href;
-    try {
-      window.history.replaceState(null, "", "#calendar-round-2");
-      await renderEs(
-        <PortalCalendarView
-          calendar={{ timeZone: "America/Lima", entries: publicCalendarFixture }}
-        />,
-        "/liga-norte/cmp_apertura/calendar#calendar-round-2",
-      );
-      const linked = screen.getByRole("heading", { name: "Jornada 2", current: "location" });
-      expect(document.activeElement).toBe(linked);
-      expect(screen.getAllByRole("heading", { current: "location" })).toHaveLength(1);
+  it.each(["calendar-round-2", "round-" + "s".repeat(22)])(
+    "focuses and highlights the same heading on direct entry via #%s",
+    async (fragment) => {
+      const previous = window.location.href;
+      try {
+        const entries = publicCalendarFixture.map((entry) => ({
+          ...entry,
+          roundRef: entry.roundNumber === 2 ? "s".repeat(22) : "f".repeat(22),
+        }));
+        window.history.replaceState(null, "", "#" + fragment);
+        await renderEs(
+          <PortalCalendarView calendar={{ timeZone: "America/Lima", entries }} />,
+          "/liga-norte/cmp_apertura/calendar#" + fragment,
+        );
+        expect(window.location.hash).toBe("#" + fragment);
+        const linked = screen.getByRole("heading", { name: "Jornada 2", current: "location" });
+        expect(document.activeElement).toBe(linked);
+        expect(screen.getAllByRole("heading", { current: "location" })).toHaveLength(1);
 
-      fireEvent.click(screen.getByRole("tab", { name: "Agenda" }));
-      expect(screen.queryByRole("heading", { current: "location" })).toBeNull();
-      fireEvent.click(screen.getByRole("tab", { name: "Por jornadas" }));
-      expect(screen.getByRole("heading", { current: "location" }).id).toBe(linked.id);
-    } finally {
-      window.history.replaceState(null, "", previous);
-    }
-  });
+        fireEvent.click(screen.getByRole("tab", { name: "Agenda" }));
+        expect(screen.queryByRole("heading", { current: "location" })).toBeNull();
+        fireEvent.click(screen.getByRole("tab", { name: "Por jornadas" }));
+        expect(screen.getByRole("heading", { current: "location" }).id).toBe(linked.id);
+      } finally {
+        window.history.replaceState(null, "", previous);
+      }
+    },
+  );
 
   it("opens the block containing the selected round and pages through visible rounds only", async () => {
     const [match] = publicCalendarFixture;

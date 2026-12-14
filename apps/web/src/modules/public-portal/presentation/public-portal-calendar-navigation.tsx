@@ -3,7 +3,8 @@ import { applyStyles, Caption, Heading } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { CalendarPicker, type CalendarSections } from "./public-portal-calendar-picker.tsx";
 import { calendarStyles as styles } from "./public-portal-calendar.styles.ts";
-import { focusLinkedGroup, GroupSteps } from "./public-portal-group-navigation.tsx";
+import { calendarRoundId } from "./public-portal-model.ts";
+import { focusGroupOnEntry, GroupSteps } from "./public-portal-group-navigation.tsx";
 
 export function CalendarGroupHeader({
   sections,
@@ -18,7 +19,10 @@ export function CalendarGroupHeader({
 }) {
   const { t } = useI18n();
   // Router navigation can scroll to a fragment without setting the browser's :target.
-  const linked = useLocation({ select: (location) => location.hash === current.id });
+  const sharedId = "roundNumber" in current ? calendarRoundId(current) : undefined;
+  const linked = useLocation({
+    select: ({ hash }) => hash === current.id || hash === sharedId,
+  });
   const { groups } = sections;
   const agenda = sections.kind === "agenda";
   const canJump = groups.length > 1;
@@ -33,7 +37,7 @@ export function CalendarGroupHeader({
     <div {...applyStyles(styles.groupHeader)}>
       <Heading
         as="h2"
-        ref={focusLinkedGroup}
+        ref={linked ? focusGroupOnEntry : undefined}
         id={current.id}
         tabIndex={-1}
         className={[styles.groupTitle, agenda && styles.agendaTitle]}

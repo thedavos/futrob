@@ -15,7 +15,7 @@ import type { Destination } from "./public-portal-group-navigation.tsx";
 import { groupNavigationStyles as styles } from "./public-portal-group-navigation.styles.ts";
 
 const PAGE_SIZE = 30;
-const COLUMNS = 5;
+const MAX_COLUMNS = 5;
 
 type DayDestination = CalendarDayGroup & Destination;
 type RoundDestination = CalendarRound & Destination;
@@ -34,6 +34,17 @@ interface PickerPageProps {
   readonly onJump: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }
 
+// Measure on vertical navigation so resizing an open grid never leaves a stale step.
+function rowStep(links: HTMLCollection, columns: number) {
+  const first = links.item(0);
+  if (!(first instanceof HTMLElement)) return columns;
+  for (let i = 1; i < columns; i++) {
+    const cell = links.item(i);
+    if (cell instanceof HTMLElement && cell.offsetTop !== first.offsetTop) return i;
+  }
+  return columns;
+}
+
 function moveFocus(event: KeyboardEvent<HTMLAnchorElement>, index: number, columns: number) {
   const links = event.currentTarget.parentElement?.children;
   if (!links || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -48,10 +59,10 @@ function moveFocus(event: KeyboardEvent<HTMLAnchorElement>, index: number, colum
       next = index - 1;
       break;
     case "ArrowUp":
-      next = index - columns;
+      next = index - rowStep(links, columns);
       break;
     case "ArrowDown":
-      next = index + columns;
+      next = index + rowStep(links, columns);
       break;
     case "Home":
       next = 0;
@@ -162,12 +173,7 @@ function RoundGrid({
           next={hasNext ? () => setPage(page + 1) : undefined}
         />
       ) : null}
-      <div
-        {...applyStyles(
-          !repeated && styles.roundGrid,
-          !repeated && rounds.length < COLUMNS && styles.shortGrid,
-        )}
-      >
+      <div {...applyStyles(!repeated && styles.roundGrid)}>
         {visible.map((round, offset) => {
           const selected = start + offset === index;
           return (
@@ -177,7 +183,7 @@ function RoundGrid({
               href={`#${round.id}`}
               aria-label={round.title}
               aria-current={selected ? "location" : undefined}
-              onKeyDown={(event) => moveFocus(event, offset, repeated ? 1 : COLUMNS)}
+              onKeyDown={(event) => moveFocus(event, offset, repeated ? 1 : MAX_COLUMNS)}
               onClick={onJump}
               {...applyStyles(
                 typography.label,
@@ -314,7 +320,9 @@ export function CalendarPicker({
         aria-label={label}
         className={[
           styles.calendarPopup,
-          sections.kind === "rounds" && sections.groups.length < COLUMNS && styles.shortPopup,
+          sections.kind === "rounds" &&
+            sections.groups.length < MAX_COLUMNS &&
+            styles.shortPopup(sections.groups.length),
           sections.kind === "agenda" && styles.dayPopup,
         ]}
         initialFocus={initialFocus}

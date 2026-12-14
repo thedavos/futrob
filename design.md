@@ -1374,7 +1374,9 @@ Sin resultados oficiales mostrar el total de partidos. Con resultados parciales
 usar «1 oficial de 3» o «2 oficiales de 3» y, si todos son oficiales, «3 oficiales».
 Si hay varias jornadas o fechas visibles, colocar las flechas anterior y siguiente
 junto a este resumen. En Por jornadas, el título abre una
-cuadrícula de cinco columnas con hasta 30 jornadas visibles por bloque. Empezar
+cuadrícula de hasta cinco columnas con un máximo de 30 jornadas por bloque.
+Reducir las columnas al ampliar el texto para evitar el desplazamiento horizontal.
+Las flechas verticales avanzan una fila según las columnas visibles. Empezar
 en el bloque del título pulsado, con su número destacado en lima. Mostrar los
 números publicados aunque no sean consecutivos. Ajustar el ancho si hay menos
 de cinco jornadas. Solo con más de 30, añadir el rango y las flechas de bloque.
@@ -1387,6 +1389,8 @@ Anunciar la fecha completa con año y cantidad. Las flechas recorren solo meses
 con partidos tras aplicar los filtros y se ocultan si hay un solo mes. Mantener
 el mes a la vista al desplazar los días. Conservar la lista
 completa, los filtros y la vista al saltar y llevar el foco al encabezado de destino.
+Al abrir una jornada desde un enlace compartido o un QR, enfocar y destacar el
+mismo encabezado que desde la portada sin cambiar el fragmento de la URL.
 Destacar la cabecera enlazada con un fondo tenue, un contorno interior fino y
 el título en lima. Conservar la posición del título, el recuento y las flechas.
 En Por jornadas y Agenda, el resaltado sigue el destino visible del enlace. Si

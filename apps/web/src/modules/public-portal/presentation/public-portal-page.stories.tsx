@@ -8,7 +8,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -41,6 +41,7 @@ type Scenario =
   | "coverEmpty"
   | "knockout"
   | "paused"
+  | "sixRounds"
   | "teamCalendar"
   | "calendar"
   | "noFixture"
@@ -145,6 +146,15 @@ function competitionFor(scenario: Scenario) {
 }
 
 function calendarFor(scenario: Scenario) {
+  if (scenario === "sixRounds") {
+    return {
+      ...CALENDAR,
+      entries: Array.from({ length: 6 }, (_, index) => ({
+        ...publicCalendarFixture[0]!,
+        roundNumber: index + 1,
+      })),
+    };
+  }
   if (
     scenario === "finishedEmpty" ||
     scenario === "finishedNoTeams" ||
@@ -183,6 +193,7 @@ const SECTION_OF: Record<Exclude<Scenario, "notFound">, PortalSection> = {
   paused: "cover",
   calendar: "calendar",
   teamCalendar: "calendar",
+  sixRounds: "calendar",
   noFixture: "calendar",
   noFixtureOrTeams: "calendar",
   standings: "standings",
@@ -253,8 +264,9 @@ function body(scenario: Exclude<Scenario, "notFound">): ReactNode {
           team={publicTeamFixture.name}
         />
       );
+    case "sixRounds":
     case "calendar":
-      return <PortalCalendarView portalRef={portalRefFixture} calendar={CALENDAR} />;
+      return <PortalCalendarView portalRef={portalRefFixture} calendar={calendarFor(scenario)} />;
     case "noFixture":
     case "noFixtureOrTeams":
       return (
@@ -433,6 +445,7 @@ const meta = {
         "knockout",
         "calendar",
         "teamCalendar",
+        "sixRounds",
         "noFixture",
         "noFixtureOrTeams",
         "standings",
@@ -557,6 +570,51 @@ export const TeamCalendarRecovery: Story = {
   },
 };
 export const Calendar: Story = { name: "Calendario y resultados", args: { scenario: "calendar" } };
+export const LargeTextRoundPicker: Story = {
+  name: "Seis jornadas · texto al 200 %",
+  args: { scenario: "sixRounds" },
+  globals: { viewport: { value: "phone360" } },
+  parameters: {
+    viewport: {
+      options: { phone360: { name: "Phone 360", styles: { width: "360px", height: "800px" } } },
+    },
+  },
+  beforeEach: () => {
+    const root = document.documentElement;
+    const previous = root.style.fontSize;
+    root.style.fontSize = "200%";
+    return () => {
+      root.style.fontSize = previous;
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const trigger = await within(canvasElement).findByRole("button", { name: "Jornada 1" });
+    await userEvent.click(trigger);
+    const popup = await page.findByRole("dialog", { name: "Ir a otra jornada" });
+    const rounds = within(popup).getAllByRole("link");
+    await expect(rounds).toHaveLength(6);
+    await expect(popup.scrollWidth).toBeLessThanOrEqual(popup.clientWidth);
+    const bounds = popup.getBoundingClientRect();
+    for (const round of rounds) {
+      const box = round.getBoundingClientRect();
+      await expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+      await expect(box.right).toBeLessThanOrEqual(bounds.right);
+      await expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    const first = rounds[0]!;
+    const below = rounds.find((round) => round.offsetTop > first.offsetTop);
+    await expect(below).toBeDefined();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(below).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    await expect(first).toHaveFocus();
+    await userEvent.keyboard("{End}");
+    await expect(rounds.at(-1)).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+  },
+};
 export const NoFixture: Story = { name: "Sin fixture", args: { scenario: "noFixture" } };
 export const NoFixtureOrTeams: Story = {
   name: "Sin partidos ni equipos",
