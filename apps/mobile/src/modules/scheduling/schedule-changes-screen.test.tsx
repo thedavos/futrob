@@ -73,6 +73,26 @@ function openRequest(overrides: Partial<ScheduleChangeRequestDto> = {}): Schedul
   };
 }
 
+function counteredByTigres(
+  request: ScheduleChangeRequestDto,
+  actorId: string,
+): ScheduleChangeRequestDto {
+  const next = {
+    ...request.proposals[0]!,
+    id: "proposal-2",
+    proposedByTeamId: "team-tigres",
+    proposedByActorId: actorId,
+    proposedStartAt: "2026-12-11T02:30:00.000Z",
+    reason: "Torneo local",
+  };
+  return {
+    ...request,
+    version: request.version + 1,
+    currentProposalId: next.id,
+    proposals: [...request.proposals, next],
+  };
+}
+
 const NO_CREATION: ListScheduleChangeRequestsResponse["creation"] = {
   blockedReason: null,
   teams: [{ teamId: "team-tigres", blockedReason: null }],
@@ -432,6 +452,96 @@ describe("rescheduling on the Encounter route", () => {
         },
       },
     ]);
+  });
+
+  it("keeps a captain's counterproposal when only the organizer role is lost", async () => {
+    const appState = mockAppState();
+    const team = { authority: "rival_team", teamId: "team-tigres" } as const;
+    const request = openRequest({
+      version: 2,
+      decisions: [
+        {
+          id: "consent-1",
+          proposalId: "proposal-1",
+          requestVersion: 1,
+          kind: "consent",
+          responder: team,
+          actorId: "other-captain",
+          reason: null,
+          createdAt: "2026-11-30T16:00:00.000Z",
+        },
+      ],
+      respondAs: { authority: "organizer" },
+    });
+    const harness = encounterApi({ requests: [request], creation: NO_CREATION }, {});
+    const path = `${PROPOSAL}/counter`;
+    harness.api.routes[path] = harness.command(path, () => ({
+      creation: NO_CREATION,
+      requests: [
+        { ...counteredByTigres(request, "actor-tigres"), allowedActions: [], respondAs: null },
+      ],
+    }));
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+    await user.click(await screen.findByRole("button", { name: "Contraproponer" }));
+    const form = within(screen.getByRole("dialog"));
+    await user.type(form.getByLabelText("Fecha"), "2026-12-10");
+    await user.type(form.getByLabelText("Hora"), "21:30");
+    await user.type(form.getByLabelText("Motivo de la contrapropuesta"), "Torneo local");
+    await act(async () => appState("background"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    harness.state.list = {
+      creation: NO_CREATION,
+      requests: [
+        {
+          ...request,
+          respondAs: team,
+          allowedActions: ["reject", "counter"],
+          blockedActions: [{ action: "accept", reason: "already_consented" }],
+        },
+      ],
+    };
+    await act(async () => appState("active"));
+    await screen.findByText("Respondes como Tigres FC");
+    const resumed = within(screen.getByRole("dialog"));
+    expect(resumed.getByText("Contrapropones como Tigres FC")).toBeTruthy();
+    expect(harness.sent).toEqual([]);
+    await user.click(resumed.getByRole("button", { name: "Enviar contrapropuesta" }));
+    await screen.findByText(/Contrapropuesta enviada/);
+    expect(harness.sent).toEqual([
+      {
+        path,
+        body: {
+          teamId: "team-tigres",
+          expectedVersion: 2,
+          reason: "Torneo local",
+          timeZone: "America/Lima",
+          proposedWallTime: { year: 2026, month: 12, day: 10, hour: 21, minute: 30, second: 0 },
+          commandKey: expect.any(String),
+        },
+      },
+    ]);
+  });
+
+  it("drops a counterproposal when the rival team changes even if counter is still offered", async () => {
+    const appState = mockAppState();
+    const request = openRequest({ respondAs: { authority: "organizer" } });
+    const harness = encounterApi({ requests: [request], creation: NO_CREATION }, {});
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+    await user.click(await screen.findByRole("button", { name: "Contraproponer" }));
+    await user.type(screen.getByLabelText("Motivo de la contrapropuesta"), "Private");
+    await act(async () => appState("background"));
+    harness.state.list = {
+      creation: { ...NO_CREATION, teams: [{ teamId: "team-cuervos", blockedReason: null }] },
+      requests: [counteredByTigres(request, "other-captain")],
+    };
+    await act(async () => appState("active"));
+    const counter = await screen.findByRole("button", { name: "Contraproponer" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(counter);
+    expect(screen.getByLabelText("Motivo de la contrapropuesta")).toHaveProperty("value", "");
+    expect(harness.sent).toEqual([]);
   });
 
   it("restores an authorized reply but discards it when responding is revoked", async () => {

@@ -14,7 +14,12 @@ import {
 import { useMobileCopy, type MobileLanguage } from "@/modules/identity/mobile-copy";
 import { theme } from "@/theme/theme";
 import { Button, Card, EmptyState, ErrorState, LoadingState, Text } from "@/ui";
-import { CreateRequestDialog, ResponseDialog, type OnClosed } from "./reschedule-dialogs";
+import {
+  CreateRequestDialog,
+  draftResponder,
+  ResponseDialog,
+  type OnClosed,
+} from "./reschedule-dialogs";
 import { ResolveDialog } from "./resolve-dialog";
 import { ScheduleChangeHistory, type WalkoverAction } from "./schedule-change-history";
 import { formatCompetitionInstant, rescheduleCopy, type RescheduleCopy } from "./reschedule-copy";
@@ -90,7 +95,7 @@ export function ScheduleChangesSection({
   // Keep the draft during a pending or failed refresh and for ordinary version conflicts.
   if (dialog?.kind === "respond" && state.kind === "ready" && !state.refreshFailed) {
     const current = state.requests.find((request) => request.id === dialog.requestId);
-    const responder = current?.respondAs;
+    const responder = current && draftResponder(current, dialog.action, view);
     if (
       !current ||
       !offeredScheduleChangeResponses(current).includes(dialog.action) ||
@@ -361,7 +366,12 @@ function RequestCard({
               variant={action === "accept" ? "primary" : "outline"}
               label={copy.actions[action].open}
               onPress={() =>
-                onOpen({ kind: "respond", requestId: request.id, action, responder: respondAs })
+                onOpen({
+                  kind: "respond",
+                  requestId: request.id,
+                  action,
+                  responder: draftResponder(request, action, view),
+                })
               }
             />
           ))}

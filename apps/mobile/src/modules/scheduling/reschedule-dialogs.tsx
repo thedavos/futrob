@@ -221,6 +221,17 @@ interface Target {
   readonly version: number;
 }
 
+/** Accept and reject use respondAs. A counterproposal always represents the rival team. */
+export function draftResponder(
+  request: ScheduleChangeRequestDto,
+  action: ScheduleChangeResponseAction,
+  view: EncounterViewDto,
+): ScheduleChangeRequestDto["respondAs"] {
+  return action === "counter"
+    ? { authority: "rival_team", teamId: counterProposalTeamId(request, view) }
+    : request.respondAs;
+}
+
 export function ResponseDialog({
   action,
   request,
