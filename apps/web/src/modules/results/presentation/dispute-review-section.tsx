@@ -1,7 +1,16 @@
 "use client";
 
 import { useRef, type Dispatch, type RefObject } from "react";
-import type { AdministrativeIntent } from "@futrob/sdk";
+import {
+  buildOperatorIntent,
+  OPERATOR_COMMANDS,
+  operatorCommandsFor,
+  type AdministrativeIntent,
+  type OperatorCommand,
+  type OperatorDraft,
+  type OperatorDraftEvent,
+  type OperatorIntent,
+} from "@futrob/sdk";
 import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -23,15 +32,6 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { DisputeCommandDialog } from "./dispute-command-dialog.tsx";
 import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
-import {
-  buildOperatorIntent,
-  OPERATOR_COMMANDS,
-  operatorCommandsFor,
-  type OperatorCommand,
-  type OperatorDraft,
-  type OperatorDraftEvent,
-  type OperatorIntent,
-} from "./dispute-review-draft.ts";
 
 import { currentSelectionCommand, readVersionOf, type SelectionRead } from "./selection-draft.ts";
 import {

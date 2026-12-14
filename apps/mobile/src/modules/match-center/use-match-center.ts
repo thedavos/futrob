@@ -9,12 +9,13 @@ import type {
   VoidOfficialResultResponse,
 } from "@futrob/api-contracts";
 import {
-  administrativeRequestOf,
   type AdministrativeIntent,
   beginAttempt,
   commandOutcomeOf,
   selectionSuccess,
   isSelectionRefusal,
+  sendOperatorIntent,
+  sendTeamIntent,
   type Attempt,
   type CommandOutcome,
   type LifecycleEvent,
@@ -148,44 +149,8 @@ export function useMatchCenter(scope: MatchScope): MatchCenter {
     refreshFailed: matchCenterQuery.isRefetchError,
     reload: reloadMatchCenter,
     reread,
-    send: ({ intent, expectedVersion, commandKey }) => {
-      const base = { actingTeamId, expectedVersion, commandKey };
-      switch (intent.kind) {
-        case "propose":
-          return results().proposeOfficialSelection(organizationId, encounterId, {
-            ...base,
-            selections: [...intent.selections],
-          });
-        case "confirm":
-          return results().confirmOfficialSelection(
-            organizationId,
-            encounterId,
-            intent.proposalId,
-            base,
-          );
-        case "reject":
-          return results().rejectOfficialSelection(organizationId, encounterId, intent.proposalId, {
-            ...base,
-            reason: intent.reason,
-          });
-        case "propose_alternative":
-          return results().proposeAlternativeOfficialSelection(
-            organizationId,
-            encounterId,
-            intent.proposalId,
-            { ...base, selections: [...intent.selections], reason: intent.reason },
-          );
-        case "open_dispute":
-          return results().openMatchDispute(organizationId, encounterId, {
-            ...base,
-            reason: intent.reason,
-          });
-        default: {
-          const exhaustive: never = intent;
-          return exhaustive;
-        }
-      }
-    },
+    send: (attempt) =>
+      sendTeamIntent(results(), { organizationId, encounterId, actingTeamId }, attempt),
   });
 
   const reviewRead = buildSelectionRead<ReviewIntent>({
@@ -194,43 +159,10 @@ export function useMatchCenter(scope: MatchScope): MatchCenter {
     refreshFailed: matchCenterQuery.isRefetchError,
     reload: reloadMatchCenter,
     reread,
-    send: ({ intent, expectedVersion, commandKey }) => {
-      if (intent.kind === "record_administrative_result") {
-        return results().recordAdministrativeResult(
-          organizationId,
-          encounterId,
-          administrativeRequestOf({ intent, expectedVersion, commandKey }),
-        );
-      }
-      if (intent.kind === "void") {
-        return results().voidOfficialResult(intent.officialResultId, { reason: intent.reason });
-      }
-      const base = { expectedVersion, commandKey, reason: intent.reason };
-      switch (intent.kind) {
-        case "review_dispute":
-          return results().reviewMatchDispute(organizationId, encounterId, base);
-        case "approve_proposal":
-          return results().resolveMatchDispute(organizationId, encounterId, {
-            ...base,
-            decision: intent.acknowledgeIntegrityFlags
-              ? {
-                  type: "approve_proposal",
-                  proposalId: intent.proposalId,
-                  acknowledgeIntegrityFlags: true,
-                }
-              : { type: "approve_proposal", proposalId: intent.proposalId },
-          });
-        case "return_to_selection":
-          return results().resolveMatchDispute(organizationId, encounterId, {
-            ...base,
-            decision: { type: "return_to_selection" },
-          });
-        default: {
-          const exhaustive: never = intent;
-          return exhaustive;
-        }
-      }
-    },
+    send: ({ intent, ...attempt }) =>
+      intent.kind === "void"
+        ? results().voidOfficialResult(intent.officialResultId, { reason: intent.reason })
+        : sendOperatorIntent(results(), { organizationId, encounterId }, { ...attempt, intent }),
   });
 
   const encounter: EncounterState = (() => {

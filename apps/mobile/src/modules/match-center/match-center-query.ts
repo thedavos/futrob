@@ -2,7 +2,12 @@ import { useState } from "react";
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { GetMatchCenterResponse } from "@futrob/api-contracts";
 import { useActiveScreen } from "@/modules/query/use-active-screen";
-import { readAuthorizedMatchCenter, isSelectionRefusal, teamCommandsFor } from "@futrob/sdk";
+import {
+  isSelectionRefusal,
+  isTeamResponse,
+  readAuthorizedMatchCenter,
+  teamCommandsFor,
+} from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { allowedPermissionSet, MOBILE_PERMISSION } from "@/modules/authorization/permissions";
 import { getSessionGeneration, type SessionGeneration } from "@/modules/identity/session-store";
@@ -165,9 +170,6 @@ export function useFixtureFallbackAccess(
   return enabled && grant.isSuccess && grant.fetchStatus === "idle" && grant.data;
 }
 
-const responds = (action: string) =>
-  action === "confirm" || action === "reject" || action === "propose_alternative";
-
 /** The composite grants representation. Answering a rival requires a separate scoped grant. */
 export function useResolvePermission(
   scope: MatchScope,
@@ -178,7 +180,7 @@ export function useResolvePermission(
   const generation = useSessionGeneration();
   const permission = MOBILE_PERMISSION.encountersOfficialSelectionResolve;
   const required =
-    section?.status === "ready" && teamCommandsFor(section.data, teamId).some(responds);
+    section?.status === "ready" && teamCommandsFor(section.data, teamId).some(isTeamResponse);
   const grant = useQuery({
     queryKey: [
       ...mobileQueryKeys.matchCenter(
@@ -217,7 +219,7 @@ export function useResolvePermission(
       ...section,
       data: {
         ...section.data,
-        allowedActions: section.data.allowedActions.filter((action) => !responds(action)),
+        allowedActions: section.data.allowedActions.filter((action) => !isTeamResponse(action)),
       },
     },
   } as const;

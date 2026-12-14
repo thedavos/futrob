@@ -34,17 +34,19 @@ import {
   Textarea,
 } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { assignmentsOf, previewEncounter, type EncounterPreview } from "@futrob/sdk";
-import { SeriesPreviewPanel } from "./encounter-slots.tsx";
-import { REASON_MAX_LENGTH, type Submission } from "./selection-draft.ts";
 import {
+  assignmentsOf,
   needsReason,
   needsSlots,
+  previewEncounter,
+  type EncounterPreview,
   type TeamCommand,
   type TeamDraft,
   type TeamDraftEvent,
   type TeamIntentCheck,
-} from "./team-selection-draft.ts";
+} from "@futrob/sdk";
+import { SeriesPreviewPanel } from "./encounter-slots.tsx";
+import { REASON_MAX_LENGTH, type Submission } from "./selection-draft.ts";
 import { ProposalSlots, SlotLines } from "./selection-slots.tsx";
 import { styles } from "./selection.styles.ts";
 

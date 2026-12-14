@@ -5,11 +5,11 @@ import {
   buildTeamIntent,
   currentProposalOf,
   currentSelectionCommand,
+  isTeamResponse,
   needsReason,
   needsSlots,
   readVersionOf,
   REASON_MAX_LENGTH,
-  selectionsFor,
   type EncounterPreview,
   type SelectionRead,
   type TeamCommand,
@@ -110,7 +110,7 @@ function TeamReady({
   readonly dispatch: Dispatch<TeamDraftEvent>;
   readonly decision: MatchDecision;
 }) {
-  const { view: encounter, copy, candidates } = shared;
+  const { copy } = shared;
   const send = useCommandAttempt<TeamCommand, TeamIntent>(dispatch);
   const { view } = read;
   const { allowed, primary, available, preview } = decision;
@@ -120,7 +120,7 @@ function TeamReady({
   function submit(command: TeamCommand) {
     const checked = buildTeamIntent(command, {
       proposalId: target?.id ?? null,
-      selections: selectionsFor(encounter, candidates, draft.input.assignments),
+      selections: decision.selections,
       reason: needsReason(command) ? draft.input.reasons[command] : "",
     });
     if (!checked.ok) return checked.missing;
@@ -214,7 +214,6 @@ function TeamCommandDialog({
   const [missing, setMissing] = useState<"slots" | "reason" | "proposal" | null>(null);
   const text = copy.command[command];
   const pending = draft.submission.status === "pending";
-  const responds = command !== "propose" && command !== "open_dispute";
 
   return (
     <Dialog
@@ -247,7 +246,7 @@ function TeamCommandDialog({
         </>
       }
     >
-      {responds && target ? (
+      {isTeamResponse(command) && target ? (
         <View style={{ gap: theme.spacing[1] }}>
           <Text role="label">{copy.dialogTarget}</Text>
           <ProposalSlots {...shared} proposal={target} />

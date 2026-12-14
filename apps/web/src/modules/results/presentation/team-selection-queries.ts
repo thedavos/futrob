@@ -1,17 +1,12 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import type {
-  EncounterViewDto,
-  GetMatchCenterResponse,
-  OfficialSelectionCommandResponse,
-} from "@futrob/api-contracts";
+import type { EncounterViewDto, GetMatchCenterResponse } from "@futrob/api-contracts";
+import { isTeamResponse, sendTeamIntent, teamCommandsFor, type TeamIntent } from "@futrob/sdk";
 import { RESULT_PERMISSION } from "@futrob/results";
 import { allowedPermissionSet, getEffectiveAccess } from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { officialSelectionBrowserClient } from "./official-selection-browser-client.ts";
 import { useSelectionRead } from "./official-selection-queries.ts";
-import type { Attempt } from "./selection-draft.ts";
-import { RESPONSES, teamCommandsFor, type TeamIntent } from "./team-selection-draft.ts";
 import type { TeamSelectionState, TeamSide } from "./team-selection-section.tsx";
 
 const SIDES: readonly TeamSide[] = ["home", "away"];
@@ -85,14 +80,18 @@ export function useTeamSelection({
         { actingTeamId },
         { signal },
       ),
-    send: (attempt) => sendCommand(organizationId, encounterId, actingTeamId, attempt),
+    send: (attempt) =>
+      sendTeamIntent(
+        officialSelectionBrowserClient(),
+        { organizationId, encounterId, actingTeamId },
+        attempt,
+      ),
   });
 
   // The composite read checks representation and propose. Answering the rival
   // requires a separate permission which may be denied by an encounter grant.
   const needsResponse =
-    read.kind === "ready" &&
-    teamCommandsFor(read.view, actingTeamId).some((command) => RESPONSES.includes(command));
+    read.kind === "ready" && teamCommandsFor(read.view, actingTeamId).some(isTeamResponse);
   const scope = {
     organizationId,
     competitionId: encounter?.competition.id,
@@ -134,50 +133,8 @@ export function useTeamSelection({
         ? read.view
         : {
             ...read.view,
-            allowedActions: read.view.allowedActions.filter(
-              (action) => !RESPONSES.some((command) => command === action),
-            ),
+            allowedActions: read.view.allowedActions.filter((action) => !isTeamResponse(action)),
           },
     },
   };
-}
-
-function sendCommand(
-  organizationId: string,
-  encounterId: string,
-  actingTeamId: string,
-  { intent, expectedVersion, commandKey }: Attempt<TeamIntent>,
-): Promise<OfficialSelectionCommandResponse> {
-  const results = officialSelectionBrowserClient();
-  const base = { actingTeamId, expectedVersion, commandKey };
-  switch (intent.kind) {
-    case "propose":
-      return results.proposeOfficialSelection(organizationId, encounterId, {
-        ...base,
-        selections: [...intent.selections],
-      });
-    case "confirm":
-      return results.confirmOfficialSelection(organizationId, encounterId, intent.proposalId, base);
-    case "reject":
-      return results.rejectOfficialSelection(organizationId, encounterId, intent.proposalId, {
-        ...base,
-        reason: intent.reason,
-      });
-    case "propose_alternative":
-      return results.proposeAlternativeOfficialSelection(
-        organizationId,
-        encounterId,
-        intent.proposalId,
-        { ...base, selections: [...intent.selections], reason: intent.reason },
-      );
-    case "open_dispute":
-      return results.openMatchDispute(organizationId, encounterId, {
-        ...base,
-        reason: intent.reason,
-      });
-    default: {
-      const exhaustive: never = intent;
-      return exhaustive;
-    }
-  }
 }

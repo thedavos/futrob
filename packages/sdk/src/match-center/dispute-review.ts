@@ -1,7 +1,13 @@
-import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
+import type {
+  OfficialSelectionCommandResponse,
+  OfficialSelectionViewDto,
+} from "@futrob/api-contracts";
+import type { FutrobClient } from "../client.ts";
+import { administrativeRequestOf, type AdministrativeIntent } from "./administrative-result.ts";
 import {
   commandDraftReducer,
   emptyDraft,
+  type Attempt,
   type CommandDraft,
   type CommandEvent,
   type Submission,
@@ -180,4 +186,46 @@ export function currentReviewWarning(
   if (!reported || command !== draft.open) return null;
   const check = buildOperatorIntent(command, view, draft.input, draft.submission);
   return !check.ok && check.missing === reported ? reported : null;
+}
+
+/** Sends one operator attempt on the dossier: a dispute decision or an administrative result. */
+export function sendOperatorIntent(
+  results: FutrobClient["results"],
+  scope: { readonly organizationId: string; readonly encounterId: string },
+  attempt: Attempt<OperatorIntent | AdministrativeIntent>,
+): Promise<OfficialSelectionCommandResponse> {
+  const { organizationId, encounterId } = scope;
+  const { intent, expectedVersion, commandKey } = attempt;
+  if (intent.kind === "record_administrative_result") {
+    return results.recordAdministrativeResult(
+      organizationId,
+      encounterId,
+      administrativeRequestOf({ intent, expectedVersion, commandKey }),
+    );
+  }
+  const base = { expectedVersion, commandKey, reason: intent.reason };
+  switch (intent.kind) {
+    case "review_dispute":
+      return results.reviewMatchDispute(organizationId, encounterId, base);
+    case "approve_proposal":
+      return results.resolveMatchDispute(organizationId, encounterId, {
+        ...base,
+        decision: intent.acknowledgeIntegrityFlags
+          ? {
+              type: "approve_proposal",
+              proposalId: intent.proposalId,
+              acknowledgeIntegrityFlags: true,
+            }
+          : { type: "approve_proposal", proposalId: intent.proposalId },
+      });
+    case "return_to_selection":
+      return results.resolveMatchDispute(organizationId, encounterId, {
+        ...base,
+        decision: { type: "return_to_selection" },
+      });
+    default: {
+      const exhaustive: never = intent;
+      return exhaustive;
+    }
+  }
 }

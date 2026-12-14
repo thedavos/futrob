@@ -65,13 +65,15 @@ export function matchDecision(
       ({ officialSlot }) => draft.input.assignments[officialSlot] === proposed[officialSlot],
     );
   const canAssign = allowed.some(needsSlots);
+  // Use the same validated draft for the buttons, confirmation dialog and submission.
+  const selections =
+    canAssign && !read?.refreshing && !read?.refreshFailed && complete(preview)
+      ? selectionsFor(view, candidates, draft.input.assignments)
+      : null;
   function available(command: TeamCommand) {
     if (!read || read.refreshing || read.refreshFailed || !allowed.includes(command)) return false;
     if (command === "confirm") return !missingEvidence && !alternative;
-    return (
-      !needsSlots(command) ||
-      (complete(preview) && selectionsFor(view, candidates, draft.input.assignments) !== null)
-    );
+    return !needsSlots(command) || selections !== null;
   }
   const missing = preview.slots.find((slot) => slot.kind !== "scored");
   const kickoff = view.officialMatches.find((match) => match.officialSlot === missing?.slot);
@@ -101,6 +103,7 @@ export function matchDecision(
     approved,
     proposed,
     preview,
+    selections,
     canAssign,
     allowed,
     primary,

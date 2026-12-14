@@ -22,7 +22,6 @@ import {
   type ScheduleChangesState,
 } from "@/modules/scheduling/presentation/schedule-changes-section.tsx";
 import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
-import { EMPTY_OPERATOR_DRAFT, operatorDraftReducer } from "./dispute-review-draft.ts";
 import { walkoverEntry, type AdministrativeEntry } from "./administrative-entry.ts";
 import { DisputeReviewSection, type DisputeReviewState } from "./dispute-review-section.tsx";
 import { approvedSourcesOf, loadedSelectionOf, officialStateOf } from "./encounter-approval.ts";
@@ -40,10 +39,15 @@ import {
   selectionWorkspaceKey,
 } from "./encounter-selection-workspace.tsx";
 import { EncounterTabList } from "./encounter-tab-list.tsx";
-import { previewEncounter } from "@futrob/sdk";
+import {
+  EMPTY_OPERATOR_DRAFT,
+  EMPTY_TEAM_DRAFT,
+  operatorDraftReducer,
+  previewEncounter,
+  teamDraftReducer,
+} from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 import { encounterFormats } from "./encounter-parts.tsx";
-import { EMPTY_TEAM_DRAFT, teamDraftReducer } from "./team-selection-draft.ts";
 import type { TeamSelectionState } from "./team-selection-section.tsx";
 
 import type { EncounterHeader } from "./match-center-query.ts";
@@ -214,14 +218,11 @@ function EncounterReady({
     : preview;
   const title = t("encounter.title", { home: view.home.name, away: view.away.name });
 
-  const openScheduleRequests =
-    scheduleChanges?.kind === "ready"
-      ? scheduleChanges.requests.filter(
-          (request) => request.status === "open" || request.status === "escalated",
-        ).length
-      : 0;
-  const totalScheduleRequests =
-    scheduleChanges?.kind === "ready" ? scheduleChanges.requests.length : 0;
+  const scheduleRequests = scheduleChanges?.kind === "ready" ? scheduleChanges.requests : [];
+  const openScheduleRequests = scheduleRequests.filter(
+    (request) => request.status === "open" || request.status === "escalated",
+  ).length;
+  const totalScheduleRequests = scheduleRequests.length;
 
   const prefersReviewHash = globalThis.location?.hash === `#${DISPUTE_REVIEW_ANCHOR}`;
   const defaultTab: EncounterTab = (() => {

@@ -15,18 +15,18 @@ import {
   Text,
   typography,
 } from "@futrob/ui";
-import { currentReviewWarning } from "@futrob/sdk";
-import { WarningIcon } from "@phosphor-icons/react";
-import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   acknowledgementRequired,
   approvableProposals,
+  currentReviewWarning,
   flagsFor,
   type OperatorCommand,
   type OperatorDraft,
   type OperatorDraftEvent,
   type OperatorIntentCheck,
-} from "./dispute-review-draft.ts";
+} from "@futrob/sdk";
+import { WarningIcon } from "@phosphor-icons/react";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { CommandDialog, ReasonField } from "./selection-command-dialog.tsx";
 import { currentProposalOf } from "./selection-draft.ts";
 import { proposalLabel, teamNameIn } from "./selection-record.tsx";

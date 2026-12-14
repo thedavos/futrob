@@ -19,7 +19,22 @@ import {
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { MobileShellAction } from "@/shared/presentation/shell/shell-action-bar.tsx";
-import { assignmentsOf, previewEncounter, selectionsFor, type EncounterPreview } from "@futrob/sdk";
+import {
+  assignmentsOf,
+  buildTeamIntent,
+  isTeamResponse,
+  needsReason,
+  needsSlots,
+  previewEncounter,
+  selectionsFor,
+  teamCommandsFor,
+  TEAM_COMMANDS,
+  type EncounterPreview,
+  type TeamCommand,
+  type TeamDraft,
+  type TeamDraftEvent,
+  type TeamIntent,
+} from "@futrob/sdk";
 
 import { TeamScoreLine } from "./encounter-parts.tsx";
 import { SelectionCommandDialog } from "./selection-command-dialog.tsx";
@@ -29,18 +44,6 @@ import {
   readVersionOf,
   type SelectionRead,
 } from "./selection-draft.ts";
-import {
-  buildTeamIntent,
-  needsReason,
-  needsSlots,
-  RESPONSES,
-  teamCommandsFor,
-  TEAM_COMMANDS,
-  type TeamCommand,
-  type TeamDraft,
-  type TeamDraftEvent,
-  type TeamIntent,
-} from "./team-selection-draft.ts";
 import {
   SelectionHistory,
   SelectionProposalList,
@@ -228,8 +231,11 @@ function SelectionReady({
     ? previewEncounter(encounter, candidates, assignmentsOf(target.slots))
     : null;
   const unverifiable = !targetPreview || targetPreview.slots.some((slot) => slot.kind !== "scored");
-  const selections = selectionsFor(encounter, candidates, draft.input.assignments);
-  const complete = selections !== null && preview.slots.every((slot) => slot.kind === "scored");
+  const selections =
+    allowed.some(needsSlots) && preview.slots.every((slot) => slot.kind === "scored")
+      ? selectionsFor(encounter, candidates, draft.input.assignments)
+      : null;
+  const complete = selections !== null;
   const draftingAlternative =
     allowed.includes("propose_alternative") && preview.slots.some((slot) => slot.kind === "scored");
   const primaryCommand = allowed.includes("propose")
@@ -245,7 +251,7 @@ function SelectionReady({
   const shown = TEAM_COMMANDS.filter(
     (command) =>
       allowed.includes(command) ||
-      (draft.open === command && !(lostResponseAccess && RESPONSES.includes(command))),
+      (draft.open === command && !(lostResponseAccess && isTeamResponse(command))),
   );
 
   function submit(command: TeamCommand) {

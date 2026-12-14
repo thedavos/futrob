@@ -4,37 +4,10 @@ import type {
   OfficialSelectionCommandResponse,
   OfficialSelectionViewDto,
 } from "@futrob/api-contracts";
-import { selectionSuccess, FutrobApiError } from "@futrob/sdk";
+import { commandOutcomeOf, isSelectionRefusal, selectionSuccess } from "@futrob/sdk";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import type { Attempt, CommandOutcome, Failure, SelectionRead } from "./selection-draft.ts";
-
-const REFUSED = [401, 403, 404];
-
-/**
- * 409 answers that are not about the version or status the user read: a reload cannot
- * fix them, so they are explained instead of reconciled.
- */
-const NOT_A_CONFLICT = new Set([
-  "results.integrity_flags_not_acknowledged",
-  "results.reference_already_claimed",
-  "results.candidate_not_associated",
-  "results.provider_match_snapshot_missing",
-  "results.administrative_origin_mismatch",
-]);
-
-const isRefusal = (error: Error | null) =>
-  error instanceof FutrobApiError && REFUSED.includes(error.status);
-
-/** Network failures and 5xx leave the outcome unknown: the server may have applied it. */
-function failureOf(error: Error): Failure {
-  if (!(error instanceof FutrobApiError)) return "unknown";
-  if (error.code === "results.proposal_not_found") return "invalid";
-  if (error.status === 409) return NOT_A_CONFLICT.has(error.code) ? "invalid" : "conflict";
-  if (REFUSED.includes(error.status)) return "refused";
-  if (error.status === 400 || error.status === 422) return "invalid";
-  return "unknown";
-}
+import type { Attempt, CommandOutcome, SelectionRead } from "./selection-draft.ts";
 
 /**
  * One persisted selection read plus the command path every panel shares: a conflict
@@ -84,13 +57,12 @@ export function useSelectionRead<Intent>({
     try {
       response = await send(attempt);
     } catch (error) {
-      const failure = error instanceof Error ? failureOf(error) : "unknown";
-      if (failure === "conflict") await reload();
-      return {
-        ok: false,
-        failure,
-        code: error instanceof FutrobApiError ? error.code : null,
-      };
+      const outcome: CommandOutcome =
+        error instanceof Error
+          ? commandOutcomeOf(error)
+          : { ok: false, failure: "unknown", code: null };
+      if (!outcome.ok && outcome.failure === "conflict") await reload();
+      return outcome;
     }
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all }),
@@ -113,7 +85,7 @@ export function useSelectionRead<Intent>({
     };
   }
 
-  if (query.isError && isRefusal(query.error)) return { kind: "forbidden" };
+  if (query.isError && isSelectionRefusal(query.error)) return { kind: "forbidden" };
   if (query.data) {
     return {
       kind: "ready",

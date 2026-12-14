@@ -10,11 +10,13 @@ import {
   type EncounterPreview,
   type OfficialSlot,
   type SlotAssignments,
+  teamCommandsFor,
+  type TeamDraft,
+  type TeamDraftEvent,
 } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 import type { Formats } from "./encounter-parts.tsx";
 import { OfficialSlotRow, SeriesPreviewPanel } from "./encounter-slots.tsx";
-import { teamCommandsFor, type TeamDraft, type TeamDraftEvent } from "./team-selection-draft.ts";
 import { TeamSelectionSection, type TeamSelectionState } from "./team-selection-section.tsx";
 
 /** Drop the previous side's choices and open dialogs when representation changes. */
