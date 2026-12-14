@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi, useLocation } from "@tanstack/react-router";
+import { portalPath } from "@/modules/public-portal/presentation/public-portal-model.ts";
 import {
   PortalSectionError,
   sectionData,
@@ -6,6 +7,8 @@ import {
 import { PortalStandingsLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import { PortalStandingsView } from "@/modules/public-portal/presentation/public-portal-standings.tsx";
 import { getPublicPortalStandings } from "@/modules/public-portal/server/public-portal.functions.ts";
+
+const portal = getRouteApi("/$organizationSlug/$competitionKey");
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/standings")({
   staleTime: 30_000,
@@ -17,6 +20,15 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey/standin
 
 function PortalStandingsRoute() {
   const { standings } = Route.useLoaderData();
-  const portalRef = Route.useParams();
-  return <PortalStandingsView portalRef={portalRef} standings={standings} />;
+  const returnTo = useLocation({ select: (location) => location.state.portalStanding });
+  const { competition, origin, ref } = portal.useLoaderData();
+  return (
+    <PortalStandingsView
+      timeZone={competition.timeZone}
+      portalRef={ref}
+      share={{ origin, path: portalPath(ref, "standings"), title: competition.name }}
+      returnTo={returnTo}
+      standings={standings}
+    />
+  );
 }

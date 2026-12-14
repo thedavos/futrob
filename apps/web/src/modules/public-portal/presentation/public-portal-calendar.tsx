@@ -1,169 +1,278 @@
-import { useId, useState, type ReactNode } from "react";
-import { ClockIcon, ColumnsIcon, ListBulletsIcon } from "@phosphor-icons/react";
-import type { PublicEncounterStatusDto } from "@futrob/api-contracts";
+import { useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { CaretRightIcon, ColumnsIcon, ListBulletsIcon } from "@phosphor-icons/react";
+import type { PublicCompetitionStatusDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Button,
-  Caption,
   EmptyState,
   EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
   EmptyStateTitle,
-  Heading,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  vis,
+  useExternalSync,
 } from "@futrob/ui";
+import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   calendarDayLabel,
   calendarDays,
+  calendarRoundId,
   calendarRounds,
   calendarTeamNames,
   filterCalendarEntries,
   type PortalCalendarFilters,
+  type PortalRef,
 } from "./public-portal-model.ts";
+import type { CalendarSections } from "./public-portal-calendar-picker.tsx";
+import { CalendarGroupHeader } from "./public-portal-calendar-navigation.tsx";
+import { AgendaTeamBar } from "./public-portal-agenda-team-bar.tsx";
+import { CalendarFilters } from "./public-portal-calendar-filters.tsx";
+import { calendarHighlights, CalendarMatchesSummary } from "./public-portal-calendar-summary.tsx";
 import { PortalEncounterList } from "./public-portal-shared.tsx";
-import { PortalEmpty } from "./public-portal-states.tsx";
+import { PortalEmptySection } from "./public-portal-empty-section.tsx";
 import { calendarStyles } from "./public-portal-calendar.styles.ts";
 import type { PortalCalendar } from "./public-portal-cover.tsx";
 
 export { PortalCoverView, type PortalCalendar } from "./public-portal-cover.tsx";
 
-const ALL = "all";
 type CalendarViewMode = "rounds" | "agenda";
 
-const STATUS_OPTIONS: readonly PublicEncounterStatusDto[] = [
-  "official",
-  "awaiting_result",
-  "scheduled",
-];
-
-export function PortalNoFixture() {
+function PortalNoFixture({
+  approvedTeamCount,
+  finished,
+  portalRef,
+}: {
+  readonly approvedTeamCount?: number;
+  readonly finished: boolean;
+  readonly portalRef?: PortalRef;
+}) {
   const { t } = useI18n();
+  const hasTeams = approvedTeamCount !== undefined && approvedTeamCount > 0;
   return (
-    <PortalEmpty
-      description={t("portal.noFixture.description")}
-      title={t("portal.noFixture.title")}
+    <PortalEmptySection
+      title={t(finished ? "portal.calendar.empty.finished" : "portal.calendar.empty.title")}
+      description={finished ? undefined : t("portal.calendar.empty.description")}
+      illustration={emptyFixturesUrl}
+      portalRef={portalRef}
+      destination={hasTeams ? "teams" : "rules"}
+      label={
+        hasTeams
+          ? t("portal.calendar.empty.teams", { count: approvedTeamCount })
+          : t("portal.calendar.empty.rules")
+      }
     />
   );
 }
 
-function GroupSection({
-  children,
-  headingClassName,
-  meta,
-  title,
-}: {
-  readonly children: ReactNode;
-  readonly headingClassName?: typeof calendarStyles.dayHeading;
-  readonly meta: string;
-  readonly title: string;
-}) {
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId} {...applyStyles(calendarStyles.group)}>
-      <div {...applyStyles(calendarStyles.groupHeader)}>
-        <Heading as="h2" className={headingClassName} id={headingId}>
-          {title}
-        </Heading>
-        <Caption as="p">{meta}</Caption>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/**
- * Public calendar and results (Alternative A): round and agenda views with team, round, and
- * status filters, sporting matchup rows, and clear official vs. pending badges.
- */
+/** Public rounds and agenda share the same filters and highlighted matches. */
 export function PortalCalendarView({
+  approvedTeamCount,
   calendar,
-  initialTeam = null,
+  portalRef,
+  team = null,
+  status = "published",
+  onTeamChange,
 }: {
+  readonly approvedTeamCount?: number;
   readonly calendar: PortalCalendar;
-  readonly initialTeam?: string | null;
+  readonly portalRef?: PortalRef;
+  readonly team?: string | null;
+  readonly status?: PublicCompetitionStatusDto;
+  readonly onTeamChange?: (team: string | null) => void;
 }) {
   const { locale, t } = useI18n();
-  const teamSelectId = useId();
-  const roundSelectId = useId();
-  const statusSelectId = useId();
+  const activeTab = useRef<HTMLButtonElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const summary = useRef<HTMLElement>(null);
+  // Focus a club on client navigation, but leave initial document focus alone during hydration.
+  const hydrated = useHydrated();
+  const previousTeam = useRef(hydrated ? null : team);
+  // Following a club can remove the focused link, or the entire summary for a single round.
+  useExternalSync(() => {
+    if (team !== previousTeam.current && document.activeElement === document.body) {
+      (summary.current ?? activeTab.current)?.focus();
+    }
+    previousTeam.current = team;
+  }, [team]);
 
   const teams = calendarTeamNames(calendar.entries, locale);
   const allRounds = calendarRounds(calendar.entries);
-  const validInitialTeam = initialTeam && teams.includes(initialTeam) ? initialTeam : null;
 
   const [view, setView] = useState<CalendarViewMode>("rounds");
   const [filters, setFilters] = useState<PortalCalendarFilters>({
-    team: validInitialTeam,
+    team,
     round: null,
     status: null,
   });
 
-  if (calendar.entries.length === 0) return <PortalNoFixture />;
+  const restoringTeam = useRef(false);
+  useExternalSync(() => {
+    if (restoringTeam.current) {
+      restoringTeam.current = false;
+      summary.current?.focus();
+    }
+  }, [filters]);
 
+  if (calendar.entries.length === 0) {
+    return (
+      <PortalNoFixture
+        approvedTeamCount={approvedTeamCount}
+        finished={status === "finished"}
+        portalRef={portalRef}
+      />
+    );
+  }
+
+  const selectedTeam = onTeamChange ? team : filters.team;
   const activeFilters: PortalCalendarFilters = {
-    team: filters.team && teams.includes(filters.team) ? filters.team : null,
+    team: selectedTeam && teams.includes(selectedTeam) ? selectedTeam : null,
     round:
       filters.round !== null && allRounds.some((round) => round.roundNumber === filters.round)
         ? filters.round
         : null,
     status: filters.status,
   };
-  const hasActiveFilters =
-    activeFilters.team !== null || activeFilters.round !== null || activeFilters.status !== null;
-  const filtered = filterCalendarEntries(calendar.entries, activeFilters);
-  const rounds = calendarRounds(filtered);
-  const days = calendarDays(filtered, calendar.timeZone);
+  const hasActiveFilters = Object.values(activeFilters).some((value) => value !== null);
+  const filtered = hasActiveFilters
+    ? filterCalendarEntries(calendar.entries, activeFilters)
+    : calendar.entries;
+  // One ordered set of targets for the list, its arrows and the jump menu.
+  const sections: CalendarSections =
+    view === "rounds"
+      ? {
+          kind: "rounds",
+          groups: (hasActiveFilters ? calendarRounds(filtered) : allRounds).map((round) => ({
+            ...round,
+            id: calendarRoundId(round.roundNumber),
+            title: t("portal.calendar.round", { round: round.roundNumber }),
+          })),
+        }
+      : {
+          kind: "agenda",
+          timeZone: calendar.timeZone,
+          groups: calendarDays(filtered, calendar.timeZone).map((day) => ({
+            ...day,
+            id: `calendar-day-${day.dateKey}`,
+            title: calendarDayLabel(day.firstIso, calendar.timeZone, locale),
+            shortTitle: calendarDayLabel(day.firstIso, calendar.timeZone, locale, "short"),
+          })),
+        };
+  const { groups } = sections;
+  const highlights =
+    (activeFilters.team || allRounds.length > 1) &&
+    !activeFilters.status &&
+    activeFilters.round === null
+      ? calendarHighlights(filtered, status)
+      : undefined;
 
-  const teamItems = [
-    { value: ALL, label: t("portal.calendar.filter.allTeams") },
-    ...teams.map((name) => ({ value: name, label: name })),
-  ];
-  const roundItems = [
-    { value: ALL, label: t("portal.calendar.filter.allRounds") },
-    ...allRounds.map((round) => ({
-      value: String(round.roundNumber),
-      label: t("portal.calendar.round", { round: round.roundNumber }),
-    })),
-  ];
-  const statusItems = [
-    { value: ALL, label: t("portal.calendar.filter.allStatuses") },
-    ...STATUS_OPTIONS.map((status) => ({
-      value: status,
-      label: t(`portal.encounter.status.${status}`),
-    })),
-  ];
+  const changeFilters = (patch: Partial<PortalCalendarFilters>) => {
+    if (onTeamChange && "team" in patch) onTeamChange(patch.team ?? null);
+    else setFilters((current) => ({ ...current, ...patch }));
+  };
 
-  const resetFilters = () => setFilters({ team: null, round: null, status: null });
+  const resetFilters = () => {
+    setFilters({ team: null, round: null, status: null });
+    if (team) onTeamChange?.(null);
+    activeTab.current?.focus();
+  };
 
+  const recovery =
+    !filtered.length && activeFilters.team
+      ? {
+          team: activeFilters.team,
+          count: filterCalendarEntries(calendar.entries, {
+            team: activeFilters.team,
+            round: null,
+            status: null,
+          }).length,
+        }
+      : null;
   const filteredEmpty = (
     <EmptyState>
-      <EmptyStateCopy>
-        <EmptyStateTitle>{t("portal.calendar.filteredEmpty.title")}</EmptyStateTitle>
+      <EmptyStateCopy className={calendarStyles.emptyCopy}>
+        <EmptyStateTitle>
+          {recovery
+            ? t("portal.calendar.filteredEmpty.teamTitle", {
+                round: activeFilters.round ?? "",
+                status: activeFilters.status ?? "",
+              })
+            : t("portal.calendar.filteredEmpty.title")}
+        </EmptyStateTitle>
         <EmptyStateDescription>
-          {t("portal.calendar.filteredEmpty.description")}
+          {recovery
+            ? t("portal.calendar.filteredEmpty.teamDescription", recovery)
+            : t("portal.calendar.filteredEmpty.description")}
         </EmptyStateDescription>
       </EmptyStateCopy>
-      <EmptyStateActions>
-        <Button onClick={resetFilters} type="button" variant="outline">
+      <EmptyStateActions className={calendarStyles.emptyActions}>
+        {recovery ? (
+          <Button
+            onClick={() => {
+              restoringTeam.current = true;
+              changeFilters({ round: null, status: null });
+            }}
+            type="button"
+            variant="outline"
+            className={calendarStyles.emptyAction}
+          >
+            <span>{t("portal.calendar.filteredEmpty.teamAction", recovery)}</span>
+            <CaretRightIcon aria-hidden="true" size={14} />
+          </Button>
+        ) : null}
+        <Button
+          onClick={resetFilters}
+          type="button"
+          variant={recovery ? "ghost" : "outline"}
+          className={calendarStyles.emptyAction}
+        >
           {t("portal.calendar.filter.clear")}
         </Button>
       </EmptyStateActions>
     </EmptyState>
   );
 
+  // A stale team link must not silently show every other team's matches.
+  if (selectedTeam && !activeFilters.team) return filteredEmpty;
+
+  const list =
+    groups.length === 0
+      ? filteredEmpty
+      : groups.map((group, index) => (
+          <section key={group.id} aria-labelledby={group.id} {...applyStyles(calendarStyles.group)}>
+            <CalendarGroupHeader
+              current={group}
+              sections={sections}
+              index={index}
+              hydrated={hydrated}
+            />
+            <PortalEncounterList
+              anchors={highlights}
+              linkMatches={view === "rounds" && group.entries.length > 1}
+              entries={group.entries}
+              selectedTeam={activeFilters.team}
+              agenda={view === "agenda"}
+              timeZone={calendar.timeZone}
+            />
+          </section>
+        ));
+
   return (
     <div {...applyStyles(calendarStyles.root)}>
+      {highlights && (highlights.size > 0 || activeFilters.team) ? (
+        <CalendarMatchesSummary
+          ref={summary}
+          highlights={highlights}
+          portalRef={portalRef}
+          team={activeFilters.team}
+          timeZone={calendar.timeZone}
+          status={status}
+        />
+      ) : null}
       <Tabs
         className={calendarStyles.tabs}
         onValueChange={(value) => {
@@ -172,194 +281,53 @@ export function PortalCalendarView({
         value={view}
         variant="pills"
       >
-        <div {...applyStyles(calendarStyles.toolbar)}>
-          <TabsList aria-label={t("portal.calendar.views.label")}>
-            <TabsTrigger value="rounds">
-              <ColumnsIcon aria-hidden="true" />
+        <div ref={toolbar} {...applyStyles(calendarStyles.toolbar)}>
+          <TabsList className={calendarStyles.views} aria-label={t("portal.calendar.views.label")}>
+            <TabsTrigger
+              className={calendarStyles.view}
+              value="rounds"
+              ref={view === "rounds" ? activeTab : undefined}
+            >
+              <ColumnsIcon aria-hidden="true" {...applyStyles(calendarStyles.tabIcon)} />
               {t("portal.calendar.views.rounds")}
             </TabsTrigger>
-            <TabsTrigger value="agenda">
-              <ListBulletsIcon aria-hidden="true" />
+            <TabsTrigger
+              className={calendarStyles.view}
+              value="agenda"
+              ref={view === "agenda" ? activeTab : undefined}
+            >
+              <ListBulletsIcon aria-hidden="true" {...applyStyles(calendarStyles.tabIcon)} />
               {t("portal.calendar.views.agenda")}
             </TabsTrigger>
           </TabsList>
 
-          <div
-            aria-label={t("fixture.filters.label")}
-            role="group"
-            {...applyStyles(calendarStyles.controls)}
-          >
-            {teams.length > 1 ? (
-              <div {...applyStyles(calendarStyles.filterSlot)}>
-                <label htmlFor={teamSelectId} {...applyStyles(vis.srOnly)}>
-                  {t("portal.calendar.filter.team")}
-                </label>
-                <Select
-                  items={teamItems}
-                  onValueChange={(value) =>
-                    setFilters((current) => ({
-                      ...current,
-                      team: !value || value === ALL ? null : String(value),
-                    }))
-                  }
-                  value={activeFilters.team ?? ALL}
-                >
-                  <SelectTrigger
-                    aria-label={t("portal.calendar.filter.team")}
-                    className={calendarStyles.filterTrigger}
-                    dense
-                    id={teamSelectId}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {teamItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : null}
-
-            {allRounds.length > 1 ? (
-              <div {...applyStyles(calendarStyles.filterSlot)}>
-                <label htmlFor={roundSelectId} {...applyStyles(vis.srOnly)}>
-                  {t("portal.calendar.filter.round")}
-                </label>
-                <Select
-                  items={roundItems}
-                  onValueChange={(value) =>
-                    setFilters((current) => ({
-                      ...current,
-                      round: !value || value === ALL ? null : Number(value),
-                    }))
-                  }
-                  value={activeFilters.round !== null ? String(activeFilters.round) : ALL}
-                >
-                  <SelectTrigger
-                    aria-label={t("portal.calendar.filter.round")}
-                    className={calendarStyles.filterTrigger}
-                    dense
-                    id={roundSelectId}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {roundItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : null}
-
-            <div {...applyStyles(calendarStyles.filterSlot)}>
-              <label htmlFor={statusSelectId} {...applyStyles(vis.srOnly)}>
-                {t("portal.calendar.filter.status")}
-              </label>
-              <Select
-                items={statusItems}
-                onValueChange={(value) =>
-                  setFilters((current) => ({
-                    ...current,
-                    status:
-                      value === "official" || value === "awaiting_result" || value === "scheduled"
-                        ? value
-                        : null,
-                  }))
-                }
-                value={activeFilters.status ?? ALL}
-              >
-                <SelectTrigger
-                  aria-label={t("portal.calendar.filter.status")}
-                  className={calendarStyles.filterTrigger}
-                  dense
-                  id={statusSelectId}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {statusItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {hasActiveFilters ? (
-              <Button dense onClick={resetFilters} type="button" variant="ghost">
-                {t("portal.calendar.filter.clear")}
-              </Button>
-            ) : null}
-          </div>
+          <CalendarFilters
+            teams={teams}
+            allRounds={allRounds}
+            activeFilters={activeFilters}
+            shown={filtered.length}
+            total={calendar.entries.length}
+            timeZone={calendar.timeZone}
+            onChange={changeFilters}
+            onReset={resetFilters}
+          />
         </div>
 
-        <div {...applyStyles(calendarStyles.metaBar)}>
-          <Caption as="p" role="status">
-            {t("portal.calendar.summary", {
-              shown: filtered.length,
-              total: calendar.entries.length,
-            })}
-          </Caption>
-          <Caption as="p" className={calendarStyles.zone}>
-            <ClockIcon aria-hidden="true" {...applyStyles(calendarStyles.zoneIcon)} />
-            {t("portal.header.timeZone", { zone: calendar.timeZone })}
-          </Caption>
-        </div>
-
+        {sections.kind === "agenda" && teams.length > 1 ? (
+          <AgendaTeamBar
+            toolbar={toolbar}
+            days={sections.groups}
+            teams={teams}
+            calendar={calendar}
+            filters={activeFilters}
+            onChange={(next) => changeFilters({ team: next })}
+          />
+        ) : null}
         <TabsContent className={calendarStyles.panel} value="rounds">
-          {filtered.length === 0
-            ? filteredEmpty
-            : rounds.map((round) => {
-                const officialCount = round.entries.filter(
-                  (entry) => entry.status === "official",
-                ).length;
-                return (
-                  <GroupSection
-                    key={round.roundNumber}
-                    meta={t("portal.calendar.roundSummary", {
-                      official: officialCount,
-                      total: round.entries.length,
-                    })}
-                    title={t("portal.calendar.round", { round: round.roundNumber })}
-                  >
-                    <PortalEncounterList entries={round.entries} timeZone={calendar.timeZone} />
-                  </GroupSection>
-                );
-              })}
+          {view === "rounds" ? list : null}
         </TabsContent>
-
         <TabsContent className={calendarStyles.panel} value="agenda">
-          {filtered.length === 0
-            ? filteredEmpty
-            : days.map((day) => {
-                const officialCount = day.entries.filter(
-                  (entry) => entry.status === "official",
-                ).length;
-                return (
-                  <GroupSection
-                    headingClassName={calendarStyles.dayHeading}
-                    key={day.dateKey}
-                    meta={t("portal.calendar.roundSummary", {
-                      official: officialCount,
-                      total: day.entries.length,
-                    })}
-                    title={calendarDayLabel(day.firstIso, calendar.timeZone, locale)}
-                  >
-                    <PortalEncounterList
-                      entries={day.entries}
-                      timeOnly
-                      timeZone={calendar.timeZone}
-                    />
-                  </GroupSection>
-                );
-              })}
+          {view === "agenda" ? list : null}
         </TabsContent>
       </Tabs>
     </div>

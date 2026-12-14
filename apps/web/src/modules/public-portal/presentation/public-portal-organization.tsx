@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
-import { useId } from "react";
-import { Link } from "@tanstack/react-router";
+import { type ReactNode, useRef, useState } from "react";
+import { Link, useHydrated, useRouterState } from "@tanstack/react-router";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import type {
   GetPublicOrganizationResponse,
@@ -8,7 +7,6 @@ import type {
 } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
   Button,
   Caption,
   EmptyState,
@@ -23,34 +21,85 @@ import {
   PageHeaderTitle,
   Skeleton,
   TextLink,
+  typography,
 } from "@futrob/ui";
-import notFoundUrl from "@/assets/illustration-sports-venue.webp";
-import { COMPETITION_COVER_ASSETS } from "@/modules/competitions/presentation/competition-cover-assets.ts";
-import {
-  competitionFormatLabel,
-  competitionScheduleLabel,
-} from "@/modules/competitions/presentation/competition-labels.ts";
+import venueUrl from "@/assets/illustration-sports-venue.webp";
+import backgroundMatchUrl from "@/assets/background-match.webp";
 import { OrganizationAvatar } from "@/modules/organizations/presentation/organization-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { PORTAL_STATUS_BADGES, PORTAL_STATUS_LABELS } from "./public-portal-layout.tsx";
+import { CompetitionCard } from "./public-portal-competition-card.tsx";
+import { portalOrganizationPath } from "./public-portal-model.ts";
+import {
+  PortalDirectoryFilters,
+  PortalDirectorySummary,
+  PortalDirectoryToolbar,
+  portalSearchName,
+} from "./public-portal-directory-filters.tsx";
+import { SharePortalButton } from "./public-portal-share.tsx";
+import { PORTAL_STATUS_LABELS } from "./public-portal-layout.tsx";
 import { layoutStyles } from "./public-portal-layout.styles.ts";
 import { PortalBusy } from "./public-portal-skeleton.tsx";
-import { PortalEmpty } from "./public-portal-states.tsx";
-import { organizationStyles } from "./public-portal-organization.styles.ts";
+import { PortalEmptyLayout } from "./public-portal-empty-section.tsx";
+import { organizationStyles as styles } from "./public-portal-organization.styles.ts";
 
 type Organization = GetPublicOrganizationResponse["organization"];
 
 /** The portal's chrome without a competition: brand bar, page body and footer. */
-function OrganizationFrame({ children }: { readonly children: ReactNode }) {
+function OrganizationFrame({
+  children,
+  organization,
+  origin,
+}: {
+  readonly children: ReactNode;
+  readonly organization?: Organization;
+  readonly origin?: string;
+}) {
   const { t } = useI18n();
   return (
     <div {...applyStyles(layoutStyles.page)}>
-      <header {...applyStyles(layoutStyles.headerBand, layoutStyles.topBarBorder)}>
-        <div {...applyStyles(layoutStyles.container, layoutStyles.topBar)}>
-          <Link aria-label="Futrob" to="/" {...applyStyles(layoutStyles.brand)}>
-            <Logo {...applyStyles(layoutStyles.brandLogo)} />
-          </Link>
+      <header {...applyStyles(layoutStyles.headerBand)}>
+        <div {...applyStyles(layoutStyles.topBarBorder)}>
+          <div {...applyStyles(layoutStyles.container, layoutStyles.topBar)}>
+            <Link aria-label="Futrob" to="/" {...applyStyles(layoutStyles.brand)}>
+              <Logo {...applyStyles(layoutStyles.brandLogo)} />
+            </Link>
+            {organization ? (
+              <SharePortalButton
+                key={organization.slug}
+                origin={origin}
+                path={portalOrganizationPath(organization.slug)}
+                title={organization.name}
+              />
+            ) : null}
+          </div>
         </div>
+        {organization ? (
+          <div {...applyStyles(layoutStyles.heroSection, styles.identity)}>
+            <img
+              src={backgroundMatchUrl}
+              alt=""
+              data-outline="none"
+              {...applyStyles(layoutStyles.heroBackdrop)}
+            />
+            <div aria-hidden="true" {...applyStyles(layoutStyles.heroWash)} />
+            <div {...applyStyles(layoutStyles.container, layoutStyles.hero)}>
+              <div {...applyStyles(layoutStyles.heroMain)}>
+                <OrganizationAvatar
+                  bare
+                  name={organization.name}
+                  previewUrl={organization.logoUrl}
+                  size="lg"
+                />
+                <div {...applyStyles(layoutStyles.heroCopy)}>
+                  <Eyebrow>{t("portal.organization.eyebrow")}</Eyebrow>
+                  <PageHeaderTitle className={layoutStyles.title}>
+                    {organization.name}
+                  </PageHeaderTitle>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </header>
       <main {...applyStyles(layoutStyles.container, layoutStyles.main)}>{children}</main>
       <footer {...applyStyles(layoutStyles.footer)}>
@@ -73,102 +122,170 @@ function OrganizationFrame({ children }: { readonly children: ReactNode }) {
 export function PortalOrganizationView({
   competitions,
   organization,
+  origin,
 }: {
   readonly competitions: readonly PublicOrganizationCompetitionDto[];
   readonly organization: Organization;
+  readonly origin?: string;
 }) {
   const { t } = useI18n();
-  const headingId = useId();
   return (
-    <OrganizationFrame>
-      <div {...applyStyles(organizationStyles.hero)}>
-        <div {...applyStyles(organizationStyles.logoFrame)}>
-          <OrganizationAvatar
-            bare
-            name={organization.name}
-            previewUrl={organization.logoUrl}
-            size="lg"
-          />
-        </div>
-        <div {...applyStyles(organizationStyles.heroCopy)}>
-          <Eyebrow>{t("portal.organization.eyebrow")}</Eyebrow>
-          <PageHeaderTitle className={organizationStyles.name}>{organization.name}</PageHeaderTitle>
-          <Caption as="p">
-            {t("portal.organization.competitionCount", { count: competitions.length })}
-          </Caption>
-        </div>
-      </div>
-
-      <section aria-labelledby={headingId} {...applyStyles(organizationStyles.section)}>
-        <Heading as="h2" id={headingId}>
-          {t("portal.organization.competitions")}
-        </Heading>
-        {competitions.length === 0 ? (
-          <PortalEmpty
-            description={t("portal.organization.empty.description")}
-            title={t("portal.organization.empty.title")}
-          />
-        ) : (
-          <ul aria-labelledby={headingId} {...applyStyles(organizationStyles.grid)}>
-            {competitions.map((competition) => (
-              <li key={competition.competitionKey}>
-                <CompetitionCard competition={competition} organizationSlug={organization.slug} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+    <OrganizationFrame organization={organization} origin={origin}>
+      {competitions.length ? (
+        <CompetitionDirectory
+          key={organization.slug}
+          organizationSlug={organization.slug}
+          competitions={competitions}
+        />
+      ) : (
+        <PortalEmptyLayout
+          illustration={venueUrl}
+          description={t("portal.organization.empty.description")}
+          title={t("portal.organization.empty.title")}
+        />
+      )}
     </OrganizationFrame>
   );
 }
 
-function CompetitionCard({
-  competition,
+function CompetitionDirectory({
   organizationSlug,
+  competitions,
 }: {
-  readonly competition: PublicOrganizationCompetitionDto;
   readonly organizationSlug: string;
+  readonly competitions: readonly PublicOrganizationCompetitionDto[];
 }) {
   const { locale, t } = useI18n();
-  const cover =
-    competition.coverImageUrl ?? COMPETITION_COVER_ASSETS[competition.coverPreset ?? "cup"].src;
-  const facts = [
-    competitionFormatLabel(competition.format, t),
-    competitionScheduleLabel(
-      { startsOn: competition.startsOn, endsOn: competition.endsOn },
-      locale,
-      t,
-    ),
-  ].filter((fact): fact is string => fact !== null);
+  const search = useRef<HTMLInputElement>(null);
+  const hydrated = useHydrated();
+  const { entryKey, previous } = useRouterState({
+    select: ({ location, resolvedLocation }) => ({
+      entryKey: location.state.__TSR_key,
+      previous: resolvedLocation?.state.portalCompetitions,
+    }),
+  });
+  // Only Back to the opening entry restores local filters. A new visit starts unfiltered.
+  const [{ query, status, competitionKey }, setFilters] = useState<{
+    query: string;
+    status: string;
+    competitionKey?: string;
+  }>(() =>
+    hydrated &&
+    entryKey &&
+    previous?.entryKey === entryKey &&
+    previous.organizationSlug === organizationSlug
+      ? previous
+      : { query: "", status: "" },
+  );
+  const statuses = (["published", "paused", "finished"] as const).filter((value) =>
+    competitions.some((competition) => competition.status === value),
+  );
+  const showFilters = competitions.length > 3;
+  const activeStatus =
+    showFilters && statuses.length > 1 ? (statuses.find((value) => value === status) ?? "") : "";
+  const term = showFilters ? portalSearchName(query, locale) : "";
+  const nameMatches = term
+    ? competitions.filter(({ name }) => portalSearchName(name, locale).includes(term))
+    : competitions;
+  const filtered = activeStatus
+    ? nameMatches.filter((competition) => competition.status === activeStatus)
+    : nameMatches;
+
+  const directory = { organizationSlug, entryKey, query, status: activeStatus };
+
+  function resetFilters(nextQuery: string) {
+    setFilters({ query: nextQuery, status: "" });
+    search.current?.focus();
+  }
+
   return (
-    <Link
-      params={{ organizationSlug, competitionKey: competition.competitionKey }}
-      to="/$organizationSlug/$competitionKey"
-      {...applyStyles(organizationStyles.card)}
-    >
-      <img
-        alt=""
-        data-outline="none"
-        decoding="async"
-        height={56}
-        loading="lazy"
-        src={cover}
-        width={56}
-        {...applyStyles(
-          organizationStyles.cover,
-          competition.coverImageUrl !== null && organizationStyles.coverUpload,
-        )}
-      />
-      <span {...applyStyles(organizationStyles.cardCopy)}>
-        <Heading as="h3" className={organizationStyles.cardName}>
-          {competition.name}
-        </Heading>
-        <Badge variant={PORTAL_STATUS_BADGES[competition.status]}>
-          {t(PORTAL_STATUS_LABELS[competition.status])}
-        </Badge>
-        <Caption as="span">{facts.join(" · ")}</Caption>
-      </span>
-    </Link>
+    <section aria-label={t("portal.organization.competitions")} {...applyStyles(styles.section)}>
+      <PortalDirectoryToolbar
+        onClear={filtered.length > 0 && (activeStatus || term) ? () => resetFilters("") : undefined}
+        clearLabel={
+          filtered.length < competitions.length ? (
+            <>
+              {t("portal.organization.showAll", { count: competitions.length })}
+              <CaretRightIcon aria-hidden="true" size={16} />
+            </>
+          ) : undefined
+        }
+        heading={
+          <Heading as="h2" aria-live="polite">
+            {t("portal.organization.competitionCount", { count: filtered.length })}
+          </Heading>
+        }
+      >
+        {showFilters ? (
+          <PortalDirectoryFilters
+            search={search}
+            searchLabel={t("portal.organization.search")}
+            query={query}
+            onQueryChange={(query) => setFilters({ query, status: activeStatus })}
+            filterLabel={t("org.competitions.filter.status")}
+            items={[
+              { value: "", label: t("portal.calendar.filter.allStatuses") },
+              ...statuses.map((value) => ({ value, label: t(PORTAL_STATUS_LABELS[value]) })),
+            ]}
+            value={activeStatus}
+            onValueChange={(status) => setFilters({ query, status })}
+          />
+        ) : null}
+      </PortalDirectoryToolbar>
+      {showFilters && filtered.length > 0 ? (
+        <PortalDirectorySummary
+          search={search}
+          query={query}
+          filter={activeStatus && t(PORTAL_STATUS_LABELS[activeStatus])}
+          fallback={t("portal.organization.allCompetitions")}
+        />
+      ) : null}
+      {filtered.length ? (
+        <ul aria-label={t("portal.organization.competitions")} {...applyStyles(styles.grid)}>
+          {filtered.map((competition) => (
+            <li key={competition.competitionKey}>
+              <CompetitionCard
+                competition={competition}
+                directory={directory}
+                isTarget={competition.competitionKey === competitionKey}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : nameMatches.length > 0 ? (
+        <div {...applyStyles(styles.statusRecovery)}>
+          <EmptyStateCopy className={styles.recoveryCopy}>
+            <EmptyStateTitle>{t("portal.organization.filteredEmpty")}</EmptyStateTitle>
+            <EmptyStateDescription role="status">
+              {t("portal.organization.otherStatuses", { count: nameMatches.length })}
+            </EmptyStateDescription>
+          </EmptyStateCopy>
+          <Button
+            className={styles.removeStatus}
+            type="button"
+            variant="link"
+            onClick={() => resetFilters(query)}
+          >
+            {t("portal.organization.removeStatus")}
+            <CaretRightIcon aria-hidden="true" size={16} />
+          </Button>
+        </div>
+      ) : (
+        <EmptyState>
+          <EmptyStateCopy>
+            <EmptyStateTitle>{t("portal.organization.filteredEmpty")}</EmptyStateTitle>
+            <EmptyStateDescription>
+              {t("portal.directory.filteredEmpty.description")}
+            </EmptyStateDescription>
+          </EmptyStateCopy>
+          <EmptyStateActions>
+            <Button type="button" variant="outline" onClick={() => resetFilters("")}>
+              {t("portal.calendar.filter.clear")}
+            </Button>
+          </EmptyStateActions>
+        </EmptyState>
+      )}
+    </section>
   );
 }
 
@@ -177,14 +294,14 @@ export function PortalOrganizationLoading() {
   return (
     <OrganizationFrame>
       <PortalBusy label={t("portal.organization.loading")}>
-        <div {...applyStyles(organizationStyles.hero, organizationStyles.loadingRow)}>
-          <Skeleton {...applyStyles(organizationStyles.logoBone)} />
-          <Skeleton {...applyStyles(organizationStyles.nameBone)} />
+        <div {...applyStyles(styles.loadingRow)}>
+          <Skeleton {...applyStyles(styles.logoBone)} />
+          <Skeleton {...applyStyles(styles.nameBone)} />
         </div>
-        <ul {...applyStyles(organizationStyles.grid)}>
+        <ul {...applyStyles(styles.grid)}>
           {[0, 1, 2].map((index) => (
             <li key={index}>
-              <Skeleton {...applyStyles(organizationStyles.cardBone)} />
+              <Skeleton {...applyStyles(styles.cardBone)} />
             </li>
           ))}
         </ul>
@@ -200,7 +317,9 @@ export function PortalOrganizationError({ onRetry }: { readonly onRetry: () => v
     <OrganizationFrame>
       <EmptyState fill>
         <EmptyStateCopy>
-          <EmptyStateTitle>{t("portal.organization.error.title")}</EmptyStateTitle>
+          <PageHeaderTitle className={typography.title}>
+            {t("portal.organization.error.title")}
+          </PageHeaderTitle>
           <EmptyStateDescription>{t("portal.error.description")}</EmptyStateDescription>
         </EmptyStateCopy>
         <EmptyStateActions>
@@ -220,10 +339,12 @@ export function PortalOrganizationNotFound() {
     <OrganizationFrame>
       <EmptyState fill>
         <EmptyStateIcon>
-          <img alt="" data-outline="none" decoding="async" loading="lazy" src={notFoundUrl} />
+          <img alt="" data-outline="none" decoding="async" loading="lazy" src={venueUrl} />
         </EmptyStateIcon>
         <EmptyStateCopy>
-          <EmptyStateTitle>{t("portal.organization.notFound.title")}</EmptyStateTitle>
+          <PageHeaderTitle className={typography.title}>
+            {t("portal.organization.notFound.title")}
+          </PageHeaderTitle>
           <EmptyStateDescription>
             {t("portal.organization.notFound.description")}
           </EmptyStateDescription>

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import {
   PortalSectionError,
   sectionData,
@@ -6,6 +6,8 @@ import {
 import { PortalRulesLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import { PortalRulesView } from "@/modules/public-portal/presentation/public-portal-structure.tsx";
 import { getPublicPortalRules } from "@/modules/public-portal/server/public-portal.functions.ts";
+
+const portal = getRouteApi("/$organizationSlug/$competitionKey");
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/rules")({
   staleTime: 30_000,
@@ -17,5 +19,13 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey/rules")
 
 function PortalRulesRoute() {
   const { rules } = Route.useLoaderData();
-  return <PortalRulesView rules={rules} />;
+  const { competition, progress, ref } = portal.useLoaderData();
+  return (
+    <PortalRulesView
+      portalRef={ref}
+      rules={rules}
+      approvedTeamCount={competition.approvedTeamCount}
+      progress={progress}
+    />
+  );
 }

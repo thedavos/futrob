@@ -58,6 +58,7 @@ function PortalCoverRoute() {
   return (
     <PortalCoverView
       calendar={cover.calendar}
+      competition={cover.competition}
       leaders={leaders}
       portalRef={portalRef}
       standings={cover.standings}

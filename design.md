@@ -1219,6 +1219,428 @@ membresías → resolver espacio personal, organización única o selector de or
 
 Sin sidebar administrativo. Header de competición + tabs horizontales sticky. Solo contenido publicado. Deep links a enfrentamientos muestran proyección pública, nunca candidatos internos ni acciones de capitán.
 
+La portada prioriza el último marcador oficial por fecha de partido y el siguiente cruce
+programado. La hora incluye la zona de la competición y, si difiere, la hora local del
+espectador tras la hidratación. Mostrar cada partido oficial de una serie por separado.
+En tarjetas estrechas con nombres largos, marcadores de dos dígitos o dos partidos,
+alinear un club por fila y los goles en columnas por partido en el orden publicado
+(P1/P2 en español, M1/M2 en inglés). Conservar el marcador centrado en los demás casos.
+Bajo cada club del resultado destacado, mostrar su posición y puntos netos actuales.
+Separar las sanciones y evitar atribuir cambios al resultado. Solo comparar cuando los
+dos nombres identifican sin ambigüedad a equipos activos de la misma tabla publicada.
+En grupos, nombrar el grupo, mostrar su minitabla y enlazar su sección en Tabla.
+Conservar las cinco primeras filas de la minitabla e incluir también a los dos
+equipos del resultado destacado en el orden publicado, sin repetirlos. Identificarlos
+con un balón y una leyenda distinta de la zona de clasificación. Si se omiten filas
+entre dos equipos visibles, indicar cuántos equipos hay entre ellos. Contar las
+filas publicadas para respetar empates y saltos de posición.
+Si no hay coincidencia, conservar la primera tabla con datos sin asociarla al partido.
+En eliminatorias enlazar el cuadro. Cabecera compacta, formato, fechas y progreso
+después del contenido en portada. En escritorio, tabla y líderes a la derecha.
+
+En liga o suizo finalizados, abrir con el podio en móvil y situarlo junto al último
+resultado en escritorio. Mostrarlo solo cuando el campeón confirmado coincide con
+el único primer puesto activo de la tabla general. Si falta esa confirmación,
+conservar la minitabla. Mostrar los puestos publicados del primero al tercero,
+incluidos los compartidos, sin ascender a nadie por una retirada. Junto a cada equipo
+mostrar partidos, victorias, empates, derrotas y puntos netos. Separar los descuentos
+y los descansos suizos. Mantener el enlace a la tabla completa.
+
+Antes del primer resultado oficial, destacar el primer partido programado con
+«vs» entre los clubes. Debajo, mostrar «Torneo · ciudad», hora y fecha en la
+zona de la competición. Si la zona del espectador difiere, añadir a la derecha
+«Tu hora · ciudad» con su hora y fecha locales. Alinear ambos horarios y darles
+el mismo peso visual. En el HTML inicial y cuando las zonas coincidan, centrar
+el único horario del torneo. Si solo hay partidos
+pendientes de resultado, conservar el estado y «vs». Agrupar Equipos y Reglamento
+en una fila bajo el partido o bajo el aviso de calendario sin publicar.
+En la portada sin calendario, colocar la ilustración junto a «Calendario pendiente».
+Bajo «Equipos», mostrar el total de confirmados, incluido el cero. Bajo «Reglamento»,
+mostrar el formato de la competición. Desde 40 rem, alinear los dos accesos a la
+derecha del aviso. Debajo de los accesos, alinear «Región» y «Fechas del torneo»
+en dos columnas, sin repetir el formato ni los equipos. Si solo se publicó una
+fecha, identificar si es el inicio o el fin. Sin fechas, mostrar solo la región.
+Reservar este bloque para una portada con calendario vacío confirmado.
+
+En una competición finalizada sin resultados oficiales, tabla ni líderes que
+mostrar, usar «Competición finalizada» y «Sin resultados oficiales publicados».
+Ofrecer una sola fila. Si hay equipos confirmados, enlazar el directorio con su
+recuento. En caso contrario, enlazar la página pública de la organización con
+el mismo nombre y destino que en la cabecera. Mantener el resumen del torneo.
+
+Debajo del resultado destacado, Tabla y Bracket comparten una fila de enlaces con icono y
+texto. Si solo hay un destino, ocupa todo el ancho. Alinear el próximo cruce a la
+izquierda, con los nombres separados por «vs». Usar los mismos horarios compactos
+del resumen del calendario. Colocarlos debajo de los clubes en móvil y a su derecha
+cuando quepan ambos bloques en la tarjeta. Mostrar siempre la hora del torneo,
+con la hora local al lado si la zona es distinta. Conservar la fecha de cada zona.
+
+Al pie de cada lista de partidos de portada, enlazar las jornadas visibles en
+el orden de los partidos. Si solo hay una jornada distinta, alinear «Ver jornada N»
+a la derecha. Si hay dos, dividir el pie en dos enlaces de igual ancho con un
+separador vertical y «Jornada N» en cada mitad. Cada enlace mide al menos 44 px
+de alto y lleva al encabezado de esa jornada en el calendario sin filtros.
+En liga con playoffs o grupos con eliminatorias, dos fases pueden repetir la
+numeración. Si el número figura en varios partidos, enlazar el encuentro exacto
+por jornada, hora y clubes publicados, sin inferir su fase. Si ambas filas
+comparten número, distinguir sus enlaces por fecha u hora del torneo. Si la cifra
+visible coincide, mostrar el club local en cada enlace («J1 · Atlético Norte»)
+o el visitante si se repite el local. Permitir que los nombres largos ocupen
+varias líneas. Anunciar ambos clubes y enfocar el encuentro al llegar al calendario.
+
+En cada partido de portada, el nombre del club y su escudo, cuando se muestra,
+abren su calendario filtrado. Esto incluye el destacado, el próximo cruce y las listas
+de resultados y próximos partidos. Si el nombre no admite un enlace de calendario,
+mostrarlo como texto. Conservar el acceso al calendario completo. El resumen del
+equipo precede a los filtros y se oculta al limitar por jornada o estado. La minitabla
+enlaza a la ficha solo con referencia pública. La ficha ofrece «Ver partidos» y vuelve
+a la sección de origen o a Equipos si se abre desde fuera. Mantener la sección activa
+visible al entrar desde un enlace. En móvil con JavaScript, mostrar hasta cuatro
+pestañas completas según el espacio disponible. Al deslizar, alinear la barra con
+una pestaña y evitar recortes de nombres o del contador de Equipos. Al recorrer
+los enlaces con teclado, revelar el enlace enfocado. Junto a las pestañas,
+«Ver todas las secciones» abre una `Sheet` con los mismos destinos públicos y el
+foco en la sección actual. En una ficha se marca Equipos. Cerrar con Escape devuelve
+el foco al botón. Antes de que cargue JavaScript o si está desactivado, mostrar en móvil
+la sección actual con su icono y «Secciones» en una sola barra. Desplegar los enlaces
+del formato en dos columnas con un control nativo, con una marca en la sección actual.
+En escritorio mantener siempre las pestañas como enlaces.
+
+Por debajo de 40 rem, Calendario y resultados, Tabla, Equipos, las fichas de
+equipo, Rankings y Reglamento comparten la cabecera compacta con el escudo,
+el título, el estado, la edición y la plataforma. Mantener visible al campeón
+confirmado. Toda la cabecera de la competición despliega el formato,
+la región, los equipos, las fechas y el progreso disponible. Iniciar plegada
+y permitir abrirla con teclado y sin JavaScript. Al cambiar entre estas secciones,
+conservar la posición de las pestañas para el mismo estado de la cabecera.
+Desde 40 rem, mantener la cabecera completa con los detalles siempre visibles.
+
+Si el calendario no tiene partidos publicados, colocar la ilustración a la
+izquierda del texto. Debajo, una fila completa abre Equipos con el número de
+equipos confirmados. Si son cero, ofrecer «Ver reglamento». Desde 40 rem,
+alinear el enlace a la derecha del texto. En competiciones finalizadas, evitar
+prometer fechas futuras. Si solo faltan coincidencias al filtrar, mantener
+«Limpiar filtros».
+
+En el calendario de varias jornadas, mostrar el último resultado oficial y el próximo
+partido programado antes de los filtros. Bajo el cruce programado del resumen,
+reutilizar los horarios de la portada con la ciudad y la fecha de cada zona.
+Conservar la hora del torneo en el resultado oficial y las filas compactas
+en Por jornadas y Agenda. Si se elige un equipo, limitar el resumen
+a sus partidos. Encabezar el resumen con el nombre del equipo y «Todos los equipos»,
+incluso si solo tiene partidos pendientes. Enlazar los nombres de los rivales a sus
+calendarios y mantener el orden local–visitante. El equipo seleccionado no se enlaza
+a sí mismo. Sin selección, ambos nombres abren sus calendarios. Al cambiar de equipo
+por enlace, mantener la vista y llevar el foco al nuevo resumen. Si falta el resultado
+o el próximo partido, indicarlo sin anunciar más partidos en una competición finalizada.
+Cada enlace de jornada lleva al partido exacto en la vista activa. Destacar ese
+partido con un fondo elevado. Solo en su pie, centrar «Volver al resumen» con
+una flecha hacia arriba y hacer pulsable todo el ancho, con al menos 44 px de alto.
+El separador del pie indica el foco de teclado al llegar al partido. Reservar la
+franja lateral lima para el equipo seleccionado.
+Con la competición en pausa, usar «Programado». Al
+finalizarla, omitir el próximo partido del resumen. En móvil, mantener «Por jornadas», «Agenda» y el selector de equipo en una fila.
+Al entrar desde un enlace de equipo, dejar «Jornada y estado» plegado. Contar solo
+esos dos filtros y permitir quitarlos por separado aunque el panel esté cerrado.
+Si hay una sola jornada, ofrecer solo «Estado» en ese panel. Mostrar el recuento
+junto a la ciudad del torneo. Desde 48 rem, alinear los selectores disponibles
+junto a las vistas. Mantener «Limpiar filtros» y el acceso a «Todos los equipos».
+Si un equipo válido queda sin partidos al filtrar, indicar el estado y la
+jornada que limitan la lista. Ofrecer «Ver los 3 partidos de Real Sur» con
+el total publicado del equipo y adaptar el singular. Al pulsarlo, quitar solo
+jornada y estado, mantener el equipo y la vista, y enfocar el resumen del club.
+Dejar «Limpiar filtros» como acción secundaria para volver a todos los equipos.
+Si el equipo del enlace ya no está en el calendario, ofrecer solo la limpieza.
+
+En Agenda, cuando los filtros salgan por encima de las pestañas, mostrar debajo
+una barra fija de 44 px con «Agenda» y el equipo activo o «Todos los equipos».
+Ocultarla al regresar a los filtros, sin partidos visibles o sin equipos alternativos.
+Abrir el selector desde abajo en móvil y desde la derecha en escritorio. Marcar
+el equipo actual y devolver el foco a la barra al cancelar. Al elegir otro equipo,
+conservar jornada y estado, y enfocar la fecha consultada. Dar prioridad a la
+fecha enlazada si su título sigue visible. Si no hay partidos ese día, usar la
+primera fecha posterior disponible o, si no queda ninguna, la última anterior.
+En el selector, mostrar la fecha de referencia y los filtros activos de jornada
+y estado. Conservar el orden alfabético. Solo si cambia el día, añadir junto al
+club una flecha y la fecha corta en la zona del torneo, con año si cambia y
+fecha completa para lectores de pantalla. Si el club no tiene encuentros con
+esos filtros, indicar «Sin partidos» y permitir seleccionarlo.
+
+En Por jornadas y Agenda, resumir solo los partidos visibles de cada grupo.
+Con un único encuentro mostrar «1 partido», cualquiera que sea su estado.
+Sin resultados oficiales mostrar el total de partidos. Con resultados parciales
+usar «1 oficial de 3» o «2 oficiales de 3» y, si todos son oficiales, «3 oficiales».
+Si hay varias jornadas o fechas visibles, colocar las flechas anterior y siguiente
+junto a este resumen. En Por jornadas, el título abre una
+cuadrícula de cinco columnas con hasta 30 jornadas visibles por bloque. Empezar
+en el bloque del título pulsado, con su número destacado en lima. Mostrar los
+números publicados aunque no sean consecutivos. Ajustar el ancho si hay menos
+de cinco jornadas. Solo con más de 30, añadir el rango y las flechas de bloque.
+Usar objetivos de al menos 44 px, anunciar el nombre completo de cada jornada
+y permitir navegar con flechas, Inicio y Fin. Escape vuelve al título de origen.
+En Agenda, abreviar la fecha del torneo en el encabezado. Abrir el selector
+en el mes y año de esa fecha, con el día seleccionado en lima y una marca.
+Listar el número de día, el día de la semana y la cantidad de partidos visibles.
+Anunciar la fecha completa con año y cantidad. Las flechas recorren solo meses
+con partidos tras aplicar los filtros y se ocultan si hay un solo mes. Mantener
+el mes a la vista al desplazar los días. Conservar la lista
+completa, los filtros y la vista al saltar y llevar el foco al encabezado de destino.
+Destacar la cabecera enlazada con un fondo tenue, un contorno interior fino y
+el título en lima. Conservar la posición del título, el recuento y las flechas.
+En Por jornadas y Agenda, el resaltado sigue el destino visible del enlace. Si
+no hay destino visible, dejar las cabeceras neutras. Mantener el foco de teclado
+distinguible y la franja lateral reservada al equipo seleccionado.
+Sin JavaScript, conservar las flechas como enlaces en la vista por jornadas. Si solo
+hay una sección, mostrar el título y el recuento sin controles de salto.
+
+En Por jornadas y Agenda, si se filtra por equipo, destacar solo su nombre y escudo
+en cada fila con fondo de selección tenue, nombre en negrita y una franja lima.
+En móvil la franja queda a la izquierda y en filas anchas junto al marcador.
+Anunciar la selección a los lectores de pantalla. Mantener el orden local–visitante
+y retirar el destacado al volver a «Todos los equipos».
+
+En las listas de portada, calendario y ficha de equipo, adaptar cada partido al
+ancho de la lista. En espacios estrechos, colocar fecha y estado sobre los equipos
+y alinear cada marcador con su equipo. En las listas de portada y en Agenda,
+anteponer a la hora del torneo un indicador neutro de la jornada publicada
+(«J4» en español, «R4» en inglés) y anunciar la jornada completa al lector de
+pantalla. En Agenda, identificar cada partido aunque coincidan varias jornadas
+en una fecha. Omitir la etiqueta en Por jornadas y en la ficha de equipo. Conservar el orden
+cronológico aunque las jornadas se repitan. Si hay dos partidos oficiales, mostrar
+P1 y P2 en el orden publicado, sin inferir un global. En listas anchas, centrar
+el marcador entre los equipos. Mostrar los goles y el origen solo para resultados
+oficiales. En las filas de partidos programados, alinear las horas a la izquierda.
+Mostrar primero la hora, la ciudad y la fecha del torneo. En Agenda, la cabecera
+del día ya indica esa fecha. Si la zona del espectador difiere, añadir debajo
+«Tu hora» con la hora y la fecha locales, incluso si cambia el día.
+
+En Bracket, por debajo de 40 rem, usar la cabecera compacta de la portada.
+Mostrar formato, región, equipos, fechas y progreso después de Cuadro o Lista,
+antes del pie de página. Desde 40 rem, mantener esos datos en la cabecera.
+
+Si no hay cruces publicados, explicar qué cuadro corresponde al formato. Mostrar
+el formato en la fila de acceso a Tabla para liga con playoffs y grupos con
+eliminación, o a Calendario para eliminación directa. Si ya terminó el torneo,
+evitar prometer futuros cruces. En liga y sistema suizo, mantener la pestaña
+oculta y explicar en los enlaces directos que no hay eliminatorias, con acceso
+a Tabla.
+
+En el cuadro, seguir a un equipo destaca su última ronda asignada. La lista filtrada
+muestra sus cruces desde esa ronda hacia atrás, sin adelantar rivales. Si el cruce
+destacado está programado, usar en Cuadro y Lista el mismo diseño de la portada.
+Colocar «vs» entre los rivales y los horarios debajo, con la ciudad y la fecha
+de cada zona. Si coinciden las zonas, centrar el único horario del torneo.
+Debajo, resumir los resultados en filas
+con ida y vuelta separadas y en orden local–visitante. En los descansos, alinear
+«Descanso» a la derecha del encabezado del cruce y mostrar el equipo debajo,
+sin hora ni marcador. Solo se anuncia el campeón confirmado de la competición
+finalizada. Compartir conserva la ruta pública y los filtros válidos de equipo, vista
+del cuadro o tipo de ranking. En las cabeceras públicas, mantener «Compartir» compacto
+con un área táctil de 44 px. Antes de cargar JavaScript o sin él, desplegar bajo la
+barra el enlace público completo y seleccionable. Si se abrió durante la carga,
+mantener el campo y la selección hasta cerrar el desplegable. Con JavaScript activo,
+usar el menú del sistema, con copia del enlace como alternativa.
+
+En Cuadro y Lista, abrir el mismo `AdaptiveDialog` desde cada cruce. En Lista,
+solo el título del cruce abre el detalle. Usar texto lima con el icono de ampliar
+y un área táctil mínima de 44 px. Mostrar «Cruce 1» bajo el título de cada ronda
+y «Ronda 2 · Cruce 1» cuando se filtra por equipo. Mantener el estado, los
+marcadores y los horarios como texto de consulta.
+El detalle incluye la ronda, el cruce, el estado y los nombres
+completos. Mostrar los horarios de cada zona si está programado, los marcadores
+publicados por separado si es oficial y solo el equipo si descansa.
+En el detalle de la final de la última etapa, sustituir «Ganador» por un trofeo
+y «Campeón» en la misma línea solo si el ganador oficial coincide con el campeón
+publicado de la competición finalizada. Conservar la fecha debajo del resultado.
+En ese mismo caso, la tarjeta del campeón ofrece «Ver final» bajo el nombre en
+Cuadro y a su derecha en la lista completa. El atajo del trofeo enfoca la acción
+sin abrir el detalle. Si no hay acción, enfoca la tarjeta. Sin JavaScript,
+mantener visible el nombre y omitir el botón.
+Cerrar devuelve el foco al control que abrió el detalle. «Seguir a un equipo»
+solo admite clubes conocidos. Al elegirlo, conservar la vista y llevar el foco
+al selector. Activar el botón y mostrar el icono tras la hidratación.
+En Bracket, mantener «Cuadro», «Lista» y el selector «Equipo» en una fila con y
+sin JavaScript. En móvil, mostrar debajo los contadores de estado o el club seleccionado
+con el número de cruces asignados y la acción de quitar el filtro. En escritorio,
+usar el espacio entre las vistas y el selector para ese resumen. Sin JavaScript,
+las vistas y las opciones del desplegable nativo son enlaces. Al cambiar de vista,
+conservar el equipo válido. Al elegir un club o quitar el filtro, conservar la vista.
+Omitir el selector si aún no se conocen clubes. Ambas vistas deben ser legibles sin JavaScript.
+
+Desde un resultado oficial o un descanso, mostrar el siguiente cruce solo si hay
+una conexión inequívoca en la misma etapa y el ganador o el equipo que descansa
+ya ocupa la plaza publicada. Mantener el descanso sin hora ni marcador.
+No deducir el pase del marcador ni de una plaza genérica de ganador. Antes de las
+acciones de seguimiento, reutilizar la vista previa del cruce con escudos o
+iniciales, «Siguiente cruce», la ronda y los rivales en orden local–visitante.
+Respetar las plazas pendientes y los descansos sin inventar un rival.
+Abrir el cruce en el mismo detalle. Volver recupera el foco en la acción de origen
+y Escape devuelve el foco al cruce que abrió el detalle.
+
+Cuando una plaza identifica al ganador de un cruce anterior de la misma etapa,
+mantener la plaza con un signo de interrogación hasta que se publique el equipo.
+Debajo del horario o resultado, mostrar una vista previa por cruce de origen
+en orden local–visitante. Incluir ronda, cruce y los equipos o plazas publicados.
+En un descanso, mostrar solo el equipo y «Descanso». La vista previa completa
+abre el partido dentro del detalle. Sin una referencia válida, conservar el texto
+de la plaza sin vista previa. Volver recupera la vista previa y Escape devuelve el foco
+a la tarjeta inicial. Consultar otros cruces conserva el filtro y la URL.
+
+En Cuadro, la ronda y el número de cruce del resumen del equipo permiten centrar
+y enfocar su tarjeta exacta sin abrir el detalle. La flecha hacia arriba de los
+accesos de ronda devuelve el foco al resumen. Si el cuadro cabe completo, Escape
+desde la tarjeta permite volver al resumen. Sin JavaScript, conservar la ronda
+y el cruce como texto en ambas vistas.
+
+Si el cuadro no cabe, mantener los accesos a las rondas bajo la navegación del
+portal. Usar los números publicados y mostrar el trofeo solo si hay una tarjeta
+de campeón. El indicador señala la columna visible o enfocada, sin atribuir
+avances deportivos. Al elegir una ronda, centrar y enfocar el cruce del equipo
+seguido o el primero disponible. Escape desde la tarjeta vuelve a los accesos.
+Deslizar y saltar entre rondas conservan el filtro y la URL.
+
+En Lista sin filtro de equipo, repartir el ancho entre las rondas disponibles.
+Usar las filas de partido del calendario para alinear equipos y marcadores. Conservar
+los dos resultados oficiales por separado y mostrar el ganador publicado o «Ganador
+por definir». Un descanso muestra un solo equipo y el estado. Si hay horario
+programado, colocar las horas compactas del torneo y del espectador debajo de los
+rivales, aunque falte por definir alguno de ellos.
+
+En Tabla, si todas las clasificaciones están vacías, colocar el podio junto al
+título y explicar que la tabla aparecerá con el primer resultado oficial. Ofrecer
+«Ver calendario» debajo del texto y, desde 40 rem, a la derecha en la misma fila.
+Abrir el calendario de la competición sin filtros, aunque aún no haya fechas.
+
+Cuando haya filas, mostrar primero la clasificación oficial y luego el resumen estadístico.
+En móvil, mantener visibles posición, equipo, forma, PJ, DG, Buchholz si corresponde
+y puntos netos con las deducciones aparte. «Más estadísticas» despliega G, E, P,
+GF y GC debajo de cada equipo. Usar el mismo contorno compacto y área táctil de
+44 px que «Compartir» para mostrar y ocultar las estadísticas, también sin
+JavaScript. Conservar el estado y el foco al cargar los scripts. En escritorio
+son columnas. Con varios grupos, en móvil (< 48 rem) el título de cada grupo
+abre el menú de grupos y las flechas permiten ir al anterior o al siguiente,
+como en Calendario. Marcar el grupo actual y desactivar las flechas en los
+extremos. En escritorio o sin JavaScript, mantener el índice de enlaces y la
+vuelta a «Grupos». Conservar los enlaces directos y llevar el foco al título
+de destino. Todas las tablas siguen visibles en el orden y con el corte publicados.
+Con varios grupos, junto a las flechas en móvil o al enlace «Grupos» en escritorio,
+ofrecer un icono de compartir de 44 px con el nombre del grupo en su etiqueta
+accesible. Usar el enlace público de Tabla y el fragmento del encabezado publicado.
+Usar la etiqueta única del grupo para que el enlace no cambie al reordenar las
+tablas. Si la etiqueta se repite, distinguir las tablas por su posición.
+Sin JavaScript se puede seleccionar el enlace sin cerrar «Más estadísticas».
+El botón de la cabecera sigue compartiendo la tabla completa.
+Al volver desde la ficha con «Volver a la tabla», centrar y enfocar la fila de
+origen si coinciden la tabla, el grupo, la etapa y la referencia pública del
+equipo. El contorno lima y el fondo tenue duran mientras la fila tenga el foco.
+Guardar el origen solo en el historial de navegación. Si falta la referencia
+o ha cambiado la tabla, no elegir otra fila por nombre o posición.
+
+En Tabla y en la ficha del equipo, mostrar los últimos cinco resultados de forma
+publicados, con el más reciente destacado a la derecha. Si hay entre uno y cuatro,
+completar a la izquierda con puntos decorativos. Si falta toda la serie, omitir
+la tira en móvil y en la ficha. En la columna Forma de la tabla de escritorio,
+mostrar una raya y anunciar que la forma no está disponible. No deducir resultados
+a partir de los totales de la clasificación.
+
+En Rankings, Equipos y la página pública de la organización, integrar la búsqueda
+y el selector de equipo, grupo o estado en una fila con un único contorno y un
+separador corto. Cada control mantiene su foco de teclado y un área táctil de
+44 px. Si no hay alternativas, la búsqueda ocupa todo el ancho disponible.
+La × limpia solo el texto. «Limpiar filtros» restablece también el selector.
+Ambas acciones devuelven el foco al buscador. Mantener visibles los resultados
+publicados mientras los controles esperan a que cargue JavaScript.
+
+En Rankings sin filas publicadas, identificar la categoría y explicar su criterio
+una sola vez junto a la ilustración. «Ver calendario» abre el calendario completo
+de la competición. Mostrar en esa fila el número de partidos oficiales sobre el
+total publicado cuando se conozca y el total sea positivo. Una categoría sin
+estadísticas no implica que falten resultados oficiales. Si la búsqueda no tiene
+coincidencias, conservar los filtros y la acción para limpiarlos.
+
+En los líderes de portada y en rankings, destacar al primer jugador de cada listado
+junto a su club, partidos y cifra. Mostrar el margen frente al siguiente jugador
+publicado a partir de las cifras visibles o indicar que coinciden, sin cambiar el orden oficial.
+En portada, omitir la comparación si solo hay un jugador y enlazar toda la fila
+a la categoría correspondiente.
+El filtro de equipo conserva las posiciones generales y destaca al primero de ese club.
+Al cambiar de categoría, recordar el equipo aunque no figure en la lista intermedia.
+Compartir conserva el equipo solo si figura en la categoría. La búsqueda libre se queda
+en la página. En móvil, mantener el resumen encima de la búsqueda y el club bajo
+el jugador. Desde 64 rem, usar todo el ancho para la tabla y separar el equipo
+en su propia columna. Alinear categoría y recuento con el buscador. Destacar
+al líder en su propia fila con corona, ventaja o empate, cifra y «Detalles».
+Si el texto de búsqueda oculta esa fila, conservar el líder en un resumen
+compacto sobre la tabla. Nunca atribuir el liderato a otra coincidencia.
+
+En Equipos sin participantes confirmados, usar la misma disposición que en el
+calendario vacío. La fila «Reglamento» muestra el formato publicado y abre las
+reglas de esa competición. Si ya finalizó, omitir el aviso de futuras inscripciones.
+Cuando la búsqueda no devuelva coincidencias, conservar la opción de limpiar filtros.
+
+En Equipos, buscar por nombre y filtrar por grupo cuando haya varios. Usar una lista
+continua con separadores. Colocar la posición y la tabla bajo el nombre, con los puntos
+netos y las sanciones por separado. Mostrar las demás clasificaciones del equipo debajo,
+sin repetir los enlaces. En móvil, situar el balance y la forma en la segunda línea.
+El botón de calendario conserva un área de 44 px y un nombre accesible que incluye al
+equipo. Desde 64 rem, alinear el balance, la forma y los puntos en columnas y mostrar
+«Ver partidos» junto al icono. Si falla la tabla, conservar los enlaces al equipo y a
+sus partidos.
+
+Al abrir una ficha desde Equipos, «Volver a la lista» y Atrás recuperan la búsqueda
+y el grupo de esa visita. Enfocar el club por su referencia pública, con un contorno
+lima mientras la fila tenga el foco. Descartar los filtros que ya no estén disponibles.
+La búsqueda queda en el historial local y fuera de los enlaces compartidos. Desde
+un enlace directo o sin JavaScript, «Todos los equipos» abre el directorio completo.
+
+En la ficha de equipo, si hay una sola tabla, reunir nombre, posición, grupo o tabla,
+puntos netos y sanción en la cabecera. Debajo van el balance y la forma reciente.
+Con varias tablas, mantener una fila por clasificación. Destacar el último marcador
+oficial y ordenar los demás del más reciente al más antiguo. Mostrar el total de
+cuentas junto a «Plantilla». En móvil, colocar la plantilla en dos columnas después
+de los resultados. En escritorio, va a la derecha de la ficha en una sola columna.
+
+En Reglamento, abrir con las etapas publicadas. Mostrar los puntos de victoria,
+empate y derrota junto al enlace a la tabla. En eliminatorias, dar prioridad al
+criterio de pase y enlazar el cuadro. Los puntos de la etapa se pueden desplegar.
+Separar el orden de la tabla de la resolución de un cruce empatado y mostrar
+las reglas de la plataforma a la derecha en escritorio.
+
+Sin reglas publicadas, mostrar el formato y una sola fila de acceso. Si hay partidos
+publicados, abrir el calendario y mostrar cuántos son oficiales cuando el recuento
+sea coherente. En su defecto, abrir Equipos con el número de confirmados si hay al
+menos uno. Si tampoco hay equipos confirmados, abrir la portada.
+
+En la página pública de la organización, conservar el orden de las competiciones
+listadas por la API. «Publicada» indica visibilidad. Evitar cualquier señal de
+actividad en directo. En cada tarjeta, agrupar la imagen, el nombre, el formato
+y las fechas en un enlace a la portada. A la derecha, separar «Partidos» con
+un divisor vertical y un icono de calendario. El nombre accesible del enlace
+incluye el torneo. Omitir la insignia de estado solo si ya se filtra por ese estado.
+A partir de cuatro competiciones, permitir buscar por nombre y filtrar por estado
+si hay varios. Compartir usa la ruta pública de la organización sin los filtros locales.
+Si los filtros dejan visible solo una parte de la lista, mantener el número de
+resultados en el título y ofrecer «Ver las N» con el total de competiciones listadas.
+La acción borra nombre y estado, conserva el orden y devuelve el foco al buscador.
+Si todas siguen visibles con filtros activos, conservar «Limpiar filtros».
+Al volver con Atrás desde la portada o «Partidos», recuperar el nombre y
+estado de esa entrada del historial. Si la clave del torneo sigue en los resultados,
+enfocar su tarjeta y mantenerla visible con un borde lima mientras tenga el foco.
+Una visita nueva al directorio empieza sin filtros. Compartir conserva la URL canónica.
+En listas con resultados, cuando el buscador salga por completo por arriba de la
+pantalla, fijar un resumen con el nombre buscado y el estado activo. Acortar el
+nombre antes que el estado. Sin filtros, mostrar «Todas las competiciones».
+«Editar» devuelve el foco al buscador y selecciona el texto sin borrar el estado.
+Al reaparecer el campo, retirar el resumen. Mantener visibles la tarjeta de regreso
+y los enlaces que reciban el foco del teclado.
+Si la organización es pública y la lista está vacía, colocar la ilustración del estadio
+junto a «No hay torneos en la lista» y orientar al espectador al enlace del mensaje.
+Evitar afirmar que no hay torneos públicos o revelar competiciones no listadas.
+Cuando el estado elegido oculte todas las coincidencias por nombre, indicar
+cuántas se recuperarían y ofrecer «Quitar filtro de estado». Conservar el texto
+original y el orden del directorio. Si tampoco coincide el nombre, mostrar
+«Limpiar filtros» para restablecer ambos controles. Devolver el foco al buscador.
+
 ### Estados vacíos y permisos
 
 - Ruta no aplicable al formato: omitir.
