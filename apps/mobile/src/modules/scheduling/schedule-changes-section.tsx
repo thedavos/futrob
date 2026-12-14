@@ -26,6 +26,7 @@ type OpenDialog =
       readonly kind: "respond";
       readonly requestId: string;
       readonly action: ScheduleChangeResponseAction;
+      readonly responder: ScheduleChangeRequestDto["respondAs"];
     }
   | { readonly kind: "resolve"; readonly requestId: string };
 
@@ -85,6 +86,22 @@ export function ScheduleChangesSection({
     id === view.home.teamId ? view.home.name : id === view.away.teamId ? view.away.name : id;
   const blocks = state.kind === "ready" ? scheduleChangeCreationBlocks(state.creation) : [];
   const canCreate = state.kind === "ready" && blocks.length === 0;
+  // A confirmed change of authority ends this reply, even if access later returns.
+  // Keep the draft during a pending or failed refresh and for ordinary version conflicts.
+  if (dialog?.kind === "respond" && state.kind === "ready" && !state.refreshFailed) {
+    const current = state.requests.find((request) => request.id === dialog.requestId);
+    const responder = current?.respondAs;
+    if (
+      !current ||
+      !offeredScheduleChangeResponses(current).includes(dialog.action) ||
+      responder?.authority !== dialog.responder?.authority ||
+      (responder?.authority === "rival_team" &&
+        dialog.responder?.authority === "rival_team" &&
+        responder.teamId !== dialog.responder.teamId)
+    ) {
+      setDialog(null);
+    }
+  }
   const protectedResult =
     state.kind === "ready" &&
     !state.refreshFailed &&
@@ -343,7 +360,9 @@ function RequestCard({
               key={action}
               variant={action === "accept" ? "primary" : "outline"}
               label={copy.actions[action].open}
-              onPress={() => onOpen({ kind: "respond", requestId: request.id, action })}
+              onPress={() =>
+                onOpen({ kind: "respond", requestId: request.id, action, responder: respondAs })
+              }
             />
           ))}
         </View>

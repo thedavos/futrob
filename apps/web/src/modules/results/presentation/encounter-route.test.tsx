@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -38,6 +39,7 @@ vi.mock("@tanstack/react-router", () => ({
 type Sent = { readonly method: string; readonly path: string };
 let sent: Sent[];
 
+const ACCESS_BATCH = "/api/v1/authorization/effective-access/batch";
 const MATCH_CENTER_PATH = "/api/v1/organizations/org-1/encounters/encounter-1/match-center";
 const VIEW_PATH = "/api/v1/organizations/org-1/encounters/encounter-1";
 const SCHEDULE_CHANGES_PATH = "/api/v1/encounters/encounter-1/schedule-change-requests";
@@ -54,6 +56,7 @@ function serve(
       const path = String(input);
       sent.push({ method: init?.method ?? "GET", path });
       const url = new URL(path, "https://web.test");
+      if (url.pathname === ACCESS_BATCH) return fx.accessBatch(init);
       if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
       const route = routes[path];
       if (route) return route(init);
@@ -176,10 +179,7 @@ describe("Encounter page", () => {
     await userEvent.setup().click(screen.getByRole("tab", { name: /Expediente/ }));
     expect(screen.getByRole("button", { name: "Anular resultado" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(sent.map((request) => request.path)).toEqual([
-      MATCH_CENTER_PATH,
-      expect.stringContaining("/authorization/effective-access?"),
-    ]);
+    expect(sent.map((request) => request.path)).toEqual([MATCH_CENTER_PATH, ACCESS_BATCH]);
   });
 
   it("previews an aggregate 1–2 from slots 1–0 and 0–2 without sending a selection", async () => {
@@ -212,7 +212,7 @@ describe("Encounter page", () => {
     // Composite read replaces the 7 separate initial Match Center requests (#406).
     expect(sent).toEqual([
       { method: "GET", path: MATCH_CENTER_PATH },
-      { method: "GET", path: expect.stringContaining("/authorization/effective-access?") },
+      { method: "POST", path: ACCESS_BATCH },
     ]);
   });
 
@@ -303,7 +303,9 @@ describe("Encounter page", () => {
     renderEncounter("en");
     const reopened = within(await screen.findByRole("listitem", { name: "Match 1" }));
     expect(reopened.getByText("No EA match assigned")).toBeTruthy();
-    expect(sent.every((request) => request.method === "GET")).toBe(true);
+    expect(sent.every((request) => request.method === "GET" || request.path === ACCESS_BATCH)).toBe(
+      true,
+    );
   });
 
   it("treats an Encounter from another competition as not found; its own competition shows both Teams", async () => {
@@ -499,9 +501,9 @@ describe("Encounter page", () => {
       await screen.findByRole("listitem", { name: /^Cuervos EA contra Maderas EA/ }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sincronizar con EA" })).toBeEnabled();
-    expect(sent.filter((request) => request.method === "POST")).toEqual([
-      { method: "POST", path: SYNC_PATH },
-    ]);
+    expect(
+      sent.filter((request) => request.method === "POST" && request.path !== ACCESS_BATCH),
+    ).toEqual([{ method: "POST", path: SYNC_PATH }]);
   });
 
   it("keeps following a sync accepted while an older status read was still on its way", async () => {
@@ -620,12 +622,16 @@ describe("Encounter page", () => {
 
     expect(await screen.findByRole("link", { name: "Ver plan y uso" })).toBeTruthy();
     expect(candidateRow(/^Cuervos EA contra Maderas EA/)).toBeTruthy();
-    const postsBefore = sent.filter((request) => request.method === "POST").length;
+    const postsBefore = sent.filter(
+      (request) => request.method === "POST" && request.path !== ACCESS_BATCH,
+    ).length;
     await user.click(screen.getByRole("button", { name: "Actualizar candidatos" }));
     await waitFor(() =>
       expect(sent.filter((request) => request.path === MATCH_CENTER_PATH)).toHaveLength(2),
     );
-    expect(sent.filter((request) => request.method === "POST")).toHaveLength(postsBefore);
+    expect(
+      sent.filter((request) => request.method === "POST" && request.path !== ACCESS_BATCH),
+    ).toHaveLength(postsBefore);
   });
   it("moves only slot 2 when the captain asks for Partido 2; slot 1 keeps its kickoff", async () => {
     const user = userEvent.setup();

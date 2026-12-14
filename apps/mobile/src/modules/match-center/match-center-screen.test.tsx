@@ -308,20 +308,6 @@ function matchCenterApi({
   const api = installFakeApi({
     ...baseRoutes,
     "/authorization/effective-access/batch": (_url, init) => fx.accessBatch(init),
-    "/authorization/effective-access": (url, init) =>
-      url.searchParams.get("encounterId") === "encounter-1" &&
-      url.searchParams.get("permissions") === "encounters.read"
-        ? Response.json({
-            actorId: "actor-1",
-            scope: {
-              organizationId: "org-1",
-              competitionId: "competition-1",
-              encounterId: "encounter-1",
-            },
-            roles: [],
-            permissions: [{ permission: "encounters.read", allowed: true, decidedAt: "encounter" }],
-          })
-        : baseRoutes["/authorization/effective-access"]!(url, init),
     "/organizations/org-1/encounters/encounter-1/match-center": async (url, init) => {
       const encounterRes = await api.routes[viewPath]!(new URL(viewPath, url.origin), init);
       if (!encounterRes.ok) return encounterRes;
@@ -547,32 +533,65 @@ describe("Match Center on the Encounter route", () => {
     renderApp(ROUTE);
     const response = await started.promise;
     const grant = Promise.withResolvers<Response>();
-    const check = vi.fn(() => grant.promise);
-    const other = harness.api.routes["/authorization/effective-access"]!;
-    harness.api.routes["/authorization/effective-access"] = (url, init) =>
-      url.searchParams.get("encounterId") === "encounter-1" &&
-      url.searchParams.get("permissions") === "encounters.read"
-        ? check()
-        : other(url, init);
+    const check = vi.fn((_url: URL, _init?: RequestInit) => grant.promise);
+    harness.api.routes["/authorization/effective-access/batch"] = check;
     delayed.resolve(response);
     await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/EA · m-1/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Confirmar propuesta" })).toBeNull();
     grant.resolve(
-      Response.json({
-        actorId: "actor-1",
-        scope: {
-          organizationId: "org-1",
-          competitionId: "competition-1",
-          encounterId: "encounter-1",
-        },
-        roles: [],
-        permissions: [{ permission: "encounters.read", allowed: false, decidedAt: "encounter" }],
-      }),
+      fx.accessBatch(check.mock.calls[0]![1], (permission) => permission !== "encounters.read"),
     );
     await screen.findByText("Enfrentamiento no disponible");
     expect(harness.sent).toEqual([]);
   });
+
+  it.each(["direct", "recovery"])(
+    "revalidates a delayed %s read after a captain becomes a player",
+    async (visit) => {
+      const access = { home: true };
+      const harness = matchCenterApi({ access, selection: fx.pendingSelection(["open_dispute"]) });
+      const queryClient = createMobileQueryClient();
+      const path = "/organizations/org-1/encounters/encounter-1/match-center";
+      const read = harness.api.routes[path]!;
+      const started = Promise.withResolvers<Response>();
+      const delayed = Promise.withResolvers<Response>();
+      const check = vi.fn((_url: URL, init?: RequestInit) =>
+        fx.accessBatch(init, (permission) => permission === "encounters.read" || access.home),
+      );
+      harness.api.routes["/authorization/effective-access/batch"] = check;
+      if (visit === "recovery") {
+        const key = mobileQueryKeys.matchCenter(
+          getSessionGeneration(),
+          "org-1",
+          "competition-1",
+          "encounter-1",
+        );
+        const preload = await read(new URL(path, "https://mobile.test"));
+        queryClient.setQueryData([...key, "intent"], await preload.json());
+        check.mockImplementationOnce((_url, init) =>
+          fx.accessBatch(init, (permission) => permission === "encounters.read"),
+        );
+      }
+      harness.api.routes[path] = async (url, init) => {
+        started.resolve(await read(url, init));
+        return delayed.promise;
+      };
+      renderApp(ROUTE, { queryClient });
+      const response = await started.promise;
+      access.home = false;
+      harness.api.routes[path] = read;
+      harness.api.routes["/encounters/encounter-1/candidates"] = () => apiError(403);
+      delayed.resolve(response);
+      await screen.findByText(
+        visit === "direct" ? "Candidatos restringidos" : "Enfrentamiento no disponible",
+      );
+      expect(check).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(/EA · m-1/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Abrir disputa" })).toBeNull();
+      expect(harness.sent).toEqual([]);
+    },
+  );
 
   it("drops preloaded evidence after losing team permission while retaining encounter read", async () => {
     const access = { home: true };

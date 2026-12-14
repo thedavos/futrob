@@ -122,6 +122,7 @@ function encounterApi(list: ListScheduleChangeRequestsResponse, extra: Record<st
       window: { from: "2026-12-04T23:00:00.000Z", to: "2026-12-05T04:00:00.000Z" },
       candidates: [],
     }),
+    "/authorization/effective-access/batch": (_url, init) => fx.accessBatch(init),
     "/authorization/effective-access": (url) =>
       Response.json({
         actorId: "actor-tigres",
@@ -154,6 +155,7 @@ beforeEach(async () => {
 afterEach(async () => {
   cleanupApp();
   await clearSession();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -216,8 +218,6 @@ describe("rescheduling on the Encounter route", () => {
       }),
     );
     harness.api.routes["/organizations/org-1/competitions/competition-liga/encounters"] = list;
-    harness.api.routes["/authorization/effective-access/batch"] = (_url, init) =>
-      fx.accessBatch(init);
     const access = harness.api.routes["/authorization/effective-access"]!;
     harness.api.routes["/authorization/effective-access"] = (url, init) =>
       url.searchParams.has("encounterId")
@@ -432,6 +432,46 @@ describe("rescheduling on the Encounter route", () => {
         },
       },
     ]);
+  });
+
+  it("restores an authorized reply but discards it when responding is revoked", async () => {
+    const appState = mockAppState();
+    const initial = { requests: [openRequest()], creation: NO_CREATION };
+    const harness = encounterApi(initial, {});
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+    const reject = () => screen.findByRole("button", { name: "Rechazar" });
+    const reason = () => screen.getByLabelText("Motivo (opcional)");
+    await user.click(await reject());
+    await user.type(reason(), "Private reply");
+    await act(async () => appState("background"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => appState("active"));
+    await screen.findByRole("dialog");
+    expect(reason()).toHaveProperty("value", "Private reply");
+    await act(async () => appState("background"));
+    harness.state.list = {
+      creation: { blockedReason: "permission", teams: [], scopes: [] },
+      requests: [
+        openRequest({
+          allowedActions: [],
+          respondAs: null,
+          blockedActions: [{ action: "reject", reason: "permission" }],
+        }),
+      ],
+    };
+    await act(async () => appState("active"));
+    await screen.findByText(
+      "Solo el capitán rival o el organizador pueden responder a esta propuesta.",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    harness.state.list = initial;
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    const restored = await reject();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(restored);
+    expect(reason()).toHaveProperty("value", "");
+    expect(harness.sent).toEqual([]);
   });
 
   it("closes a stale answer and explains it after a version conflict", async () => {

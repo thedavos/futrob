@@ -177,11 +177,13 @@ npm run api
 - A growing `retry_scheduled` queue indicates transient degradation. `dead` jobs require operator
   review after the upstream or schema issue is understood; replaying the same successful job is safe.
 
-### Match Center rollout for existing reversed EA legs
+### Match Center rollout for existing EA team attribution
 
 After deploying the per-leg statistics projection, identify competitions with an approved
-slot whose recorded teams run opposite to the fixture. Use a read-only session on the
-intended environment and retain this list with the rollout record. The general
+provider slot whose recorded teams differ from the fixture. An explicit null records an
+unmatched club. A legacy slot with neither attribution field uses the fixture order.
+Use a read-only session on the intended environment and retain this list with the rollout
+record. The general
 `standings:rebuild` scan only selects legacy tables and active deductions, so it can miss
 current tables with incorrect player and team contributions.
 
@@ -192,8 +194,10 @@ JOIN encounter_schedule_snapshots AS e
   USING (organization_id, competition_id, encounter_id)
 CROSS JOIN LATERAL jsonb_array_elements(r.slots) AS slot
 WHERE r.status = 'approved'
-  AND slot->>'homeTeamId' = e.away_team_id
-  AND slot->>'awayTeamId' = e.home_team_id
+  AND COALESCE(slot->>'source', 'provider') = 'provider'
+  AND (slot ? 'homeTeamId' OR slot ? 'awayTeamId')
+  AND (slot->>'homeTeamId' IS DISTINCT FROM e.home_team_id
+       OR slot->>'awayTeamId' IS DISTINCT FROM e.away_team_id)
 ORDER BY 1, 2;
 ```
 
@@ -204,8 +208,8 @@ ORDER BY 1, 2;
    once per pair. Record the projection counts. A 409 leaves the competition unchanged.
    Refer the bracket conflict to the organizer before retrying.
 3. Check points against the recorded scores, competition rules and deductions. Verify the
-   scorer and both teams against the approved slot IDs, including mixed-orientation series.
-   Compare result IDs, revisions and slots with the originals. Keep failures on the rollout
+   scorer and both teams against the approved slot IDs, including mixed-orientation series and
+   unmatched clubs. Compare result IDs, revisions and slots with the originals. Keep failures on the rollout
    list until verified. Never reapprove a result to refresh its projection.
 
 ## Layout

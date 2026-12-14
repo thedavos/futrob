@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -107,6 +108,8 @@ function serve(config: {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://web.test");
+      if (url.pathname === "/api/v1/authorization/effective-access/batch")
+        return fx.accessBatch(init);
       if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
       const method = init?.method ?? "GET";
       if (url.pathname === MATCH_CENTER && method === "GET") {
@@ -606,8 +609,10 @@ describe("Operator dispute review in the Match Center", () => {
     const user = userEvent.setup();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access/batch")
+          return fx.accessBatch(init);
         if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           return Response.json(
@@ -663,8 +668,10 @@ describe("Operator dispute review in the Match Center", () => {
     });
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access/batch")
+          return fx.accessBatch(init);
         if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           return Response.json(
@@ -724,8 +731,10 @@ describe("Operator dispute review in the Match Center", () => {
     let viewReads = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access/batch")
+          return fx.accessBatch(init);
         if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           viewReads += 1;
@@ -772,8 +781,10 @@ describe("Operator dispute review in the Match Center", () => {
     let approvedElsewhere = false;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access/batch")
+          return fx.accessBatch(init);
         if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           return Response.json(
@@ -823,8 +834,10 @@ describe("Operator dispute review in the Match Center", () => {
     let phase: "approved" | "voided" | "down" = "approved";
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access/batch")
+          return fx.accessBatch(init);
         if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           if (phase === "down") return failure(503, "api.unavailable");
@@ -934,8 +947,10 @@ describe("Operator dispute review in the Match Center", () => {
       });
       vi.stubGlobal(
         "fetch",
-        vi.fn(async (input: RequestInfo | URL) => {
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
           const url = new URL(String(input), "https://web.test");
+          if (url.pathname === "/api/v1/authorization/effective-access/batch")
+            return fx.accessBatch(init);
           if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
           if (url.pathname === MATCH_CENTER) {
             if (!refreshed) {

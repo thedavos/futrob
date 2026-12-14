@@ -16,32 +16,9 @@ function matchesScope(scope: Scope, { encounter }: GetMatchCenterResponse) {
   );
 }
 
-/** Recheck the exact encounter after delivery of a fresh server read. */
-export async function verifyMatchCenterAccess(
-  client: FutrobClient,
-  scope: Scope,
-  data: GetMatchCenterResponse,
-  signal: AbortSignal,
-): Promise<"allowed" | "forbidden" | "not_found"> {
-  if (!matchesScope(scope, data)) return "not_found";
-  const { organizationId, competitionId, encounterId, actorId } = scope;
-  if (signal.aborted) return "forbidden";
-  const access = await client.authorization.getEffectiveAccess(
-    { organizationId, competitionId, encounterId },
-    ["encounters.read"],
-    { signal },
-  );
-  return (!actorId || access.actorId === actorId) &&
-    access.permissions.some(
-      ({ permission, allowed }) => permission === "encounters.read" && allowed,
-    )
-    ? "allowed"
-    : "forbidden";
-}
-
-// Recheck every grant represented by the preload. A player may still read the
+// Recheck every grant represented by the response. A player may still read the
 // fixture after losing access to EA evidence, a team dossier or operator actions.
-function preloadGrants(
+function sectionGrants(
   { organizationId, competitionId, encounterId }: Scope,
   data: GetMatchCenterResponse,
 ) {
@@ -77,8 +54,49 @@ function preloadGrants(
   return requests;
 }
 
-/** Consume intent data only after a fresh scoped batch. On a partial revocation
- * let the endpoint rebuild all sections together, without guessing the new role. */
+/** A response can cross a permission change even when it came from a direct GET. */
+async function checkSections(
+  client: FutrobClient,
+  scope: Scope,
+  data: GetMatchCenterResponse,
+  signal: AbortSignal,
+) {
+  if (signal.aborted) return "forbidden";
+  if (!matchesScope(scope, data)) return "not_found";
+  const requests = sectionGrants(scope, data);
+  const { results } = await client.authorization.getEffectiveAccessBatch(requests, { signal });
+  const actor = scope.actorId ?? results[0]?.actorId;
+  const scopesMatch = requests.every(({ scope: expected }, index) => {
+    const grant = results[index];
+    return (
+      grant &&
+      grant.actorId === actor &&
+      grant.scope.organizationId === expected.organizationId &&
+      grant.scope.competitionId === expected.competitionId &&
+      grant.scope.encounterId === expected.encounterId &&
+      grant.scope.teamId === expected.teamId
+    );
+  });
+  const allowed = (index: number, permission: string) =>
+    results[index]?.permissions.some((p) => p.permission === permission && p.allowed);
+  if (signal.aborted || !scopesMatch || !allowed(0, "encounters.read")) return "forbidden";
+  return requests.every(({ permissions }, i) => permissions?.every((p) => allowed(i, p)))
+    ? "allowed"
+    : "changed";
+}
+
+export async function verifyMatchCenterAccess(
+  client: FutrobClient,
+  scope: Scope,
+  data: GetMatchCenterResponse,
+  signal: AbortSignal,
+): Promise<"allowed" | "forbidden" | "not_found"> {
+  const access = await checkSections(client, scope, data, signal);
+  return access === "changed" ? "forbidden" : access;
+}
+
+/** Allow one fresh read after partial revocation. If its grants also changed,
+ * withhold the dossier until another visit instead of looping or showing it. */
 export async function readAuthorizedMatchCenter(
   client: FutrobClient,
   scope: Scope,
@@ -86,31 +104,13 @@ export async function readAuthorizedMatchCenter(
   preload?: GetMatchCenterResponse,
 ): Promise<GetMatchCenterResponse | "forbidden" | "not_found"> {
   if (signal.aborted) return "forbidden";
-  if (preload) {
-    if (!matchesScope(scope, preload)) return "not_found";
-    const requests = preloadGrants(scope, preload);
-    const { results } = await client.authorization.getEffectiveAccessBatch(requests, { signal });
-    const actor = scope.actorId ?? results[0]?.actorId;
-    const authorized = requests.every(({ scope: expected }, index) => {
-      const grant = results[index];
-      return (
-        grant &&
-        grant.actorId === actor &&
-        grant.scope.organizationId === expected.organizationId &&
-        grant.scope.competitionId === expected.competitionId &&
-        grant.scope.encounterId === expected.encounterId &&
-        grant.scope.teamId === expected.teamId
-      );
-    });
-    const allowed = (index: number, permission: string) =>
-      results[index]?.permissions.some((p) => p.permission === permission && p.allowed);
-    if (signal.aborted || !authorized || !allowed(0, "encounters.read")) return "forbidden";
-    if (requests.every(({ permissions }, i) => permissions?.every((p) => allowed(i, p))))
-      return preload;
-  }
-  const data = await client.encounters.getMatchCenter(scope.organizationId, scope.encounterId, {
-    signal,
-  });
-  const access = await verifyMatchCenterAccess(client, scope, data, signal);
-  return access === "allowed" ? data : access;
+  const read = () =>
+    client.encounters.getMatchCenter(scope.organizationId, scope.encounterId, { signal });
+  const data = preload ?? (await read());
+  const access = await checkSections(client, scope, data, signal);
+  if (access === "allowed") return data;
+  if (access !== "changed") return access;
+  const fresh = await read();
+  const verified = await verifyMatchCenterAccess(client, scope, fresh, signal);
+  return verified === "allowed" ? fresh : verified;
 }

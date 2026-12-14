@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -47,6 +48,8 @@ function serve(
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://web.test");
       const method = init?.method ?? "GET";
+      if (url.pathname === "/api/v1/authorization/effective-access/batch")
+        return fx.accessBatch(init);
       if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
       const product = /^\/api\/v1\/organizations\/org-1\/encounters\/([^/]+)(\/.*)?$/.exec(
         url.pathname,
