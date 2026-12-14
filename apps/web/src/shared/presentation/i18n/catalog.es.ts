@@ -293,6 +293,36 @@ export const es = {
   "bracket.filter.allTeams": "Todos los equipos",
   "bracket.filter.summary": ({ shown, total }) =>
     `${shown} de ${total} cruces destacados. El cuadro conserva su estructura.`,
+  "portal.bracket.empty.pending": "Cuadro pendiente",
+  "portal.bracket.empty.finished": "Sin cuadro publicado",
+  "portal.bracket.empty.notApplicable": "Sin eliminatorias",
+  "portal.bracket.empty.league-playoffs": "Aquí verás los cruces de playoffs cuando se publiquen.",
+  "portal.bracket.empty.groups-knockout":
+    "Aquí verás los cruces de la fase eliminatoria cuando se publiquen.",
+  "portal.bracket.empty.knockout": "Aquí verás los cruces de la primera ronda cuando se publiquen.",
+  "portal.bracket.empty.league": "Esta liga se juega por jornadas y se decide en la tabla.",
+  "portal.bracket.empty.swiss": "El sistema suizo se juega por rondas y se decide en la tabla.",
+  "portal.bracket.team": "Equipo",
+  "portal.bracket.missingTeam":
+    "El equipo ya no figura en el cuadro. Se muestran todos los equipos.",
+  "portal.bracket.homeWon": ({ home, away }) => `Ganó ${home} ante ${away}`,
+  "portal.bracket.awayWon": ({ home, away }) => `${home} perdió ante ${away}`,
+  "portal.bracket.kickoff": ({ date, city }) => `${date} en ${city}`,
+  "portal.bracket.openTie": ({ round, order, home, away }) =>
+    `Ver cruce ${order} de la ronda ${round} · ${home} · ${away}`,
+  "portal.bracket.follow": ({ team }) => `Seguir a ${team}`,
+  "portal.bracket.viewFinal": "Ver final",
+  "portal.bracket.nextTie": "Siguiente cruce",
+  "portal.bracket.viewSource": "Ver cruce",
+  "portal.bracket.returnToTie": ({ round, order }) =>
+    `Volver al cruce ${order} de la ronda ${round}`,
+  "portal.bracket.rounds": "Rondas",
+  "portal.bracket.jump": ({ round }) => `Ir a la ronda ${round}`,
+  "portal.bracket.locate": ({ label }) => `Ver en el cuadro · ${label}`,
+  "portal.bracket.back": ({ team }) => `Volver al resumen de ${team}`,
+  "portal.bracket.firstLeg": "Ida",
+  "portal.bracket.secondLeg": "Vuelta",
+  "portal.bracket.undecided": "Ganador por definir",
   "bracket.filter.clear": "Quitar filtro",
   "bracket.list.matchup": ({ away, home }) => `${home} vs ${away}`,
   "bracket.list.noneForTeam": "Este equipo no juega cruces de esta ronda.",
@@ -1021,9 +1051,11 @@ export const es = {
   "sanctions.list.empty.title": "Sin sanciones",
   "sanctions.list.empty.description":
     "Cuando sanciones a un equipo o a un jugador aparecerá aquí, con su motivo y quién la impuso.",
-  "sanctions.list.notFound.title": "Sanciones no disponibles",
-  "sanctions.list.notFound.description":
-    "Esta competición no es de esta organización o tu cuenta no puede ver sus sanciones.",
+  "sanctions.list.forbidden.title": "Sanciones no disponibles",
+  "sanctions.list.forbidden.description":
+    "No tienes permiso para ver las sanciones de esta competición.",
+  "sanctions.list.notFound.title": "Competición no encontrada",
+  "sanctions.list.notFound.description": "No encontramos esta competición en la organización.",
   "sanctions.team.title": "Sanciones",
   "sanctions.team.label": "Sanciones del equipo",
   "sanctions.team.loading": "Cargando las sanciones del equipo",
@@ -4505,6 +4537,8 @@ export const es = {
   "fixture.rounds.count": ({ count }) => (Number(count) === 1 ? "1 jornada" : `${count} jornadas`),
   "fixture.rounds.emptyRound": "Sin enfrentamientos con estos filtros.",
   "fixture.rounds.scroll": ({ stage }) => `Jornadas de ${stage}`,
+  "portal.nav.sections": "Secciones",
+  "portal.nav.open": "Ver todas las secciones",
   "portal.nav.label": "Secciones de la competición",
   "portal.section.cover": "Portada",
   "portal.section.calendar": "Calendario y resultados",
@@ -4513,10 +4547,13 @@ export const es = {
   "portal.section.teams": "Equipos",
   "portal.section.rankings": "Rankings",
   "portal.section.rules": "Reglamento",
-  "portal.status.published": "En juego",
   "portal.status.paused": "En pausa",
   "portal.status.finished": "Finalizada",
+  "portal.header.published": "Publicada",
   "portal.header.eyebrow": "Competición pública",
+  "portal.header.details": "Detalles de la competición",
+  "portal.cover.region": "Región",
+  "portal.cover.dates": "Fechas del torneo",
   "portal.header.teams": ({ count }) => (count === 1 ? "1 equipo" : `${count} equipos`),
   "portal.header.timeZone": ({ zone }) => `Horarios en ${zone}`,
   "portal.header.share": "Compartir",
@@ -4631,6 +4668,12 @@ export const es = {
       : "Espera un momento antes de volver a preparar la imagen.",
   "portal.resultShare.error": "No pudimos preparar la imagen",
   "portal.resultShare.unavailable": "Este resultado ya no está disponible.",
+  "portal.share.link": "Enlace público",
+  "portal.share.select": "Selecciona la dirección y elige «Copiar».",
+  "portal.share.manual": "No se pudo copiar el enlace. Selecciónalo y cópialo para compartirlo.",
+  "portal.team.backCover": "Volver a la portada",
+  "portal.team.backStandings": "Volver a la tabla",
+  "portal.team.calendar": ({ team }) => `Ver partidos de ${team}`,
   "portal.header.champion": ({ team }) => `Campeón: ${team}`,
   "portal.header.progress": ({ official, total }) =>
     `Partidos publicados · ${official} de ${total} oficiales`,
@@ -4650,6 +4693,9 @@ export const es = {
   "portal.notFound.description":
     "Revisa el enlace. Si es correcto, la competición todavía no está publicada.",
   "portal.notFound.action": "Ir a Futrob",
+  "portal.cover.localTime": "Tu hora",
+  "portal.cover.tournamentTime": ({ city }) => `Torneo · ${city}`,
+  "portal.cover.viewerTime": ({ city }) => `Tu hora · ${city}`,
   "portal.cover.podium": "Podio oficial",
   "portal.cover.podium.points": "pts",
   "portal.cover.podium.record": ({ wins, draws, losses }) => `${wins}G · ${draws}E · ${losses}P`,
@@ -4659,23 +4705,54 @@ export const es = {
   "portal.cover.featured.awaiting": "Pendiente de resultado",
   "portal.cover.standings": "Tabla oficial",
   "portal.cover.standingsLink": "Ver tabla completa",
+  "portal.cover.standingsGap": ({ count }) =>
+    count === 1 ? "1 equipo intermedio" : `${count} equipos intermedios`,
   "portal.cover.leaders": "Líderes individuales",
   "portal.cover.rankingsLink": "Ver rankings",
   "portal.cover.leadersEmpty": "Los líderes aparecen cuando se oficialicen estadísticas.",
   "portal.cover.matchesPlayed": ({ count }) => `${count} PJ`,
   "portal.cover.upcoming": "Próximos enfrentamientos",
-  "portal.cover.upcoming.empty": "No quedan enfrentamientos por jugar.",
+  "portal.cover.upcoming.empty": "No hay próximos partidos programados.",
   "portal.cover.results": "Últimos resultados",
+  "portal.cover.finished.title": "Competición finalizada",
+  "portal.cover.finished.description": "Sin resultados oficiales publicados.",
   "portal.cover.results.empty": "Aún no hay resultados oficiales.",
+  "portal.cover.viewRound": ({ round }) => `Ver jornada ${round}`,
   "portal.cover.calendarLink": "Ver calendario completo",
-  "portal.noFixture.title": "El calendario aún no está publicado",
-  "portal.noFixture.description":
-    "Cuando la organización genere el fixture, verás aquí cada jornada y sus resultados.",
+  "portal.noFixture.title": "Calendario pendiente",
+  "portal.noFixture.description": "Aquí verás los partidos cuando se publiquen.",
+  "portal.calendar.filters": "Jornada y estado",
+  "portal.calendar.matchday": "Jornada",
+  "portal.calendar.status": "Estado",
+  "portal.calendar.highlights": "Resumen del calendario",
+  "portal.calendar.empty.title": "Aún no hay partidos",
+  "portal.calendar.empty.finished": "No hay partidos publicados",
+  "portal.calendar.empty.description":
+    "Las fechas y los rivales aparecerán aquí cuando se publique el calendario.",
+  "portal.calendar.empty.teams": ({ count }) =>
+    count === 1 ? "1 equipo confirmado" : `${count} equipos confirmados`,
+  "portal.calendar.empty.rules": "Ver reglamento",
+  "portal.calendar.jump": ({ round, match }) => `Ir al partido · ${round} · ${match}`,
+  "portal.calendar.back": "Volver al resumen",
   "portal.calendar.round": ({ round }) => `Jornada ${round}`,
+  "portal.calendar.previousRound": "Jornada anterior",
+  "portal.calendar.nextRound": "Jornada siguiente",
+  "portal.calendar.previousDay": "Fecha anterior",
+  "portal.calendar.nextDay": "Fecha siguiente",
+  "portal.calendar.previousBlock": "Jornadas anteriores",
+  "portal.calendar.nextBlock": "Siguientes jornadas",
+  "portal.calendar.roundRange": ({ first, last }) => `Jornadas ${first}–${last}`,
+  "portal.calendar.chooseRound": "Ir a otra jornada",
+  "portal.calendar.previousMonth": "Mes anterior con partidos",
+  "portal.calendar.nextMonth": "Siguiente mes con partidos",
+  "portal.calendar.chooseDay": "Ir a otra fecha",
+  "portal.calendar.roundShort": ({ round }) => `J${round}`,
   "portal.calendar.views.label": "Vista del calendario",
   "portal.calendar.views.rounds": "Por jornadas",
   "portal.calendar.views.agenda": "Agenda",
   "portal.calendar.filter.team": "Filtrar por equipo",
+  "portal.calendar.noTeamMatches": "Sin partidos",
+  "portal.calendar.selectedTeam": "Equipo seleccionado",
   "portal.calendar.filter.allTeams": "Todos los equipos",
   "portal.calendar.filter.round": "Filtrar por jornada",
   "portal.calendar.filter.allRounds": "Todas las jornadas",
@@ -4685,10 +4762,29 @@ export const es = {
   "portal.calendar.summary": ({ shown, total }) =>
     shown === total
       ? total === 1
-        ? "1 enfrentamiento"
-        : `${total} enfrentamientos`
-      : `Mostrando ${shown} de ${total} enfrentamientos`,
+        ? "1 partido"
+        : `${total} partidos`
+      : `${shown} de ${total} partidos`,
+  "portal.calendar.groupOfficial": ({ official, total }) =>
+    official === total
+      ? `${total} oficiales`
+      : `${official} ${official === 1 ? "oficial" : "oficiales"} de ${total}`,
   "portal.calendar.roundSummary": ({ official, total }) => `${official} de ${total} oficiales`,
+  "portal.calendar.filteredEmpty.teamTitle": ({ round, status }) => {
+    const title =
+      status === "scheduled"
+        ? "Sin partidos programados"
+        : status === "official"
+          ? "Sin resultados oficiales"
+          : status === "awaiting_result"
+            ? "Sin partidos pendientes de resultado"
+            : "Sin partidos";
+    return round === "" ? title : `${title} en la jornada ${round}`;
+  },
+  "portal.calendar.filteredEmpty.teamDescription": ({ team, count }) =>
+    `${team} tiene ${count === 1 ? "1 partido" : `${count} partidos`} en el calendario. Puedes ${count === 1 ? "verlo" : "verlos"} sin filtrar por jornada ni estado.`,
+  "portal.calendar.filteredEmpty.teamAction": ({ team, count }) =>
+    count === 1 ? `Ver el partido de ${team}` : `Ver los ${count} partidos de ${team}`,
   "portal.calendar.filteredEmpty.title": "No hay enfrentamientos con estos filtros",
   "portal.calendar.filteredEmpty.description":
     "Prueba cambiando el equipo, la jornada o el estado seleccionado.",
@@ -4701,11 +4797,24 @@ export const es = {
   "portal.encounter.status.closed": "Cerrado",
   "portal.encounter.versus": "vs",
   "portal.encounter.label": ({ home, away }) => `${home} contra ${away}`,
+  "portal.encounter.matchShort": ({ number }) => `P${number}`,
   "portal.encounter.score": ({ score }) => `Resultado oficial ${score}`,
+  "portal.standings.cut": "Corte de clasificación",
+  "portal.standings.chooseGroup": "Elegir grupo",
+  "portal.standings.previousGroup": "Grupo anterior",
+  "portal.standings.nextGroup": "Grupo siguiente",
+  "portal.standings.shareGroup": ({ group }) => `Compartir ${group}`,
+  "portal.standings.groups": "Grupos",
+  "portal.standings.more": "Más estadísticas",
+  "portal.standings.less": "Menos estadísticas",
+  "portal.standings.formUnavailable": "Forma reciente no disponible",
   "portal.standings.caption": "Tabla oficial, calculada solo con resultados oficializados.",
   "portal.standings.empty.title": "Aún no hay tabla",
-  "portal.standings.empty.description":
-    "La tabla aparece cuando la organización oficializa el primer resultado.",
+  "portal.standings.empty.description": "La tabla aparecerá con el primer resultado oficial.",
+  "portal.viewOrganization": "Ver organización",
+  "portal.viewTeams": "Ver equipos",
+  "portal.viewCover": "Ver portada",
+  "portal.viewCalendar": "Ver calendario",
   "portal.standings.col.wins": "G",
   "portal.standings.col.wins.full": "Ganados",
   "portal.standings.col.draws": "E",
@@ -4722,18 +4831,26 @@ export const es = {
   "portal.bracket.encounter": ({ order }) => `Cruce ${order}`,
   "portal.bracket.side.bye": "Descanso",
   "portal.bracket.side.winner": ({ round, order }) => `Ganador del cruce ${order} (ronda ${round})`,
+  "portal.bracket.side.winnerShort": ({ order }) => `Ganador del cruce ${order}`,
   "portal.bracket.side.groupRank": ({ group, rank }) => `${rank}.º del grupo ${group}`,
   "portal.bracket.side.stageRank": ({ rank }) => `${rank}.º de la fase anterior`,
   "portal.bracket.side.pending": "Por definir",
-  "portal.teams.empty.title": "Aún no hay equipos confirmados",
+  "portal.teams.empty.title": "Sin equipos confirmados",
   "portal.teams.empty.description":
-    "Los equipos aparecen aquí cuando la organización aprueba su inscripción.",
+    "Los equipos aparecerán aquí cuando la organización apruebe su inscripción.",
   "portal.teams.search": "Buscar equipo",
   "portal.teams.filteredEmpty.title": "Sin equipos coincidentes",
-  "portal.teams.filteredEmpty.description": "No encontramos ningún equipo con ese nombre.",
-  "portal.teams.clearSearch": "Limpiar búsqueda",
+  "portal.directory.filteredEmpty.description": "Prueba con otro nombre o borra los filtros.",
+  "portal.directory.clearSearch": "Limpiar búsqueda",
+  "portal.directory.editFilters": "Editar filtros",
+  "portal.organization.allCompetitions": "Todas las competiciones",
   "portal.teams.viewCalendar": "Ver partidos",
-  "portal.teams.unranked": "Sin partidos oficiales aún",
+  "portal.teams.deduction": "Sanción",
+  "portal.teams.standingsUnavailable": "No se pudo cargar la tabla de posiciones.",
+  "portal.teams.unranked": "Sin posición publicada",
+  "portal.teams.group": "Grupo",
+  "portal.teams.allGroups": "Todos los grupos",
+  "portal.team.position": ({ position, table }) => `${position}.º · ${table}`,
   "portal.teams.position": ({ position }) => `#${position}`,
   "portal.standings.deducted": ({ count }) => `−${count} pts`,
   "portal.standings.deducted.label": (params) =>
@@ -4744,18 +4861,30 @@ export const es = {
   "portal.organization.eyebrow": "Organización",
   "portal.organization.meta.description": ({ name }) =>
     `Competiciones de ${name} en Futrob: calendario, resultados y tablas oficiales.`,
+  "portal.organization.noDates": "Sin fechas publicadas",
+  "portal.organization.search": "Buscar competición",
+  "portal.organization.filteredEmpty": "Sin coincidencias",
+  "portal.organization.otherStatuses": ({ count }) =>
+    count === 1
+      ? "Hay 1 competición en otro estado."
+      : `Hay ${count} coincidencias sin el filtro de estado.`,
+  "portal.organization.removeStatus": "Quitar filtro de estado",
+  "portal.organization.calendar": ({ name }) => `Ver partidos de ${name}`,
+  "portal.organization.matches": "Partidos",
   "portal.organization.competitions": "Competiciones",
   "portal.organization.competitionCount": (params) =>
     count(params) === 1 ? "1 competición" : `${count(params)} competiciones`,
-  "portal.organization.empty.title": "Aún no hay competiciones públicas",
+  "portal.organization.showAll": (params) => `Ver las ${count(params)}`,
+  "portal.organization.empty.title": "No hay torneos en la lista",
   "portal.organization.empty.description":
-    "Las competiciones aparecen aquí cuando la organización las publica.",
+    "Si te compartieron un torneo, abre el enlace del mensaje.",
   "portal.organization.loading": "Cargando la organización",
   "portal.organization.error.title": "No pudimos cargar esta organización",
   "portal.organization.notFound.title": "Esta organización no está disponible",
   "portal.organization.notFound.description": "Revisa el enlace e inténtalo de nuevo.",
   "portal.team.meta.description": ({ team, competition }) =>
     `Plantilla, resultados oficiales y posición de ${team} en ${competition}.`,
+  "portal.team.backList": "Volver a la lista",
   "portal.team.back": "Todos los equipos",
   "portal.team.standings": "Posición en la tabla",
   "portal.team.standings.overall": "Tabla general",
@@ -4768,6 +4897,12 @@ export const es = {
   "portal.team.notFound.description":
     "Puede que ya no participe en esta competición. Revisa la lista de equipos.",
   "portal.team.notFound.action": "Ver equipos",
+  "portal.rankings.teamLeader": ({ position }) => `Líder del equipo · N.º ${position} general`,
+  "portal.rankings.ahead": ({ value, player }) => `+${value} sobre ${player}`,
+  "portal.rankings.sameValue": ({ player }) => `Misma cifra que ${player}`,
+  "portal.rankings.details": "Detalles",
+  "portal.rankings.missingTeam":
+    "El equipo no figura en este ranking. Se muestran todos los equipos.",
   "portal.rankings.kinds": "Tipo de ranking",
   "portal.rankings.col.player": "Jugador",
   "portal.rankings.col.team": "Equipo",
@@ -4777,11 +4912,22 @@ export const es = {
   "portal.rankings.col.perMatch.full": "Promedio por partido jugado",
   "portal.rankings.summary.perMatch": "Mejor ritmo por PJ",
   "portal.rankings.summary.perMatchRatingHint": "El rating ya es un promedio por partido.",
-  "portal.rankings.empty.title": "Aún no hay datos para este ranking",
-  "portal.rankings.empty.description":
-    "Los rankings se calculan con las estadísticas de los partidos oficializados.",
+  "portal.rankings.empty.title.scorer": "Sin datos de goleadores",
+  "portal.rankings.empty.title.assister": "Sin datos de asistencias",
+  "portal.rankings.empty.title.rating": "Sin datos de rating",
+  "portal.rankings.empty.title.mvp": "Sin datos de MVP",
+  "portal.rankings.empty.title.goalkeeper": "Sin datos de porteros",
+  "portal.rankings.empty.description.scorer":
+    "Se suman los goles de cada jugador en partidos oficiales.",
+  "portal.rankings.empty.description.assister":
+    "Se suman las asistencias de cada jugador en partidos oficiales.",
+  "portal.rankings.empty.description.rating":
+    "Se compara el rating medio de EA en partidos oficiales.",
+  "portal.rankings.empty.description.mvp":
+    "Se cuentan los premios MVP de cada jugador en partidos oficiales.",
+  "portal.rankings.empty.description.goalkeeper":
+    "Se ordena por paradas en partidos oficiales. En caso de empate, va primero quien recibió menos goles.",
   "portal.rules.competitionTitle": "Reglas de la competición",
-  "portal.rules.format": "Formato",
   "portal.rules.teams": "Equipos",
   "portal.rules.teams.range": ({ min, max }) => `De ${min} a ${max}`,
   "portal.rules.teams.min": ({ min }) => `Desde ${min}`,
@@ -4790,9 +4936,23 @@ export const es = {
   "portal.rules.roster.default": "La de la plataforma",
   "portal.rules.stage.regular": "Fase regular",
   "portal.rules.stage.knockout": "Eliminatorias",
+  "portal.viewTable": "Ver tabla",
+  "portal.rules.bracketLink": "Ver cuadro",
   "portal.rules.points": "Puntos (victoria, empate, derrota)",
   "portal.rules.matches": "Partidos oficiales por enfrentamiento",
-  "portal.rules.resolution": "Cómo se decide un enfrentamiento",
+  "portal.rules.pointValue": (params) =>
+    Math.abs(count(params)) === 1 ? `${params.points} pt` : `${params.points} pts`,
+  "portal.rules.stagePoints": "Puntos de la etapa",
+  "portal.rules.matchesPerTie": ({ count }) =>
+    count === 1 ? "1 partido oficial por cruce" : `${count} partidos oficiales por cruce`,
+  "portal.rules.tableOrder": "Orden de la tabla",
+  "portal.rules.seed": "Orden inicial de los equipos",
+  "portal.rules.buchholz":
+    "Buchholz suma los puntos de los rivales con resultado oficial. Cada descanso añade los puntos del propio equipo al cálculo.",
+  "portal.rules.resolution.wins": "Avanza el equipo que gana más partidos.",
+  "portal.rules.aggregate":
+    "Avanza quien marca más goles entre los dos partidos. El gol de visitante no desempata.",
+  "portal.rules.pending": "Si hay empate, el pase queda pendiente de revisión.",
   "portal.rules.resolution.independent_matches": "Cada partido suma por separado",
   "portal.rules.resolution.aggregate_score": "Marcador global",
   "portal.rules.rescheduling": "Reprogramaciones",
@@ -4800,9 +4960,8 @@ export const es = {
   "portal.rules.rescheduling.limited": ({ count, hours }) =>
     `Hasta ${count} por equipo, con ${hours} h de aviso`,
   "portal.rules.rescheduling.unlimited": ({ hours }) => `Sin límite, con ${hours} h de aviso`,
-  "portal.rules.empty.title": "El reglamento aún no está publicado",
-  "portal.rules.empty.description":
-    "La organización todavía no ha guardado las reglas de esta competición.",
+  "portal.rules.empty.title": "Sin reglas publicadas",
+  "portal.confirmedTeams": ({ count }) => (count === 1 ? "1 confirmado" : `${count} confirmados`),
   "competition.overview.viewPortal": "Ver portal público",
   "common.breadcrumb": "Migas de pan",
   "auth.tunnel.headlinePrefix": "Haz que tu torneo se juegue",

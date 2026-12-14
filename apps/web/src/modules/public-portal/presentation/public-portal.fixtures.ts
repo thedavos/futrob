@@ -114,6 +114,24 @@ const groupRow = (position: number, teamName: string, wins: number, losses: numb
   form: [],
 });
 
+/** Both featured clubs are outside the top five, in reverse fixture order. */
+export const publicCoverStandingsFixture: GetPublicStandingsResponse["standings"] = {
+  ...publicStandingsFixture,
+  qualifyingSpots: 4,
+  rows: [
+    groupRow(1, "Deportivo Este", 9, 1),
+    groupRow(2, "Unión Oeste", 8, 2),
+    groupRow(3, "Sporting Lima", 7, 3),
+    groupRow(4, "FC Capital", 6, 4),
+    groupRow(5, "Costa Azul", 5, 5),
+    groupRow(6, "Club Central", 4, 6),
+    { ...groupRow(7, "Real Sur", 4, 6), points: 9, pointsDeducted: 3, teamRef: "Zk3pQ9wX1aB2" },
+    groupRow(8, "La Victoria", 3, 7),
+    groupRow(9, "Puerto FC", 2, 8),
+    groupRow(10, "Atlético Norte", 1, 9),
+  ],
+};
+
 /** Groups stage (#359): one table per group, each with its own cut. */
 export const publicGroupStandingsFixture: GetPublicStandingsResponse["standings"] = {
   tables: [

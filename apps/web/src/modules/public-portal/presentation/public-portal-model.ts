@@ -86,6 +86,13 @@ export function portalOrganizationPath(organizationSlug: string): string {
   return shadowedBySitePage(organizationSlug) ? `/o/${slug}` : `/${slug}`;
 }
 
+export function portalOrganizationLink(organizationSlug: string) {
+  return {
+    to: shadowedBySitePage(organizationSlug) ? "/o/$organizationSlug" : "/$organizationSlug",
+    params: { organizationSlug },
+  } as const;
+}
+
 /** True for a slug whose top-level path belongs to a site page. */
 export function shadowedBySitePage(organizationSlug: string): boolean {
   return RESERVED_ORGANIZATION_SLUGS.has(organizationSlug);
@@ -125,17 +132,17 @@ export function portalSectionFromPathname(pathname: string): PortalSection {
   }
 }
 
+/** Search contract for `/$organizationSlug/$competitionKey/calendar`, supporting team deep links. */
+export const portalCalendarSearchSchema = z.object({
+  team: z.string().min(1).max(120).optional().catch(undefined),
+});
+
 /**
  * Search contract for `/$organizationSlug/$competitionKey/rankings`. Shared by the route loader
  * and the pending frame skeleton so deep links keep their ranking kind while identity loads.
  */
-export const portalRankingSearchSchema = z.object({
+export const portalRankingSearchSchema = portalCalendarSearchSchema.extend({
   kind: publicRankingKindSchema.optional().catch(undefined),
-});
-
-/** Search contract for `/$organizationSlug/$competitionKey/calendar`, supporting team deep links. */
-export const portalCalendarSearchSchema = z.object({
-  team: z.string().min(1).max(120).optional().catch(undefined),
 });
 
 /** Validated ranking kind from a URL search string, defaulting to `scorer` when missing or invalid. */
@@ -204,13 +211,20 @@ export function zonedDateKey(iso: string, timeZone: string): string {
   return `${year}-${month}-${day}`;
 }
 
-export function calendarDayLabel(iso: string, timeZone: string, locale: string): string {
-  return getDateTimeFormat(locale, {
-    weekday: "long",
+export function calendarDayLabel(
+  iso: string,
+  timeZone: string,
+  locale: string,
+  style: "long" | "short" = "long",
+): string {
+  const label = getDateTimeFormat(locale, {
+    weekday: style,
     day: "numeric",
-    month: "long",
+    month: style,
+    year: style === "long" ? "numeric" : undefined,
     timeZone,
   }).format(new Date(iso));
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
 }
 
 type RoundIdentity = Pick<PublicCalendarEntryDto, "roundNumber" | "roundRef" | "stageKind">;
@@ -394,10 +408,13 @@ export function featuredCoverEncounter(
 }
 
 export {
+  featuredStandings,
+  type FeaturedStandings,
   publicRankingSummary,
   publicStandingsCut,
   publicStandingsSummary,
   publicStandingsTables,
+  rankingComparisonLabel,
   rankingUsesPerMatchRate,
   type PublicRankingSummary,
   type PublicStandingsGoalsLeader,

@@ -1,4 +1,3 @@
-import { standingsTimestamp } from "./public-portal-summary-model.ts";
 import { CheckCircleIcon, ShieldIcon, SoccerBallIcon, TrophyIcon } from "@phosphor-icons/react";
 import type { GetPublicStandingsResponse } from "@futrob/api-contracts";
 import { StatHint } from "@futrob/ui";
@@ -37,7 +36,13 @@ function goalsLeaderHint(
   return null;
 }
 
-export function PortalStandingsSummaryStrip({ standings }: { readonly standings: Standings }) {
+export function PortalStandingsSummaryStrip({
+  standings,
+  updated,
+}: {
+  readonly standings: Standings;
+  readonly updated: string | null;
+}) {
   const { locale, t } = useI18n();
   const summary = publicStandingsSummary(standings);
   const integer = getNumberFormat(locale);
@@ -46,7 +51,6 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
     maximumFractionDigits: 1,
   });
   const unavailable = t("standings.summary.unavailable");
-  const updated = standings.updatedAt ? standingsTimestamp(standings.updatedAt, locale) : null;
 
   const leaderHint = (() => {
     if (!summary.leader) return null;

@@ -86,15 +86,20 @@ export function PortalRulesLoading() {
 function PortalTeamBones() {
   return (
     <div {...applyStyles(teamStyles.stack)}>
-      <div {...applyStyles(teamStyles.identity)}>
-        <Skeleton {...applyStyles(teamStyles.crest, teamStyles.crestBone)} />
-        <Skeleton {...applyStyles(teamStyles.nameBone)} />
+      <div {...applyStyles(teamStyles.actions)}>
+        <Skeleton {...applyStyles(teamStyles.actionBone)} />
+        <Skeleton {...applyStyles(teamStyles.actionBone)} />
       </div>
       <div {...applyStyles(teamStyles.columns)}>
-        <Skeleton {...applyStyles(teamStyles.blockBone)} />
+        <div {...applyStyles(teamStyles.main)}>
+          <div {...applyStyles(teamStyles.identity)}>
+            <Skeleton {...applyStyles(teamStyles.crest, teamStyles.crestBone)} />
+            <Skeleton {...applyStyles(teamStyles.nameBone)} />
+          </div>
+          <Skeleton {...applyStyles(teamStyles.blockBone)} />
+        </div>
         <Skeleton {...applyStyles(teamStyles.blockBone)} />
       </div>
-      <Skeleton {...applyStyles(teamStyles.blockBone)} />
     </div>
   );
 }
@@ -108,13 +113,13 @@ export function PortalTeamLoading() {
   );
 }
 
-const TEAM_PAGE_PATH = /\/teams\/[^/]+\/?$/;
+const TEAM_PAGE_PATH = /^\/[^/]+\/[^/]+\/teams\/[^/]+\/?$/;
 
 /** Full portal chrome while the competition identity is still loading. */
 export function PortalFrameLoading() {
   const { t } = useI18n();
   const { pathname, search, searchStr } = useLocation();
-  const section = portalSectionFromPathname(pathname);
+  const section = TEAM_PAGE_PATH.test(pathname) ? null : portalSectionFromPathname(pathname);
   const parsedSearch = portalRankingSearchSchema.safeParse(search);
   const rankingKind =
     section === "rankings"
@@ -124,7 +129,7 @@ export function PortalFrameLoading() {
       : undefined;
   return (
     <PublicPortalLayout busyLabel={t("portal.loading.page")} section={section}>
-      {TEAM_PAGE_PATH.test(pathname) ? (
+      {section === null ? (
         <PortalTeamBones />
       ) : (
         <PortalSectionBones rankingKind={rankingKind} section={section} />

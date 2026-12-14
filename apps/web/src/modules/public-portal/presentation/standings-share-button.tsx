@@ -28,6 +28,7 @@ import { StandingsArchive } from "./standings-archive.tsx";
 import { ShareMessage, SharePanel } from "./result-share-panel.tsx";
 import { ShareGraphic } from "./result-share-dialog.tsx";
 import { styles } from "./result-share-dialog.styles.ts";
+import { standingsStyles } from "./public-portal-standings.styles.ts";
 import { sharedStyles } from "./public-portal-shared.styles.ts";
 import { useShareFormat } from "./use-result-graphic.ts";
 
@@ -39,7 +40,33 @@ type Props = {
   readonly portalRef: PortalRef;
 };
 
-export function StandingsShareButton(props: Props) {
+export function StandingsShareButton({
+  table,
+  updatedAt,
+  portalRef,
+  readStandings,
+}: {
+  readonly table: PublicStandingTableDto;
+  readonly updatedAt: string | null;
+  readonly portalRef?: PortalRef;
+  readonly readStandings?: ReadStandings;
+}) {
+  if (!portalRef || !table.graphic || !updatedAt || !table.rows.length) return null;
+  return (
+    <div {...applyStyles(standingsStyles.metaBar)}>
+      <StandingsShareDialog
+        key={table.graphic.versions[0]}
+        updatedAt={updatedAt}
+        portalRef={portalRef}
+        readStandings={readStandings}
+        graphic={table.graphic}
+        table={table}
+      />
+    </div>
+  );
+}
+
+function StandingsShareDialog(props: Props) {
   const { t } = useI18n();
   const title = t("portal.standingsShare.title");
   const group = props.table.groupLabel;

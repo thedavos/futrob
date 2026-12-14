@@ -14,6 +14,9 @@ import {
   getPublicPortalFixture,
   getPublicPortalResult,
 } from "@/modules/public-portal/server/public-portal.functions.ts";
+import { PortalCalendarLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
+
+const portal = getRouteApi("/$organizationSlug/$competitionKey");
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/calendar")({
   preload: false,
@@ -24,15 +27,15 @@ export const Route = createFileRoute("/$organizationSlug/$competitionKey/calenda
   loader: async ({ params }) => ({
     calendar: sectionRead(await getPublicPortalCalendar({ data: params })),
   }),
+  pendingComponent: PortalCalendarLoading,
   component: PortalCalendarRoute,
 });
 
-const portalRoute = getRouteApi("/$organizationSlug/$competitionKey");
-
 function PortalCalendarRoute() {
-  const { competition, origin, ref: portalRef } = portalRoute.useLoaderData();
+  const { competition, origin, ref: portalRef } = portal.useLoaderData();
   const { calendar: read } = Route.useLoaderData();
   const { team } = Route.useSearch();
+  const navigate = Route.useNavigate();
   return (
     <PortalSectionRead read={read}>
       {({ calendar }) => (
@@ -50,8 +53,18 @@ function PortalCalendarRoute() {
             readResult: (resultRef, signal) =>
               getPublicPortalResult({ data: { ...portalRef, resultRef }, signal }),
           }}
+          approvedTeamCount={competition.approvedTeamCount}
           calendar={calendar}
-          initialTeam={team ?? null}
+          portalRef={portalRef}
+          team={team}
+          status={competition.status}
+          onTeamChange={(next) => {
+            void navigate({
+              search: next ? { team: next } : {},
+              replace: true,
+              resetScroll: false,
+            });
+          }}
         />
       )}
     </PortalSectionRead>

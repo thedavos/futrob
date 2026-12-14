@@ -38,6 +38,5 @@ export const Route = createFileRoute("/o/$organizationSlug")({
 });
 
 function ShadowedOrganizationRoute() {
-  const { competitions, organization } = Route.useLoaderData();
-  return <PortalOrganizationView competitions={competitions} organization={organization} />;
+  return <PortalOrganizationView {...Route.useLoaderData()} />;
 }

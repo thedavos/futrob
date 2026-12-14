@@ -6,6 +6,7 @@ import type {
   ListCompetitionSanctionsResponse,
 } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { RESULT_PERMISSION } from "@futrob/results";
 import {
   applyStyles,
@@ -22,7 +23,7 @@ import rulesUrl from "@/assets/illustration-rules.webp";
 import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
-import { useCan } from "@/shared/presentation/permissions/use-can.ts";
+import { useCan, useCapabilities } from "@/shared/presentation/permissions/use-can.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { RevokeSanctionDialog } from "./revoke-sanction-dialog.tsx";
 import { ImposeSanctionDialog } from "./impose-sanction-dialog.tsx";
@@ -37,9 +38,15 @@ import { styles } from "./sanctions.styles.ts";
 
 export type CompetitionSanctionsState =
   | { readonly kind: "loading" }
-  | { readonly kind: "not_found" }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "not_found"; readonly canOpenOrganization: boolean }
   | { readonly kind: "error"; readonly retry: () => void }
   | { readonly kind: "ready"; readonly data: ListCompetitionSanctionsResponse };
+
+const ORGANIZATION_HOME = {
+  profile: ORGANIZATION_PERMISSION.read,
+  competitions: COMPETITION_PERMISSION.read,
+} as const;
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
 
@@ -59,8 +66,15 @@ export function CompetitionSanctionsRoute(scope: Scope) {
   const manage = useCan(scope, COMPETITION_PERMISSION.sanctionsManage);
   const officialize = useCan(scope, RESULT_PERMISSION.resultApprove);
   const { impose, revoke } = useSanctionCommands(scope.organizationId, scope.competitionId);
+  const refusal = sanctionRefusal(query.error);
+  const home = useCapabilities({ organizationId: scope.organizationId }, ORGANIZATION_HOME, {
+    enabled: refusal === "not_found",
+  });
   const state: CompetitionSanctionsState = (() => {
-    if (sanctionRefusal(query.error)) return { kind: "not_found" };
+    if (refusal === "not_found") {
+      return { kind: refusal, canOpenOrganization: home.profile && home.competitions };
+    }
+    if (refusal) return { kind: refusal };
     if (query.data) return { kind: "ready", data: query.data };
     if (query.isError) {
       return { kind: "error", retry: () => void query.refetch() };
@@ -141,10 +155,10 @@ export function CompetitionSanctionsPageView({
             );
           case "error":
             return <RetryAlert message={t("sanctions.list.error")} retry={state.retry} t={t} />;
-          case "not_found":
+          case "forbidden":
             return (
               <AccessDeniedState
-                description={t("sanctions.list.notFound.description")}
+                description={t("sanctions.list.forbidden.description")}
                 exit={{
                   label: t("common.backToCompetition"),
                   link: (
@@ -154,6 +168,22 @@ export function CompetitionSanctionsPageView({
                     />
                   ),
                 }}
+                title={t("sanctions.list.forbidden.title")}
+              />
+            );
+          case "not_found":
+            return (
+              <AccessDeniedState
+                additionalExit={
+                  state.canOpenOrganization
+                    ? {
+                        label: t("common.backToOrganization"),
+                        link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId" />,
+                      }
+                    : undefined
+                }
+                description={t("sanctions.list.notFound.description")}
+                exit={{ label: t("player.backToWorkspace"), link: <Link to="/player" /> }}
                 title={t("sanctions.list.notFound.title")}
               />
             );
