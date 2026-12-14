@@ -247,7 +247,7 @@ export const styles = stylex.create({
   row: {
     display: "flex",
     flexDirection: "column",
-    gap: space.s3,
+    gap: space.s2,
     paddingBlock: space.s4,
     borderTopWidth: 1,
     borderTopStyle: "solid",
@@ -259,6 +259,7 @@ export const styles = stylex.create({
     paddingTop: 0,
   },
   rowSelected: {
+    paddingBlock: space.s3,
     paddingInline: space.s3,
     borderRadius: "var(--corner-lg)",
     backgroundColor: "color-mix(in oklab, var(--primary) 6%, transparent)",
@@ -319,6 +320,27 @@ export const styles = stylex.create({
   },
   muted: {
     color: colors.mutedForeground,
+  },
+  assignmentActions: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",
+    gap: space.s2,
+  },
+  assignButton: {
+    paddingInline: space.s1,
+    whiteSpace: "normal",
+    height: "auto",
+    minHeight: "max(44px, var(--control-height))",
+    textAlign: "center",
+  },
+  nextStep: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1,
+    paddingBlock: space.s3,
+    paddingInline: space.s4,
+    backgroundColor: colors.surfaceRaised,
+    overflowWrap: "anywhere",
   },
   actions: {
     display: "flex",

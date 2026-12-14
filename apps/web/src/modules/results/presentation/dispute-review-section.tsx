@@ -33,7 +33,7 @@ import {
   type OperatorIntent,
 } from "./dispute-review-draft.ts";
 
-import { readVersionOf, type SelectionRead } from "./selection-draft.ts";
+import { currentSelectionCommand, readVersionOf, type SelectionRead } from "./selection-draft.ts";
 import {
   SelectionHistory,
   SelectionOutcome,
@@ -97,6 +97,7 @@ export function DisputeReviewSection({
   }, [state.kind]);
   if (state.kind === "hidden") return null;
   const read = draft.submission.status === "refused" ? { kind: "forbidden" as const } : state.read;
+  const accepted = currentSelectionCommand(draft, read);
   const format = getDateTimeFormat(locale, {
     timeZone: encounter.competition.timeZone,
     dateStyle: "medium",
@@ -112,7 +113,7 @@ export function DisputeReviewSection({
           </SectionTitle>
           <Caption>{t("encounter.review.description")}</Caption>
           <Text aria-live="polite" as="p" role="status" tone="default" weight="medium">
-            {draft.accepted ? t(`encounter.review.command.${draft.accepted}.success`) : ""}
+            {accepted ? t(`encounter.review.command.${accepted}.success`) : ""}
           </Text>
         </div>
         {read.kind === "ready" ? (
@@ -207,6 +208,17 @@ function ReviewReady({
               t={t}
               view={view}
             />
+            {view.proposals.length > 0 ? (
+              <SelectionProposalList
+                candidates={candidates}
+                encounter={encounter}
+                format={format}
+                t={t}
+                view={view}
+              />
+            ) : (
+              <Caption>{t("encounter.review.empty")}</Caption>
+            )}
             {allowed.length > 0 ? (
               <div {...applyStyles(styles.actions)}>
                 {allowed.map((command) => (
@@ -240,17 +252,6 @@ function ReviewReady({
               t={t}
               voidResult={voidResult}
             />
-            {view.proposals.length > 0 ? (
-              <SelectionProposalList
-                candidates={candidates}
-                encounter={encounter}
-                format={format}
-                t={t}
-                view={view}
-              />
-            ) : (
-              <Caption>{t("encounter.review.empty")}</Caption>
-            )}
           </div>
         </TabsContent>
         <TabsContent value="history">

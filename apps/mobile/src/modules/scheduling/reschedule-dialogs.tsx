@@ -30,7 +30,10 @@ import {
 import type { ScheduleChangeCommands } from "./use-schedule-changes";
 
 /** The dialog closed after a command: announce success, or explain a refusal on the screen. */
-export type OnClosed = (message: string, outcome: "sent" | "refused") => void;
+export type OnClosed = (
+  message: string,
+  outcome: "sent" | "refused" | Pick<ScheduleChangeRequestDto, "id" | "version">,
+) => void;
 
 export interface Shared {
   readonly copy: RescheduleCopy;
@@ -109,17 +112,22 @@ export function CreateRequestDialog({
     };
     inFlight.current = true;
     setPending(true);
-    let failed: ScheduleChangeRecovery | null = null;
+    let created: ScheduleChangeRequestDto;
     try {
-      await create({ ...payload, idempotencyKey: commandKey(payload) });
+      created = await create({ ...payload, idempotencyKey: commandKey(payload) });
     } catch (cause) {
-      failed = scheduleChangeRecovery(cause instanceof FutrobApiError ? cause : null, "create");
+      const failed = scheduleChangeRecovery(
+        cause instanceof FutrobApiError ? cause : null,
+        "create",
+      );
+      if (failed.draft === "close") return onClosed(recoveryText(copy, failed), "refused");
+      setPending(false);
+      setFailure(failed);
+      return;
+    } finally {
+      inFlight.current = false;
     }
-    inFlight.current = false;
-    if (!failed) return onClosed(copy.create.success, "sent");
-    if (failed.draft === "close") return onClosed(recoveryText(copy, failed), "refused");
-    setPending(false);
-    setFailure(failed);
+    onClosed(copy.create.success, { id: created.id, version: created.version });
   }
 
   const dateError =

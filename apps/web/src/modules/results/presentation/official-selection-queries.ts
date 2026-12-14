@@ -4,7 +4,7 @@ import type {
   OfficialSelectionCommandResponse,
   OfficialSelectionViewDto,
 } from "@futrob/api-contracts";
-import { FutrobApiError } from "@futrob/sdk";
+import { selectionSuccess, FutrobApiError } from "@futrob/sdk";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { Attempt, CommandOutcome, Failure, SelectionRead } from "./selection-draft.ts";
@@ -60,11 +60,6 @@ export function useSelectionRead<Intent>({
   readonly send: (attempt: Attempt<Intent>) => Promise<OfficialSelectionCommandResponse>;
 }): SelectionRead<Intent> {
   const queryClient = useQueryClient();
-  const refreshAfterSelection = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.activities.all }),
-    ]);
   const useStandalone = preloaded === undefined;
   const query = useQuery({
     queryKey,
@@ -74,7 +69,7 @@ export function useSelectionRead<Intent>({
   });
 
   const reload = async () => {
-    if (onPreloadedRefresh) {
+    if (!useStandalone && onPreloadedRefresh) {
       await onPreloadedRefresh();
     } else {
       await query.refetch();
@@ -82,6 +77,26 @@ export function useSelectionRead<Intent>({
   };
   const refresh = () => {
     void reload();
+  };
+
+  const submit = async (attempt: Attempt<Intent>): Promise<CommandOutcome> => {
+    let response: OfficialSelectionCommandResponse;
+    try {
+      response = await send(attempt);
+    } catch (error) {
+      const failure = error instanceof Error ? failureOf(error) : "unknown";
+      if (failure === "conflict") await reload();
+      return {
+        ok: false,
+        failure,
+        code: error instanceof FutrobApiError ? error.code : null,
+      };
+    }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.activities.all }),
+    ]);
+    return selectionSuccess(response);
   };
 
   if (!useStandalone) {
@@ -94,21 +109,7 @@ export function useSelectionRead<Intent>({
       refreshing: preloadedRefreshing,
       refreshFailed: preloadedRefreshFailed,
       refresh,
-      submit: async (attempt): Promise<CommandOutcome> => {
-        try {
-          await send(attempt);
-        } catch (error) {
-          const failure = error instanceof Error ? failureOf(error) : "unknown";
-          if (failure === "conflict") await reload();
-          return {
-            ok: false,
-            failure,
-            code: error instanceof FutrobApiError ? error.code : null,
-          };
-        }
-        await refreshAfterSelection();
-        return { ok: true };
-      },
+      submit,
     };
   }
 
@@ -120,21 +121,7 @@ export function useSelectionRead<Intent>({
       refreshing: query.isFetching,
       refreshFailed: query.isRefetchError,
       refresh,
-      submit: async (attempt): Promise<CommandOutcome> => {
-        try {
-          await send(attempt);
-        } catch (error) {
-          const failure = error instanceof Error ? failureOf(error) : "unknown";
-          if (failure === "conflict") await query.refetch();
-          return {
-            ok: false,
-            failure,
-            code: error instanceof FutrobApiError ? error.code : null,
-          };
-        }
-        await refreshAfterSelection();
-        return { ok: true };
-      },
+      submit,
     };
   }
   if (query.isError) return { kind: "error", retry: refresh };

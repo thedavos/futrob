@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
-import type { SlotSelection } from "./encounter-preview.ts";
+import type { SlotSelection } from "@futrob/sdk";
 import { beginAttempt, type Attempt } from "./selection-draft.ts";
 import {
   buildTeamIntent,

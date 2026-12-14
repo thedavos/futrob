@@ -35,17 +35,20 @@ import {
   EncounterPageSkeleton,
   type ListLink,
 } from "./encounter-page-skeleton.tsx";
-import { EncounterSelectionWorkspace } from "./encounter-selection-workspace.tsx";
+import {
+  EncounterSelectionWorkspace,
+  selectionWorkspaceKey,
+} from "./encounter-selection-workspace.tsx";
 import { EncounterTabList } from "./encounter-tab-list.tsx";
-import { previewEncounter } from "./encounter-preview.ts";
+import { previewEncounter } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
-import { type Formats } from "./encounter-parts.tsx";
+import { encounterFormats } from "./encounter-parts.tsx";
 import { EMPTY_TEAM_DRAFT, teamDraftReducer } from "./team-selection-draft.ts";
 import type { TeamSelectionState } from "./team-selection-section.tsx";
-import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
+import type { EncounterHeader } from "./match-center-query.ts";
 export type EncounterState =
-  | { readonly kind: "loading" }
+  | { readonly kind: "loading"; readonly header?: EncounterHeader }
   | { readonly kind: "not_found" }
   | { readonly kind: "forbidden" }
   | { readonly kind: "error"; readonly retry: () => void }
@@ -113,12 +116,13 @@ function EncounterContent({
   readonly t: Translator;
   readonly teamSelection?: TeamSelectionState;
 }) {
+  const [selectedTab, setSelectedTab] = useState<EncounterTab | null>(null);
   switch (encounter.kind) {
     case "not_found":
     case "forbidden":
       return <EncounterUnavailable kind={encounter.kind} link={encountersLink} t={t} />;
     case "loading":
-      return <EncounterPageSkeleton link={encountersLink} t={t} />;
+      return <EncounterPageSkeleton header={encounter.header} link={encountersLink} t={t} />;
     case "error":
       return (
         <EncounterUnavailable kind="error" link={encountersLink} retry={encounter.retry} t={t} />
@@ -126,6 +130,9 @@ function EncounterContent({
     case "ready":
       return (
         <EncounterReady
+          key={selectionWorkspaceKey(encounter.view, teamSelection)}
+          selectedTab={selectedTab}
+          setSelectedTab={setSelectedTab}
           candidates={candidates}
           disputeReview={disputeReview}
           scheduleChanges={scheduleChanges}
@@ -143,6 +150,8 @@ function EncounterContent({
 }
 
 function EncounterReady({
+  selectedTab,
+  setSelectedTab,
   candidates,
   disputeReview,
   encountersLink,
@@ -158,26 +167,17 @@ function EncounterReady({
   readonly teamSelection?: TeamSelectionState;
   readonly view: EncounterViewDto;
   readonly viewRefresh?: ViewRefresh;
+  readonly selectedTab: EncounterTab | null;
+  readonly setSelectedTab: (tab: EncounterTab) => void;
 }) {
   const { locale, t } = useI18n();
   const [draft, dispatch] = useReducer(teamDraftReducer, EMPTY_TEAM_DRAFT);
   const [operatorDraft, operatorDispatch] = useReducer(operatorDraftReducer, EMPTY_OPERATOR_DRAFT);
-  const [selectedTab, setSelectedTab] = useState<EncounterTab | null>(null);
+
   /** Set when an entry point on this page asks for the administrative result (#356). */
   const [administrativeEntry, setAdministrativeEntry] = useState<AdministrativeEntry | null>(null);
   const { assignments } = draft.input;
-  const formats: Formats = {
-    kickoff: getDateTimeFormat(locale, {
-      timeZone: view.competition.timeZone,
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
-    clock: getDateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }),
-  };
-
+  const formats = encounterFormats(locale, view.competition.timeZone);
   const candidateList =
     candidates.kind === "ready" && candidates.data.status === "ready"
       ? candidates.data.candidates
@@ -197,7 +197,8 @@ function EncounterReady({
 
   const hasTeamPanel = effectiveTeamSelection?.kind === "visible";
 
-  const loadedSelection = loadedSelectionOf(disputeReview, effectiveTeamSelection);
+  const authorizedTeam = draft.submission.status === "refused" ? undefined : effectiveTeamSelection;
+  const loadedSelection = loadedSelectionOf(disputeReview, authorizedTeam);
   const selectionView = loadedSelection?.view ?? null;
 
   const official = officialStateOf(view, loadedSelection);
@@ -208,7 +209,9 @@ function EncounterReady({
   const approvedPreview = approved.preview;
 
   const preview = previewEncounter(view, candidateList, assignments);
-  const displayedPreview = isApproved && approvedPreview ? approvedPreview : preview;
+  const displayedPreview = isApproved
+    ? (approvedPreview ?? previewEncounter(view, [], assignments))
+    : preview;
   const title = t("encounter.title", { home: view.home.name, away: view.away.name });
 
   const openScheduleRequests =
@@ -222,8 +225,9 @@ function EncounterReady({
 
   const prefersReviewHash = globalThis.location?.hash === `#${DISPUTE_REVIEW_ANCHOR}`;
   const defaultTab: EncounterTab = (() => {
-    if (hasReviewTab && (prefersReviewHash || disputeReview.administrativeEntry)) return "review";
+    if (hasReviewTab && prefersReviewHash) return "review";
     if (isApproved) return "overview";
+    if (hasReviewTab && disputeReview.administrativeEntry) return "review";
     if (
       hasReviewTab &&
       (selectionStatus === "disputed" ||
@@ -277,6 +281,10 @@ function EncounterReady({
           ) : null}
         </div>
         <EncounterHero
+          team={authorizedTeam}
+          canReview={disputeReview?.kind === "visible" && disputeReview.read.kind === "ready"}
+          preview={preview}
+          candidates={candidates}
           approvedPreview={approvedPreview}
           formats={formats}
           selectionView={selectionView}

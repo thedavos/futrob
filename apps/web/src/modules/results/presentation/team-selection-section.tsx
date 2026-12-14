@@ -18,13 +18,22 @@ import {
 } from "@futrob/ui";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { selectionsFor, type EncounterPreview } from "./encounter-preview.ts";
+import { MobileShellAction } from "@/shared/presentation/shell/shell-action-bar.tsx";
+import { assignmentsOf, previewEncounter, selectionsFor, type EncounterPreview } from "@futrob/sdk";
 
+import { TeamScoreLine } from "./encounter-parts.tsx";
 import { SelectionCommandDialog } from "./selection-command-dialog.tsx";
-import { currentProposalOf, readVersionOf, type SelectionRead } from "./selection-draft.ts";
+import {
+  currentSelectionCommand,
+  currentProposalOf,
+  readVersionOf,
+  type SelectionRead,
+} from "./selection-draft.ts";
 import {
   buildTeamIntent,
   needsReason,
+  needsSlots,
+  RESPONSES,
   teamCommandsFor,
   TEAM_COMMANDS,
   type TeamCommand,
@@ -57,6 +66,7 @@ export type TeamSelectionState =
   | {
       readonly kind: "visible";
       readonly acting: ActingTeam;
+      readonly responseAccess?: "checking" | "denied" | "allowed" | "error";
       readonly read: SelectionRead<TeamIntent>;
     };
 
@@ -82,6 +92,7 @@ export function TeamSelectionSection({
   if (state.kind === "hidden") return null;
   const { acting } = state;
   const read = draft.submission.status === "refused" ? { kind: "forbidden" as const } : state.read;
+  const accepted = currentSelectionCommand(draft, read);
   const format = getDateTimeFormat(locale, {
     timeZone: encounter.competition.timeZone,
     dateStyle: "medium",
@@ -95,9 +106,13 @@ export function TeamSelectionSection({
           <SectionTitle id="encounter-selection" ref={heading} tabIndex={-1}>
             {t("encounter.selection.title")}
           </SectionTitle>
-          <Caption>{t("encounter.selection.description")}</Caption>
+
           <Text aria-live="polite" as="p" role="status" tone="default" weight="medium">
-            {draft.accepted ? t(`encounter.selection.command.${draft.accepted}.success`) : ""}
+            {accepted === "open_dispute" && draft.receipt?.existingCase
+              ? t("encounter.selection.existingDispute")
+              : accepted
+                ? t(`encounter.selection.command.${accepted}.success`)
+                : ""}
           </Text>
         </div>
         {read.kind === "ready" ? (
@@ -107,7 +122,13 @@ export function TeamSelectionSection({
           </Button>
         ) : null}
       </div>
-      <ActingAs acting={acting} encounter={encounter} />
+      {read.kind === "ready" ? <ActingAs acting={acting} encounter={encounter} /> : null}
+      {state.responseAccess === "denied" ? (
+        <Caption>{t("encounter.next.responseDenied")}</Caption>
+      ) : null}
+      {state.responseAccess === "error" ? (
+        <Text role="alert">{t("encounter.next.responseError")}</Text>
+      ) : null}
       {read.kind === "loading" ? (
         <div aria-busy="true">
           <Caption>{t("encounter.selection.loading")}</Caption>
@@ -129,6 +150,7 @@ export function TeamSelectionSection({
           onInteract={onInteract}
           preview={preview}
           read={read}
+          responseAccess={state.responseAccess}
           actingTeamId={encounter[acting.side].teamId}
         />
       ) : null}
@@ -171,6 +193,7 @@ function ActingAs({
 }
 
 function SelectionReady({
+  responseAccess,
   actingTeamId,
   candidates,
   dispatch,
@@ -192,6 +215,7 @@ function SelectionReady({
   readonly preview: EncounterPreview;
   readonly read: Extract<SelectionRead<TeamIntent>, { kind: "ready" }>;
   readonly actingTeamId: string;
+  readonly responseAccess: Extract<TeamSelectionState, { kind: "visible" }>["responseAccess"];
 }) {
   const { t } = useI18n();
   const triggers = useRef<Partial<Record<TeamCommand, HTMLButtonElement | null>>>({});
@@ -200,18 +224,38 @@ function SelectionReady({
   const allowed = teamCommandsFor(view, actingTeamId);
   const target = currentProposalOf(view);
   const readVersion = readVersionOf(view);
+  const targetPreview = target
+    ? previewEncounter(encounter, candidates, assignmentsOf(target.slots))
+    : null;
+  const unverifiable = !targetPreview || targetPreview.slots.some((slot) => slot.kind !== "scored");
+  const selections = selectionsFor(encounter, candidates, draft.input.assignments);
+  const complete = selections !== null && preview.slots.every((slot) => slot.kind === "scored");
+  const draftingAlternative =
+    allowed.includes("propose_alternative") && preview.slots.some((slot) => slot.kind === "scored");
+  const primaryCommand = allowed.includes("propose")
+    ? "propose"
+    : draftingAlternative
+      ? "propose_alternative"
+      : "confirm";
+  const canSend = (command: TeamCommand) =>
+    allowed.includes(command) &&
+    (!needsSlots(command) || complete) &&
+    (command !== "confirm" || !unverifiable);
+  const lostResponseAccess = responseAccess === "denied" || responseAccess === "error";
   const shown = TEAM_COMMANDS.filter(
-    (command) => allowed.includes(command) || draft.open === command,
+    (command) =>
+      allowed.includes(command) ||
+      (draft.open === command && !(lostResponseAccess && RESPONSES.includes(command))),
   );
 
   function submit(command: TeamCommand) {
     const checked = buildTeamIntent(command, {
       proposalId: target?.id ?? null,
-      selections: selectionsFor(encounter, candidates, draft.input.assignments),
+      selections,
       reason: needsReason(command) ? draft.input.reasons[command] : "",
     });
     if (!checked.ok) return checked.missing;
-    if (allowed.includes(command)) send(draft.submission, checked.intent, readVersion, read.submit);
+    if (canSend(command)) send(draft.submission, checked.intent, readVersion, read.submit);
     return null;
   }
 
@@ -229,30 +273,67 @@ function SelectionReady({
           <Caption>{t("encounter.selection.empty.description")}</Caption>
         </div>
       ) : null}
+      {view.proposals.length > 0 ? (
+        <SelectionProposalList
+          candidates={candidates}
+          encounter={encounter}
+          format={format}
+          t={t}
+          view={view}
+        />
+      ) : null}
+      {view.selection?.status === "awaiting_opponent_confirmation" &&
+      targetPreview?.series.kind === "aggregate" ? (
+        <div
+          role="group"
+          aria-label={t("encounter.selection.proposedAggregate")}
+          {...applyStyles(styles.copy)}
+        >
+          <Caption>{t("encounter.selection.proposedAggregate")}</Caption>
+          <TeamScoreLine score={targetPreview.series.total} view={encounter} />
+        </div>
+      ) : null}
+      {target &&
+      view.selection?.status === "awaiting_opponent_confirmation" &&
+      target.proposingTeamId === actingTeamId &&
+      allowed.includes("open_dispute") ? (
+        <Caption>{t("encounter.next.recover")}</Caption>
+      ) : null}
+      {unverifiable && allowed.includes("confirm") ? (
+        <Text className={styles.warning}>{t("encounter.selection.incomplete")}</Text>
+      ) : null}
+      {complete && allowed.includes("propose") ? (
+        <Caption>{t("encounter.selection.check")}</Caption>
+      ) : null}
       {shown.length > 0 ? (
         <div {...applyStyles(styles.actions)}>
-          {shown.map((command) => (
-            <Button
-              key={command}
-              ref={(node) => {
-                triggers.current[command] = node;
-              }}
-              variant={command === "confirm" || command === "propose" ? "default" : "outline"}
-              onClick={() => {
-                onInteract?.();
-                dispatch({ type: "open", command });
-              }}
-            >
-              {t(`encounter.selection.command.${command}.trigger`)}
-            </Button>
-          ))}
+          {shown.map((command) => {
+            const primary = command === primaryCommand;
+            const button = (
+              <Button
+                disabled={!canSend(command)}
+                key={command}
+                ref={(node) => {
+                  triggers.current[command] = node;
+                }}
+                variant={primary ? "default" : "outline"}
+                onClick={() => {
+                  onInteract?.();
+                  dispatch({ type: "open", command });
+                }}
+              >
+                {t(`encounter.selection.command.${command}.trigger`)}
+              </Button>
+            );
+            return primary ? <MobileShellAction key={command}>{button}</MobileShellAction> : button;
+          })}
         </div>
       ) : (
         <Caption>{t("encounter.selection.noCommands")}</Caption>
       )}
-      {TEAM_COMMANDS.map((command) => (
+      {shown.map((command) => (
         <SelectionCommandDialog
-          available={allowed.includes(command)}
+          available={canSend(command)}
           candidates={candidates}
           command={command}
           dispatch={dispatch}
@@ -271,15 +352,6 @@ function SelectionReady({
           target={target}
         />
       ))}
-      {view.proposals.length > 0 ? (
-        <SelectionProposalList
-          candidates={candidates}
-          encounter={encounter}
-          format={format}
-          t={t}
-          view={view}
-        />
-      ) : null}
       {view.actions.length > 0 ? (
         <Collapsible>
           <CollapsibleTrigger>{t("encounter.selection.history.title")}</CollapsibleTrigger>

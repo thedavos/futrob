@@ -51,6 +51,7 @@ export interface ListItemProps {
   /** Short trailing content, such as a count or a badge. */
   trailing?: ReactNode;
   onPress?: () => void;
+  onIntent?: () => void;
   /** Marks the current choice with a check and `selected` state, never by color alone. */
   selected?: boolean;
   disabled?: boolean;
@@ -64,6 +65,7 @@ export function ListItem({
   leading,
   trailing,
   onPress,
+  onIntent,
   selected = false,
   disabled = false,
   accessibilityLabel,
@@ -121,7 +123,11 @@ export function ListItem({
       aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
-      onPressIn={() => setPressed(true)}
+      onFocus={onIntent}
+      onPressIn={() => {
+        setPressed(true);
+        onIntent?.();
+      }}
       onPressOut={() => setPressed(false)}
       style={[
         rowStyle,

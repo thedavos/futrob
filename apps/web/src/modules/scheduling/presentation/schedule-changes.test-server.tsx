@@ -70,7 +70,7 @@ function Harness() {
 }
 
 export function mountSection(locale: "es" | "en" = "es") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   render(
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale={locale}>

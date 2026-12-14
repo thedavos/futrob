@@ -17,6 +17,13 @@ type ActivityQueryKey = {
   readonly limit?: number;
 };
 
+export type MatchCenterScope = {
+  readonly actorId: string | null;
+  readonly organizationId: string;
+  readonly competitionId: string;
+  readonly encounterId: string;
+};
+
 export const queryKeys = {
   activities: {
     all: ["activities"] as const,
@@ -32,10 +39,12 @@ export const queryKeys = {
     all: ["encounters"] as const,
     view: (organizationId: string, encounterId: string) =>
       [...queryKeys.encounters.all, "view", organizationId, encounterId] as const,
-    matchCenter: (organizationId: string, encounterId: string) =>
-      [...queryKeys.encounters.all, "match-center", organizationId, encounterId] as const,
+    matchCenter: (scope: MatchCenterScope) =>
+      [...queryKeys.encounters.all, "match-center", scope] as const,
     competition: (organizationId: string, competitionId: string) =>
       [...queryKeys.encounters.all, "competition", organizationId, competitionId] as const,
+    competitionForActor: (organizationId: string, competitionId: string, actorId: string | null) =>
+      [...queryKeys.encounters.competition(organizationId, competitionId), actorId] as const,
     candidates: (encounterId: string) =>
       [...queryKeys.encounters.all, "candidates", encounterId] as const,
     providerSync: (encounterId: string) =>
@@ -73,6 +82,10 @@ export const queryKeys = {
     meTeams: () => [...queryKeys.players.all, "me", "teams"] as const,
     meRosterInvitations: () => [...queryKeys.players.all, "me", "roster-invitations"] as const,
     meNextEncounter: () => [...queryKeys.players.all, "me", "next-encounter"] as const,
+    nextEncounterForActor: (actorId: string | null) =>
+      actorId
+        ? ([...queryKeys.players.meNextEncounter(), actorId] as const)
+        : queryKeys.players.meNextEncounter(),
   },
   organizations: {
     audit: (organizationId: string, query: ListOrganizationAuditQuery) =>
@@ -179,6 +192,11 @@ export const queryKeys = {
     all: ["scheduling"] as const,
     currentFixture: (organizationId: string, competitionId: string) =>
       [...queryKeys.scheduling.all, "current-fixture", organizationId, competitionId] as const,
+    currentFixtureForActor: (
+      organizationId: string,
+      competitionId: string,
+      actorId: string | null,
+    ) => [...queryKeys.scheduling.currentFixture(organizationId, competitionId), actorId] as const,
   },
   statistics: {
     all: ["statistics"] as const,

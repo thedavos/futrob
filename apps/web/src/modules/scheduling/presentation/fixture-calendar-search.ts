@@ -10,12 +10,17 @@ const day = z
   });
 
 /** Query choices survive leaving the calendar, browser Back, reload and a shared link. */
-export const fixtureCalendarSearchSchema = z.object({
+export const fixtureCalendarSearchFields = {
   view: z.enum(["agenda", "month", "rounds"]).optional().catch(undefined),
   team: z.string().min(1).optional().catch(undefined),
   round: z.string().min(1).optional().catch(undefined),
   month: month.optional().catch(undefined),
   day: day.optional().catch(undefined),
-});
+};
+export const fixtureCalendarSearchSchema = z.object(fixtureCalendarSearchFields);
 
 export type FixtureCalendarSearch = z.infer<typeof fixtureCalendarSearchSchema>;
+
+export function fixtureReturnSearch(previous: FixtureCalendarSearch) {
+  return { ...fixtureCalendarSearchSchema.parse(previous), from: "fixture" as const };
+}

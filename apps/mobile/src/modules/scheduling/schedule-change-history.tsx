@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import type { ScheduleChangeRequestDto } from "@futrob/api-contracts";
 import { theme } from "@/theme/theme";
 import { Text } from "@/ui";
 import type { RescheduleCopy } from "./reschedule-copy";
+
+export type WalkoverAction = (requestId: string, winningTeamId: string) => ReactNode;
 
 /** Proposals, decisions, expiry, resolution and the applied schedule, oldest first (web's history). */
 export function ScheduleChangeHistory({
@@ -10,11 +13,13 @@ export function ScheduleChangeHistory({
   copy,
   at,
   teamName,
+  renderWalkover,
 }: {
   readonly request: ScheduleChangeRequestDto;
   readonly copy: RescheduleCopy;
   readonly at: (instant: string) => string;
   readonly teamName: (teamId: string) => string;
+  readonly renderWalkover?: WalkoverAction;
 }) {
   const entry = {
     gap: theme.spacing[1],
@@ -87,6 +92,10 @@ export function ScheduleChangeHistory({
                       <Text role="caption" color="muted-foreground">
                         {copy.outcomeHelp.walkover_intended}
                       </Text>
+                      {request.status === "resolved_by_organizer" &&
+                      action.toVersion === request.version
+                        ? renderWalkover?.(request.id, action.resolution.winningTeamId)
+                        : null}
                     </>
                   ) : null}
                 </>

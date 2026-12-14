@@ -1,18 +1,19 @@
 import { useReducer } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contracts";
+import type { EncounterViewDto } from "@futrob/api-contracts";
 import {
   EMPTY_TEAM_DRAFT,
-  previewEncounter,
+  NO_ASSIGNMENTS,
   teamDraftReducer,
   type EncounterPreview,
   type OfficialSlot,
-  type TeamScore,
 } from "@futrob/sdk";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
-import { useMobileCopy, type MobileLanguage } from "@/modules/identity/mobile-copy";
+import { competitionHref } from "@/modules/competition/competition-read-frame";
+import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
+import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { EncounterScheduleChanges } from "@/modules/scheduling/schedule-changes-section";
 import { theme } from "@/theme/theme";
 import { Button, Card, EmptyState, ErrorState, LoadingState, Screen, Text } from "@/ui";
@@ -21,17 +22,16 @@ import {
   matchCenterCopy,
   type MatchCenterCopy,
 } from "./match-center-copy";
-import { outcomeText, SectionHeading } from "./match-center-parts";
+import { useFixtureFallbackAccess, type MatchScope as RouteParams } from "./match-center-query";
+import { matchDecision } from "./match-decision";
+import { SeriesLine, SlotLines } from "./selection-record";
+import { SectionHeading } from "./match-center-parts";
 import { CandidatesSection } from "./candidates-section";
-import { ReviewSection } from "./review-section";
+import { ReviewSection, useOrganizationReview } from "./review-section";
+import { SanctionControl, useSanctionEntry } from "./sanction-control";
+import { WalkoverControl } from "./result-controls";
 import { TeamSelectionSection } from "./team-selection-section";
-import { useMatchCenter, type CandidatesState } from "./use-match-center";
-
-type RouteParams = {
-  readonly organizationId: string;
-  readonly competitionId: string;
-  readonly encounterId: string;
-};
+import { useMatchCenter, type MatchCenter } from "./use-match-center";
 
 /**
  * `/orgs/:orgId/competitions/:competitionId/encounters/:encounterId`, same path as web's
@@ -41,35 +41,131 @@ type RouteParams = {
  * where `EffectiveAccess` allows them; the API authorizes every command again.
  */
 export function MatchCenterScreen(params: RouteParams) {
+  const generation = useSessionGeneration();
   return (
     <GateBoundary mode="ready">
-      <MatchCenterContent {...params} />
+      <MatchCenterContent key={generation} {...params} />
     </GateBoundary>
   );
 }
 
 function MatchCenterContent(params: RouteParams) {
+  const state = useMatchCenter(params);
+  const { team, encounter } = state;
+  // Keep conflicts and unknown outcomes recoverable, but discard drafts when representation changes.
+  const side =
+    team.kind === "visible"
+      ? [team.side, team.read.kind, team.resolve === "denied" || team.resolve === "failed"]
+      : [];
+  const fixture =
+    encounter.kind === "ready" ? [encounter.view.home.teamId, encounter.view.away.teamId] : [];
+  return (
+    <MatchBody
+      key={JSON.stringify([
+        params.organizationId,
+        params.competitionId,
+        params.encounterId,
+        ...fixture,
+        ...side,
+        state.review.kind === "visible" ? state.review.read.kind : "hidden",
+        state.candidates.kind === "forbidden",
+      ])}
+      route={params}
+      state={state}
+    />
+  );
+}
+
+function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter }) {
   const router = useRouter();
   const { language } = useMobileCopy();
   const copy = matchCenterCopy(language);
-  const state = useMatchCenter(params);
   const [draft, dispatch] = useReducer(teamDraftReducer, EMPTY_TEAM_DRAFT);
-  const competitionRoute = `/orgs/${encodeURIComponent(params.organizationId)}/competitions/${encodeURIComponent(params.competitionId)}`;
-  const { encounter } = state;
-
+  const { candidates, team, review } = state;
+  const encounter = state.cover ?? state.encounter;
+  const sanction = useSanctionEntry();
+  const canReturnToFixture = useFixtureFallbackAccess(
+    route,
+    encounter.kind === "ready" && !sanction && !router.canGoBack(),
+  );
+  const fallbackRoute = sanction
+    ? competitionHref(route, "/sanctions")
+    : canReturnToFixture
+      ? competitionHref(route, "/fixture")
+      : "/player/competitions";
+  const listed =
+    candidates.kind === "ready" && candidates.data.status === "ready"
+      ? candidates.data.candidates
+      : [];
+  const view = encounter.kind === "ready" ? encounter.view : null;
+  const organizationReview = useOrganizationReview(review);
+  const shared = view && {
+    view,
+    copy,
+    language,
+    candidates: listed,
+    at: (iso: string) => formatInCompetitionZone(iso, view.competition.timeZone, language),
+  };
+  const decision = shared && matchDecision(shared, team, review, draft);
+  const primary = decision?.primary;
+  // Responders need the rival’s evidence first. New proposals start with the available EA games.
+  const draftFirst =
+    decision?.allowed.includes("propose") && team.kind === "visible" && team.sides.length === 1;
+  const panels =
+    shared && decision ? (
+      <>
+        <TeamSelectionSection
+          {...shared}
+          state={team}
+          draft={draft}
+          dispatch={dispatch}
+          decision={decision}
+        />
+        {organizationReview ? <ReviewSection {...shared} review={organizationReview} /> : null}
+      </>
+    ) : null;
+  const footer =
+    primary && decision && !(primary === "propose" && !listed.length) ? (
+      <View
+        style={{
+          paddingVertical: theme.spacing[2],
+          gap: theme.spacing[1],
+          maxWidth: 560,
+          width: "100%",
+          alignSelf: "center",
+        }}
+      >
+        <Text role="caption" accessibilityLiveRegion="polite">
+          {decision.next}
+          {decision.nextKickoff ? ` · ${decision.nextKickoff}` : null}
+        </Text>
+        <Button
+          label={copy.command[primary].trigger}
+          disabled={!decision.available(primary) || draft.open !== null}
+          onPress={() => dispatch({ type: "open", command: primary })}
+        />
+      </View>
+    ) : null;
   return (
-    <Screen scroll centered={false}>
+    <Screen scroll centered={false} footer={footer}>
       <View style={{ gap: theme.spacing[6], maxWidth: 560, width: "100%", alignSelf: "center" }}>
         <View style={{ alignItems: "flex-start" }}>
           <Button
             variant="ghost"
             label={copy.back}
             onPress={() =>
-              router.canGoBack() ? router.back() : router.replace(nativeRoute(competitionRoute))
+              router.canGoBack() ? router.back() : router.replace(nativeRoute(fallbackRoute))
             }
           />
         </View>
-        {encounter.kind === "loading" ? <LoadingState label={copy.loading} /> : null}
+        {encounter.kind === "loading" ? (
+          <>
+            {encounter.header ? (
+              <Text role="heading">{`${encounter.header.home} ${copy.vs} ${encounter.header.away}`}</Text>
+            ) : null}
+            <LoadingState label={copy.loading} />
+          </>
+        ) : null}
         {encounter.kind === "not_found" ? (
           <EmptyState title={copy.notFoundTitle} description={copy.notFoundDescription} />
         ) : null}
@@ -81,85 +177,84 @@ function MatchCenterContent(params: RouteParams) {
             retrying={encounter.retrying}
           />
         ) : null}
-        {encounter.kind === "ready" ? (
-          <ReadyEncounter
-            route={params}
-            view={encounter.view}
-            candidates={state.candidates}
-            copy={copy}
-            language={language}
-            draft={draft}
-            dispatch={dispatch}
-            team={state.team}
-            review={state.review}
-          />
+        {view && shared && decision ? (
+          <>
+            <EncounterHeader view={view} copy={copy} at={shared.at} />
+            {sanction && organizationReview?.read.kind === "ready" ? (
+              <SanctionControl
+                key={JSON.stringify(sanction)}
+                {...shared}
+                read={organizationReview.read}
+                entry={sanction}
+              />
+            ) : null}
+            <View accessibilityLiveRegion="polite" style={{ gap: theme.spacing[2] }}>
+              {!primary && decision.next ? <Text role="label">{decision.next}</Text> : null}
+              {decision.status === "approved" ? (
+                <>
+                  {decision.approved.preview ? (
+                    <>
+                      <SlotLines
+                        {...shared}
+                        previews={decision.approved.preview.slots}
+                        sent={decision.approved.proposal?.slots}
+                      />
+                      <SeriesLine {...shared} preview={decision.approved.preview} />
+                    </>
+                  ) : null}
+                  {view.administrativeDecision && decision.scoreMatches ? (
+                    <Text>{copy.administrative[view.administrativeDecision.kind]}</Text>
+                  ) : null}
+                </>
+              ) : (
+                <Text role="caption" color="muted-foreground">
+                  {decision.status === "voided" ? copy.nextVoid : copy.nextPending}
+                </Text>
+              )}
+              {decision.showCorrection ? <Text>{copy.nextCorrection}</Text> : null}
+              {decision.missingEvidence && decision.allowed.includes("confirm") ? (
+                <Text color="warning">{copy.missingEvidence}</Text>
+              ) : null}
+            </View>
+            {!draftFirst ? panels : null}
+            {decision.canAssign && listed.length > 0 ? (
+              <SlotsSection
+                {...shared}
+                preview={decision.preview}
+                onClear={(slot) => dispatch({ type: "clear_slot", slot })}
+              />
+            ) : null}
+            <CandidatesSection
+              {...shared}
+              state={candidates}
+              approvedResult={decision.status === "approved"}
+              assignments={decision.canAssign ? draft.input.assignments : NO_ASSIGNMENTS}
+              canAssign={decision.canAssign}
+              approved={decision.approved.assignments ?? NO_ASSIGNMENTS}
+              proposed={decision.proposed}
+              onAssign={(slot, key) => dispatch({ type: "assign", slot, key })}
+            />
+            {draftFirst ? panels : null}
+            <EncounterScheduleChanges
+              {...route}
+              view={view}
+              renderWalkover={(requestId, winningTeamId) =>
+                organizationReview?.read.kind === "ready" ? (
+                  <WalkoverControl
+                    key={JSON.stringify([requestId, winningTeamId])}
+                    {...shared}
+                    read={organizationReview.read}
+                    requestId={requestId}
+                    winningTeamId={winningTeamId}
+                  />
+                ) : null
+              }
+            />
+          </>
         ) : null}
       </View>
     </Screen>
   );
-}
-
-function ReadyEncounter({
-  route,
-  view,
-  candidates,
-  copy,
-  language,
-  draft,
-  dispatch,
-  team,
-  review,
-}: {
-  readonly route: RouteParams;
-  readonly view: EncounterViewDto;
-  readonly candidates: CandidatesState;
-  readonly copy: MatchCenterCopy;
-  readonly language: MobileLanguage;
-  readonly draft: Parameters<typeof TeamSelectionSection>[0]["draft"];
-  readonly dispatch: Parameters<typeof TeamSelectionSection>[0]["dispatch"];
-  readonly team: Parameters<typeof TeamSelectionSection>[0]["state"];
-  readonly review: Parameters<typeof ReviewSection>[0]["state"];
-}) {
-  const listed = listedCandidates(candidates);
-  const { assignments } = draft.input;
-  const preview = previewEncounter(view, listed, assignments);
-  const at = (iso: string) => formatInCompetitionZone(iso, view.competition.timeZone, language);
-  const shared = { view, copy, language, candidates: listed, at };
-
-  return (
-    <>
-      <EncounterHeader view={view} copy={copy} at={at} />
-      <SlotsSection
-        view={view}
-        copy={copy}
-        preview={preview}
-        at={at}
-        onClear={(slot) => dispatch({ type: "clear_slot", slot })}
-      />
-      <CandidatesSection
-        state={candidates}
-        view={view}
-        copy={copy}
-        language={language}
-        at={at}
-        assignments={assignments}
-        onAssign={(slot, key) => dispatch({ type: "assign", slot, key })}
-      />
-      <TeamSelectionSection
-        {...shared}
-        state={team}
-        draft={draft}
-        dispatch={dispatch}
-        preview={preview}
-      />
-      <ReviewSection {...shared} state={review} />
-      <EncounterScheduleChanges {...route} view={view} />
-    </>
-  );
-}
-
-function listedCandidates(state: CandidatesState): readonly EncounterCandidateDto[] {
-  return state.kind === "ready" && state.data.status === "ready" ? state.data.candidates : [];
 }
 
 function EncounterHeader({
@@ -189,10 +284,6 @@ function EncounterHeader({
   );
 }
 
-function scoreLine(view: EncounterViewDto, score: TeamScore) {
-  return `${view.home.name} ${score.home}–${score.away} ${view.away.name}`;
-}
-
 function SlotsSection({
   view,
   copy,
@@ -206,30 +297,30 @@ function SlotsSection({
   readonly at: (iso: string) => string;
   readonly onClear: (slot: OfficialSlot) => void;
 }) {
-  const { series } = preview;
   return (
-    <View style={{ gap: theme.spacing[3] }}>
-      <SectionHeading title={copy.slotsTitle} description={copy.slotsDescription} />
+    <Card>
+      <SectionHeading title={copy.slotsTitle} />
       {preview.slots.map((slot) => {
         const kickoff = view.officialMatches.find((match) => match.officialSlot === slot.slot);
         return (
-          <Card key={slot.slot}>
+          <View key={slot.slot}>
             <View style={{ gap: theme.spacing[1] }}>
-              <Text role="label">{copy.slot(slot.slot)}</Text>
-              {kickoff ? (
-                <Text role="caption" color="muted-foreground">
-                  {at(kickoff.scheduledStartAt)}
-                </Text>
-              ) : null}
-              {slot.kind === "unassigned" ? (
-                <Text color="muted-foreground">{copy.slotUnassigned}</Text>
-              ) : null}
+              <Text role="label">
+                {copy.slot(slot.slot)}
+                {kickoff ? ` · ${at(kickoff.scheduledStartAt)}` : null}
+              </Text>
+
               {slot.kind === "unmatched" ? <Text color="warning">{copy.slotUnmatched}</Text> : null}
               {slot.kind === "scored" ? (
                 <>
-                  <Text role="score">{scoreLine(view, slot.score)}</Text>
+                  <Text role="score">{`${view.home.name} ${slot.score.home}–${slot.score.away} ${view.away.name}`}</Text>
                   <Text role="caption" color="muted-foreground">
-                    {outcomeText(slot.outcome, view, copy)}
+                    {slot.candidate
+                      ? copy.slotPlayed(
+                          slot.candidate.reference.externalId,
+                          at(slot.candidate.occurredAt),
+                        )
+                      : null}
                   </Text>
                 </>
               ) : null}
@@ -241,37 +332,21 @@ function SlotsSection({
                 onPress={() => onClear(slot.slot)}
               />
             )}
-          </Card>
+          </View>
         );
       })}
       <View accessibilityLiveRegion="polite" style={{ gap: theme.spacing[1] }}>
-        {series.kind === "incomplete" ? (
+        {preview.series.kind === "incomplete" ? (
           <Text role="caption" color="muted-foreground">
             {copy.previewIncomplete}
           </Text>
-        ) : null}
-        {series.kind === "single" ? (
-          <Text role="label">{`${copy.previewResult}: ${outcomeText(series.outcome, view, copy)}`}</Text>
-        ) : null}
-        {series.kind === "aggregate" ? (
-          <Text role="label">
-            {`${copy.previewAggregate}: ${scoreLine(view, series.total)} · ${outcomeText(series.outcome, view, copy)}`}
-          </Text>
-        ) : null}
-        {series.kind === "independent" ? (
-          <Text role="caption" color="muted-foreground">
-            {copy.previewIndependent}
-          </Text>
-        ) : null}
-        {series.kind === "mode_unknown" ? (
-          <Text role="caption" color="muted-foreground">
-            {copy.previewModeUnknown}
-          </Text>
-        ) : null}
+        ) : (
+          <SeriesLine view={view} copy={copy} preview={preview} />
+        )}
         <Text role="caption" color="muted-foreground">
           {copy.previewNote}
         </Text>
       </View>
-    </View>
+    </Card>
   );
 }

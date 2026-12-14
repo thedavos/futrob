@@ -1,6 +1,8 @@
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import type { EncounterViewDto } from "@futrob/api-contracts";
 import { applyStyles, elevation, Score, Text, vis } from "@futrob/ui";
-import type { TeamScore } from "./encounter-preview.ts";
+import type { TeamScore } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 
 export type Formats = {
@@ -38,4 +40,22 @@ export function TeamScoreLine({
       </Text>
     </div>
   );
+}
+
+export function encounterFormats(locale: Locale, timeZone: string): Formats {
+  return {
+    kickoff: getDateTimeFormat(locale, {
+      timeZone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    clock: getDateTimeFormat(locale, {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  };
 }

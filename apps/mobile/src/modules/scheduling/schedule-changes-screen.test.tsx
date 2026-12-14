@@ -127,7 +127,9 @@ function encounterApi(list: ListScheduleChangeRequestsResponse, extra: Record<st
         permissions: [
           {
             permission: url.searchParams.get("permissions") ?? "",
-            allowed: false,
+            allowed:
+              url.searchParams.get("permissions") === "encounters.read" &&
+              url.searchParams.has("encounterId"),
             decidedAt: "organization",
           },
         ],
@@ -266,6 +268,39 @@ describe("rescheduling on the Encounter route", () => {
         },
       },
     ]);
+
+    harness.state.list = {
+      creation,
+      requests: [
+        openRequest({ status: "accepted", version: 2, allowedActions: [], respondAs: null }),
+      ],
+    };
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    await screen.findByText("Horario aplicado por consentimiento");
+    expect(screen.queryByText(/Solicitud enviada/)).toBeNull();
+  });
+
+  it("shows a disabled request with a reason when the result protects all kickoffs", async () => {
+    const api = encounterApi(
+      {
+        requests: [],
+        creation: {
+          ...NO_CREATION,
+          scopes: NO_CREATION.scopes.map((option) => ({
+            ...option,
+            blockedReason: "result_protected",
+          })),
+        },
+      },
+      {},
+    );
+    renderApp(ROUTE);
+    await screen.findByText(/Hay una selección de resultados protegida/);
+    const trigger = screen.getByRole("button", { name: "Solicitar reprogramación" });
+    expect(trigger).toBeDisabled();
+    trigger.click();
+    expect(screen.queryByText("Nueva solicitud de reprogramación")).toBeNull();
+    expect(api.sent).toEqual([]);
   });
 
   it("offers no command to a reader the server does not allow", async () => {

@@ -15,7 +15,16 @@ import {
   captainCreation,
   openScheduleChange,
 } from "@/modules/scheduling/presentation/schedule-changes.fixtures.ts";
-import { encounterView, m1, m2, m3, readyCandidates as ready } from "./encounter-page.fixtures.ts";
+import {
+  responseAccess,
+  encounterView,
+  m1,
+  m2,
+  m3,
+  readyCandidates as ready,
+} from "./encounter-page.fixtures.ts";
+import { administrativeApproval, noSelection } from "./official-selection.fixtures.ts";
+import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { EncounterRoute } from "./encounter-route.tsx";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -35,12 +44,17 @@ const SCHEDULE_CHANGES_PATH = "/api/v1/encounters/encounter-1/schedule-change-re
 const CANDIDATES_PATH = "/api/v1/encounters/encounter-1/candidates";
 const SYNC_PATH = "/api/v1/encounters/encounter-1/provider-sync";
 
-function serve(routes: Record<string, (init?: RequestInit) => Response | Promise<Response>>) {
+function serve(
+  routes: Record<string, (init?: RequestInit) => Response | Promise<Response>>,
+  captain = false,
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
       sent.push({ method: init?.method ?? "GET", path });
+      const url = new URL(path, "https://web.test");
+      if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
       const route = routes[path];
       if (route) return route(init);
       if (path === MATCH_CENTER_PATH) {
@@ -66,12 +80,12 @@ function serve(routes: Record<string, (init?: RequestInit) => Response | Promise
               : { status: "forbidden" },
           providerSync: syncRes && syncRes.ok ? await syncRes.json() : null,
           access: {
-            homeCanPropose: false,
+            homeCanPropose: captain,
             awayCanPropose: false,
             canApproveResults: false,
           },
           teamSelections: {
-            home: { status: "not_applicable" },
+            home: captain ? { status: "ready", data: noSelection() } : { status: "not_applicable" },
             away: { status: "not_applicable" },
           },
           operatorSelection: { status: "not_applicable" },
@@ -93,12 +107,14 @@ function renderEncounter(
   locale: Locale = "es",
   competitionId = "competition-1",
   queryClient = newQueryClient(),
+  administrativeEntry?: AdministrativeEntry,
 ) {
   return render(
     <QueryClientProvider client={queryClient}>
       <ForgetFromOtherTabs queryClient={queryClient} />
       <I18nProvider initialLocale={locale}>
         <EncounterRoute
+          administrativeEntry={administrativeEntry}
           competitionId={competitionId}
           encounterId="encounter-1"
           organizationId="org-1"
@@ -125,12 +141,56 @@ afterEach(() => {
 });
 
 describe("Encounter page", () => {
+  it("lands on the official overview from a sanction link to an approved fixture", async () => {
+    serve({
+      [MATCH_CENTER_PATH]: () =>
+        Response.json({
+          encounter: encounterView({
+            approvedResultId: "result-1",
+            score: [
+              { homeGoals: 0, awayGoals: 3 },
+              { homeGoals: 0, awayGoals: 3 },
+            ],
+          }),
+          candidates: { status: "forbidden" },
+          scheduleChanges: { status: "forbidden" },
+          providerSync: null,
+          access: { homeCanPropose: false, awayCanPropose: false, canApproveResults: true },
+          teamSelections: {
+            home: { status: "not_applicable" },
+            away: { status: "not_applicable" },
+          },
+          operatorSelection: { status: "ready", data: administrativeApproval() },
+        }),
+    });
+    renderEncounter("es", "competition-1", newQueryClient(), {
+      kind: "administrative_defeat",
+      winnerTeamId: null,
+      loserTeamId: "team-home",
+      origin: { type: "sanction", id: "sanction-1" },
+    });
+    expect(
+      (await screen.findByRole("tab", { name: "Resumen" })).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("tab", { name: /Expediente/ }));
+    expect(screen.getByRole("button", { name: "Anular resultado" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sent.map((request) => request.path)).toEqual([
+      MATCH_CENTER_PATH,
+      expect.stringContaining("/authorization/effective-access?"),
+    ]);
+  });
+
   it("previews an aggregate 1–2 from slots 1–0 and 0–2 without sending a selection", async () => {
     const user = userEvent.setup();
-    serve({
-      [VIEW_PATH]: () => Response.json(encounterView()),
-      [CANDIDATES_PATH]: () => Response.json(ready([m1, m2])),
-    });
+    serve(
+      {
+        [VIEW_PATH]: () => Response.json(encounterView()),
+        [CANDIDATES_PATH]: () => Response.json(ready([m1, m2])),
+      },
+      true,
+    );
     renderEncounter();
 
     await user.click(
@@ -150,7 +210,10 @@ describe("Encounter page", () => {
     expect(within(aggregate).getByText("1–2")).toBeTruthy();
     expect(within(aggregate).getByText("Gana Maderas FC")).toBeTruthy();
     // Composite read replaces the 7 separate initial Match Center requests (#406).
-    expect(sent).toEqual([{ method: "GET", path: MATCH_CENTER_PATH }]);
+    expect(sent).toEqual([
+      { method: "GET", path: MATCH_CENTER_PATH },
+      { method: "GET", path: expect.stringContaining("/authorization/effective-access?") },
+    ]);
   });
 
   it("names the Team without an EA club; a connected neighbor lists m-1 with time, score and duration", async () => {
@@ -208,16 +271,19 @@ describe("Encounter page", () => {
 
   it("swaps a slot's candidate locally and forgets it when the screen reopens", async () => {
     const user = userEvent.setup();
-    serve({
-      [VIEW_PATH]: () =>
-        Response.json(
-          encounterView({
-            officialMatchCount: 1,
-            officialMatches: [{ officialSlot: 1, scheduledStartAt: "2026-09-15T01:00:00.000Z" }],
-          }),
-        ),
-      [CANDIDATES_PATH]: () => Response.json(ready([m1, m3])),
-    });
+    serve(
+      {
+        [VIEW_PATH]: () =>
+          Response.json(
+            encounterView({
+              officialMatchCount: 1,
+              officialMatches: [{ officialSlot: 1, scheduledStartAt: "2026-09-15T01:00:00.000Z" }],
+            }),
+          ),
+        [CANDIDATES_PATH]: () => Response.json(ready([m1, m3])),
+      },
+      true,
+    );
     const first = renderEncounter("en");
 
     const useIn = async (row: RegExp) =>
@@ -333,6 +399,31 @@ describe("Encounter page", () => {
     expect(screen.queryByText("Cuervos EA")).toBeNull();
   });
 
+  it("withholds prior detail during a fresh visit and drops it on a refusal", async () => {
+    const client = newQueryClient();
+    serve(
+      {
+        [VIEW_PATH]: () => Response.json(encounterView()),
+        [CANDIDATES_PATH]: () => Response.json(ready([m1])),
+      },
+      true,
+    );
+    const first = renderEncounter("es", "competition-1", client);
+    await screen.findByRole("button", { name: "Proponer selección" });
+    first.unmount();
+    let answer!: (response: Response) => void;
+    const request = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    serve({ [MATCH_CENTER_PATH]: () => request });
+    renderEncounter("es", "competition-1", client);
+    expect(screen.queryByRole("list", { name: "Partidos EA candidatos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Proponer selección" })).toBeNull();
+    answer(Response.json({ code: "authorization.forbidden" }, { status: 403 }));
+    expect(await screen.findByText("Sin acceso a este enfrentamiento")).toBeTruthy();
+    expect(screen.queryByText(/Cuervos FC/)).toBeNull();
+  });
+
   it("hides candidates as soon as another tab signs in, before any new read answers", async () => {
     serve({
       [VIEW_PATH]: () => Response.json(encounterView()),
@@ -350,8 +441,10 @@ describe("Encounter page", () => {
     const before = sent.length;
     await changeIdentity(newQueryClient(), async () => undefined);
 
-    await waitFor(() => expect(screen.queryByText("Cuervos EA")).toBeNull());
-    expect(screen.queryByRole("list", { name: "Partidos EA candidatos" })).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Partidos EA candidatos" })).toBeNull(),
+    );
+    expect(screen.queryByText(/Partido EA m-1/)).toBeNull();
     expect(
       sent
         .slice(before)
@@ -538,25 +631,18 @@ describe("Encounter page", () => {
     const user = userEvent.setup();
     let view = encounterView();
     const created: unknown[] = [];
+    const request = openScheduleChange({ scope: { type: "official_match", officialSlot: 2 } });
+    let requests: (typeof request)[] = [];
     serve({
       [VIEW_PATH]: () => Response.json(view),
       [CANDIDATES_PATH]: () => Response.json(ready([])),
       [SCHEDULE_CHANGES_PATH]: (init) => {
         if (init?.method !== "POST") {
-          return Response.json({ requests: [], creation: captainCreation() });
+          return Response.json({ requests, creation: captainCreation() });
         }
         created.push(JSON.parse(String(init.body)));
-        // The server state once the rival consents: only slot 2 moved.
-        view = encounterView({
-          officialMatches: [
-            { officialSlot: 1, scheduledStartAt: "2026-09-15T01:00:00.000Z" },
-            { officialSlot: 2, scheduledStartAt: "2026-09-18T01:30:00.000Z" },
-          ],
-        });
-        return Response.json(
-          openScheduleChange({ scope: { type: "official_match", officialSlot: 2 } }),
-          { status: 201 },
-        );
+        requests = [request];
+        return Response.json(request, { status: 201 });
       },
     });
     renderEncounter();
@@ -579,6 +665,19 @@ describe("Encounter page", () => {
         idempotencyKey: expect.any(String),
       },
     ]);
+    // Consent on another device updates the composite read, including the individual kickoffs.
+    requests = [
+      { ...request, status: "accepted", version: 2, allowedActions: [], respondAs: null },
+    ];
+    view = encounterView({
+      officialMatches: [
+        { officialSlot: 1, scheduledStartAt: "2026-09-15T01:00:00.000Z" },
+        { officialSlot: 2, scheduledStartAt: "2026-09-18T01:30:00.000Z" },
+      ],
+    });
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    await screen.findByText("Horario aplicado por consentimiento");
+    expect(screen.queryByText(/Solicitud enviada/)).toBeNull();
     await user.click(screen.getByRole("tab", { name: /^Selección y candidatos EA/ }));
     const kickoff = (slot: string) => slotRow(slot).querySelector("time")?.getAttribute("datetime");
     await waitFor(() => expect(kickoff("Partido 2")).toBe("2026-09-18T01:30:00.000Z"));

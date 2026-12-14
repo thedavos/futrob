@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type {
   EncounterViewDto,
   GetMatchCenterResponse,
@@ -11,7 +11,7 @@ import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { officialSelectionBrowserClient } from "./official-selection-browser-client.ts";
 import { useSelectionRead } from "./official-selection-queries.ts";
 import type { Attempt } from "./selection-draft.ts";
-import type { TeamIntent } from "./team-selection-draft.ts";
+import { RESPONSES, teamCommandsFor, type TeamIntent } from "./team-selection-draft.ts";
 import type { TeamSelectionState, TeamSide } from "./team-selection-section.tsx";
 
 const SIDES: readonly TeamSide[] = ["home", "away"];
@@ -88,9 +88,58 @@ export function useTeamSelection({
     send: (attempt) => sendCommand(organizationId, encounterId, actingTeamId, attempt),
   });
 
+  // The composite read checks representation and propose. Answering the rival
+  // requires a separate permission which may be denied by an encounter grant.
+  const needsResponse =
+    read.kind === "ready" &&
+    teamCommandsFor(read.view, actingTeamId).some((command) => RESPONSES.includes(command));
+  const scope = {
+    organizationId,
+    competitionId: encounter?.competition.id,
+    teamId: actingTeamId,
+    encounterId,
+  };
+  const resolve = RESULT_PERMISSION.officialSelectionResolve;
+  const response = useQuery({
+    queryKey: queryKeys.authorization.effectiveAccess(scope, [resolve]),
+    queryFn: () => getEffectiveAccess(scope, [resolve]),
+    enabled: needsResponse,
+    staleTime: 0,
+    retry: false,
+  });
   const settled = !useStandalone || access.every((answer) => answer.isSuccess || answer.isError);
   if (!settled || !side || !actingTeamId) return { kind: "hidden" };
-  return { kind: "visible", acting: { side, sides, choose: setChosen }, read };
+  if (!needsResponse || read.kind !== "ready") {
+    return { kind: "visible", acting: { side, sides, choose: setChosen }, read };
+  }
+  const canRespond =
+    response.isSuccess && !response.isFetching && allowedPermissionSet(response.data).has(resolve);
+  return {
+    kind: "visible",
+    acting: { side, sides, choose: setChosen },
+    responseAccess: response.isError
+      ? "error"
+      : response.isFetching || response.isPending
+        ? "checking"
+        : canRespond
+          ? "allowed"
+          : "denied",
+    read: {
+      ...read,
+      refresh: () => {
+        read.refresh();
+        void response.refetch();
+      },
+      view: canRespond
+        ? read.view
+        : {
+            ...read.view,
+            allowedActions: read.view.allowedActions.filter(
+              (action) => !RESPONSES.some((command) => command === action),
+            ),
+          },
+    },
+  };
 }
 
 function sendCommand(

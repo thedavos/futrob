@@ -1,5 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { MatchCenterScheduleChangesSectionDto } from "@futrob/api-contracts";
+import type {
+  MatchCenterScheduleChangesSectionDto,
+  ScheduleChangeCommandResponse,
+} from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -44,19 +47,24 @@ export function useScheduleChanges(
         client.invalidateQueries({ queryKey: queryKeys.activities.all }),
         client.invalidateQueries({ queryKey: queryKeys.players.meNextEncounter() }),
       ]);
-    const run = async <Result>(command: () => Promise<Result>): Promise<void> => {
+    const runAndRead = async <Result>(command: () => Promise<Result>): Promise<Result> => {
+      let result: Result;
       try {
-        await command();
+        result = await command();
       } catch (error) {
         // A failure reaches the form now; the reread (and its retries) must not hold it back.
         void reread();
         throw error;
       }
       await reread();
+      return result;
+    };
+    const run = async (command: () => Promise<ScheduleChangeCommandResponse>) => {
+      await runAndRead(command);
     };
     const api = scheduleChangeBrowserClient();
     return {
-      create: (body) => run(() => api.createScheduleChangeRequest(encounterId, body)),
+      create: (body) => runAndRead(() => api.createScheduleChangeRequest(encounterId, body)),
       accept: (target, body) =>
         run(() => api.acceptScheduleChangeProposal({ encounterId, ...target }, body)),
       reject: (target, body) =>

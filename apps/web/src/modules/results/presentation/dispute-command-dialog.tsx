@@ -15,6 +15,7 @@ import {
   Text,
   typography,
 } from "@futrob/ui";
+import { currentReviewWarning } from "@futrob/sdk";
 import { WarningIcon } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
@@ -59,7 +60,8 @@ export function DisputeCommandDialog(props: DisputeCommandDialogProps) {
   const reasonInput = useRef<HTMLTextAreaElement>(null);
   const choices = useRef<HTMLDivElement>(null);
   const acknowledgement = useRef<HTMLSpanElement>(null);
-  const [missing, setMissing] = useState<Missing | null>(null);
+  const [reported, setMissing] = useState<Missing | null>(null);
+  const missing = currentReviewWarning(reported, command, props.view, draft);
   const { submission } = draft;
 
   return (

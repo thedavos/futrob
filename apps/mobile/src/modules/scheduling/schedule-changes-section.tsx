@@ -1,14 +1,11 @@
 import { useState } from "react";
 import { View } from "react-native";
-import type {
-  EncounterViewDto,
-  ScheduleChangeCreationOptionsDto,
-  ScheduleChangeRequestDto,
-} from "@futrob/api-contracts";
+import type { EncounterViewDto, ScheduleChangeRequestDto } from "@futrob/api-contracts";
 import {
   blockedScheduleChangeReasons,
   canResolveScheduleChange,
   currentScheduleChangeProposal,
+  isPendingScheduleChange,
   offeredScheduleChangeResponses,
   scheduleChangeCreationBlocks,
   scheduleChangeSummary,
@@ -19,7 +16,7 @@ import { theme } from "@/theme/theme";
 import { Button, Card, EmptyState, ErrorState, LoadingState, Text } from "@/ui";
 import { CreateRequestDialog, ResponseDialog, type OnClosed } from "./reschedule-dialogs";
 import { ResolveDialog } from "./resolve-dialog";
-import { ScheduleChangeHistory } from "./schedule-change-history";
+import { ScheduleChangeHistory, type WalkoverAction } from "./schedule-change-history";
 import { formatCompetitionInstant, rescheduleCopy, type RescheduleCopy } from "./reschedule-copy";
 import { useEncounterScheduleChanges, type ScheduleChangesState } from "./use-schedule-changes";
 
@@ -43,11 +40,13 @@ export function EncounterScheduleChanges({
   competitionId,
   encounterId,
   view,
+  renderWalkover,
 }: {
   readonly organizationId: string;
   readonly competitionId: string;
   readonly encounterId: string;
   readonly view: EncounterViewDto;
+  readonly renderWalkover?: WalkoverAction;
 }) {
   const { language } = useMobileCopy();
   const { changes } = useEncounterScheduleChanges({ organizationId, competitionId, encounterId });
@@ -55,21 +54,10 @@ export function EncounterScheduleChanges({
     <ScheduleChangesSection
       state={changes}
       view={view}
+      renderWalkover={renderWalkover}
       copy={rescheduleCopy(language)}
       language={language}
     />
-  );
-}
-
-function creationBlockText(
-  creation: ScheduleChangeCreationOptionsDto,
-  copy: RescheduleCopy,
-  teamName: (teamId: string) => string,
-): readonly string[] {
-  return scheduleChangeCreationBlocks(creation).map((block) =>
-    block.reason === "limit_reached"
-      ? copy.create.blocked.limit_reached(teamName(block.teamId))
-      : copy.create.blocked[block.reason],
   );
 }
 
@@ -78,31 +66,47 @@ export function ScheduleChangesSection({
   view,
   copy,
   language,
+  renderWalkover,
 }: {
   readonly state: ScheduleChangesState;
   readonly view: EncounterViewDto;
   readonly copy: RescheduleCopy;
   readonly language: MobileLanguage;
+  readonly renderWalkover?: WalkoverAction;
 }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<{
+    message: string;
+    submitted?: Pick<ScheduleChangeRequestDto, "id" | "version">;
+  } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const teamName = (id: string) =>
     id === view.home.teamId ? view.home.name : id === view.away.teamId ? view.away.name : id;
-  const blocks = state.kind === "ready" ? creationBlockText(state.creation, copy, teamName) : [];
+  const blocks = state.kind === "ready" ? scheduleChangeCreationBlocks(state.creation) : [];
   const canCreate = state.kind === "ready" && blocks.length === 0;
-
+  const protectedResult =
+    state.kind === "ready" &&
+    !state.refreshFailed &&
+    blocks.some((block) => block.reason === "result_protected");
+  const status =
+    !announcement?.submitted ||
+    (state.kind === "ready" &&
+      !state.refreshFailed &&
+      isPendingScheduleChange(state.requests, announcement.submitted))
+      ? announcement?.message
+      : undefined;
   const open = (next: OpenDialog) => {
     setNotice(null);
+    setAnnouncement(null);
     setDialog(next);
   };
   const onClosed: OnClosed = (message, outcome) => {
     setDialog(null);
-    if (outcome === "sent") {
+    if (outcome !== "refused") {
       setNotice(null);
-      setAnnouncement(message);
+      setAnnouncement({ message, submitted: outcome === "sent" ? undefined : outcome });
     } else {
-      setAnnouncement("");
+      setAnnouncement(null);
       setNotice(message);
     }
   };
@@ -119,8 +123,13 @@ export function ScheduleChangesSection({
       </View>
       {state.kind === "ready" ? (
         <View style={{ gap: theme.spacing[2] }}>
-          {canCreate ? (
-            <Button label={copy.create.open} onPress={() => open({ kind: "create" })} />
+          {canCreate || protectedResult ? (
+            <Button
+              label={copy.create.open}
+              disabled={!canCreate}
+              accessibilityHint={protectedResult ? copy.create.blocked.result_protected : undefined}
+              onPress={canCreate ? () => open({ kind: "create" }) : undefined}
+            />
           ) : null}
           <Button
             variant="outline"
@@ -130,9 +139,9 @@ export function ScheduleChangesSection({
           />
         </View>
       ) : null}
-      {announcement ? (
+      {status ? (
         <Text color="muted-foreground" accessibilityLiveRegion="polite">
-          {announcement}
+          {status}
         </Text>
       ) : null}
       {notice ? (
@@ -141,9 +150,15 @@ export function ScheduleChangesSection({
         </Text>
       ) : null}
       {state.kind === "ready" && !canCreate && !state.refreshFailed
-        ? blocks.map((reason) => (
-            <Text key={reason} role="caption" color="muted-foreground">
-              {reason}
+        ? blocks.map((block) => (
+            <Text
+              key={block.reason === "limit_reached" ? block.teamId : block.reason}
+              role="caption"
+              color="muted-foreground"
+            >
+              {block.reason === "limit_reached"
+                ? copy.create.blocked.limit_reached(teamName(block.teamId))
+                : copy.create.blocked[block.reason]}
             </Text>
           ))
         : null}
@@ -175,6 +190,13 @@ export function ScheduleChangesSection({
               language={language}
               teamName={teamName}
               refreshFailed={state.refreshFailed}
+              renderWalkover={
+                request.organizationId === view.competition.organizationId &&
+                request.competitionId === view.competition.id &&
+                request.encounterId === view.encounterId
+                  ? renderWalkover
+                  : undefined
+              }
               onOpen={open}
             />
           ))
@@ -244,6 +266,7 @@ function RequestCard({
   teamName,
   refreshFailed,
   onOpen,
+  renderWalkover,
 }: {
   readonly request: ScheduleChangeRequestDto;
   readonly view: EncounterViewDto;
@@ -252,6 +275,7 @@ function RequestCard({
   readonly teamName: (teamId: string) => string;
   readonly refreshFailed: boolean;
   readonly onOpen: (dialog: OpenDialog) => void;
+  readonly renderWalkover?: WalkoverAction;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const at = (instant: string) =>
@@ -332,7 +356,13 @@ function RequestCard({
         onPress={() => setHistoryOpen((value) => !value)}
       />
       {historyOpen ? (
-        <ScheduleChangeHistory request={request} copy={copy} at={at} teamName={teamName} />
+        <ScheduleChangeHistory
+          request={request}
+          copy={copy}
+          at={at}
+          teamName={teamName}
+          renderWalkover={renderWalkover}
+        />
       ) : null}
     </Card>
   );

@@ -6,8 +6,17 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { encounterView, m1, m2, m3, m5, readyCandidates } from "./encounter-page.fixtures.ts";
+import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import {
+  responseAccess,
+  encounterView,
+  m1,
+  m2,
+  m3,
+  m5,
+  readyCandidates,
+} from "./encounter-page.fixtures.ts";
+import { CommandDialog } from "./selection-command-dialog.tsx";
 import { EncounterRoute } from "./encounter-route.tsx";
 import {
   approvalReason,
@@ -98,6 +107,7 @@ function serve(config: {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://web.test");
+      if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
       const method = init?.method ?? "GET";
       if (url.pathname === MATCH_CENTER && method === "GET") {
         approverAsked = true;
@@ -173,6 +183,50 @@ afterEach(() => {
 });
 
 describe("Operator dispute review in the Match Center", () => {
+  it("does not announce unavailability during submission or dismissal, but explains a lost action", () => {
+    function ReturnDialog({ pending, open }: { pending: boolean; open: boolean }) {
+      const { t } = useI18n();
+      return (
+        <CommandDialog
+          available={false}
+          description="Revisión"
+          finalFocus={() => null}
+          onClose={() => undefined}
+          onSubmit={() => undefined}
+          open={open}
+          readVersion={5}
+          submission={
+            pending
+              ? {
+                  status: "pending",
+                  attempt: { intent: {}, expectedVersion: 4, commandKey: "return" },
+                }
+              : { status: "idle" }
+          }
+          submitLabel="Devolver"
+          t={t}
+          title="Devolver"
+          unknown={false}
+        >
+          Motivo
+        </CommandDialog>
+      );
+    }
+    const dialogState = (pending: boolean, open: boolean) => (
+      <I18nProvider initialLocale="es">
+        <ReturnDialog pending={pending} open={open} />
+      </I18nProvider>
+    );
+    const warning = "Esta acción ya no está disponible en el estado actual.";
+    const { rerender } = render(dialogState(true, true));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByText(warning)).toBeNull();
+    rerender(dialogState(false, true));
+    expect(screen.getByText(warning)).toBeTruthy();
+    rerender(dialogState(false, false));
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+
   it("shows proposals X/Y and X/Z; approving X/Z makes X/Z's slots official, not X/Y's", async () => {
     const user = userEvent.setup();
     const dossier = { current: reviewCase() as OfficialSelectionViewDto | Response };
@@ -199,8 +253,11 @@ describe("Operator dispute review in the Match Center", () => {
 
     await user.click(panel.getByRole("button", { name: "Aprobar una propuesta" }));
     const approve = dialog("Aprobar una propuesta");
+    await user.click(approve.getByRole("button", { name: "Aprobar propuesta" }));
+    expect(approve.getByText("Elige la propuesta que vas a aprobar.")).toBeTruthy();
     expect(approve.getByRole("radio", { name: `${X_Y} · De Cuervos FC` })).toBeTruthy();
     await user.click(approve.getByRole("radio", { name: `${X_Z} · De Maderas FC` }));
+    expect(approve.queryByText("Elige la propuesta que vas a aprobar.")).toBeNull();
     const summary = within(approve.getByRole("group", { name: "Se aprobará" }));
     expect(summary.getByText(X_Z)).toBeTruthy();
     expect(summary.getByText(SLOT_2_OF_X_Z)).toBeTruthy();
@@ -289,6 +346,7 @@ describe("Operator dispute review in the Match Center", () => {
     expect(giveBack.getByText("Escribe un motivo para continuar.")).toBeTruthy();
     expect(posts).toEqual([]);
     await user.type(giveBack.getByRole("textbox", { name: "Motivo" }), returnReason);
+    expect(giveBack.queryByText("Escribe un motivo para continuar.")).toBeNull();
     await user.click(giveBack.getByRole("button", { name: "Devolver a selección" }));
 
     expect(await screen.findByText("Caso devuelto a selección.")).toBeTruthy();
@@ -441,6 +499,9 @@ describe("Operator dispute review in the Match Center", () => {
         name: "Revisé los avisos de integridad y apruebo igualmente",
       }),
     );
+    expect(
+      approve.queryByText("Confirma que revisaste los avisos de integridad para aprobar."),
+    ).toBeNull();
     await user.click(approve.getByRole("button", { name: "Aprobar propuesta" }));
 
     expect(await screen.findByText("Propuesta aprobada. El resultado ya es oficial.")).toBeTruthy();
@@ -547,6 +608,7 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           return Response.json(
             matchCenterPayload({
@@ -603,6 +665,7 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           return Response.json(
             matchCenterPayload({
@@ -663,6 +726,7 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           viewReads += 1;
           return Response.json(
@@ -710,6 +774,7 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           return Response.json(
             matchCenterPayload({
@@ -760,6 +825,7 @@ describe("Operator dispute review in the Match Center", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
         if (url.pathname === MATCH_CENTER) {
           if (phase === "down") return failure(503, "api.unavailable");
           return Response.json(
@@ -870,6 +936,7 @@ describe("Operator dispute review in the Match Center", () => {
         "fetch",
         vi.fn(async (input: RequestInfo | URL) => {
           const url = new URL(String(input), "https://web.test");
+          if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
           if (url.pathname === MATCH_CENTER) {
             if (!refreshed) {
               return Response.json(

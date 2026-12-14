@@ -1,6 +1,7 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
+import { fixtureReturnSearch } from "./fixture-calendar-search.ts";
 import { CalendarBlankIcon, ProhibitIcon, UserMinusIcon } from "@phosphor-icons/react";
 import { applyStyles, Badge, Caption, Text } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -149,6 +150,8 @@ export function EncounterRow({
       <Link
         aria-label={t("fixture.open", { home, away })}
         params={{ orgId: organizationId, competitionId, encounterId: encounter.id }}
+        from="/orgs/$orgId/competitions/$competitionId/fixture"
+        search={fixtureReturnSearch}
         to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
         {...applyStyles(styles.row)}
       >

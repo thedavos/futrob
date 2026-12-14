@@ -7,7 +7,13 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { EncounterViewDto, OfficialSelectionViewDto } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { encounterView, m1, m2, readyCandidates } from "./encounter-page.fixtures.ts";
+import {
+  responseAccess,
+  encounterView,
+  m1,
+  m2,
+  readyCandidates,
+} from "./encounter-page.fixtures.ts";
 import { EncounterRoute } from "./encounter-route.tsx";
 import { pendingSelection, rejectionReason, reviewCase } from "./official-selection.fixtures.ts";
 
@@ -41,6 +47,7 @@ function serve(
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://web.test");
       const method = init?.method ?? "GET";
+      if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
       const product = /^\/api\/v1\/organizations\/org-1\/encounters\/([^/]+)(\/.*)?$/.exec(
         url.pathname,
       );
@@ -194,11 +201,8 @@ describe("Match Center navigation between Encounters", () => {
     expect(
       within(actingAs).getByRole("radio", { name: "Halcones FC" }).getAttribute("aria-checked"),
     ).toBe("true");
-    expect(
-      within(screen.getByRole("listitem", { name: "Partido 1" })).getByText(
-        "Sin partido EA asignado",
-      ),
-    ).toBeTruthy();
+    expect(screen.queryByText("Sin partido EA asignado")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Usar en partido/ })).toBeNull();
     await user.click(await actAsAway(user));
     expect(reason("Rechazar la propuesta").value).toBe("");
     await user.keyboard("{Escape}");

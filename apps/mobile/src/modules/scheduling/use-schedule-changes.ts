@@ -6,6 +6,7 @@ import type {
   EncounterViewDto,
   RejectScheduleChangeProposalRequest,
   ResolveScheduleChangeRequestBody,
+  ScheduleChangeCommandResponse,
   ScheduleChangeCreationOptionsDto,
   ScheduleChangeRequestDto,
 } from "@futrob/api-contracts";
@@ -16,7 +17,7 @@ import { getSession } from "@/modules/identity/session-store";
 import {
   fetchMatchCenterQueryValue,
   type MatchCenterQueryValue,
-} from "@/modules/match-center/use-match-center";
+} from "@/modules/match-center/match-center-query";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
@@ -27,7 +28,7 @@ export interface ProposalTarget {
 
 /** Every command rereads the Encounter, its requests and the player's next Encounter. */
 export interface ScheduleChangeCommands {
-  readonly create: (body: CreateScheduleChangeRequestBody) => Promise<void>;
+  readonly create: (body: CreateScheduleChangeRequestBody) => Promise<ScheduleChangeRequestDto>;
   readonly accept: (
     target: ProposalTarget,
     body: AcceptScheduleChangeProposalRequest,
@@ -101,11 +102,19 @@ export function useEncounterScheduleChanges({
 }): EncounterScheduleChanges {
   const generation = useSessionGeneration();
   const client = useQueryClient();
-  const matchCenterKey = mobileQueryKeys.matchCenter(generation, organizationId, encounterId);
+  const matchCenterKey = mobileQueryKeys.matchCenter(
+    generation,
+    organizationId,
+    competitionId,
+    encounterId,
+  );
   const matchCenterQuery = useQuery<MatchCenterQueryValue>({
     queryKey: matchCenterKey,
+    refetchOnMount: false,
     queryFn: ({ signal }) =>
-      read(() => fetchMatchCenterQueryValue(organizationId, encounterId, signal)),
+      read(() =>
+        fetchMatchCenterQueryValue({ organizationId, competitionId, encounterId }, signal),
+      ),
     retry: (attempt, error) => !isRefusal(error) && attempt < 2,
   });
   const refused = matchCenterQuery.data?.kind === "refused";
@@ -144,15 +153,20 @@ export function useEncounterScheduleChanges({
         client.invalidateQueries({ queryKey: mobileQueryKeys.encounters(generation) }),
         client.invalidateQueries({ queryKey: mobileQueryKeys.playerHomeAll(generation) }),
       ]);
-    const run = async <Result>(command: () => Promise<Result>): Promise<void> => {
+    const runAndRead = async <Result>(command: () => Promise<Result>): Promise<Result> => {
+      let result: Result;
       try {
-        await command();
+        result = await command();
       } catch (error) {
         // The form hears about the failure now; the reread must not hold it back.
         void reread();
         throw error;
       }
       await reread();
+      return result;
+    };
+    const run = async (command: () => Promise<ScheduleChangeCommandResponse>) => {
+      await runAndRead(command);
     };
     const api = getFutrobClient().encounters;
     return {
@@ -166,7 +180,7 @@ export function useEncounterScheduleChanges({
         void matchCenterQuery.refetch();
       },
       commands: {
-        create: (body) => run(() => api.createScheduleChangeRequest(encounterId, body)),
+        create: (body) => runAndRead(() => api.createScheduleChangeRequest(encounterId, body)),
         accept: (target, body) =>
           run(() => api.acceptScheduleChangeProposal({ encounterId, ...target }, body)),
         reject: (target, body) =>

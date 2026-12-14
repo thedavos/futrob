@@ -61,19 +61,20 @@ export function CompetitionFixtureRoute({ competitionId, organizationId }: Scope
   const commands = useFixtureCommands(organizationId, competitionId);
   const retry = () => void query.refetch();
   // Generating and replacing both start from the competition and its approved Teams.
-  const manages = access.manageSchedule && query.data !== undefined;
+  const refused = isFixtureRefusal(query.error);
+  const manages = !refused && access.manageSchedule && query.data !== undefined;
   const draft = useCompetitionDraftQuery(organizationId, competitionId, manages);
   const participants = useCompetitionParticipantsQuery(organizationId, competitionId, manages);
   const swissFinal = useSwissStandingsFinal(
     organizationId,
     competitionId,
-    access.manageSchedule && query.data?.fixture?.format === "swiss",
+    manages && query.data?.fixture?.format === "swiss",
   );
   const competition = manages ? draft.data?.competition : undefined;
   const state = competitionFixturePageState({
     data: query.data,
     failed: query.isError,
-    refused: isFixtureRefusal(query.error),
+    refused,
     retry,
     generate:
       competition && participants.data

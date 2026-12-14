@@ -34,7 +34,7 @@ import {
   Textarea,
 } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import type { EncounterPreview } from "./encounter-preview.ts";
+import { assignmentsOf, previewEncounter, type EncounterPreview } from "@futrob/sdk";
 import { SeriesPreviewPanel } from "./encounter-slots.tsx";
 import { REASON_MAX_LENGTH, type Submission } from "./selection-draft.ts";
 import {
@@ -105,13 +105,15 @@ export function CommandDialog({
         </DialogHeader>
         <form aria-busy={pending} noValidate onSubmit={submit} {...applyStyles(styles.form)}>
           {children}
-          <SubmissionNotice
-            available={available}
-            readVersion={readVersion}
-            submission={submission}
-            t={t}
-            unknown={unknown}
-          />
+          {open && !pending ? (
+            <SubmissionNotice
+              available={available}
+              readVersion={readVersion}
+              submission={submission}
+              t={t}
+              unknown={unknown}
+            />
+          ) : null}
           <DialogFooter>
             <DialogClose disabled={pending} render={<Button variant="outline" />}>
               {t("encounter.selection.dialog.cancel")}
@@ -245,7 +247,12 @@ export function SelectionCommandDialog({
   const [missing, setMissing] = useState<Missing | null>(null);
   const { submission } = draft;
   const pending = submission.status === "pending";
-  const slotsIncomplete = preview.slots.some((slot) => slot.kind === "unassigned");
+  const slotsIncomplete = preview.slots.some((slot) => slot.kind !== "scored");
+  const original = target ? assignmentsOf(target.slots) : null;
+  const targetPreview = original ? previewEncounter(encounter, candidates, original) : null;
+  const changed = original
+    ? preview.slots.filter(({ slot }) => draft.input.assignments[slot] !== original[slot])
+    : [];
 
   return (
     <CommandDialog
@@ -273,12 +280,22 @@ export function SelectionCommandDialog({
         <div aria-label={t("encounter.selection.dialog.target")} role="group">
           <Text look="label">{t("encounter.selection.dialog.target")}</Text>
           <ProposalSlots candidates={candidates} encounter={encounter} slots={target.slots} t={t} />
+          {command === "confirm" && targetPreview ? (
+            <SeriesPreviewPanel saved series={targetPreview.series} t={t} view={encounter} />
+          ) : null}
         </div>
       ) : null}
       {needsSlots(command) ? (
         <div aria-label={t("encounter.selection.dialog.slots")} role="group">
           <Text look="label">{t("encounter.selection.dialog.slots")}</Text>
           <SlotLines encounter={encounter} previews={preview.slots} t={t} />
+          {command === "propose_alternative" && original && !slotsIncomplete ? (
+            <Text className={styles.warning}>
+              {changed.length
+                ? changed.map(({ slot }) => t("encounter.selection.changed", { slot })).join(" ")
+                : t("encounter.selection.same")}
+            </Text>
+          ) : null}
           {slotsIncomplete ? (
             <Text role={missing === "slots" ? "alert" : undefined} className={styles.warning}>
               {t("encounter.selection.dialog.slotsIncomplete")}
@@ -292,7 +309,7 @@ export function SelectionCommandDialog({
           disabled={pending}
           help={t("encounter.selection.reason.help")}
           inputRef={reasonInput}
-          invalid={missing === "reason"}
+          invalid={missing === "reason" && !draft.input.reasons[command].trim()}
           onChange={(text) => dispatch({ type: "edit_reason", command, text })}
           t={t}
           value={draft.input.reasons[command]}

@@ -3,6 +3,49 @@ import { listOf } from "./searched-ranges";
 
 export const en: MatchCenterCopy = {
   back: "Back",
+  nextPick: (slot, team) => `Choose match ${slot} for ${team}.`,
+  nextReview: "Review the matches before sending your proposal.",
+  nextWait: (team) => `It’s up to ${team} to respond.`,
+  nextRespond: (team) => `Review the proposal from ${team}.`,
+  nextOrganization: "The organizer must review the case.",
+  nextTake: "Take the case to review the proposals.",
+  nextResolve: "Review the evidence and resolve the dispute.",
+  nextVoid: "Result voided. It no longer counts toward standings or statistics.",
+  nextApproved: "The approved result counts toward standings and statistics.",
+  nextPending: "Only approved results count toward standings and statistics.",
+  existingDispute: "The dispute was already open. Your reason was not added.",
+  nextCorrection: "Picked the wrong match? Open a dispute and explain which match to change.",
+  nextAlternative: "Choose all the matches for your alternative.",
+  sameAlternative: "These are the same matches. Sending them confirms the opponent’s proposal.",
+  differentAlternative: "Your selection differs. The organizer will resolve the dispute.",
+  missingEvidence: "Some EA matches are missing. Refresh candidates before confirming.",
+  resolveDenied: "You don’t have permission to respond for this team.",
+  resolveFailed: "We couldn’t check your permission. Refresh the selection to try again.",
+  reversed: "Home and away reversed",
+  candidateOfficial: (slot) => `Official · Match ${slot}`,
+  candidateProposed: (slot) => `Proposed · Match ${slot}`,
+  sync: {
+    idle: "No EA sync yet",
+    syncing: "Syncing with EA",
+    failed: "EA sync failed. Stored candidates are still available.",
+    succeeded: "EA sync completed",
+  },
+  syncAction: "Sync with EA",
+  syncCost: "Sync uses the organization’s quota. Refresh candidates only checks stored matches.",
+  syncProgress: "Candidates will refresh when the sync finishes.",
+  syncCooldown: (time) => `You can sync again on ${time}.`,
+  syncUnavailable: "We couldn't start the EA sync. Try again in a few minutes.",
+  syncUnknown: "We couldn't check the EA sync status. Refresh candidates before syncing again.",
+  syncQuota: "The organization has used its EA sync quota.",
+  syncPartial: "Only part of the sync started. The organization has used its quota.",
+  syncPlan: "View plan and usage",
+  syncPlanError: "We couldn't open the plan. Check it on the Futrob website.",
+  retryAt: (time) => `Next retry from ${time}`,
+  administrative: {
+    manual_result: "Administrative result",
+    walkover: "Walkover",
+    administrative_defeat: "Administrative defeat",
+  },
   vs: "VS",
   round: (number, total) => (total ? `Round ${number} of ${total}` : `Round ${number}`),
   timeZone: (zone) => `Times in ${zone}`,
@@ -18,8 +61,7 @@ export const en: MatchCenterCopy = {
   slotUnassigned: "No EA match assigned",
   slotUnmatched: "The clubs in this EA match aren't the two teams' clubs.",
   slotClear: (slot) => `Remove the EA match from match ${slot}`,
-  previewNote:
-    "Only on this screen: nothing is saved or made official. The result counts once the opponent confirms the proposal.",
+  previewNote: "Local draft. Change or remove matches before sending.",
   previewIncomplete: "Assign an EA match to each official match to preview the series.",
   previewAggregate: "Aggregate",
   previewResult: "Result",
@@ -37,7 +79,7 @@ export const en: MatchCenterCopy = {
       ranges.map(({ from, to }) => `between ${from} and ${to}`),
       "and",
     )}`,
-  candidatesUpdated: (time) => `Updated at ${time}`,
+  candidatesUpdated: (time) => `Candidates checked at ${time}`,
   candidatesRefresh: "Refresh candidates",
   candidatesRefreshFailed: "We couldn't refresh. You're seeing the last candidates loaded.",
   candidatesEmptyTitle: "No EA matches yet",
@@ -65,8 +107,7 @@ export const en: MatchCenterCopy = {
   candidateUsedIn: (slot) => `In match ${slot}`,
   candidateUnused: "Unused",
   selectionTitle: "Official selection",
-  selectionDescription:
-    "Propose the EA matches that count, answer the opponent's proposal or open a dispute. Nothing is official until the opponent confirms.",
+  selectionDescription: "Check each match’s time, score and EA reference.",
   actingAs: "Acting for",
   selectionLoading: "Loading the official selection",
   selectionError: "We couldn't load the official selection.",
@@ -89,7 +130,7 @@ export const en: MatchCenterCopy = {
     voided: "Voided",
   },
   version: (version) => `Version ${version}`,
-  deadline: (date) => `The opponent can answer until ${date}`,
+  deadline: (date) => `Respond by ${date}`,
   approved: "Official result approved",
   notOfficial: "It isn't an official result yet and doesn't generate statistics.",
   noCommands: "There are no actions for your team in this state.",
@@ -190,6 +231,8 @@ export const en: MatchCenterCopy = {
     switch (code ?? "") {
       case "results.reason_required":
         return "Write a reason to continue.";
+      case "results.administrative_origin_mismatch":
+        return "The original decision no longer supports this result. Close the form and review the sanction or rescheduling request.";
       case "results.invalid_selection":
         return "The selection isn't valid. Check the assigned EA matches.";
       case "results.duplicate_provider_match":
@@ -202,7 +245,7 @@ export const en: MatchCenterCopy = {
   },
   reviewTitle: "Organization review",
   reviewDescription:
-    "Review the dispute, take the case and decide. Only result approvers see it and it isn't published.",
+    "Review the case and decide the result. Only result approvers see it and it isn't published.",
   reviewLoading: "Loading the case file",
   reviewError: "We couldn't load the case file.",
   reviewForbidden: "You can't review disputes for this fixture.",
@@ -211,7 +254,49 @@ export const en: MatchCenterCopy = {
   reviewEmpty: "There are no proposals in this fixture yet.",
   reviewNoCommands: "There are no pending decisions for the organization in this state.",
   reviewReasonHelp: "Required. It stays in the history and both teams see it. 1000 characters max.",
+  correctionHint: "To correct the score, void the result and record a new one.",
+  decisionType: "Decision type",
+  manualResult: "Manual result",
+  winner: "Winning team",
+  manualScore: "Administrative score",
+  eaMatch: "EA match",
+  goalsFor: (team) => `Goals for ${team}`,
+  reviewResult: "Review result",
+  recordWalkover: "Officialize walkover",
+  walkoverApproved: "Walkover approved. It now counts toward the standings.",
+  walkoverOrigin: "The rescheduling decision sets the winner of this walkover.",
+  editResult: "Edit result",
+  adminReason: "Explain the decision. Only result approvers can see the reason.",
+  voidReason: "Explain why you’re voiding this result. The reason stays in the audit history.",
+  confirmResult:
+    "I confirm this takes effect immediately. I’ll need to void it to make a correction.",
+  metricsNote:
+    "Administrative scores count toward standings and the bracket without adding player or team statistics.",
+  resultMissing: {
+    kind: "Choose a decision type.",
+    winner: "Choose the winning team.",
+    score: "Enter 0 to 99 goals per team for each score.",
+    provider_match: "Choose an available EA match or enter a score.",
+    administrative_slot: "This decision needs at least one administrative score.",
+    contradiction: "Each administrative score must favor the winner.",
+    confirmation: "Confirm the decision to continue.",
+  },
   review: {
+    record_administrative_result: {
+      trigger: "Record administrative result",
+      title: "Administrative result",
+      description: "Make the result official without team agreement.",
+      submit: "Make result official",
+      success: "Administrative result approved.",
+    },
+    void: {
+      trigger: "Void result",
+      title: "Void the official result",
+      description:
+        "This removes the result from standings, statistics and the bracket. History is preserved and you can record a replacement.",
+      submit: "Confirm void",
+      success: "Result voided. You can record a new result.",
+    },
     review_dispute: {
       trigger: "Take the case",
       title: "Take the case",

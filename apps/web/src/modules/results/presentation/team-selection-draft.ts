@@ -6,7 +6,7 @@ import {
   type OfficialSlot,
   type SlotAssignments,
   type SlotSelection,
-} from "./encounter-preview.ts";
+} from "@futrob/sdk";
 import {
   commandDraftReducer,
   currentProposalOf,
@@ -27,7 +27,7 @@ export type TeamCommand = (typeof TEAM_COMMANDS)[number];
 
 export type ReasonCommand = Extract<TeamCommand, "reject" | "propose_alternative" | "open_dispute">;
 
-const RESPONSES: readonly TeamCommand[] = ["confirm", "reject", "propose_alternative"];
+export const RESPONSES: readonly TeamCommand[] = ["confirm", "reject", "propose_alternative"];
 
 export type TeamIntent =
   | { readonly kind: "propose"; readonly selections: readonly SlotSelection[] }

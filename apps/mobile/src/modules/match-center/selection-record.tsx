@@ -8,6 +8,9 @@ import type {
 } from "@futrob/api-contracts";
 import {
   assignmentsOf,
+  approvedSourcesOf,
+  officialStateOf,
+  type EncounterPreview,
   currentProposalOf,
   previewEncounter,
   type SelectionRead,
@@ -80,8 +83,10 @@ export function SubmissionNotice<Intent>({
         return copy.unknown;
       case "invalid":
         return copy.invalidMessage(submission.code);
-      case "idle":
       case "pending":
+        // The command stays pending while its own refresh temporarily disables actions.
+        return null;
+      case "idle":
       case "refused":
         return available ? null : copy.unavailable;
       default: {
@@ -104,7 +109,7 @@ export function SelectionSummary({
   copy,
   at,
 }: Shared & { readonly selection: OfficialSelectionViewDto }) {
-  const status = selection.selection?.status ?? "none";
+  const status = officialStateOf(view, { view: selection }).status ?? "none";
   const current = currentProposalOf(selection);
   const dispute = selection.activeDispute;
   const teamName = teamNameOf(view, copy);
@@ -122,7 +127,11 @@ export function SelectionSummary({
         <Text>{copy.deadline(at(current.confirmationDeadline))}</Text>
       ) : null}
       <Text role="caption" color="muted-foreground">
-        {selection.approvedResultId ? copy.approved : copy.notOfficial}
+        {status === "approved"
+          ? copy.approved
+          : status === "voided"
+            ? copy.nextVoid
+            : copy.notOfficial}
       </Text>
       {dispute ? (
         <View style={{ gap: theme.spacing[1] }}>
@@ -156,13 +165,28 @@ export function ProposalSlots({
   return (
     <View style={{ gap: theme.spacing[1] }}>
       <SlotLines {...shared} previews={preview.slots} sent={proposal.slots} />
-      {preview.series.kind === "single" || preview.series.kind === "aggregate" ? (
-        <Text role="caption" color="muted-foreground">
-          {outcomeText(preview.series.outcome, view, copy)}
-        </Text>
-      ) : null}
+      <SeriesLine preview={preview} view={view} copy={copy} />
     </View>
   );
+}
+
+export function SeriesLine({
+  preview,
+  view,
+  copy,
+}: Pick<Shared, "view" | "copy"> & { preview: EncounterPreview }) {
+  const { series } = preview;
+  if (series.kind === "aggregate")
+    return (
+      <Text role="label">{`${copy.previewAggregate}: ${view.home.name} ${series.total.home}–${series.total.away} ${view.away.name} · ${outcomeText(series.outcome, view, copy)}`}</Text>
+    );
+  if (series.kind === "independent") return <Text>{copy.previewIndependent}</Text>;
+  if (series.kind === "mode_unknown") return <Text>{copy.previewModeUnknown}</Text>;
+  return preview.series.kind === "single" ? (
+    <Text role="caption" color="muted-foreground">
+      {outcomeText(preview.series.outcome, view, copy)}
+    </Text>
+  ) : null;
 }
 
 /**
@@ -192,11 +216,35 @@ export function SlotLines({
                 {line.match}
               </Text>
             ) : null}
+            {preview.kind === "scored" && preview.candidate ? (
+              <EvidenceWarnings candidate={preview.candidate} copy={copy} />
+            ) : null}
           </View>
         );
       })}
     </View>
   );
+}
+
+export function EvidenceWarnings({
+  candidate,
+  copy,
+}: {
+  candidate: EncounterCandidateDto;
+  copy: MatchCenterCopy;
+}) {
+  const { metadata } = candidate;
+  const flags = [
+    metadata.wasDisconnected && copy.candidateDisconnected,
+    metadata.winnerByForfeit && copy.candidateForfeit,
+    metadata.completeness === "partial" && copy.candidatePartial,
+    metadata.completeness === "unknown" && copy.candidateUnverified,
+  ].filter(Boolean);
+  return flags.length ? (
+    <Text role="caption" color="warning">
+      {flags.join(" · ")}
+    </Text>
+  ) : null;
 }
 
 /** What one official slot counts, and which EA match backs it when one does. */
@@ -262,7 +310,12 @@ export function ProposalList({
   const { copy, view, at } = shared;
   const teamName = teamNameOf(view, copy);
   if (selection.proposals.length === 0) return null;
-  const currentId = selection.selection?.currentProposalId;
+  const official = officialStateOf(view, { view: selection });
+  const approved = approvedSourcesOf(view, selection, official, shared.candidates);
+  const currentId =
+    official.proposalMatches && official.status !== "voided"
+      ? selection.selection?.currentProposalId
+      : null;
   const proposals = [...selection.proposals].sort(
     (a, b) => b.round - a.round || b.sequence - a.sequence,
   );
@@ -281,7 +334,14 @@ export function ProposalList({
           <Text role="caption" color="muted-foreground">
             {`${copy.proposalBy(teamName(proposal.proposingTeamId))} · ${at(proposal.createdAt)}`}
           </Text>
-          <ProposalSlots {...shared} proposal={proposal} />
+          {approved.proposal?.id === proposal.id && approved.preview ? (
+            <>
+              <SlotLines {...shared} previews={approved.preview.slots} sent={proposal.slots} />
+              <SeriesLine {...shared} preview={approved.preview} />
+            </>
+          ) : (
+            <ProposalSlots {...shared} proposal={proposal} />
+          )}
           {proposal.reason ? <Text color="muted-foreground">{proposal.reason}</Text> : null}
         </Card>
       ))}

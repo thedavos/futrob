@@ -165,7 +165,7 @@ const es: RescheduleCopy = {
       "Aplica la nueva fecha al alcance solicitado y consume cupo del equipo que abrió la solicitud.",
     schedule_kept: "Conserva el horario actual y cierra la solicitud sin consumir cupo.",
     walkover_intended:
-      "Solo registra una intención. No crea un resultado oficial ni cambia estadísticas, tabla o bracket.",
+      "La intención no cambia la tabla, las estadísticas ni el cuadro. El walkover cuenta cuando la organización lo oficializa.",
   },
   reason: "Motivo de la resolución",
   reasonRequired: "Escribe un motivo para cerrar la solicitud.",

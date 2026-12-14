@@ -2,12 +2,22 @@
 
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { encounterView, m1, m2, m3, readyCandidates } from "./encounter-page.fixtures.ts";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import {
+  responseAccess,
+  encounterView,
+  laterWin,
+  reversedWin,
+  m1,
+  m2,
+  m3,
+  readyCandidates,
+} from "./encounter-page.fixtures.ts";
 import { EncounterRoute } from "./encounter-route.tsx";
 import {
   alternativeReason,
@@ -15,6 +25,7 @@ import {
   approvedSelection,
   commandResponse,
   disputedSelection,
+  homeProposal,
   noSelection,
   pendingSelection,
   rejectionReason,
@@ -60,6 +71,8 @@ function selectionSection(
 function serve(config: {
   readonly speaksFor: readonly Team[];
   readonly views: Partial<Record<Team, OfficialSelectionViewDto | Response>>;
+  readonly candidates?: (typeof m1)[];
+  readonly resolve?: (url: URL) => Response;
   readonly commands?: Record<string, Handler>;
 }) {
   vi.stubGlobal(
@@ -67,13 +80,17 @@ function serve(config: {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "https://web.test");
       const method = init?.method ?? "GET";
+      if (url.pathname === "/api/v1/authorization/effective-access") {
+        if (url.searchParams.get("permissions") === "encounters.read") return responseAccess(url);
+        return config.resolve?.(url) ?? responseAccess(url);
+      }
       if (url.pathname === "/api/v1/organizations/org-1/encounters/encounter-1/match-center") {
         for (const team of config.speaksFor) {
           reads.push(team);
         }
         return Response.json({
           encounter: encounterView(),
-          candidates: { status: "ready", data: readyCandidates([m1, m2, m3]) },
+          candidates: { status: "ready", data: readyCandidates(config.candidates ?? [m1, m2, m3]) },
           scheduleChanges: { status: "ready", data: { requests: [], creation: noCreation } },
           providerSync: null,
           access: {
@@ -107,7 +124,7 @@ const failure = (status: number, code: string) =>
 
 function renderEncounter() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const result = render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale="es">
         <EncounterRoute
@@ -118,6 +135,7 @@ function renderEncounter() {
       </I18nProvider>
     </QueryClientProvider>,
   );
+  return { ...result, client: queryClient };
 }
 
 const panel = () => within(screen.getByRole("region", { name: "Selección oficial" }));
@@ -128,7 +146,7 @@ const proposal = (name: string) => within(panel().getByRole("listitem", { name }
 
 async function useIn(user: UserEvent, candidate: RegExp, slot: 1 | 2) {
   const row = await screen.findByRole("listitem", { name: candidate });
-  await user.click(within(row).getByRole("button", { name: `Usar en partido ${slot}` }));
+  await user.click(await within(row).findByRole("button", { name: `Usar en partido ${slot}` }));
 }
 
 const ALTERNATIVE_DESCRIPTION =
@@ -151,6 +169,115 @@ afterEach(() => {
 });
 
 describe("Team negotiation in the Match Center", () => {
+  it("distinguishes repeated 2–1s, corrects the local choice and submits only the reviewed references", async () => {
+    const user = userEvent.setup();
+    const views = { "team-home": noSelection() };
+    serve({
+      speaksFor: ["team-home"],
+      views,
+      candidates: [m1, reversedWin, laterWin],
+      commands: {
+        "/proposals": () => {
+          views["team-home"] = {
+            ...pendingSelection(["open_dispute"]),
+            proposals: [
+              {
+                ...homeProposal,
+                slots: [
+                  homeProposal.slots[0]!,
+                  {
+                    officialSlot: 2,
+                    providerMatchRef: {
+                      providerKey: "ea-clubs",
+                      externalId: reversedWin.reference.externalId,
+                    },
+                  },
+                ],
+              },
+            ],
+          };
+          return Response.json(commandResponse(views["team-home"]));
+        },
+      },
+    });
+    renderEncounter();
+    const trigger = await screen.findByRole("button", { name: "Proponer selección" });
+    expect(trigger).toHaveProperty("disabled", true);
+    const row = within(screen.getByRole("listitem", { name: /^Maderas EA contra Cuervos EA/ }));
+    expect(row.getByText("2–1")).toBeTruthy();
+    expect(row.getByText(/Maderas EA 1–2 Cuervos EA/)).toBeTruthy();
+    expect(row.getByText(/3 min después/)).toBeTruthy();
+    expect(row.getByText(/ea-4821/)).toBeTruthy();
+    await useIn(user, M1, 1);
+    await useIn(user, /^Cuervos EA contra Maderas EA, mié/, 2);
+    await user.click(trigger);
+    const first = dialog("Proponer la selección al rival");
+    expect(first.getByText(/ea-7630/)).toBeTruthy();
+    expect(first.getByText(/Hubo desconexión/)).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await useIn(user, M2, 2);
+    await user.click(trigger);
+    const corrected = dialog("Proponer la selección al rival");
+    expect(corrected.getByText(/ea-4821/)).toBeTruthy();
+    expect(corrected.queryByText(/ea-7630/)).toBeNull();
+    expect(corrected.queryByText(/Hubo desconexión/)).toBeNull();
+    expect(corrected.getByText("3–1")).toBeTruthy();
+    expect(posts).toEqual([]);
+    await user.click(corrected.getByRole("button", { name: "Enviar propuesta" }));
+    expect(await screen.findByText("Le toca responder a Maderas FC")).toBeTruthy();
+    expect(screen.getByText(/Hasta jue, 17 sept, 22:00/)).toBeTruthy();
+    expect(
+      within(panel().getByRole("group", { name: "Global propuesto" })).getByText("3–1"),
+    ).toBeTruthy();
+    expect(proposal("Propuesta 1 · ronda 1").getByText(/ea-4821/)).toBeTruthy();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]?.body.selections).toEqual([
+      { officialSlot: 1, providerMatchRef: m1.reference },
+      { officialSlot: 2, providerMatchRef: reversedWin.reference },
+    ]);
+  });
+
+  it("keeps the rival from confirming an unavailable EA match while leaving rejection available", async () => {
+    serve({
+      speaksFor: ["team-away"],
+      views: { "team-away": pendingSelection([...ANSWERS]) },
+      candidates: [m1],
+    });
+    renderEncounter();
+    const confirm = await screen.findByRole("button", { name: "Confirmar propuesta" });
+    expect(confirm).toHaveProperty("disabled", true);
+    expect(screen.getByText("Revisa la propuesta de Cuervos FC")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rechazar" })).toHaveProperty("disabled", false);
+    expect(posts).toEqual([]);
+  });
+
+  it("blocks rival responses when resolve is revoked while reviewing the proposal", async () => {
+    const user = userEvent.setup();
+    let allowed = true;
+    serve({
+      speaksFor: ["team-away"],
+      views: { "team-away": pendingSelection([...ANSWERS]) },
+      resolve: (url) =>
+        responseAccess(
+          url,
+          allowed &&
+            url.searchParams.get("teamId") === "team-away" &&
+            url.searchParams.get("encounterId") === "encounter-1" &&
+            url.searchParams.get("permissions") === "encounters.official-selection.resolve",
+        ),
+    });
+    const { client } = renderEncounter();
+    await user.click(await screen.findByRole("button", { name: "Confirmar propuesta" }));
+    expect(dialog("Confirmar la propuesta del rival").getByText("1–2")).toBeTruthy();
+    allowed = false;
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Confirmar propuesta" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Abrir disputa" })).toBeTruthy();
+    expect(posts).toEqual([]);
+  });
+
   it("A proposes m-1/m-2 and waits without a confirm; B confirms version 1 and sees the approved result", async () => {
     const user = userEvent.setup();
     const views: Partial<Record<Team, OfficialSelectionViewDto>> = { "team-home": noSelection() };
@@ -165,6 +292,8 @@ describe("Team negotiation in the Match Center", () => {
       },
     });
     const home = renderEncounter();
+    const inbox = queryKeys.activities.mineFeed({ requiresAction: true });
+    home.client.setQueryData(inbox, { pages: [], pageParams: [] });
 
     await screen.findByText("Aún no hay propuesta");
     await useIn(user, M1, 1);
@@ -174,9 +303,11 @@ describe("Team negotiation in the Match Center", () => {
     expect(propose.getByText("Partido 1: Cuervos FC 1–0 Maderas FC")).toBeTruthy();
     expect(propose.getByText("Partido 2: Cuervos FC 0–2 Maderas FC")).toBeTruthy();
     expect(propose.getByRole("region", { name: "Vista previa" })).toBeTruthy();
+    expect(home.client.getQueryState(inbox)?.isInvalidated).toBe(false);
     await user.click(propose.getByRole("button", { name: "Enviar propuesta" }));
 
     expect(await screen.findByText("Propuesta enviada al rival.")).toBeTruthy();
+    expect(home.client.getQueryState(inbox)?.isInvalidated).toBe(true);
     expect(posts).toEqual([
       {
         path: "/proposals",
@@ -192,17 +323,20 @@ describe("Team negotiation in the Match Center", () => {
       },
     ]);
     expect(await panel().findByText("Esperando confirmación del rival")).toBeTruthy();
+    expect(screen.getByText("Le toca responder a Maderas FC")).toBeTruthy();
+    expect(screen.getByText(/Si elegiste mal, abre una disputa/)).toBeTruthy();
     const pending = proposal("Propuesta 1 · ronda 1");
     expect(pending.getByText("Partido 1: Cuervos FC 1–0 Maderas FC")).toBeTruthy();
     expect(pending.getByText("Partido 2: Cuervos FC 0–2 Maderas FC")).toBeTruthy();
     expect(panel().getByRole("button", { name: "Abrir disputa" })).toBeTruthy();
     expect(panel().queryByRole("button", { name: "Confirmar propuesta" })).toBeNull();
     expect(panel().queryByRole("button", { name: "Rechazar" })).toBeNull();
-    expect(
-      within(screen.getByRole("listitem", { name: "Partido 1" })).getByText(
-        "Sin partido EA asignado",
-      ),
-    ).toBeTruthy();
+    expect(screen.queryByText("Sin partido EA asignado")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Usar en partido/ })).toBeNull();
+    views["team-home"] = approvedSelection();
+    await user.click(panel().getByRole("button", { name: "Actualizar selección" }));
+    expect(await panel().findByText("Versión 2")).toBeTruthy();
+    expect(screen.queryByText("Propuesta enviada al rival.")).toBeNull();
     home.unmount();
 
     posts = [];
@@ -228,6 +362,7 @@ describe("Team negotiation in the Match Center", () => {
     await user.click(confirm.getByRole("button", { name: "Confirmar" }));
 
     expect(await panel().findByText("Resultado oficial aprobado")).toBeTruthy();
+    expect(screen.getByText(/Resultado oficial · Ya cuenta/)).toBeTruthy();
     expect(proposal("Propuesta 1 · ronda 1").getByText("Aprobada")).toBeTruthy();
     expect(posts).toEqual([
       {
@@ -235,6 +370,35 @@ describe("Team negotiation in the Match Center", () => {
         body: { actingTeamId: "team-away", expectedVersion: 1, commandKey: expect.any(String) },
       },
     ]);
+  });
+
+  it("explains a dispute opened elsewhere without claiming the new reason was recorded", async () => {
+    const views = { "team-home": pendingSelection(["open_dispute"]) };
+    serve({
+      speaksFor: ["team-home"],
+      views,
+      commands: {
+        "/disputes": () => {
+          views["team-home"] = disputedSelection();
+          return Response.json({
+            ...commandResponse(views["team-home"]),
+            actions: [],
+            replayed: true,
+          });
+        },
+      },
+    });
+    renderEncounter();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Abrir disputa" }));
+    const open = dialog("Abrir una disputa");
+    await user.type(open.getByRole("textbox"), "Otra referencia");
+    await user.click(open.getByRole("button", { name: "Abrir disputa" }));
+    expect(await panel().findByText("En disputa")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByText("Disputa abierta.")).toBeNull();
+    expect(panel().getByText("La disputa ya estaba abierta. No se añadió tu motivo.")).toBeTruthy();
+    expect(posts).toHaveLength(1);
   });
 
   it("B rejects with a reason and the case is disputed, not official", async () => {
@@ -261,6 +425,7 @@ describe("Team negotiation in the Match Center", () => {
     expect(posts).toEqual([]);
     await user.click(reject.getByRole("textbox", { name: "Motivo" }));
     await user.paste(rejectionReason);
+    expect(reject.queryByText("Escribe un motivo para continuar.")).toBeNull();
     await user.click(reject.getByRole("button", { name: "Rechazar propuesta" }));
 
     expect(await panel().findByText("En disputa")).toBeTruthy();
@@ -292,6 +457,7 @@ describe("Team negotiation in the Match Center", () => {
     renderEncounter();
     await useIn(user, M1, 1);
     await useIn(user, M3, 2);
+    expect(screen.getByText("Revisa tu alternativa antes de enviarla")).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: "Proponer alternativa" }));
     const counter = dialog("Proponer otros partidos EA");
     expect(counter.getByText(ALTERNATIVE_DESCRIPTION)).toBeTruthy();
@@ -489,7 +655,7 @@ describe("Team negotiation in the Match Center", () => {
     serve({ speaksFor: [], views: { "team-home": noSelection() } });
     const spectator = renderEncounter();
     await screen.findByText("Partidos EA candidatos", { selector: "h2" });
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls).toHaveLength(1));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls).toHaveLength(2));
     expect(screen.queryByRole("region", { name: "Selección oficial" })).toBeNull();
     expect(reads).toEqual([]);
     spectator.unmount();
