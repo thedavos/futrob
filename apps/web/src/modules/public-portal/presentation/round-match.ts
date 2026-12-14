@@ -50,6 +50,37 @@ export async function readRoundMatch(
     : null;
 }
 
+type RoundMatch = NonNullable<Awaited<ReturnType<typeof readRoundMatch>>>;
+
+// Posters need current details. A prepared ZIP also needs the original image versions.
+export async function readRoundMatches(
+  round: { readonly source: RoundSource; readonly timeZone: string },
+  signal: AbortSignal,
+  versions?: readonly string[],
+) {
+  const { entries } = round.source.round;
+  if (versions && versions.length !== entries.length) return null;
+  const verified: RoundMatch[] = [];
+  const batch = 4;
+  for (let start = 0; start < entries.length; start += batch) {
+    signal.throwIfAborted();
+    // Process the batch in calendar order so a later error cannot mask an earlier withdrawal.
+    const matches = await Promise.allSettled(
+      entries
+        .slice(start, start + batch)
+        .map((_, offset) => readRoundMatch(round, start + offset, signal)),
+    );
+    signal.throwIfAborted();
+    for (const detail of matches) {
+      if (detail.status === "rejected") throw detail.reason;
+      const match = detail.value;
+      if (!match || (versions && match.version !== versions[verified.length])) return null;
+      verified.push(match);
+    }
+  }
+  return verified;
+}
+
 export function sameScore(
   left: PublicCalendarEntryDto["score"],
   right: PublicCalendarEntryDto["score"],

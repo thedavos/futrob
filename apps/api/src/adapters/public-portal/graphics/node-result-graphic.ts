@@ -16,9 +16,22 @@ async function loadAssets() {
     asset("trophy-cup.webp"),
     asset("logo.svg"),
   ]);
+  // Scale the artwork once per format. A lossless PNG keeps every output pixel identical.
+  const scaled = (format: GraphicInput["format"]) => {
+    const { width, height } = RESULT_GRAPHIC_DIMENSIONS[format];
+    return sharp(background)
+      .resize(width, height, { fit: "cover", position: "right" })
+      .png()
+      .toBuffer();
+  };
+  const [feed, story, social] = await Promise.all([
+    scaled("feed"),
+    scaled("story"),
+    scaled("social"),
+  ]);
   return {
     font: parse(Uint8Array.from(font).buffer),
-    background,
+    backgrounds: { feed, story, social } satisfies Record<GraphicInput["format"], Buffer>,
     trophy: await sharp(trophy).resize(130).png().toBuffer(),
     logo: await sharp(logo).resize(56).png().toBuffer(),
   };
@@ -78,8 +91,7 @@ export async function renderResultGraphic(input: GraphicInput, readCrest: CrestR
   const svg = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${layout.svg}</svg>`,
   );
-  const png = await sharp(brand.background)
-    .resize(width, height, { fit: "cover", position: "right" })
+  const png = await sharp(brand.backgrounds[format])
     .composite([
       { input: svg, left: 0, top: 0 },
       { input: brand.logo, ...layout.logo },

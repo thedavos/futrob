@@ -35,7 +35,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { PortalRef } from "./public-portal-model.ts";
 import { ManualCaption } from "./result-share-panel.tsx";
 import type { ArchivePreview } from "./share-image-viewer.tsx";
-import type { GraphicProps } from "./use-result-graphic.ts";
+import { archiveErrorText, type GraphicProps } from "./use-result-graphic.ts";
 import type { createPngZip } from "./png-zip.ts";
 import { imageShareHint, prepareImageShare, shareData } from "./web-share.ts";
 import { styles } from "./result-share-dialog.styles.ts";
@@ -177,8 +177,6 @@ function ArchiveContent({
   }
   const url = useObjectUrl(file);
   const ready = !checking && url && file;
-  const limit =
-    query.error instanceof FutrobApiError && query.error.status === 429 ? query.error : null;
   const title = t("portal.standingsShare.fullTable");
   return (
     <>
@@ -224,11 +222,7 @@ function ArchiveContent({
         )}
         {!checking && query.isError && (
           <div role="alert" {...applyStyles(styles.archiveNotice)}>
-            <Text>
-              {limit
-                ? t("portal.standingsShare.zipLimited", { seconds: limit.retryAfterSeconds })
-                : t("portal.standingsShare.zipError")}
-            </Text>
+            <Text>{archiveErrorText(query.error, t)}</Text>
           </div>
         )}
       </AdaptiveDialogBody>

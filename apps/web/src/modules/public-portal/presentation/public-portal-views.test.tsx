@@ -1526,8 +1526,11 @@ describe("calendar and cover", () => {
     { ...publicCalendarFixture[3]!, fixtureRef: "d".repeat(22) },
   ];
 
-  function roundResults(entries = firstRound, badges: readonly (string | null)[] = []) {
-    const version = "1".repeat(64);
+  function roundResults(
+    entries = firstRound,
+    badges: readonly (string | null)[] = [],
+    version = "1".repeat(64),
+  ) {
     return vi.fn<ResultSharing["readResult"]>().mockImplementation(async (ref) => {
       const index = entries.findIndex((item) => item.resultRef === ref);
       const entry = entries[index]!;
@@ -1898,6 +1901,47 @@ describe("calendar and cover", () => {
       expect(readCalendar).toHaveBeenCalledTimes(2);
       fireEvent.click(archive.getByRole("button", { name: "Cerrar" }));
       await waitFor(() => expect(revoked).toHaveBeenCalledWith("blob:preview"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rechecks up to four images at once and stops after a stale batch", async () => {
+    stubImageUrls();
+    try {
+      const entries = Array.from({ length: 6 }, (_, i) => ({
+        ...firstRound[0]!,
+        homeTeamName: "Home " + i,
+        awayTeamName: "Away " + i,
+        resultRef: String(i).padStart(22, "0"),
+      }));
+      const { archive, readResult } = await openRoundZip(entries);
+      const original = readResult.getMockImplementation()!;
+      let active = 0;
+      let peak = 0;
+      readResult.mockImplementation(async (ref, signal) => {
+        active++;
+        peak = Math.max(peak, active);
+        try {
+          return await original(ref, signal);
+        } finally {
+          active--;
+        }
+      });
+      fireEvent.click(archive.getByRole("button", { name: /Publicación/ }));
+      await archive.findByRole("button", { name: "Descargar ZIP" });
+      const refs = entries.map((entry) => entry.resultRef);
+      expect(readResult.mock.calls.map((call) => call[0])).toEqual([...refs, ...refs]);
+      expect(peak).toBe(4);
+
+      // A corrected image invalidates the archive even if a later detail fails.
+      readResult.mockClear();
+      readResult.mockImplementationOnce(roundResults(entries, [], "2".repeat(64)));
+      readResult.mockResolvedValueOnce({ status: "error" });
+      fireEvent(window, new Event("visibilitychange"));
+      await screen.findByText("La jornada cambió o dejó de estar disponible. Actualiza la página.");
+      expect(readResult.mock.calls.map((call) => call[0])).toEqual(refs.slice(0, 4));
+      expect(screen.queryByRole("button", { name: "Descargar ZIP" })).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }

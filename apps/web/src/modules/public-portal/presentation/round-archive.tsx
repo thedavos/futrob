@@ -25,10 +25,10 @@ import {
 } from "@futrob/ui";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { readRoundMatch, sameScore } from "./round-match.ts";
+import { readRoundMatch, readRoundMatches, sameScore } from "./round-match.ts";
 import { calendarRoundId, calendarRounds } from "./public-portal-model.ts";
 import type { RoundSource } from "./round-share-button.tsx";
-import type { GraphicProps } from "./use-result-graphic.ts";
+import { archiveErrorText, type GraphicProps } from "./use-result-graphic.ts";
 import type { createPngZip } from "./png-zip.ts";
 import { imageShareHint, prepareImageShare, shareData } from "./web-share.ts";
 import { styles } from "./result-share-dialog.styles.ts";
@@ -132,12 +132,8 @@ export async function checkPreparedRound(prepared: PreparedRound, signal: AbortS
     timeZone,
     versions,
   } = prepared;
-  for (const [index, version] of versions.entries()) {
-    signal.throwIfAborted();
-    if ((await readRoundMatch(prepared, index, signal))?.version !== version)
-      return { status: "not_found" } as const;
-  }
-  signal.throwIfAborted();
+  const matches = await readRoundMatches(prepared, signal, versions);
+  if (!matches) return { status: "not_found" } as const;
   const read = await sharing.readCalendar(signal);
   signal.throwIfAborted();
   if (read.status !== "ready") return read;
@@ -253,8 +249,6 @@ function PrepareZip(props: Source & { readonly format: Format }) {
     setBusy(false);
   }
   const url = useObjectUrl(file);
-  const limit =
-    query.error instanceof FutrobApiError && query.error.status === 429 ? query.error : null;
   const total = round.entries.length;
   return (
     <>
@@ -291,11 +285,7 @@ function PrepareZip(props: Source & { readonly format: Format }) {
         )}
         {query.isError && (
           <div role="alert" {...applyStyles(styles.archiveNotice)}>
-            <Text>
-              {limit
-                ? t("portal.standingsShare.zipLimited", { seconds: limit.retryAfterSeconds })
-                : t("portal.standingsShare.zipError")}
-            </Text>
+            <Text>{archiveErrorText(query.error, t)}</Text>
           </div>
         )}
       </AdaptiveDialogBody>

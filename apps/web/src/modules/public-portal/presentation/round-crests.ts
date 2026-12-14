@@ -1,5 +1,5 @@
 import { createCrestLoader } from "./poster-crests.ts";
-import { readRoundMatch } from "./round-match.ts";
+import { readRoundMatches } from "./round-match.ts";
 import type { RoundSource } from "./round-share-button.tsx";
 
 export type RoundCrests = readonly {
@@ -12,23 +12,8 @@ export async function readRoundCrests(
   timeZone: string,
   signal: AbortSignal,
 ): Promise<RoundCrests | null> {
-  // Keep the calendar's order and side even when names repeat or reads finish out of order.
-  const verified = [];
-  const entries = source.round.entries;
-  const batch = 4;
-  for (let start = 0; start < entries.length; start += batch) {
-    signal.throwIfAborted();
-    const matches = await Promise.all(
-      entries
-        .slice(start, start + batch)
-        .map((_, offset) => readRoundMatch({ source, timeZone }, start + offset, signal)),
-    );
-    signal.throwIfAborted();
-    for (const match of matches) {
-      if (!match) return null;
-      verified.push(match);
-    }
-  }
+  const verified = await readRoundMatches({ source, timeZone }, signal);
+  if (!verified) return null;
   const crest = createCrestLoader(signal);
   const rows = await Promise.all(
     verified.map(async ({ home, away }) => {

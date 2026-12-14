@@ -40,6 +40,13 @@ export function graphicErrorText(error: Error | null, t: Translator) {
     : t("portal.resultShare.error");
 }
 
+/** The same failure copy for every ZIP, keeping the server's Retry-After. */
+export function archiveErrorText(error: Error | null, t: Translator) {
+  return error instanceof FutrobApiError && error.status === 429
+    ? t("portal.standingsShare.zipLimited", { seconds: error.retryAfterSeconds })
+    : t("portal.standingsShare.zipError");
+}
+
 export function useShareFormat(initial: GraphicProps["format"] = "feed") {
   const [format, onFormatChange] = useState(initial);
   return { format, onFormatChange };
