@@ -26,7 +26,7 @@ import {
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { readRoundMatch, sameScore } from "./round-match.ts";
-import { calendarRounds } from "./public-portal-model.ts";
+import { calendarRoundId, calendarRounds } from "./public-portal-model.ts";
 import type { RoundSource } from "./round-share-button.tsx";
 import type { GraphicProps } from "./use-result-graphic.ts";
 import type { createPngZip } from "./png-zip.ts";
@@ -46,6 +46,7 @@ export type RoundValidation = {
 };
 
 type Source = RoundValidation & {
+  readonly title: string;
   readonly text: string;
   readonly url: string;
   readonly source: RoundSource;
@@ -55,7 +56,6 @@ type Source = RoundValidation & {
 
 export function RoundArchive(
   props: Source & {
-    readonly title: string;
     readonly disabled: boolean;
   },
 ) {
@@ -143,7 +143,7 @@ export async function checkPreparedRound(prepared: PreparedRound, signal: AbortS
   if (read.status !== "ready") return read;
   const calendar = read.data.calendar;
   const latest = calendarRounds(calendar.entries).find(
-    (item) => item.roundNumber === round.roundNumber,
+    (item) => calendarRoundId(item) === calendarRoundId(round),
   );
   if (
     !latest ||
@@ -156,6 +156,12 @@ export async function checkPreparedRound(prepared: PreparedRound, signal: AbortS
   return read;
 }
 
+function retryAfter(error: Error | null) {
+  if (!(error instanceof FutrobApiError) || error.status !== 429) return null;
+  const seconds = error.retryAfterSeconds;
+  return seconds && seconds > 0 && seconds * 1000 <= 2147483647 ? seconds : null;
+}
+
 function PrepareZip(props: Source & { readonly format: Format }) {
   const { source, format, onWithdrawn } = props;
   const { matches, round, sharing } = source;
@@ -166,8 +172,10 @@ function PrepareZip(props: Source & { readonly format: Format }) {
   const partial = useRef<ReturnType<typeof createPngZip> | null>(null);
   const versions = useRef<string[]>([]);
   const query = useQuery({
-    queryKey: ["round-zip", portalRef, round.roundNumber, format, locale, id],
-    retry: false,
+    queryKey: ["round-zip", portalRef, calendarRoundId(round), format, locale, id],
+    // TanStack cancels the retry on unmount. Each attempt starts at the first missing PNG.
+    retry: (failureCount, error) => failureCount < 2 && retryAfter(error) !== null,
+    retryDelay: (_, error) => (retryAfter(error) ?? 0) * 1000,
     networkMode: "always",
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -223,13 +231,12 @@ function PrepareZip(props: Source & { readonly format: Format }) {
     if (!query.data) return null;
     const data = {
       files: query.data.files,
-      title:
-        sharing.competitionName + " · " + t("portal.calendar.round", { round: round.roundNumber }),
+      title: sharing.competitionName + " · " + props.title,
       text: props.text,
       url: props.url,
     };
     return prepareImageShare(data);
-  }, [query.data, sharing.competitionName, round.roundNumber, t, props.text, props.url]);
+  }, [query.data, sharing.competitionName, props.title, props.text, props.url]);
   async function shareImages() {
     if (!payload || busy || props.checking) return;
     setBusy(true);
@@ -241,20 +248,23 @@ function PrepareZip(props: Source & { readonly format: Format }) {
   const limit =
     query.error instanceof FutrobApiError && query.error.status === 429 ? query.error : null;
   const total = round.entries.length;
+  const wait = query.isPending ? retryAfter(query.failureReason) : null;
   return (
     <>
       <AdaptiveDialogBody>
         <Progress value={completed} max={total}>
           <ProgressLabel aria-live="polite">
-            {t(
-              props.checking || (!file && completed === total)
-                ? "portal.roundShare.checking"
-                : payload
-                  ? (imageShareHint(payload) ?? "portal.standingsShare.imagesReady")
-                  : file
-                    ? "portal.standingsShare.zipReady"
-                    : "portal.standingsShare.preparingZip",
-            )}
+            {wait
+              ? t("portal.roundShare.zipWaiting", { seconds: wait })
+              : t(
+                  props.checking || (!file && completed === total)
+                    ? "portal.roundShare.checking"
+                    : payload
+                      ? (imageShareHint(payload) ?? "portal.standingsShare.imagesReady")
+                      : file
+                        ? "portal.standingsShare.zipReady"
+                        : "portal.standingsShare.preparingZip",
+                )}
           </ProgressLabel>
           <ProgressValue>{() => `${completed} / ${total}`}</ProgressValue>
           <ProgressTrack>

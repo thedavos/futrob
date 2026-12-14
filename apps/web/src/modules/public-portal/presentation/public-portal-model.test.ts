@@ -97,6 +97,21 @@ describe("portal sections", () => {
 });
 
 describe("calendar", () => {
+  it("keeps repeated round numbers in league and playoffs separate even after filtering", () => {
+    const league = "l".repeat(22);
+    const playoffs = "p".repeat(22);
+    const entries = publicCalendarFixture.map((entry, i) => ({
+      ...entry,
+      roundNumber: 1,
+      roundRef: i < 2 ? league : playoffs,
+    }));
+    const rounds = calendarRounds(entries);
+    expect(rounds.map((round) => round.entries.length)).toEqual([2, 2]);
+    expect(
+      filterCalendarEntries(entries, { team: null, status: null, round: "round-" + playoffs }),
+    ).toEqual(entries.slice(2));
+  });
+
   it("groups by round and local competition date in kick-off order", () => {
     const rounds = calendarRounds([...publicCalendarFixture].reverse());
     expect(rounds.map((round) => round.roundNumber)).toEqual([1, 2]);

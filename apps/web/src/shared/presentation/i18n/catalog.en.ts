@@ -4484,6 +4484,8 @@ export const en: Catalog = {
   "portal.roundShare.zip": "Images · ZIP",
   "portal.roundShare.zipTitle": "Round images",
   "portal.roundShare.zipHint": "Choose a format to prepare one PNG per matchup in kickoff order.",
+  "portal.roundShare.zipWaiting": ({ seconds }) =>
+    `Request limit reached. Preparation will resume in ${seconds} s.`,
   "portal.roundShare.checking": "Checking the round…",
   "portal.roundShare.title": "Share round",
   "portal.roundShare.results": "Round results",

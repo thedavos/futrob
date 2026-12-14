@@ -23,13 +23,8 @@ import {
   publicOrganizationLogoPath,
   resolvePublicMediaResponseSchema,
 } from "@futrob/api-contracts";
-import {
-  asPublicCompetitionKey,
-  type PublicBracket,
-  type PublicCalendarEntry,
-  type PublicImage,
-  type PublicStandingRow,
-} from "@futrob/public-portal";
+import { asPublicCompetitionKey, type PublicImage } from "@futrob/public-portal";
+import { bracketToWire, calendarEntryToWire, standingRowToWire } from "./public-portal-wire.ts";
 import type { AppDeps } from "@/app.ts";
 import { DEFAULT_WEB_BASE_URL } from "@/config/env.ts";
 import { failureToHttp } from "@/http/errors.ts";
@@ -205,12 +200,20 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
     if (!result.isOk()) return failureToHttp(result.error);
     const { swiss, updatedAt } = result.value;
     const tables = result.value.tables.map((table) => ({
+      tableRef: requested ? table.tableRef : undefined,
       stageKind: table.stageKind,
       groupLabel: table.groupLabel,
       qualifyingSpots: table.qualifyingSpots,
       rows: table.rows.map((row) => standingRowToWire(row, includes)),
       graphic: graphics
-        ? standingGraphic(table, updatedAt, params, webBaseUrl, publicPortal.graphics.template)
+        ? standingGraphic(
+            table,
+            updatedAt,
+            params,
+            webBaseUrl,
+            publicPortal.graphics.template,
+            includes.has("crests"),
+          )
         : undefined,
     }));
     const respond = requested ? jsonResponse : publicJsonResponse;
@@ -251,7 +254,7 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
         calendar: {
           timeZone: result.value.timeZone,
           entries: result.value.entries.map((entry) =>
-            calendarEntryToWire(entry, includes.has("origin")),
+            calendarEntryToWire(entry, includes.has("origin"), graphics || !!share || fixtures),
           ),
         },
       }),
@@ -390,50 +393,4 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
     return jsonResponse(resolvePublicMediaResponseSchema.parse(result.value));
   });
   app.route("/", internal);
-}
-
-/**
- * Opt-in row fields are left undefined when not asked for, which drops them from the JSON:
- * older clients validate rows strictly and keep the shape they know.
- */
-function standingRowToWire(row: PublicStandingRow, includes: ReadonlySet<string>) {
-  const { teamRef, pointsDeducted, ...shared } = row;
-  return {
-    ...shared,
-    pointsDeducted: includes.has("deductions") ? pointsDeducted : undefined,
-    teamRef: includes.has("team_refs") ? teamRef : undefined,
-  };
-}
-
-function calendarEntryToWire(entry: PublicCalendarEntry, withOrigin: boolean) {
-  return {
-    roundNumber: entry.roundNumber,
-    resultRef: entry.resultRef,
-    fixtureRef: entry.fixtureRef,
-    scheduledStartAt: entry.scheduledStartAt.toISOString(),
-    homeTeamName: entry.homeTeamName,
-    awayTeamName: entry.awayTeamName,
-    status: entry.status,
-    score: entry.score,
-    // Undefined is dropped from the JSON: clients that did not ask keep the old shape.
-    resultOrigin: withOrigin ? entry.resultOrigin : undefined,
-  };
-}
-
-function bracketToWire(bracket: PublicBracket | null) {
-  if (!bracket) return null;
-  return {
-    timeZone: bracket.timeZone,
-    stages: bracket.stages.map((stage) => ({
-      kind: stage.kind,
-      rounds: stage.rounds.map((round) => ({
-        number: round.number,
-        scheduledStartAt: round.scheduledStartAt.toISOString(),
-        encounters: round.encounters.map((encounter) => ({
-          ...encounter,
-          scheduledStartAt: encounter.scheduledStartAt.toISOString(),
-        })),
-      })),
-    })),
-  };
 }

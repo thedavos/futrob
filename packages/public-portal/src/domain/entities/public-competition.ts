@@ -107,6 +107,8 @@ export type PublicStandingStageKind = "league" | "groups" | "swiss";
 
 /** One table: a league or Swiss stage, or one group. No stage or group id is published. */
 export interface PublicStandingTable {
+  /** Stable navigation target even when distribution is disabled. */
+  readonly tableRef?: string;
   readonly share?: {
     readonly ref: string;
     readonly competitionName: string;
@@ -164,6 +166,8 @@ export interface PublicFixture extends Omit<PublicResult, "revision" | "score" |
 }
 
 export interface PublicCalendarEntry {
+  readonly roundRef?: string;
+  readonly stageKind?: PublicStandingStageKind | PublicBracketStageKind;
   readonly fixtureRef?: string;
   readonly resultRef?: string;
   readonly roundNumber: number;

@@ -25,6 +25,7 @@ export async function readRoundMatch(
   ) =>
     match.competitionName === sharing.competitionName &&
     match.roundNumber === round.roundNumber &&
+    (!round.stageKind || match.stageKind === round.stageKind) &&
     match.home.name === entry.homeTeamName &&
     match.away.name === entry.awayTeamName;
   if (entry.status === "scheduled") {

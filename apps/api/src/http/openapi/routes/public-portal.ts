@@ -104,7 +104,7 @@ export const getPublicStandingsRoute = defineRoute({
     "league, group or Swiss stage; without it the response omits `tables` and `rows` is the " +
     "first table, the shape older clients accept (#359). `deductions` adds `pointsDeducted` " +
     "(points active sanctions took away, already out of `points`; never the sanction) and " +
-    "`team_refs` adds `teamRef` to every row, `rows` included (#368). With tables and deductions, graphics opts into versioned five-row pages of complete, listed official tables and no-store.",
+    "`team_refs` adds `teamRef` to every row, `rows` included (#368). With tables and deductions, graphics includes a stable tableRef even when sharing is disabled and opts into versioned five-row pages of complete, listed official tables and no-store. Adding crests includes ordered public crest URLs only inside an eligible graphic.",
   public: true,
   params: publicKeyParams,
   query: getPublicStandingsQuerySchema,
@@ -123,7 +123,7 @@ export const getPublicCalendarRoute = defineRoute({
   operationId: "getPublicCalendar",
   tags: ["public-portal"],
   summary: "Read the calendar and official scores of a published competition",
-  description: `${CACHE_NOTE} With \`include=origin\`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches. Adding \`share\` to the comma-separated include list requires a listed competition, adds resultRef to official entries only and overrides caching with no-store. The graphics option keeps direct calendar access, uses no-store and adds resultRef only when graphics are enabled for a listed competition. The fixtures option also uses no-store and adds fixtureRef for a future, paired encounter without a result in a listed competition in play, only when graphics are enabled.`,
+  description: `${CACHE_NOTE} With \`include=origin\`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches. Adding \`share\` to the comma-separated include list requires a listed competition, adds resultRef to official entries only and overrides caching with no-store. With graphics, fixtures or share, roundRef identifies a fixture round independently of its display number and stageKind names the stage. The graphics option keeps direct calendar access, uses no-store and adds resultRef only when graphics are enabled for a listed competition. The fixtures option also uses no-store and adds fixtureRef for a future, paired encounter without a result in a listed competition in play, only when graphics are enabled.`,
   public: true,
   params: publicKeyParams,
   query: getPublicCalendarQuerySchema,

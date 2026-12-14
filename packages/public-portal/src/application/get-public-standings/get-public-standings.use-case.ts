@@ -53,6 +53,7 @@ export class GetPublicStandingsUseCase {
           return team === undefined ? [] : [toPublicStandingRow(row, team)];
         });
         const result = {
+          ...(table.ref && { tableRef: table.ref }),
           stageKind: table.stageKind,
           groupLabel: table.groupLabel,
           qualifyingSpots: table.qualifyingSpots,

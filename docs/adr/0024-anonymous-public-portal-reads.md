@@ -208,6 +208,11 @@ disponibilidad y la versión antes de pedir el PNG. Si cambia la proyección, la
 también su marcador y metadatos. La acción se oculta sin esa señal. Si el resultado se retira,
 la página pasa al estado de enlace no disponible.
 
+**Jornadas.** El calendario con `graphics`, `fixtures` o `share` incluye `roundRef` y
+`stageKind`. La referencia opaca se deriva de organización, competición, fase y ronda
+del fixture. La agrupación, el filtro, el ancla `#round-{roundRef}` y las comprobaciones
+de vigencia usan esa identidad. La numeración puede repetirse entre fases.
+
 **Partidos programados.** El parámetro adicional `fixtures` conserva el contrato de los
 clientes que solo solicitan `graphics`. Con el mismo interruptor activo, el calendario puede
 devolver `fixtureRef` cuando la competición está listada y en estado `published`. El cruce
@@ -241,11 +246,14 @@ opcionales por tabla. Con el interruptor de imágenes activo, una competición p
 o finalizada y listada requiere una proyección guardada de su organización, al menos un partido
 jugado en esa tabla y todos los nombres públicos resueltos. Un descanso suizo por sí solo no basta.
 La referencia opaca separa organización, competición, fase y grupo. El enlace estable termina en
-`/standings#table-{tableRef}`. Cada versión de `graphic.versions` identifica una página de hasta
+`/standings#table-{tableRef}`. La consulta con `graphics` conserva `tableRef` mientras la
+tabla siga visible por enlace directo, incluso sin listado o con imágenes desactivadas.
+Cada versión de `graphic.versions` identifica una página de hasta
 cinco filas en el orden oficial. El hash incorpora la tabla completa, la hora de actualización,
 la plantilla, la URL, la página y los escudos verificados en el orden de las filas.
-Las conexiones se leen por lote dentro de la organización. Las URL de escudo quedan en
-la proyección interna de difusión y se excluyen de la respuesta JSON de la tabla. Node
+Las conexiones se leen por lote dentro de la organización. Solo al añadir `crests` a
+la consulta de gráficos, `graphic.crestUrls` incluye las URL públicas verificadas en el
+orden de las filas de la tabla apta, con un valor nulo por cada escudo ausente. Node
 descarga solo los escudos de la página solicitada y reutiliza los repetidos en ese PNG.
 Una corrección o el cambio de un escudo invalida todas las páginas de esa tabla.
 `/standings/{tableRef}/graphic` exige la versión vigente y aplica los mismos controles antes y
@@ -254,12 +262,10 @@ Deslistar mantiene la consulta directa sin ofrecer imágenes. Las copias descarg
 fuera del control del portal.
 
 **Imagen única de la tabla.** Para tablas con varias páginas el navegador compone el PNG
-completo al solicitarlo. La función web anónima de escudos vuelve a leer la tabla con
-`graphics` por lote de hasta cuatro páginas consecutivas de la misma competición y tabla.
-Resuelve cada página por separado mediante el SDK, con hasta cinco fichas en paralelo
-y veinte por invocación. Devuelve únicamente la versión de cada página y
-las referencias y URL de escudo verificadas, con `no-store`. Las plantillas y las cuentas
-de las fichas de equipo quedan fuera de esa respuesta. Los escudos son imágenes estáticas
+completo al solicitarlo. La función web anónima realiza una única lectura del SDK con
+`graphics,crests` y aprovecha el lote que determina la versión de las páginas. Entrega
+únicamente las versiones, las referencias de equipo y los escudos del grupo solicitado,
+con `no-store`. No consulta fichas, plantillas ni cuentas. Los escudos son imágenes estáticas
 públicas con CORS anónimo, igual que en la imagen de jornada. El navegador valida
 primero la URL canónica del escudo. Solo para el lienzo añade al recurso estático
 el parámetro `origin` con el origen de la página, sin ruta, parámetros ni fragmento.

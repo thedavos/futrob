@@ -762,6 +762,19 @@ describe("sharing public portal graphics", () => {
     return { dialog, png, ref, v, writeText, graphic, readStandings, standings };
   }
 
+  it("keeps a direct link to the second group without any graphics", async () => {
+    const tables = ["A", "B"].map((label) => ({
+      stageKind: "groups" as const,
+      groupLabel: label,
+      qualifyingSpots: null,
+      rows: publicStandingsFixture.rows,
+      tableRef: label.repeat(22),
+    }));
+    await renderEs(<PortalStandingsView standings={{ ...publicStandingsFixture, tables }} />);
+    expect(document.getElementById("table-" + "B".repeat(22))?.textContent).toContain("Grupo B");
+    expect(screen.queryByRole("button", { name: /Compartir tabla/ })).toBeNull();
+  });
+
   it("shares one eligible group with the published order, net points and deduction in its description", async () => {
     const { dialog, png, ref, v, writeText, graphic } = await openStandings();
     expect(
@@ -1130,7 +1143,7 @@ describe("sharing public portal graphics", () => {
     const full = within(await screen.findByRole("dialog", { name: "Tabla completa" }));
     await full.findByRole("button", { name: "Descargar PNG" });
     expect(load.mock.calls.map(([call]) => call.data)).toEqual([
-      { ...portalRefFixture, tableRef: graphic.ref, page: 0 },
+      { ...portalRefFixture, tableRef: graphic.ref },
     ]);
     const { crests } = render.mock.calls[0]![0];
     expect(crests[0]).toBeNull();
@@ -1559,6 +1572,52 @@ describe("calendar and cover", () => {
     );
   }
 
+  it.each([false, true])(
+    "shares only the selected stage when semifinal results are official=%s",
+    async (official) => {
+      const league = "l".repeat(22);
+      const playoffs = "p".repeat(22);
+      const entries = [
+        ...firstRound.map((entry) => ({
+          ...entry,
+          roundRef: league,
+          stageKind: "league" as const,
+        })),
+        ...scheduled.map((entry, i) => ({
+          ...(official ? firstRound[i]! : entry),
+          roundNumber: 1,
+          roundRef: playoffs,
+          stageKind: "playoffs" as const,
+          ...(official ? { resultRef: entry.fixtureRef } : {}),
+          homeTeamName: i === 0 ? "Atlético Norte" : "Real Sur",
+          awayTeamName: i === 0 ? "Deportivo Este" : "Unión Oeste",
+        })),
+      ];
+      const calendar = { ...roundCalendar, entries };
+      await showRound(async () => ({ status: "ready", data: { calendar } }), null, calendar);
+      for (const [label, ref, match, other] of [
+        ["Liga", league, "Atlético Norte", "Playoffs"],
+        ["Playoffs", playoffs, "Real Sur", "Liga · Jornada"],
+      ] as const) {
+        const trigger = screen.getByRole("button", {
+          name: new RegExp("Compartir jornada.*" + label),
+        });
+        expect(document.getElementById("round-" + ref)?.contains(trigger)).toBe(true);
+        fireEvent.click(trigger);
+        const dialog = within(await screen.findByRole("dialog"));
+        const caption = await dialog.findByRole<HTMLTextAreaElement>("textbox");
+        expect(caption.value).toContain(match);
+        expect(caption.value).not.toContain(other);
+        expect(caption.value).toContain(calendarUrl + "#round-" + ref);
+        expect(caption.value).not.toContain(
+          ref === league ? "Atlético Norte contra Deportivo Este" : "Atlético Norte 1–0 Real Sur",
+        );
+        fireEvent.click(dialog.getByRole("button", { name: "Cerrar" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      }
+    },
+  );
+
   it("does not offer a round recap for a single score, missing or duplicate references, or an unfinished round", () => {
     const first = firstRound[0]!,
       second = firstRound[1]!;
@@ -1730,16 +1789,17 @@ describe("calendar and cover", () => {
     }
   });
 
-  async function openRoundZip() {
+  async function openRoundZip(entries = firstRound) {
+    const calendar = { ...roundCalendar, entries };
     const readCalendar = vi
       .fn<RoundSharing["readCalendar"]>()
-      .mockResolvedValue({ status: "ready", data: { calendar: roundCalendar } });
+      .mockResolvedValue({ status: "ready", data: { calendar } });
     const version = "1".repeat(64);
-    const readResult = roundResults();
+    const readResult = roundResults(entries);
     const png = vi
       .spyOn(browserSdkClient().publicPortal, "getResultGraphic")
       .mockResolvedValue(new Uint8Array([1, 2, 3]));
-    await showRound(readCalendar, null, roundCalendar, readResult);
+    await showRound(readCalendar, null, calendar, readResult);
     fireEvent.click(screen.getByRole("button", { name: /Compartir jornada/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Imágenes de la jornada" }));
     const archive = within(await screen.findByRole("dialog", { name: "Imágenes de la jornada" }));
@@ -1748,15 +1808,64 @@ describe("calendar and cover", () => {
     return { archive, png, readResult, readCalendar, version };
   }
 
+  it.each([false, true])(
+    "honors Retry-After after 20 of 32 round PNGs (cancel=%s)",
+    async (cancel) => {
+      stubImageUrls();
+      const entries = Array.from({ length: 32 }, (_, i) => ({
+        ...firstRound[0]!,
+        homeTeamName: "Home " + i,
+        awayTeamName: "Away " + i,
+        resultRef: String(i).padStart(22, "0"),
+      }));
+      const { archive, png } = await openRoundZip(entries);
+      let reachedLimit!: () => void;
+      const reached = new Promise<void>((resolve) => {
+        reachedLimit = resolve;
+      });
+      png.mockImplementation(async () => {
+        if (png.mock.calls.length === 21) {
+          reachedLimit();
+          throw futrobApiError(429, "api.rate_limited", { retryAfterSeconds: 60 });
+        }
+        return new Uint8Array([1]);
+      });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        await act(async () => {
+          fireEvent.click(archive.getByRole("button", { name: /Historia/ }));
+          await reached;
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(59000);
+        });
+        expect(png).toHaveBeenCalledTimes(21);
+        expect(archive.queryByRole("button", { name: "Descargar ZIP" })).toBeNull();
+        if (cancel) fireEvent.click(archive.getByRole("button", { name: "Cancelar" }));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1001);
+        });
+        const refs = entries.map((e) => e.resultRef);
+        expect(png.mock.calls.map((call) => call[1])).toEqual(
+          cancel ? refs.slice(0, 21) : [...refs.slice(0, 21), ...refs.slice(20)],
+        );
+        if (!cancel) expect(archive.getByRole("button", { name: "Descargar ZIP" })).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it("resumes the missing PNG and checks every version before exposing the round ZIP", async () => {
     const revoked = stubImageUrls();
     try {
       const { archive, png, readResult, readCalendar, version } = await openRoundZip();
       png
         .mockResolvedValueOnce(new Uint8Array([4, 5]))
-        .mockRejectedValueOnce(futrobApiError(429, "api.rate_limited", { retryAfterSeconds: 23 }));
+        .mockRejectedValueOnce(futrobApiError(429, "api.rate_limited"));
       fireEvent.click(archive.getByRole("button", { name: /Historia/ }));
-      expect((await archive.findByRole("alert")).textContent).toContain("23 s");
+      expect((await archive.findByRole("alert")).textContent).toContain("Espera un momento");
       expect(archive.queryByRole("button", { name: "Descargar ZIP" })).toBeNull();
       fireEvent.click(archive.getByRole("button", { name: "Reanudar" }));
       const download = await archive.findByRole("button", { name: "Descargar ZIP" });

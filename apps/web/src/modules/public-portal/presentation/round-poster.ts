@@ -1,5 +1,6 @@
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+import { calendarRoundLabel } from "./public-portal-model.ts";
 import type { RoundCrests } from "./round-crests.ts";
 import type { RoundSource } from "./round-share-button.tsx";
 import type { GraphicProps } from "./use-result-graphic.ts";
@@ -124,7 +125,7 @@ export function renderRoundPoster(poster: Poster, signal: AbortSignal) {
       dense: round.entries.length > 10,
       competitionName,
       url,
-      title: t("portal.calendar.round", { round: round.roundNumber }),
+      title: calendarRoundLabel(round, t),
       subtitle: kind.toLocaleUpperCase(t.locale),
       detail: fixture ? t("portal.header.timeZone", { zone: timeZone }) : undefined,
       scan: t("portal.roundShare.scan"),

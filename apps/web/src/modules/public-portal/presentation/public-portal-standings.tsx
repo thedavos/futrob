@@ -192,13 +192,11 @@ function PortalStandingsTable({
   const signed = getNumberFormat(locale, { signDisplay: "exceptZero" });
   const crest = applyStyles(standingsStyles.crest);
   const cut = publicStandingsCut(table);
+  const anchor = table.tableRef ?? table.graphic?.ref;
   const title = table.groupLabel ? t("standings.group.title", { label: table.groupLabel }) : null;
 
   return (
-    <div
-      id={table.graphic ? "table-" + table.graphic.ref : undefined}
-      {...applyStyles(standingsStyles.groupTable)}
-    >
+    <div id={anchor ? "table-" + anchor : undefined} {...applyStyles(standingsStyles.groupTable)}>
       {title || table.graphic ? (
         <div {...applyStyles(standingsStyles.metaBar)}>
           {title ? (

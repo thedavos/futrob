@@ -28,6 +28,7 @@ export function toPublicCalendarEntries(
         ? "awaiting_result"
         : "scheduled";
     const row: PublicCalendarEntry = {
+      ...(entry.roundRef && { roundRef: entry.roundRef, stageKind: entry.stageKind }),
       roundNumber: entry.roundNumber,
       scheduledStartAt: entry.scheduledStartAt,
       homeTeamName: home.name,

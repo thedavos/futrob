@@ -1248,7 +1248,10 @@ la acción en el idioma configurado. El nombre accesible incluye la acción y am
 En la página individual del resultado, el botón conserva el texto.
 
 En «Por jornadas», «Compartir jornada» aparece junto al título si al menos dos encuentros
-forman una jornada completa y todos se pueden compartir. Deben ser todos futuros o todos
+forman una jornada completa y todos se pueden compartir. El título, el filtro y la imagen
+identifican la fase y el número de jornada. Una jornada de liga y una ronda de playoffs
+con el mismo número tienen enlaces y exportaciones independientes. Los encuentros de
+cada jornada deben ser todos futuros o todos
 oficiales. Se oculta en Agenda, en jornadas mixtas o con resultados pendientes y cuando un
 filtro deja fuera algún encuentro. Al abrir o volver a la pestaña se consulta el calendario
 público. Se actualizan los horarios y marcadores. Si cambia el conjunto de encuentros,
@@ -1280,7 +1283,10 @@ retira la vista previa. Las copias ya descargadas quedan fuera del portal.
 «Imágenes · ZIP» permite elegir Publicación (4:5) o Historia (9:16) antes de solicitar
 las imágenes de una jornada. Prepara un PNG por encuentro en el idioma configurado y
 los numera por orden de inicio. Muestra el avance y permite cancelar o reanudar tras un
-error. Antes de ofrecer «Descargar ZIP», comprueba de nuevo cada versión y el calendario.
+error. Si el servidor indica cuánto esperar al alcanzar el límite, conserva el progreso
+y reanuda desde el primer archivo pendiente. Permite cancelar durante la espera. Tras dos
+reintentos automáticos o sin un plazo válido, ofrece «Reanudar».
+Antes de ofrecer «Descargar ZIP», comprueba de nuevo cada versión y el calendario.
 Si cambia la jornada o se pierde el acceso, se descarta el archivo completo. El cierre
 del diálogo de imágenes libera los archivos temporales y vuelve al texto de la jornada.
 Al llegar la hora de inicio se vuelve a consultar la jornada programada.

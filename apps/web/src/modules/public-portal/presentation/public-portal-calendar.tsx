@@ -27,6 +27,7 @@ import {
   calendarDayLabel,
   calendarDays,
   calendarRoundId,
+  calendarRoundLabel,
   calendarRounds,
   calendarTeamNames,
   filterCalendarEntries,
@@ -155,7 +156,7 @@ export function PortalCalendarView({
   const activeFilters: PortalCalendarFilters = {
     team: filters.team && teams.includes(filters.team) ? filters.team : null,
     round:
-      filters.round !== null && allRounds.some((round) => round.roundNumber === filters.round)
+      filters.round !== null && allRounds.some((round) => calendarRoundId(round) === filters.round)
         ? filters.round
         : null,
     status: filters.status,
@@ -164,7 +165,9 @@ export function PortalCalendarView({
     activeFilters.team !== null || activeFilters.round !== null || activeFilters.status !== null;
   const filtered = filterCalendarEntries(calendar.entries, activeFilters);
   const rounds = calendarRounds(filtered);
-  const roundSizes = new Map(allRounds.map((round) => [round.roundNumber, round.entries.length]));
+  const roundSizes = new Map(
+    allRounds.map((round) => [calendarRoundId(round), round.entries.length]),
+  );
   const days = calendarDays(filtered, calendar.timeZone);
 
   const teamItems = [
@@ -174,8 +177,8 @@ export function PortalCalendarView({
   const roundItems = [
     { value: ALL, label: t("portal.calendar.filter.allRounds") },
     ...allRounds.map((round) => ({
-      value: String(round.roundNumber),
-      label: t("portal.calendar.round", { round: round.roundNumber }),
+      value: calendarRoundId(round),
+      label: calendarRoundLabel(round, t),
     })),
   ];
   const statusItems = [
@@ -275,10 +278,10 @@ export function PortalCalendarView({
                   onValueChange={(value) =>
                     setFilters((current) => ({
                       ...current,
-                      round: !value || value === ALL ? null : Number(value),
+                      round: !value || value === ALL ? null : value,
                     }))
                   }
-                  value={activeFilters.round !== null ? String(activeFilters.round) : ALL}
+                  value={activeFilters.round ?? ALL}
                 >
                   <SelectTrigger
                     aria-label={t("portal.calendar.filter.round")}
@@ -362,11 +365,11 @@ export function PortalCalendarView({
                 const officialCount = round.entries.filter(
                   (entry) => entry.status === "official",
                 ).length;
-                const complete = round.entries.length === roundSizes.get(round.roundNumber);
+                const complete = round.entries.length === roundSizes.get(calendarRoundId(round));
                 return (
                   <GroupSection
-                    key={round.roundNumber}
-                    id={calendarRoundId(round.roundNumber)}
+                    key={calendarRoundId(round)}
+                    id={calendarRoundId(round)}
                     action={
                       sharing?.round && complete && shareableRound(round) ? (
                         <RoundShareButton matches={sharing} round={round} sharing={sharing.round} />
@@ -376,7 +379,7 @@ export function PortalCalendarView({
                       official: officialCount,
                       total: round.entries.length,
                     })}
-                    title={t("portal.calendar.round", { round: round.roundNumber })}
+                    title={calendarRoundLabel(round, t)}
                   >
                     <PortalEncounterList
                       renderAction={renderAction}

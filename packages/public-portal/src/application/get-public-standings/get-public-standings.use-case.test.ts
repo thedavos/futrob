@@ -81,6 +81,7 @@ describe("GetPublicStandingsUseCase", () => {
           standings,
           teams: teamDirectory(names, undefined, new Map([[SURQUILLO, "surquillo.png"]])),
         }).execute({ key: PUBLIC_KEY, graphics });
+        if (read.isOk()) expect(read.value.tables[0]?.tableRef).toBe(ref);
         return read.isOk() && read.value.tables.map((t) => t.share);
       };
       expect(await shares(true)).toEqual([

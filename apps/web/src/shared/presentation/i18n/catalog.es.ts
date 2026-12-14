@@ -4562,6 +4562,8 @@ export const es = {
   "portal.roundShare.zipTitle": "Imágenes de la jornada",
   "portal.roundShare.zipHint":
     "Elige un formato para preparar un PNG por encuentro en orden de inicio.",
+  "portal.roundShare.zipWaiting": ({ seconds }) =>
+    `Se alcanzó el límite de solicitudes. La preparación se reanudará en ${seconds} s.`,
   "portal.roundShare.checking": "Comprobando la jornada…",
   "portal.roundShare.title": "Compartir jornada",
   "portal.roundShare.results": "Resultados de la jornada",

@@ -14,6 +14,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   calendarRoundId,
+  calendarRoundLabel,
   calendarRounds,
   type CalendarRound,
   type PortalRead,
@@ -44,8 +45,7 @@ type OfficialEntry = PublicCalendarEntryDto & {
   score: NonNullable<PublicCalendarEntryDto["score"]>;
 };
 type FixtureEntry = PublicCalendarEntryDto & { status: "scheduled"; fixtureRef: string };
-type CompleteRound = {
-  readonly roundNumber: number;
+type CompleteRound = Omit<CalendarRound, "entries"> & {
   readonly entries: readonly OfficialEntry[] | readonly FixtureEntry[];
 };
 
@@ -87,7 +87,7 @@ export type RoundSource = {
 export function RoundShareButton(props: RoundSource) {
   const { t } = useI18n();
   const label = t("portal.roundShare.title");
-  const roundName = t("portal.calendar.round", { round: props.round.roundNumber });
+  const roundName = calendarRoundLabel(props.round, t);
   return (
     <AdaptiveDialog>
       <AdaptiveDialogTrigger
@@ -117,14 +117,14 @@ function RoundContent({
   const { t } = useI18n();
   const query = useQuery({
     networkMode: "always",
-    queryKey: ["share-round", portalRef, round.roundNumber],
+    queryKey: ["share-round", portalRef, calendarRoundId(round)],
     queryFn: ({ signal }) =>
       prepared ? checkPreparedRound(prepared, signal) : sharing.readCalendar(signal),
     refetchInterval: ({ state }) => {
       const read = state.data;
       if (read?.status !== "ready") return false;
       const first = read.data.calendar.entries.find(
-        (entry) => entry.roundNumber === round.roundNumber,
+        (entry) => calendarRoundId(entry) === calendarRoundId(round),
       );
       if (first?.status !== "scheduled") return false;
       const remaining = Date.parse(first.scheduledStartAt) - Date.now();
@@ -139,7 +139,9 @@ function RoundContent({
   const calendar = query.data?.status === "ready" ? query.data.data.calendar : undefined;
   const current =
     calendar &&
-    calendarRounds(calendar.entries).find((item) => item.roundNumber === round.roundNumber);
+    calendarRounds(calendar.entries).find(
+      (item) => calendarRoundId(item) === calendarRoundId(round),
+    );
   // A new kickoff or corrected score can keep the reference. A change of lineup or status cannot.
   const expected = new Set(round.entries.map(entryRef));
   if (
@@ -195,7 +197,7 @@ function RoundContent({
       title={title}
       label={t(isSchedule(entries) ? "portal.roundShare.fixtures" : "portal.roundShare.results")}
       text={text}
-      url={sharing.calendarUrl + "#" + calendarRoundId(round.roundNumber)}
+      url={sharing.calendarUrl + "#" + calendarRoundId(round)}
     />
   );
 }

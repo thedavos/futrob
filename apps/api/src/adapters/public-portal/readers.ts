@@ -239,20 +239,22 @@ export class SchedulingPublicCalendarReader implements PublicCalendarReaderPort 
       const { encounter, homeTeamId, awayTeamId, roundNumber, stage } = pair;
       const result = latest.get(encounter.id);
       const officialScore = officialEncounterScore(pair, result ?? null);
-      const reference = (kind: "result" | "fixture") =>
+      const reference = (kind: "result" | "fixture" | "round", ...ids: string[]) =>
         createHash("sha256")
-          .update(JSON.stringify([kind, scope.organizationId, scope.competitionId, encounter.id]))
+          .update(JSON.stringify([kind, scope.organizationId, scope.competitionId, ...ids]))
           .digest("base64url")
           .slice(0, 22);
       const share =
         options?.share && officialScore && result
           ? {
-              ref: reference("result"),
+              ref: reference("result", encounter.id),
               revision: result.revision,
               stageKind: stage.kind,
             }
           : undefined;
       return {
+        roundRef: reference("round", stage.id, pair.roundId),
+        stageKind: stage.kind,
         roundNumber,
         scheduledStartAt: encounter.scheduledStartAt,
         homeTeamId,
@@ -260,7 +262,7 @@ export class SchedulingPublicCalendarReader implements PublicCalendarReaderPort 
         officialScore,
         fixture:
           options?.fixtures && !result
-            ? { ref: reference("fixture"), stageKind: stage.kind }
+            ? { ref: reference("fixture", encounter.id), stageKind: stage.kind }
             : undefined,
         share,
         resultOrigin: officialScore ? (result?.administrativeDecision?.kind ?? null) : null,

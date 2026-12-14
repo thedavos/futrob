@@ -57,14 +57,17 @@ Comparte el archivo por acción expresa del usuario con `championGraphic.url`. D
 imagen ante un 404 y vuelve a leer la portada. El nombre de la cabecera por sí solo no
 habilita la descarga.
 
-Para tablas usa `publicPortal.getStandings(ref, { includeGraphics: true })`. Cada tabla apta
-devuelve `graphic`. Sus `versions` corresponden en orden a páginas de hasta
+Para tablas usa `publicPortal.getStandings(ref, { includeGraphics: true })`. El campo `tableRef` permite
+enlazar a la tabla aunque no se ofrezca una imagen. Añade `includeCrests: true` a la
+consulta de gráficos para obtener `graphic.crestUrls` en orden de fila al preparar la imagen
+completa. Cada tabla apta devuelve `graphic`. Sus `versions` corresponden en orden a páginas de hasta
 `STANDINGS_GRAPHIC_PAGE_SIZE` filas. Usa
 `publicPortal.getStandingsGraphic(ref, graphic.ref, { format: "feed", locale: "es", v }, { signal })`
 con la versión de la página elegida. El enlace `graphic.url` apunta a la tabla completa.
 Ante un 404 descarta la imagen y vuelve a consultar la tabla antes de ofrecer otra descarga.
 
 Para ofrecer imágenes en el calendario usa `publicPortal.getCalendar(ref, { includeGraphics: true })`.
+Agrupa por `roundRef` y muestra la fase (`stageKind`) junto al número de jornada.
 Una competición no listada sigue siendo accesible por enlace. Solo se incluye `resultRef` en
 resultados aptos cuando la API tiene activadas las imágenes. Si también solicitas
 `includeShare`, prevalece su requisito de listado y la respuesta solo acredita el enlace.

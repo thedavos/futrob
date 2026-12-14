@@ -128,13 +128,16 @@ export function createPublicPortalResource(http: HttpClient) {
     },
     async getStandings(
       ref: PublicCompetitionRef,
-      options: RequestOptions & { readonly includeGraphics?: boolean } = {},
+      options: RequestOptions & {
+        readonly includeGraphics?: boolean;
+        readonly includeCrests?: boolean;
+      } = {},
     ): Promise<GetPublicStandingsResponse> {
-      const { includeGraphics, ...requestOptions } = options;
+      const { includeGraphics, includeCrests, ...requestOptions } = options;
       return http.request({
         // One table per stage and group (#359), with each row's deduction and team reference
         // (#368); without them the API keeps the older shape.
-        path: `${path(ref, "standings")}?include=tables,deductions,team_refs${includeGraphics ? ",graphics" : ""}`,
+        path: `${path(ref, "standings")}?include=tables,deductions,team_refs${includeGraphics ? ",graphics" : ""}${includeGraphics && includeCrests ? ",crests" : ""}`,
         method: "GET",
         options: requestOptions,
         parse: (data) => getPublicStandingsResponseSchema.parse(data),

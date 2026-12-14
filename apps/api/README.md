@@ -183,7 +183,9 @@ table or decided final qualify. The Swiss table must be final. The link opens th
 Refresh on a 404. The opt-in read and the PNG use `no-store`.
 
 Deploy the API before enabling standings in the web client. Request
-`standings?include=tables,deductions,team_refs,graphics` for per-table metadata. The same
+`standings?include=tables,deductions,team_refs,graphics` for per-table metadata. Use
+`tableRef` for navigation even when there is no graphic. Add `crests` to the include list
+to get one verified URL or null per row in an eligible table’s `graphic.crestUrls`. The same
 switch and limits apply. Listed public competitions need a saved official snapshot, all
 team names and at least one played match in that table. Each entry in `graphic.versions`
 covers up to five rows. Request `standings/{tableRef}/graphic?format=feed&locale=es&v={version}`.
@@ -193,6 +195,8 @@ page versions of the group, including pages already prepared for a ZIP. Refresh 
 on a stale version. Both
 responses use `no-store` and the renderer needs no persistent storage or background jobs.
 
+The sharing calendar exposes an opaque `roundRef` and a `stageKind`. Round numbers repeat
+across stages. Use the reference for grouping and for the shared calendar link.
 For upcoming matchups the web calendar also requests `fixtures` in the include list.
 Deploy the updated API before the web client. The same switch and limits apply. Only a listed
 competition in `published` state with a future, paired encounter and no result history can

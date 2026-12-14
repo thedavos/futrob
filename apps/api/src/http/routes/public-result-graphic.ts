@@ -114,6 +114,7 @@ export function standingGraphic(
   params: Omit<Address, "resultRef">,
   base: string,
   template: string,
+  includeCrests = false,
 ) {
   if (!table.share || !updatedAt) return undefined;
   const { ref, competitionName } = table.share;
@@ -138,7 +139,13 @@ export function standingGraphic(
         .update(source + "/" + index)
         .digest("hex"),
   );
-  return { ref, competitionName, url, versions };
+  return {
+    ref,
+    competitionName,
+    url,
+    versions,
+    crestUrls: includeCrests ? table.share.crestUrls : undefined,
+  };
 }
 
 async function standingsPage(

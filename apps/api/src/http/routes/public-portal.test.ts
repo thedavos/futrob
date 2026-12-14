@@ -597,6 +597,15 @@ describe("public portal reads", () => {
     await expectMatchesOpenApi(optIn.clone(), "get", `${PUBLIC_PATH}/standings`);
     const { standings } = await parseResponse(getPublicStandingsResponseSchema, optIn);
     const graphic = standings.tables[0]!.graphic!;
+    expect(standings.tables[0]!.tableRef).toBe(graphic.ref);
+    const disabled = await parseResponse(
+      getPublicStandingsResponseSchema,
+      await ctx
+        .withoutGraphics()
+        .anonymous(`/${competitionId}/standings?include=tables,deductions,graphics`),
+    );
+    expect(disabled.standings.tables[0]?.tableRef).toBe(graphic.ref);
+    expect(disabled.standings.tables[0]?.graphic).toBeUndefined();
     expect(graphic.versions).toHaveLength(1);
     expect(graphic.url).toContain(`/${ctx.slug}/${competitionId}/standings#table-${graphic.ref}`);
     const client = createFutrobClient({
@@ -653,6 +662,14 @@ describe("public portal reads", () => {
     expect(next.ref).toBe(graphic.ref);
     expect(next.versions[0]).not.toBe(v);
     expect(JSON.stringify(refreshed)).not.toMatch(/crestUrl|easports|standings-club/);
+    const batch = await client.getStandings(address, {
+      includeGraphics: true,
+      includeCrests: true,
+    });
+    const badges = batch.standings.tables[0]?.graphic?.crestUrls;
+    expect(badges).toHaveLength(3);
+    expect(badges?.filter(Boolean)).toEqual([expect.stringContaining("111.png")]);
+    expect(JSON.stringify(batch)).not.toContain("standings-club");
     expect((await anonymous(image)).status).toBe(404);
     const currentImage = graphicUrl(path, next.versions[0]!);
     expect((await anonymous(currentImage)).status).toBe(200);
@@ -1082,6 +1099,17 @@ describe("public fixture distribution", () => {
     const ctx = await setup({ publish: true, clock: { now: () => now } });
     const [ref] = await fixtures(ctx);
     expect(ref).toHaveLength(22);
+    const readRounds = async (client: Pick<Setup, "anonymous">) =>
+      (
+        await parseResponse(
+          getPublicCalendarResponseSchema,
+          await client.anonymous(`/${ctx.competitionId}/calendar?include=origin,graphics`),
+        )
+      ).calendar.entries;
+    const rounds = await readRounds(ctx);
+    expect(rounds[0]?.roundRef).toHaveLength(22);
+    expect(rounds[0]?.stageKind).toBe("league");
+    expect((await readRounds(ctx.withoutGraphics()))[0]?.roundRef).toBe(rounds[0]?.roundRef);
     const old = await ctx.anonymous(`/${ctx.competitionId}/calendar?include=origin,graphics`);
     expect(await old.text()).not.toContain("fixtureRef");
     const path = `/${ctx.competitionId}/fixtures/${ref}`;

@@ -27,7 +27,10 @@ describe("public portal SDK resource", () => {
       fetchImpl: mockFetch(async (input, init) => {
         const url = requestUrl(input);
         requests.push({ url, authorization: new Headers(init?.headers).get("authorization") });
-        if (url.endsWith("/standings?include=tables,deductions,team_refs")) {
+        if (
+          url.endsWith("/standings?include=tables,deductions,team_refs") ||
+          url.endsWith("/standings?include=tables,deductions,team_refs,graphics,crests")
+        ) {
           return Response.json({ standings: { rows: [], swiss: null, updatedAt: null } });
         }
         if (url.endsWith("/results/" + "a".repeat(22))) {
@@ -70,6 +73,7 @@ describe("public portal SDK resource", () => {
     const ref = { organizationSlug: "liga/norte", competitionKey: "copa barranco/1" };
     await client.publicPortal.getCompetition(ref);
     await client.publicPortal.getStandings(ref);
+    await client.publicPortal.getStandings(ref, { includeGraphics: true, includeCrests: true });
     await client.publicPortal.getCalendar(ref);
     await client.publicPortal.getCalendar(ref, { includeShare: true });
     await client.publicPortal.getCalendar(ref, { includeGraphics: true });
@@ -85,6 +89,7 @@ describe("public portal SDK resource", () => {
       [
         "?include=cover",
         "/standings?include=tables,deductions,team_refs",
+        "/standings?include=tables,deductions,team_refs,graphics,crests",
         "/calendar?include=origin",
         "/calendar?include=origin,share",
         "/calendar?include=origin,graphics",

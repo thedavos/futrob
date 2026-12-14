@@ -103,38 +103,31 @@ export const getShareablePortalStandings = createServerFn({ method: "GET" })
     );
   });
 
-// One standings read plus at most 20 public profiles per Worker invocation.
-// Resolve pages sequentially so only five team requests run at once.
-const crestPagesPerRead = 4;
+// Use the same batch of verified crests that produced the page versions.
+// A full team profile would read the roster and calendar again for every row.
 export const getPublicStandingsCrests = createServerFn({ method: "GET" })
-  .validator(
-    refInput.extend({ tableRef: publicTableRefSchema, page: z.number().int().nonnegative() }),
-  )
+  .validator(refInput.extend({ tableRef: publicTableRefSchema }))
   .handler(async ({ data }) => {
     const { setResponseHeader } = await import("@tanstack/react-start/server");
     setResponseHeader("cache-control", "no-store");
     return readPublic(async ({ publicPortal }) => {
-      const ref = refOf(data);
-      const { standings } = await publicPortal.getStandings(ref, { includeGraphics: true });
+      const { standings } = await publicPortal.getStandings(refOf(data), {
+        includeGraphics: true,
+        includeCrests: true,
+      });
       const table = standings.tables.find((item) => item.graphic?.ref === data.tableRef);
-      if (!table?.graphic?.versions[data.page]) return null;
-      const versions = table.graphic.versions.slice(data.page, data.page + crestPagesPerRead);
-      const pages = [];
-      for (const [offset, version] of versions.entries()) {
-        const start = (data.page + offset) * STANDINGS_GRAPHIC_PAGE_SIZE;
-        const rows = table.rows.slice(start, start + STANDINGS_GRAPHIC_PAGE_SIZE);
-        const badges = await Promise.all(
-          rows.map(async ({ teamRef, teamName }) => {
-            if (!teamRef) return { ref: null, crestUrl: null };
-            const { team } = await publicPortal.getTeam(ref, teamRef);
-            if (team.ref !== teamRef || team.name !== teamName) return null;
-            return { ref: team.ref, crestUrl: team.crestUrl };
-          }),
-        );
-        if (badges.includes(null)) return null;
-        pages.push({ version, badges });
-      }
-      return pages;
+      const urls = table?.graphic?.crestUrls;
+      if (!table?.graphic || !urls || urls.length !== table.rows.length) return null;
+      return table.graphic.versions.map((version, page) => {
+        const start = page * STANDINGS_GRAPHIC_PAGE_SIZE;
+        const badges = table.rows
+          .slice(start, start + STANDINGS_GRAPHIC_PAGE_SIZE)
+          .map(({ teamRef }, i) => ({
+            ref: teamRef ?? null,
+            crestUrl: teamRef ? (urls[start + i] ?? null) : null,
+          }));
+        return { version, badges };
+      });
     });
   });
 

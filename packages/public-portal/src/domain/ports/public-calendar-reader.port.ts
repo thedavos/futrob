@@ -9,6 +9,8 @@ import type { PublicCompetitionScope } from "./published-competition-reader.port
 
 /** One scheduled Encounter whose two sides are already known teams. */
 export interface PublicCalendarSourceEntry {
+  readonly roundRef?: string;
+  readonly stageKind?: PublicStandingStageKind | PublicBracketStageKind;
   /** Only requested by distribution reads. The revision stays inside the API. */
   readonly share?: {
     readonly ref: string;

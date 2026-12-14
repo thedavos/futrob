@@ -1,5 +1,5 @@
 import type { OfficialResultSlotSnapshot } from "@futrob/results";
-import type { FixtureEncounter, FixturePlan } from "@futrob/scheduling";
+import { generateFixturePlan, type FixtureEncounter, type FixturePlan } from "@futrob/scheduling";
 import {
   asActorId,
   asCompetitionId,
@@ -85,6 +85,50 @@ describe("public portal official scores", () => {
     { homeGoals: 2, awayGoals: 0 },
     { homeGoals: 1, awayGoals: 3 },
   ];
+
+  it("keeps league round one separate from paired semifinals in the same fixture", async () => {
+    const seed = [teamA, teamB, asTeamId("team-c"), asTeamId("team-d")];
+    const fixture = generateFixturePlan({
+      ...scope,
+      generationVersion: 1,
+      rulesVersion: 1,
+      format: "league-playoffs",
+      timeZone: "America/Lima",
+      startsAt: kickoff,
+      roundIntervalDays: 7,
+      officialMatchCounts: { regular: 1, knockout: 1 },
+      resolutionModes: { regular: "independent_matches", knockout: "independent_matches" },
+      seed,
+      homeAndAway: false,
+      playoffs: { teamCount: 4 },
+    });
+    const semifinals = fixture.stages[1]!.rounds[0]!;
+    const paired = {
+      ...semifinals,
+      encounters: semifinals.encounters.map((match, i) => ({
+        ...match,
+        home: { kind: "team" as const, teamId: seed[i]! },
+        away: { kind: "team" as const, teamId: seed[3 - i]! },
+      })),
+    };
+    const reader = new SchedulingPublicCalendarReader(
+      {
+        listActive: async () => [
+          { ...fixture, stages: [fixture.stages[0]!, { ...fixture.stages[1]!, rounds: [paired] }] },
+        ],
+      },
+      { listScoresByCompetition: async () => [] },
+    );
+    const first = (await reader.list(scope)).filter((e) => e.roundNumber === 1);
+    expect(first.map((e) => e.stageKind)).toEqual(["league", "league", "playoffs", "playoffs"]);
+    expect(first[0]?.roundRef).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(first[0]?.roundRef).toBe(first[1]?.roundRef);
+    expect(first[2]?.roundRef).toBe(first[3]?.roundRef);
+    expect(first[0]?.roundRef).not.toBe(first[2]?.roundRef);
+    expect(
+      (await reader.list({ ...scope, organizationId: asOrganizationId("other") }))[0]?.roundRef,
+    ).not.toBe(first[0]?.roundRef);
+  });
 
   it("scopes the same paired fixture to its tenant and competition and only exposes it on request", async () => {
     const reader = new SchedulingPublicCalendarReader(

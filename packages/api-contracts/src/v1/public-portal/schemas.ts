@@ -125,10 +125,14 @@ export const STANDINGS_GRAPHIC_PAGE_SIZE = 5;
 export const publicTableRefSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
 const resultVersionSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const publicStandingTableSchema = z.strictObject({
+  /** Direct navigation target independent of graphic eligibility. */
+  tableRef: publicTableRefSchema.optional(),
   /** Only on eligible tables when graphics are requested. Each version addresses one page in order. */
   graphic: z
     .strictObject({
       ref: publicTableRefSchema,
+      /** Only with explicit crest opt-in. Same row order as the versioned table. */
+      crestUrls: z.array(z.string().url().nullable()).optional(),
       competitionName: z.string(),
       url: z.string().url(),
       versions: z.array(resultVersionSchema).min(1),
@@ -150,7 +154,7 @@ export type PublicStandingTableDto = z.infer<typeof publicStandingTableSchema>;
  * shape older clients validate strictly: no `tables` key, the first table in `rows`.
  */
 export const getPublicStandingsQuerySchema = z.object({
-  include: includeListSchema(["tables", "deductions", "team_refs", "graphics"]),
+  include: includeListSchema(["tables", "deductions", "team_refs", "graphics", "crests"]),
 });
 export type GetPublicStandingsQuery = z.infer<typeof getPublicStandingsQuerySchema>;
 
@@ -219,6 +223,12 @@ export const publicResultRefSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
 export const publicFixtureRefSchema = publicResultRefSchema;
 
 export const publicCalendarEntrySchema = z.strictObject({
+  /** Fixture round identity scoped to the competition. Numbers repeat across stages. */
+  roundRef: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{22}$/)
+    .optional(),
+  stageKind: z.enum(["league", "groups", "knockout", "playoffs", "swiss"]).optional(),
   /** Only requested with fixtures, for an eligible upcoming matchup. */
   fixtureRef: publicFixtureRefSchema.optional(),
   /** Only on a share-eligible official result requested with share or graphics. */
