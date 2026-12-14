@@ -280,6 +280,7 @@ export const calendarStyles = stylex.create({
     minWidth: 0,
   },
   group: {
+    containerType: "inline-size",
     scrollMarginTop: "4rem",
     display: "flex",
     flexDirection: "column",
@@ -293,6 +294,7 @@ export const calendarStyles = stylex.create({
   },
   groupHeader: {
     display: "flex",
+    flexWrap: { default: "nowrap", [narrow]: "wrap" },
     alignItems: "center",
     gap: { default: space.s1, [media.md]: space.s3 },
     minHeight: "3rem",
@@ -310,6 +312,7 @@ export const calendarStyles = stylex.create({
   },
   agendaTitle: { scrollMarginTop: "7rem" },
   groupTitle: {
+    flexBasis: { default: "auto", [narrow]: "100%" },
     color: {
       default: colors.foreground,
       [linkedTitle]: colors.primary,
@@ -324,8 +327,10 @@ export const calendarStyles = stylex.create({
     fontSize: { default: "var(--text-lg)", [media.md]: "var(--text-xl)" },
   },
   officialCount: {
-    marginInlineStart: "auto",
-    textAlign: "end",
-    flexShrink: 0,
+    marginInlineStart: { default: "auto", [narrow]: 0 },
+    marginInlineEnd: { default: null, [narrow]: "auto" },
+    textAlign: { default: "end", [narrow]: "start" },
+    flexShrink: { default: 0, [narrow]: 1 },
+    flexBasis: { default: "auto", [narrow]: 0 },
   },
 });

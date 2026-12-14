@@ -3,6 +3,7 @@ import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
 // A cover card can stay narrow even at desktop widths.
+const stacked = "@container (max-width: 15rem)";
 const wide = "@container (min-width: 48rem)";
 
 export const sharedStyles = stylex.create({
@@ -191,12 +192,14 @@ export const sharedStyles = stylex.create({
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0, 1fr) auto",
+      [stacked]: "minmax(0, 1fr)",
       [wide]: "minmax(0, 1fr) auto minmax(0, 1fr)",
     },
     // The first track collapses unless a pair of scores needs column labels.
     gridTemplateRows: { default: "auto auto auto", [wide]: "auto" },
     alignItems: "center",
     columnGap: space.s3,
+    rowGap: { default: 0, [stacked]: space.s1 },
     minWidth: 0,
   },
   summaryMatchup: {
@@ -252,7 +255,7 @@ export const sharedStyles = stylex.create({
   },
   sideHome: {
     gridColumn: "1",
-    gridRow: { default: "2", [wide]: "1" },
+    gridRow: { default: "2", [stacked]: "1", [wide]: "1" },
     flexDirection: { default: "row", [wide]: "row-reverse" },
     textAlign: { default: "start", [wide]: "end" },
   },
@@ -293,20 +296,21 @@ export const sharedStyles = stylex.create({
     flexShrink: 0,
   },
   rowScore: {
-    gridColumn: "2",
-    gridRow: { default: "2 / 4", [wide]: "1" },
-    display: { default: "grid", [wide]: "flex" },
+    gridColumn: { default: "2", [stacked]: "1" },
+    gridRow: { default: "2 / 4", [stacked]: "2", [wide]: "1" },
+    display: { default: "grid", [wide]: "flex", [stacked]: "flex" },
     alignSelf: "stretch",
     alignItems: "center",
     gridTemplateRows: "subgrid",
     gridAutoFlow: "column",
-    columnGap: space.s1,
+    gap: space.s1,
+    flexWrap: { default: "nowrap", [stacked]: "wrap" },
   },
   twoMatches: {
-    gridRow: { default: "1 / 4", [wide]: "1" },
+    gridRow: { default: "1 / 4", [stacked]: "2", [wide]: "1" },
   },
   rowLeg: {
-    display: { default: "grid", [wide]: "inline-flex" },
+    display: { default: "grid", [wide]: "inline-flex", [stacked]: "inline-flex" },
     gridRow: "1 / -1",
     gridTemplateRows: "subgrid",
     alignSelf: { default: "stretch", [wide]: "center" },
@@ -314,20 +318,21 @@ export const sharedStyles = stylex.create({
     justifyContent: "center",
     minWidth: "2rem",
     paddingInline: { default: space.s1, [wide]: space.s2 },
-    paddingBlock: { default: 0, [wide]: space.s1 },
+    paddingBlock: { default: 0, [stacked]: space.s1, [wide]: space.s1 },
     backgroundColor: { default: colors.muted, [stylex.when.ancestor(":target")]: colors.surface },
     borderRadius: "var(--corner-md)",
   },
   matchNumber: {
     display: { default: "block", [wide]: "none" },
-    paddingTop: space.s1,
+    paddingTop: { default: space.s1, [stacked]: 0 },
+    marginInlineEnd: { default: null, [stacked]: space.s1 },
   },
   rowDash: {
-    display: { default: "none", [wide]: "inline" },
+    display: { default: "none", [wide]: "inline", [stacked]: "inline" },
   },
   rowVs: {
-    gridColumn: "2",
-    gridRow: { default: "2 / 4", [wide]: "1" },
+    gridColumn: { default: "2", [stacked]: "1" },
+    gridRow: { default: "2 / 4", [stacked]: "2", [wide]: "1" },
     color: colors.mutedForeground,
     fontWeight: "var(--font-weight-semibold)",
     textTransform: "uppercase",
