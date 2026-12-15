@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { rosterMembershipRoleSchema } from "@futrob/api-contracts";
+import { DEFAULT_GAME_EDITION, rosterMembershipRoleSchema } from "@futrob/api-contracts";
 import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
 import type { ClientConfig } from "../lib/futrob-client.ts";
@@ -15,7 +15,7 @@ const USAGE = `Uso:
   npm run cli -- roster-add <orgId> <compId> <teamId> <playerProfileId> [--role captain|player]
   npm run cli -- roster-close <orgId> <compId> <teamId>
   npm run cli -- roster-open <orgId> <compId> <teamId>
-  npm run cli -- club-link <orgId> <compId> <teamId> <externalClubId> <externalClubName> [--provider ea-clubs] [--platform playstation] [--edition fc27]`;
+  npm run cli -- club-link <orgId> <compId> <teamId> <externalClubId> <externalClubName> [--provider ea-clubs] [--platform playstation]`;
 
 function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
   return { baseUrl: common.baseUrl, actorId: common.actorId };
@@ -163,7 +163,7 @@ export function clubLink(raw: string[]): Effect.Effect<number, CliError> {
       externalClubId,
       externalClubName,
       platform: flagString(common.flags, "platform") ?? "playstation",
-      gameEdition: flagString(common.flags, "edition") ?? "fc27",
+      gameEdition: DEFAULT_GAME_EDITION,
     };
     const result = yield* apiCall(configOf(common), (client) =>
       client.teams.connectExternalClub(organizationId, competitionId, teamId, input),

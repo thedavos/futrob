@@ -13,7 +13,6 @@ import {
   DialogTitle,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { DEFAULT_EA_SEARCH_GAME_EDITION } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import {
   EaClubLinkForm,
   type EaClubLinkSelection,
@@ -103,7 +102,6 @@ export function AddClubDialog({
               if (!result.isOk()) throw result.error;
               return result.value.clubs;
             }}
-            searchGameEdition={DEFAULT_EA_SEARCH_GAME_EDITION}
             selected={selected}
           />
         </div>

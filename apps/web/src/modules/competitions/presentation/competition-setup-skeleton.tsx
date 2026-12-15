@@ -70,10 +70,7 @@ function InformationStepSkeleton() {
             <div {...applyStyles(stepStyles.subsection)}>
               <HeadingBone copy />
               <FieldBone />
-              <div {...applyStyles(stepStyles.pair)}>
-                <FieldBone />
-                <FieldBone />
-              </div>
+              <FieldBone />
               <div {...applyStyles(stepStyles.pair)}>
                 <FieldBone />
                 <FieldBone />

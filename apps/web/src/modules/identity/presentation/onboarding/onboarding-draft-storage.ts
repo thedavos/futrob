@@ -33,8 +33,6 @@ const storedDraftSchema = z.object({
     organizationAccountStep: z.boolean(),
     gameAccountIdentifier: z.string(),
     platform: competitionPlatformSchema.nullable(),
-    gameEdition: z.string(),
-    customGameEdition: z.boolean(),
     selectedExternalClub: playerExternalClubSelectionInputSchema
       .extend({ name: z.string(), imageUrl: z.string().nullable() })
       .nullable(),

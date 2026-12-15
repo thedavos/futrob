@@ -213,7 +213,7 @@ describe("revoking a sent entry invitation", () => {
       const { sentInvitations } = useCompetitionEntryInvitations({
         organizationId: "org-1",
         competitionId: "competition-1",
-        competition: { name: "Liga", gameEdition: "FC 26", platform: "playstation" },
+        competition: { name: "Liga", platform: "playstation" },
         canInvite: true,
         participantsLocked: false,
       });
@@ -250,7 +250,7 @@ function InviteTeam() {
   const { invite, dialog } = useCompetitionEntryInvitations({
     organizationId: "org-1",
     competitionId: "competition-1",
-    competition: { name: "Liga", gameEdition: "FC 26", platform: "playstation" },
+    competition: { name: "Liga", platform: "playstation" },
     canInvite: true,
     participantsLocked: false,
   });

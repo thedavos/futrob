@@ -368,7 +368,7 @@ describe("Team roster", () => {
 
     expect(await screen.findByRole("heading", { name: "Cuervos FC" })).toBeInTheDocument();
     expect(await screen.findByText("Plantilla · 2 de 8")).toBeInTheDocument();
-    expect(screen.getByText("Capitán · FC27")).toBeInTheDocument();
+    expect(screen.getByText("Capitán")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Lucía" }));
     const dialog = within(await screen.findByRole("dialog"));

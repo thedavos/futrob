@@ -72,7 +72,6 @@ function ParticipantsStory({ scenario, invite, onOpenInvite, onRevoke }: StoryAr
       clubs={{ "team-1": "Cóndor FC Club" }}
       clubsPending={false}
       disabled={false}
-      gameEdition="FC 26"
       invite={
         invite === "none"
           ? null

@@ -145,7 +145,6 @@ export const HappyPath: Story = {
     ).toBeVisible();
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Plataforma");
     await userEvent.click(canvas.getByRole("radio", { name: "PlayStation" }));
-    await userEvent.click(canvas.getByRole("radio", { name: "FC 26" }));
     await userEvent.click(canvas.getByRole("button", { name: "Continuar" }));
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Club");
     await userEvent.type(await canvas.findByRole("textbox", { name: "Nombre del club" }), "Fera");
@@ -165,7 +164,6 @@ export const HappyPath: Story = {
     ).toBeVisible();
     await expect(canvas.getByText("davos282")).toBeVisible();
     await expect(canvas.getByText("PlayStation")).toBeVisible();
-    await expect(canvas.getByText("FC 26")).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Clubes añadidos" })).toBeVisible();
     await expect(canvas.getByText("Fera Enjaulada")).toBeVisible();
     await expect(canvas.getByText("Club EA · ID 22110")).toBeVisible();
@@ -200,7 +198,6 @@ export const LinkedAccounts: Story = {
     await expect(await canvas.findByRole("button", { name: "Actualizar datos" })).toBeEnabled();
     await expect(canvas.getByText("davos282")).toBeVisible();
     await expect(canvas.getByText("PlayStation")).toBeVisible();
-    await expect(canvas.getByText("FC 26")).toBeVisible();
     await expect(canvas.queryByRole("heading", { name: "Identificador del jugador" })).toBeNull();
     await expect(canvas.getByRole("region", { name: "Identificador del jugador" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Editar identificador" })).toBeEnabled();

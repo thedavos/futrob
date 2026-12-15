@@ -282,7 +282,7 @@ function accountReviewRow(
   return {
     label: t("onboarding.review.gameAccount"),
     value: accountComplete
-      ? `${flow.draft.gameAccountIdentifier.trim()} · ${platformLabel(flow.draft.platform!)} · ${flow.draft.gameEdition.trim()}`
+      ? `${flow.draft.gameAccountIdentifier.trim()} · ${platformLabel(flow.draft.platform!)}`
       : t("onboarding.review.playerReady"),
     icon: UserIcon,
     editStep: "game-account",

@@ -3,7 +3,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles } from "@futrob/ui";
 import { OnboardingActions } from "../onboarding-actions.tsx";
-import { providerGameEditionFromDraft } from "../onboarding-draft-validators.ts";
 import { useOnboardingFlow } from "../onboarding-flow.tsx";
 import { OnboardingShell } from "../onboarding-shell.tsx";
 import { stepsForPath } from "../onboarding-step-meta.ts";
@@ -38,7 +37,6 @@ export function ClubStep() {
           onClear={() => flow.clearExternalClub()}
           onSelect={(club) => flow.updateDraft({ selectedExternalClub: club })}
           searchExternalClubs={(input, options) => flow.searchExternalClubs(input, options)}
-          searchGameEdition={providerGameEditionFromDraft(flow.draft.gameEdition)}
           selected={selected}
         />
       </div>

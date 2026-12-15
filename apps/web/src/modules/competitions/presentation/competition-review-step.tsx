@@ -158,7 +158,6 @@ export function ReviewStep({
   const names = new Map(teams.map((team) => [team.id, team.name]));
   const infoReady = [
     competition.name,
-    competition.gameEdition,
     competition.platform,
     competition.region,
     competition.timeZone,
@@ -180,7 +179,6 @@ export function ReviewStep({
             onEdit={() => onEdit("information")}
           >
             <Fact label={t("competitions.setup.review.name")} value={competition.name} />
-            <Fact label={t("competitions.setup.info.edition")} value={competition.gameEdition} />
             <Fact
               label={t("competitions.setup.info.platform")}
               value={competitionPlatformLabel(competition.platform)}
@@ -271,9 +269,7 @@ export function ReviewStep({
               />
               <p {...applyStyles(styles.previewName)}>{competition.name}</p>
               <div {...applyStyles(typography.caption, styles.meta)}>
-                <span>
-                  {competition.gameEdition} · {competitionPlatformLabel(competition.platform)}
-                </span>
+                <span>{competitionPlatformLabel(competition.platform)}</span>
                 <span>
                   {competitionDraftFormatLabel(competition.format, t)} ·{" "}
                   {teamCountLabel(t, approved.length)}

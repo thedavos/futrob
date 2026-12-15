@@ -24,22 +24,17 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import type { GamePlatformDto, PlayerGameAccountDto } from "@futrob/api-contracts";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
 import { FutrobApiError } from "@futrob/sdk";
-import { formatProviderGameEdition } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { FieldsetError } from "@/shared/presentation/forms/fieldset-error.tsx";
-import { GameEditionField } from "@/shared/presentation/forms/game-edition-field.tsx";
-import { knownGameEditions } from "@/shared/presentation/forms/known-game-editions.ts";
 import { PlatformChoice } from "@/shared/presentation/forms/platform-choice.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useUpdateMyGameAccountMutation } from "./player-queries.ts";
 
-type InvalidField = "identifier" | "platform" | "edition";
+type InvalidField = "identifier" | "platform";
 
 type EditDraft = {
   readonly identifier: string;
   readonly platform: GamePlatformDto | "";
-  readonly gameEdition: string;
-  readonly customGameEdition: boolean;
 };
 
 const spin = stylex.keyframes({
@@ -108,11 +103,8 @@ export function EditGameAccountDialog({
   const { t } = useI18n();
   const updateAccount = useUpdateMyGameAccountMutation();
   const identifierRef = useRef<HTMLInputElement>(null);
-  const customEditionRef = useRef<HTMLInputElement>(null);
   const identifierId = useId();
   const platformLabelId = useId();
-  const editionLabelId = useId();
-  const customEditionId = useId();
   const validationErrorId = useId();
   const [draft, setDraft] = useState<EditDraft>(() => draftFromAccount(account));
   const [invalidField, setInvalidField] = useState<InvalidField | null>(null);
@@ -142,16 +134,9 @@ export function EditGameAccountDialog({
   async function save() {
     if (pending) return;
     const identifier = draft.identifier.trim();
-    const gameEdition = draft.gameEdition.trim();
     if (!draft.platform) {
       setInvalidField("platform");
       setValidationErrorKey("onboarding.account.platform.required");
-      return;
-    }
-    if (!gameEdition) {
-      setInvalidField("edition");
-      setValidationErrorKey("onboarding.account.edition.required");
-      if (draft.customGameEdition) customEditionRef.current?.focus();
       return;
     }
     if (!identifier) {
@@ -166,7 +151,7 @@ export function EditGameAccountDialog({
         accountId: account.id,
         identifier,
         platform: draft.platform,
-        gameEdition,
+        gameEdition: account.gameEdition,
       });
       onOpenChange(false);
     } catch (caught) {
@@ -175,11 +160,6 @@ export function EditGameAccountDialog({
           setInvalidField("identifier");
           setValidationErrorKey("onboarding.account.identifier.required");
           identifierRef.current?.focus();
-          return;
-        }
-        if (caught.code === "teams.invalid_game_edition") {
-          setInvalidField("edition");
-          setValidationErrorKey("onboarding.account.edition.required");
           return;
         }
         if (caught.code === "teams.game_account_conflict") {
@@ -253,26 +233,6 @@ export function EditGameAccountDialog({
               <FieldsetError id={validationErrorId}>{validationError}</FieldsetError>
             ) : null}
           </fieldset>
-          <GameEditionField
-            copy={{
-              legend: t("onboarding.competition.edition.legend"),
-              other: t("onboarding.competition.edition.other"),
-              customName: t("onboarding.competition.edition.name"),
-              customPlaceholder: t("onboarding.competition.edition.placeholder"),
-            }}
-            custom={draft.customGameEdition}
-            customInputId={customEditionId}
-            customInputRef={customEditionRef}
-            disabled={pending}
-            errorId={validationErrorId}
-            errorMessage={invalidField === "edition" ? validationError : null}
-            invalid={invalidField === "edition"}
-            legendId={editionLabelId}
-            onValueChange={({ value, custom }) => {
-              patchDraft({ customGameEdition: custom, gameEdition: value });
-            }}
-            value={draft.gameEdition}
-          />
         </fieldset>
         {formErrorKey ? (
           <p role="alert" {...applyStyles(styles.error)}>
@@ -298,12 +258,8 @@ export function EditGameAccountDialog({
 }
 
 function draftFromAccount(account: PlayerGameAccountDto): EditDraft {
-  const display = formatProviderGameEdition(account.gameEdition);
-  const known = knownGameEditions.some((edition) => edition === display);
   return {
     identifier: account.identifier,
     platform: account.platform,
-    gameEdition: known ? display : account.gameEdition,
-    customGameEdition: !known,
   };
 }

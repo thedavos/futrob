@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { GetClubQueryInput, SearchClubsQueryInput } from "@futrob/api-contracts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -40,7 +41,7 @@ export function useSearchClubsQuery(
   const query = input.query.trim();
   const providerKey = input.providerKey ?? "ea-clubs";
   const platform = input.platform ?? "common-gen5";
-  const gameEdition = input.gameEdition ?? "fc27";
+  const gameEdition = input.gameEdition ?? DEFAULT_GAME_EDITION;
 
   return useQuery({
     queryKey: queryKeys.gameData.clubSearch({
@@ -77,7 +78,7 @@ export function useClubQuery(
   const id = externalClubId?.trim() ?? "";
   const providerKey = input.providerKey ?? "ea-clubs";
   const platform = input.platform ?? "common-gen5";
-  const gameEdition = input.gameEdition ?? "fc27";
+  const gameEdition = input.gameEdition ?? DEFAULT_GAME_EDITION;
 
   return useQuery({
     queryKey: queryKeys.gameData.club({

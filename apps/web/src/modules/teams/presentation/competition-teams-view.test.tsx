@@ -59,12 +59,12 @@ describe("CompetitionTeamsView", () => {
 
     expect(screen.getByRole("heading", { name: "Cuervos FC" })).toBeTruthy();
     expect(screen.getAllByText("Pendiente").length).toBeGreaterThan(0);
-    expect(screen.getByText("Cuervos EA · Cross-gen · FC 26")).toBeTruthy();
+    expect(screen.getByText("Cuervos EA · Cross-gen")).toBeTruthy();
     expect(screen.getByText("2/11")).toBeTruthy();
     expect(screen.getByText("Abierta")).toBeTruthy();
     expect(screen.getByText("1 asignado")).toBeTruthy();
     expect(screen.getByText("Dani Capitán")).toBeTruthy();
-    expect(screen.getByText("PlayStation · FC 26")).toBeTruthy();
+    expect(screen.getByText("PlayStation")).toBeTruthy();
     expect(screen.getByText("Sin cuenta EA")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Invitar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull();

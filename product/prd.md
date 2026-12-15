@@ -48,7 +48,7 @@ Los roles son contextuales. Un usuario puede ser organizador en una organizació
 
 | Rol                      | Responsabilidad principal                                                                                                                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Superusuario**         | Administra plataforma, ediciones, suscripciones, integraciones, moderación y auditoría.                                                                                                            |
+| **Superusuario**         | Administra plataforma, suscripciones, integraciones, moderación y auditoría.                                                                                                                       |
 | **Organizador**          | Crea y opera competiciones, aprueba inscripciones, reprograma, revisa disputas y configura publicación.                                                                                            |
 | **Staff de competición** | Permisos granulares: fixtures, resultados, disputas, inscripciones, sanciones (anuncios en v1.1).                                                                                                  |
 | **Capitán**              | Representa al equipo: club EA, plantilla, reprogramaciones, selección oficial y confirmación.                                                                                                      |
@@ -85,7 +85,7 @@ cuando está completo consulta las membresías para resolver el destino autentic
 
 ## 4. Edición y modalidad
 
-Futrob modela la edición del juego como entidad configurable (`FC 25`, `FC 26`, `FC 27`, futuras). El MVP se enfoca en **FC Clubs**. La arquitectura debe permitir incorporar después FC Temporadas, FC Amistosos y torneos individuales o por parejas.
+El MVP se enfoca en **FC Clubs**. Futrob asigna **FC 27** automáticamente a las nuevas competiciones, cuentas y asociaciones de club. La edición se conserva internamente para la sincronización y el historial. No se muestra ni se elige en la interfaz. La arquitectura debe permitir incorporar después FC Temporadas, FC Amistosos y torneos individuales o por parejas.
 
 Cada competición queda vinculada a una edición y modalidad desde su creación. Esos valores no deben cambiar después de iniciar la competición.
 
@@ -135,7 +135,7 @@ Incluye, entre otros: organizaciones, membresías, usuarios, actores, estado de 
 
 ### Incluido
 
-Aplicación web responsive y aplicación móvil nativa React Native + Expo; auth y onboarding equivalentes; perfiles personales de jugador y organizaciones/permisos; competiciones FC Clubs; ediciones configurables; formatos MVP; equipos y plantillas; fixtures y Match Center; 1–2 partidos oficiales; resultados individuales/agregados; reprogramación; vinculación y sync EA; selección/confirmación; disputas básicas con motivo en texto; espacio personal con partidos y estadísticas individuales; tabla (`PTS → DG → GF`; en suizo `PTS → Buchholz → DG → GF → seed`), bracket, stats, rankings esenciales y ranking de rendimiento de equipos 0–100; portal público web (organización, competición y equipos); auditoría.
+Aplicación web responsive y aplicación móvil nativa React Native + Expo; auth y onboarding equivalentes; perfiles personales de jugador y organizaciones/permisos; competiciones FC Clubs; edición automática; formatos MVP; equipos y plantillas; fixtures y Match Center; 1–2 partidos oficiales; resultados individuales/agregados; reprogramación; vinculación y sync EA; selección/confirmación; disputas básicas con motivo en texto; espacio personal con partidos y estadísticas individuales; tabla (`PTS → DG → GF`; en suizo `PTS → Buchholz → DG → GF → seed`), bracket, stats, rankings esenciales y ranking de rendimiento de equipos 0–100; portal público web (organización, competición y equipos); auditoría.
 
 La app nativa cubre los flujos autenticados Must aplicables al rol del actor —jugador, capitán/subcapitán y organizador/staff— mediante `@futrob/sdk` y los mismos contratos `/api/v1`. No duplica lógica de negocio ni adapters de persistencia. La landing de marketing y el portal público siguen siendo superficies web responsive; pueden abrirse desde enlaces de la app sin requerir una segunda implementación nativa.
 

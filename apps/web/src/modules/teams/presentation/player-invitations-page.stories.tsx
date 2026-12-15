@@ -443,7 +443,7 @@ export const ConInvitacionDeCompeticion: Story = {
       canvas.getByText("Al aceptar, nombras tu equipo y quedas como su capitán."),
     ).toBeVisible();
     await expect(canvas.getByText("Copa Interclubes")).toBeVisible();
-    await expect(canvas.getByText("FC 26 · PlayStation")).toBeVisible();
+    await expect(canvas.getByText("PlayStation")).toBeVisible();
     await expect(canvas.getByText("«Te esperamos en la copa.»")).toBeVisible();
     await expect(canvas.queryByText("Copa vencida")).toBeNull();
     await expect(canvas.getByRole("link", { name: "Ver invitación" })).toHaveAttribute(

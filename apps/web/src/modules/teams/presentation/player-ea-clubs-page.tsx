@@ -23,11 +23,7 @@ import { asEaSearchPlatform, gamePlatformForEaSearchLogo } from "@futrob/api-con
 import type { PlayerExternalClubAssociationDto } from "@futrob/api-contracts";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
-import { EaLogo } from "@/shared/presentation/ea-logo.tsx";
-import {
-  eaPlatformLabel,
-  formatProviderGameEdition,
-} from "@/modules/game-data/presentation/ea-club-search-meta.ts";
+import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -284,10 +280,6 @@ function AssociatedClub({
               />
             ) : null}
             {eaPlatformLabel(club.platform)}
-          </Badge>
-          <Badge variant="outline">
-            <EaLogo className={chipIcon.className} style={chipIcon.style} />
-            {formatProviderGameEdition(club.gameEdition)}
           </Badge>
         </div>
       </div>

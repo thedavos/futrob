@@ -32,10 +32,7 @@ import {
   UsersThreeIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
-import {
-  eaPlatformLabel,
-  formatProviderGameEdition,
-} from "@/modules/game-data/presentation/ea-club-search-meta.ts";
+import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   ConfirmAction,
@@ -193,8 +190,7 @@ export function TeamDetail(props: CompetitionTeamsViewProps) {
                     <LinkIcon aria-hidden="true" {...applyStyles(styles.inlineIcon)} />
                     <span>
                       {detail.externalClub.externalClubName} ·{" "}
-                      {eaPlatformLabel(detail.externalClub.platform)} ·{" "}
-                      {formatProviderGameEdition(detail.externalClub.gameEdition)}
+                      {eaPlatformLabel(detail.externalClub.platform)}
                     </span>
                   </>
                 ) : (
@@ -328,7 +324,7 @@ export function TeamDetail(props: CompetitionTeamsViewProps) {
                       </TableCell>
                       <TableCell>
                         {account ? (
-                          `${platformLabel(account.platform)} · ${formatProviderGameEdition(account.gameEdition)}`
+                          platformLabel(account.platform)
                         ) : (
                           <span {...applyStyles(styles.accountMuted)}>
                             {t("competition.teams.detail.accountMissing")}

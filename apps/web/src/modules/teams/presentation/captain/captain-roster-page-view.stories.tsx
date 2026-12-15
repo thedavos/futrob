@@ -62,7 +62,7 @@ export const Playground: Story = {
     await expect(canvas.getByRole("button", { name: "Cerrar plantilla" })).toBeVisible();
     await expect(canvas.getByLabelText("Rol de Vale Nueve")).toBeVisible();
     // The platform column comes from the declared account, not from a verified link.
-    await expect(canvas.getByText("PlayStation · FC 26")).toBeVisible();
+    await expect(canvas.getByText("PlayStation")).toBeVisible();
     await expect(canvas.getByText("Sin identificador")).toBeVisible();
   },
 };
@@ -228,7 +228,7 @@ export const MyTeamPlayer: Story = {
     await expect(canvas.queryByRole("link", { name: "Invitar jugador" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Cerrar plantilla" })).toBeNull();
     await expect(canvas.queryByLabelText("Rol de Vale Nueve")).toBeNull();
-    await expect(canvas.getByText("PlayStation · FC 26")).toBeVisible();
+    await expect(canvas.getByText("PlayStation")).toBeVisible();
     await expect(canvas.getByText("Cuervos EA")).toBeVisible();
   },
 };

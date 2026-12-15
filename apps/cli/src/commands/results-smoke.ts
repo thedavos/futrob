@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { Effect } from "effect";
 import {
   AssociateEncounterCandidatesUseCase,
@@ -18,15 +19,13 @@ import {
   asEncounterId,
   asOrganizationId,
   asTeamId,
-} from "@futrob/shared-kernel";
-import type {
-  AuthorizationDecision,
-  AuthorizationPort,
-  ClockPort,
-  DomainEvent,
-  EffectiveAccess,
-  EventPublisherPort,
-  IdGeneratorPort,
+  type AuthorizationDecision,
+  type AuthorizationPort,
+  type ClockPort,
+  type DomainEvent,
+  type EffectiveAccess,
+  type EventPublisherPort,
+  type IdGeneratorPort,
 } from "@futrob/shared-kernel";
 import type { ExternalReference, ProviderMatch } from "@futrob/game-data";
 import { externalReferenceKey } from "@futrob/game-data";
@@ -52,7 +51,7 @@ function fakeProviderMatch(externalId: string): ProviderMatch {
   return {
     id: `pm_${externalId}`,
     provider: { key: "ea-clubs", externalMatchId: externalId },
-    game: { edition: "fc26", platform: "playstation", mode: "clubs" },
+    game: { edition: DEFAULT_GAME_EDITION, platform: "playstation", mode: "clubs" },
     occurredAt: new Date("2026-08-01T19:00:00.000Z"),
     home: { externalClubId: "1001", name: "Home FC", goals: 3, imageUrl: null },
     away: { externalClubId: "1002", name: "Away FC", goals: 1, imageUrl: null },

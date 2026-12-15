@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useId, useRef, useState } from "react";
 import { CircleNotchIcon, GameControllerIcon } from "@phosphor-icons/react";
 import {
@@ -26,10 +27,8 @@ import {
   EaClubLinkForm,
   type EaClubLinkSelection,
 } from "@/modules/game-data/presentation/ea-club-link-form.tsx";
-import { toProviderGameEdition } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { searchExternalClubs } from "@/modules/game-data/presentation/search-external-clubs.ts";
 import { FieldsetError } from "@/shared/presentation/forms/fieldset-error.tsx";
-import { GameEditionField } from "@/shared/presentation/forms/game-edition-field.tsx";
 import { PlatformChoice } from "@/shared/presentation/forms/platform-choice.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -43,16 +42,12 @@ type SetupStepId = "platform" | "club" | "identifier";
 
 type SetupDraft = {
   readonly platform: GamePlatformDto | null;
-  readonly gameEdition: string;
-  readonly customGameEdition: boolean;
   readonly club: EaClubLinkSelection | null;
   readonly identifier: string;
 };
 
 const emptyDraft = (): SetupDraft => ({
   platform: null,
-  gameEdition: "",
-  customGameEdition: false,
   club: null,
   identifier: "",
 });
@@ -72,10 +67,8 @@ export function GameDataSetupSection({
   const addAccount = useAddMyGameAccountMutation();
   const associateClub = useAssociateMyExternalClubMutation();
   const platformLabelId = useId();
-  const editionLabelId = useId();
   const validationErrorId = useId();
   const identifierRef = useRef<HTMLInputElement>(null);
-  const customEditionRef = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(false);
   const [step, setStep] = useState<SetupStepId>("platform");
   const [draft, setDraft] = useState<SetupDraft>(emptyDraft);
@@ -124,12 +117,6 @@ export function GameDataSetupSection({
       document.querySelector<HTMLElement>("[data-platform-group] [role=radio]")?.focus();
       return;
     }
-    if (!draft.gameEdition.trim()) {
-      setValidationErrorKey("onboarding.account.edition.required");
-      if (draft.customGameEdition) customEditionRef.current?.focus();
-      else document.querySelector<HTMLElement>("[data-edition-group] [role=radio]")?.focus();
-      return;
-    }
     setStep("club");
   }
 
@@ -154,7 +141,7 @@ export function GameDataSetupSection({
         await addAccount.mutateAsync({
           identifier,
           platform,
-          gameEdition: draft.gameEdition.trim(),
+          gameEdition: DEFAULT_GAME_EDITION,
         });
         setAccountSaved(true);
       }
@@ -246,58 +233,31 @@ export function GameDataSetupSection({
             </Alert>
           ) : null}
           {step === "platform" ? (
-            <>
-              <fieldset {...applyStyles(styles.setupFieldset)} data-platform-group="">
-                <legend {...applyStyles(typography.label, styles.setupLegend)} id={platformLabelId}>
-                  {t("onboarding.account.platform.label")}
-                </legend>
-                <ChoiceGroup<GamePlatformDto | "">
-                  aria-describedby={invalidField === "platform" ? validationErrorId : undefined}
-                  aria-invalid={invalidField === "platform"}
-                  aria-labelledby={platformLabelId}
-                  className={setupPlatformGrid.className}
-                  onValueChange={(value) => {
-                    if (value) patchDraft({ platform: value });
-                  }}
-                  style={setupPlatformGrid.style}
-                  value={draft.platform ?? ""}
-                >
-                  <PlatformChoice label="PlayStation" value={GAME_PLATFORM.PLAYSTATION} />
-                  <PlatformChoice label="Xbox" value={GAME_PLATFORM.XBOX} />
-                  <PlatformChoice label="PC" value={GAME_PLATFORM.PC} />
-                  <PlatformChoice
-                    label="Nintendo Switch 1"
-                    value={GAME_PLATFORM.NINTENDO_SWITCH_1}
-                  />
-                  <PlatformChoice
-                    label="Nintendo Switch 2"
-                    value={GAME_PLATFORM.NINTENDO_SWITCH_2}
-                  />
-                </ChoiceGroup>
-                {invalidField === "platform" ? (
-                  <FieldsetError id={validationErrorId}>{validationError}</FieldsetError>
-                ) : null}
-              </fieldset>
-              <GameEditionField
-                copy={{
-                  legend: t("onboarding.competition.edition.legend"),
-                  other: t("onboarding.competition.edition.other"),
-                  customName: t("onboarding.competition.edition.name"),
-                  customPlaceholder: t("onboarding.competition.edition.placeholder"),
+            <fieldset {...applyStyles(styles.setupFieldset)} data-platform-group="">
+              <legend {...applyStyles(typography.label, styles.setupLegend)} id={platformLabelId}>
+                {t("onboarding.account.platform.label")}
+              </legend>
+              <ChoiceGroup<GamePlatformDto | "">
+                aria-describedby={invalidField === "platform" ? validationErrorId : undefined}
+                aria-invalid={invalidField === "platform"}
+                aria-labelledby={platformLabelId}
+                className={setupPlatformGrid.className}
+                onValueChange={(value) => {
+                  if (value) patchDraft({ platform: value });
                 }}
-                custom={draft.customGameEdition}
-                customInputId="game-data-custom-edition"
-                customInputRef={customEditionRef}
-                errorId={validationErrorId}
-                errorMessage={invalidField === "edition" ? validationError : null}
-                invalid={invalidField === "edition"}
-                legendId={editionLabelId}
-                onValueChange={({ value, custom }) => {
-                  patchDraft({ customGameEdition: custom, gameEdition: value });
-                }}
-                value={draft.gameEdition}
-              />
-            </>
+                style={setupPlatformGrid.style}
+                value={draft.platform ?? ""}
+              >
+                <PlatformChoice label="PlayStation" value={GAME_PLATFORM.PLAYSTATION} />
+                <PlatformChoice label="Xbox" value={GAME_PLATFORM.XBOX} />
+                <PlatformChoice label="PC" value={GAME_PLATFORM.PC} />
+                <PlatformChoice label="Nintendo Switch 1" value={GAME_PLATFORM.NINTENDO_SWITCH_1} />
+                <PlatformChoice label="Nintendo Switch 2" value={GAME_PLATFORM.NINTENDO_SWITCH_2} />
+              </ChoiceGroup>
+              {invalidField === "platform" ? (
+                <FieldsetError id={validationErrorId}>{validationError}</FieldsetError>
+              ) : null}
+            </fieldset>
           ) : null}
           {step === "club" ? (
             <EaClubLinkForm
@@ -306,7 +266,6 @@ export function GameDataSetupSection({
               onClear={() => patchDraft({ club: null })}
               onSelect={(club) => patchDraft({ club })}
               searchExternalClubs={searchExternalClubs}
-              searchGameEdition={toProviderGameEdition(draft.gameEdition)}
               selected={draft.club}
             />
           ) : null}
@@ -379,10 +338,9 @@ function invalidSetupField(
   step: SetupStepId,
   draft: SetupDraft,
   validationError: string | null,
-): "identifier" | "platform" | "edition" | null {
+): "identifier" | "platform" | null {
   if (!validationError) return null;
   if (step === "identifier" && !draft.identifier.trim()) return "identifier";
   if (step === "platform" && !draft.platform) return "platform";
-  if (step === "platform" && !draft.gameEdition.trim()) return "edition";
   return null;
 }

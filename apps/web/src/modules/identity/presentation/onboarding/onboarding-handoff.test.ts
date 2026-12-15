@@ -58,8 +58,9 @@ describe("onboarding handoff links", () => {
     const url = new URL(href, "https://futrob.test");
 
     expect(url.pathname).toBe("/onboarding/club");
+    expect(url.searchParams.has("edition")).toBe(false);
     expect(fromUrlSearch(url.search)).toEqual(clubHandoff);
-    expect(fromUrlSearch("?club=10754&platform=common-gen5&edition=fc27")).toEqual(clubHandoff);
+    expect(fromUrlSearch("?club=10754&platform=common-gen5&edition=fc25")).toEqual(clubHandoff);
   });
 
   it("prefers an invitation and ignores an incomplete or malformed club", () => {
@@ -67,7 +68,7 @@ describe("onboarding handoff links", () => {
       kind: "invitation",
       code: "code",
     });
-    expect(fromSearch({ club: "10754", platform: "common-gen5" })).toBeNull();
+    expect(fromSearch({ club: "10754" })).toBeNull();
     expect(fromSearch({ club: { id: 1 }, platform: "common-gen5", edition: "fc27" })).toBeNull();
     expect(fromSearch({ invitation: "" })).toBeNull();
   });

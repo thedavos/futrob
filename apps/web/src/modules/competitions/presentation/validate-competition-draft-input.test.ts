@@ -8,8 +8,6 @@ import {
 function value(patch: Partial<CompetitionDraftFieldsValue> = {}): CompetitionDraftFieldsValue {
   return {
     name: "Liga Norte",
-    gameEdition: "FC 26",
-    customEdition: false,
     platform: "playstation",
     region: "america",
     timeZone: "America/Lima",

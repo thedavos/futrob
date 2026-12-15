@@ -57,7 +57,7 @@ export const Open: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "Liga Interclubes" })).toBeVisible();
     await expect(canvas.getByText("Organiza Liga Andina")).toBeVisible();
-    await expect(canvas.getByText("FC 26 · Nintendo Switch 2")).toBeVisible();
+    await expect(canvas.getByText("Nintendo Switch 2")).toBeVisible();
     const back = encodeURIComponent(REDIRECT_TO);
     await expect(canvas.getByRole("link", { name: "Crear cuenta y aceptar" })).toHaveAttribute(
       "href",

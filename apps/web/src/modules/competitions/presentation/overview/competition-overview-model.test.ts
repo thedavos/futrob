@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import { competitionGameEditionLabel } from "../competition-labels.ts";
 import {
   awaitingResultEncounters,
   competitionProgress,
@@ -150,13 +149,5 @@ describe("competition overview model", () => {
       "Cuervos FC",
     ]);
     expect(overviewTeams(teamsFixture, 1).map((item) => item.team.name)).toEqual(["Atlas"]);
-  });
-
-  it("normalizes compact FC edition strings while preserving custom labels", () => {
-    expect(competitionGameEditionLabel("fc26")).toBe("FC 26");
-    expect(competitionGameEditionLabel("FC27")).toBe("FC 27");
-    expect(competitionGameEditionLabel("fc 26")).toBe("FC 26");
-    expect(competitionGameEditionLabel("FC 26")).toBe("FC 26");
-    expect(competitionGameEditionLabel("  Club Cup 2026 ")).toBe("Club Cup 2026");
   });
 });

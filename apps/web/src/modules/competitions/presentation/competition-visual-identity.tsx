@@ -101,7 +101,6 @@ const PRESET_TILE = {
 
 export function CompetitionVisualIdentity({
   name,
-  gameEdition,
   platform,
   region,
   cover,
@@ -110,7 +109,6 @@ export function CompetitionVisualIdentity({
   error = null,
 }: {
   readonly name: string;
-  readonly gameEdition: string;
   readonly platform: Parameters<typeof competitionPlatformLabel>[0];
   readonly region: Parameters<typeof competitionRegionLabel>[0];
   readonly cover: CoverSelection;
@@ -146,9 +144,7 @@ export function CompetitionVisualIdentity({
         <img alt="" data-outline="none" src={artwork} {...applyStyles(styles.artwork)} />
         <p {...applyStyles(typography.subtitle, styles.name)}>{displayName}</p>
         <div {...applyStyles(typography.caption, styles.meta)}>
-          <span>
-            {gameEdition} · {competitionPlatformLabel(platform)}
-          </span>
+          <span>{competitionPlatformLabel(platform)}</span>
           <span>{competitionRegionLabel(region, t)}</span>
         </div>
       </div>

@@ -26,7 +26,6 @@ import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { competitionCoverSrc } from "../competition-cover-assets.ts";
 import {
   competitionFormatLabel,
-  competitionGameEditionLabel,
   competitionPlatformLabel,
   competitionScheduleLabel,
   competitionTeamsLabel,
@@ -82,7 +81,6 @@ export function CompetitionOverviewHeader({
     competition.status === "ready"
       ? [
           competitionFormatLabel(competition.data.format, t),
-          competitionGameEditionLabel(competition.data.gameEdition),
           competitionPlatformLabel(competition.data.platform),
           approvedTeams === null
             ? null

@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useState } from "react";
 import { View } from "react-native";
 import type { GamePlatformDto, PlayerGameAccountDto } from "@futrob/api-contracts";
@@ -83,7 +84,7 @@ export function GameAccountsScreen() {
             <ListItem
               key={account.id}
               title={account.identifier}
-              description={`${copy.platforms[account.platform]} · ${account.gameEdition.toUpperCase()}`}
+              description={copy.platforms[account.platform]}
               accessibilityHint={copy.gameAccounts.edit(account.identifier)}
               onPress={() => setEditing({ account })}
             />
@@ -130,18 +131,14 @@ function GameAccountDialog({
   const save = useSaveGameAccount();
   const [identifier, setIdentifier] = useState(account?.identifier ?? "");
   const [platform, setPlatform] = useState<GamePlatformDto | undefined>(account?.platform);
-  const [gameEdition, setGameEdition] = useState(account?.gameEdition ?? "");
   const [problem, setProblem] = useState<string | null>(null);
 
   function submit() {
     const input = {
       identifier: identifier.trim(),
-      gameEdition: gameEdition
-        .trim()
-        .toLowerCase()
-        .replace(/[\s_-]+/g, ""),
+      gameEdition: account?.gameEdition ?? DEFAULT_GAME_EDITION,
     };
-    if (!input.identifier || !input.gameEdition || platform === undefined) {
+    if (!input.identifier || platform === undefined) {
       setProblem(copy.gameAccounts.required);
       return;
     }
@@ -184,15 +181,6 @@ function GameAccountDialog({
             ))}
           </List>
         </ListSection>
-        <Input
-          label={copy.gameAccounts.edition}
-          value={gameEdition}
-          onChangeText={setGameEdition}
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={40}
-          editable={!save.isPending}
-        />
         {problem ? (
           <Text role="caption" color="destructive" accessibilityRole="alert">
             {problem}

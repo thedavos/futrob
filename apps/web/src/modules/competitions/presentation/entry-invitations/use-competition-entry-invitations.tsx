@@ -39,7 +39,6 @@ export function useCompetitionEntryInvitations(input: {
   readonly competitionId: string;
   readonly competition: {
     readonly name: string;
-    readonly gameEdition: string;
     readonly platform: GamePlatformDto;
   };
   readonly canInvite: boolean;
@@ -87,7 +86,6 @@ export function useCompetitionEntryInvitations(input: {
       <InviteTeamDialog
         competitionId={competitionId}
         competitionName={competition.name}
-        gameEdition={competition.gameEdition}
         link={linkState}
         onInvite={async (invitation) => {
           await commands.invite.mutateAsync(invitation);

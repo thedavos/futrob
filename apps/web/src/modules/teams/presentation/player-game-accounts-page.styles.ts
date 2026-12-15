@@ -234,7 +234,7 @@ export const styles = stylex.create({
   },
   identifierBar: {
     display: "grid",
-    gridTemplateColumns: "auto auto auto minmax(0, 1fr)",
+    gridTemplateColumns: "auto auto minmax(0, 1fr)",
     alignItems: "center",
     columnGap: "1rem",
     minWidth: 0,

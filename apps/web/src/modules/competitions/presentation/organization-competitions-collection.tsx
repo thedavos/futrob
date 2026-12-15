@@ -30,7 +30,7 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { competitionCoverSrc } from "./competition-cover-assets.ts";
-import { competitionFormatLabel, competitionGameEditionLabel } from "./competition-labels.ts";
+import { competitionFormatLabel } from "./competition-labels.ts";
 import { styles } from "./organization-competitions-page.styles.ts";
 
 interface CompetitionCapacityView {
@@ -147,7 +147,7 @@ export function CompetitionsCollection({
                             {competition.name}
                           </Link>
                           <Caption {...applyStyles(styles.subtitle)}>
-                            {`${competitionFormatLabel(competition.format, t)} · ${competitionGameEditionLabel(competition.gameEdition)}`}
+                            {competitionFormatLabel(competition.format, t)}
                           </Caption>
                         </span>
                       </div>
@@ -201,7 +201,7 @@ export function CompetitionsCollection({
                         {competition.name}
                       </Link>
                       <Caption {...applyStyles(styles.subtitle)}>
-                        {`${competitionFormatLabel(competition.format, t)} · ${competitionGameEditionLabel(competition.gameEdition)}`}
+                        {competitionFormatLabel(competition.format, t)}
                       </Caption>
                     </span>
                   </div>

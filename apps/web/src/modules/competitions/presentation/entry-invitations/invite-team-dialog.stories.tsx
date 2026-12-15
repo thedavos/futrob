@@ -96,7 +96,6 @@ function InviteTeamStory({
       <InviteTeamDialog
         competitionId="cmp-story-1"
         competitionName={COMPETITION}
-        gameEdition="FC 26"
         link={link}
         onInvite={onInvite}
         onOpenChange={setOpen}
@@ -162,9 +161,7 @@ export const Playground: Story = {
     const trigger = body.getByRole("button", { name: "Invitar equipo" });
     await userEvent.click(trigger);
     const dialog = await body.findByRole("dialog", { name: "Invitar equipo" });
-    await waitFor(() =>
-      expect(within(dialog).getByText("FC 26 · Nintendo Switch 2")).toBeVisible(),
-    );
+    await waitFor(() => expect(within(dialog).getByText("Nintendo Switch 2")).toBeVisible());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(trigger).toHaveFocus());

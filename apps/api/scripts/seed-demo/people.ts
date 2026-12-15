@@ -1,7 +1,8 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import type { Pool } from "pg";
 import { createDemoAccount, type DemoAccount } from "./accounts.ts";
 
-export const GAME_EDITION = "fc26";
+export const GAME_EDITION = DEFAULT_GAME_EDITION;
 export const GAME_PLATFORM = "playstation";
 /** EA's cross-gen platform, the one the club connections and syncs use. */
 export const EA_PLATFORM = "common-gen5";

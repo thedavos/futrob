@@ -94,12 +94,6 @@ const bones = stylex.create({
     flexShrink: 0,
     borderRadius: "var(--corner-sm)",
   },
-  edition: {
-    width: "3.5rem",
-    height: "1.25rem",
-    flexShrink: 0,
-    borderRadius: "var(--corner-full)",
-  },
 });
 
 export function PlayerProfileIdentitySkeleton() {
@@ -141,7 +135,6 @@ export function PlayerProfileAccountsSkeleton() {
               <Skeleton {...applyStyles(bones.identifier)} />
               <Skeleton {...applyStyles(bones.accountMeta)} />
             </div>
-            <Skeleton {...applyStyles(bones.edition)} />
           </li>
         ))}
       </ul>

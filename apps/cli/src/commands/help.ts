@@ -73,7 +73,7 @@ Integración (requieren npm run dev; auth: FUTROB_INTERNAL_JOB_SECRET + --actor)
   roster-add <orgId> <compId> <teamId> <playerProfileId> [--role captain]
   roster-close <orgId> <compId> <teamId>
   roster-open <orgId> <compId> <teamId>
-  club-link <orgId> <compId> <teamId> <externalClubId> <externalClubName> [--platform p] [--edition e]
+  club-link <orgId> <compId> <teamId> <externalClubId> <externalClubName> [--platform p]
   fixture-generate <orgId> <compId> [--starts-at ISO] [--interval-days 7] [--rounds N]
   swiss-withdraw <orgId> <compId> <fixturePlanId> <teamId> --reason "<motivo>" [--request-id ID]
   swiss-close-round <orgId> <compId> <fixturePlanId> <round> --reason "<motivo>" [--request-id ID]
@@ -85,7 +85,7 @@ Integración (requieren npm run dev; auth: FUTROB_INTERNAL_JOB_SECRET + --actor)
   club-search <query>
   club-get <externalClubId>
   club-matches <externalClubId>
-  sync-job-enqueue <orgId> <clubId> [--platform playstation] [--edition fc27] [--match-type club_match] [--max 10]
+  sync-job-enqueue <orgId> <clubId> [--platform playstation] [--match-type club_match] [--max 10]
   sync-job-run <jobId>
   sync-job-run-next
   team-crests-run         Guarda escudos EA (/clubs/info) de clubes conectados sin escudo

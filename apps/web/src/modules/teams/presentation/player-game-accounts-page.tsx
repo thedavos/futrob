@@ -38,10 +38,7 @@ import {
 } from "@futrob/api-contracts";
 import gamepadUrl from "@/assets/gamepad.svg";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
-import {
-  eaPlatformLabel,
-  formatProviderGameEdition,
-} from "@/modules/game-data/presentation/ea-club-search-meta.ts";
+import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -163,7 +160,6 @@ function PlayerIdentifierSection({
 }) {
   const { t } = useI18n();
   const platform = platformLabel(account.platform);
-  const edition = formatProviderGameEdition(account.gameEdition);
 
   return (
     <Card aria-label={t("player.gameData.identifier.title")} className={styles.identifierCard}>
@@ -189,12 +185,6 @@ function PlayerIdentifierSection({
                 {platform}
               </Text>
             </div>
-          </div>
-          <div {...applyStyles(styles.metaColumn)}>
-            <Separator orientation="vertical" {...applyStyles(styles.identifierDivider)} />
-            <Text look="body" truncate weight="medium">
-              {edition}
-            </Text>
           </div>
           <Button className={styles.editLink} onClick={onEdit} type="button" variant="link">
             <PencilSimpleIcon aria-hidden data-icon="inline-start" size={16} />

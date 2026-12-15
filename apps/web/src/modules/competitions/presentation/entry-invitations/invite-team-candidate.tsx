@@ -212,7 +212,7 @@ export function InviteeCandidateCard({
             : t("competitions.entryInvitation.candidate.noClub")}
         </span>
         <span {...applyStyles(typography.caption, styles.meta)}>
-          {platformLabel(candidate.platform)} · {candidate.gameEdition}
+          {platformLabel(candidate.platform)}
         </span>
       </span>
       {unavailable ? <Badge variant="neutral">{unavailable}</Badge> : null}

@@ -22,7 +22,6 @@ import {
   TableRow,
 } from "@futrob/ui";
 import { PlusIcon } from "@phosphor-icons/react";
-import { formatProviderGameEdition } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { SupportError } from "@/shared/presentation/support-error-alert.tsx";
 import {
@@ -171,7 +170,7 @@ function RosterContent({
                   </TableCell>
                   <TableCell>
                     {account ? (
-                      `${platformLabel(account.platform)} · ${formatProviderGameEdition(account.gameEdition)}`
+                      platformLabel(account.platform)
                     ) : (
                       <span {...applyStyles(styles.muted)}>
                         {t("captain.roster.platform.missing")}

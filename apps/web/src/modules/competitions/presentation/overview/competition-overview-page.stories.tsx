@@ -327,7 +327,6 @@ export const Ready: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.findByRole("heading", { name: "Liga Nocturna" })).resolves.toBeVisible();
     await expect(canvas.findByText("Publicada")).resolves.toBeVisible();
-    await expect(canvas.findByText(/FC 26/)).resolves.toBeVisible();
     await expect(canvas.findByText(/2 de 8 equipos/)).resolves.toBeVisible();
     await expect(canvas.findByText("1/5")).resolves.toBeVisible();
     await expect(canvas.findByText("20%")).resolves.toBeVisible();

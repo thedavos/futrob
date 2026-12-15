@@ -276,7 +276,7 @@ export function ExternalClubDialog({
               <span {...applyStyles(styles.resultCopy)}>
                 <strong {...applyStyles(styles.resultName)}>{club.name}</strong>
                 <span {...applyStyles(typography.caption, styles.resultMeta)}>
-                  {eaPlatformLabel(club.platform)} · {club.gameEdition}
+                  {eaPlatformLabel(club.platform)}
                 </span>
               </span>
               <DialogClose

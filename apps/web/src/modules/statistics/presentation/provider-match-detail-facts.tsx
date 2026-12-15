@@ -80,13 +80,7 @@ export function MatchFacts({
             label={t("player.matchDetail.facts.duration")}
             value={duration ?? t("player.noData")}
           />
-          <Fact
-            label={t("player.matchDetail.facts.game")}
-            value={t("player.matchDetail.game", {
-              edition: detail.match.game.edition,
-              platform: detail.match.game.platform,
-            })}
-          />
+          <Fact label={t("player.matchDetail.facts.game")} value={detail.match.game.platform} />
           <Fact
             label={t("player.matchDetail.facts.provider")}
             value={t("player.matchDetail.provider", { provider: detail.match.provider.key })}

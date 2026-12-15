@@ -143,8 +143,7 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
                 </Text>
                 {competition ? (
                   <Text color="muted-foreground">
-                    {competition.gameEdition} · {competition.format} ·{" "}
-                    {statusLabel[competition.status]}
+                    {competition.format} · {statusLabel[competition.status]}
                   </Text>
                 ) : (
                   <EmptyState

@@ -22,10 +22,6 @@ const bones = stylex.create({
     width: "6rem",
     height: "1rem",
   },
-  edition: {
-    width: "3.5rem",
-    height: "1rem",
-  },
   edit: {
     width: "7.5rem",
     height: "0.75rem",
@@ -139,10 +135,6 @@ function IdentifierSkeleton() {
               <Skeleton {...applyStyles(bones.platformMark)} />
               <Skeleton {...applyStyles(bones.platformLabel)} />
             </div>
-          </div>
-          <div {...applyStyles(styles.metaColumn)}>
-            <Separator orientation="vertical" {...applyStyles(styles.identifierDivider)} />
-            <Skeleton {...applyStyles(bones.edition)} />
           </div>
           <Skeleton {...applyStyles(bones.edit, styles.editLink)} />
         </div>

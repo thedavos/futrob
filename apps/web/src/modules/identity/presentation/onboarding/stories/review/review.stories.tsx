@@ -38,7 +38,6 @@ export const Complete: Story = {
       await canvas.findByRole("textbox", { name: "Identificador de EA" }),
       "gamer23",
     );
-    await userEvent.click(await canvas.findByRole("radio", { name: "FC 26" }));
     await userEvent.click(canvas.getByRole("radio", { name: "Nintendo Switch 2" }));
     await userEvent.click(canvas.getByRole("button", { name: "Guardar y continuar" }));
     await userEvent.type(await canvas.findByRole("textbox", { name: "Nombre del club" }), "Fera");
@@ -48,7 +47,7 @@ export const Complete: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "Confirma tu configuración" }),
     ).toBeVisible();
-    await expect(canvas.getByText(/gamer23 · Nintendo Switch 2 · FC 26/)).toBeVisible();
+    await expect(canvas.getByText(/gamer23 · Nintendo Switch 2/)).toBeVisible();
     await expect(canvas.getByText(/Fera Enjaulada/)).toBeVisible();
   },
 };
@@ -68,7 +67,6 @@ export const EditNavigation: Story = {
       await canvas.findByRole("textbox", { name: "Identificador de EA" }),
       "gamer23",
     );
-    await userEvent.click(await canvas.findByRole("radio", { name: "FC 26" }));
     await userEvent.click(canvas.getByRole("radio", { name: "Nintendo Switch 2" }));
     await userEvent.click(canvas.getByRole("button", { name: "Guardar y continuar" }));
     await userEvent.click(await canvas.findByRole("button", { name: "Omitir por ahora" }));

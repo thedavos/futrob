@@ -185,8 +185,6 @@ export function OnboardingFlowProvider({
           ...current,
           gameAccountIdentifier: "",
           platform: null,
-          gameEdition: "",
-          customGameEdition: false,
         }));
       },
       clearExternalClub() {

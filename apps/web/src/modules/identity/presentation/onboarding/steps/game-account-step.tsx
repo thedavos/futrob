@@ -15,7 +15,6 @@ import { media } from "@futrob/ui/styles/media.stylex";
 import type { GamePlatformDto } from "@futrob/api-contracts";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
 import { FieldsetError } from "@/shared/presentation/forms/fieldset-error.tsx";
-import { GameEditionField } from "@/shared/presentation/forms/game-edition-field.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { PlatformChoice } from "@/shared/presentation/forms/platform-choice.tsx";
@@ -60,26 +59,20 @@ export function GameAccountStep() {
   const { t } = useI18n();
   const path = flow.path ?? "player";
   const platformLabelId = useId();
-  const editionLabelId = useId();
   const validationErrorId = useId();
   const identifierRef = useRef<HTMLInputElement>(null);
-  const customEditionRef = useRef<HTMLInputElement>(null);
   const [validationErrorKey, setValidationErrorKey] = useState<ParameterlessMessageKey | null>(
     null,
   );
   const validationError = validationErrorKey ? t(validationErrorKey) : null;
   const draft = flow.draft;
-  const hasAny = Boolean(
-    draft.gameAccountIdentifier.trim() || draft.platform || draft.gameEdition.trim(),
-  );
+  const hasAny = Boolean(draft.gameAccountIdentifier.trim() || draft.platform);
   const invalidField = validationError
     ? !draft.gameAccountIdentifier.trim()
       ? "identifier"
       : !draft.platform
         ? "platform"
-        : !draft.gameEdition.trim()
-          ? "edition"
-          : null
+        : null
     : null;
 
   function continueAfterAccount() {
@@ -93,15 +86,8 @@ export function GameAccountStep() {
       document.querySelector<HTMLElement>("[data-platform-group] [role=radio]")?.focus();
       return;
     }
-    if (!draft.gameEdition.trim()) {
-      setValidationErrorKey("onboarding.account.edition.required");
-      if (draft.customGameEdition) customEditionRef.current?.focus();
-      else document.querySelector<HTMLElement>("[data-edition-group] [role=radio]")?.focus();
-      return;
-    }
     flow.updateDraft({
       gameAccountIdentifier: draft.gameAccountIdentifier.trim(),
-      gameEdition: draft.gameEdition.trim(),
     });
     void flow.goTo(path === "player" ? "club" : "review", path);
   }
@@ -170,27 +156,6 @@ export function GameAccountStep() {
             <FieldsetError id={validationErrorId}>{validationError}</FieldsetError>
           ) : null}
         </fieldset>
-
-        <GameEditionField
-          copy={{
-            legend: t("onboarding.competition.edition.legend"),
-            other: t("onboarding.competition.edition.other"),
-            customName: t("onboarding.competition.edition.name"),
-            customPlaceholder: t("onboarding.competition.edition.placeholder"),
-          }}
-          custom={draft.customGameEdition}
-          customInputId="custom-game-edition"
-          customInputRef={customEditionRef}
-          errorId={validationErrorId}
-          errorMessage={invalidField === "edition" ? validationError : null}
-          invalid={invalidField === "edition"}
-          legendId={editionLabelId}
-          onValueChange={({ value, custom }) => {
-            flow.updateDraft({ customGameEdition: custom, gameEdition: value });
-            setValidationErrorKey(null);
-          }}
-          value={draft.gameEdition}
-        />
       </div>
       <OnboardingActions
         loading={flow.saving}

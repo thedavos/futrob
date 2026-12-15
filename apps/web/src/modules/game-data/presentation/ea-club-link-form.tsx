@@ -20,6 +20,7 @@ import {
 } from "@futrob/ui";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import {
+  DEFAULT_GAME_EDITION,
   type EaSearchPlatform,
   type ExternalClubDto,
   type RequestId,
@@ -76,7 +77,6 @@ export type EaClubLinkSelection = {
 
 export type EaClubLinkFormProps = {
   readonly initialPlatform?: GamePlatformDto | null;
-  readonly searchGameEdition: string;
   readonly selected: EaClubLinkSelection | null;
   readonly busy?: boolean;
   readonly onSelect: (club: EaClubLinkSelection) => void;
@@ -93,7 +93,6 @@ export type EaClubLinkFormProps = {
 
 export function EaClubLinkForm({
   initialPlatform = null,
-  searchGameEdition,
   selected,
   busy = false,
   onSelect,
@@ -133,7 +132,7 @@ export function EaClubLinkForm({
           {
             query: trimmed,
             platform,
-            gameEdition: searchGameEdition,
+            gameEdition: DEFAULT_GAME_EDITION,
           },
           { signal: controller.signal },
         )

@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { defaultStringifySearch, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import type { ExternalClubDto, PlayerExternalClubSelectionInputDto } from "@futrob/api-contracts";
@@ -47,7 +48,6 @@ export const onboardingHandoffSearchSchema = z.object({
   competition: searchText(80),
   club: searchText(80),
   platform: searchText(40),
-  edition: searchText(40),
 });
 
 export type OnboardingHandoffSearch = z.output<typeof onboardingHandoffSearchSchema>;
@@ -55,16 +55,16 @@ export type OnboardingHandoffSearch = z.output<typeof onboardingHandoffSearchSch
 export function onboardingHandoffFromSearch(
   search: OnboardingHandoffSearch,
 ): OnboardingHandoff | null {
-  const { invitation, intent, competition, club, platform, edition } = search;
+  const { invitation, intent, competition, club, platform } = search;
   if (invitation) return { kind: "invitation", code: invitation };
   if (intent === "organizer") return { kind: "organizer" };
   const locator =
-    club && platform && edition
+    club && platform
       ? ({
           providerKey: "ea-clubs",
           externalClubId: club,
           platform,
-          gameEdition: edition,
+          gameEdition: DEFAULT_GAME_EDITION,
         } as const)
       : null;
   if (competition) return { kind: "competition", competitionId: competition, club: locator };
@@ -75,7 +75,6 @@ function clubSearch(locator: PlayerExternalClubSelectionInputDto) {
   return {
     club: locator.externalClubId,
     platform: locator.platform,
-    edition: locator.gameEdition,
   };
 }
 

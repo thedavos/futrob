@@ -16,7 +16,6 @@ const feraEnjaulada: ClubSearchResult = {
   name: "Fera Enjaulada",
   imageUrl: clubFinderUrl,
   platform: EA_SEARCH_PLATFORM.CROSS_GEN,
-  gameEdition: "fc26",
   externalClubId: "22110",
 };
 
@@ -24,7 +23,6 @@ const nightOwls: ClubSearchResult = {
   name: "Fera Night Owls",
   imageUrl: null,
   platform: EA_SEARCH_PLATFORM.CROSS_GEN,
-  gameEdition: "fc26",
   externalClubId: "10754",
 };
 
@@ -32,7 +30,6 @@ const longName: ClubSearchResult = {
   name: "Fera Enjaulada Night Owls Barranco Unidos",
   imageUrl: null,
   platform: EA_SEARCH_PLATFORM.PS5,
-  gameEdition: "fc26",
   externalClubId: "33021",
 };
 
@@ -67,7 +64,6 @@ const meta = {
         EA_SEARCH_PLATFORM.NINTENDO,
       ],
     },
-    gameEdition: { control: "text" },
     externalClubId: { control: "text" },
   },
   decorators: [
@@ -97,7 +93,7 @@ export const WithCrest: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Fera Enjaulada")).toBeVisible();
-    await expect(canvas.getByText("Cross-gen · fc26")).toBeVisible();
+    await expect(canvas.getByText("Cross-gen")).toBeVisible();
     await expect(canvas.getByText("22110")).toBeVisible();
     const crest = canvasElement.querySelector("[data-slot='club-crest-avatar']");
     await expect(crest).not.toBeNull();
@@ -129,7 +125,7 @@ export const LongName: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Fera Enjaulada Night Owls Barranco Unidos")).toBeVisible();
-    await expect(canvas.getByText("PlayStation 5 · fc26")).toBeVisible();
+    await expect(canvas.getByText("PlayStation 5")).toBeVisible();
   },
 };
 

@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { Effect } from "effect";
 import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
@@ -5,12 +6,12 @@ import type { ClientConfig } from "../lib/futrob-client.ts";
 import { UsageError } from "../lib/errors.ts";
 import type { CliError } from "../lib/errors.ts";
 import { flagString, parseCommon } from "../lib/parse-flags.ts";
-import { print, printJson } from "../lib/print.ts";
+import { formatGameData, print, printJson } from "../lib/print.ts";
 
 const USAGE = `Uso:
   npm run cli -- club-get <externalClubId>
   npm run cli -- club-matches <externalClubId>
-  npm run cli -- sync-job-enqueue <orgId> <externalClubId> [--platform playstation] [--edition fc27] [--match-type club_match] [--max 10]
+  npm run cli -- sync-job-enqueue <orgId> <externalClubId> [--platform playstation] [--match-type club_match] [--max 10]
   npm run cli -- sync-job-run <jobId>
   npm run cli -- sync-job-run-next
   npm run cli -- team-crests-run
@@ -31,7 +32,7 @@ export function clubGet(raw: string[]): Effect.Effect<number, CliError> {
       printJson(club);
       return 0;
     }
-    print(`${club.externalClubId}\t${club.name}\t${club.platform}\t${club.gameEdition}`);
+    print(`${club.externalClubId}\t${club.name}\t${club.platform}`);
     return 0;
   });
 }
@@ -48,7 +49,7 @@ export function clubMatches(raw: string[]): Effect.Effect<number, CliError> {
       return 0;
     }
     for (const match of result.matches) {
-      print(JSON.stringify(match));
+      print(formatGameData(match));
     }
     return 0;
   });
@@ -67,7 +68,7 @@ export function syncJobEnqueue(raw: string[]): Effect.Effect<number, CliError> {
       providerKey: "ea-clubs" as const,
       externalClubId,
       platform: flagString(common.flags, "platform") ?? "playstation",
-      gameEdition: flagString(common.flags, "edition") ?? "fc27",
+      gameEdition: DEFAULT_GAME_EDITION,
       matchType: flagString(common.flags, "match-type") ?? "club_match",
       maxResultCount: Number(flagString(common.flags, "max") ?? 10),
     };

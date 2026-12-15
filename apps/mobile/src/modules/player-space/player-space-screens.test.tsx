@@ -460,16 +460,37 @@ describe("Cuentas de juego y Clubes EA", () => {
     const dialog = within(await screen.findByRole("dialog"));
     await user.type(dialog.getByLabelText("Identificador de juego"), "davos-pc");
     await user.click(dialog.getByRole("button", { name: "PC" }));
-    await user.type(dialog.getByLabelText("Edición (p. ej. fc26)"), "FC 26");
+    expect(dialog.queryByLabelText(/Edición/)).toBeNull();
     await user.click(dialog.getByRole("button", { name: "Guardar" }));
 
     expect(
-      await dialog.findByText("Ya tienes una cuenta con ese identificador, plataforma y edición."),
+      await dialog.findByText("Ya tienes una cuenta con ese identificador y plataforma."),
     ).toBeInTheDocument();
-    expect(posted[0]).toEqual({ identifier: "davos-pc", platform: "pc", gameEdition: "fc26" });
+    expect(posted[0]).toEqual({ identifier: "davos-pc", platform: "pc", gameEdition: "fc27" });
 
     await user.click(dialog.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps the original edition when editing a historical account", async () => {
+    const api = playerApi();
+    let saved: unknown;
+    api.routes["/players/me/game-accounts/account-1"] = (_url, init) => {
+      saved = JSON.parse(String(init?.body));
+      return Response.json({ profile: profile.profile, gameAccount: profile.gameAccounts[0] });
+    };
+    const user = userEvent.setup();
+    renderApp("/player/game-accounts");
+    await user.click(await screen.findByRole("button", { name: /davos282/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByLabelText("Identificador de juego"), "a");
+    await user.click(dialog.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(saved).toEqual({
+      identifier: "davos282a",
+      platform: "playstation",
+      gameEdition: "fc26",
+    });
   });
 
   it("switches the personal club and associates a club found in EA", async () => {

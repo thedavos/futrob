@@ -71,7 +71,7 @@ describe("native onboarding flow", () => {
       api.client,
     );
     await first.update({
-      gameAccount: { identifier: "Ana", platform: "playstation", gameEdition: "FC 26" },
+      gameAccount: { identifier: "Ana", platform: "playstation" },
     });
     const restored = await NativeOnboardingFlow.load("ana", status("player", "club"), api.client);
     expect(restored.step).toBe("club");
@@ -115,7 +115,7 @@ describe("native onboarding flow", () => {
       await flow.goTo("game-account");
       expect(flow.step).toBe("game-account");
       await flow.update({
-        gameAccount: { identifier: "CaptainEA", platform: "xbox", gameEdition: "FC 27" },
+        gameAccount: { identifier: "CaptainEA", platform: "xbox" },
       });
       await flow.goTo("review");
       expect(flow.step).toBe("review");
@@ -123,7 +123,7 @@ describe("native onboarding flow", () => {
       expect(api.completeOrganizationOnboarding).toHaveBeenCalledWith({
         name: "Liga recuperada",
         timeZone: "America/Lima",
-        gameAccount: { identifier: "CaptainEA", platform: "xbox", gameEdition: "FC 27" },
+        gameAccount: { identifier: "CaptainEA", platform: "xbox", gameEdition: "fc27" },
       });
     },
   );
@@ -179,7 +179,7 @@ describe("native onboarding flow", () => {
         name: "Atlético",
         imageUrl: null,
         platform: "playstation",
-        gameEdition: "fc26",
+        gameEdition: "fc27",
       },
     });
     await expect(flow.finish()).resolves.toEqual({ route: "/player" });
@@ -189,7 +189,7 @@ describe("native onboarding flow", () => {
         providerKey: "ea-clubs",
         externalClubId: "club-7",
         platform: "playstation",
-        gameEdition: "fc26",
+        gameEdition: "fc27",
       },
     });
     expect((await loadOnboardingDraft("ana")).path).toBeNull();
@@ -286,14 +286,14 @@ it("keeps the organizer's game account as an optional detour and submits it on c
   });
   await flow.goTo("game-account");
   await flow.update({
-    gameAccount: { identifier: "CaptainEA", platform: "xbox", gameEdition: "FC 27" },
+    gameAccount: { identifier: "CaptainEA", platform: "xbox" },
   });
   await flow.goTo("review");
   expect(await flow.finish()).toEqual({ route: "/orgs/org-1" });
   expect(api.completeOrganizationOnboarding).toHaveBeenCalledWith({
     name: "Liga opcional",
     timeZone: "America/Lima",
-    gameAccount: { identifier: "CaptainEA", platform: "xbox", gameEdition: "FC 27" },
+    gameAccount: { identifier: "CaptainEA", platform: "xbox", gameEdition: "fc27" },
   });
   expect((await loadOnboardingDraft("organizer-optional")).path).toBeNull();
 });

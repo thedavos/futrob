@@ -23,6 +23,10 @@ Si código y documento difieren, resolver la discrepancia explícitamente sin cr
    selectores de tema. El trabajo termina cuando los criterios UX aplicables se cumplen,
    el CSS generado está sincronizado y las comprobaciones requeridas pasan.
 
+La edición del juego es interna. Web y móvil usan FC 27 para los registros nuevos sin mostrar
+un selector, una etiqueta ni un parámetro de edición en los enlaces. Al editar datos existentes,
+se conserva su edición original. La plataforma se elige y se muestra por separado.
+
 ## Identidad y dirección
 
 Futrob es una mesa de operaciones de competición de EA SPORTS FC Clubs: precisa, rápida,
@@ -652,7 +656,7 @@ Desde 56 rem de contenedor, la columna principal ocupa dos tercios y el panel de
 permanece visible al desplazarse. En móvil, colocar ese panel justo después de la portada.
 
 - La portada combina la imagen existente, el estado, el nombre, la organización y las
-  etiquetas de formato, plataforma, edición y región. Si falla la imagen, mantener la
+  etiquetas de formato, plataforma y región. Si falla la imagen, mantener la
   superficie grafito. Usar el logo de la organización asociada o su monograma.
   El detalle de Explorar aporta el logo y el slug incluso sin membresía. Si una respuesta
   antigua los omite, solo usar la membresía de esa misma organización. La identidad
@@ -1005,13 +1009,13 @@ configura en el paso **Cuenta** o posteriormente desde Datos de juego. Los recor
 El paso **Club** permite asociar un `ExternalClub` al `PlayerProfile`. Más asociaciones se
 añaden después desde el selector de contexto. Un enlace puede abrir el onboarding con algo ya
 elegido (`OnboardingHandoff`): `/onboarding/invitation?invitation=<código>` abre Invitación con el
-código, y `/onboarding/club?club=<id>&platform=<p>&edition=<e>` (desde la búsqueda de la landing)
+código, y `/onboarding/club?club=<id>&platform=<p>` (desde la búsqueda de la landing)
 consulta el club para la sesión y abre Confirmar en el camino Jugador con él seleccionado. Si la
 consulta falla, abre Club sin selección. Un actor que ya terminó el onboarding va a Clubes EA. Es opcional y no crea un
 Team de competición, una inscripción ni una membresía de plantilla. `/onboarding/club` es la ruta
 canónica. `/onboarding/team` solo redirige para recuperar sesiones o marcadores anteriores.
 
-La competición inicial solicita identidad, edición, plataforma, región, timezone y formato, nace
+La competición inicial solicita identidad, plataforma, región, timezone y formato, nace
 como `draft` con reglas seguras y continúa en su pantalla de configuración. No se publican equipos,
 stages ni fixture durante onboarding.
 
@@ -1172,7 +1176,7 @@ control, sin extenderse al espacio libre de la fila.
   `readOnly` para conservar el foco.
 - **Perfil** permite guardar el nombre visible con Better Auth y muestra avatar o iniciales y el
   correo en solo lectura. Lista las cuentas EA vinculadas como filas con logo de plataforma,
-  identificador y badge `outline` de edición; estados cargando (skeleton), error con
+  identificador y nombre de la plataforma; estados cargando (skeleton), error con
   «Reintentar» y vacío. Debajo, accesos directos (≥ 44 px) a Datos de juego y Mis estadísticas;
   seguir uno cierra el overlay y la navegación móvil. Con el nombre editado sin guardar, cerrar
   el diálogo o seguir un acceso directo pregunta antes («Seguir editando» / «Descartar
@@ -1328,7 +1332,7 @@ En escritorio mantener siempre las pestañas como enlaces.
 
 Por debajo de 40 rem, Calendario y resultados, Tabla, Equipos, las fichas de
 equipo, Rankings y Reglamento comparten la cabecera compacta con el escudo,
-el título, el estado, la edición y la plataforma. Mantener visible al campeón
+el título, el estado y la plataforma. Mantener visible al campeón
 confirmado. Toda la cabecera de la competición despliega el formato,
 la región, los equipos, las fechas y el progreso disponible. Iniciar plegada
 y permitir abrirla con teclado y sin JavaScript. Al cambiar entre estas secciones,
@@ -1988,7 +1992,7 @@ Se conservan los IDs `UX-*` para trazabilidad. Son criterios de aceptación, no 
 
 ### Wizard / creación de competición
 
-- **UX-WIZ-001** Configuración reanudable en cinco pasos: información (identidad/edición/modalidad), formato, reglas (1–2 partidos, independiente/agregado), participantes y revisión; publicación valida participantes y estructura.
+- **UX-WIZ-001** Configuración reanudable en cinco pasos: información (identidad/plataforma/modalidad), formato, reglas (1–2 partidos, independiente/agregado), participantes y revisión; publicación valida participantes y estructura.
 - **UX-WIZ-002** Borrador guardable/reanudable.
 - **UX-WIZ-003** Cambiar formato o partidos-por-enfrentamiento pide confirmación antes de borrar datos incompatibles.
 - **UX-WIZ-004** Errores junto al campo + resumen enlazable.

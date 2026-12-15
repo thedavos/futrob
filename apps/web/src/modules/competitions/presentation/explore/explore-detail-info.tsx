@@ -27,7 +27,6 @@ import {
   GameControllerIcon,
   GlobeHemisphereWestIcon,
   TrophyIcon,
-  DiscIcon,
   ArrowUpRightIcon,
 } from "@phosphor-icons/react";
 import { OrganizationAvatar } from "@/modules/organizations/presentation/organization-avatar.tsx";
@@ -39,7 +38,6 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { competitionCoverSrc } from "../competition-cover-assets.ts";
 import {
-  competitionGameEditionLabel,
   competitionPlatformLabel,
   competitionRegionLabel,
   competitionScheduleLabel,
@@ -91,10 +89,6 @@ export function CompetitionIdentity({
           <Badge variant="neutral" className={styles.chip}>
             <GameControllerIcon aria-hidden />
             {competitionPlatformLabel(c.platform)}
-          </Badge>
-          <Badge variant="neutral" className={styles.chip}>
-            <DiscIcon aria-hidden />
-            {competitionGameEditionLabel(c.gameEdition)}
           </Badge>
           <Badge variant="neutral" className={styles.chip}>
             <GlobeHemisphereWestIcon aria-hidden />

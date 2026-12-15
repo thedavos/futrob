@@ -9,18 +9,11 @@ import { GAME_PLATFORM } from "@futrob/shared-kernel";
 import {
   eaPlatformLabel,
   eaSearchPlatforms,
-  formatProviderGameEdition,
   MAX_EXTERNAL_CLUB_SEARCH_RESULTS,
 } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
-import { knownGameEditions } from "@/shared/presentation/forms/known-game-editions.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 
-export {
-  eaPlatformLabel,
-  eaSearchPlatforms,
-  formatProviderGameEdition,
-  MAX_EXTERNAL_CLUB_SEARCH_RESULTS,
-};
+export { eaPlatformLabel, eaSearchPlatforms, MAX_EXTERNAL_CLUB_SEARCH_RESULTS };
 
 export function intentionSteps(t: Translator): readonly StepperStep[] {
   return [
@@ -46,8 +39,6 @@ export function stepsForPath(
   const steps = onboardingStepsForPath(path, includeAccount);
   return steps.map((id) => ({ id, label: labels[id] }));
 }
-
-export { knownGameEditions };
 
 export function platformLabel(platform: GamePlatformDto): string {
   return {

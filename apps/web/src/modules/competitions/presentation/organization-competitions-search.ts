@@ -47,10 +47,7 @@ export function matchesCompetitionTab(
 export function matchesCompetitionQuery(competition: CompetitionDto, query: string): boolean {
   const normalized = query.trim().toLocaleLowerCase();
   if (normalized.length === 0) return true;
-  return (
-    competition.name.toLocaleLowerCase().includes(normalized) ||
-    competition.gameEdition.toLocaleLowerCase().includes(normalized)
-  );
+  return competition.name.toLocaleLowerCase().includes(normalized);
 }
 
 export function activeCompetitionTab(search: OrganizationCompetitionsSearch): CompetitionStatusTab {

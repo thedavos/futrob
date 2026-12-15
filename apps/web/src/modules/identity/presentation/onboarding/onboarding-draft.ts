@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import type {
   GamePlatformDto,
   InspectCompetitionInvitationResponse,
@@ -20,8 +21,6 @@ export interface OnboardingDraft {
   readonly invitationPreview: InspectCompetitionInvitationResponse | null;
   readonly gameAccountIdentifier: string;
   readonly platform: GamePlatformDto | null;
-  readonly gameEdition: string;
-  readonly customGameEdition: boolean;
   readonly selectedExternalClub: SelectedExternalClubDraft | null;
   /** A competition the landing asked to join; finishing the player path opens its application. */
   readonly joiningCompetitionId: string | null;
@@ -36,8 +35,6 @@ export function createEmptyDraft(): OnboardingDraft {
     invitationPreview: null,
     gameAccountIdentifier: "",
     platform: null,
-    gameEdition: "",
-    customGameEdition: false,
     selectedExternalClub: null,
     joiningCompetitionId: null,
   };
@@ -53,10 +50,8 @@ function browserTimeZone(): string {
 
 export function playerAccountFromDraft(draft: OnboardingDraft): PlayerGameAccountInputDto | null {
   const identifier = draft.gameAccountIdentifier.trim();
-  const gameEdition = draft.gameEdition.trim();
-  if (!identifier && !draft.platform && !gameEdition) return null;
-  if (!identifier || !draft.platform || !gameEdition) return null;
-  return { identifier, platform: draft.platform, gameEdition };
+  if (!identifier || !draft.platform) return null;
+  return { identifier, platform: draft.platform, gameEdition: DEFAULT_GAME_EDITION };
 }
 
 export function externalClubLocatorFromDraft(
@@ -68,6 +63,6 @@ export function externalClubLocatorFromDraft(
     providerKey: selected.providerKey,
     externalClubId: selected.externalClubId,
     platform: selected.platform,
-    gameEdition: selected.gameEdition,
+    gameEdition: DEFAULT_GAME_EDITION,
   };
 }

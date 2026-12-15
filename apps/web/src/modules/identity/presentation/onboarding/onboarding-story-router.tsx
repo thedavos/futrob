@@ -73,7 +73,7 @@ export const STORY_EXTERNAL_CLUBS = [
     externalClubId: "10754",
     name: "Fera Enjaulada",
     platform: EA_SEARCH_PLATFORM.CROSS_GEN,
-    gameEdition: "fc26",
+    gameEdition: "fc27",
     imageUrl: FC26_CREST_FERA,
   },
   {
@@ -81,7 +81,7 @@ export const STORY_EXTERNAL_CLUBS = [
     externalClubId: "22110",
     name: "Fera Night Owls",
     platform: EA_SEARCH_PLATFORM.CROSS_GEN,
-    gameEdition: "fc26",
+    gameEdition: "fc27",
     imageUrl: null,
   },
   {
@@ -89,7 +89,7 @@ export const STORY_EXTERNAL_CLUBS = [
     externalClubId: "33021",
     name: "Fera Barranco",
     platform: EA_SEARCH_PLATFORM.CROSS_GEN,
-    gameEdition: "fc26",
+    gameEdition: "fc27",
     imageUrl: null,
   },
 ] as const satisfies readonly StoryExternalClub[];

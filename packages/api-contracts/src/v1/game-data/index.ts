@@ -1,5 +1,6 @@
 export {
   CLUB_SEARCH_QUERY_MAX_LENGTH,
+  DEFAULT_GAME_EDITION,
   externalClubSchema,
   providerMatchSchema,
   providerMatchListSchema,

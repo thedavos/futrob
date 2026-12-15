@@ -2,10 +2,7 @@
 
 import type { ExternalClubDto } from "@futrob/api-contracts";
 import { applyStyles, Caption, Text } from "@futrob/ui";
-import {
-  eaPlatformLabel,
-  formatProviderGameEdition,
-} from "@/modules/game-data/presentation/ea-club-search-meta.ts";
+import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { GameDataClientError } from "@/modules/game-data/presentation/game-data-browser-client.ts";
 import type { usePublicSearchClubsMutation } from "@/modules/game-data/presentation/game-data-queries.ts";
 import { onboardingHandoffHref } from "@/modules/identity/presentation/onboarding/onboarding-handoff.ts";
@@ -123,7 +120,7 @@ function ClubRow({ club }: { readonly club: ExternalClubDto }) {
           {club.name}
         </Text>
         <Caption as="span">
-          {eaPlatformLabel(club.platform)} · {formatProviderGameEdition(club.gameEdition)} ·{" "}
+          {eaPlatformLabel(club.platform)} ·{" "}
           <span {...applyStyles(styles.id)}>
             {t("landing.search.clubId", { id: club.externalClubId })}
           </span>
