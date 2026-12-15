@@ -1,6 +1,6 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: {
     name: "futrob-web",
     compatibilityDate: "2026-07-17",
@@ -18,10 +18,24 @@ export default defineConfig({
       }),
     ],
     env: {
-      APP_BASE_URL: bindings.text("https://futrob.app"),
-      NODE_ENV: bindings.text("production"),
-      FUTROB_API_BASE_URL: bindings.text("https://api.futrob.app/api/v1"),
-      FUTROB_AUTH_BASE_URL: bindings.text("https://auth.futrob.app"),
+      // Vite 2 resolves only secret bindings from .dev.vars, including local URL overrides.
+      ...(mode === "development"
+        ? {
+            APP_BASE_URL: bindings.secret(),
+            ENVIRONMENT: bindings.secret(),
+            NODE_ENV: bindings.secret(),
+            FUTROB_API_BASE_URL: bindings.secret(),
+            FUTROB_AUTH_BASE_URL: bindings.secret(),
+          }
+        : {
+            APP_BASE_URL: bindings.text("https://futrob.app"),
+            NODE_ENV: bindings.text("production"),
+            FUTROB_API_BASE_URL: bindings.text("https://api.futrob.app/api/v1"),
+            FUTROB_AUTH_BASE_URL: bindings.text("https://auth.futrob.app"),
+          }),
+      AUTH_PROXY_SECRET: bindings.secret(),
+      BFF_SERVICE_SECRET: bindings.secret(),
+      INTERNAL_JOB_SECRET: bindings.secret(),
       MEDIA_BUCKET: bindings.r2({
         name: "futrob-media",
       }),
@@ -30,4 +44,4 @@ export default defineConfig({
       }),
     },
   },
-});
+}));
