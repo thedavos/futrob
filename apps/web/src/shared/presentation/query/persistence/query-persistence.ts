@@ -14,6 +14,7 @@ import {
   readIdentityEpoch,
   type IdentityEpoch,
 } from "../identity-change.ts";
+import { onUnauthorizedRead } from "../stored-refusal.ts";
 import {
   PERSISTED_QUERY_FORMAT,
   PERSISTED_QUERY_MAX_AGE_CAP_MS,
@@ -91,6 +92,7 @@ export function createQueryPersistence({
   monotonicNow = () => performance.now(),
   onRestored = () => undefined,
   openChannel = () => new BroadcastChannel(QUERY_PERSISTENCE_CHANNEL),
+  onUnauthorized = onUnauthorizedRead,
 }: {
   readonly queryClient: QueryClient;
   readonly store: PersistedQueryStore;
@@ -103,6 +105,8 @@ export function createQueryPersistence({
   readonly monotonicNow?: () => number;
   readonly onRestored?: (timing: RestoreTiming) => void;
   readonly openChannel?: () => BroadcastChannel;
+  /** Reads that store a `401` as their value, which the query cache reports as a success. */
+  readonly onUnauthorized?: (listener: () => void) => () => void;
 }): QueryPersistence {
   let generation = 0;
   let session: Session | null = null;
@@ -162,6 +166,29 @@ export function createQueryPersistence({
     });
   }
 
+  /** The session is gone: nothing stored for it may come back, in this tab or another. */
+  function onUnauthorizedSession(owner: Session, keep?: string) {
+    if (!current(owner) || owner.unauthorizedHandled) return;
+    owner.unauthorizedHandled = true;
+    const purged = purgeEverywhere();
+    dropPersistableAnswers(keep);
+    void purged;
+  }
+
+  /**
+   * Access revoked or resource gone: every stored answer of the refused read's policy goes,
+   * not only the refused key, as the query hooks drop the sibling variants from memory.
+   */
+  async function removeRefusedScope(policy: PersistedQueryPolicy, owner: Session) {
+    const records = await store.readAll();
+    const refused = records.filter(
+      (record) =>
+        record.actorId === owner.actorId &&
+        persistedQueryPolicyFor(record.queryKey, policies)?.policy.id === policy.id,
+    );
+    await store.remove(refused.map((record) => record.id));
+  }
+
   function onCacheEvent(event: QueryCacheNotifyEvent, owner: Session) {
     if (event.type !== "updated" || !current(owner)) return;
     const { action, query } = event;
@@ -173,16 +200,11 @@ export function createQueryPersistence({
     if (action.type !== "error") return;
     const status = httpStatus(action.error);
     if (status === 401) {
-      // The session is gone: nothing stored for it may come back, in this tab or another.
-      if (owner.unauthorizedHandled) return;
-      owner.unauthorizedHandled = true;
-      const purged = purgeEverywhere();
-      dropPersistableAnswers(query.queryHash);
-      void purged;
-    } else if ((status === 403 || status === 404) && ownerOf(query, owner)) {
-      // Access revoked or resource gone: its stored copy goes with it.
-      void store.remove([recordId(owner.actorId, query.queryHash)]);
+      onUnauthorizedSession(owner, query.queryHash);
+      return;
     }
+    const policy = status === 403 || status === 404 ? ownerOf(query, owner) : null;
+    if (policy) void removeRefusedScope(policy, owner);
   }
 
   async function restore(owner: Session, startedAt: number) {
@@ -277,9 +299,12 @@ export function createQueryPersistence({
       const unsubscribe = queryClient
         .getQueryCache()
         .subscribe((event) => onCacheEvent(event, owner));
+      // A read that keeps its `401` as data resolves as a success; it still ends the session.
+      const stopUnauthorized = onUnauthorized(() => onUnauthorizedSession(owner));
       void restore(owner, startedAt);
       return () => {
         unsubscribe();
+        stopUnauthorized();
         if (session === owner) block();
       };
     },

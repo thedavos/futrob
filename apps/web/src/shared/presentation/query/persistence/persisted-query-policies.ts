@@ -1,12 +1,9 @@
-import type { InfiniteData, QueryKey } from "@tanstack/react-query";
+import type { QueryKey } from "@tanstack/react-query";
 import {
-  getMyMatchesQuerySchema,
   getMyStatisticsQuerySchema,
   organizationEntitlementsSchema,
   organizationPlanKeySchema,
-  playerMatchContributionSchema,
   playerPersonalStatsSchema,
-  type GetMyMatchesResponse,
   type GetMyStatisticsResponse,
   type OrganizationPlan,
 } from "@futrob/api-contracts";
@@ -44,14 +41,8 @@ export const NEVER_PERSISTED_KEY_SEGMENTS: ReadonlySet<string> = new Set([
   "my-entry-invitations",
 ]);
 
-/** The first page of the player's official matches, as the infinite query holds it. */
-export type FirstMatchesPage = InfiniteData<GetMyMatchesResponse, string | undefined>;
-
 /** Everything a policy may store, and so everything a restore may put back in the cache. */
-export type PersistedAnswer =
-  | readonly OrganizationPlan[]
-  | GetMyStatisticsResponse
-  | FirstMatchesPage;
+export type PersistedAnswer = readonly OrganizationPlan[] | GetMyStatisticsResponse;
 
 /** The key belongs to the policy; `actorId` is the actor it names, `null` when it names none. */
 export type PersistedKeyMatch = { readonly actorId: string | null };
@@ -59,7 +50,7 @@ export type PersistedKeyMatch = { readonly actorId: string | null };
 /**
  * One query allowed to persist. `answer` both projects a cached answer onto the listed fields
  * before it is stored and checks a stored one before it is restored; it fails for answers that
- * must not persist (a refusal, an empty read, a later page).
+ * must not persist (a refusal, an empty read).
  */
 export type PersistedQueryPolicy = {
   /** Stable id, stored with each record together with `version`. */
@@ -80,16 +71,13 @@ export function policyVersionTag(policy: PersistedQueryPolicy): string {
   return `${policy.id}@${policy.version}`;
 }
 
-const statisticsKey = <Segment extends "summary" | "matches">(segment: Segment) =>
-  z.tuple([
-    z.literal("statistics"),
-    z.literal("me"),
-    z.literal(segment),
-    segment === "summary" ? getMyStatisticsQuerySchema : getMyMatchesQuerySchema,
-    z.string().min(1),
-  ]);
-const statisticsSummaryKey = statisticsKey("summary");
-const statisticsMatchesKey = statisticsKey("matches");
+const statisticsSummaryKey = z.tuple([
+  z.literal("statistics"),
+  z.literal("me"),
+  z.literal("summary"),
+  getMyStatisticsQuerySchema,
+  z.string().min(1),
+]);
 
 // Field allowlists: each schema lists the fields that may be stored, and anything else the
 // server adds is stripped. `satisfies` fails the build when the contract adds a required
@@ -117,65 +105,14 @@ const storedStatistics = z.object({
     .nullable(),
 }) satisfies z.ZodType<GetMyStatisticsResponse>;
 
-const storedMatchesPage = z.object({
-  matches: z.array(
-    playerMatchContributionSchema.pick({
-      id: true,
-      officialResultId: true,
-      revision: true,
-      encounterId: true,
-      competitionId: true,
-      organizationId: true,
-      officialSlot: true,
-      teamId: true,
-      correlationStatus: true,
-      externalPlayerId: true,
-      displayName: true,
-      externalClubId: true,
-      platform: true,
-      gameEdition: true,
-      position: true,
-      minutesPlayed: true,
-      goals: true,
-      assists: true,
-      shots: true,
-      passAttempts: true,
-      passesMade: true,
-      tackleAttempts: true,
-      tacklesMade: true,
-      saves: true,
-      yellowCards: true,
-      redCards: true,
-      isMvp: true,
-      rating: true,
-    }),
-  ),
-  nextCursor: z.string().nullable(),
-}) satisfies z.ZodType<GetMyMatchesResponse>;
-
-/**
- * Only the first page persists; a later one depends on a cursor the server may have retired.
- * The cache's infinite data (any number of pages) narrows to that page; so does a stored one.
- */
-const storedFirstMatchesPage = z
-  .object({
-    pages: z.tuple([storedMatchesPage], z.unknown()),
-    pageParams: z.tuple([z.undefined()], z.unknown()),
-  })
-  .transform(({ pages: [first] }): FirstMatchesPage => ({
-    pages: [first],
-    pageParams: [undefined],
-  }))
-  .refine((first) => first.pages[0].matches.length > 0);
-
 const HOUR_MS = 60 * 60_000;
 
 /**
  * Pilot allowlist (#411): a public, versioned catalog and the signed-in player's official
- * statistics. Official numbers can still change (a result is voided or corrected), so each
+ * statistics summary. Official numbers can still change (a result is voided or corrected), so each
  * restored answer is marked invalid and read again from the server once a screen mounts it.
  * Closed tournaments and shell metadata wait until their scope (organization, competition,
- * revocation) is validated.
+ * revocation) is validated; official boxscores wait for a web screen that reads them.
  */
 export const PERSISTED_QUERY_POLICIES: readonly PersistedQueryPolicy[] = [
   {
@@ -201,16 +138,6 @@ export const PERSISTED_QUERY_POLICIES: readonly PersistedQueryPolicy[] = [
     },
     // A player without official statistics yet has nothing worth restoring.
     answer: storedStatistics.refine((summary) => summary.statistics !== null),
-  },
-  {
-    id: "statistics.me.matches.first-page",
-    version: 1,
-    maxAgeMs: 6 * HOUR_MS,
-    matches: (queryKey) => {
-      const key = statisticsMatchesKey.safeParse(queryKey);
-      return key.success ? { actorId: key.data[4] } : null;
-    },
-    answer: storedFirstMatchesPage,
   },
 ];
 

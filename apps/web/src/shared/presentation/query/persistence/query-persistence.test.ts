@@ -2,11 +2,7 @@
 
 import { QueryClient, hashKey, type QueryKey } from "@tanstack/react-query";
 import { FutrobApiError } from "@futrob/sdk";
-import {
-  playerStatisticMetricSchema,
-  type GetMyMatchesResponse,
-  type GetMyStatisticsResponse,
-} from "@futrob/api-contracts";
+import { playerStatisticMetricSchema, type GetMyStatisticsResponse } from "@futrob/api-contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   beginIdentityChange,
@@ -14,6 +10,7 @@ import {
   purgeCachedIdentity,
   readIdentityEpoch,
 } from "../identity-change.ts";
+import { competitionRankingsQueryOptions } from "@/modules/statistics/presentation/competition-rankings/competition-rankings-queries.ts";
 import { queryKeys } from "../query-keys.ts";
 import {
   PERSISTED_QUERY_MAX_AGE_CAP_MS,
@@ -139,6 +136,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("persisted query allowlist", () => {
@@ -180,55 +178,6 @@ describe("persisted query allowlist", () => {
     expect(owned?.policy.answer.safeParse(withExtra).data).toEqual(statistics("profile-a"));
     expect(owned?.policy.answer.safeParse({ statistics: null }).success).toBe(false);
     expect(owned?.policy.answer.safeParse({ outcome: "refused", status: 403 }).success).toBe(false);
-  });
-
-  it("keeps only the first page of the official match list", () => {
-    const key = [...queryKeys.statistics.meMatches({ limit: 20 }), ACTOR_A];
-    const owned = persistedQueryPolicyFor(key);
-    const page = (id: string): GetMyMatchesResponse => ({
-      matches: [
-        {
-          id,
-          officialResultId: `official-${id}`,
-          revision: 1,
-          encounterId: "encounter-1",
-          competitionId: "competition-1",
-          organizationId: "org-1",
-          officialSlot: 1,
-          teamId: "team-1",
-          correlationStatus: "matched",
-          externalPlayerId: "ea-1",
-          displayName: "Player One",
-          externalClubId: "club-1",
-          platform: "common-gen5",
-          gameEdition: "fc26",
-          position: "ST",
-          minutesPlayed: 90,
-          goals: 1,
-          assists: 0,
-          shots: 3,
-          passAttempts: 20,
-          passesMade: 17,
-          tackleAttempts: 2,
-          tacklesMade: 1,
-          saves: 0,
-          yellowCards: 0,
-          redCards: 0,
-          isMvp: false,
-          rating: 7.4,
-        },
-      ],
-      nextCursor: "cursor-2",
-    });
-    expect(
-      owned?.policy.answer.safeParse({
-        pages: [page("1"), page("2")],
-        pageParams: [undefined, "cursor-2"],
-      }).data,
-    ).toEqual({ pages: [page("1")], pageParams: [undefined] });
-    expect(
-      owned?.policy.answer.safeParse({ pages: [page("2")], pageParams: ["cursor-2"] }).success,
-    ).toBe(false);
   });
 });
 
@@ -412,6 +361,71 @@ describe("query persistence", () => {
     await settle();
     expect(memory.records.size).toBe(0);
     channel.close();
+  });
+
+  it("on a 401 a read keeps as its value, still empties storage and tells the other tabs", async () => {
+    ensureIdentityEpoch(clock);
+    const channel = new BroadcastChannel("test-stored-401");
+    const post = vi.spyOn(channel, "postMessage");
+    const queryClient = new QueryClient();
+    persistenceFor(queryClient, channel).start(ACTOR_A);
+    await serve(queryClient, statsKey(ACTOR_A), statistics("profile-a"));
+    await settle();
+    expect(memory.records.size).toBe(1);
+
+    // The real Rankings reader stores the refusal as data: the cache reports a success.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          { code: "auth.unauthenticated", messageKey: "errors.auth.unauthenticated" },
+          { status: 401 },
+        ),
+      ),
+    );
+    const rankings = await queryClient.fetchQuery(
+      competitionRankingsQueryOptions("org-1", "competition-1", ACTOR_A),
+    );
+    await settle();
+
+    expect(rankings).toEqual({ kind: "refused", reason: "forbidden" });
+    expect(memory.records.size).toBe(0);
+    expect(post).toHaveBeenCalledWith({ type: "purge" });
+    expect(queryClient.getQueryData(statsKey(ACTOR_A))).toBeUndefined();
+    channel.close();
+  });
+
+  it("on a 403 removes every stored variant of the refused read, not only its key", async () => {
+    ensureIdentityEpoch(clock);
+    const variant = (competitionId: string): QueryKey => [
+      ...queryKeys.statistics.me({ competitionId }),
+      ACTOR_A,
+    ];
+    const first = new QueryClient();
+    const stop = persistenceFor(first).start(ACTOR_A);
+    await serve(first, variant("c-1"), statistics("profile-c-1"));
+    await serve(first, variant("c-2"), statistics("profile-c-2"));
+    await settle();
+    expect(memory.records.size).toBe(2);
+
+    await first
+      .fetchQuery({
+        queryKey: variant("c-1"),
+        queryFn: async () => {
+          throw apiError(403);
+        },
+        retry: false,
+      })
+      .catch(() => undefined);
+    await settle();
+    stop();
+    expect(memory.records.size).toBe(0);
+
+    const reloaded = new QueryClient();
+    persistenceFor(reloaded).start(ACTOR_A);
+    await settle();
+    expect(reloaded.getQueryData(variant("c-2"))).toBeUndefined();
+    expect(timings.at(-1)).toEqual(expect.objectContaining({ restored: 0 }));
   });
 
   it("purges when another tab announces a 401", async () => {

@@ -14,6 +14,19 @@ export function authoritativeStatus(status: number): AuthoritativeStatus | undef
   return undefined;
 }
 
+const unauthorizedListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` whenever a read stores a `401` as its value. The query cache sees that read
+ * as a success, so session-bound caches (IndexedDB persistence) subscribe here to purge.
+ */
+export function onUnauthorizedRead(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
 /**
  * Stores a 401, 403, or 404 as the query value. TanStack Query keeps the last successful
  * `data` across later errors, so a thrown refusal would let a cached success return after
@@ -28,6 +41,7 @@ export async function readKeepingRefusal<T>(
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     const status = authoritativeStatus(statusOf(error) ?? 0);
+    if (status === 401) for (const listener of unauthorizedListeners) listener();
     if (status !== undefined) return { outcome: "refused", status };
     throw error;
   }

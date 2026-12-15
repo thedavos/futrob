@@ -127,8 +127,8 @@ pintarlas al volver a abrir la app, sin convertir IndexedDB en fuente de verdad:
 
 1. **Allowlist explícita de consultas y campos**
    ([`persisted-query-policies.ts`](/apps/web/src/shared/presentation/query/persistence/persisted-query-policies.ts)).
-   Hoy: catálogo público de planes (versionado), resumen de estadísticas oficiales del jugador
-   y primera página de sus partidos oficiales. Cada política proyecta solo los campos que lista
+   Hoy: catálogo público de planes (versionado) y resumen de estadísticas oficiales del
+   jugador. Los boxscores oficiales esperan a una pantalla web que los lea. Cada política proyecta solo los campos que lista
    y un campo nuevo obligatorio del contrato rompe el build hasta decidir si se guarda. Nunca se
    persisten permisos, disputas, propuestas, auditoría, sesiones ni credenciales: una key con
    alguno de esos segmentos se rechaza antes de evaluar políticas. Torneos cerrados y metadatos
@@ -147,7 +147,9 @@ pintarlas al volver a abrir la app, sin convertir IndexedDB en fuente de verdad:
    abre la transacción, que su sesión sigue vigente y que la época compartida no cambió ni hay
    un cambio pendiente: una respuesta tardía no se escribe. Un `401` en cualquier consulta
    vacía IndexedDB, reinicia en memoria las consultas persistibles y avisa al resto de pestañas
-   por `BroadcastChannel`; un `403`/`404` borra la copia guardada de esa consulta.
+   por `BroadcastChannel`. Incluye los `401` que `readKeepingRefusal` guarda como dato (la
+   caché los ve como éxito), que avisan por `onUnauthorizedRead`. Un `403`/`404` borra todas
+   las variantes guardadas de esa consulta, igual que los hooks las quitan de memoria.
 5. **Medición.** Cada restauración deja `performance.measure`:
    `futrob:persisted-queries:restore` (desde la sesión confirmada; objetivo < 50 ms) y
    `futrob:persisted-queries:restore-since-navigation` (arranque completo), por separado.
