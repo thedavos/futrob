@@ -92,6 +92,11 @@ export const styles = stylex.create({
     },
     gap: "1rem",
   },
+  gridDimmed: {
+    opacity: 0.55,
+    transitionProperty: "opacity",
+    transitionDuration: "var(--duration-fast)",
+  },
   more: {
     alignSelf: "center",
   },

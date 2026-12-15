@@ -61,6 +61,7 @@ export type AuditPageState =
   | {
       readonly kind: "ready";
       readonly data: ListOrganizationAuditResponse;
+      readonly updating?: boolean;
       readonly refreshError?: () => void;
     };
 
@@ -135,6 +136,7 @@ export function AuditPageRoute({
             ? {
                 kind: "ready",
                 data: query.data,
+                updating: query.isPlaceholderData,
                 refreshError: query.isError ? () => void query.refetch() : undefined,
               }
             : query.isError && cursors.length > 0 && isAuditCursorRefused(query.error)
@@ -307,12 +309,18 @@ export function AuditPageView({
               />
             ) : null}
             {entries.length ? (
-              <AuditTable
-                entries={entries}
-                now={now}
-                onSelect={(entry) => setDetail({ id: entry.id, open: true })}
-                selectedId={detail?.open ? detailEntry?.id : undefined}
-              />
+              <div
+                aria-busy={state.updating || undefined}
+                data-placeholder={state.updating ? "true" : undefined}
+                {...applyStyles(state.updating && styles.dimmed)}
+              >
+                <AuditTable
+                  entries={entries}
+                  now={now}
+                  onSelect={(entry) => setDetail({ id: entry.id, open: true })}
+                  selectedId={detail?.open ? detailEntry?.id : undefined}
+                />
+              </div>
             ) : (
               <EmptyState>
                 <EmptyStateIcon>
@@ -346,7 +354,12 @@ export function AuditPageView({
                   : t("audit.order")}
               </Caption>
               <div {...applyStyles(styles.paginationActions)}>
-                <Button dense onClick={onPrevious} disabled={!canPrevious} variant="outline">
+                <Button
+                  dense
+                  onClick={onPrevious}
+                  disabled={!canPrevious || Boolean(state.updating)}
+                  variant="outline"
+                >
                   {t(previousToFirst ? "audit.firstPage" : "audit.previous")}
                 </Button>
                 <Button
@@ -354,7 +367,7 @@ export function AuditPageView({
                   onClick={() => {
                     if (state.data.nextCursor) onNext(state.data.nextCursor);
                   }}
-                  disabled={!state.data.nextCursor}
+                  disabled={!state.data.nextCursor || Boolean(state.updating)}
                   variant="outline"
                 >
                   {t("audit.next")}

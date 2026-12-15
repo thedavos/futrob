@@ -161,7 +161,10 @@ export type CompetitionTeamsViewProps = {
     readonly inviteeIdentifier: string | null;
     readonly message: string | null;
   }) => Promise<void>;
-  readonly onSearchClubs: (query: string) => Promise<readonly ExternalClubDto[]>;
+  readonly onSearchClubs: (
+    query: string,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<readonly ExternalClubDto[]>;
   readonly onConnectClub: (club: ExternalClubDto) => Promise<void>;
   readonly onDecideEntry: (decision: "approve" | "reject") => Promise<void>;
 };

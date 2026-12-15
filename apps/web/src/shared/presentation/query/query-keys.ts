@@ -91,6 +91,11 @@ export const queryKeys = {
   organizations: {
     audit: (organizationId: string, query: ListOrganizationAuditQuery) =>
       ["organizations", organizationId, "audit", query] as const,
+    auditForActor: (
+      organizationId: string,
+      query: ListOrganizationAuditQuery,
+      actorId: string | null,
+    ) => [...queryKeys.organizations.audit(organizationId, query), actorId] as const,
     all: ["organizations"] as const,
     mine: () => [...queryKeys.organizations.all, "mine"] as const,
     members: (organizationId: string) =>

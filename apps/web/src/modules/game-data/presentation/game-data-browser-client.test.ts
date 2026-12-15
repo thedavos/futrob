@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { browserOnboardingGateway } from "@/modules/identity/presentation/onboarding/onboarding-flow-gateway.ts";
 import { gameDataBrowserClient } from "./game-data-browser-client.ts";
 
 afterEach(() => {
@@ -72,5 +73,40 @@ describe("gameDataBrowserClient", () => {
       retryAfterSeconds: 37,
       status: 429,
     });
+  });
+
+  it("forwards AbortSignal to fetch and rethrows aborted club searches instead of mapping them to network errors", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      expect(init?.signal).toBe(controller.signal);
+      const abortError = new Error("Aborted");
+      abortError.name = "AbortError";
+      throw abortError;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    controller.abort();
+
+    await expect(
+      gameDataBrowserClient.searchClubs({ query: "Fera" }, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("forwards AbortSignal through browserOnboardingGateway.searchExternalClubs to fetch", async () => {
+    const controller = new AbortController();
+    let seenSignal: AbortSignal | null | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        seenSignal = init?.signal;
+        return Response.json({ clubs: [] });
+      }),
+    );
+
+    await browserOnboardingGateway.searchExternalClubs(
+      { query: "Fera" },
+      { signal: controller.signal },
+    );
+
+    expect(seenSignal).toBe(controller.signal);
   });
 });

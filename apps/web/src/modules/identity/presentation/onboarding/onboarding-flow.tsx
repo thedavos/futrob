@@ -58,7 +58,10 @@ interface OnboardingFlowValue {
   clearGameAccount(): void;
   clearExternalClub(): void;
   checkOrganizationName(name: string): Promise<boolean | null>;
-  searchExternalClubs(input: SearchClubsQueryInput): Promise<readonly ExternalClubDto[]>;
+  searchExternalClubs(
+    input: SearchClubsQueryInput,
+    options?: { readonly signal?: AbortSignal },
+  ): Promise<readonly ExternalClubDto[]>;
   goTo(step: OnboardingStepDto, path?: OnboardingPathDto | null): Promise<void>;
   finish(): Promise<void>;
 }
@@ -210,8 +213,8 @@ export function OnboardingFlowProvider({
           setSaving(false);
         }
       },
-      async searchExternalClubs(input) {
-        return gateway.searchExternalClubs(input);
+      async searchExternalClubs(input, options) {
+        return gateway.searchExternalClubs(input, options);
       },
       async goTo(step, requestedPath = path) {
         if (leaving || saving || finishingRef.current) return;

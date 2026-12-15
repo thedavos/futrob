@@ -42,7 +42,7 @@ export function workspaceAccessQueryOptions(scope: WorkspaceAuthorizationScope) 
   const normalizedScope = normalizeAuthorizationScope(scope);
   return queryOptions({
     queryKey: queryKeys.authorization.effectiveAccess(normalizedScope, SHELL_PERMISSIONS),
-    queryFn: () => getEffectiveAccess(normalizedScope),
+    queryFn: ({ signal }) => getEffectiveAccess(normalizedScope, SHELL_PERMISSIONS, { signal }),
     staleTime: WORKSPACE_ACCESS_STALE_TIME_MS,
   });
 }

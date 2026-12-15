@@ -53,7 +53,10 @@ export type CaptainRosterPageViewProps = {
   readonly onRetryDetail: () => void;
   readonly onChangeRole: (membershipId: string, role: RosterMembershipRoleDto) => Promise<void>;
   readonly onSetRosterOpen: (open: boolean) => Promise<void>;
-  readonly onSearchClubs: (query: string) => Promise<readonly ExternalClubDto[]>;
+  readonly onSearchClubs: (
+    query: string,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<readonly ExternalClubDto[]>;
   readonly onConnectClub: (club: ExternalClubDto) => Promise<void>;
   /** Read-only sections below the roster, such as the Team's sanctions. */
   readonly footer?: ReactNode;

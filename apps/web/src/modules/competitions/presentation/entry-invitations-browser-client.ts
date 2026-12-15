@@ -36,11 +36,13 @@ function request<T>(
   method: "GET" | "POST" | "DELETE",
   schema: z.ZodType<T>,
   body?: EntryInvitationRequestBody,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<T> {
   return requestBrowserJson({
     path,
     method,
     body,
+    signal: options?.signal,
     schema,
     fallbackCode: "competitions.entry_invitation_failed",
     createError: (status, error) => new CompetitionsClientError(status, error.code),
@@ -61,11 +63,14 @@ function referencePath(reference: EntryInvitationReference, suffix = ""): string
 export function listSentEntryInvitations(
   organizationId: string,
   competitionId: string,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<ListSentEntryInvitationsResponse> {
   return request(
     competitionPath(organizationId, competitionId),
     "GET",
     listSentEntryInvitationsResponseSchema,
+    undefined,
+    options,
   );
 }
 
@@ -120,32 +125,49 @@ export function searchEntryInvitees(
   organizationId: string,
   competitionId: string,
   query: string,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<SearchEntryInviteesResponse> {
   const search = new URLSearchParams({ q: query });
   return request(
     `${competitionPath(organizationId, competitionId, "candidates")}?${search.toString()}`,
     "GET",
     searchEntryInviteesResponseSchema,
+    undefined,
+    options,
   );
 }
 
-export function listMyEntryInvitations(): Promise<ListMyEntryInvitationsResponse> {
+export function listMyEntryInvitations(options?: {
+  readonly signal?: AbortSignal;
+}): Promise<ListMyEntryInvitationsResponse> {
   return request(
     "/api/v1/players/me/entry-invitations",
     "GET",
     listMyEntryInvitationsResponseSchema,
+    undefined,
+    options,
   );
 }
 
 export function previewEntryInvitation(
   reference: EntryInvitationReference,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<EntryInvitationPreviewDto> {
-  return request(referencePath(reference), "GET", entryInvitationPreviewSchema);
+  return request(referencePath(reference), "GET", entryInvitationPreviewSchema, undefined, options);
 }
 
 /** What a link shows to a signed-out visitor. */
-export function getPublicEntryInvitationLink(code: string): Promise<PublicEntryInvitationLinkDto> {
-  return request(referencePath({ code }, "/public"), "GET", publicEntryInvitationLinkSchema);
+export function getPublicEntryInvitationLink(
+  code: string,
+  options?: { readonly signal?: AbortSignal },
+): Promise<PublicEntryInvitationLinkDto> {
+  return request(
+    referencePath({ code }, "/public"),
+    "GET",
+    publicEntryInvitationLinkSchema,
+    undefined,
+    options,
+  );
 }
 
 export function acceptEntryInvitation(

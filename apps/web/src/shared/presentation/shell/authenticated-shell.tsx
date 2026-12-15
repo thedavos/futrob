@@ -168,7 +168,7 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
             navPending={selectionState.navPending}
             onRequestAddClub={() => setAddClubOpen(true)}
             onSelect={selectionState.select}
-            onSelectorOpen={selectionState.prefetchSelectableAccess}
+            onPrefetchWorkspace={selectionState.prefetchOptionAccess}
             pathname={pathname}
             selection={selectionState.selection}
             sidebarLayout={sidebarLayout}
@@ -181,7 +181,7 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
                 navPending={selectionState.navPending}
                 onRequestAddClub={() => setAddClubOpen(true)}
                 onSelect={selectionState.select}
-                onSelectorOpen={selectionState.prefetchSelectableAccess}
+                onPrefetchWorkspace={selectionState.prefetchOptionAccess}
                 pathname={pathname}
                 selection={selectionState.selection}
                 sidebarLayout={sidebarLayout}

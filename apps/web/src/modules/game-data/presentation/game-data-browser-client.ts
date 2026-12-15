@@ -23,6 +23,7 @@ export class GameDataClientError extends TaggedError("GameDataClientError")<{
 async function searchClubsAt(
   path: string,
   input: SearchClubsQueryInput,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<Result<SearchClubsResponse, GameDataClientError>> {
   const parsed = searchClubsQuerySchema.parse(input);
   const params = new URLSearchParams({
@@ -37,6 +38,7 @@ async function searchClubsAt(
       method: "GET",
       credentials: "include",
       headers: { Accept: "application/json" },
+      signal: options?.signal,
     });
     const raw: unknown = await response.json().catch(() => null);
 
@@ -66,6 +68,9 @@ async function searchClubsAt(
 
     return ok(body.data);
   } catch (cause) {
+    if (options?.signal?.aborted || (cause instanceof Error && cause.name === "AbortError")) {
+      throw cause;
+    }
     const causeText = cause instanceof Error ? cause.message : String(cause);
     return err(
       new GameDataClientError({
@@ -79,16 +84,19 @@ async function searchClubsAt(
 
 /** Browser client for same-origin game-data BFF (session cookies). */
 export const gameDataBrowserClient = {
-  searchClubs: (input: SearchClubsQueryInput) =>
-    searchClubsAt("/api/v1/game-data/clubs/search", input),
+  searchClubs: (input: SearchClubsQueryInput, options?: { readonly signal?: AbortSignal }) =>
+    searchClubsAt("/api/v1/game-data/clubs/search", input, options),
 
   /** Signed-out landing search, limited per IP. */
-  searchClubsAnonymously: (input: SearchClubsQueryInput) =>
-    searchClubsAt("/api/v1/public/game-data/clubs/search", input),
+  searchClubsAnonymously: (
+    input: SearchClubsQueryInput,
+    options?: { readonly signal?: AbortSignal },
+  ) => searchClubsAt("/api/v1/public/game-data/clubs/search", input, options),
 
   async getClub(
     externalClubId: string,
     input: GetClubQueryInput = {},
+    options?: { readonly signal?: AbortSignal },
   ): Promise<Result<GetClubResponse, GameDataClientError>> {
     const parsed = getClubQuerySchema.parse(input);
     const params = new URLSearchParams({
@@ -104,6 +112,7 @@ export const gameDataBrowserClient = {
           method: "GET",
           credentials: "include",
           headers: { Accept: "application/json" },
+          signal: options?.signal,
         },
       );
       const raw: unknown = await response.json().catch(() => null);
@@ -134,6 +143,9 @@ export const gameDataBrowserClient = {
 
       return ok(body.data);
     } catch (cause) {
+      if (options?.signal?.aborted || (cause instanceof Error && cause.name === "AbortError")) {
+        throw cause;
+      }
       const causeText = cause instanceof Error ? cause.message : String(cause);
       return err(
         new GameDataClientError({

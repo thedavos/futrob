@@ -112,18 +112,17 @@ export function CompetitionSetupPage({
   const [continueInput, setContinueInput] = useState<UpdateCompetitionDraftRequest | null>(null);
   const [pendingFormat, setPendingFormat] = useState<CompetitionFormatDto | null>(null);
   const draft = draftQuery.data ?? null;
-  // What the server last accepted, as the request a save would send: edits compare against it.
-  // Every successful save writes its response to this query, whichever `mutate` call sent it.
+  // Keep dirty checks against the last confirmed draft so in-flight saves guard exits and rollbacks keep form edits.
   const savedKey = draft ? draftKey(savedDraftInput(draft)) : null;
-  // The stored draft the form was last filled from.
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [confirmedKey, setConfirmedKey] = useState<string | null>(null);
   const formKey =
     form !== null && profile !== null
       ? draftKey({ ...form, ...toTeamsAndSchedule(profile) })
       : null;
 
-  if (draft && savedKey !== loadedKey) {
-    // First load, or a newer read (saved in another tab) while the form is still untouched.
+  if (draft && !update.isPending && savedKey !== confirmedKey) setConfirmedKey(savedKey);
+  if (draft && !update.isPending && !update.isError && savedKey !== loadedKey) {
     if (formKey === null || formKey === loadedKey) {
       setForm(toUpdateInput(draft));
       setProfile(profileFieldsFromCompetition(draft.competition));
@@ -141,7 +140,12 @@ export function CompetitionSetupPage({
   const readOnly = status !== "draft" || !canUpdate;
   const participantsLocked = status !== "draft" && status !== "registration";
   // Steps share one route, so moving between them keeps the draft; leaving the wizard asks.
-  const dirty = !readOnly && formKey !== null && savedKey !== null && formKey !== savedKey;
+  const comparisonKey = confirmedKey ?? savedKey;
+  const dirty =
+    !readOnly &&
+    formKey !== null &&
+    comparisonKey !== null &&
+    (formKey !== comparisonKey || update.isPending);
   const confirmingContinue = update.isPending && update.variables === continueInput;
   const busy =
     confirmingContinue || remove.isPending || publish.isPending || registration.isPending;
@@ -300,6 +304,7 @@ export function CompetitionSetupPage({
               onRemove={(id: string) => remove.mutateAsync(id)}
               participants={participantsQuery.data?.participants ?? []}
               platformLabel={competitionPlatformLabel(draft.competition.platform)}
+              removingEntryId={remove.isPending ? remove.variables : null}
               sentInvitations={invitations.sentInvitations}
               teams={teamsQuery.data?.teams ?? []}
             />

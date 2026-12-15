@@ -125,7 +125,7 @@ export type ShellSidebarProps = {
   readonly navPending?: boolean;
   readonly onSelect: (selection: WorkspaceSelection) => void;
   readonly onRequestAddClub: () => void;
-  readonly onSelectorOpen?: () => void;
+  readonly onPrefetchWorkspace?: (selection: WorkspaceSelection) => void;
 };
 
 export function DesktopSidebar(props: ShellSidebarProps) {
@@ -220,7 +220,7 @@ function NavigationSidebarBody({
   navPending = false,
   onSelect,
   onRequestAddClub,
-  onSelectorOpen,
+  onPrefetchWorkspace,
   forceExpanded = false,
 }: ShellSidebarBodyProps) {
   const { collapsed } = useSidebar();
@@ -243,7 +243,7 @@ function NavigationSidebarBody({
               <WorkspaceSelector
                 borderless
                 model={model}
-                onOpen={onSelectorOpen}
+                onPrefetchOption={onPrefetchWorkspace}
                 onRequestAddClub={onRequestAddClub}
                 onSelect={onSelect}
                 selection={selection}
@@ -279,7 +279,7 @@ function PendingQueueSidebarBody({
   navPending = false,
   onSelect,
   onRequestAddClub,
-  onSelectorOpen,
+  onPrefetchWorkspace,
   forceExpanded = false,
 }: ShellSidebarBodyProps) {
   const { collapsed, toggleCollapsed } = useSidebar();
@@ -309,7 +309,7 @@ function PendingQueueSidebarBody({
         {compact ? null : (
           <WorkspaceSelector
             model={model}
-            onOpen={onSelectorOpen}
+            onPrefetchOption={onPrefetchWorkspace}
             onRequestAddClub={onRequestAddClub}
             onSelect={onSelect}
             selection={selection}

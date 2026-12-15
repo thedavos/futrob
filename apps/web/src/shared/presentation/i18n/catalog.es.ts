@@ -5164,6 +5164,7 @@ export const es = {
   "portal.confirmedTeams": ({ count }) => (count === 1 ? "1 confirmado" : `${count} confirmados`),
   "competition.overview.viewPortal": "Ver portal público",
   "common.breadcrumb": "Migas de pan",
+  "common.processing": "Procesando…",
   "auth.tunnel.headlinePrefix": "Haz que tu torneo se juegue",
   "auth.tunnel.headlineHighlight": "en serio",
   "auth.tunnel.headlineSuffix": ".",

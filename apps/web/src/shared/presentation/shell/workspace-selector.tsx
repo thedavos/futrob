@@ -73,15 +73,15 @@ export function WorkspaceSelector({
   model,
   onSelect,
   onRequestAddClub,
-  onOpen,
+  onPrefetchOption,
   borderless = false,
 }: {
   readonly selection: WorkspaceSelection;
   readonly model: WorkspaceSelectorModel;
   readonly onSelect: (selection: WorkspaceSelection) => void;
   readonly onRequestAddClub: () => void;
-  /** Fired when the menu opens, so the shell can warm the next workspace's access. */
-  readonly onOpen?: () => void;
+  /** Fired on hover or focus of a single workspace option to prefetch only its access. */
+  readonly onPrefetchOption?: (selection: WorkspaceSelection) => void;
   readonly borderless?: boolean;
 }) {
   const { t } = useI18n();
@@ -105,11 +105,7 @@ export function WorkspaceSelector({
 
   return (
     <>
-      <DropdownMenu
-        onOpenChange={(open) => {
-          if (open) onOpen?.();
-        }}
-      >
+      <DropdownMenu>
         <DropdownMenuTrigger
           render={
             <Button
@@ -148,22 +144,24 @@ export function WorkspaceSelector({
               {model.competitions.length === 0 ? (
                 <DropdownMenuItem disabled>{t("shell.workspace.noCompetitions")}</DropdownMenuItem>
               ) : (
-                model.competitions.map((competition) => (
-                  <RoleAwareMenuItem
-                    EntityIcon={TrophyIcon}
-                    key={competition.competitionId}
-                    name={competition.name}
-                    onSelect={() =>
-                      chooseWorkspace({
-                        kind: WORKSPACE_SELECTION_KIND.competition,
-                        competitionId: competition.competitionId,
-                        organizationId: competition.organizationId,
-                        label: competition.name,
-                      })
-                    }
-                    role={competition.role}
-                  />
-                ))
+                model.competitions.map((competition) => {
+                  const option: WorkspaceSelection = {
+                    kind: WORKSPACE_SELECTION_KIND.competition,
+                    competitionId: competition.competitionId,
+                    organizationId: competition.organizationId,
+                    label: competition.name,
+                  };
+                  return (
+                    <RoleAwareMenuItem
+                      EntityIcon={TrophyIcon}
+                      key={competition.competitionId}
+                      name={competition.name}
+                      onPrefetch={() => onPrefetchOption?.(option)}
+                      onSelect={() => chooseWorkspace(option)}
+                      role={competition.role}
+                    />
+                  );
+                })
               )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -199,29 +197,31 @@ export function WorkspaceSelector({
               {model.organizations.length === 0 ? (
                 <DropdownMenuItem disabled>{t("shell.workspace.noOrganizations")}</DropdownMenuItem>
               ) : (
-                model.organizations.map((membership) => (
-                  <RoleAwareMenuItem
-                    EntityIcon={BuildingsIcon}
-                    key={membership.organizationId}
-                    leading={
-                      <OrganizationAvatar
-                        bare
-                        logo={membership.logo}
-                        name={membership.name}
-                        size="sm"
-                      />
-                    }
-                    name={membership.name}
-                    onSelect={() =>
-                      chooseWorkspace({
-                        kind: WORKSPACE_SELECTION_KIND.organization,
-                        organizationId: membership.organizationId,
-                        label: membership.name,
-                      })
-                    }
-                    role={membership.role}
-                  />
-                ))
+                model.organizations.map((membership) => {
+                  const option: WorkspaceSelection = {
+                    kind: WORKSPACE_SELECTION_KIND.organization,
+                    organizationId: membership.organizationId,
+                    label: membership.name,
+                  };
+                  return (
+                    <RoleAwareMenuItem
+                      EntityIcon={BuildingsIcon}
+                      key={membership.organizationId}
+                      leading={
+                        <OrganizationAvatar
+                          bare
+                          logo={membership.logo}
+                          name={membership.name}
+                          size="sm"
+                        />
+                      }
+                      name={membership.name}
+                      onPrefetch={() => onPrefetchOption?.(option)}
+                      onSelect={() => chooseWorkspace(option)}
+                      role={membership.role}
+                    />
+                  );
+                })
               )}
             </DropdownMenuGroup>
           </TooltipProvider>

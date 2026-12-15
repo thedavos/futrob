@@ -60,7 +60,7 @@ function renderRemove() {
     queryClient
       .getQueryData<ListCompetitionParticipantsResponse>(participantsKey)
       ?.participants.map((participant) => participant.id);
-  return { result, participantIds };
+  return { queryClient, result, participantIds };
 }
 
 afterEach(() => {
@@ -68,22 +68,36 @@ afterEach(() => {
 });
 
 describe("removing a competition participant", () => {
-  it("hides the participant before the server answers", async () => {
-    removeCompetitionParticipant.mockReturnValue(new Promise(() => undefined));
+  it("keeps the participant in cache until the server confirms removal", async () => {
+    let finishRemove!: () => void;
+    removeCompetitionParticipant.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishRemove = resolve;
+      }),
+    );
     const { result, participantIds } = renderRemove();
 
     act(() => result.current.mutate("entry-1"));
 
-    await waitFor(() => expect(participantIds()).toEqual(["entry-2"]));
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    expect(participantIds()).toEqual(["entry-1", "entry-2"]);
+
+    await act(async () => {
+      finishRemove();
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(participantIds()).toEqual(["entry-2"]);
   });
 
-  it("shows the participant again when removing fails", async () => {
+  it("keeps the participant untouched and invalidates the list to reconcile when removing fails", async () => {
     removeCompetitionParticipant.mockRejectedValue(new Error("not editable"));
-    const { result, participantIds } = renderRemove();
+    const { queryClient, result, participantIds } = renderRemove();
 
     await act(() => result.current.mutateAsync("entry-1").catch(() => undefined));
 
     expect(participantIds()).toEqual(["entry-1", "entry-2"]);
+    expect(queryClient.getQueryState(participantsKey)?.isInvalidated).toBe(true);
+    await waitFor(() => expect(result.current.isError).toBe(true));
   });
 });
 

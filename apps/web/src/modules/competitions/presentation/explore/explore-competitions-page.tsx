@@ -33,6 +33,7 @@ import {
 } from "./explore-search.ts";
 import { exploreViewerRelation } from "./explore-viewer-relation.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { isHttpRefusalError } from "@/shared/presentation/query/scoped-placeholder-data.ts";
 
 export function PlayerCompetitionsExplorePage({
   search,
@@ -45,12 +46,13 @@ export function PlayerCompetitionsExplorePage({
   const query = useExploreCompetitionsInfiniteQuery(exploreQueryFromSearch(search));
   const membershipsQuery = useMyMembershipsQuery();
   const accessibleQuery = useMyAccessibleCompetitionsQuery();
-  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const total = query.data?.pages[0]?.total;
-  const nextCursor = query.data?.pages.at(-1)?.nextCursor ?? null;
-  const showSkeleton = query.isPending && query.data === undefined;
-  const showError = query.isError && query.data === undefined;
-  const showEmpty = query.isSuccess && items.length === 0;
+  const refused = isHttpRefusalError(query.error);
+  const items = refused ? [] : (query.data?.pages.flatMap((page) => page.items) ?? []);
+  const total = refused ? undefined : query.data?.pages[0]?.total;
+  const nextCursor = refused ? null : (query.data?.pages.at(-1)?.nextCursor ?? null);
+  const showSkeleton = !refused && query.isPending && query.data === undefined;
+  const showError = refused || (query.isError && query.data === undefined);
+  const showEmpty = !refused && query.isSuccess && items.length === 0;
   const memberships = membershipsQuery.data?.memberships ?? [];
   const accessibleCompetitionIds =
     accessibleQuery.data?.competitions.map((item) => item.competition.id) ?? [];
@@ -103,7 +105,11 @@ export function PlayerCompetitionsExplorePage({
         ) : null}
         {items.length > 0 ? (
           <>
-            <div {...applyStyles(styles.grid)}>
+            <div
+              aria-busy={query.isPlaceholderData || undefined}
+              data-placeholder={query.isPlaceholderData ? "true" : undefined}
+              {...applyStyles(styles.grid, query.isPlaceholderData && styles.gridDimmed)}
+            >
               {items.map((item) => (
                 <ExploreCompetitionCard
                   item={item}
@@ -120,7 +126,7 @@ export function PlayerCompetitionsExplorePage({
             {nextCursor ? (
               <Button
                 className={styles.more}
-                disabled={query.isFetchingNextPage}
+                disabled={query.isFetchingNextPage || query.isPlaceholderData}
                 onClick={() => void query.fetchNextPage()}
                 variant="outline"
               >

@@ -76,6 +76,8 @@ export class CompetitionsClientError extends Error {
   }
 }
 
+type SignalOption = { readonly signal?: AbortSignal };
+
 function createCompetitionsError(status: number, code: string): CompetitionsClientError {
   return new CompetitionsClientError(status, code);
 }
@@ -84,15 +86,12 @@ async function requestCompetitionsJson<T>(input: {
   readonly path: string;
   readonly method: "GET" | "PATCH" | "POST" | "DELETE";
   readonly body?: unknown;
+  readonly signal?: AbortSignal;
   readonly schema: z.ZodType<T>;
   readonly fallbackCode: string;
 }): Promise<T> {
   return requestBrowserJson({
-    path: input.path,
-    method: input.method,
-    body: input.body,
-    schema: input.schema,
-    fallbackCode: input.fallbackCode,
+    ...input,
     createError: (status, error) => createCompetitionsError(status, error.code),
   });
 }
@@ -109,6 +108,7 @@ async function competitionRequest<T>(
   options: {
     readonly method: "GET" | "PATCH" | "POST" | "PUT" | "DELETE";
     readonly body?: unknown;
+    readonly signal?: AbortSignal;
   },
   schema: z.ZodType<T>,
 ): Promise<T> {
@@ -117,6 +117,7 @@ async function competitionRequest<T>(
     credentials: "include",
     headers: competitionJsonHeaders(options.body !== undefined),
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
   });
   const raw: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
@@ -132,6 +133,7 @@ async function competitionRequest<T>(
 
 export async function exploreCompetitions(
   query: ExploreCompetitionsQueryInput = {},
+  options?: SignalOption,
 ): Promise<ExploreCompetitionsResponse> {
   const parsed = exploreCompetitionsQuerySchema.parse(query);
   const search = new URLSearchParams();
@@ -146,6 +148,7 @@ export async function exploreCompetitions(
   return requestCompetitionsJson({
     path: `/api/v1/competitions/explore?${search.toString()}`,
     method: "GET",
+    signal: options?.signal,
     schema: exploreCompetitionsResponseSchema,
     fallbackCode: "competitions.explore_failed",
   });
@@ -153,10 +156,12 @@ export async function exploreCompetitions(
 
 export async function getExploreCompetition(
   competitionId: string,
+  options?: SignalOption,
 ): Promise<GetExploreCompetitionResponse> {
   return requestCompetitionsJson({
     path: `/api/v1/competitions/explore/${encodeURIComponent(competitionId)}`,
     method: "GET",
+    signal: options?.signal,
     schema: getExploreCompetitionResponseSchema,
     fallbackCode: "competitions.explore_detail_failed",
   });
@@ -164,10 +169,12 @@ export async function getExploreCompetition(
 
 export async function getMyCompetitionApplication(
   competitionId: string,
+  options?: SignalOption,
 ): Promise<GetMyCompetitionApplicationResponse> {
   return requestCompetitionsJson({
     path: `/api/v1/competitions/explore/${encodeURIComponent(competitionId)}/application`,
     method: "GET",
+    signal: options?.signal,
     schema: getMyCompetitionApplicationResponseSchema,
     fallbackCode: "competitions.application_failed",
   });
@@ -186,10 +193,13 @@ export async function applyToCompetition(
   });
 }
 
-export async function listMyAccessibleCompetitions(): Promise<ListAccessibleCompetitionsResponse> {
+export async function listMyAccessibleCompetitions(
+  options?: SignalOption,
+): Promise<ListAccessibleCompetitionsResponse> {
   return requestCompetitionsJson({
     path: "/api/v1/competitions/mine",
     method: "GET",
+    signal: options?.signal,
     schema: listAccessibleCompetitionsResponseSchema,
     fallbackCode: "competitions.mine_failed",
   });
@@ -197,12 +207,13 @@ export async function listMyAccessibleCompetitions(): Promise<ListAccessibleComp
 
 export async function listOrganizationCompetitions(
   organizationId: string,
-  options?: { readonly include?: "participants" },
+  options?: { readonly include?: "participants"; readonly signal?: AbortSignal },
 ): Promise<ListOrganizationCompetitionsResponse> {
   const suffix = options?.include ? `?include=${encodeURIComponent(options.include)}` : "";
   return requestCompetitionsJson({
     path: `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions${suffix}`,
     method: "GET",
+    signal: options?.signal,
     schema: listOrganizationCompetitionsResponseSchema,
     fallbackCode: "competitions.list_failed",
   });
@@ -211,10 +222,12 @@ export async function listOrganizationCompetitions(
 export async function getCompetitionDraft(
   organizationId: string,
   competitionId: string,
+  options?: SignalOption,
 ): Promise<GetCompetitionDraftResponse> {
   return requestCompetitionsJson({
     path: `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}`,
     method: "GET",
+    signal: options?.signal,
     schema: getCompetitionDraftResponseSchema,
     fallbackCode: "competitions.load_failed",
   });
@@ -259,6 +272,7 @@ export function updateCompetitionCover(
 /** Signed-out landing list of open, listed competitions, limited per IP. */
 export function listOpenCompetitions(
   filters: OpenCompetitionsFilters,
+  options?: SignalOption,
 ): Promise<OpenCompetitionsResponse> {
   const params = new URLSearchParams();
   const q = filters.q.trim();
@@ -268,6 +282,7 @@ export function listOpenCompetitions(
   return requestCompetitionsJson({
     path: `/api/v1/public/competitions/explore${search}`,
     method: "GET",
+    signal: options?.signal,
     schema: openCompetitionsResponseSchema,
     fallbackCode: "competitions.open_list_failed",
   });
@@ -315,20 +330,22 @@ export function updateCompetitionDraft(
 export function listCompetitionParticipants(
   organizationId: string,
   competitionId: string,
+  options?: SignalOption,
 ): Promise<ListCompetitionParticipantsResponse> {
   return competitionRequest(
     `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}/participants`,
-    { method: "GET" },
+    { method: "GET", signal: options?.signal },
     listCompetitionParticipantsResponseSchema,
   );
 }
 
 export function listOrganizationTeams(
   organizationId: string,
+  options?: SignalOption,
 ): Promise<ListOrganizationTeamsResponse> {
   return competitionRequest(
     `/api/v1/organizations/${encodeURIComponent(organizationId)}/teams`,
-    { method: "GET" },
+    { method: "GET", signal: options?.signal },
     listOrganizationTeamsResponseSchema,
   );
 }
@@ -393,19 +410,13 @@ export function runCompetitionLifecycleCommand(
   command: CompetitionLifecycleCommand,
 ): Promise<CompetitionLifecycleResponse | null> {
   const base = `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}`;
-  if (command.action === "delete_draft")
+  if (command.action === "delete_draft") {
     return competitionRequest(base, { method: "DELETE" }, z.null());
-  if (command.action === "finish") {
-    const { action, ...body } = command;
-    return competitionRequest(
-      `${base}/${action}`,
-      { method: "POST", body },
-      competitionLifecycleResponseSchema,
-    );
   }
+  const { action, ...rest } = command;
   return competitionRequest(
-    `${base}/${command.action}`,
-    { method: "POST" },
+    `${base}/${action}`,
+    action === "finish" ? { method: "POST", body: rest } : { method: "POST" },
     competitionLifecycleResponseSchema,
   );
 }

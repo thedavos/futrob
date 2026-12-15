@@ -119,6 +119,7 @@ export function ParticipantsStep({
   platformLabel,
   gameEdition,
   onRemove,
+  removingEntryId = null,
   disabled,
   invite = null,
   sentInvitations = null,
@@ -131,6 +132,7 @@ export function ParticipantsStep({
   platformLabel: string;
   gameEdition: string;
   onRemove: (id: string) => Promise<void>;
+  removingEntryId?: string | null;
   disabled: boolean;
   /** Null when the actor cannot invite teams. */
   invite?: InviteTeamAction | null;
@@ -217,6 +219,7 @@ export function ParticipantsStep({
                       key={entry.id}
                       name={names.get(entry.teamId) ?? entry.teamId}
                       onRemove={onRemove}
+                      removing={removingEntryId === entry.id}
                     />
                   ))
                 )}
