@@ -19,7 +19,7 @@ const draftSchema = z.object({
   organizationTimeZone: z.string(),
   organizationAccountStep: z.boolean(),
   invitationToken: z.string(),
-  gameAccount: playerGameAccountInputSchema.partial(),
+  gameAccount: playerGameAccountInputSchema.omit({ gameEdition: true }).partial(),
   club: externalClubSchema.nullable(),
 });
 
@@ -29,7 +29,7 @@ export type OnboardingDraft = {
   organizationTimeZone: string;
   organizationAccountStep: boolean;
   invitationToken: string;
-  gameAccount: Partial<PlayerGameAccountInputDto>;
+  gameAccount: Partial<Omit<PlayerGameAccountInputDto, "gameEdition">>;
   club: ExternalClubDto | null;
 };
 

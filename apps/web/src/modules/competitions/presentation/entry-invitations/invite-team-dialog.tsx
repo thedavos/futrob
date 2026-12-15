@@ -78,7 +78,6 @@ export interface InviteTeamDialogProps {
   readonly tab: InviteTeamTab;
   readonly onTabChange: (tab: InviteTeamTab) => void;
   readonly competitionName: string;
-  readonly gameEdition: string;
   readonly platform: GamePlatformDto;
   readonly platformLabel: (platform: GamePlatformDto) => string;
   readonly searchPlayers: (
@@ -103,7 +102,6 @@ export function InviteTeamDialog({
   tab,
   onTabChange,
   competitionName,
-  gameEdition,
   platform,
   platformLabel,
   searchPlayers,
@@ -124,9 +122,7 @@ export function InviteTeamDialog({
               <DialogDescription>
                 {t("competitions.entryInvitation.dialog.description", { name: competitionName })}
               </DialogDescription>
-              <Badge variant="neutral">
-                {gameEdition} · {platformLabel(platform)}
-              </Badge>
+              <Badge variant="neutral">{platformLabel(platform)}</Badge>
             </div>
           </div>
         </DialogHeader>

@@ -196,7 +196,6 @@ export function ExploreDetailScreen({ competitionId }: { competitionId: string }
       [copy.explore.facts.format, copy.format[competition.format]],
       [copy.explore.facts.region, copy.regions[competition.region]],
       [copy.explore.facts.platform, copy.platforms[competition.platform]],
-      [copy.explore.facts.edition, competition.gameEdition],
       [copy.explore.facts.timeZone, competition.timeZone],
       [
         copy.explore.facts.teams,

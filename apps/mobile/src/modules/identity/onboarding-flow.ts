@@ -1,4 +1,5 @@
 import {
+  DEFAULT_GAME_EDITION,
   onboardingStepsForPath,
   isOnboardingStepAllowed,
   playerGameAccountInputSchema,
@@ -31,17 +32,16 @@ export type FinishResult = { readonly route: string };
 
 export function accountFromDraft(draft: OnboardingDraft): PlayerGameAccountInputDto | null {
   const values = draft.gameAccount;
-  if (!values.identifier?.trim() && !values.platform && !values.gameEdition?.trim()) return null;
-  const parsed = playerGameAccountInputSchema.safeParse(values);
+  const parsed = playerGameAccountInputSchema.safeParse({
+    ...values,
+    gameEdition: DEFAULT_GAME_EDITION,
+  });
   return parsed.success ? parsed.data : null;
 }
 
 export function accountIsValid(draft: OnboardingDraft): boolean {
   const values = draft.gameAccount;
-  return (
-    (!values.identifier?.trim() && !values.platform && !values.gameEdition?.trim()) ||
-    playerGameAccountInputSchema.safeParse(values).success
-  );
+  return (!values.identifier?.trim() && !values.platform) || accountFromDraft(draft) !== null;
 }
 
 export function missingRequiredStep(draft: OnboardingDraft): OnboardingStepDto | null {
@@ -169,11 +169,7 @@ export class NativeOnboardingFlow {
     const result = await this.gateway.gameData.clubs.search({
       query: query.trim(),
       platform: this.draft.gameAccount.platform ?? "cross-gen",
-      gameEdition:
-        this.draft.gameAccount.gameEdition
-          ?.trim()
-          .toLowerCase()
-          .replace(/[\s_-]+/g, "") || "fc27",
+      gameEdition: DEFAULT_GAME_EDITION,
     });
     return result.clubs;
   }

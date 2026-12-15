@@ -154,7 +154,7 @@ export function CompetitionSetupPage({
   const invitations = useCompetitionEntryInvitations({
     organizationId,
     competitionId,
-    competition: draft?.competition ?? { name: "", gameEdition: "", platform: "pc" },
+    competition: draft?.competition ?? { name: "", platform: "pc" },
     canInvite: caps.inviteTeams && draft !== null,
     participantsLocked,
   });
@@ -299,7 +299,6 @@ export function CompetitionSetupPage({
               clubs={clubs}
               clubsPending={clubNames.isPending}
               disabled={participantsLocked || busy || !canManageParticipants}
-              gameEdition={draft.competition.gameEdition}
               invite={invitations.invite}
               onRemove={(id: string) => remove.mutateAsync(id)}
               participants={participantsQuery.data?.participants ?? []}

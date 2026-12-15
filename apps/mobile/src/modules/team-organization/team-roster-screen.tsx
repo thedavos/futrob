@@ -173,14 +173,12 @@ function TeamRoster({
             {detail.members.map((member) => {
               const name = member.presentation.displayName;
               const role = copy.rosterRoles[member.membership.role];
-              const account = member.presentation.gameAccount
-                ? member.presentation.gameAccount.gameEdition.toUpperCase()
-                : copy.team.noGameAccount;
+              const account = member.presentation.gameAccount;
               return (
                 <ListItem
                   key={member.membership.id}
                   title={name}
-                  description={`${role} · ${account}`}
+                  description={account ? role : role + " · " + copy.team.noGameAccount}
                   accessibilityHint={
                     capabilities.manageRoles && writable ? copy.team.changeRole(name) : undefined
                   }

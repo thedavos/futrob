@@ -3,12 +3,11 @@ import type { PlayerGameAccountDto } from "@futrob/api-contracts";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import { CaretRightIcon, ChartBarIcon, GameControllerIcon } from "@phosphor-icons/react";
-import { Alert, AlertDescription, applyStyles, Badge, Button, Caption } from "@futrob/ui";
+import { Alert, AlertDescription, applyStyles, Button, Caption } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useMyPlayerProfileQuery } from "@/modules/teams/presentation/player-queries.ts";
 import { platformLabel } from "@/modules/teams/presentation/platform-label.ts";
-import { formatProviderGameEdition } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useLiveStatus } from "@/shared/presentation/live-status-region.tsx";
 import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
@@ -205,14 +204,11 @@ function GameAccountRow({ account }: { readonly account: PlayerGameAccountDto })
   return (
     <SettingRow
       as="li"
-      control="fit"
       description={platformLabel(account.platform)}
       label={account.identifier}
       leading={
         <PlatformLogo className={logo.className} platform={account.platform} style={logo.style} />
       }
-    >
-      <Badge variant="outline">{formatProviderGameEdition(account.gameEdition)}</Badge>
-    </SettingRow>
+    />
   );
 }

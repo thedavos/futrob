@@ -1,5 +1,5 @@
 import { defaultParseSearch, isRedirect } from "@tanstack/react-router";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { ExternalClubDto, OnboardingStatusDto } from "@futrob/api-contracts";
 import { createEmptyDraft } from "./onboarding-draft.ts";
 import { finishOnboardingPath } from "./onboarding-finish.ts";
@@ -58,8 +58,22 @@ describe("onboarding handoff links", () => {
     const url = new URL(href, "https://futrob.test");
 
     expect(url.pathname).toBe("/onboarding/club");
+    expect(url.searchParams.has("edition")).toBe(false);
     expect(fromUrlSearch(url.search)).toEqual(clubHandoff);
-    expect(fromUrlSearch("?club=10754&platform=common-gen5&edition=fc27")).toEqual(clubHandoff);
+  });
+
+  it("keeps a legacy club locator through lookup and confirmation", async () => {
+    const locator = { ...clubHandoff.locator, gameEdition: "fc26" };
+    const handoff = fromUrlSearch("?club=10754&platform=common-gen5&edition=fc26");
+    if (!handoff) throw new Error("Expected a club handoff");
+    const lookup = vi.fn(async () => ({ ...fera, ...locator }));
+    const resolved = await resolveOnboardingHandoff(handoff, lookup);
+    expect(lookup).toHaveBeenCalledWith(locator);
+    const { draft } = onboardingStateForHandoff(resolved, null);
+    const gateway = createFakeOnboardingGateway();
+    const complete = vi.spyOn(gateway, "completePlayer");
+    await finishOnboardingPath.player(gateway, draft);
+    expect(complete).toHaveBeenCalledWith({ gameAccount: null, externalClub: locator });
   });
 
   it("prefers an invitation and ignores an incomplete or malformed club", () => {
@@ -67,7 +81,7 @@ describe("onboarding handoff links", () => {
       kind: "invitation",
       code: "code",
     });
-    expect(fromSearch({ club: "10754", platform: "common-gen5" })).toBeNull();
+    expect(fromSearch({ club: "10754" })).toBeNull();
     expect(fromSearch({ club: { id: 1 }, platform: "common-gen5", edition: "fc27" })).toBeNull();
     expect(fromSearch({ invitation: "" })).toBeNull();
   });

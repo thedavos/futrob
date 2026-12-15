@@ -84,7 +84,6 @@ export function MyEntryInvitationsList({
             <span {...applyStyles(styles.who)}>
               <span {...applyStyles(styles.name)}>{invitation.competition.name}</span>
               <Badge variant="neutral">
-                {invitation.competition.gameEdition} ·{" "}
                 {competitionPlatformLabel(invitation.competition.platform)}
               </Badge>
               {invitation.message ? (

@@ -174,11 +174,6 @@ export function OnboardingFields({
             value={draft.gameAccount.platform}
             onSelect={(platform) => void change({ gameAccount: { platform } })}
           />
-          <Input
-            label={t("edition")}
-            value={draft.gameAccount.gameEdition ?? ""}
-            onChangeText={(gameEdition) => void change({ gameAccount: { gameEdition } })}
-          />
           <Button
             variant="ghost"
             label={t("skip")}

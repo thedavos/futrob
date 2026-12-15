@@ -102,33 +102,17 @@ export function InformationStep({
                   value={form.name}
                 />
               </Field>
-              <div {...applyStyles(styles.pair)}>
-                <Field>
-                  <FieldLabel htmlFor="competition-edition">
-                    {t("competitions.setup.info.edition")}
-                  </FieldLabel>
-                  <Input
-                    disabled={disabled}
-                    id="competition-edition"
-                    maxLength={40}
-                    onChange={(event) => onChange({ gameEdition: event.target.value })}
-                    value={form.gameEdition}
-                  />
-                </Field>
-                <SelectField
-                  disabled={disabled}
-                  id="competition-platform"
-                  items={platforms.map((value) => ({
-                    value,
-                    label: competitionPlatformLabel(value),
-                  }))}
-                  label={t("competitions.setup.info.platform")}
-                  onChange={(value) =>
-                    onChange({ platform: competitionPlatformSchema.parse(value) })
-                  }
-                  value={form.platform}
-                />
-              </div>
+              <SelectField
+                disabled={disabled}
+                id="competition-platform"
+                items={platforms.map((value) => ({
+                  value,
+                  label: competitionPlatformLabel(value),
+                }))}
+                label={t("competitions.setup.info.platform")}
+                onChange={(value) => onChange({ platform: competitionPlatformSchema.parse(value) })}
+                value={form.platform}
+              />
               <div {...applyStyles(styles.pair)}>
                 <SelectField
                   disabled={disabled}
@@ -178,7 +162,6 @@ export function InformationStep({
               cover={profile.value.cover}
               disabled={profile.coverDisabled}
               error={errorFor("cover")}
-              gameEdition={form.gameEdition}
               name={form.name}
               onChange={(cover) => changeProfile({ cover })}
               platform={form.platform}

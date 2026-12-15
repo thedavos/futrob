@@ -17,6 +17,12 @@ CLI local para **probar dominio, use cases y la API** mientras construyes Futrob
 - No importa adapters de Cloudflare (Queues, R2, EA HTTP real) salvo comandos explícitos de integración vía `@futrob/sdk`.
 - No mueve el dominio: ya vive en `@futrob/<bc>`; el CLI solo lo consume.
 
+## Compatibilidad con scripts históricos
+
+Las altas y sincronizaciones usan FC 27 por defecto. Los scripts que trabajan con datos históricos
+pueden seguir indicando `--edition` o `--game-edition` en `club-search`. Las consultas personales
+sin filtro incluyen todas las ediciones. La salida `--json` conserva los datos de la API.
+
 ## Effect TS
 
 El CLI usa [`effect`](https://effect.website) como runtime de errores tipados:
@@ -111,7 +117,7 @@ comprueba páginas, filtros, aislamiento y denegación 403 sin modificar datos.
 | `account-deletion-status`                                                               | Estado de eliminación de la cuenta: fecha y bloqueos                                                                              |
 | `account-deletion-request`                                                              | Programa la eliminación; contraseña en `FUTROB_ACCOUNT_PASSWORD`                                                                  |
 | `account-deletion-cancel`                                                               | Cancela la eliminación durante el plazo                                                                                           |
-| `comp-create <orgId> <name>`                                                            | Draft de competición (`--edition --platform --region --tz --format`)                                                              |
+| `comp-create <orgId> <name>`                                                            | Draft de competición (`--platform --region --tz --format`)                                                                        |
 | `comp-list <orgId>` / `comp-show <orgId> <compId>`                                      | Listar / ver draft                                                                                                                |
 | `comp-publish <orgId> <compId>`                                                         | Publica la competición                                                                                                            |
 | `comp-registration-open <orgId> <compId>`                                               | Abre inscripciones (`draft → registration`; formato y reglas se congelan)                                                         |

@@ -2,10 +2,7 @@
 
 import type { CompetitionTeamManagementDetailResponse } from "@futrob/api-contracts";
 import { Stat, StatGroup, StatHint, StatLabel, StatValue } from "@futrob/ui";
-import {
-  eaPlatformLabel,
-  formatProviderGameEdition,
-} from "@/modules/game-data/presentation/ea-club-search-meta.ts";
+import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./captain-page.styles.ts";
 
@@ -45,9 +42,7 @@ export function CaptainRosterStats({
             {externalClub ? externalClub.externalClubName : t("captain.stats.noClub")}
           </StatValue>
           <StatHint>
-            {externalClub
-              ? `${eaPlatformLabel(externalClub.platform)} · ${formatProviderGameEdition(externalClub.gameEdition)}`
-              : t("captain.stats.noClubHint")}
+            {externalClub ? eaPlatformLabel(externalClub.platform) : t("captain.stats.noClubHint")}
           </StatHint>
         </Stat>
       ) : null}

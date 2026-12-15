@@ -35,14 +35,14 @@ const styles = stylex.create({
   },
 });
 
-/** The competition a team is invited to: name, organizer, edition and platform. */
+/** The competition a team is invited to: name, organizer, platform. */
 export function InvitedCompetitionHeader({
   competition,
   platformLabel,
 }: {
   readonly competition: Pick<
     EntryInvitationPreviewDto["competition"],
-    "name" | "organizationName" | "gameEdition" | "platform"
+    "name" | "organizationName" | "platform"
   >;
   readonly platformLabel: (platform: GamePlatformDto) => string;
 }) {
@@ -54,9 +54,7 @@ export function InvitedCompetitionHeader({
         <p {...applyStyles(typography.caption, styles.muted)}>
           Organiza {competition.organizationName}
         </p>
-        <Badge variant="neutral">
-          {competition.gameEdition} · {platformLabel(competition.platform)}
-        </Badge>
+        <Badge variant="neutral">{platformLabel(competition.platform)}</Badge>
       </div>
     </div>
   );

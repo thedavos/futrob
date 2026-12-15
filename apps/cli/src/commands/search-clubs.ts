@@ -10,7 +10,7 @@ import { print, printJson } from "../lib/print.ts";
 
 export const USAGE = `Uso:
   npm run cli -- club-search <query> [--json]
-    [--provider-key ea-clubs|manual|screenshot-ocr] [--platform p] [--game-edition e]`;
+    [--provider-key ea-clubs|manual|screenshot-ocr] [--platform p]`;
 
 type Args = {
   readonly config: ClientConfig;
@@ -75,9 +75,7 @@ export function run(raw: string[]): Effect.Effect<number, CliError> {
       return 0;
     }
     for (const club of response.clubs) {
-      print(
-        `${club.externalClubId}\t${club.name}\t${club.platform}\t${club.gameEdition}\t${club.providerKey}`,
-      );
+      print(`${club.externalClubId}\t${club.name}\t${club.platform}\t${club.providerKey}`);
     }
     return 0;
   });

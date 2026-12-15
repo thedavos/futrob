@@ -117,7 +117,6 @@ export function ParticipantsStep({
   clubsPending,
   capacity,
   platformLabel,
-  gameEdition,
   onRemove,
   removingEntryId = null,
   disabled,
@@ -130,7 +129,6 @@ export function ParticipantsStep({
   clubsPending: boolean;
   capacity: { readonly min: number; readonly max: number | null };
   platformLabel: string;
-  gameEdition: string;
   onRemove: (id: string) => Promise<void>;
   removingEntryId?: string | null;
   disabled: boolean;
@@ -274,7 +272,7 @@ export function ParticipantsStep({
             <Separator />
             <div {...applyStyles(styles.aside)}>
               <StepHeading
-                copy={`${platformLabel} · ${gameEdition}`}
+                copy={platformLabel}
                 title={t("competitions.setup.participants.eaTitle")}
               />
               <p {...applyStyles(typography.caption, styles.factLabel)}>

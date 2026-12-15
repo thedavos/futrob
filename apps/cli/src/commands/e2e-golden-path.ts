@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import {
+  DEFAULT_GAME_EDITION,
   competitionFormatSchema,
   competitionPlatformSchema,
   competitionRegionSchema,
@@ -19,7 +20,6 @@ export function run(raw: string[]): Effect.Effect<number, CliError> {
     const common = parseCommon(raw);
     const config: ClientConfig = { baseUrl: common.baseUrl, actorId: common.actorId };
     const suffix = flagBoolean(common.flags, "keep-names") ? "" : `-${Date.now()}`;
-    const gameEdition = flagString(common.flags, "edition") ?? "fc27";
     const platform = competitionPlatformSchema.parse(
       flagString(common.flags, "platform") ?? "playstation",
     );
@@ -55,7 +55,7 @@ export function run(raw: string[]): Effect.Effect<number, CliError> {
     const comp = yield* apiCall(config, (client) =>
       client.competitions.createDraft(org.organizationId, {
         name: `${format === "swiss" ? "Suizo" : "Liga"} CLI${suffix}`,
-        gameEdition,
+        gameEdition: flagString(common.flags, "edition") ?? DEFAULT_GAME_EDITION,
         platform,
         region: competitionRegionSchema.parse("america"),
         timeZone: "UTC",

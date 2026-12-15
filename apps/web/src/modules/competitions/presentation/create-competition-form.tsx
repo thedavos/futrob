@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Button, Form, typography } from "@futrob/ui";
@@ -93,8 +94,6 @@ const form = applyStyles(styles.form);
 function emptyDraftFields(): CompetitionDraftFieldsValue {
   return {
     name: "",
-    gameEdition: "FC 27",
-    customEdition: false,
     platform: null,
     region: null,
     timeZone: getBrowserTimeZone(),
@@ -149,7 +148,7 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
       const created = await createDraft.mutateAsync({
         request: {
           name: draft.name.trim(),
-          gameEdition: draft.gameEdition.trim(),
+          gameEdition: DEFAULT_GAME_EDITION,
           platform: draft.platform!,
           region: draft.region!,
           timeZone: draft.timeZone.trim(),
@@ -174,10 +173,6 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
         }
         if (caught.code.includes("invalid_name")) {
           setFieldError({ field: "name", messageKey: "competitions.form.error.nameInvalid" });
-          return;
-        }
-        if (caught.code.includes("invalid_game_edition")) {
-          setFieldError({ field: "edition", messageKey: "competitions.form.error.editionInvalid" });
           return;
         }
         if (caught.code.includes("invalid_time_zone")) {

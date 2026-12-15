@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { Effect } from "effect";
 import {
   externalReferenceKey,
@@ -17,7 +18,7 @@ function fakeClub(externalClubId: string, name: string): ExternalClub {
     externalClubId,
     name,
     platform: "common-gen5",
-    gameEdition: "fc26",
+    gameEdition: DEFAULT_GAME_EDITION,
     imageUrl: null,
     crestAssetId: null,
   };
@@ -66,12 +67,12 @@ async function smoke(): Promise<number> {
     sync: {
       externalClubId: " 1001 ",
       platform: "Common-Gen5",
-      gameEdition: "FC26",
+      gameEdition: DEFAULT_GAME_EDITION.toUpperCase(),
       matchType: "club_match",
       maxResultCount: 10,
     },
   });
-  if (dedupe !== "recent-matches:ea-clubs:1001:common-gen5:fc26:club_match:10") {
+  if (dedupe !== "recent-matches:ea-clubs:1001:common-gen5:fc27:club_match:10") {
     return 1;
   }
 
@@ -79,7 +80,7 @@ async function smoke(): Promise<number> {
   const result = await search.execute("ea-clubs", {
     query: "fera",
     platform: "common-gen5",
-    gameEdition: "fc26",
+    gameEdition: DEFAULT_GAME_EDITION,
   });
   if (!result.isOk()) {
     return 1;
@@ -87,7 +88,7 @@ async function smoke(): Promise<number> {
   const clubs = result.value;
 
   print("domain-smoke-game-data ok");
-  printJson({ dedupe, found: clubs.map((club) => club.name) });
+  printJson({ found: clubs.map((club) => club.name) });
   return 0;
 }
 

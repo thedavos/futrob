@@ -24,7 +24,6 @@ import {
 import backgroundMatchUrl from "@/assets/background-match.webp";
 import { COMPETITION_COVER_ASSETS } from "@/modules/competitions/presentation/competition-cover-assets.ts";
 import {
-  competitionGameEditionLabel,
   competitionPlatformLabel,
   competitionRegionLabel,
   competitionScheduleLabel,
@@ -158,9 +157,7 @@ export function PublicPortalLayout({
           t("portal.header.teams", { count: competition.approvedTeamCount }),
           schedule,
         ].filter((part): part is string => part !== null);
-  const editionText = pending
-    ? null
-    : `${competitionGameEditionLabel(competition.gameEdition)} · ${competitionPlatformLabel(competition.platform)}`;
+  const platformText = pending ? null : competitionPlatformLabel(competition.platform);
   // The progress primitive associates its label only after hydration.
   const progressLabel = progress
     ? t(progress.completed ? "portal.header.progressCompleted" : "portal.header.progress", {
@@ -296,8 +293,8 @@ export function PublicPortalLayout({
                 <div
                   {...applyStyles(layoutStyles.heroCopy, hasCompactHeader && compactHeader.copy)}
                 >
-                  <Eyebrow className={hasCompactHeader && compactHeader.edition}>
-                    {editionText ?? t("portal.header.eyebrow")}
+                  <Eyebrow className={hasCompactHeader && compactHeader.platform}>
+                    {platformText ?? t("portal.header.eyebrow")}
                   </Eyebrow>
                   <div
                     {...applyStyles(

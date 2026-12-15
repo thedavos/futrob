@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type ReactNode, type Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
@@ -34,10 +34,6 @@ import type {
   CompetitionDraftFieldsValue,
 } from "@/modules/competitions/presentation/validate-competition-draft-input.ts";
 import { FieldsetError } from "@/shared/presentation/forms/fieldset-error.tsx";
-import {
-  GameEditionField,
-  type GameEditionFieldCopy,
-} from "@/shared/presentation/forms/game-edition-field.tsx";
 import { PlatformChoice } from "@/shared/presentation/forms/platform-choice.tsx";
 
 const styles = stylex.create({
@@ -116,12 +112,6 @@ function draftFieldsCopy(t: Translator) {
   return {
     nameLabel: t("competitions.form.name"),
     namePlaceholder: t("competitions.form.namePlaceholder"),
-    gameEdition: {
-      legend: t("competitions.form.edition.legend"),
-      other: t("competitions.form.edition.other"),
-      customName: t("competitions.form.edition.customName"),
-      customPlaceholder: t("competitions.form.edition.customPlaceholder"),
-    } satisfies GameEditionFieldCopy,
     platformLabel: t("competitions.form.platform"),
     regionLabel: t("competitions.form.region"),
     regionPlaceholder: t("competitions.form.regionPlaceholder"),
@@ -150,10 +140,8 @@ export function CompetitionDraftFields({
 }: CompetitionDraftFieldsProps) {
   const { t } = useI18n();
   const copy = draftFieldsCopy(t);
-  const editionLabelId = useId();
   const platformLabelId = useId();
   const errorId = useId();
-  const customEditionRef = useRef<HTMLInputElement>(null);
 
   function clearError() {
     onClearFieldError?.();
@@ -189,23 +177,6 @@ export function CompetitionDraftFields({
           </FieldError>
         ) : null}
       </Field>
-
-      <GameEditionField
-        copy={copy.gameEdition}
-        custom={value.customEdition}
-        customInputId={`${idPrefix}-custom-edition`}
-        customInputRef={customEditionRef}
-        disabled={disabled}
-        errorId={errorId}
-        errorMessage={fieldError?.field === "edition" ? t(fieldError.messageKey) : null}
-        invalid={fieldError?.field === "edition"}
-        legendId={editionLabelId}
-        onValueChange={({ value: nextValue, custom }) => {
-          onChange({ gameEdition: nextValue, customEdition: custom });
-          clearError();
-        }}
-        value={value.gameEdition}
-      />
 
       <fieldset {...applyStyles(styles.fieldset)} data-competition-platform="">
         <legend {...applyStyles(typography.label, styles.legend)} id={platformLabelId}>

@@ -73,9 +73,8 @@ export const OptionalAccount: Story = {
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Cuenta");
     await userEvent.type(canvas.getByRole("textbox", { name: "Identificador de EA" }), "Gamer23");
     await userEvent.click(canvas.getByRole("radio", { name: "PlayStation" }));
-    await userEvent.click(canvas.getByRole("radio", { name: "FC 26" }));
     await userEvent.click(canvas.getByRole("button", { name: "Guardar y revisar" }));
-    await expect(await canvas.findByText("Gamer23 · PlayStation · FC 26")).toBeVisible();
+    await expect(await canvas.findByText("Gamer23 · PlayStation")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Editar cuenta de juego" }));
     await expect(await canvas.findByRole("textbox", { name: "Identificador de EA" })).toHaveValue(
       "Gamer23",

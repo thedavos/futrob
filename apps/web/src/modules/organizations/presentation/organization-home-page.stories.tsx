@@ -246,7 +246,7 @@ export const Ready = story("Con datos", "ready", async ({ canvasElement }) => {
   await expect(canvas.getByRole("columnheader", { name: "Inicio" })).toBeVisible();
   await expect(canvas.getByRole("columnheader", { name: "Acciones" })).toBeVisible();
   const league = canvas.getByRole("row", { name: /Liga Metropolitana/ });
-  await expect(within(league).getByText("Competición oficial · FC 26")).toBeVisible();
+  await expect(within(league).getByText("Competición oficial")).toBeVisible();
   await expect(within(league).getByText("1")).toBeVisible();
   await expect(canvas.getByRole("row", { name: /Copa de otoño/ })).toHaveTextContent("—");
   await userEvent.click(canvas.getByRole("button", { name: "Acciones de Liga Metropolitana" }));

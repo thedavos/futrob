@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useState } from "react";
 import { View } from "react-native";
 import type { GamePlatformDto, PlayerGameAccountDto } from "@futrob/api-contracts";
@@ -30,6 +31,37 @@ const PLATFORMS = [
   "nintendo-switch-1",
   "nintendo-switch-2",
 ] as const satisfies readonly GamePlatformDto[];
+
+function accountDescription(
+  account: PlayerGameAccountDto,
+  accounts: readonly PlayerGameAccountDto[],
+  copy: Copy,
+) {
+  const platform = copy.platforms[account.platform];
+  const matching = accounts.filter(
+    (other) => other.platform === account.platform && other.identifier === account.identifier,
+  );
+  if (matching.length === 1) return platform;
+  const formatter = new Intl.DateTimeFormat(copy.locale, { dateStyle: "medium" });
+  const date = formatter.format(new Date(account.createdAt));
+  if (account.gameEdition === DEFAULT_GAME_EDITION) {
+    return `${platform} · ${copy.gameAccounts.current} · ${date}`;
+  }
+  // Use the unique editions for a stable ordinal even when the API returns rows in a different order.
+  const sameDay = matching
+    .filter(
+      (other) =>
+        other.gameEdition !== DEFAULT_GAME_EDITION &&
+        formatter.format(new Date(other.createdAt)) === date,
+    )
+    .map((other) => other.gameEdition)
+    .sort();
+  const status =
+    sameDay.length > 1
+      ? `${copy.gameAccounts.previous} ${sameDay.indexOf(account.gameEdition) + 1}`
+      : copy.gameAccounts.previous;
+  return `${platform} · ${status} · ${date}`;
+}
 
 /** `null`: closed; `{ account: undefined }`: adding; otherwise editing that account. */
 type Editing = { readonly account: PlayerGameAccountDto | undefined } | null;
@@ -79,15 +111,19 @@ export function GameAccountsScreen() {
     return (
       <>
         <List>
-          {accounts.map((account) => (
-            <ListItem
-              key={account.id}
-              title={account.identifier}
-              description={`${copy.platforms[account.platform]} · ${account.gameEdition.toUpperCase()}`}
-              accessibilityHint={copy.gameAccounts.edit(account.identifier)}
-              onPress={() => setEditing({ account })}
-            />
-          ))}
+          {accounts.map((account) => {
+            const description = accountDescription(account, accounts, copy);
+            return (
+              <ListItem
+                key={account.id}
+                title={account.identifier}
+                description={description}
+                accessibilityLabel={`${account.identifier}, ${description}`}
+                accessibilityHint={copy.gameAccounts.edit(account.identifier)}
+                onPress={() => setEditing({ account })}
+              />
+            );
+          })}
         </List>
         <View style={{ alignItems: "flex-start" }}>{add}</View>
       </>
@@ -130,18 +166,14 @@ function GameAccountDialog({
   const save = useSaveGameAccount();
   const [identifier, setIdentifier] = useState(account?.identifier ?? "");
   const [platform, setPlatform] = useState<GamePlatformDto | undefined>(account?.platform);
-  const [gameEdition, setGameEdition] = useState(account?.gameEdition ?? "");
   const [problem, setProblem] = useState<string | null>(null);
 
   function submit() {
     const input = {
       identifier: identifier.trim(),
-      gameEdition: gameEdition
-        .trim()
-        .toLowerCase()
-        .replace(/[\s_-]+/g, ""),
+      gameEdition: account?.gameEdition ?? DEFAULT_GAME_EDITION,
     };
-    if (!input.identifier || !input.gameEdition || platform === undefined) {
+    if (!input.identifier || platform === undefined) {
       setProblem(copy.gameAccounts.required);
       return;
     }
@@ -184,15 +216,6 @@ function GameAccountDialog({
             ))}
           </List>
         </ListSection>
-        <Input
-          label={copy.gameAccounts.edition}
-          value={gameEdition}
-          onChangeText={setGameEdition}
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={40}
-          editable={!save.isPending}
-        />
         {problem ? (
           <Text role="caption" color="destructive" accessibilityRole="alert">
             {problem}

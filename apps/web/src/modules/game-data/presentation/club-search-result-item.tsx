@@ -11,7 +11,6 @@ export type ClubSearchResult = {
   readonly name: string;
   readonly imageUrl: string | null;
   readonly platform: string;
-  readonly gameEdition: string;
   readonly externalClubId: string;
 };
 
@@ -134,13 +133,7 @@ const styles = stylex.create({
 const crest = applyStyles(styles.avatar);
 const fallback = applyStyles(styles.fallback);
 
-function ClubSearchResultBody({
-  name,
-  imageUrl,
-  platform,
-  gameEdition,
-  externalClubId,
-}: ClubSearchResult) {
+function ClubSearchResultBody({ name, imageUrl, platform, externalClubId }: ClubSearchResult) {
   return (
     <>
       <div {...applyStyles(styles.identity)}>
@@ -154,9 +147,7 @@ function ClubSearchResultBody({
         />
         <div {...applyStyles(styles.nameBlock)}>
           <strong {...applyStyles(styles.name)}>{name}</strong>
-          <span {...applyStyles(typography.label, styles.meta)}>
-            {eaPlatformLabel(platform)} · {gameEdition}
-          </span>
+          <span {...applyStyles(typography.label, styles.meta)}>{eaPlatformLabel(platform)}</span>
         </div>
       </div>
       <span {...applyStyles(styles.clubId)}>{externalClubId}</span>
@@ -168,7 +159,6 @@ export function ClubSearchResultItem({
   name,
   imageUrl,
   platform,
-  gameEdition,
   externalClubId,
   selected = false,
   disabled = false,
@@ -177,7 +167,6 @@ export function ClubSearchResultItem({
   const body = (
     <ClubSearchResultBody
       externalClubId={externalClubId}
-      gameEdition={gameEdition}
       imageUrl={imageUrl}
       name={name}
       platform={platform}

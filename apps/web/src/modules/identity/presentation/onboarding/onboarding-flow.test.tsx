@@ -175,7 +175,7 @@ describe("OnboardingFlowProvider initialization", () => {
     await screen.findByRole("heading", { name: "Configura tus datos de juego" });
     const account = await screen.findByRole("textbox", { name: "Identificador de EA" });
     fireEvent.change(account, { target: { value: "gamer23" } });
-    fireEvent.click(screen.getByRole("radio", { name: "FC 26" }));
+    expect(screen.queryByText("Edición del juego")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Nintendo Switch 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar y continuar" }));
     await screen.findByRole("heading", { name: "Asocia tu club EA" });
@@ -531,7 +531,7 @@ describe("OnboardingFlowProvider initialization", () => {
       providerKey: "ea-clubs",
       externalClubId: "10754",
       platform: STORY_EXTERNAL_CLUBS[0].platform,
-      gameEdition: "fc26",
+      gameEdition: "fc27",
     });
   });
 
@@ -610,7 +610,7 @@ describe("OnboardingFlowProvider initialization", () => {
     }
   });
 
-  it("searches clubs with the draft game edition and clears selection when the platform changes", async () => {
+  it("searches clubs with FC 27 automatically and clears selection when the platform changes", async () => {
     const user = userEvent.setup();
     const searches: Array<{ gameEdition?: string; platform?: string }> = [];
     render(
@@ -626,7 +626,6 @@ describe("OnboardingFlowProvider initialization", () => {
 
     const account = await screen.findByRole("textbox", { name: "Identificador de EA" });
     await user.type(account, "gamer23");
-    await user.click(screen.getByRole("radio", { name: "FC 25" }));
     await user.click(screen.getByRole("radio", { name: "PlayStation" }));
     await user.click(screen.getByRole("button", { name: "Guardar y continuar" }));
 
@@ -636,7 +635,7 @@ describe("OnboardingFlowProvider initialization", () => {
 
     const club = await screen.findByRole("button", { name: /Fera Enjaulada/ });
     await user.click(club);
-    expect(searches.at(-1)?.gameEdition).toBe("fc25");
+    expect(searches.at(-1)?.gameEdition).toBe("fc27");
     expect(screen.getByRole("button", { name: "Revisar club" })).not.toBeDisabled();
 
     const platform = screen.getByRole("combobox", { name: "Plataforma EA para la búsqueda" });

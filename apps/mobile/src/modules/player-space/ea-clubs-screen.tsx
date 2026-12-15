@@ -94,7 +94,6 @@ export function EaClubsScreen() {
                 description={[
                   selected ? copy.clubs.selectedHint : null,
                   platformLabel(club.platform),
-                  club.gameEdition.toUpperCase(),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -191,11 +190,7 @@ function AddClubDialog({
             <ListItem
               key={club.externalClubId}
               title={club.name}
-              description={
-                associated
-                  ? copy.clubs.associated
-                  : `${platformLabel(club.platform)} · ${club.gameEdition.toUpperCase()}`
-              }
+              description={associated ? copy.clubs.associated : platformLabel(club.platform)}
               disabled={associated || associate.isPending}
               onPress={() => choose(club)}
             />

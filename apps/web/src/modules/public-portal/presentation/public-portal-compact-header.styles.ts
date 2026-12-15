@@ -23,7 +23,7 @@ export const compactHeader = stylex.create({
     flexBasis: { default: "auto", [media.maxSm]: "100%" },
     fontSize: { default: "var(--text-2xl)", [media.maxSm]: "var(--typo-heading-size)" },
   },
-  edition: { order: { default: 0, [media.maxSm]: 1 } },
+  platform: { order: { default: 0, [media.maxSm]: 1 } },
   champion: { order: { default: 0, [media.maxSm]: 2 } },
   toggle: {
     display: { default: "none", [media.maxSm]: "block" },

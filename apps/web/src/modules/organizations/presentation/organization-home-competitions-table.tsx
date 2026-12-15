@@ -29,10 +29,7 @@ import {
   typography,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import {
-  competitionFormatLabel,
-  competitionGameEditionLabel,
-} from "@/modules/competitions/presentation/competition-labels.ts";
+import { competitionFormatLabel } from "@/modules/competitions/presentation/competition-labels.ts";
 import { competitionCoverSrc } from "@/modules/competitions/presentation/competition-cover-assets.ts";
 import { listCompetitionParticipants } from "@/modules/competitions/presentation/competitions-browser-client.ts";
 import { ResponsiveDataView } from "@/shared/presentation/data-view/responsive-data-view.tsx";
@@ -136,7 +133,7 @@ export function OrganizationHomeCompetitionsTable({
     );
     const teamLabel = approved === null || approved === 0 ? null : numberFormat.format(approved);
     const countPending = competition.approvedTeamsCount === undefined && query?.isPending === true;
-    const subtitle = `${competitionFormatLabel(competition.format, t)} · ${competitionGameEditionLabel(competition.gameEdition)}`;
+    const subtitle = competitionFormatLabel(competition.format, t);
     const statusLabel = organizationCompetitionStatusLabel(competition.status, t);
 
     return { start, href, teamLabel, countPending, subtitle, statusLabel };

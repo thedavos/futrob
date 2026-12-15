@@ -79,7 +79,6 @@ export const Prefill: Story = {
       "davos282",
     );
     await expect(body.getByRole("radio", { name: "PlayStation" })).toBeChecked();
-    await expect(body.getByRole("radio", { name: "FC 26" })).toBeChecked();
     await expect(body.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
   },
 };
@@ -130,7 +129,7 @@ export const Conflict: Story = {
     await userEvent.type(identifier, "gamer23");
     await userEvent.click(body.getByRole("button", { name: "Guardar cambios" }));
     await expect(
-      await body.findByText("Ya tienes una cuenta con ese identificador, plataforma y edición."),
+      await body.findByText("Ya tienes una cuenta con ese identificador y plataforma."),
     ).toBeVisible();
     await expect(body.getByRole("dialog")).toBeVisible();
   },

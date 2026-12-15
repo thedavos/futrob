@@ -354,7 +354,7 @@ describe("player home on /player", () => {
 
     await user.click(await screen.findByRole("button", { name: "Liga Futrob, Liga · En curso" }));
 
-    expect(await screen.findByText("fc26 · league · En curso")).toBeInTheDocument();
+    expect(await screen.findByText("league · En curso")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Liga Futrob" })).toBeInTheDocument();
     expect(currentLocation()?.pathname).toBe("/orgs/org-1/competitions/competition-liga");
   });

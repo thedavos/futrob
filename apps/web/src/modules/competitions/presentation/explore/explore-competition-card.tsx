@@ -20,7 +20,6 @@ import type { ReactNode } from "react";
 import {
   CalendarBlankIcon,
   CheckIcon,
-  DiscIcon,
   GameControllerIcon,
   GlobeHemisphereWestIcon,
   type Icon,
@@ -100,7 +99,6 @@ export function ExploreCompetitionCard({
           <CardFact icon={GameControllerIcon}>
             {competitionPlatformLabel(competition.platform)}
           </CardFact>
-          <CardFact icon={DiscIcon}>{competition.gameEdition}</CardFact>
           <CardFact icon={UsersThreeIcon}>
             {competitionTeamsLabel(approvedTeamCount, competition.teams.max, t)}
           </CardFact>

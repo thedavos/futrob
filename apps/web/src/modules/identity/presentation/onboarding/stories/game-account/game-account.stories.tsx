@@ -94,7 +94,6 @@ export const FilledCta: Story = {
       "Gamer23",
     );
     await userEvent.click(canvas.getByRole("radio", { name: "PlayStation" }));
-    await userEvent.click(canvas.getByRole("radio", { name: "FC 26" }));
     await expect(canvas.getByRole("button", { name: "Guardar y revisar" })).toBeEnabled();
   },
 };

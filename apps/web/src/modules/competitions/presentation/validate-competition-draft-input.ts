@@ -6,13 +6,7 @@ import type {
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
-export type CompetitionDraftField =
-  | "name"
-  | "edition"
-  | "platform"
-  | "region"
-  | "time-zone"
-  | "format";
+export type CompetitionDraftField = "name" | "platform" | "region" | "time-zone" | "format";
 
 export type CompetitionDraftFieldError = {
   readonly field: CompetitionDraftField;
@@ -22,8 +16,6 @@ export type CompetitionDraftFieldError = {
 
 export type CompetitionDraftFieldsValue = {
   readonly name: string;
-  readonly gameEdition: string;
-  readonly customEdition: boolean;
   readonly platform: GamePlatformDto | null;
   readonly region: CompetitionRegionDto | null;
   readonly timeZone: string;
@@ -44,7 +36,6 @@ export function validateCompetitionDraftFields(
   value: CompetitionDraftFieldsValue,
 ): CompetitionDraftFieldError | null {
   const name = value.name.trim();
-  const gameEdition = value.gameEdition.trim();
   const timeZone = value.timeZone.trim();
 
   if (!name || name.length > 120) {
@@ -53,14 +44,6 @@ export function validateCompetitionDraftFields(
       messageKey: name
         ? "competitions.form.error.nameTooLong"
         : "competitions.form.error.nameRequired",
-    };
-  }
-  if (!gameEdition || gameEdition.length > 40) {
-    return {
-      field: "edition",
-      messageKey: gameEdition
-        ? "competitions.form.error.editionTooLong"
-        : "competitions.form.error.editionRequired",
     };
   }
   if (!value.platform) {

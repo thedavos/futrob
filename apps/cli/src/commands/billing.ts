@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import {
+  DEFAULT_GAME_EDITION,
   assignOrganizationPlanRequestSchema,
   competitionFormatSchema,
   competitionPlatformSchema,
@@ -162,7 +163,7 @@ export function billingSmoke(raw: string[]): Effect.Effect<number, CliError> {
       apiCall(organizer, (client) =>
         client.competitions.createDraft(organizationId, {
           name,
-          gameEdition: "fc27",
+          gameEdition: DEFAULT_GAME_EDITION,
           platform: competitionPlatformSchema.parse("playstation"),
           region: competitionRegionSchema.parse("america"),
           timeZone: "UTC",
@@ -176,7 +177,7 @@ export function billingSmoke(raw: string[]): Effect.Effect<number, CliError> {
           providerKey: "ea-clubs",
           externalClubId,
           platform: "common-gen5",
-          gameEdition: "fc27",
+          gameEdition: DEFAULT_GAME_EDITION,
           matchType: "friendlyMatch",
           maxResultCount: 10,
         }),

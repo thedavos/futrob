@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { EA_SEARCH_PLATFORM } from "./ea-search-platform.ts";
 
+export const DEFAULT_GAME_EDITION = "fc27";
+
 export const externalClubSchema = z.object({
   providerKey: z.enum(["ea-clubs", "manual", "screenshot-ocr"]),
   externalClubId: z.string(),
@@ -80,7 +82,7 @@ export const searchClubsQuerySchema = z.object({
   query: z.string().min(1).max(CLUB_SEARCH_QUERY_MAX_LENGTH),
   providerKey: gameDataProviderKeyQuerySchema.default("ea-clubs"),
   platform: z.string().min(1).default(EA_SEARCH_PLATFORM.CROSS_GEN),
-  gameEdition: z.string().min(1).default("fc27"),
+  gameEdition: z.string().min(1).default(DEFAULT_GAME_EDITION),
 });
 
 export type SearchClubsQuery = z.infer<typeof searchClubsQuerySchema>;
@@ -95,7 +97,7 @@ export type SearchClubsResponse = z.infer<typeof searchClubsResponseSchema>;
 export const getClubQuerySchema = z.object({
   providerKey: gameDataProviderKeyQuerySchema.default("ea-clubs"),
   platform: z.string().min(1).default(EA_SEARCH_PLATFORM.CROSS_GEN),
-  gameEdition: z.string().min(1).default("fc27"),
+  gameEdition: z.string().min(1).default(DEFAULT_GAME_EDITION),
 });
 
 export type GetClubQuery = z.infer<typeof getClubQuerySchema>;
@@ -108,7 +110,7 @@ export type GetClubResponse = z.infer<typeof getClubResponseSchema>;
 export const getClubMatchesQuerySchema = z.object({
   providerKey: gameDataProviderKeyQuerySchema.default("ea-clubs"),
   platform: z.string().min(1).default(EA_SEARCH_PLATFORM.CROSS_GEN),
-  gameEdition: z.string().min(1).default("fc27"),
+  gameEdition: z.string().min(1).default(DEFAULT_GAME_EDITION),
   matchType: z.string().min(1).default("friendlyMatch"),
   maxResultCount: z.coerce.number().int().positive().max(100).default(50),
 });

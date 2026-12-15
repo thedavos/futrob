@@ -543,10 +543,6 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "player.matchDetail.highlights.rating": { readonly rating: string };
   readonly "player.matchDetail.minutesPlayed": { readonly minutes: number };
   readonly "player.matchDetail.provider": { readonly provider: string };
-  readonly "player.matchDetail.game": {
-    readonly edition: string;
-    readonly platform: string;
-  };
   readonly "player.matchDetail.duration.seconds": { readonly seconds: number };
   readonly "player.matchDetail.duration.minutes": { readonly minutes: number };
   readonly "player.matchDetail.duration.minutesSeconds": {

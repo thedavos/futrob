@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useCallback } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
@@ -234,7 +235,7 @@ export function useClubSearch(search: { query: string; platform: string } | null
     queryFn: ({ signal }) =>
       guarded(() =>
         getFutrobClient().gameData.clubs.search(
-          { query: search!.query, platform: search!.platform, gameEdition: "fc27" },
+          { query: search!.query, platform: search!.platform, gameEdition: DEFAULT_GAME_EDITION },
           { signal },
         ),
       ),

@@ -42,7 +42,7 @@ const meta = {
     steps,
     currentStepId: "game-account",
     title: "Configura tu juego",
-    description: "Selecciona la edición y la plataforma donde competirás.",
+    description: "Selecciona la plataforma donde competirás.",
     children: (
       <Card>
         <CardContent {...applyProps(undefined, undefined, styles.padMd)}>
@@ -82,7 +82,7 @@ export const English: Story = {
     <I18nProvider initialLocale="en" persistLocale={async () => undefined}>
       <OnboardingShell
         currentStepId="game-account"
-        description="Choose the edition and platform where you compete."
+        description="Choose the platform where you compete."
         steps={[
           { id: "intention", label: "Start" },
           { id: "game-account", label: "Account" },

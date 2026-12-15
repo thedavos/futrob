@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
-import type { OnboardingDraft } from "./onboarding-draft.ts";
+import { playerAccountFromDraft, type OnboardingDraft } from "./onboarding-draft.ts";
 import {
-  providerGameEditionFromDraft,
   validCompleteAccount,
   validOptionalAccount,
   validOrganizationName,
@@ -17,8 +16,6 @@ function draft(patch: Partial<OnboardingDraft> = {}): OnboardingDraft {
     invitationPreview: null,
     gameAccountIdentifier: "",
     platform: null,
-    gameEdition: "",
-    customGameEdition: false,
     selectedExternalClub: null,
     joiningCompetitionId: null,
     ...patch,
@@ -42,19 +39,22 @@ describe("validCompleteAccount / validOptionalAccount", () => {
   const complete = draft({
     gameAccountIdentifier: "gamer23",
     platform: GAME_PLATFORM.PLAYSTATION,
-    gameEdition: "FC 26",
   });
 
-  it("requires identifier, platform, and edition for a complete account", () => {
+  it("requires identifier and platform for a complete account", () => {
     expect(validCompleteAccount(complete)).toBe(true);
     expect(validCompleteAccount(draft({ gameAccountIdentifier: "gamer23" }))).toBe(false);
-    expect(
-      validCompleteAccount(draft({ gameAccountIdentifier: "gamer23", platform: GAME_PLATFORM.PC })),
-    ).toBe(false);
+    expect(validCompleteAccount(draft({ platform: GAME_PLATFORM.PC }))).toBe(false);
+    expect(playerAccountFromDraft(complete)).toEqual({
+      identifier: "gamer23",
+      platform: "playstation",
+      gameEdition: "fc27",
+    });
   });
 
   it("treats a fully empty account as optional-valid", () => {
     expect(validOptionalAccount(draft())).toBe(true);
+    expect(playerAccountFromDraft(draft())).toBeNull();
   });
 
   it("rejects a partial account for optional validation", () => {
@@ -63,18 +63,5 @@ describe("validCompleteAccount / validOptionalAccount", () => {
 
   it("accepts a complete account as optional-valid", () => {
     expect(validOptionalAccount(complete)).toBe(true);
-  });
-});
-
-describe("providerGameEditionFromDraft", () => {
-  it("normalizes display editions to EA provider keys", () => {
-    expect(providerGameEditionFromDraft("FC 26")).toBe("fc26");
-    expect(providerGameEditionFromDraft("FC 25")).toBe("fc25");
-    expect(providerGameEditionFromDraft("fc_26")).toBe("fc26");
-  });
-
-  it("falls back when the edition is blank", () => {
-    expect(providerGameEditionFromDraft("")).toBe("fc27");
-    expect(providerGameEditionFromDraft("   ", "fc25")).toBe("fc25");
   });
 });
