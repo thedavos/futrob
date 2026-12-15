@@ -115,7 +115,11 @@ export function CoverLeadersCard({
                     alt=""
                     aria-hidden="true"
                     data-outline="none"
+                    decoding="async"
+                    height={558}
+                    loading="lazy"
                     src={backgroundMatchUrl}
+                    width={1024}
                     {...applyStyles(styles.backdrop)}
                   />
                   <span {...applyStyles(typography.label, styles.category)}>

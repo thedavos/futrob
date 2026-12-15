@@ -66,6 +66,8 @@ const styles = stylex.create({
   presetImage: {
     width: "100%",
     maxWidth: "6rem",
+    // The width/height attributes only reserve the ratio; the tile sets the size.
+    height: "auto",
     aspectRatio: "1",
     objectFit: "contain",
   },
@@ -328,8 +330,12 @@ export function CompetitionCoverPicker({
             <img
               alt={t(COMPETITION_COVER_ASSETS[preset].labelKey)}
               data-outline="none"
+              decoding="async"
+              height={512}
+              loading="lazy"
               {...applyStyles(styles.presetImage)}
               src={COMPETITION_COVER_ASSETS[preset].src}
+              width={512}
             />
             <ChoiceGroupIndicator className={indicator.className} style={indicator.style} />
           </ChoiceGroupItem>

@@ -257,11 +257,15 @@ export function PublicPortalLayout({
           </div>
 
           <div {...applyStyles(layoutStyles.heroSection)}>
+            {/* The hero cover is this page's largest paint: the only image fetched first. */}
             <img
               alt=""
               aria-hidden="true"
               data-outline="none"
+              fetchPriority="high"
+              height={558}
               src={backgroundMatchUrl}
+              width={1024}
               {...applyStyles(layoutStyles.heroBackdrop)}
             />
             <div aria-hidden="true" {...applyStyles(layoutStyles.heroWash)} />
