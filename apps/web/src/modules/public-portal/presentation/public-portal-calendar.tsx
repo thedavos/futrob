@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { CaretRightIcon, ColumnsIcon, ListBulletsIcon } from "@phosphor-icons/react";
-import type { PublicCompetitionStatusDto } from "@futrob/api-contracts";
+import {
+  MatchShareButton,
+  type ResultSharing,
+  type FixtureSharing,
+} from "./result-share-dialog.tsx";
+import { shareableRound, RoundShareButton, type RoundSharing } from "./round-share-button.tsx";
+import type { PublicCompetitionStatusDto, PublicCalendarEntryDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Button,
@@ -18,10 +24,12 @@ import {
 } from "@futrob/ui";
 import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { calendarRoundAnchor } from "./public-portal-fragments.ts";
 import {
   calendarDayLabel,
   calendarDays,
   calendarRoundId,
+  calendarRoundLabel,
   calendarRounds,
   calendarTeamNames,
   filterCalendarEntries,
@@ -74,12 +82,14 @@ export function PortalCalendarView({
   approvedTeamCount,
   calendar,
   portalRef,
+  sharing,
   team = null,
   status = "published",
   onTeamChange,
 }: {
   readonly approvedTeamCount?: number;
   readonly calendar: PortalCalendar;
+  readonly sharing?: ResultSharing & Partial<FixtureSharing> & { readonly round?: RoundSharing };
   readonly portalRef?: PortalRef;
   readonly team?: string | null;
   readonly status?: PublicCompetitionStatusDto;
@@ -128,13 +138,41 @@ export function PortalCalendarView({
     );
   }
 
+  const renderAction = (entry: PublicCalendarEntryDto) => {
+    if (!sharing) return null;
+    const matchup = t("portal.encounter.label", {
+      home: entry.homeTeamName,
+      away: entry.awayTeamName,
+    });
+    if (entry.status === "official" && entry.score?.length && entry.resultRef)
+      return (
+        <MatchShareButton iconOnly {...sharing} resultRef={entry.resultRef} matchup={matchup} />
+      );
+    if (entry.status === "scheduled" && !entry.score && entry.fixtureRef && sharing.readFixture)
+      return (
+        <MatchShareButton
+          iconOnly
+          portalRef={sharing.portalRef}
+          readFixture={sharing.readFixture}
+          fixtureRef={entry.fixtureRef}
+          matchup={matchup}
+        />
+      );
+    return null;
+  };
+  const numbers = new Set<number>();
+  const repeated = new Set<number>();
+  const roundSizes = new Map<string, number>();
+  for (const round of allRounds) {
+    if (numbers.has(round.roundNumber)) repeated.add(round.roundNumber);
+    numbers.add(round.roundNumber);
+    roundSizes.set(calendarRoundId(round), round.entries.length);
+  }
+  const selectedRound = allRounds.find((round) => calendarRoundId(round) === filters.round);
   const selectedTeam = onTeamChange ? team : filters.team;
   const activeFilters: PortalCalendarFilters = {
     team: selectedTeam && teams.includes(selectedTeam) ? selectedTeam : null,
-    round:
-      filters.round !== null && allRounds.some((round) => round.roundNumber === filters.round)
-        ? filters.round
-        : null,
+    round: selectedRound ? filters.round : null,
     status: filters.status,
   };
   const hasActiveFilters = Object.values(activeFilters).some((value) => value !== null);
@@ -148,8 +186,12 @@ export function PortalCalendarView({
           kind: "rounds",
           groups: (hasActiveFilters ? calendarRounds(filtered) : allRounds).map((round) => ({
             ...round,
-            id: calendarRoundId(round.roundNumber),
-            title: t("portal.calendar.round", { round: round.roundNumber }),
+            id: repeated.has(round.roundNumber)
+              ? "calendar-" + calendarRoundId(round)
+              : calendarRoundAnchor(round.roundNumber),
+            title: repeated.has(round.roundNumber)
+              ? calendarRoundLabel(round, t)
+              : t("portal.calendar.round", { round: round.roundNumber }),
           })),
         }
       : {
@@ -198,7 +240,7 @@ export function PortalCalendarView({
         <EmptyStateTitle>
           {recovery
             ? t("portal.calendar.filteredEmpty.teamTitle", {
-                round: activeFilters.round ?? "",
+                round: selectedRound?.roundNumber ?? "",
                 status: activeFilters.status ?? "",
               })
             : t("portal.calendar.filteredEmpty.title")}
@@ -243,16 +285,33 @@ export function PortalCalendarView({
     groups.length === 0
       ? filteredEmpty
       : groups.map((group, index) => (
-          <section key={group.id} aria-labelledby={group.id} {...applyStyles(calendarStyles.group)}>
+          <section
+            key={group.id}
+            id={"roundNumber" in group ? calendarRoundId(group) : undefined}
+            aria-labelledby={group.id}
+            {...applyStyles(calendarStyles.group)}
+          >
             <CalendarGroupHeader
               current={group}
               sections={sections}
               index={index}
               hydrated={hydrated}
             />
+            {"roundNumber" in group &&
+            sharing?.round &&
+            group.entries.length === roundSizes.get(calendarRoundId(group)) &&
+            shareableRound(group) ? (
+              <div {...applyStyles(calendarStyles.roundAction)}>
+                <RoundShareButton matches={sharing} round={group} sharing={sharing.round} />
+              </div>
+            ) : null}
             <PortalEncounterList
+              renderAction={renderAction}
               anchors={highlights}
-              linkMatches={view === "rounds" && group.entries.length > 1}
+              linkMatches={
+                "roundNumber" in group &&
+                (group.entries.length > 1 || repeated.has(group.roundNumber))
+              }
               entries={group.entries}
               selectedTeam={activeFilters.team}
               agenda={view === "agenda"}
@@ -319,6 +378,7 @@ export function PortalCalendarView({
             days={sections.groups}
             teams={teams}
             calendar={calendar}
+            roundLabel={selectedRound && calendarRoundLabel(selectedRound, t)}
             filters={activeFilters}
             onChange={(next) => changeFilters({ team: next })}
           />

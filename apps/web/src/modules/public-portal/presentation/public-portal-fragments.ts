@@ -1,4 +1,8 @@
-import type { PublicCalendarEntryDto, PublicStandingTableDto } from "@futrob/api-contracts";
+import type {
+  CompetitionFormatDto,
+  PublicCalendarEntryDto,
+  PublicStandingTableDto,
+} from "@futrob/api-contracts";
 
 // A literal colon is escaped by encodeURIComponent, so it can stand in for
 // percent signs without collisions or a second decoding during hash navigation.
@@ -20,9 +24,43 @@ export function standingsGroupIds(tables: readonly PublicStandingTableDto[]) {
   );
 }
 
-// The public calendar has no stage or encounter id. Use the public pairing and
-// kick-off, independent of list order, score and status.
+export function repeatedCoverRounds(
+  entries: readonly PublicCalendarEntryDto[],
+  format: CompetitionFormatDto,
+) {
+  // League and group rounds can restart at one in the knockout stage.
+  const repeatedRounds = new Set<number>();
+  if (format === "league-playoffs" || format === "groups-knockout") {
+    const seen = new Set<number>();
+    for (const { roundNumber } of entries) {
+      if (seen.has(roundNumber)) repeatedRounds.add(roundNumber);
+      seen.add(roundNumber);
+    }
+  }
+  return repeatedRounds;
+}
+
+// Pairing and kick-off stay stable across list order, score and status changes.
 export function calendarMatchId(entry: PublicCalendarEntryDto) {
   const pair = fragmentPart(JSON.stringify([entry.homeTeamName, entry.awayTeamName]));
   return `calendar-match-${entry.roundNumber}-${Date.parse(entry.scheduledStartAt)}-${pair}`;
+}
+
+export function calendarRoundAnchor(round: number) {
+  return `calendar-round-${round}`;
+}
+
+export function coverRoundTargets(
+  entries: readonly PublicCalendarEntryDto[],
+  repeatedRounds: ReadonlySet<number>,
+) {
+  const targets = new Map<string, PublicCalendarEntryDto>();
+  for (const entry of entries) {
+    const round = entry.roundNumber;
+    targets.set(
+      repeatedRounds.has(round) ? calendarMatchId(entry) : calendarRoundAnchor(round),
+      entry,
+    );
+  }
+  return targets;
 }

@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
+const narrow = "@container (max-width: 17rem)";
 // After hydration the router is authoritative. Changing team can leave a stale :target.
 const linkedTitle = ':is([aria-current="location"], :target:not([aria-current]))';
 const linkedHeader = `:has(${linkedTitle})`;
@@ -138,11 +139,15 @@ export const calendarStyles = stylex.create({
     gap: space.s2,
   },
   // The pills list has 3px of padding above and below the actual buttons.
-  views: { minHeight: "calc(var(--control-height-touch) + 6px)" },
+  views: {
+    gridColumn: { default: null, [narrow]: "1 / -1" },
+    minHeight: "calc(var(--control-height-touch) + 6px)",
+  },
   view: { minHeight: "var(--control-height-touch)" },
   tabIcon: { display: { default: "none", [media.md]: "block" } },
   tabs: { gap: 0, minWidth: 0 },
   toolbar: {
+    containerType: "inline-size",
     display: "grid",
     gridTemplateColumns: {
       default: "auto minmax(0, 1fr)",
@@ -156,11 +161,12 @@ export const calendarStyles = stylex.create({
     borderBottomColor: colors.border,
   },
   teamSlot: {
-    gridColumn: "2",
-    gridRow: "1",
+    gridColumn: { default: "2", [narrow]: "1 / -1" },
+    gridRow: { default: "1", [narrow]: "auto" },
+    marginTop: { default: null, [narrow]: space.s2 },
     justifySelf: "end",
     minWidth: 0,
-    width: { default: "min(100%, 9rem)", [media.md]: "100%" },
+    width: { default: "min(100%, 9rem)", [media.md]: "100%", [narrow]: "100%" },
   },
   metaBar: {
     display: "flex",
@@ -168,7 +174,7 @@ export const calendarStyles = stylex.create({
     alignItems: "center",
     justifyContent: "space-between",
     gridColumn: { default: "1 / -1", [media.md]: "1 / 3" },
-    gridRow: "2",
+    gridRow: { default: "2", [narrow]: "auto" },
     minHeight: "var(--control-height-touch)",
     columnGap: space.s1,
     minWidth: 0,
@@ -192,6 +198,7 @@ export const calendarStyles = stylex.create({
   },
   controls: {
     display: "flex",
+    flexDirection: { default: "row", [narrow]: "column" },
     gap: space.s2,
     minWidth: 0,
     gridColumn: { default: "1 / -1", [media.md]: "3" },
@@ -273,13 +280,21 @@ export const calendarStyles = stylex.create({
     minWidth: 0,
   },
   group: {
+    containerType: "inline-size",
+    scrollMarginTop: "4rem",
     display: "flex",
     flexDirection: "column",
     gap: space.s1,
     minWidth: 0,
   },
+  roundAction: {
+    display: "flex",
+    justifyContent: "flex-end",
+    paddingBottom: space.s1,
+  },
   groupHeader: {
     display: "flex",
+    flexWrap: { default: "nowrap", [narrow]: "wrap" },
     alignItems: "center",
     gap: { default: space.s1, [media.md]: space.s3 },
     minHeight: "3rem",
@@ -297,6 +312,7 @@ export const calendarStyles = stylex.create({
   },
   agendaTitle: { scrollMarginTop: "7rem" },
   groupTitle: {
+    flexBasis: { default: "auto", [narrow]: "100%" },
     color: {
       default: colors.foreground,
       [linkedTitle]: colors.primary,
@@ -311,8 +327,10 @@ export const calendarStyles = stylex.create({
     fontSize: { default: "var(--text-lg)", [media.md]: "var(--text-xl)" },
   },
   officialCount: {
-    marginInlineStart: "auto",
-    textAlign: "end",
-    flexShrink: 0,
+    marginInlineStart: { default: "auto", [narrow]: 0 },
+    marginInlineEnd: { default: null, [narrow]: "auto" },
+    textAlign: { default: "end", [narrow]: "start" },
+    flexShrink: { default: 0, [narrow]: 1 },
+    flexBasis: { default: "auto", [narrow]: 0 },
   },
 });

@@ -87,7 +87,9 @@ su texto, icono o indicador, con una etiqueta explícita; no teñir todos los va
 no demuestra aprobación oficial. `emphasis` expresa reconocimiento, nunca aprobación.
 Los escudos de clubes mantienen sus colores originales, sin filtros ni recoloración,
 salvo las marcas de agua de la [superficie de partido](#superficie-de-partido)
-(gris, opacidad 0.11).
+(gris, opacidad 0.11). En las imágenes compartibles, incluida la tarjeta horizontal,
+cada escudo verificado se coloca sobre un círculo claro para dar contraste a sus zonas
+oscuras o transparentes. Si falta, las iniciales se mantienen sobre fondo grafito.
 
 El texto tiene cuatro niveles: `foreground` (principal), `muted-foreground` (labels,
 encabezados de tabla, ayudas de campo), `text-tertiary` (hints de stat, placeholders,
@@ -1372,7 +1374,9 @@ Sin resultados oficiales mostrar el total de partidos. Con resultados parciales
 usar «1 oficial de 3» o «2 oficiales de 3» y, si todos son oficiales, «3 oficiales».
 Si hay varias jornadas o fechas visibles, colocar las flechas anterior y siguiente
 junto a este resumen. En Por jornadas, el título abre una
-cuadrícula de cinco columnas con hasta 30 jornadas visibles por bloque. Empezar
+cuadrícula de hasta cinco columnas con un máximo de 30 jornadas por bloque.
+Reducir las columnas al ampliar el texto para evitar el desplazamiento horizontal.
+Las flechas verticales avanzan una fila según las columnas visibles. Empezar
 en el bloque del título pulsado, con su número destacado en lima. Mostrar los
 números publicados aunque no sean consecutivos. Ajustar el ancho si hay menos
 de cinco jornadas. Solo con más de 30, añadir el rango y las flechas de bloque.
@@ -1385,6 +1389,8 @@ Anunciar la fecha completa con año y cantidad. Las flechas recorren solo meses
 con partidos tras aplicar los filtros y se ocultan si hay un solo mes. Mantener
 el mes a la vista al desplazar los días. Conservar la lista
 completa, los filtros y la vista al saltar y llevar el foco al encabezado de destino.
+Al abrir una jornada desde un enlace compartido o un QR, enfocar y destacar el
+mismo encabezado que desde la portada sin cambiar el fragmento de la URL.
 Destacar la cabecera enlazada con un fondo tenue, un contorno interior fino y
 el título en lima. Conservar la posición del título, el recuento y las flechas.
 En Por jornadas y Agenda, el resaltado sigue el destino visible del enlace. Si
@@ -1640,6 +1646,234 @@ Cuando el estado elegido oculte todas las coincidencias por nombre, indicar
 cuántas se recuperarían y ofrecer «Quitar filtro de estado». Conservar el texto
 original y el orden del directorio. Si tampoco coincide el nombre, mostrar
 «Limpiar filtros» para restablecer ambos controles. Devolver el foco al buscador.
+
+Al ampliar el texto al 200 %, el portal se ajusta al ancho de la ventana. Los filtros y
+botones admiten varias líneas. Cuando no caben los dos equipos y el marcador en una fila,
+se apilan en orden local, marcador y visitante. Las pestañas y tablas conservan su propio
+desplazamiento horizontal sin ensanchar la página.
+
+En el cuadro de eliminatorias, cada tarjeta cabe a lo ancho de la zona desplazable.
+Las rondas, las tarjetas y sus conectores se ajustan juntos al tamaño de letra. La
+vista Lista permite leer los nombres completos y conserva el filtro de equipo y los
+marcadores de ida, vuelta y global.
+
+En el calendario, «Compartir resultado» acompaña al marcador oficial con referencia pública
+para imágenes, tanto por jornada como en agenda. El botón de la cabecera conserva el enlace a la
+página. La acción del marcador abre una hoja en móvil o un diálogo en escritorio y devuelve el
+foco al cerrarse sin perder los filtros. Si el dispositivo permite compartir archivos, «Compartir
+imagen» abre el selector del sistema. En los demás dispositivos la acción principal es «Descargar
+PNG». «Copiar enlace» ofrece una URL seleccionable si falla el portapapeles. Cancelar conserva la
+vista previa. Si el resultado deja de estar disponible, se retiran las acciones del diálogo.
+
+En las filas de «Por jornadas» y «Agenda», «Compartir partido» y «Compartir resultado»
+aparecen en la esquina superior derecha de la tarjeta en móvil, a la altura de la fecha
+u hora. El icono mide 14 px y el marco 28 × 28 px con radio de 8 px. A partir de 40 rem,
+el botón se sitúa junto al estado, con un icono de 16 px y un marco de 32 × 32 px con radio de 9 px.
+El área táctil mide 44 × 44 px. Al pasar el puntero o enfocar con el teclado se muestra
+la acción en el idioma configurado. El nombre accesible incluye la acción y ambos equipos.
+En la página individual del resultado, el botón conserva el texto.
+
+En «Por jornadas», «Compartir jornada» aparece junto al título si al menos dos encuentros
+forman una jornada completa y todos se pueden compartir. El título, el filtro y la imagen
+identifican la fase y el número de jornada. Una jornada de liga y una ronda de playoffs
+con el mismo número tienen enlaces y exportaciones independientes. Los encuentros de
+cada jornada deben ser todos futuros o todos
+oficiales. Se oculta en Agenda, en jornadas mixtas o con resultados pendientes y cuando un
+filtro deja fuera algún encuentro. Al abrir o volver a la pestaña se consulta el calendario
+público. Se actualizan los horarios y marcadores. Si cambia el conjunto de encuentros,
+su estado o su disponibilidad, se retiran el texto y las acciones.
+
+La vista previa es un texto de solo lectura en el idioma configurado. Muestra la competición
+y la jornada. Para partidos futuros, agrupa los equipos por fecha y hora local de inicio,
+con zona horaria y desfase UTC. Para resultados oficiales, ordena los marcadores por hora
+de inicio, conserva cada partido de una serie por separado y señala el origen administrativo.
+«Copiar texto» incluye un único enlace al calendario con el ancla de la jornada, sin
+filtros. «Copiar enlace» copia solo esa dirección. Si falla el portapapeles, se selecciona
+el texto completo o solo el enlace según la acción elegida, dentro de la misma vista previa.
+Cuando está disponible, «Compartir» aparece debajo de las dos acciones de copia y abre el
+menú del dispositivo. Al cancelar se conserva la vista previa y al cerrar se vuelve al botón.
+
+«Imagen única» vuelve a comprobar el calendario y compone en el navegador un PNG con
+todos los encuentros, sin pedir los PNG individuales. Publicación mide 1080 × 1350 e
+Historia 1080 × 1920. Muestra la competición, jornada, escudos y marcadores oficiales
+por partido o las fechas y horas en la zona de la competición. Los escudos verificados
+proceden del detalle público de cada encuentro. Si falta un escudo o no se puede cargar,
+solo ese equipo usa iniciales. Al cambiar de formato se reutilizan los escudos. Si un
+detalle no coincide con el calendario o deja de ser público, se retira toda la imagen.
+A partir de 11 encuentros el QR y el dominio pasan a la cabecera para dar más altura
+a los cruces. El QR apunta a la misma jornada que el enlace del texto. El texto accesible conserva los nombres completos. Se puede ampliar, descargar,
+copiar el texto o el enlace y, si el dispositivo lo admite, compartir un archivo con un
+toque. Al cerrar se libera la imagen y se vuelve al texto. Si se pierde el acceso se
+retira la vista previa. Las copias ya descargadas quedan fuera del portal.
+
+«Imágenes · ZIP» permite elegir Publicación (4:5) o Historia (9:16) antes de solicitar
+las imágenes de una jornada. Prepara un PNG por encuentro en el idioma configurado y
+los numera por orden de inicio. Muestra el avance y permite cancelar o reanudar tras un
+error. Si el servidor indica cuánto esperar al alcanzar el límite, conserva el progreso
+y reanuda desde el primer archivo pendiente. Permite cancelar durante la espera. Tras dos
+reintentos automáticos o sin un plazo válido, ofrece «Reanudar».
+Antes de ofrecer «Descargar ZIP», comprueba de nuevo cada versión y el calendario.
+Si cambia la jornada o se pierde el acceso, se descarta el archivo completo. El cierre
+del diálogo de imágenes libera los archivos temporales y vuelve al texto de la jornada.
+Al llegar la hora de inicio se vuelve a consultar la jornada programada.
+
+Si el dispositivo acepta el conjunto completo, «Compartir imágenes» abre el menú del
+sistema con los PNG individuales, en el mismo orden que el ZIP. Cuando el dispositivo lo
+permite, incluye el texto de la jornada y un único enlace directo al calendario. El envío
+siempre requiere pulsar el botón.
+«Descargar ZIP» sigue disponible si se cancela o falla el envío, o si el dispositivo solo
+acepta una imagen. Al volver a la pestaña, se ocultan ambas acciones mientras se comprueban
+las versiones y la jornada. Si siguen vigentes, se reutilizan los mismos archivos.
+
+En resultados, partidos, tablas y campeones, la imagen, su descripción, el texto compartido
+y el código de idioma del archivo siguen automáticamente el idioma configurado en Futrob.
+El diálogo permite elegir el formato y, en la tabla, la página. El enlace público es el mismo
+en ambos idiomas. Durante la carga se retiran la imagen anterior y sus acciones.
+
+Antes de ofrecer «Compartir imagen» o «Compartir imágenes», se comprueba que el
+dispositivo admite todos los archivos seleccionados por sí solos. Se usa la primera
+combinación que acepta con los mismos PNG, en este orden de preferencia.
+
+1. Título, texto y enlace.
+2. Texto y enlace sin título.
+3. Texto con el enlace al final en un único campo.
+4. Enlace sin texto.
+5. Solo imágenes.
+
+En los dos últimos casos la vista previa avisa qué se enviará. Si no se pueden adjuntar
+todos los PNG, se mantiene la descarga del PNG o del ZIP sin reducir el conjunto.
+Cada pulsación abre el menú del sistema una sola vez. Cancelar o denegar el envío
+conserva la selección. Reintentar o copiar el enlace requiere otra acción explícita.
+
+Si el servidor limita la preparación del PNG, la vista previa indica cuánto esperar
+antes de reintentar. Si no se conoce el plazo, pide esperar un momento. El reintento
+es manual y conserva el formato. Una imagen retirada deja de ofrecer reintentos.
+
+Al tocar la vista previa o activar «Ampliar imagen» con el teclado, el mismo PNG se abre
+ajustado al ancho del visor. «Tamaño real» permite recorrer los detalles en ambos ejes con
+gestos o flechas. «Ajustar al ancho» vuelve a la escala inicial. El cierre queda visible y
+devuelve el foco a la vista previa sin cambiar el formato ni la página de la tabla. La imagen
+ampliada desaparece si la vista previa deja de estar disponible.
+
+Cuando el navegador permite copiar imágenes PNG y no admite compartir archivos, «Copiar
+imagen» aparece junto a «Descargar PNG». Copia solo la imagen de la vista previa, con el formato
+y la página elegidos. La confirmación distingue la imagen del texto y del enlace. Si falla el
+portapapeles, se puede volver a intentar o descargar el PNG sin perder la selección.
+
+«Copiar texto» prepara un mensaje con los datos de la imagen y un solo
+enlace público al final. Identifica cada
+partido de una serie y conserva los nombres completos. En la tabla usa abreviaturas de las
+columnas y solo las filas de la página elegida. El texto alternativo mantiene los nombres
+completos de las columnas. «Copiar enlace» conserva la URL sola. Ambas acciones se distinguen
+en la confirmación. Si falla la copia, el mensaje aparece seleccionado en un campo de solo
+lectura y la imagen se adapta al espacio restante. El formato y la página siguen disponibles.
+La copia manual del enlace también enfoca y selecciona la URL completa en cada intento.
+Al cancelar el envío, el foco permanece en «Compartir imagen». Con texto ampliado, las
+acciones pasan a una columna desplazable bajo la cabecera y el cierre sigue visible.
+
+Al abrir el enlace público de un resultado con imágenes habilitadas, «Compartir resultado»
+es la acción principal debajo del marcador. Abre el mismo diálogo que el calendario y devuelve
+el foco al botón al cerrar. «Ver calendario completo» sigue disponible junto a la acción en
+escritorio y debajo en móvil. Si las imágenes están desactivadas, solo se ofrece el calendario.
+La página vuelve a consultar el resultado al abrir el diálogo para reflejar correcciones y retiradas.
+
+«Compartir partido» aparece en partidos futuros habilitados del calendario. Conserva los
+formatos, márgenes, equipos y controles de «Compartir resultado». En el centro se lee «VS».
+Debajo de los equipos se muestran la fecha local y la hora de inicio en lima, en formato de
+24 horas con el desfase UTC de la competición para esa fecha. No se muestra marcador ni sello
+oficial. El QR y «Copiar enlace» abren el calendario vigente. Una aprobación anterior al
+inicio sustituye la acción del partido por la del resultado al actualizar el calendario.
+
+«Compartir campeón» aparece en Portada cuando la competición finalizada permite difundir el
+título. Se mantiene la acción de enlace de la cabecera. En el PNG, la copa y el nombre de la
+competición preceden a «CAMPEÓN» en lima. Dos ramas de laurel enmarcan el escudo verificado
+o las iniciales del ganador. El nombre del equipo se ajusta a dos líneas y se conserva completo
+en el texto alternativo. El QR y «Copiar enlace» llevan a la portada. Se usan los mismos
+formatos, controles y estados del resultado.
+
+«Compartir tabla» se ofrece por tabla oficial apta en la sección Tabla. Si hay más de cinco
+equipos, el selector muestra los puestos de cada página sin mezclar grupos. Al navegar por
+las opciones se mantiene la posición de la tabla detrás del diálogo. Al cerrar se vuelve al
+botón «Compartir tabla» del mismo grupo sin desplazar el documento. El PNG conserva
+el orden oficial y destaca los puntos netos en lima. Incluye posición, nombre, partidos jugados,
+diferencia de goles o Buchholz en suizo, descuentos y retiros. El texto alternativo conserva
+los nombres completos. La tabla y el PNG indican la hora de actualización en UTC. El QR y
+«Copiar enlace» llevan a la tabla completa del grupo. Si cambia la versión, se retiran las
+acciones y se indica que hay que actualizar la página.
+
+Si la tabla tiene varias páginas, la vista ampliada permite avanzar y retroceder dentro del
+mismo grupo. Entre las flechas se anuncian los puestos visibles y la página actual. Al cambiar
+de página se ajusta la nueva imagen al ancho. Durante la carga se retira la anterior y se
+mantiene la navegación. Al cerrar el visor, el selector, la imagen, el texto y las acciones de
+compartir corresponden a la última página elegida. Se mantienen el formato y el enlace del grupo.
+
+Si hay varias páginas y la vista previa está lista, debajo del selector se ofrecen
+«Imagen única» y «Todas». «Imagen única» reúne todas las filas de la tabla o grupo en un
+PNG de Publicación (1080 × 1350) o Historia (1080 × 1920). Si la tabla ya cabe en una
+página se usa el PNG existente. La vista completa se abre en el formato seleccionado.
+Cambiarlo dentro de esa vista conserva la página y el formato de origen al volver.
+A partir de 13 equipos el QR y el dominio comparten la cabecera con la competición y la
+fecha de actualización. El resto de la zona segura queda disponible para la clasificación.
+
+En las tablas de hasta cinco equipos, cada página de las tablas largas, el ZIP y la imagen
+única, el escudo verificado va entre la posición y el nombre, sobre un círculo claro.
+Cada equipo conserva sus colores y su lugar en la clasificación, incluso si hay nombres
+iguales. Si falta un escudo o la imagen no carga, se usan las iniciales de ese equipo.
+La imagen única reutiliza los escudos al cambiar de formato y vuelve a consultarlos al
+regresar a la pestaña. Un cambio de escudo invalida todas las páginas del grupo.
+
+Antes de componer el PNG en el navegador, al cambiar de formato y al regresar a la pestaña,
+se consulta la tabla pública y se comprueban las versiones de todas las páginas del grupo.
+Durante la comprobación se ocultan las exportaciones. Un fallo temporal permite reintentar.
+Si cambia la tabla o se pierde el acceso, se retira la vista. El portal no puede revocar las copias ya
+descargadas. En tablas largas se lee cada columna de arriba abajo,
+de izquierda a derecha. La imagen destaca el primer puesto y los puntos netos. El texto
+accesible y «Copiar texto» conservan los nombres completos y el enlace del grupo.
+
+«Todas» conserva el envío por páginas.
+En navegadores sin envío de imágenes se llama «Todas · ZIP». Prepara los PNG numerados
+del grupo actual, en el formato elegido y el idioma configurado. El diálogo muestra el
+avance y permite cancelar. Si se interrumpe la preparación, «Reanudar» conserva las
+páginas listas mientras siga abierto el diálogo.
+
+En «Tabla completa», «Copiar tabla» reúne las filas de todas las páginas del grupo en
+orden oficial, con un solo encabezado, la actualización en UTC y un único enlace al final.
+Usa el idioma configurado y las mismas columnas que «Copiar texto». Está disponible
+cuando todas las páginas están listas. Si el portapapeles falla, el texto se muestra
+seleccionado para copiarlo manualmente. Se conservan la descarga y el envío de imágenes.
+
+Cuando el navegador acepta el conjunto completo, «Compartir imágenes» abre el menú
+del sistema con los PNG en orden. Si el dispositivo lo permite, incluye el nombre de la
+competición, la identificación de la tabla, la hora de actualización y el enlace del grupo.
+«Descargar ZIP» está
+disponible en cuanto estén listas todas las páginas. Si se cancela el envío o falla,
+se puede volver a intentar o descargar el ZIP. Si al regresar se comprueba el acceso,
+las acciones se ocultan hasta confirmar la misma versión. Una versión retirada invalida
+la exportación completa. Al cerrar se conservan la página y el formato y se descartan
+los archivos temporales.
+
+La propuesta de premio individual vive solo en Storybook, en «Product / Public portal /
+Player award preview». Muestra un alias ficticio, el premio, la cifra con su unidad, los
+partidos jugados, el equipo y la competición. La marca «DEMO» permanece en ambos formatos.
+Las acciones son simuladas. Si falta la decisión oficial o la autorización de difusión, la
+demo omite la identidad y la acción. La retirada durante la interacción sustituye la imagen
+y los controles por un aviso genérico. El primer puesto de un ranking y el nombre de una
+cuenta de juego no acreditan un premio ni autorizan su difusión.
+
+La vista previa del resultado oficial presenta el PNG real con texto alternativo en ES o EN.
+Publicación usa 1080 × 1350 y reserva 72 px a los lados y 96 px arriba y abajo. Historia usa
+1080 × 1920 y reserva 84 px a los lados, 250 px arriba y 320 px abajo. Ambas muestran
+competición, etapa y jornada, escudos o iniciales, nombres y marcador por partido en el orden
+oficial. Lima destaca la cifra mayor de cada partido. Un empate conserva ambas cifras blancas.
+El pie incluye Futrob, el sitio y un QR al resultado vigente. Las pestañas cambian el formato
+con teclado y la acción de retorno abre el resultado sin vista previa.
+
+La tarjeta horizontal de 1200 × 630 aparece al compartir el enlace de un resultado. Reserva
+64 px laterales. Arriba lleva la competición y la marca Futrob. En el centro, los escudos o
+iniciales y los nombres a dos líneas flanquean el marcador. En series de dos partidos, cada
+marcador tiene su propia etiqueta. El pie muestra etapa, jornada y origen oficial. La tarjeta
+enlaza directamente al resultado, sin QR ni una tercera pestaña de descarga. El texto
+alternativo conserva los nombres completos y los dos marcadores cuando corresponda.
 
 ### Estados vacíos y permisos
 

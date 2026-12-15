@@ -78,6 +78,7 @@ export interface AppDeps {
   readonly correlationLogger: CorrelationLogger;
   /** Origin of the web app, for absolute public media URLs (`WEB_BASE_URL`). */
   readonly webBaseUrl?: string;
+  readonly resultGraphicsEnabled?: boolean;
 }
 
 const DEFAULT_CORS_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"] as const;

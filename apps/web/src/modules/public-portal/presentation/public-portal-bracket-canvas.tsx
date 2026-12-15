@@ -33,7 +33,12 @@ import {
 } from "./public-portal-bracket-model.ts";
 import { bracketSideLabel, kickoffTimeOnly } from "./public-portal-model.ts";
 import { BracketChampion } from "./public-portal-bracket-champion.tsx";
-import { bracketStyles, PUBLIC_BRACKET_HEADINGS_HEIGHT } from "./public-portal-bracket.styles.ts";
+import {
+  bracketRem,
+  bracketPercent,
+  bracketStyles,
+  PUBLIC_BRACKET_HEADINGS_HEIGHT,
+} from "./public-portal-bracket.styles.ts";
 
 export const BRACKET_STATUS_ICON = {
   bye: MinusCircleIcon,
@@ -84,8 +89,6 @@ export function bracketTieTriggerProps(
         : t("portal.bracket.openTie", { round: round.number, order: encounter.order, home, away }),
   };
 }
-
-const px = (value: number) => `${value}px`;
 
 function wireStyles(
   wire: PublicBracketWire,
@@ -188,19 +191,20 @@ export function PublicBracketCanvas({
       {...applyStyles(
         bracketStyles.canvas,
         bracketStyles.canvasSize(
-          px(stage.width),
-          px(stage.height + PUBLIC_BRACKET_HEADINGS_HEIGHT),
+          `calc(min(${bracketRem(nodeWidth)}, 100cqi) * ${stage.width / nodeWidth})`,
+          bracketRem(stage.height + PUBLIC_BRACKET_HEADINGS_HEIGHT),
         ),
       )}
     >
       <svg
         aria-hidden="true"
-        height={stage.height}
+        height={bracketRem(stage.height)}
+        preserveAspectRatio="none"
         viewBox={`0 0 ${stage.width} ${stage.height}`}
-        width={stage.width}
+        width="100%"
         {...applyStyles(
           bracketStyles.wires,
-          bracketStyles.at("0px", px(PUBLIC_BRACKET_HEADINGS_HEIGHT)),
+          bracketStyles.at("0px", bracketRem(PUBLIC_BRACKET_HEADINGS_HEIGHT)),
         )}
       >
         {stage.wires.map((wire) => (
@@ -230,8 +234,8 @@ export function PublicBracketCanvas({
             <div
               {...applyStyles(
                 bracketStyles.columnHeading,
-                bracketStyles.nodeWidth(px(nodeWidth)),
-                bracketStyles.at(px(column.x), "0px"),
+                bracketStyles.nodeWidth(bracketPercent(nodeWidth, stage.width)),
+                bracketStyles.at(bracketPercent(column.x, stage.width), "0px"),
               )}
             >
               <Heading as="h3" id={headingId}>
@@ -254,8 +258,11 @@ export function PublicBracketCanvas({
                     key={node.id}
                     {...applyStyles(
                       bracketStyles.node,
-                      bracketStyles.nodeWidth(px(nodeWidth)),
-                      bracketStyles.at(px(node.x), px(node.y + PUBLIC_BRACKET_HEADINGS_HEIGHT)),
+                      bracketStyles.nodeWidth(bracketPercent(nodeWidth, stage.width)),
+                      bracketStyles.at(
+                        bracketPercent(node.x, stage.width),
+                        bracketRem(node.y + PUBLIC_BRACKET_HEADINGS_HEIGHT),
+                      ),
                     )}
                   >
                     <article
@@ -268,9 +275,13 @@ export function PublicBracketCanvas({
                     >
                       <span {...applyStyles(bracketStyles.cardMeta)}>
                         <Caption as="span">
-                          {node.encounter.officialMatchCount === 2
-                            ? `${t("portal.bracket.encounter", { order: node.encounter.order })} · ${t("bracket.twoLegs")}`
-                            : t("portal.bracket.encounter", { order: node.encounter.order })}
+                          {t("portal.bracket.encounter", { order: node.encounter.order })}
+                          {node.encounter.officialMatchCount === 2 ? (
+                            <span {...applyStyles(bracketStyles.legCount)}>
+                              {" "}
+                              · {t("bracket.twoLegs")}
+                            </span>
+                          ) : null}
                         </Caption>
                         <span {...applyStyles(hydrated && bracketStyles.cardDate)}>
                           {status !== "bye" ? (

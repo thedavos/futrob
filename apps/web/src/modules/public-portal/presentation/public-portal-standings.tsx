@@ -44,9 +44,13 @@ import { PortalStandingsSummaryStrip } from "./public-portal-standings-summary.t
 import { standingsStyles } from "./public-portal-standings.styles.ts";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
+import type { ReadStandings } from "./standings-poster-panel.tsx";
+import { StandingsShareButton } from "./standings-share-button.tsx";
+
 type Standings = GetPublicStandingsResponse["standings"];
 
 export function PortalStandingsView({
+  readStandings,
   portalRef,
   returnTo,
   share,
@@ -56,6 +60,7 @@ export function PortalStandingsView({
   readonly timeZone?: string;
   readonly portalRef?: PortalRef;
   readonly share?: PortalShareTarget;
+  readonly readStandings?: ReadStandings;
   readonly standings: Standings;
   readonly returnTo?: PortalStandingTarget;
 }) {
@@ -172,6 +177,8 @@ export function PortalStandingsView({
             id={`${tableId}-${index}`}
             isSwiss={isSwiss}
             portalRef={portalRef}
+            readStandings={readStandings}
+            updatedAt={standings.updatedAt}
             share={share}
             // The public contract carries no stage ids: position plus label is the identity.
             key={`${index}:${table.groupLabel ?? ""}`}
@@ -193,6 +200,8 @@ export function PortalStandingsView({
 
 /** One table: a league or Swiss stage, or one group with its own positions and cut (#359). */
 function PortalStandingsTable({
+  readStandings,
+  updatedAt,
   showDetails,
   groups,
   groupIndex,
@@ -205,6 +214,8 @@ function PortalStandingsTable({
   share,
   table,
 }: {
+  readonly readStandings?: ReadStandings;
+  readonly updatedAt: string | null;
   readonly showDetails: boolean;
   readonly groups: readonly Destination[];
   readonly groupIndex: number | undefined;
@@ -227,6 +238,7 @@ function PortalStandingsTable({
   const signed = getNumberFormat(locale, { signDisplay: "exceptZero" });
   const crest = applyStyles(standingsStyles.crest);
   const cut = publicStandingsCut(table);
+  const anchor = table.tableRef ?? table.graphic?.ref;
   const { groupLabel, stageKind } = table;
   const returnRef =
     target?.tableIndex === tableIndex &&
@@ -236,7 +248,7 @@ function PortalStandingsTable({
       : undefined;
 
   return (
-    <div {...applyStyles(standingsStyles.groupTable)}>
+    <div id={anchor ? "table-" + anchor : undefined} {...applyStyles(standingsStyles.groupTable)}>
       {groupIndex !== undefined ? (
         <StandingsGroupHeader
           id={groupHeadingId}
@@ -245,6 +257,7 @@ function PortalStandingsTable({
           share={share}
         />
       ) : null}
+      <StandingsShareButton {...{ updatedAt, portalRef, readStandings, table }} />
       <Table containerLabelledBy={groupIndex !== undefined ? groupHeadingId : headingId} id={id}>
         <PortalStandingsHeader isSwiss={isSwiss} />
         <TableBody>

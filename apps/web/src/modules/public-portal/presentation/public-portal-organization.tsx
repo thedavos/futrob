@@ -45,7 +45,7 @@ import { organizationStyles as styles } from "./public-portal-organization.style
 type Organization = GetPublicOrganizationResponse["organization"];
 
 /** The portal's chrome without a competition: brand bar, page body and footer. */
-function OrganizationFrame({
+export function PortalStandaloneFrame({
   children,
   organization,
   origin,
@@ -56,7 +56,7 @@ function OrganizationFrame({
 }) {
   const { t } = useI18n();
   return (
-    <div {...applyStyles(layoutStyles.page)}>
+    <div data-slot="public-portal" {...applyStyles(layoutStyles.page)}>
       <header {...applyStyles(layoutStyles.headerBand)}>
         <div {...applyStyles(layoutStyles.topBarBorder)}>
           <div {...applyStyles(layoutStyles.container, layoutStyles.topBar)}>
@@ -130,7 +130,7 @@ export function PortalOrganizationView({
 }) {
   const { t } = useI18n();
   return (
-    <OrganizationFrame organization={organization} origin={origin}>
+    <PortalStandaloneFrame organization={organization} origin={origin}>
       {competitions.length ? (
         <CompetitionDirectory
           key={organization.slug}
@@ -144,7 +144,7 @@ export function PortalOrganizationView({
           title={t("portal.organization.empty.title")}
         />
       )}
-    </OrganizationFrame>
+    </PortalStandaloneFrame>
   );
 }
 
@@ -292,7 +292,7 @@ function CompetitionDirectory({
 export function PortalOrganizationLoading() {
   const { t } = useI18n();
   return (
-    <OrganizationFrame>
+    <PortalStandaloneFrame>
       <PortalBusy label={t("portal.organization.loading")}>
         <div {...applyStyles(styles.loadingRow)}>
           <Skeleton {...applyStyles(styles.logoBone)} />
@@ -306,7 +306,7 @@ export function PortalOrganizationLoading() {
           ))}
         </ul>
       </PortalBusy>
-    </OrganizationFrame>
+    </PortalStandaloneFrame>
   );
 }
 
@@ -314,7 +314,7 @@ export function PortalOrganizationLoading() {
 export function PortalOrganizationError({ onRetry }: { readonly onRetry: () => void }) {
   const { t } = useI18n();
   return (
-    <OrganizationFrame>
+    <PortalStandaloneFrame>
       <EmptyState fill>
         <EmptyStateCopy>
           <PageHeaderTitle className={typography.title}>
@@ -328,7 +328,7 @@ export function PortalOrganizationError({ onRetry }: { readonly onRetry: () => v
           </Button>
         </EmptyStateActions>
       </EmptyState>
-    </OrganizationFrame>
+    </PortalStandaloneFrame>
   );
 }
 
@@ -336,7 +336,7 @@ export function PortalOrganizationError({ onRetry }: { readonly onRetry: () => v
 export function PortalOrganizationNotFound() {
   const { t } = useI18n();
   return (
-    <OrganizationFrame>
+    <PortalStandaloneFrame>
       <EmptyState fill>
         <EmptyStateIcon>
           <img alt="" data-outline="none" decoding="async" loading="lazy" src={venueUrl} />
@@ -355,6 +355,6 @@ export function PortalOrganizationNotFound() {
           </Button>
         </EmptyStateActions>
       </EmptyState>
-    </OrganizationFrame>
+    </PortalStandaloneFrame>
   );
 }

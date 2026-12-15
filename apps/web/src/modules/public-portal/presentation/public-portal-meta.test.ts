@@ -2,10 +2,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import {
   portalHead,
+  portalResultHead,
   portalOrganizationHead,
   portalSectionAt,
   portalTeamHead,
 } from "./public-portal-meta.ts";
+
+import { portalRefFixture, publicResultFixture } from "./public-portal.fixtures.ts";
 
 const t = createTranslator("es");
 const ref = { organizationSlug: "liga-norte", competitionKey: "copa-1" };
@@ -136,5 +139,37 @@ describe("portalSectionAt", () => {
     expect(portalSectionAt(ref, "/liga-norte/copa-1/")).toBe("cover");
     expect(portalSectionAt(ref, "/liga-norte/copa-1/rules")).toBe("rules");
     expect(portalSectionAt(ref, "/liga-norte/otra/rules")).toBeNull();
+  });
+});
+
+describe("result link preview", () => {
+  const data = { ref: portalRefFixture, result: publicResultFixture };
+  it.each([
+    ["es", "Partido"],
+    ["en", "Match"],
+  ] as const)("links one localized %s card to the stable public result", (locale, slot) => {
+    const head = portalResultHead(
+      { ...data, socialPreview: true },
+      locale,
+      createTranslator(locale),
+    );
+    const { url, version, ref } = data.result;
+    const image = `https://futrob.app/media/public/organizations/liga-norte/competitions/cmp_apertura/results/${ref}/social.png?locale=${locale}&v=${version}`;
+    expect(metaContent(head, "og:url")).toBe(url);
+    expect(head.links).toEqual([{ rel: "canonical", href: url }]);
+    expect(metaContent(head, "og:image")).toBe(image);
+    expect(metaContent(head, "og:image:type")).toBe("image/png");
+    expect(metaContent(head, "og:image:width")).toBe("1200");
+    expect(metaContent(head, "og:image:height")).toBe("630");
+    expect(metaContent(head, "twitter:image")).toBe(image);
+    const alt = metaContent(head, "og:image:alt");
+    expect(alt).toContain(`${slot} 1 · Atlético Norte 2–1 Real Sur`);
+    expect(alt).toContain(`${slot} 2 · Atlético Norte 0–3 Real Sur`);
+    expect(metaContent(head, "twitter:image:alt")).toBe(alt);
+  });
+  it("inherits the site image without an explicit opt-in", () => {
+    const head = portalResultHead(data, "es", t);
+    expect(metaContent(head, "og:image")).toBeUndefined();
+    expect(metaContent(head, "twitter:image")).toBeUndefined();
   });
 });

@@ -206,8 +206,10 @@ export function BracketNavigation({
   );
 }
 
+const narrow = "@container (max-width: 17rem)";
 const styles = stylex.create({
   toolbar: {
+    containerType: "inline-size",
     position: "relative",
     display: "grid",
     alignItems: "center",
@@ -218,8 +220,12 @@ const styles = stylex.create({
     columnGap: { default: space.s3, [media.sm]: space.s4 },
     rowGap: space.s2,
   },
-  views: { minHeight: "calc(var(--control-height-touch) + 6px)" },
+  views: {
+    gridColumn: { default: null, [narrow]: "1 / -1" },
+    minHeight: "calc(var(--control-height-touch) + 6px)",
+  },
   links: {
+    gridColumn: { default: null, [narrow]: "1 / -1" },
     display: "flex",
     padding: 3,
     backgroundColor: colors.muted,
@@ -236,7 +242,11 @@ const styles = stylex.create({
     borderRadius: "var(--corner-md)",
   },
   active: { backgroundColor: colors.background, color: colors.foreground },
-  filter: { gridColumn: "-2", gridRow: "1", minWidth: 0 },
+  filter: {
+    gridColumn: { default: "-2", [narrow]: "1 / -1" },
+    gridRow: { default: "1", [narrow]: "auto" },
+    minWidth: 0,
+  },
   trigger: {
     color: colors.foreground,
     fontSize: "var(--text-sm)",
@@ -294,7 +304,8 @@ const styles = stylex.create({
   },
   context: {
     gridColumn: { default: "1 / -1", [media.sm]: "2" },
-    gridRow: { default: "2", [media.sm]: "1" },
+    gridRow: { default: "2", [media.sm]: "1", [narrow]: "auto" },
+    flexWrap: "wrap",
     display: "flex",
     minWidth: 0,
     alignItems: "center",

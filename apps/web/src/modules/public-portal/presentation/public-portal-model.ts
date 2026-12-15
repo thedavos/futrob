@@ -227,8 +227,18 @@ export function calendarDayLabel(
   return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
 }
 
-export interface CalendarRound {
-  readonly roundNumber: number;
+type RoundIdentity = Pick<PublicCalendarEntryDto, "roundNumber" | "roundRef" | "stageKind">;
+
+export function calendarRoundId(round: RoundIdentity) {
+  return "round-" + (round.roundRef ?? round.roundNumber);
+}
+
+export function calendarRoundLabel(round: RoundIdentity, t: Translator) {
+  const label = t("portal.calendar.round", { round: round.roundNumber });
+  return round.stageKind ? t(`competitionRules.stage.${round.stageKind}`) + " · " + label : label;
+}
+
+export interface CalendarRound extends RoundIdentity {
   readonly entries: readonly PublicCalendarEntryDto[];
 }
 
@@ -238,26 +248,36 @@ export interface CalendarDayGroup {
   readonly entries: readonly PublicCalendarEntryDto[];
 }
 
-export function calendarRoundId(round: number) {
-  return `calendar-round-${round}`;
-}
-
 /** Rounds in order, each with its Encounters by kick-off. */
 export function calendarRounds(
   entries: readonly PublicCalendarEntryDto[],
 ): readonly CalendarRound[] {
-  const byRound = new Map<number, PublicCalendarEntryDto[]>();
+  const byRound = new Map<string, PublicCalendarEntryDto[]>();
   for (const entry of entries) {
-    const round = byRound.get(entry.roundNumber) ?? [];
+    const key = calendarRoundId(entry);
+    const round = byRound.get(key) ?? [];
     round.push(entry);
-    byRound.set(entry.roundNumber, round);
+    byRound.set(key, round);
   }
-  return [...byRound.entries()]
-    .sort(([left], [right]) => left - right)
-    .map(([roundNumber, round]) => ({
-      roundNumber,
-      entries: [...round].sort(kickoffOrder(TIME_SORT_DIRECTION.asc)),
-    }));
+  return [...byRound.values()]
+    .map((round) => {
+      const { roundNumber, roundRef, stageKind } = round[0]!;
+      return {
+        roundNumber,
+        roundRef,
+        stageKind,
+        entries: round.sort(kickoffOrder(TIME_SORT_DIRECTION.asc)),
+      };
+    })
+    .sort(
+      (left, right) =>
+        Number(isElimination(left)) - Number(isElimination(right)) ||
+        left.roundNumber - right.roundNumber,
+    );
+}
+
+function isElimination(round: RoundIdentity) {
+  return round.stageKind === "playoffs" || round.stageKind === "knockout";
 }
 
 /** Encounters grouped by competition local calendar date, chronological. */
@@ -295,7 +315,7 @@ export function calendarTeamNames(
 
 export interface PortalCalendarFilters {
   readonly team: string | null;
-  readonly round: number | null;
+  readonly round: string | null;
   readonly status: PublicEncounterStatusDto | null;
 }
 
@@ -311,7 +331,7 @@ export function filterCalendarEntries(
     ) {
       return false;
     }
-    if (filters.round !== null && entry.roundNumber !== filters.round) {
+    if (filters.round !== null && calendarRoundId(entry) !== filters.round) {
       return false;
     }
     if (filters.status !== null && entry.status !== filters.status) {

@@ -90,6 +90,7 @@ export function PortalEmptySection({
 
 const styles = stylex.create({
   empty: {
+    containerType: "inline-size",
     display: "grid",
     gridTemplateColumns: {
       default: "3.75rem minmax(0, 1fr)",
@@ -105,10 +106,13 @@ const styles = stylex.create({
     objectFit: "contain",
   },
   emptyCopy: {
+    gridColumn: { default: null, "@container (max-width: 15rem)": "1 / -1" },
+    overflowWrap: "anywhere",
     alignItems: "flex-start",
     gap: space.s1,
   },
   emptyLink: {
+    overflowWrap: "anywhere",
     gridColumn: { default: "1 / -1", [media.sm]: "auto" },
     display: "flex",
     alignItems: "center",

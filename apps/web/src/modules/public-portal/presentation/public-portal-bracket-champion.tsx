@@ -11,6 +11,8 @@ import {
 import { matchStyles } from "./public-portal-bracket-match.styles.ts";
 import {
   bracketStyles as styles,
+  bracketPercent,
+  bracketRem,
   PUBLIC_BRACKET_HEADINGS_HEIGHT,
 } from "./public-portal-bracket.styles.ts";
 
@@ -56,8 +58,13 @@ export function BracketChampion({
       {...applyStyles(
         canvas ? styles.champion : styles.listChampion,
         championName !== null && styles.championWon,
-        canvas && styles.nodeWidth(`${PUBLIC_BRACKET_GEOMETRY.championWidth}px`),
-        canvas && styles.at(`${champion.x}px`, `${champion.y + PUBLIC_BRACKET_HEADINGS_HEIGHT}px`),
+        canvas &&
+          styles.nodeWidth(bracketPercent(PUBLIC_BRACKET_GEOMETRY.championWidth, stage.width)),
+        canvas &&
+          styles.at(
+            bracketPercent(champion.x, stage.width),
+            bracketRem(champion.y + PUBLIC_BRACKET_HEADINGS_HEIGHT),
+          ),
       )}
     >
       <TrophyIcon

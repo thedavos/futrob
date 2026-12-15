@@ -212,6 +212,7 @@ export function PublicPortalLayout({
         aria-busy={busyLabel ? true : undefined}
         aria-label={busyLabel}
         role={busyLabel ? "group" : undefined}
+        data-slot="public-portal"
         {...applyStyles(layoutStyles.page)}
       >
         <header {...applyStyles(layoutStyles.headerBand)}>

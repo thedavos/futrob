@@ -15,7 +15,7 @@ import type { Destination } from "./public-portal-group-navigation.tsx";
 import { groupNavigationStyles as styles } from "./public-portal-group-navigation.styles.ts";
 
 const PAGE_SIZE = 30;
-const COLUMNS = 5;
+const MAX_COLUMNS = 5;
 
 type DayDestination = CalendarDayGroup & Destination;
 type RoundDestination = CalendarRound & Destination;
@@ -34,6 +34,17 @@ interface PickerPageProps {
   readonly onJump: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }
 
+// Measure on vertical navigation so resizing an open grid never leaves a stale step.
+function rowStep(links: HTMLCollection, columns: number) {
+  const first = links.item(0);
+  if (!(first instanceof HTMLElement)) return columns;
+  for (let i = 1; i < columns; i++) {
+    const cell = links.item(i);
+    if (cell instanceof HTMLElement && cell.offsetTop !== first.offsetTop) return i;
+  }
+  return columns;
+}
+
 function moveFocus(event: KeyboardEvent<HTMLAnchorElement>, index: number, columns: number) {
   const links = event.currentTarget.parentElement?.children;
   if (!links || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -48,10 +59,10 @@ function moveFocus(event: KeyboardEvent<HTMLAnchorElement>, index: number, colum
       next = index - 1;
       break;
     case "ArrowUp":
-      next = index - columns;
+      next = index - rowStep(links, columns);
       break;
     case "ArrowDown":
-      next = index + columns;
+      next = index + rowStep(links, columns);
       break;
     case "Home":
       next = 0;
@@ -135,6 +146,8 @@ function RoundGrid({
   const [page, setPage] = useState(Math.floor(index / PAGE_SIZE));
   const start = page * PAGE_SIZE;
   const visible = rounds.slice(start, start + PAGE_SIZE);
+  // A number alone cannot distinguish the league from the knockout stage.
+  const repeated = new Set(rounds.map((round) => round.roundNumber)).size < rounds.length;
   const first = visible[0];
   const last = visible.at(-1);
   if (!first || !last) return null;
@@ -147,10 +160,12 @@ function RoundGrid({
           label={
             first === last
               ? first.title
-              : t("portal.calendar.roundRange", {
-                  first: first.roundNumber,
-                  last: last.roundNumber,
-                })
+              : repeated
+                ? `${first.title} – ${last.title}`
+                : t("portal.calendar.roundRange", {
+                    first: first.roundNumber,
+                    last: last.roundNumber,
+                  })
           }
           previousLabel={t("portal.calendar.previousBlock")}
           nextLabel={t("portal.calendar.nextBlock")}
@@ -158,7 +173,7 @@ function RoundGrid({
           next={hasNext ? () => setPage(page + 1) : undefined}
         />
       ) : null}
-      <div {...applyStyles(styles.roundGrid, rounds.length < COLUMNS && styles.shortGrid)}>
+      <div {...applyStyles(!repeated && styles.roundGrid)}>
         {visible.map((round, offset) => {
           const selected = start + offset === index;
           return (
@@ -168,11 +183,15 @@ function RoundGrid({
               href={`#${round.id}`}
               aria-label={round.title}
               aria-current={selected ? "location" : undefined}
-              onKeyDown={(event) => moveFocus(event, offset, COLUMNS)}
+              onKeyDown={(event) => moveFocus(event, offset, repeated ? 1 : MAX_COLUMNS)}
               onClick={onJump}
-              {...applyStyles(typography.label, styles.roundCell, selected && styles.currentRound)}
+              {...applyStyles(
+                typography.label,
+                repeated ? styles.dayRow : styles.roundCell,
+                selected && styles.currentRound,
+              )}
             >
-              {round.roundNumber}
+              {repeated ? round.title : round.roundNumber}
             </a>
           );
         })}
@@ -301,7 +320,9 @@ export function CalendarPicker({
         aria-label={label}
         className={[
           styles.calendarPopup,
-          sections.kind === "rounds" && sections.groups.length < COLUMNS && styles.shortPopup,
+          sections.kind === "rounds" &&
+            sections.groups.length < MAX_COLUMNS &&
+            styles.shortPopup(sections.groups.length),
           sections.kind === "agenda" && styles.dayPopup,
         ]}
         initialFocus={initialFocus}

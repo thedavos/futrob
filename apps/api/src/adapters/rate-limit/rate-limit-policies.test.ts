@@ -35,6 +35,11 @@ describe("rate-limit policies", () => {
         actorMaxAttempts: 20,
         ipMaxAttempts: 20,
       },
+      [RATE_LIMIT_POLICY.publicResultGraphic]: {
+        windowSeconds: 60,
+        actorMaxAttempts: 20,
+        ipMaxAttempts: 20,
+      },
       [RATE_LIMIT_POLICY.publicCompetitionExplore]: {
         windowSeconds: 60,
         actorMaxAttempts: 30,

@@ -228,6 +228,13 @@ export function defineOfficialResultContract(
       expect(match?.slots.every((slot) => !("players" in slot))).toBe(true);
       expect(scores.some((row) => row.encounterId === voidedEncounter)).toBe(false);
       expect(scores.some((row) => row.encounterId === otherOrgEncounter)).toBe(false);
+      const history = await harness.results.listScoresByCompetition(
+        tenant.competitionId,
+        tenant.organizationId,
+        { includeVoided: true },
+      );
+      expect(history.find((row) => row.encounterId === voidedEncounter)?.status).toBe("voided");
+      expect(history.some((row) => row.encounterId === otherOrgEncounter)).toBe(false);
     });
   });
 }

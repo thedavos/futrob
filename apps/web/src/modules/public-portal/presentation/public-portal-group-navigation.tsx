@@ -16,14 +16,12 @@ export interface Destination {
 }
 
 // Client navigation scrolls to a fragment but leaves keyboard focus on the document.
+export function focusGroupOnEntry(heading: HTMLElement | null) {
+  if (heading && document.activeElement === document.body) heading.focus({ preventScroll: true });
+}
+
 export function focusLinkedGroup(heading: HTMLElement | null) {
-  if (
-    heading &&
-    document.activeElement === document.body &&
-    window.location.hash === `#${heading.id}`
-  ) {
-    heading.focus({ preventScroll: true });
-  }
+  if (heading && window.location.hash === `#${heading.id}`) focusGroupOnEntry(heading);
 }
 
 // Render the options inside the lazy popup, not once per header on long pages.

@@ -14130,9 +14130,16 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "origin"
-              ]
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": false,
+            "name": "roundRef",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(origin|share|graphics|fixtures)(,(origin|share|graphics|fixtures))*$"
             },
             "required": false,
             "name": "include",
@@ -14176,7 +14183,115 @@
           "public-portal"
         ],
         "summary": "Read the calendar and official scores of a published competition",
-        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With `include=origin`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches.",
+        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With `include=origin`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches. Adding `share` to the comma-separated include list requires a listed competition, adds resultRef to official entries only and overrides caching with no-store. With graphics, fixtures or share, roundRef identifies a fixture round independently of its display number and stageKind names the stage. The graphics option keeps direct calendar access, uses no-store and adds resultRef only when graphics are enabled for a listed competition. The fixtures option also uses no-store and adds fixtureRef for a future, paired encounter without a result in a listed competition in play, only when graphics are enabled. An optional roundRef selects one listed round with a graphicVersions map keyed by eligible result and fixture references. This distribution read requires enabled graphics, uses no-store and omits private revisions.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/champions/{championRef}/graphic": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "championRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feed",
+                "story"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "es",
+                "en"
+              ]
+            },
+            "required": true,
+            "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1080 × 1350 feed or 1080 × 1920 story",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicChampionGraphic",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read the official champion as a PNG",
+        "description": "Anonymous and no-store. Use championGraphic.version from getPublicCover (include=graphics) as v. Stale versions, unavailable champions and disabled graphics return the same 404.",
         "security": []
       }
     },
@@ -14205,6 +14320,17 @@
             "required": true,
             "name": "competitionKey",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "graphics"
+              ]
+            },
+            "required": false,
+            "name": "include",
+            "in": "query"
           }
         ],
         "responses": {
@@ -14222,6 +14348,9 @@
                 "$ref": "#/components/headers/RequestId"
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
           },
           "404": {
             "description": "The organization or competition is unknown, the competition belongs to another organization, or it is not published",
@@ -14244,7 +14373,183 @@
           "public-portal"
         ],
         "summary": "Read the complete public cover of a published competition in one request",
-        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. Enforces the publication gate once and returns the hero summary (`coverImageUrl`, `progress`, `championName`), official standings (with tables, deductions and team refs), calendar entries with administrative origin, and bounded individual leaders (`scorer`, `assister`, `rating`).",
+        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. Enforces the publication gate once and returns the hero summary (`coverImageUrl`, `progress`, `championName`), official standings (with tables, deductions and team refs), calendar entries with administrative origin, and bounded individual leaders (`scorer`, `assister`, `rating`). Use `include=graphics` for the optional champion graphic on a finished listed competition. This opt-in read uses no-store.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/fixtures/{fixtureRef}": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "fixtureRef",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public kickoff and both named sides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPublicFixtureResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicFixture",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read an upcoming fixture for a share graphic",
+        "description": "Anonymous and no-store. Only for listed competitions in play with graphics enabled. The link opens the current calendar. Kickoff uses the competition time zone.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/fixtures/{fixtureRef}/graphic": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "fixtureRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feed",
+                "story"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "es",
+                "en"
+              ]
+            },
+            "required": true,
+            "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1080 × 1350 feed or 1080 × 1920 story",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicFixtureGraphic",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read the upcoming fixture as a PNG",
+        "description": "Anonymous and no-store. Use the version from getPublicFixture as v. Stale versions, unavailable fixtures and disabled graphics return the same 404.",
         "security": []
       }
     },
@@ -14346,6 +14651,206 @@
         "security": []
       }
     },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/results/{resultRef}": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "resultRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "social"
+              ]
+            },
+            "required": false,
+            "name": "include",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public teams and official scores in fixture order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPublicResultResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "description": "No result available for public sharing at this address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "operationId": "getPublicResult",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read a shareable official result",
+        "description": "Anonymous, no-store. Requires a listed, published, paused or finished competition and a current approved result in its active fixture. The link survives corrections. The opaque version tracks changes to the projection. With include=social, socialPreview is true only when social images are enabled.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/results/{resultRef}/graphic": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "resultRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feed",
+                "story",
+                "social"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "es",
+                "en"
+              ]
+            },
+            "required": true,
+            "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1080 × 1350 feed, 1080 × 1920 story or 1200 × 630 social card",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicResultGraphic",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read the current official result as a PNG",
+        "description": "Anonymous and no-store. Use the version from getPublicResult as v. Stale versions, unavailable results and disabled graphics return the same 404.",
+        "security": []
+      }
+    },
     "/public/organizations/{organizationSlug}/competitions/{competitionKey}/rules": {
       "get": {
         "parameters": [
@@ -14443,7 +14948,7 @@
           {
             "schema": {
               "type": "string",
-              "pattern": "^(tables|deductions|team_refs)(,(tables|deductions|team_refs))*$"
+              "pattern": "^(tables|deductions|team_refs|graphics|crests)(,(tables|deductions|team_refs|graphics|crests))*$"
             },
             "required": false,
             "name": "include",
@@ -14487,7 +14992,115 @@
           "public-portal"
         ],
         "summary": "Read the official table of a published competition",
-        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. `include` is a comma-separated list. `tables` adds one table per league, group or Swiss stage; without it the response omits `tables` and `rows` is the first table, the shape older clients accept (#359). `deductions` adds `pointsDeducted` (points active sanctions took away, already out of `points`; never the sanction) and `team_refs` adds `teamRef` to every row, `rows` included (#368).",
+        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. `include` is a comma-separated list. `tables` adds one table per league, group or Swiss stage; without it the response omits `tables` and `rows` is the first table, the shape older clients accept (#359). `deductions` adds `pointsDeducted` (points active sanctions took away, already out of `points`; never the sanction) and `team_refs` adds `teamRef` to every row, `rows` included (#368). With tables and deductions, graphics includes a stable tableRef even when sharing is disabled and opts into versioned five-row pages of complete, listed official tables and no-store. Adding crests includes ordered public crest URLs only inside an eligible graphic.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/standings/{tableRef}/graphic": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "tableRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feed",
+                "story"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "es",
+                "en"
+              ]
+            },
+            "required": true,
+            "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1080 × 1350 feed or 1080 × 1920 story",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicStandingsGraphic",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read an official standings page as a PNG",
+        "description": "Anonymous and no-store. Use one page version from getPublicStandings (include=tables,deductions,graphics) as v. Stale versions, unavailable tables and disabled graphics return the same 404.",
         "security": []
       }
     },
@@ -15998,6 +16611,7 @@
               "invitation-public-preview",
               "player-search",
               "public-club-search",
+              "public-result-graphic",
               "public-competition-explore"
             ]
           },
@@ -35402,6 +36016,28 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "roundRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "stageKind": {
+                      "type": "string",
+                      "enum": [
+                        "league",
+                        "groups",
+                        "knockout",
+                        "playoffs",
+                        "swiss"
+                      ]
+                    },
+                    "fixtureRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "resultRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
                     "roundNumber": {
                       "type": "integer",
                       "exclusiveMinimum": 0
@@ -35480,6 +36116,13 @@
               "entries"
             ],
             "additionalProperties": false
+          },
+          "graphicVersions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         },
         "required": [
@@ -35649,6 +36292,55 @@
       "GetPublicCoverResponse": {
         "type": "object",
         "properties": {
+          "championGraphic": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "competitionName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "champion": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "ref",
+              "url",
+              "version",
+              "competitionName",
+              "champion"
+            ],
+            "additionalProperties": false
+          },
           "competition": {
             "type": "object",
             "properties": {
@@ -35807,6 +36499,51 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "tableRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "graphic": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{22}$"
+                        },
+                        "crestUrls": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          }
+                        },
+                        "competitionName": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "versions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "minItems": 1
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "competitionName",
+                        "url",
+                        "versions"
+                      ],
+                      "additionalProperties": false
+                    },
                     "stageKind": {
                       "type": [
                         "string",
@@ -36089,6 +36826,28 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "roundRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "stageKind": {
+                      "type": "string",
+                      "enum": [
+                        "league",
+                        "groups",
+                        "knockout",
+                        "playoffs",
+                        "swiss"
+                      ]
+                    },
+                    "fixtureRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "resultRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
                     "roundNumber": {
                       "type": "integer",
                       "exclusiveMinimum": 0
@@ -36380,6 +37139,110 @@
         ],
         "additionalProperties": false
       },
+      "GetPublicFixtureResponse": {
+        "type": "object",
+        "properties": {
+          "fixture": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "competitionName": {
+                "type": "string"
+              },
+              "stageKind": {
+                "type": "string",
+                "enum": [
+                  "league",
+                  "groups",
+                  "knockout",
+                  "playoffs",
+                  "swiss"
+                ]
+              },
+              "roundNumber": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "home": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              },
+              "away": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22}$"
+              },
+              "scheduledStartAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "timeZone": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "version",
+              "url",
+              "competitionName",
+              "stageKind",
+              "roundNumber",
+              "home",
+              "away",
+              "ref",
+              "scheduledStartAt",
+              "timeZone"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "fixture"
+        ],
+        "additionalProperties": false
+      },
       "GetPublicOrganizationResponse": {
         "type": "object",
         "properties": {
@@ -36573,6 +37436,143 @@
         ],
         "additionalProperties": false
       },
+      "GetPublicResultResponse": {
+        "type": "object",
+        "properties": {
+          "socialPreview": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "competitionName": {
+                "type": "string"
+              },
+              "stageKind": {
+                "type": "string",
+                "enum": [
+                  "league",
+                  "groups",
+                  "knockout",
+                  "playoffs",
+                  "swiss"
+                ]
+              },
+              "roundNumber": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "home": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              },
+              "away": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22}$"
+              },
+              "score": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "homeGoals": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "awayGoals": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "homeGoals",
+                    "awayGoals"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 2
+              },
+              "resultOrigin": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "manual_result",
+                  "walkover",
+                  "administrative_defeat",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "url",
+              "competitionName",
+              "stageKind",
+              "roundNumber",
+              "home",
+              "away",
+              "ref",
+              "score",
+              "resultOrigin"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
       "GetPublicRulesResponse": {
         "type": "object",
         "properties": {
@@ -36750,6 +37750,51 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "tableRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "graphic": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{22}$"
+                        },
+                        "crestUrls": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          }
+                        },
+                        "competitionName": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "versions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "minItems": 1
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "competitionName",
+                        "url",
+                        "versions"
+                      ],
+                      "additionalProperties": false
+                    },
                     "stageKind": {
                       "type": [
                         "string",
@@ -37067,6 +38112,28 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "roundRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "stageKind": {
+                      "type": "string",
+                      "enum": [
+                        "league",
+                        "groups",
+                        "knockout",
+                        "playoffs",
+                        "swiss"
+                      ]
+                    },
+                    "fixtureRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "resultRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
                     "roundNumber": {
                       "type": "integer",
                       "exclusiveMinimum": 0
@@ -47049,6 +48116,28 @@
       "PublicCalendarEntry": {
         "type": "object",
         "properties": {
+          "roundRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
+          "stageKind": {
+            "type": "string",
+            "enum": [
+              "league",
+              "groups",
+              "knockout",
+              "playoffs",
+              "swiss"
+            ]
+          },
+          "fixtureRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
+          "resultRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
           "roundNumber": {
             "type": "integer",
             "exclusiveMinimum": 0
@@ -47658,6 +48747,51 @@
       "PublicStandingTable": {
         "type": "object",
         "properties": {
+          "tableRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
+          "graphic": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22}$"
+              },
+              "crestUrls": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uri"
+                }
+              },
+              "competitionName": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "ref",
+              "competitionName",
+              "url",
+              "versions"
+            ],
+            "additionalProperties": false
+          },
           "stageKind": {
             "type": [
               "string",
@@ -47819,6 +48953,28 @@
             "items": {
               "type": "object",
               "properties": {
+                "roundRef": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{22}$"
+                },
+                "stageKind": {
+                  "type": "string",
+                  "enum": [
+                    "league",
+                    "groups",
+                    "knockout",
+                    "playoffs",
+                    "swiss"
+                  ]
+                },
+                "fixtureRef": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{22}$"
+                },
+                "resultRef": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{22}$"
+                },
                 "roundNumber": {
                   "type": "integer",
                   "exclusiveMinimum": 0

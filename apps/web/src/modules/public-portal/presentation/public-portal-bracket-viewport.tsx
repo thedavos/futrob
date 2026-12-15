@@ -49,10 +49,15 @@ const styles = stylex.create({
   },
 });
 
+function canvasWidth(element: HTMLElement, logicalWidth: number) {
+  return element.firstElementChild?.getBoundingClientRect().width || logicalWidth;
+}
+
 // The marker describes the visible column, never the competition's progress.
-function visibleRound(element: HTMLElement, stage: PublicBracketStageLayout) {
+function visibleRound(element: HTMLElement, stage: PublicBracketStageLayout, width: number) {
+  const scale = width / stage.width;
   const { nodeWidth } = PUBLIC_BRACKET_GEOMETRY;
-  const middle = element.scrollLeft + element.clientWidth / 2;
+  const middle = (element.scrollLeft + element.clientWidth / 2) / scale;
   const active = document.activeElement;
   if (active instanceof HTMLElement && element.contains(active) && active.dataset.round) {
     const card = active.getBoundingClientRect();
@@ -60,9 +65,8 @@ function visibleRound(element: HTMLElement, stage: PublicBracketStageLayout) {
     if (card.left >= viewport.left && card.right <= viewport.right) return active.dataset.round;
   }
   // Multiple columns can fit side by side on wide screens.
-  if (element.clientWidth >= nodeWidth * 2) return "";
-  if (stage.champion && element.scrollLeft + element.clientWidth >= stage.width - 1)
-    return "champion";
+  if (element.clientWidth >= nodeWidth * 2 * scale) return "";
+  if (stage.champion && element.scrollLeft + element.clientWidth >= width - 1) return "champion";
   const column = stage.columns.find(({ x }) => middle >= x && middle <= x + nodeWidth);
   return column ? String(column.round.number) : "";
 }
@@ -93,6 +97,7 @@ export function BracketViewport({
     const element = scroller.current;
     const observer = globalThis.ResizeObserver && new ResizeObserver(measure);
     if (element) observer?.observe(element);
+    if (element?.firstElementChild) observer?.observe(element.firstElementChild);
     element?.addEventListener("scroll", measure);
     element?.addEventListener("focusin", measure);
     element?.addEventListener("focusout", measure);
@@ -109,12 +114,10 @@ export function BracketViewport({
     subscribe,
     () => {
       const element = scroller.current;
-      if (
-        !element?.clientWidth ||
-        (stage.width <= element.clientWidth && element.clientHeight <= window.innerHeight)
-      )
-        return null;
-      return visibleRound(element, stage);
+      if (!element?.clientWidth) return null;
+      const width = canvasWidth(element, stage.width);
+      if (width <= element.clientWidth && element.clientHeight <= window.innerHeight) return null;
+      return visibleRound(element, stage, width);
     },
     () => null,
   );
@@ -126,8 +129,10 @@ export function BracketViewport({
     element.scrollLeft =
       targetX === undefined
         ? 0
-        : targetX - (element.clientWidth - PUBLIC_BRACKET_GEOMETRY.nodeWidth) / 2;
-  }, [targetX, teamName]);
+        : (targetX + PUBLIC_BRACKET_GEOMETRY.nodeWidth / 2) *
+            (canvasWidth(element, stage.width) / stage.width) -
+          element.clientWidth / 2;
+  }, [targetX, teamName, stage.width]);
 
   function jump(target: number | "champion") {
     const selector = `[data-round="${target}"]`;

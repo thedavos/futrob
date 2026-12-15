@@ -38,6 +38,12 @@ export function buildEaClubCrestUrl(
   return `${baseUrl}/fcweb/crests/256x256/l${id}.png`;
 }
 
+/** Only a canonical public crest asset, without extra path segments or query data. */
+export function isEaClubCrestUrl(url: string): boolean {
+  const match = /^https:\/\/eafc(\d{2})\.content\.easports\.com\/.+\/l(\d+)\.png$/.exec(url);
+  return !!match && buildEaClubCrestUrl("fc" + match[1], match[2]) === url;
+}
+
 /** The club's own crest from `customKit`, never the real-team `TEAM` fallback of match payloads. */
 export function crestAssetIdFromCustomKit(
   customKit: { readonly crestAssetId?: string } | null | undefined,

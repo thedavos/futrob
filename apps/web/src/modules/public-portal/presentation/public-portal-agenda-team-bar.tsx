@@ -55,6 +55,7 @@ export function AgendaTeamBar({
   teams,
   calendar,
   filters,
+  roundLabel,
   onChange,
 }: {
   readonly toolbar: RefObject<HTMLDivElement | null>;
@@ -62,6 +63,7 @@ export function AgendaTeamBar({
   readonly teams: readonly string[];
   readonly calendar: PortalCalendar;
   readonly filters: PortalCalendarFilters;
+  readonly roundLabel?: string;
   readonly onChange: (team: string | null) => void;
 }) {
   const { locale, t } = useI18n();
@@ -188,7 +190,7 @@ export function AgendaTeamBar({
               <SheetDescription>
                 {[
                   preview.origin.shortTitle ?? preview.origin.title,
-                  filters.round !== null && t("portal.calendar.round", { round: filters.round }),
+                  roundLabel,
                   filters.status && t(`portal.encounter.status.${filters.status}`),
                 ]
                   .filter(Boolean)

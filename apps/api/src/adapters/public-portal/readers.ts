@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   Competition,
   CompetitionDiscoveryFilter,
@@ -27,10 +28,9 @@ import type {
   PublishedCompetitionDirectoryEntry,
   PublishedCompetitionDirectoryPort,
   PublishedCompetitionReaderPort,
-  PublicResultOrigin,
 } from "@futrob/public-portal";
 import { asPublicCompetitionKey } from "@futrob/public-portal";
-import type { OfficialResultReaderPort } from "@futrob/results";
+import type { OfficialResultReaderPort, OfficialResultScoreSummary } from "@futrob/results";
 import {
   seriesWinnerSide,
   type FixtureParticipantSlot,
@@ -45,7 +45,10 @@ import {
   type CompetitionSwissStandingReaderPort,
   type RankingSnapshotRepository,
 } from "@futrob/statistics";
-import { officialEncounterScores } from "@/application/scheduling/official-encounter-scores.ts";
+import {
+  officialEncounterScore,
+  officialEncounterScores,
+} from "@/application/scheduling/official-encounter-scores.ts";
 import { pairedEncounters } from "@/application/scheduling/paired-encounters.ts";
 
 /**
@@ -73,6 +76,7 @@ export class OrganizationScopedPublishedCompetitionReader implements PublishedCo
       },
       name: competition.name,
       status: competition.status,
+      exploreListing: competition.exploreListing,
       format: competition.format,
       platform: competition.platform,
       gameEdition: competition.gameEdition,
@@ -168,6 +172,21 @@ export class StatisticsPublicStandingsReader implements PublicStandingsReaderPor
     if (!standings) return null;
     return {
       tables: standings.tables.map((table) => ({
+        ref:
+          snapshot?.organizationId === scope.organizationId
+            ? createHash("sha256")
+                .update(
+                  JSON.stringify([
+                    "standings",
+                    scope.organizationId,
+                    scope.competitionId,
+                    table.stageId,
+                    table.groupId,
+                  ]),
+                )
+                .digest("base64url")
+                .slice(0, 22)
+            : undefined,
         stageKind: table.stageKind,
         groupLabel: table.groupLabel,
         qualifyingSpots: table.qualifyingSpots,
@@ -199,31 +218,56 @@ export class SchedulingPublicCalendarReader implements PublicCalendarReaderPort 
     private readonly officialResults: Pick<OfficialResultReaderPort, "listScoresByCompetition">,
   ) {}
 
-  async list(scope: PublicCompetitionScope): Promise<readonly PublicCalendarSourceEntry[]> {
+  async list(
+    scope: PublicCompetitionScope,
+    options?: { readonly share: boolean; readonly fixtures?: boolean },
+  ): Promise<readonly PublicCalendarSourceEntry[]> {
     const [plans, results] = await Promise.all([
       this.fixturePlans.listActive(scope.organizationId, scope.competitionId),
-      this.officialResults.listScoresByCompetition(scope.competitionId, scope.organizationId),
+      this.officialResults.listScoresByCompetition(scope.competitionId, scope.organizationId, {
+        includeVoided: true,
+      }),
     ]);
-    const paired = plans.flatMap(pairedEncounters);
-    const scores = officialEncounterScores(paired, results);
-    const origins = new Map<string, { revision: number; origin: PublicResultOrigin | null }>();
+    // Select the current revision before checking its status. An annulment cannot
+    // resurrect an older score, including on the calendar the recipient returns to.
+    const latest = new Map<EncounterId, OfficialResultScoreSummary>();
     for (const result of results) {
-      if (result.status !== "approved") continue;
-      const current = origins.get(result.encounterId);
-      if (current && current.revision > result.revision) continue;
-      origins.set(result.encounterId, {
-        revision: result.revision,
-        origin: result.administrativeDecision?.kind ?? null,
-      });
+      const current = latest.get(result.encounterId);
+      if (!current || current.revision < result.revision) latest.set(result.encounterId, result);
     }
-    return paired.map(({ encounter, homeTeamId, awayTeamId, roundNumber }) => ({
-      roundNumber,
-      scheduledStartAt: encounter.scheduledStartAt,
-      homeTeamId,
-      awayTeamId,
-      officialScore: scores.get(encounter.id) ?? null,
-      resultOrigin: origins.get(encounter.id)?.origin ?? null,
-    }));
+    return plans.flatMap(pairedEncounters).map((pair) => {
+      const { encounter, homeTeamId, awayTeamId, roundNumber, stage } = pair;
+      const result = latest.get(encounter.id);
+      const officialScore = officialEncounterScore(pair, result ?? null);
+      const reference = (kind: "result" | "fixture" | "round", ...ids: string[]) =>
+        createHash("sha256")
+          .update(JSON.stringify([kind, scope.organizationId, scope.competitionId, ...ids]))
+          .digest("base64url")
+          .slice(0, 22);
+      const share =
+        options?.share && officialScore && result
+          ? {
+              ref: reference("result", encounter.id),
+              revision: result.revision,
+              stageKind: stage.kind,
+            }
+          : undefined;
+      return {
+        roundRef: reference("round", stage.id, pair.roundId),
+        stageKind: stage.kind,
+        roundNumber,
+        scheduledStartAt: encounter.scheduledStartAt,
+        homeTeamId,
+        awayTeamId,
+        officialScore,
+        fixture:
+          options?.fixtures && !result
+            ? { ref: reference("fixture", encounter.id), stageKind: stage.kind }
+            : undefined,
+        share,
+        resultOrigin: officialScore ? (result?.administrativeDecision?.kind ?? null) : null,
+      };
+    });
   }
 }
 
