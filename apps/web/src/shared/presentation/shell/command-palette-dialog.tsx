@@ -149,11 +149,16 @@ export function CommandPaletteDialog({
   const listboxId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
 
   const flatItems = result.flatItems;
-  const effectiveIndex =
-    flatItems.length === 0 ? -1 : Math.min(Math.max(activeIndex, 0), flatItems.length - 1);
+  const resolvedIndex =
+    flatItems.length === 0
+      ? -1
+      : activeItemId !== null
+        ? flatItems.findIndex((item) => item.id === activeItemId)
+        : 0;
+  const effectiveIndex = flatItems.length === 0 ? -1 : resolvedIndex >= 0 ? resolvedIndex : 0;
   const activeItem = effectiveIndex >= 0 ? flatItems[effectiveIndex] : undefined;
   const activeOptionId = activeItem ? `${listboxId}-${activeItem.id}` : undefined;
 
@@ -177,29 +182,37 @@ export function CommandPaletteDialog({
         : t("shell.commandPalette.resultsCount", { count: flatItems.length });
 
   function handleQueryChange(next: string) {
-    setActiveIndex(0);
+    setActiveItemId(null);
     onQueryChange(next);
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (flatItems.length === 0) return;
     switch (event.key) {
-      case "ArrowDown":
+      case "ArrowDown": {
         event.preventDefault();
-        setActiveIndex((current) => (current + 1) % flatItems.length);
+        const nextItem = flatItems[(effectiveIndex + 1) % flatItems.length];
+        if (nextItem) setActiveItemId(nextItem.id);
         return;
-      case "ArrowUp":
+      }
+      case "ArrowUp": {
         event.preventDefault();
-        setActiveIndex((current) => (current - 1 + flatItems.length) % flatItems.length);
+        const nextItem = flatItems[(effectiveIndex - 1 + flatItems.length) % flatItems.length];
+        if (nextItem) setActiveItemId(nextItem.id);
         return;
-      case "Home":
+      }
+      case "Home": {
         event.preventDefault();
-        setActiveIndex(0);
+        const firstItem = flatItems[0];
+        if (firstItem) setActiveItemId(firstItem.id);
         return;
-      case "End":
+      }
+      case "End": {
         event.preventDefault();
-        setActiveIndex(flatItems.length - 1);
+        const lastItem = flatItems[flatItems.length - 1];
+        if (lastItem) setActiveItemId(lastItem.id);
         return;
+      }
       case "Enter": {
         if (!activeItem) return;
         event.preventDefault();
@@ -345,7 +358,7 @@ export function CommandPaletteDialog({
                           key={item.id}
                           onClick={() => onSelectItem(item)}
                           onMouseEnter={() => {
-                            if (itemIndex >= 0) setActiveIndex(itemIndex);
+                            setActiveItemId(item.id);
                           }}
                           ref={(node) => {
                             if (node) optionRefs.current.set(item.id, node);

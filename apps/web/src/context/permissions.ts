@@ -133,6 +133,7 @@ export async function getEffectiveAccess(
 
 export async function getEffectiveAccessBatch(
   requests: readonly EffectiveAccessBatchItemDto[],
+  options?: { readonly signal?: AbortSignal },
 ): Promise<EffectiveAccessBatchResponse> {
   const response = await fetch("/api/v1/authorization/effective-access/batch", {
     method: "POST",
@@ -141,6 +142,7 @@ export async function getEffectiveAccessBatch(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ requests }),
+    signal: options?.signal,
   });
   if (!response.ok) throw new EffectiveAccessHttpError(response.status);
   return effectiveAccessBatchResponseSchema.parse(await response.json());

@@ -155,10 +155,10 @@ function ratingHintView(
       trendDirection: direction,
     };
   }
-  if (record.contributions.playedAppearances > 0) {
+  if (record.ratingSampleCount > 0) {
     return {
       text: t("player.matches.record.playedHint", {
-        count: record.contributions.playedAppearances,
+        count: record.ratingSampleCount,
       }),
     };
   }
@@ -170,10 +170,10 @@ function goalsHintCopy(
   numberFormat: Intl.NumberFormat,
   t: Translator,
 ): string | null {
-  if (record.goals === null || record.contributions.playedAppearances === 0) {
+  if (record.goals === null || record.goalsSampleCount === 0) {
     return null;
   }
-  const average = numberFormat.format(record.goals / record.contributions.playedAppearances);
+  const average = numberFormat.format(record.goals / record.goalsSampleCount);
   if (record.contributions.teamGoalShare.kind === "ready") {
     const percent = numberFormat.format(Math.round(record.contributions.teamGoalShare.ratio * 100));
     return t("player.matches.record.goalsWithShareHint", { average, percent });
@@ -186,10 +186,10 @@ function assistsHintCopy(
   numberFormat: Intl.NumberFormat,
   t: Translator,
 ): string | null {
-  if (record.assists === null || record.contributions.playedAppearances === 0) {
+  if (record.assists === null || record.assistsSampleCount === 0) {
     return null;
   }
-  const average = numberFormat.format(record.assists / record.contributions.playedAppearances);
+  const average = numberFormat.format(record.assists / record.assistsSampleCount);
   if (record.goalsPlusAssists !== null) {
     return t("player.matches.record.assistsWithGaHint", {
       average,

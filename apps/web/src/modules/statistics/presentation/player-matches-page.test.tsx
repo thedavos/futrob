@@ -653,6 +653,46 @@ describe("PlayerMatchesPage", () => {
       screen.getByText("Sin datos", { selector: "[data-metric='record-assists']" }),
     ).toBeTruthy();
   });
+
+  it("averages goals, assists, and rating over observed counts without turning null into zero", async () => {
+    getMyRecentMatches.mockResolvedValue(
+      recentMatchesReadyFixture([
+        recentProviderMatchFixture({
+          id: "obs-1",
+          externalMatchId: "obs-1",
+          home: { externalClubId: "10754", name: "Fera Enjaulada", goals: 2, imageUrl: null },
+          away: { externalClubId: "99", name: "Night Owls", goals: 0, imageUrl: null },
+          appearance: { goals: 2, assists: 1, rating: 8 },
+        }),
+        recentProviderMatchFixture({
+          id: "obs-2",
+          externalMatchId: "obs-2",
+          home: { externalClubId: "10754", name: "Fera Enjaulada", goals: 0, imageUrl: null },
+          away: { externalClubId: "99", name: "Night Owls", goals: 1, imageUrl: null },
+          appearance: { goals: 0, assists: 0, rating: 7 },
+        }),
+        recentProviderMatchFixture({
+          id: "obs-3",
+          externalMatchId: "obs-3",
+          home: { externalClubId: "10754", name: "Fera Enjaulada", goals: 1, imageUrl: null },
+          away: { externalClubId: "99", name: "Night Owls", goals: 1, imageUrl: null },
+          appearance: { goals: null, assists: null, rating: null },
+        }),
+      ]),
+    );
+
+    renderPage();
+
+    expect(
+      await screen.findByText("1–1–1", { selector: "[data-metric='record-balance']" }),
+    ).toBeTruthy();
+    expect(screen.getByText("7,5", { selector: "[data-metric='record-rating']" })).toBeTruthy();
+    expect(screen.getByText("En 2 partidos jugados")).toBeTruthy();
+    expect(screen.getByText("2", { selector: "[data-metric='record-goals']" })).toBeTruthy();
+    expect(screen.getByText("1/partido · 100% del club")).toBeTruthy();
+    expect(screen.getByText("1", { selector: "[data-metric='record-assists']" })).toBeTruthy();
+    expect(screen.getByText("0,5/partido · 3 G+A")).toBeTruthy();
+  });
 });
 
 function renderPage(
