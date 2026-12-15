@@ -23,8 +23,9 @@ describe("servePublicRead", () => {
     const load = vi.fn(async () => jsonResponse({ plans: [{ code: "free" }] }));
     const cacheKey = publicReadCacheKey(new Request(PLANS_URL));
 
-    const miss = await servePublicRead({ cache, cacheKey, load });
-    const hit = await servePublicRead({ cache, cacheKey, load });
+    const request = new Request(PLANS_URL);
+    const miss = await servePublicRead({ request, cache, cacheKey, load });
+    const hit = await servePublicRead({ request, cache, cacheKey, load });
 
     expect(load).toHaveBeenCalledTimes(1);
     expect(entries.size).toBe(1);
@@ -53,7 +54,7 @@ describe("servePublicRead", () => {
       const request = new Request(PLANS_URL, { headers: { "X-Request-ID": requestId } });
       return withBffRequestCorrelation(
         request,
-        () => servePublicRead({ cache, cacheKey: publicReadCacheKey(request), load }),
+        () => servePublicRead({ request, cache, cacheKey: publicReadCacheKey(request), load }),
         { logger },
       );
     };
@@ -74,6 +75,7 @@ describe("servePublicRead", () => {
     const failed = apiErrorResponse(status, { code: "api.error", messageKey: "errors.api" });
     failed.headers.set("cache-control", PUBLIC_READ_CACHE_CONTROL);
     const response = await servePublicRead({
+      request: new Request(PLANS_URL),
       cache,
       cacheKey: publicReadCacheKey(new Request(PLANS_URL)),
       load: async () => failed,
@@ -90,6 +92,7 @@ describe("servePublicRead", () => {
       put: async () => Promise.reject(new Error("cache down")),
     };
     const response = await servePublicRead({
+      request: new Request(PLANS_URL),
       cache,
       cacheKey: publicReadCacheKey(new Request(PLANS_URL)),
       load: async () => jsonResponse({ plans: [] }),
@@ -97,6 +100,39 @@ describe("servePublicRead", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ plans: [] });
+  });
+
+  it("stores the validator with the copy and answers 304 from a hit without reloading (#407)", async () => {
+    const { cache } = memoryEdgeCache();
+    const load = vi.fn(async () => jsonResponse({ plans: [{ code: "free" }] }));
+    const cacheKey = publicReadCacheKey(new Request(PLANS_URL));
+
+    const miss = await servePublicRead({ request: new Request(PLANS_URL), cache, cacheKey, load });
+    const etag = miss.headers.get("etag");
+    expect(etag).toMatch(/^W\/"[\w-]{22}"$/);
+    const revalidated = await servePublicRead({
+      request: new Request(PLANS_URL, { headers: { "If-None-Match": etag ?? "" } }),
+      cache,
+      cacheKey,
+      load,
+    });
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(revalidated.status).toBe(304);
+    expect(revalidated.headers.get("etag")).toBe(etag);
+    expect(revalidated.headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
+    expect(await revalidated.text()).toBe("");
+  });
+
+  it("never answers 304 to a failed read, whatever validator the browser holds", async () => {
+    const { cache } = memoryEdgeCache();
+    const response = await servePublicRead({
+      request: new Request(PLANS_URL, { headers: { "If-None-Match": "*" } }),
+      cache,
+      cacheKey: publicReadCacheKey(new Request(PLANS_URL)),
+      load: async () => apiErrorResponse(404, { code: "api.not_found", messageKey: "errors.api" }),
+    });
+    expect(response.status).toBe(404);
   });
 
   it("keys by validated parameters in a fixed order, ignoring the rest", () => {

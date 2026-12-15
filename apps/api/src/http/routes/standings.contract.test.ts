@@ -72,6 +72,40 @@ describe("competition standings OpenAPI contract", () => {
     await expectMatchesOpenApi(forbidden, "get", PATH);
   });
 
+  it("answers 304 to a current validator only after statistics.read is granted (#407)", async () => {
+    const { app, modules } = await standingsApp();
+    await seedPerformanceResults(modules);
+    const full = await app.request(URL, { headers: serviceHeaders("actor-1") });
+    expect(full.status).toBe(200);
+    const etag = full.headers.get("etag");
+    expect(etag).toMatch(/^W\/"[\w-]{22}"$/);
+    expect(full.headers.get("cache-control")).toBe("private, no-cache");
+    expect(full.headers.get("vary")?.toLowerCase()).toContain("x-futrob-actor-id");
+
+    const revalidated = await app.request(URL, {
+      headers: { ...serviceHeaders("actor-1"), "If-None-Match": etag ?? "" },
+    });
+    expect(revalidated.status).toBe(304);
+    expect(await revalidated.text()).toBe("");
+    expect(revalidated.headers.get("etag")).toBe(etag);
+    expect(revalidated.headers.get("cache-control")).toBe("private, no-cache");
+    expect(revalidated.headers.get("content-length")).toBeNull();
+
+    // A validator copied from someone who may read the table proves nothing to an outsider.
+    const outsider = await app.request(URL, {
+      headers: { ...serviceHeaders("outsider"), "If-None-Match": etag ?? "" },
+    });
+    expect(outsider.status).toBe(403);
+    expect(outsider.headers.get("etag")).toBeNull();
+    expect(outsider.headers.get("cache-control")).toBe("no-store");
+
+    const stale = await app.request(URL, {
+      headers: { ...serviceHeaders("actor-1"), "If-None-Match": 'W/"stale"' },
+    });
+    expect(stale.status).toBe(200);
+    expect(stale.headers.get("etag")).toBe(etag);
+  });
+
   it("returns each team's form and the playoff cut of a league-playoffs fixture", async () => {
     const { app, modules } = await standingsApp();
     await seedPerformanceResults(modules);

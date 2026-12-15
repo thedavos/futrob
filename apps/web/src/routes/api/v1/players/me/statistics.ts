@@ -1,5 +1,6 @@
 import { getMyStatisticsQuerySchema } from "@futrob/api-contracts";
 import { createFileRoute } from "@tanstack/react-router";
+import { privateConditionalRead } from "@/shared/infrastructure/http/conditional-response.ts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -26,7 +27,10 @@ export const Route = createFileRoute("/api/v1/players/me/statistics")({
           }
 
           const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(await client.statistics.getMyStatistics(parsed.data));
+          return await privateConditionalRead(
+            request,
+            jsonResponse(await client.statistics.getMyStatistics(parsed.data)),
+          );
         } catch (error) {
           if (!(error instanceof Error)) {
             return productApiBffErrorResponse({ kind: "unexpected" });

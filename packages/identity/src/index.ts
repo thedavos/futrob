@@ -81,3 +81,15 @@ export {
   type ExecuteAccountDeletionResult,
   type RequestAccountDeletionInput,
 } from "./application/account-deletion/account-deletion.use-cases.ts";
+export type {
+  SessionRevocationBatch,
+  SessionRevocationFeedPort,
+} from "./domain/ports/session-revocation-feed.port.ts";
+export {
+  PositiveSessionCache,
+  SESSION_CACHE_COMMIT_MARGIN_MS,
+  SESSION_CACHE_SYNC_INTERVAL_MS,
+  SESSION_CACHE_TTL_MS,
+  type CachedSession,
+  type PositiveSessionCacheOptions,
+} from "./application/session-cache/positive-session-cache.ts";

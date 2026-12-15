@@ -24,7 +24,10 @@ import {
   type GetPublicTeamsResponse,
 } from "@futrob/api-contracts";
 import { createFutrobClient, FutrobApiError, type PublicCompetitionRef } from "@futrob/sdk";
-import { resolveProductApiBaseUrl } from "@/context/product-api-client.ts";
+import {
+  productApiConditionalReads,
+  resolveProductApiBaseUrl,
+} from "@/context/product-api-client.ts";
 import type { PortalRead } from "../presentation/public-portal-model.ts";
 
 const refInput = z.object({
@@ -48,10 +51,16 @@ async function readPublic<T>(
   read: (client: ReturnType<typeof createFutrobClient>) => Promise<T>,
 ): Promise<PortalRead<T>> {
   try {
-    const client = createFutrobClient({ baseUrl: resolveProductApiBaseUrl() });
+    const client = createFutrobClient({
+      baseUrl: resolveProductApiBaseUrl(),
+      conditionalReads: productApiConditionalReads("anonymous"),
+    });
     return { status: "ready", data: await read(client) };
   } catch (error) {
     if (error instanceof FutrobApiError && error.status === 404) return { status: "not_found" };
+    // A page that degraded around a failed read must not be kept by the edge page cache.
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("cache-control", "no-store");
     return { status: "error" };
   }
 }

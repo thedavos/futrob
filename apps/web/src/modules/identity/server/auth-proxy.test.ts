@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { PositiveSessionCache, SESSION_CACHE_SYNC_INTERVAL_MS } from "@futrob/identity";
 import { AuthServiceUnavailableError } from "./auth-errors.ts";
+import { createAuthRevocationFeed, type WebCachedSession } from "./session-cache.ts";
 import {
   authServiceFromBindings,
   buildAuthProxyHeaders,
@@ -442,5 +444,170 @@ describe("fetchAuthSession", () => {
     expect(otherSecret).toEqual(first);
     // The failed call, one shared retry, and one for the other configuration.
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("get-session through the positive session cache (#407)", () => {
+  const START = Date.parse("2026-12-15T10:00:00.000Z");
+  const COOKIE_A = "better-auth.session_token=token-a.sig";
+  const COOKIE_B = "better-auth.session_token=token-b.sig";
+
+  /** apps/auth for several isolates: sessions by cookie and the trigger-fed revocation log. */
+  function authWithFeed() {
+    let now = START;
+    const sessions = new Map<string, { actorId: string; userId: string; legacy?: boolean }>([
+      [COOKIE_A, { actorId: "actor-a", userId: "user-a" }],
+      [COOKIE_B, { actorId: "actor-b", userId: "user-b" }],
+    ]);
+    const revocations: { userId: string; revokedAt: string }[] = [];
+    let feedDown = false;
+    const calls = { getSession: 0, signOut: 0 };
+    const sessionCookie = (request: Request) =>
+      (request.headers.get("cookie") ?? "")
+        .split(";")
+        .map((pair) => pair.trim())
+        .find((pair) => pair.startsWith("better-auth.")) ?? "";
+    const binding = (): AuthServiceBinding => ({
+      async fetch(request) {
+        const url = new URL(request.url);
+        if (url.pathname === "/api/auth/get-session") {
+          calls.getSession += 1;
+          const session = sessions.get(sessionCookie(request));
+          if (!session) return Response.json(null);
+          return Response.json({
+            actorId: session.actorId,
+            user: { id: session.userId, name: session.actorId },
+            ...(session.legacy
+              ? {}
+              : { session: { expiresAt: new Date(START + 86_400_000).toISOString() } }),
+          });
+        }
+        if (url.pathname === "/api/auth/sign-out") {
+          calls.signOut += 1;
+          const cookie = sessionCookie(request);
+          const session = sessions.get(cookie);
+          sessions.delete(cookie);
+          if (session)
+            revocations.push({ userId: session.userId, revokedAt: new Date(now).toISOString() });
+          return Response.json({ success: true });
+        }
+        return new Response(null, { status: 404 });
+      },
+    });
+    const isolate = () => {
+      const base = binding();
+      const sessionCache = new PositiveSessionCache<WebCachedSession>({
+        clock: { now: () => new Date(now) },
+        feed: createAuthRevocationFeed(async (path) => {
+          if (feedDown) return new Response(null, { status: 503 });
+          const since = new URL(path, "https://auth.test").searchParams.get("since");
+          const from = since ? Date.parse(since) - 30_000 : now - 120_000;
+          return Response.json({
+            serverTime: new Date(now).toISOString(),
+            revocations: revocations.filter((row) => Date.parse(row.revokedAt) > from),
+            truncated: false,
+          });
+        }),
+      });
+      return { ...base, sessionCache } satisfies AuthServiceBinding;
+    };
+    return {
+      calls,
+      isolate,
+      advance: (ms: number) => {
+        now += ms;
+      },
+      revokeElsewhere(cookie: string) {
+        const session = sessions.get(cookie);
+        sessions.delete(cookie);
+        if (session)
+          revocations.push({ userId: session.userId, revokedAt: new Date(now).toISOString() });
+      },
+      makeLegacy(cookie: string) {
+        const session = sessions.get(cookie);
+        if (session) sessions.set(cookie, { ...session, legacy: true });
+      },
+      setFeedDown(value: boolean) {
+        feedDown = value;
+      },
+    };
+  }
+
+  const visit = (cookie?: string) =>
+    new Request("https://futrob.test/api/v1/players/me", {
+      headers: cookie ? { cookie: `futrob_locale=es; ${cookie}` } : {},
+    });
+
+  it("reuses a session across requests of one credential, never across credentials", async () => {
+    const auth = authWithFeed();
+    const worker = auth.isolate();
+
+    expect(await fetchAuthSessionActorId(visit(COOKIE_A), worker)).toBe("actor-a");
+    auth.advance(1_000);
+    expect(await fetchAuthSessionActorId(visit(COOKIE_A), worker)).toBe("actor-a");
+    expect(await fetchAuthSessionActorId(visit(COOKIE_B), worker)).toBe("actor-b");
+    expect(auth.calls.getSession).toBe(2);
+
+    expect(await fetchAuthSessionActorId(visit(), worker)).toBeNull();
+    expect(await fetchAuthSessionActorId(visit(), worker)).toBeNull();
+    expect(
+      await fetchAuthSessionActorId(visit("better-auth.session_token=forged"), worker),
+    ).toBeNull();
+    expect(
+      await fetchAuthSessionActorId(visit("better-auth.session_token=forged"), worker),
+    ).toBeNull();
+    expect(auth.calls.getSession).toBe(6);
+  });
+
+  it("forgets the credential at once on sign-out through this isolate, and on others via the feed", async () => {
+    const auth = authWithFeed();
+    const [first, second] = [auth.isolate(), auth.isolate()];
+    await fetchAuthSessionActorId(visit(COOKIE_A), first);
+    await fetchAuthSessionActorId(visit(COOKIE_A), second);
+    auth.advance(1_000);
+
+    const signOut = await proxyAuthRequest(
+      new Request("https://futrob.test/api/auth/sign-out", {
+        method: "POST",
+        headers: { cookie: COOKIE_A },
+      }),
+      first,
+    );
+    expect(signOut.status).toBe(200);
+    expect(await fetchAuthSessionActorId(visit(COOKIE_A), first)).toBeNull();
+
+    auth.advance(SESSION_CACHE_SYNC_INTERVAL_MS);
+    expect(await fetchAuthSessionActorId(visit(COOKIE_A), second)).toBeNull();
+    // The other actor's cached session is untouched by A's sign-out.
+    expect(await fetchAuthSessionActorId(visit(COOKIE_B), second)).toBe("actor-b");
+  });
+
+  it("drops a session revoked elsewhere (password reset, account deletion) within one sync", async () => {
+    const auth = authWithFeed();
+    const worker = auth.isolate();
+    await fetchAuthSessionActorId(visit(COOKIE_A), worker);
+    auth.revokeElsewhere(COOKIE_A);
+    auth.advance(SESSION_CACHE_SYNC_INTERVAL_MS);
+    expect(await fetchAuthSessionActorId(visit(COOKIE_A), worker)).toBeNull();
+  });
+
+  it("asks apps/auth on every request while the revocation feed is unreachable", async () => {
+    const auth = authWithFeed();
+    const worker = auth.isolate();
+    await fetchAuthSessionActorId(visit(COOKIE_A), worker);
+    auth.setFeedDown(true);
+    auth.advance(1_000);
+    await fetchAuthSessionActorId(visit(COOKIE_A), worker);
+    await fetchAuthSessionActorId(visit(COOKIE_A), worker);
+    expect(auth.calls.getSession).toBe(3);
+  });
+
+  it("does not cache a session whose expiry auth did not send", async () => {
+    const auth = authWithFeed();
+    auth.makeLegacy(COOKIE_A);
+    const worker = auth.isolate();
+    expect(await fetchAuthSessionActorId(visit(COOKIE_A), worker)).toBe("actor-a");
+    expect(await fetchAuthSessionActorId(visit(COOKIE_A), worker)).toBe("actor-a");
+    expect(auth.calls.getSession).toBe(2);
   });
 });

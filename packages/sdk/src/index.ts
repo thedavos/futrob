@@ -11,6 +11,12 @@ export {
   type HttpRequestInput,
   type RequestOptions,
 } from "./http.ts";
+export {
+  createMemoryConditionalReadStore,
+  type ConditionalReadEntry,
+  type ConditionalReadStore,
+  type ConditionalReadsOptions,
+} from "./conditional-reads.ts";
 export { httpResponseBodySchema, type HttpResponseBody } from "./wire-body.ts";
 export { buildRosterInvitationShareUrl } from "./roster-invitation-share-url.ts";
 export { buildEntryInvitationShareUrl, buildWhatsAppShareUrl } from "./entry-invitation-share.ts";

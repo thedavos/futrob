@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { privateConditionalRead } from "@/shared/infrastructure/http/conditional-response.ts";
 import {
   createAuthenticatedProductApiClient,
   productApiBffErrorResponse,
@@ -14,9 +15,12 @@ export const Route = createFileRoute(
       GET: async ({ request, params }) => {
         try {
           const { client } = await createAuthenticatedProductApiClient(request);
-          return handleGetCompetitionTeamStatisticsRequest(params, {
-            load: (scope) => client.statistics.getCompetitionTeamStatistics(scope),
-          });
+          return await privateConditionalRead(
+            request,
+            handleGetCompetitionTeamStatisticsRequest(params, {
+              load: (scope) => client.statistics.getCompetitionTeamStatistics(scope),
+            }),
+          );
         } catch (error) {
           if (!(error instanceof Error)) return productApiBffErrorResponse({ kind: "unexpected" });
           return productApiBffErrorResponseForError(error);

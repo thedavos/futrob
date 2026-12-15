@@ -14,6 +14,15 @@ export {
 } from "./request-correlation.ts";
 export { PUBLIC_READ_CACHE_CONTROL } from "./cache-control.ts";
 export {
+  ETAG_HEADER,
+  IF_NONE_MATCH_HEADER,
+  NOT_MODIFIED_HEADERS,
+  PRIVATE_REVALIDATE_CACHE_CONTROL,
+  forbidsStorage,
+  ifNoneMatchSatisfied,
+  weakEtag,
+} from "./conditional-request.ts";
+export {
   DEFAULT_CURSOR_PAGE_LIMIT,
   MAX_CURSOR_PAGE_LIMIT,
   cursorPaginationLimitSchema,

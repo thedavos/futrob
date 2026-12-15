@@ -1,4 +1,11 @@
-import { REQUEST_ID_HEADER, requestIdSchema } from "@futrob/api-contracts";
+import {
+  ETAG_HEADER,
+  IF_NONE_MATCH_HEADER,
+  REQUEST_ID_HEADER,
+  forbidsStorage,
+  requestIdSchema,
+} from "@futrob/api-contracts";
+import type { ConditionalReadEntry, ConditionalReadsOptions } from "./conditional-reads.ts";
 import {
   FutrobApiError,
   FutrobRequestTimeoutError,
@@ -45,6 +52,19 @@ export interface HttpClientOptions {
    * its calls to the product API.
    */
   readonly signal?: AbortSignal;
+  /**
+   * Revalidates JSON `GET`s with `If-None-Match` and answers a `304` from the stored body
+   * (#407). Off when omitted: a `304` then only arrives if the caller sent its own validator.
+   */
+  readonly conditionalReads?: ConditionalReadsOptions;
+}
+
+/** Statuses after which a stored read must not answer again (refused, gone or not found). */
+const DROP_STORED_READ_STATUSES = new Set([401, 403, 404, 410]);
+
+interface ConditionalRead {
+  readonly key: string;
+  readonly sent: ConditionalReadEntry | undefined;
 }
 
 export interface HttpRequestInput<T> {
@@ -93,6 +113,7 @@ export class HttpClient {
   private readonly defaultTimeoutMs: number | undefined;
   private readonly defaultMaxRetries: number;
   private readonly clientSignal: AbortSignal | undefined;
+  private readonly conditionalReads: ConditionalReadsOptions | undefined;
 
   constructor(options: HttpClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
@@ -106,6 +127,7 @@ export class HttpClient {
     this.defaultTimeoutMs = options.timeoutMs;
     this.defaultMaxRetries = normalizeRetryBudget(options.maxRetries);
     this.clientSignal = options.signal;
+    this.conditionalReads = options.conditionalReads;
   }
 
   async request<T>(input: RequestInput<T>): Promise<T> {
@@ -122,26 +144,36 @@ export class HttpClient {
     const url = `${this.baseUrl}${input.path}`;
     const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
     const maxAttempts = this.resolveMaxAttempts(input.method, options);
+    const conditional = await this.conditionalRead(input, url, options);
 
     for (let attempt = 1; ; attempt += 1) {
       const attemptSignals = composeAttemptSignals(signal, timeoutMs);
 
       let response: Response;
       let raw: HttpResponseBody;
+      let text = "";
       try {
         try {
+          const headers = await this.buildHeaders(input, options);
+          if (conditional?.sent) headers[IF_NONE_MATCH_HEADER] = conditional.sent.etag;
           response = await this.fetchImpl(url, {
             method: input.method,
-            headers: await this.buildHeaders(input, options),
+            headers,
             body: input.body === undefined ? undefined : JSON.stringify(input.body),
             signal: attemptSignals.signal,
           });
+          // The server checked access before answering; the stored body is the current one.
+          if (response.status === 304 && conditional?.sent && "parse" in input) {
+            void response.body?.cancel().catch(() => undefined);
+            return input.parse(parseResponseBody(conditional.sent.body));
+          }
           try {
             if (response.ok && "readBinary" in input) {
               // Keep the attempt timeout and cancellation attached until all bytes are read.
               return await input.readBinary(response);
             }
-            raw = response.status === 204 ? null : parseResponseBody(await response.text());
+            text = response.status === 204 ? "" : await response.text();
+            raw = response.status === 204 ? null : parseResponseBody(text);
           } catch (bodyError) {
             // A refusal must stay a refusal when its body is cut off: callers drop cached data
             // on 401/403/404 and would keep showing it for a status-less network error.
@@ -164,18 +196,57 @@ export class HttpClient {
         throw error;
       }
 
+      if (response.status === 304) {
+        // Without a validator of ours there is no body to answer with.
+        throw this.toApiError(response, null);
+      }
+
       if (!response.ok) {
         if (isRetryableStatus(response.status) && attempt < maxAttempts) {
           const retryAfterRaw = response.headers.get("Retry-After");
           await delayWithSignal(nextRetryDelayMs(retryAfterRaw, attempt), signal);
           continue;
         }
+        if (conditional && DROP_STORED_READ_STATUSES.has(response.status)) {
+          this.conditionalReads?.store.delete(conditional.key);
+        }
         throw this.toApiError(response, raw);
       }
 
-      if ("parse" in input) return input.parse(raw);
+      if ("parse" in input) {
+        const parsed = input.parse(raw);
+        if (conditional) this.rememberRead(conditional.key, response, text);
+        return parsed;
+      }
       throw new Error("Expected a binary response");
     }
+  }
+
+  /** The store key and validator of a JSON `GET`, unless the caller sent its own validator. */
+  private async conditionalRead<T>(
+    input: RequestInput<T>,
+    url: string,
+    options: RequestOptions,
+  ): Promise<ConditionalRead | undefined> {
+    const reads = this.conditionalReads;
+    if (!reads || input.method !== "GET" || !("parse" in input)) return undefined;
+    const ownValidator = Object.keys(options.headers ?? {}).some(
+      (name) => name.toLowerCase() === IF_NONE_MATCH_HEADER,
+    );
+    if (ownValidator) return undefined;
+    const key = `${await reads.partition()}\n${url}`;
+    return { key, sent: reads.store.get(key) };
+  }
+
+  private rememberRead(key: string, response: Response, text: string): void {
+    const store = this.conditionalReads?.store;
+    if (!store) return;
+    const etag = response.headers.get(ETAG_HEADER);
+    if (response.status !== 200 || !etag || forbidsStorage(response.headers.get("cache-control"))) {
+      store.delete(key);
+      return;
+    }
+    store.set(key, { etag, body: text });
   }
 
   private async buildHeaders<T>(
