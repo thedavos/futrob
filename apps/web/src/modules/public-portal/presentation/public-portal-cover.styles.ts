@@ -3,6 +3,7 @@ import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
 export const coverStyles = stylex.create({
+  championAction: { alignSelf: { default: "stretch", [media.sm]: "flex-start" } },
   matchList: {
     paddingBottom: 0,
   },

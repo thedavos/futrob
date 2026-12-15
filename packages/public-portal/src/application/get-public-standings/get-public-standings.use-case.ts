@@ -9,7 +9,10 @@ import type { PublicCompetitionKey } from "../../domain/public-competition-key.t
 import type { PublicStandingsReaderPort } from "../../domain/ports/public-standings-reader.port.ts";
 import type { PublicTeamDirectoryPort } from "../../domain/ports/public-team-directory.port.ts";
 import type { PublishedCompetitionReaderPort } from "../../domain/ports/published-competition-reader.port.ts";
-import { resolvePublishedCompetition } from "../resolve-published-competition.ts";
+import {
+  isListedForSharing,
+  resolvePublishedCompetition,
+} from "../resolve-published-competition.ts";
 import { toPublicStandingRow } from "../public-standing-row.ts";
 
 export interface GetPublicStandingsDependencies {
@@ -28,10 +31,12 @@ export class GetPublicStandingsUseCase {
    */
   async execute(input: {
     readonly key: PublicCompetitionKey;
+    readonly graphics?: boolean;
   }): Promise<Result<PublicStandings, PublicCompetitionNotFound>> {
     const resolved = await resolvePublishedCompetition(this.deps.competitions, input.key);
     if (!resolved.isOk()) return err(resolved.error);
     const { scope } = resolved.value;
+    const sharing = input.graphics && isListedForSharing(resolved.value);
 
     const snapshot = await this.deps.standings.read(scope);
     if (!snapshot) return ok({ tables: [], swiss: null, updatedAt: null });
@@ -39,17 +44,38 @@ export class GetPublicStandingsUseCase {
     const teams = await this.deps.teams.identitiesOf(
       scope,
       snapshot.tables.flatMap((table) => table.rows.map((row) => row.teamId)),
+      sharing ? { crests: true } : undefined,
     );
     return ok({
-      tables: snapshot.tables.map((table): PublicStandingTable => ({
-        stageKind: table.stageKind,
-        groupLabel: table.groupLabel,
-        qualifyingSpots: table.qualifyingSpots,
-        rows: table.rows.flatMap((row): PublicStandingRow[] => {
+      tables: snapshot.tables.map((table): PublicStandingTable => {
+        const rows = table.rows.flatMap((row): PublicStandingRow[] => {
           const team = teams.get(row.teamId);
           return team === undefined ? [] : [toPublicStandingRow(row, team)];
-        }),
-      })),
+        });
+        const result = {
+          ...(table.ref && { tableRef: table.ref }),
+          stageKind: table.stageKind,
+          groupLabel: table.groupLabel,
+          qualifyingSpots: table.qualifyingSpots,
+          rows,
+        };
+        // A partial table, an empty group or a Swiss bye alone is not a shareable ranking.
+        if (
+          !sharing ||
+          !table.ref ||
+          rows.length !== table.rows.length ||
+          !rows.some((row) => row.played > 0)
+        )
+          return result;
+        return {
+          ...result,
+          share: {
+            ref: table.ref,
+            competitionName: resolved.value.name,
+            crestUrls: table.rows.map((row) => teams.get(row.teamId)?.crestUrl ?? null),
+          },
+        };
+      }),
       swiss: snapshot.swiss,
       updatedAt: snapshot.updatedAt,
     });

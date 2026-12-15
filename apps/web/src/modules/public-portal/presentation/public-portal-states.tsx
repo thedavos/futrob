@@ -38,7 +38,7 @@ export function PortalError({ onRetry }: { readonly onRetry: () => void }) {
 export function PortalNotFound() {
   const { t } = useI18n();
   return (
-    <main {...applyStyles(styles.page, styles.container, styles.main)}>
+    <main data-slot="public-portal" {...applyStyles(styles.page, styles.container, styles.main)}>
       <EmptyState fill>
         <EmptyStateIcon>
           <img alt="" data-outline="none" decoding="async" loading="lazy" src={notFoundUrl} />

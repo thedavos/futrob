@@ -15,7 +15,12 @@ import {
 } from "@futrob/ui";
 import { timeZoneCity } from "@/shared/presentation/time-zone-options.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import type { CalendarRound, PortalCalendarFilters } from "./public-portal-model.ts";
+import {
+  calendarRoundId,
+  calendarRoundLabel,
+  type CalendarRound,
+  type PortalCalendarFilters,
+} from "./public-portal-model.ts";
 import { calendarStyles } from "./public-portal-calendar.styles.ts";
 
 const ALL = "all";
@@ -86,10 +91,11 @@ export function CalendarFilters({
   const filtersToggle = useRef<HTMLButtonElement>(null);
   // The team is always visible, so only count the filters inside the mobile disclosure.
   const secondary: { key: "round" | "status"; label: string }[] = [];
-  if (activeFilters.round !== null) {
+  const selectedRound = allRounds.find((round) => calendarRoundId(round) === activeFilters.round);
+  if (selectedRound) {
     secondary.push({
       key: "round",
-      label: t("portal.calendar.round", { round: activeFilters.round }),
+      label: calendarRoundLabel(selectedRound, t),
     });
   }
   if (activeFilters.status) {
@@ -104,8 +110,8 @@ export function CalendarFilters({
   const roundItems = [
     { value: ALL, label: t("portal.calendar.filter.allRounds") },
     ...allRounds.map((round) => ({
-      value: String(round.roundNumber),
-      label: t("portal.calendar.round", { round: round.roundNumber }),
+      value: calendarRoundId(round),
+      label: calendarRoundLabel(round, t),
     })),
   ];
   const statusItems = [
@@ -170,10 +176,10 @@ export function CalendarFilters({
             label={t("portal.calendar.filter.round")}
             placeholder={t("portal.calendar.matchday")}
             items={roundItems}
-            value={activeFilters.round !== null ? String(activeFilters.round) : ALL}
+            value={activeFilters.round ?? ALL}
             onChange={(value) =>
               onChange({
-                round: !value || value === ALL ? null : Number(value),
+                round: !value || value === ALL ? null : value,
               })
             }
           />

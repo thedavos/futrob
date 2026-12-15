@@ -33,7 +33,7 @@ export type OpenApiRouteSpec = {
     readonly status: OpenApiSuccessStatus;
     readonly description: string;
     readonly schema?: z.ZodType;
-    readonly mediaType?: "application/json" | "application/yaml";
+    readonly mediaType?: "application/json" | "application/yaml" | "image/png";
   };
   readonly errors?: readonly OpenApiErrorStatus[];
   readonly errorDescriptions?: Partial<Record<OpenApiErrorStatus, string>>;

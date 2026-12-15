@@ -6,13 +6,16 @@ import {
 } from "@/modules/public-portal/presentation/public-portal-route.tsx";
 import { PortalStandingsLoading } from "@/modules/public-portal/presentation/public-portal-skeleton.tsx";
 import { PortalStandingsView } from "@/modules/public-portal/presentation/public-portal-standings.tsx";
-import { getPublicPortalStandings } from "@/modules/public-portal/server/public-portal.functions.ts";
+import { getShareablePortalStandings } from "@/modules/public-portal/server/public-portal.functions.ts";
 
 const portal = getRouteApi("/$organizationSlug/$competitionKey");
 
 export const Route = createFileRoute("/$organizationSlug/$competitionKey/standings")({
-  staleTime: 30_000,
-  loader: async ({ params }) => sectionData(await getPublicPortalStandings({ data: params })),
+  preload: false,
+  staleTime: 0,
+  gcTime: 0,
+  headers: () => ({ "Cache-Control": "no-store" }),
+  loader: async ({ params }) => sectionData(await getShareablePortalStandings({ data: params })),
   pendingComponent: PortalStandingsLoading,
   errorComponent: PortalSectionError,
   component: PortalStandingsRoute,
@@ -29,6 +32,7 @@ function PortalStandingsRoute() {
       share={{ origin, path: portalPath(ref, "standings"), title: competition.name }}
       returnTo={returnTo}
       standings={standings}
+      readStandings={(signal) => getShareablePortalStandings({ data: ref, signal })}
     />
   );
 }

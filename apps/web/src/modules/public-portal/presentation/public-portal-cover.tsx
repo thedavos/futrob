@@ -1,7 +1,9 @@
+import { ChampionShareButton } from "./champion-share-button.tsx";
 import { Fragment, useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import type {
+  GetPublicCoverResponse,
   GetPublicRankingResponse,
   GetPublicStandingsResponse,
   PublicCalendarEntryDto,
@@ -24,12 +26,15 @@ import {
 } from "@futrob/ui";
 import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
 import emptyResultsUrl from "@/assets/illustration-empty-matches.webp";
-import { standingsGroupIds, calendarMatchId } from "./public-portal-fragments.ts";
+import {
+  standingsGroupIds,
+  coverRoundTargets,
+  repeatedCoverRounds,
+} from "./public-portal-fragments.ts";
 import { PortalEmptyLayout, PortalEmptySection } from "./public-portal-empty-section.tsx";
 import { CoverStandingsCard } from "./public-portal-cover-standings.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
-  calendarRoundId,
   kickoffTimeOnly,
   zonedDateKey,
   featuredCoverEncounter,
@@ -179,11 +184,7 @@ function CoverCalendarSection({
   const headingId = useId();
   const { locale, t } = useI18n();
   if (!entries.length) return null;
-  const targets = new Map<string, PublicCalendarEntryDto>();
-  for (const entry of entries) {
-    const round = entry.roundNumber;
-    targets.set(repeatedRounds.has(round) ? calendarMatchId(entry) : calendarRoundId(round), entry);
-  }
+  const targets = coverRoundTargets(entries, repeatedRounds);
   return (
     <Card aria-labelledby={headingId} className={coverStyles.sectionCard}>
       <CardHeader className={coverStyles.sectionHeader}>
@@ -253,6 +254,7 @@ function CoverCalendarSection({
 
 export function PortalCoverView({
   calendar,
+  championGraphic,
   competition,
   leaders = [],
   onCalendarRetry,
@@ -260,6 +262,7 @@ export function PortalCoverView({
   standings = null,
 }: {
   readonly calendar: PortalCalendar | null;
+  readonly championGraphic?: GetPublicCoverResponse["championGraphic"];
   readonly competition: PublicCompetitionDto;
   readonly leaders?: readonly CoverLeaderItem[];
   readonly onCalendarRetry?: () => void;
@@ -270,15 +273,7 @@ export function PortalCoverView({
   const entries = calendar?.entries ?? [];
   const finished = competition.status === "finished";
   const hasTeams = competition.approvedTeamCount > 0;
-  // League and group rounds can restart at one in the knockout stage.
-  const repeatedRounds = new Set<number>();
-  if (competition.format === "league-playoffs" || competition.format === "groups-knockout") {
-    const seen = new Set<number>();
-    for (const { roundNumber } of entries) {
-      if (seen.has(roundNumber)) repeatedRounds.add(roundNumber);
-      seen.add(roundNumber);
-    }
-  }
+  const repeatedRounds = repeatedCoverRounds(entries, competition.format);
   const results = latestResults(entries, COVER_LIMIT);
   const upcoming = finished ? [] : upcomingEntries(entries, COVER_LIMIT);
   const featured = results[0] ?? upcoming[0] ?? (finished ? null : featuredCoverEncounter(entries));
@@ -304,6 +299,13 @@ export function PortalCoverView({
     !table.rows.some((row, index) => index > 0 && row.position === 1);
   const showSummary = !!table || leaders.length > 0;
   const showMatches = !!featured || !!onCalendarRetry || !showSummary || !finished;
+  const championAction = championGraphic ? (
+    <ChampionShareButton
+      key={championGraphic.version}
+      graphic={championGraphic}
+      portalRef={portalRef}
+    />
+  ) : null;
   const standingsCard = table ? (
     <CoverStandingsCard
       comparison={comparison}
@@ -336,6 +338,7 @@ export function PortalCoverView({
       {podium ? standingsCard : null}
       {showMatches ? (
         <div {...applyStyles(coverStyles.stack, podium && coverStyles.finishedMatches)}>
+          {championAction}
           {onCalendarRetry ? (
             <PortalError onRetry={onCalendarRetry} />
           ) : featured && calendar ? (
@@ -382,7 +385,9 @@ export function PortalCoverView({
             </PortalEmptyLayout>
           )}
         </div>
-      ) : null}
+      ) : (
+        championAction
+      )}
       {podium ? (
         leadersCard
       ) : showSummary ? (

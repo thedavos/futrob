@@ -110,6 +110,7 @@ export const layoutStyles = stylex.create({
     zIndex: 0,
   },
   hero: {
+    containerType: "inline-size",
     position: "relative",
     zIndex: 1,
     display: "flex",
@@ -124,7 +125,10 @@ export const layoutStyles = stylex.create({
     display: "grid",
     alignItems: "center",
     gap: { default: space.s3, [media.md]: space.s4 },
-    gridTemplateColumns: "auto minmax(0, 1fr)",
+    gridTemplateColumns: {
+      default: "auto minmax(0, 1fr)",
+      "@container (max-width: 14rem)": "minmax(0, 1fr)",
+    },
   },
   coverFrame: {
     display: "flex",
@@ -230,6 +234,7 @@ export const layoutStyles = stylex.create({
     backgroundColor: colors.sidebar,
   },
   tabRow: {
+    containerType: "inline-size",
     display: "flex",
     alignItems: "center",
     paddingInline: { default: 0, [media.md]: "2rem" },
@@ -304,6 +309,7 @@ export const layoutStyles = stylex.create({
     scrollSnapType: { default: "x mandatory", [media.md]: "none" },
   },
   sectionTabItem: {
+    flexBasis: { default: null, "@container (max-width: 16rem)": "100%" },
     flexShrink: 0,
     minWidth: { default: "calc(25% - 1rem)", [media.md]: "auto" },
     maxWidth: "100%",

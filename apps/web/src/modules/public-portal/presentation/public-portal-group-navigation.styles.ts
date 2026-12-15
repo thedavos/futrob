@@ -84,14 +84,9 @@ export const groupNavigationStyles = stylex.create({
     marginInlineStart: "auto",
     textAlign: "end",
   },
-  shortPopup: {
-    width: "fit-content",
-  },
-  shortGrid: {
-    gridTemplateColumns: "none",
-    gridAutoFlow: "column",
-    gridAutoColumns: "3.5rem",
-  },
+  shortPopup: (count: number) => ({
+    width: `min(calc(100vw - 3.5rem), ${1 + count * 3.75}rem)`,
+  }),
   blockHeader: {
     minHeight: "var(--control-height-touch)",
     flexShrink: 0,
@@ -108,7 +103,9 @@ export const groupNavigationStyles = stylex.create({
   },
   roundGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(5, minmax(var(--control-height-touch), 1fr))",
+    // Five columns at most. Reserve the four gaps before dividing the available width.
+    gridTemplateColumns:
+      "repeat(auto-fit, minmax(max(var(--control-height-touch), (100% - 4 * var(--space-1)) / 5), 1fr))",
     gap: space.s1,
   },
   roundCell: {

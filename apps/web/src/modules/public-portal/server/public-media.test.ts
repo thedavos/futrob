@@ -1,6 +1,8 @@
 import { FutrobApiError } from "@futrob/sdk";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { MediaBucket } from "@/shared/infrastructure/media/media-storage.ts";
+import { handlePublicResultGraphic } from "./public-result-graphic.ts";
+import * as limiter from "@/shared/infrastructure/rate-limit/enforce-bff-rate-limit.ts";
 import { servePublicMedia } from "./public-media.ts";
 
 const KEY = "competition-covers/org_8f2a/cover-1.png";
@@ -125,4 +127,66 @@ describe("servePublicMedia", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(asked).toBe(false);
   });
+});
+
+describe("public result graphic proxy", () => {
+  it.each(["api", "social"] as const)(
+    "%s validates first, enforces the anonymous limit and never forwards viewer credentials",
+    async (mode) => {
+      const check = vi
+        .spyOn(limiter, "enforceBffRateLimit")
+        .mockResolvedValueOnce(new Response(null, { status: 429 }))
+        .mockResolvedValue(undefined);
+      const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        Response.json(
+          {
+            code: "public_portal.competition_not_found",
+            messageKey: "errors.public_portal.competition_not_found",
+          },
+          { status: 404 },
+        ),
+      );
+      const ref = {
+        organizationSlug: "liga-norte",
+        competitionKey: "copa",
+        resultRef: "a".repeat(22),
+      };
+      const request = new Request(
+        "https://app.example.com/" +
+          (mode === "api" ? "graphic?format=story&" : "social.png?") +
+          "locale=en&v=" +
+          "b".repeat(64),
+        { headers: { Authorization: "Bearer test", cookie: "private=test" } },
+      );
+      try {
+        expect(
+          (await handlePublicResultGraphic(request, { ...ref, resultRef: "bad" }, mode)).status,
+        ).toBe(400);
+        if (mode === "social") {
+          const override = new Request(request.url + "&format=story");
+          expect((await handlePublicResultGraphic(override, ref, mode)).status).toBe(400);
+        }
+        expect(check).not.toHaveBeenCalled();
+        expect((await handlePublicResultGraphic(request, ref, mode)).status).toBe(429);
+        expect(check).toHaveBeenCalledWith(
+          expect.objectContaining({ actorId: null, policy: "public-result-graphic" }),
+        );
+        expect(fetcher).not.toHaveBeenCalled();
+        const denied = await handlePublicResultGraphic(request, ref, mode);
+        expect(denied.status).toBe(404);
+        expect(denied.headers.get("cache-control")).toBe("no-store");
+        expect(fetcher).toHaveBeenCalledTimes(1);
+        expect(String(fetcher.mock.calls[0]?.[0])).toContain(
+          mode === "social" ? "format=social" : "format=story",
+        );
+        const headers = new Headers(fetcher.mock.calls[0]?.[1]?.headers);
+        expect(headers.get("authorization")).toBeNull();
+        expect(headers.get("cookie")).toBeNull();
+        expect(headers.get("x-futrob-actor-id")).toBeNull();
+      } finally {
+        check.mockRestore();
+        fetcher.mockRestore();
+      }
+    },
+  );
 });

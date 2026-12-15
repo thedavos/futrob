@@ -195,13 +195,17 @@ function SelectTrigger({
 function SelectContent({
   align = "start",
   alignItemWithTrigger = false,
+  positionMethod,
   children,
   className,
   style,
   sideOffset = 6,
   ...props
 }: Omit<SelectPrimitive.Popup.Props, "className"> &
-  Pick<SelectPrimitive.Positioner.Props, "align" | "alignItemWithTrigger" | "sideOffset"> & {
+  Pick<
+    SelectPrimitive.Positioner.Props,
+    "align" | "alignItemWithTrigger" | "positionMethod" | "sideOffset"
+  > & {
     className?: HostClassName | SelectPrimitive.Popup.Props["className"];
   }) {
   return (
@@ -209,6 +213,7 @@ function SelectContent({
       <SelectPrimitive.Positioner
         align={align}
         alignItemWithTrigger={alignItemWithTrigger}
+        positionMethod={positionMethod}
         {...applyProps(undefined, undefined, styles.positioner)}
         sideOffset={sideOffset}
       >

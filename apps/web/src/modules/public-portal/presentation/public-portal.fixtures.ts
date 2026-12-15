@@ -2,6 +2,7 @@ import type {
   GetPublicBracketResponse,
   GetPublicOrganizationResponse,
   GetPublicRankingResponse,
+  GetPublicResultResponse,
   GetPublicRulesResponse,
   GetPublicStandingsResponse,
   GetPublicTeamResponse,
@@ -311,4 +312,20 @@ export const publicOrganizationFixture: GetPublicOrganizationResponse = {
         "https://futrob.app/media/public/organizations/liga-norte/competitions/cmp_copa/cover?v=1",
     },
   ],
+};
+
+export const publicResultFixture: GetPublicResultResponse["result"] = {
+  ref: "a".repeat(22),
+  version: "0".repeat(64),
+  url: "https://futrob.app/liga-norte/cmp_apertura/results/aaaaaaaaaaaaaaaaaaaaaa",
+  competitionName: publicCompetitionFixture.name,
+  stageKind: "playoffs",
+  roundNumber: 2,
+  home: { name: "Atlético Norte", crestUrl: null },
+  away: { name: "Real Sur", crestUrl: null },
+  score: [
+    { homeGoals: 2, awayGoals: 1 },
+    { homeGoals: 0, awayGoals: 3 },
+  ],
+  resultOrigin: null,
 };

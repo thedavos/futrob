@@ -15,6 +15,8 @@ export function toPublicCalendarEntries(
   source: readonly PublicCalendarSourceEntry[],
   teams: ReadonlyMap<TeamId, PublicTeamIdentity>,
   now: Date,
+  includeShare = false,
+  includeFixtures = false,
 ): PublicCalendarEntry[] {
   const entries = source.flatMap((entry): PublicCalendarEntry[] => {
     const home = teams.get(entry.homeTeamId);
@@ -25,16 +27,22 @@ export function toPublicCalendarEntries(
       : entry.scheduledStartAt.getTime() <= now.getTime()
         ? "awaiting_result"
         : "scheduled";
+    const row: PublicCalendarEntry = {
+      ...(entry.roundRef && { roundRef: entry.roundRef, stageKind: entry.stageKind }),
+      roundNumber: entry.roundNumber,
+      scheduledStartAt: entry.scheduledStartAt,
+      homeTeamName: home.name,
+      awayTeamName: away.name,
+      status,
+      score: entry.officialScore ? toPublicScore(entry.officialScore) : null,
+      resultOrigin: status === "official" ? (entry.resultOrigin ?? null) : null,
+    };
+    if (includeFixtures && status === "scheduled" && entry.fixture)
+      return [{ ...row, fixtureRef: entry.fixture.ref }];
     return [
-      {
-        roundNumber: entry.roundNumber,
-        scheduledStartAt: entry.scheduledStartAt,
-        homeTeamName: home.name,
-        awayTeamName: away.name,
-        status,
-        score: entry.officialScore ? toPublicScore(entry.officialScore) : null,
-        resultOrigin: status === "official" ? (entry.resultOrigin ?? null) : null,
-      },
+      includeShare && entry.officialScore && entry.share
+        ? { ...row, resultRef: entry.share.ref }
+        : row,
     ];
   });
   return entries.sort(

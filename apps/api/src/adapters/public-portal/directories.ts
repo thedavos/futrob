@@ -43,7 +43,7 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
       >;
       readonly fixturePlans: Pick<FixturePlanRepository, "listActiveTeamIds">;
       /** Read only for the stored provider crest; nothing a member declared. */
-      readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
+      readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam" | "findByTeams">;
     },
   ) {}
 
@@ -55,19 +55,30 @@ export class TeamsPublicTeamDirectory implements PublicTeamDirectoryPort {
   async identitiesOf(
     scope: PublicCompetitionScope,
     teamIds: readonly TeamId[],
+    options?: { readonly crests: boolean },
   ): Promise<ReadonlyMap<TeamId, PublicTeamIdentity>> {
     const unique = [...new Set(teamIds)];
     if (unique.length === 0) return new Map();
     const teams = await this.deps.teams.findByIds(scope.organizationId, unique);
     const byId = new Map(teams.map((team) => [team.id, team]));
-    return new Map(
-      unique.flatMap((teamId): [TeamId, PublicTeamIdentity][] => {
-        const team = byId.get(teamId);
-        return team
-          ? [[team.id, { name: team.name, ref: publicTeamRef(scope.competitionId, team.id) }]]
-          : [];
-      }),
-    );
+    const identities = new Map<TeamId, PublicTeamIdentity>();
+    for (const id of unique) {
+      const team = byId.get(id);
+      if (team)
+        identities.set(id, { name: team.name, ref: publicTeamRef(scope.competitionId, id) });
+    }
+    if (options?.crests && identities.size) {
+      const connections = await this.deps.connections.findByTeams(scope.organizationId, [
+        ...identities.keys(),
+      ]);
+      for (const [id, identity] of identities) {
+        identities.set(id, {
+          ...identity,
+          crestUrl: verifiedCrestUrl(connections.get(id) ?? null),
+        });
+      }
+    }
+    return identities;
   }
 
   async findByRef(

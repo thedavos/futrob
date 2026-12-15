@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import type { PublicCalendarEntryDto, PublicEncounterStatusDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
@@ -196,6 +197,7 @@ const ENCOUNTER_STATUS_META = {
 
 export function PortalEncounterRow({
   anchor,
+  action,
   matchId,
   cover = false,
   calendarRef,
@@ -207,6 +209,7 @@ export function PortalEncounterRow({
 }: {
   readonly viewerZone?: string;
   readonly anchor?: string;
+  readonly action?: ReactNode;
   readonly matchId?: string;
   readonly cover?: boolean;
   readonly calendarRef?: PortalRef;
@@ -262,12 +265,19 @@ export function PortalEncounterRow({
         })}
         {...applyStyles(
           sharedStyles.row,
+          !!action && sharedStyles.rowAction,
           cover && sharedStyles.rowCompact,
           agenda && matchupStyles.agendaRow,
           !!matchId && sharedStyles.coverTarget,
         )}
       >
-        <div {...applyStyles(sharedStyles.meta, agenda && matchupStyles.agendaMeta)}>
+        <div
+          {...applyStyles(
+            sharedStyles.meta,
+            agenda && matchupStyles.agendaMeta,
+            !!action && sharedStyles.metaAction,
+          )}
+        >
           {withRound ? (
             <PortalRoundTime round={entry.roundNumber} agenda={agenda}>
               {kickoff}
@@ -290,6 +300,7 @@ export function PortalEncounterRow({
               // The organization decided this result; the public never sees its reason (#356).
               <Badge variant="outline">{t(`portal.encounter.origin.${entry.resultOrigin}`)}</Badge>
             ) : null}
+            {action ? <div {...applyStyles(sharedStyles.action)}>{action}</div> : null}
           </div>
         </div>
         <div {...applyStyles(sharedStyles.matchup)}>
@@ -313,6 +324,7 @@ export function PortalEncounterRow({
 
 export function PortalEncounterList({
   anchors,
+  renderAction,
   linkMatches = false,
   cover = false,
   calendarRef,
@@ -321,6 +333,7 @@ export function PortalEncounterList({
   agenda = false,
   timeZone,
 }: {
+  readonly renderAction?: (entry: PublicCalendarEntryDto) => ReactNode;
   readonly anchors?: ReadonlyMap<PublicCalendarEntryDto, string>;
   readonly linkMatches?: boolean;
   readonly cover?: boolean;
@@ -339,12 +352,17 @@ export function PortalEncounterList({
       {entries.map((entry) => (
         <PortalEncounterRow
           anchor={anchors?.get(entry)}
+          action={renderAction?.(entry)}
           matchId={linkMatches ? calendarMatchId(entry) : undefined}
           calendarRef={calendarRef}
           cover={cover}
           entry={entry}
           selectedTeam={selectedTeam}
-          key={`${entry.roundNumber}:${entry.scheduledStartAt}:${entry.homeTeamName}:${entry.awayTeamName}`}
+          key={
+            entry.resultRef ??
+            entry.fixtureRef ??
+            `${entry.roundNumber}:${entry.scheduledStartAt}:${entry.homeTeamName}:${entry.awayTeamName}`
+          }
           agenda={agenda}
           viewerZone={viewerZone}
           timeZone={timeZone}

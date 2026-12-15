@@ -4,6 +4,10 @@ import { media } from "@futrob/ui/styles/media.stylex";
 
 export const PUBLIC_BRACKET_HEADINGS_HEIGHT = 64;
 
+// Vertical distances follow the text. The canvas can narrow to fit one card per viewport.
+export const bracketRem = (units: number) => `${units / 16}rem`;
+export const bracketPercent = (units: number, width: number) => `${(units / width) * 100}%`;
+
 export const bracketStyles = stylex.create({
   stack: {
     display: "flex",
@@ -54,6 +58,7 @@ export const bracketStyles = stylex.create({
     listStyle: "none",
   },
   scroller: {
+    containerType: "inline-size",
     overflowX: "auto",
     overflowY: "hidden",
     overscrollBehaviorX: "contain",
@@ -116,6 +121,7 @@ export const bracketStyles = stylex.create({
     transform: "translateY(-50%)",
   },
   card: {
+    containerType: "inline-size",
     position: "relative",
     display: "grid",
     gridTemplateRows: "2rem 2.25rem 2.25rem 2rem",
@@ -137,6 +143,7 @@ export const bracketStyles = stylex.create({
     outlineWidth: { default: 1, ":focus-within": 2 },
     outlineOffset: { default: -1, ":focus-within": -2 },
   },
+  legCount: { display: { default: "inline", "@container (max-width: 13rem)": "none" } },
   cardDate: {
     paddingInlineEnd: space.s6,
     whiteSpace: "nowrap",
