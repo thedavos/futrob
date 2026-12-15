@@ -175,6 +175,20 @@ function personalCompetitionContext(
   const base = organizationId
     ? `/orgs/${organizationId}/competitions/${competitionId}`
     : `/player/competitions/${competitionId}`;
+  const statsItem: ShellNavItem = organizationId
+    ? {
+        id: "stats",
+        label: t("pages.competitionPlayer.stats.title"),
+        href: `${base}/stats`,
+        icon: "statistics",
+        requiredPermission: STATISTICS_PERMISSION.read,
+      }
+    : {
+        id: "stats",
+        label: t("pages.competitionPlayer.stats.title"),
+        href: `${base}/stats`,
+        icon: "statistics",
+      };
   return [
     { id: "overview", label: t("shell.nav.competition.overview"), href: base, icon: "overview" },
     {
@@ -183,12 +197,7 @@ function personalCompetitionContext(
       href: `${base}/matches`,
       icon: "matches",
     },
-    {
-      id: "stats",
-      label: t("pages.competitionPlayer.stats.title"),
-      href: `${base}/stats`,
-      icon: "statistics",
-    },
+    statsItem,
     // The ranking page only exists under the organization route.
     ...(organizationId ? [teamPerformanceItem(base, t)] : []),
     {

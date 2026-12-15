@@ -36,10 +36,10 @@ import {
   type PortalRef,
 } from "@/modules/public-portal/presentation/public-portal-model.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { competitionCoverSrc } from "../competition-cover-assets.ts";
 import {
   competitionGameEditionLabel,
-  competitionListBadgeVariant,
   competitionPlatformLabel,
   competitionRegionLabel,
   competitionScheduleLabel,
@@ -72,9 +72,11 @@ export function CompetitionIdentity({
       ) : null}
       <div {...applyStyles(styles.heroBody)}>
         <div {...applyStyles(styles.summary)}>
-          <Badge variant={competitionListBadgeVariant(c.status)}>
-            {competitionStatusLabel(c.status, t)}
-          </Badge>
+          <StatusBadge
+            domain="competition"
+            label={competitionStatusLabel(c.status, t)}
+            status={c.status}
+          />
           <PageHeaderTitle className={styles.title}>{c.name}</PageHeaderTitle>
           <div {...applyStyles(styles.identity)}>
             <OrganizationAvatar name={organization.name} logo={logo} size="sm" />

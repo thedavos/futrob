@@ -1,6 +1,6 @@
 # Futrob — Design
 
-**Estado:** contrato único de diseño. **Actualizado:** 2026-12-11.
+**Estado:** contrato único de diseño. **Actualizado:** 2026-12-15.
 **Alcance:** marketing, producto web, portal público y aplicación nativa.
 
 Este documento reúne identidad, arquitectura de información, composición, componentes,
@@ -257,6 +257,8 @@ La navegación de producto usa `typography.label`. El estado activo no depende �
 - `Badge` con variantes `approved` (solo resultados oficiales) y `emphasis` (acento categórico; no es un estado).
   `neutral` y `outline` usan peso 500 para no competir con el nombre de la fila; las variantes
   de estado mantienen 600 porque el estado es el mensaje.
+  - **Mapas canónicos de `StatusBadge` (`apps/web/src/shared/presentation/status/`)**: toda vista de estado de producto consume `StatusBadge` y sus mapas exhaustivos por dominio (`competition`, `encounter`, `dispute`, `sanction`, `plan`), partiendo de `COMPETITION_STATUS_BADGE` (`competitionListBadgeVariant` delega en él). Cada estado combina variante semántica, etiqueta localizada ES/EN y un indicador no cromático (icono Phosphor `regular` por defecto o forma circular). Solo `encounter.official` usa `approved`.
+- `ResponsiveDataView` (`apps/web/src/shared/presentation/data-view/responsive-data-view.tsx`): contenedor compartido para vistas de datos que alternan tabla (`>= md`) y lista editorial apilada (`< md`) solo por CSS, con `min-width: 0` y divisores horizontales (`surface="plain"` sobre página como Auditoría; `surface="card"` embebido en `Card` como Inicio de organización). Las columnas, celdas y acciones viven en cada vista; en móvil (`360 px`) exige 0 scroll horizontal y objetivos táctiles `≥ 44 px`. No forzar vistas con otra necesidad (como Clasificación, que oculta columnas secundarias).
 - `Card` para entidades o resúmenes autónomos. `CardTitle` usa `typography.title`;
   `CardDescription` usa `typography.subtitle` (14 px muted), con 4 px entre ambos
   - `variant="flat"` (default): `surface` + borde estructural, sin elevación.
@@ -311,6 +313,7 @@ de tabla van en 500. Toda tabla debe tener encabezados y una representación mó
   breakpoint es solo StyleX/CSS: girar o redimensionar no desmonta el contenido, así que el texto
   escrito y el foco sobreviven al cruce de `md`. No alternar `<Dialog>` y `<Sheet>` con JS para el
   mismo contenido. Cerrar y filas de acción miden al menos 44 px.
+  - **Command Palette del Shell (`apps/web/src/shared/presentation/shell/command-palette.tsx`)**: montado sobre `AdaptiveDialog` (`elevation.lg` sin borde, ancho máximo `36rem` en desktop) con botón visible en la barra de comandos desktop y el rail móvil, más atajo global `Cmd/Ctrl + K` (sincronizado vía `useExternalSync`). Reutiliza las opciones y acciones de `WorkspaceSelector` (`useWorkspaceActions`) y el registro de navegación (`nav-registry.ts`), validando cada destino contra el `EffectiveAccess` de su ámbito (fail-closed cuando falta permiso o falla la consulta). Soporta búsqueda ES/EN insensible a tildes, teclado completo (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape`), estados de carga/vacío/sin coincidencias y retorno de foco al control previo al cerrar.
 - `Tooltip`: sombra suave sin ring (no lleva borde).
 - `Toast` / `ToastProvider` / `useToast` (Base UI Toast): avisos breves y transitorios. Un único
   `ToastProvider` por app (en web, `AppToastProvider` dentro de `AppProviders`); Storybook lo
@@ -348,7 +351,18 @@ Variantes cerradas: `default`, `secondary`, `outline`, `ghost`, `destructive`, `
 - Librería canónica: **Phosphor Icons** (`@phosphor-icons/react`).
 - Importar siempre el export con sufijo `Icon` (p. ej. `EnvelopeSimpleIcon`). Los nombres
   sin sufijo están deprecados en Phosphor ≥ 2.1.8.
-- Peso por defecto: `regular`. No mezclar `duotone`/`fill` en UI operativa sin decisión de diseño.
+- Peso por defecto: `regular` en toda la UI operativa (incluidos menús `DotsThreeIcon`,
+  carets de desplegables, navegación, tablas y `StatusBadge`). No mezclar `duotone`/`fill`/`bold`
+  arbitrariamente en UI operativa.
+- **Excepciones aprobadas** al peso `regular`:
+  - **Reconocimiento y eventos deportivos sólidos (`fill`)**: estrella de MVP (`StarIcon`),
+    trofeo/corona/medalla de campeón o líder (`TrophyIcon`, `CrownSimpleIcon`, `MedalIcon`) y
+    tarjeta roja sólida (`RectangleIcon`).
+  - **Indicadores de selección pequeños (`bold` / `fill`)**: marca de verificación en `Checkbox`,
+    `ChoiceGroup`, ítems activos de menús de selección (`CheckIcon` `weight="bold"`) y tarea
+    seleccionada en la cola pendiente (`weight={active ? "fill" : "regular"}`).
+  - **Marketing y piezas compartibles (`fill` / `bold`)**: bloques editoriales de la landing
+    y tarjetas compartibles del portal público.
 - Tipar props de icono con `Icon` reexportado desde `@futrob/ui`.
 - Inventario ejecutable: Storybook `Foundations/Icons` (`FUTROB_ICON_CATALOG`).
 
@@ -498,9 +512,11 @@ resúmenes de una sola cifra (organización, portal autenticado, bloques equival
 
 #### Composición Stat perfil {#composicion-stat-perfil}
 
-Referencia: `player-profile-kpis.tsx`. Es el panel de lectura con contexto: misma tesela
+Referencia: `shared/presentation/stats/profile-kpi.tsx` (`ProfileKpiGroup`, `ProfileKpiStat`,
+`ProfileKpiSkeletonGroup`), consumido en `player-profile-kpis.tsx` (Mis estadísticas) y
+`player-match-record.tsx` (Mis partidos). Es el panel de lectura con contexto: misma tesela
 de superficie, icono secundario y hint bajo la cifra. Usarla cuando el valor necesita
-unidad, periodo o desglose (promedio, %, muestra).
+unidad, periodo o desglose (promedio, %, muestra filtrada o tendencia).
 
 - Grid: 1 columna, 2 desde `sm`, 4 desde `lg`; gap 16 px.
 - Panel idéntico al de Inicio (surface, borde 1 px, `corner-lg`, padding 16 px).
@@ -509,13 +525,12 @@ unidad, periodo o desglose (promedio, %, muestra).
 - Stack: `StatLabel` + `StatValue` `default` + `StatHint` (`caption` 12 px, 400). Gap 4 px
   entre líneas; 12 px entre icono y texto. Ausencia textual usa `size="empty"` (caja y
   peso de `score`) y `muted`.
-- Cuatro resúmenes de Mis estadísticas: balance V–E–D con % de victorias, rating promedio,
-  goles totales con promedio, asistencias totales con promedio.
-
-Los KPI de Mis partidos (`SummaryCard`, balance y otras composiciones actuales) son
-**legado pendiente de sustitución**. Sustituirlos por Inicio (tesela) o perfil (con hint),
-no extraer un tercer patrón de ellos. Las stats compactas del detalle de partido conservan
-su densidad contextual y no son teselas de `StatGroup`.
+- Cuatro resúmenes en Mis estadísticas y Mis partidos: balance V–E–D con % de victorias (y muestra
+  filtrada en Mis partidos), rating promedio (con tendencia o apariciones), goles totales con
+  promedio (y cuota del club en Mis partidos) y asistencias totales con promedio (y G+A en Mis
+  partidos). El esqueleto (`ProfileKpiSkeletonGroup`) replica la misma geometría de 4 teselas.
+- Las stats compactas del detalle de partido conservan su densidad contextual y no son teselas
+  de `StatGroup`. Ya no queda ningún patrón legado (`SummaryCard`) en producto.
 
 ### Inicio del jugador
 

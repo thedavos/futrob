@@ -104,7 +104,7 @@ function CoverMiniTable({
                 <TableRow>
                   <TableCell colSpan={5} className={coverStyles.gapCell}>
                     <Caption as="span" className={coverStyles.gapLabel}>
-                      <DotsThreeIcon aria-hidden="true" size={18} weight="bold" />
+                      <DotsThreeIcon aria-hidden="true" size={18} />
                       {t("portal.cover.standingsGap", { count: skipped })}
                     </Caption>
                   </TableCell>

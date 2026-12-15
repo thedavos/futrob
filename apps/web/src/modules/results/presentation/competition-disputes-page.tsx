@@ -1,12 +1,10 @@
 "use client";
 
-import { useId, type ComponentProps } from "react";
+import { useId } from "react";
 import { Link } from "@tanstack/react-router";
-import { ClockIcon, ScalesIcon } from "@phosphor-icons/react";
 import type { CompetitionDisputeDto, ListCompetitionDisputesResponse } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
   Button,
   Caption,
   EmptyState,
@@ -18,8 +16,8 @@ import {
   Skeleton,
   Text,
   vis,
-  type Icon,
 } from "@futrob/ui";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import disputeUrl from "@/assets/illustration-dispute.webp";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -46,14 +44,6 @@ export type CompetitionDisputesState =
   | { readonly kind: "not_found" }
   | { readonly kind: "error"; readonly retry: () => void }
   | { readonly kind: "ready"; readonly data: ListCompetitionDisputesResponse };
-
-const STATUS = {
-  disputed: { variant: "destructive", icon: ScalesIcon },
-  organizer_review: { variant: "warning", icon: ClockIcon },
-} as const satisfies Record<
-  CompetitionDisputeDto["status"],
-  { readonly variant: ComponentProps<typeof Badge>["variant"]; readonly icon: Icon }
->;
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
 
@@ -308,7 +298,6 @@ function DisputeRow({
   readonly t: Translator;
   readonly when: Intl.DateTimeFormat;
 }) {
-  const { variant, icon: StatusIcon } = STATUS[dispute.status];
   const detailsId = useId();
   const home = teamName(dispute.home.name, t);
   const away = teamName(dispute.away.name, t);
@@ -322,10 +311,7 @@ function DisputeRow({
       {...applyStyles(styles.row)}
     >
       <div id={`${detailsId}-status`} {...applyStyles(styles.rowMeta)}>
-        <Badge variant={variant}>
-          <StatusIcon aria-hidden="true" />
-          {t(`disputes.list.status.${dispute.status}`)}
-        </Badge>
+        <StatusBadge domain="dispute" status={dispute.status} />
         <Caption as="span">
           {t("disputes.list.waiting", { since: when.format(new Date(dispute.since)) })}
         </Caption>

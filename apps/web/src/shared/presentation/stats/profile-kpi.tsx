@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Stat, StatGroup, StatLabel, type Icon } from "@futrob/ui";
+import { applyStyles, Skeleton, Stat, StatGroup, StatLabel, type Icon } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { MetricStatValue } from "@/shared/presentation/stats/metric-stat-value.tsx";
@@ -68,11 +68,65 @@ const styles = stylex.create({
     width: "2rem",
     height: "2rem",
   },
+  skeletonIcon: {
+    width: "2rem",
+    height: "2rem",
+    borderRadius: "var(--corner-md)",
+  },
+  skeletonLabel: {
+    width: "5.5rem",
+    maxWidth: "100%",
+    height: "0.875rem",
+  },
+  skeletonValue: {
+    width: "4.5rem",
+    maxWidth: "100%",
+    height: "2rem",
+  },
+  skeletonHint: {
+    width: "7.5rem",
+    maxWidth: "100%",
+    height: "0.875rem",
+  },
 });
 
 /** Grid of the profile stat composition (design.md, "Composición Stat perfil"). */
 export function ProfileKpiGroup({ children }: { readonly children: ReactNode }) {
   return <StatGroup className={styles.group}>{children}</StatGroup>;
+}
+
+/** Loading strip aligned with `ProfileKpiGroup` and `ProfileKpiStat` geometry. */
+export function ProfileKpiSkeletonGroup({
+  count = 4,
+  label,
+}: {
+  readonly count?: number;
+  readonly label: string;
+}) {
+  return (
+    <div
+      aria-busy="true"
+      aria-label={label}
+      data-profile-kpi-skeleton={count}
+      role="status"
+      {...applyStyles(styles.group)}
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} {...applyStyles(styles.panel)}>
+          <div {...applyStyles(styles.stack)}>
+            <span aria-hidden {...applyStyles(styles.iconCell)}>
+              <Skeleton {...applyStyles(styles.skeletonIcon)} />
+            </span>
+            <div {...applyStyles(styles.textCol)}>
+              <Skeleton {...applyStyles(styles.skeletonLabel)} />
+              <Skeleton {...applyStyles(styles.skeletonValue)} />
+              <Skeleton {...applyStyles(styles.skeletonHint)} />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** Profile tile: muted icon without an island, value and an optional hint with context. */
@@ -82,6 +136,7 @@ export function ProfileKpiStat({
   icon: Glyph,
   adaptToWidth = false,
   label,
+  metric,
   value,
 }: {
   readonly emptyLabel: string;
@@ -89,6 +144,7 @@ export function ProfileKpiStat({
   readonly icon: Icon;
   readonly adaptToWidth?: boolean;
   readonly label: string;
+  readonly metric?: string;
   readonly value: string | null;
 }) {
   return (
@@ -102,6 +158,7 @@ export function ProfileKpiStat({
           <MetricStatValue
             className={styles.value}
             emptyLabel={emptyLabel}
+            metric={metric}
             size="default"
             value={value}
           />

@@ -10,8 +10,13 @@ import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalog
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
+import {
+  COMPETITION_STATUS_BADGE,
+  type CompetitionBadgeVariant,
+} from "@/shared/presentation/status/status-badge-maps.ts";
+
 export type CompetitionMark = "league" | "cup";
-export type CompetitionBadgeTone = "primary" | "info" | "neutral" | "warning" | "outline";
+export type CompetitionBadgeTone = CompetitionBadgeVariant;
 
 export function competitionStatusLabel(status: CompetitionStatusDto, t: Translator): string {
   return t(competitionStatusKey(status));
@@ -59,23 +64,7 @@ export function competitionMark(format: CompetitionFormatDto): CompetitionMark {
 }
 
 export function competitionListBadgeVariant(status: CompetitionStatusDto): CompetitionBadgeTone {
-  switch (status) {
-    case "registration":
-      return "info";
-    case "published":
-      return "primary";
-    case "finished":
-      return "neutral";
-    case "paused":
-      return "warning";
-    case "archived":
-    case "draft":
-      return "outline";
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
+  return COMPETITION_STATUS_BADGE[status].variant;
 }
 
 function competitionStatusKey(status: CompetitionStatusDto): ParameterlessMessageKey {
