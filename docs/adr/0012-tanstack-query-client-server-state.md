@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-08-03
-- Actualizada: 2026-09-22
+- Actualizada: 2026-12-15 (persistencia selectiva, #411)
 - Relacionado: [ADR-0001](/docs/adr/0001-monorepo-and-tanstack-start-deployable.md) · [ADR-0005](/docs/adr/0005-typed-private-api.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md)
 
 ## Contexto
@@ -119,6 +119,41 @@ Usar `useMyMembershipsQuery()` (o equivalente) sobre `organizationsBrowserClient
 - Solo loaders de Start para todo el server state interactivo (no cubre cache/share/invalidación entre pantallas montadas en cliente).
 - Meter QueryClient en composition server / ports de dominio.
 - Devolver `Result` como valor de éxito de `useQuery` (rompe el modelo `isError` / `isPending` de Query).
+
+## Persistencia selectiva en IndexedDB (piloto #411)
+
+El caché de Query vive en memoria. Un piloto persiste en IndexedDB algunas respuestas para
+pintarlas al volver a abrir la app, sin convertir IndexedDB en fuente de verdad:
+
+1. **Allowlist explícita de consultas y campos**
+   ([`persisted-query-policies.ts`](/apps/web/src/shared/presentation/query/persistence/persisted-query-policies.ts)).
+   Hoy: catálogo público de planes (versionado), resumen de estadísticas oficiales del jugador
+   y primera página de sus partidos oficiales. Cada política proyecta solo los campos que lista
+   y un campo nuevo obligatorio del contrato rompe el build hasta decidir si se guarda. Nunca se
+   persisten permisos, disputas, propuestas, auditoría, sesiones ni credenciales: una key con
+   alguno de esos segmentos se rechaza antes de evaluar políticas. Torneos cerrados y metadatos
+   del shell quedan fuera hasta validar su alcance (organización, competición, revocación).
+2. **Caducidad finita y revalidación.** Cada política tiene una edad máxima (tope 24 h, nunca
+   `Infinity`). Lo restaurado entra como dato viejo e invalidado: se pinta y se vuelve a pedir al
+   servidor en cuanto una pantalla lo monta. Un resultado oficial anulado o corregido llega así
+   en la revalidación. Las respuestas optimistas (`setQueryData`) no se guardan.
+3. **Hidratación tras confirmar sesión y `actorId`.** `PersistedQueries` vive dentro de
+   `PrivateContentGate`: restaura solo con la puerta abierta y deja de escribir cuando se
+   cierra. Cada registro guarda `actorId` y la época de identidad
+   ([`identity-change.ts`](/apps/web/src/shared/presentation/query/identity-change.ts)); un
+   registro de otro actor, de otra época o de otro formato se descarta y se borra.
+4. **Purga entre pestañas.** `purgeCachedIdentity` (logout, cambio A→B, revalidación del gate)
+   purga IndexedDB antes que la memoria. Toda escritura comprueba, en la misma tarea en que
+   abre la transacción, que su sesión sigue vigente y que la época compartida no cambió ni hay
+   un cambio pendiente: una respuesta tardía no se escribe. Un `401` en cualquier consulta
+   vacía IndexedDB, reinicia en memoria las consultas persistibles y avisa al resto de pestañas
+   por `BroadcastChannel`; un `403`/`404` borra la copia guardada de esa consulta.
+5. **Medición.** Cada restauración deja `performance.measure`:
+   `futrob:persisted-queries:restore` (desde la sesión confirmada; objetivo < 50 ms) y
+   `futrob:persisted-queries:restore-since-navigation` (arranque completo), por separado.
+
+Sin IndexedDB o `BroadcastChannel` (ventanas privadas, almacenamiento bloqueado) la app se
+comporta como antes: la persistencia solo ahorra una ida y vuelta.
 
 ## Alcance y evidencia vigente
 
