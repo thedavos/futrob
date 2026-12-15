@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type {
   ActorPreferencesDto,
   GetMeBootstrapResponse,
@@ -9,7 +9,10 @@ import type {
 } from "@futrob/api-contracts";
 import { SHELL_PERMISSIONS, normalizeAuthorizationScope } from "@/context/permissions.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
-import { beginOptimisticQueryPatch } from "@/shared/presentation/query/patch-query-data.ts";
+import {
+  beginOptimisticQueryPatch,
+  identityCacheGeneration,
+} from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { reconcileDeletionRead } from "./account/account-queries.ts";
 import { identityBrowserClient } from "./identity-browser-client.ts";
@@ -93,6 +96,18 @@ export function useActorPreferencesQuery() {
   });
 }
 
+const actorPreferenceWriteGenerations = new WeakMap<QueryClient, number[]>();
+
+function enqueueActorPreferenceGeneration(queryClient: QueryClient, generation: number): void {
+  const queue = actorPreferenceWriteGenerations.get(queryClient) ?? [];
+  queue.push(generation);
+  actorPreferenceWriteGenerations.set(queryClient, queue);
+}
+
+function dequeueActorPreferenceGeneration(queryClient: QueryClient): number | undefined {
+  return actorPreferenceWriteGenerations.get(queryClient)?.shift();
+}
+
 export function useSaveActorPreferencesMutation() {
   const queryClient = useQueryClient();
   const preferencesKey = queryKeys.identity.preferences();
@@ -100,12 +115,27 @@ export function useSaveActorPreferencesMutation() {
   return useMutation({
     scope: { id: "identity.actor-preferences" },
     mutationKey: [...preferencesKey, "write"] as const,
-    mutationFn: (input: ActorPreferencesDto) => identityBrowserClient.saveActorPreferences(input),
-    onMutate: (input) =>
-      beginOptimisticQueryPatch<ActorPreferencesDto>(queryClient, preferencesKey, (current) => ({
-        ...current,
-        sidebarLayout: input.sidebarLayout,
-      })),
+    mutationFn: (input: ActorPreferencesDto) => {
+      const queuedGeneration = dequeueActorPreferenceGeneration(queryClient);
+      if (
+        queuedGeneration !== undefined &&
+        queuedGeneration !== identityCacheGeneration(queryClient)
+      ) {
+        return Promise.reject(new Error("identity.session_changed"));
+      }
+      return identityBrowserClient.saveActorPreferences(input);
+    },
+    onMutate: (input) => {
+      enqueueActorPreferenceGeneration(queryClient, identityCacheGeneration(queryClient));
+      return beginOptimisticQueryPatch<ActorPreferencesDto>(
+        queryClient,
+        preferencesKey,
+        (current) => ({
+          ...current,
+          sidebarLayout: input.sidebarLayout,
+        }),
+      );
+    },
     onError: (_error, _input, context) => {
       context?.rollback();
     },

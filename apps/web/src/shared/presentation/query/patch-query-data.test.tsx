@@ -236,9 +236,9 @@ describe("optimistic UI rollback under overlapping preference writes", () => {
 
   it("ignores a late rollback from a previous account after purgeCachedIdentity", async () => {
     const accountAWrite = deferred<ActorPreferencesDto>();
-    vi.spyOn(identityBrowserClient, "saveActorPreferences").mockReturnValueOnce(
-      accountAWrite.promise,
-    );
+    const saveSpy = vi
+      .spyOn(identityBrowserClient, "saveActorPreferences")
+      .mockReturnValueOnce(accountAWrite.promise);
 
     const queryClient = new QueryClient({
       defaultOptions: { queries: { staleTime: Infinity }, mutations: { retry: false } },
@@ -251,6 +251,7 @@ describe("optimistic UI rollback under overlapping preference writes", () => {
     });
 
     act(() => result.current.mutate({ sidebarLayout: "pending-queue" }));
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
     expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("pending-queue");
 
     // Account switches to B: cache resets and B's preferences load
@@ -262,6 +263,43 @@ describe("optimistic UI rollback under overlapping preference writes", () => {
       accountAWrite.reject(new Error("account A rejected"));
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("pending-queue");
+  });
+
+  it("drops a queued sidebarLayout PUT after purgeCachedIdentity so account B is never mutated", async () => {
+    const first = deferred<ActorPreferencesDto>();
+    const saveSpy = vi
+      .spyOn(identityBrowserClient, "saveActorPreferences")
+      .mockReturnValueOnce(first.promise);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity }, mutations: { retry: false } },
+    });
+    const key = queryKeys.identity.preferences();
+    queryClient.setQueryData<ActorPreferencesDto>(key, { sidebarLayout: "navigation" });
+
+    const mountA = renderHook(() => useSaveActorPreferencesMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+    const mountB = renderHook(() => useSaveActorPreferencesMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    // Account A sends write #1 and queues write #2 behind the shared scope.
+    act(() => mountA.result.current.mutate({ sidebarLayout: "pending-queue" }));
+    act(() => mountB.result.current.mutate({ sidebarLayout: "navigation" }));
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+
+    // Tab switches to Account B before write #1 finishes.
+    act(() => purgeCachedIdentity(queryClient));
+    queryClient.setQueryData<ActorPreferencesDto>(key, { sidebarLayout: "pending-queue" });
+
+    // Write #1 finishes, releasing the mutation scope queue -> write #2 must NEVER send a PUT.
+    await act(async () => {
+      first.resolve({ sidebarLayout: "pending-queue" });
+    });
+    await waitFor(() => expect(mountB.result.current.isError).toBe(true));
+    expect(saveSpy).toHaveBeenCalledTimes(1);
     expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("pending-queue");
   });
 });

@@ -47,7 +47,10 @@ export function useExploreCompetitionsInfiniteQuery(query: ExploreCompetitionsQu
             [...queryKeys.competitions.all, "explore"],
             hashKey(queryKey),
           );
-          queryClient.setQueryData<Pages | undefined>(queryKey, undefined);
+          queryClient
+            .getQueryCache()
+            .find({ queryKey, exact: true })
+            ?.setState({ data: undefined, dataUpdatedAt: 0 });
         }
         throw error;
       }

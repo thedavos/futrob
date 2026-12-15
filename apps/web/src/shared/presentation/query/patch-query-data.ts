@@ -54,7 +54,7 @@ interface LayeredPatchStack<T> {
 const activeStacks = new WeakMap<QueryClient, Map<string, object>>();
 const identityGenerations = new WeakMap<QueryClient, number>();
 
-function currentIdentityGeneration(queryClient: QueryClient): number {
+export function identityCacheGeneration(queryClient: QueryClient): number {
   return identityGenerations.get(queryClient) ?? 0;
 }
 
@@ -63,7 +63,7 @@ function currentIdentityGeneration(queryClient: QueryClient): number {
  * late rollbacks or commits from the previous account cannot write into the next account's cache.
  */
 export function resetOptimisticQueryPatches(queryClient: QueryClient): void {
-  identityGenerations.set(queryClient, currentIdentityGeneration(queryClient) + 1);
+  identityGenerations.set(queryClient, identityCacheGeneration(queryClient) + 1);
   activeStacks.delete(queryClient);
 }
 
@@ -123,7 +123,7 @@ export function beginOptimisticQueryPatch<T>(
   // Cancels any in-flight fetch synchronously (aborting its signal) so a late read cannot
   // overwrite the optimistic patch while keeping `onMutate` synchronous (zero extra tick).
   void queryClient.cancelQueries({ queryKey, exact: true });
-  const generation = currentIdentityGeneration(queryClient);
+  const generation = identityCacheGeneration(queryClient);
   const stacks = clientStacks(queryClient);
   const keyHash = hashKey(queryKey);
   const existing = getStack<T>(stacks, keyHash);
@@ -133,7 +133,7 @@ export function beginOptimisticQueryPatch<T>(
     return {
       rollback: () => {},
       commit: (confirmed) => {
-        if (currentIdentityGeneration(queryClient) !== generation) return;
+        if (identityCacheGeneration(queryClient) !== generation) return;
         if (confirmed !== undefined) {
           queryClient.setQueryData<T>(queryKey, confirmed);
         }
@@ -159,7 +159,7 @@ export function beginOptimisticQueryPatch<T>(
   let settled = false;
 
   const removeSelf = (): LayeredPatchStack<T> | undefined => {
-    if (settled || currentIdentityGeneration(queryClient) !== generation) return undefined;
+    if (settled || identityCacheGeneration(queryClient) !== generation) return undefined;
     settled = true;
     const currentStack = getStack<T>(stacks, keyHash);
     if (!currentStack) return undefined;
@@ -176,7 +176,7 @@ export function beginOptimisticQueryPatch<T>(
       if (currentStack.entries.length === 0) stacks.delete(keyHash);
     },
     commit: (confirmed) => {
-      if (currentIdentityGeneration(queryClient) !== generation) return;
+      if (identityCacheGeneration(queryClient) !== generation) return;
       const currentStack = removeSelf();
       if (!currentStack) {
         if (confirmed !== undefined) queryClient.setQueryData<T>(queryKey, confirmed);

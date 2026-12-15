@@ -331,9 +331,15 @@ describe("Explore competitions refusal handling on paginated active query", () =
     expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
     expect(await screen.findByRole("alert")).toBeTruthy();
 
-    // Retry fails with transient 503 -> pre-403 cards must remain gone.
+    // Retry fails with transient 503 -> wait for the 503 error to publish, then verify cards stay gone.
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    await waitFor(() => expect(exploreCall).toBe(3));
+    await waitFor(() => {
+      const queries = client.getQueryCache().findAll({ queryKey: ["competitions", "explore"] });
+      const active = queries[0];
+      expect(active?.state.status).toBe("error");
+      expect(active?.state.error).toMatchObject({ status: 503 });
+      expect(active?.state.data).toBeUndefined();
+    });
     expect(screen.queryByText("Liga Refusal Test")).toBeNull();
     expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
     expect(screen.getByRole("alert")).toBeTruthy();
