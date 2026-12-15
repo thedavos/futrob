@@ -12,6 +12,8 @@ import {
 } from "../identity-change.ts";
 import { competitionRankingsQueryOptions } from "@/modules/statistics/presentation/competition-rankings/competition-rankings-queries.ts";
 import { queryKeys } from "../query-keys.ts";
+import { purgeSiblingScopeOnRefusal } from "../scoped-placeholder-data.ts";
+import { readKeepingRefusal } from "../stored-refusal.ts";
 import {
   PERSISTED_QUERY_MAX_AGE_CAP_MS,
   PERSISTED_QUERY_POLICIES,
@@ -426,6 +428,79 @@ describe("query persistence", () => {
     await settle();
     expect(reloaded.getQueryData(variant("c-2"))).toBeUndefined();
     expect(timings.at(-1)).toEqual(expect.objectContaining({ restored: 0 }));
+  });
+
+  it("ignores a 401 kept as data from a read that started before the change to B", async () => {
+    ensureIdentityEpoch(clock);
+    const channel = new BroadcastChannel("test-late-401");
+    const post = vi.spyOn(channel, "postMessage");
+    const queryClient = new QueryClient();
+    const persistence = persistenceFor(queryClient, channel);
+    const disconnect = persistence.connect();
+    const stopA = persistence.start(ACTOR_A);
+    await settle();
+
+    // A's read ignores the abort signal and is still out when the account changes.
+    let answer!: (error: Error) => void;
+    const lateRead = readKeepingRefusal(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          answer = reject;
+        }),
+      (error) => (error instanceof FutrobApiError ? error.status : undefined),
+    );
+    beginIdentityChange(queryClient, clock).finish();
+    stopA();
+    persistence.start(ACTOR_B);
+    await serve(queryClient, statsKey(ACTOR_B), statistics("profile-b"));
+    await settle();
+    expect(memory.records.size).toBe(1);
+
+    answer(apiError(401));
+    await expect(lateRead).resolves.toEqual({ outcome: "refused", status: 401 });
+    await settle();
+
+    expect(memory.records.size).toBe(1);
+    expect(queryClient.getQueryData(statsKey(ACTOR_B))).toEqual(statistics("profile-b"));
+    expect(post).not.toHaveBeenCalled();
+    disconnect();
+    channel.close();
+  });
+
+  it("does not restore a sibling variant once a 403 arrives while the store is opening", async () => {
+    ensureIdentityEpoch(clock);
+    const prefix = [...queryKeys.statistics.all, "me", "summary"];
+    const variant = (competitionId: string): QueryKey => [
+      ...queryKeys.statistics.me({ competitionId }),
+      ACTOR_A,
+    ];
+    const first = new QueryClient();
+    const stop = persistenceFor(first).start(ACTOR_A);
+    await serve(first, variant("c-1"), statistics("profile-c-1"));
+    await serve(first, variant("c-2"), statistics("profile-c-2"));
+    await settle();
+    stop();
+    expect(memory.records.size).toBe(2);
+
+    const reloaded = new QueryClient();
+    memory.hold();
+    persistenceFor(reloaded).start(ACTOR_A);
+    // What `useMyStatisticsQuery` does on a refusal: drop the siblings from memory, then throw.
+    await reloaded
+      .fetchQuery({
+        queryKey: variant("c-1"),
+        queryFn: async () => {
+          purgeSiblingScopeOnRefusal(reloaded, prefix, hashKey(variant("c-1")));
+          throw apiError(403);
+        },
+        retry: false,
+      })
+      .catch(() => undefined);
+    memory.release();
+    await settle();
+
+    expect(reloaded.getQueryData(variant("c-2"))).toBeUndefined();
+    expect(memory.records.size).toBe(0);
   });
 
   it("purges when another tab announces a 401", async () => {

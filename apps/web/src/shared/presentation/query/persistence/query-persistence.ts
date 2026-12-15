@@ -14,7 +14,7 @@ import {
   readIdentityEpoch,
   type IdentityEpoch,
 } from "../identity-change.ts";
-import { onUnauthorizedRead } from "../stored-refusal.ts";
+import { onUnauthorizedRead, type UnauthorizedReadListener } from "../stored-refusal.ts";
 import {
   PERSISTED_QUERY_FORMAT,
   PERSISTED_QUERY_MAX_AGE_CAP_MS,
@@ -60,6 +60,8 @@ type Session = {
   readonly epoch: string;
   readonly generation: number;
   unauthorizedHandled: boolean;
+  /** Policies refused (403/404) during this session: a restore still pending skips them. */
+  readonly refusedPolicies: Set<string>;
 };
 
 const systemClock: ClockPort = { now: () => new Date() };
@@ -106,7 +108,7 @@ export function createQueryPersistence({
   readonly onRestored?: (timing: RestoreTiming) => void;
   readonly openChannel?: () => BroadcastChannel;
   /** Reads that store a `401` as their value, which the query cache reports as a success. */
-  readonly onUnauthorized?: (listener: () => void) => () => void;
+  readonly onUnauthorized?: (listener: UnauthorizedReadListener) => () => void;
 }): QueryPersistence {
   let generation = 0;
   let session: Session | null = null;
@@ -204,7 +206,10 @@ export function createQueryPersistence({
       return;
     }
     const policy = status === 403 || status === 404 ? ownerOf(query, owner) : null;
-    if (policy) void removeRefusedScope(policy, owner);
+    if (!policy) return;
+    // Before the removal waits on the store, so a restore already reading it skips the policy.
+    owner.refusedPolicies.add(policy.id);
+    void removeRefusedScope(policy, owner);
   }
 
   async function restore(owner: Session, startedAt: number) {
@@ -254,6 +259,7 @@ export function createQueryPersistence({
     }
     const owned = persistedQueryPolicyFor(record.queryKey, policies);
     if (!owned || policyVersionTag(owned.policy) !== record.policy) return undefined;
+    if (owner.refusedPolicies.has(owned.policy.id)) return undefined;
     if (owned.match.actorId !== null && owned.match.actorId !== owner.actorId) return undefined;
     if (record.id !== recordId(owner.actorId, hashKey(record.queryKey))) return undefined;
     const answer = owned.policy.answer.safeParse(record.data);
@@ -293,14 +299,18 @@ export function createQueryPersistence({
         epoch: shared.epoch,
         generation,
         unauthorizedHandled: false,
+        refusedPolicies: new Set(),
       };
       session = owner;
       const startedAt = monotonicNow();
       const unsubscribe = queryClient
         .getQueryCache()
         .subscribe((event) => onCacheEvent(event, owner));
-      // A read that keeps its `401` as data resolves as a success; it still ends the session.
-      const stopUnauthorized = onUnauthorized(() => onUnauthorizedSession(owner));
+      // A read that keeps its `401` as data resolves as a success; it still ends the session,
+      // unless it started in an earlier session (an A read landing after the change to B).
+      const stopUnauthorized = onUnauthorized((startedInEpoch) => {
+        if (startedInEpoch === owner.epoch) onUnauthorizedSession(owner);
+      });
       void restore(owner, startedAt);
       return () => {
         unsubscribe();
