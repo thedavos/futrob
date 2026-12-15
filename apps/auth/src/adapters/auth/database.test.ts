@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createAuthPool } from "./database.ts";
 
+// pg opens no connection until a query, so this pool never reaches a server.
+const DATABASE_URL = "postgres://futrob:unused@127.0.0.1:1/futrob";
+
+describe("createAuthPool", () => {
+  it("applies defensive default timeouts and keepAlive without caller overrides", async () => {
+    const pool = createAuthPool(DATABASE_URL, () => undefined);
+    try {
+      expect(pool.options).toMatchObject({
+        keepAlive: true,
+        max: 10,
+        connectionTimeoutMillis: 2_000,
+        idleTimeoutMillis: 60_000,
+        statement_timeout: 5_000,
+        idle_in_transaction_session_timeout: 10_000,
+      });
+    } finally {
+      await pool.end();
+    }
+  });
+});
+
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!testDatabaseUrl)("createAuthPool on Postgres", () => {
