@@ -7,7 +7,6 @@ import type { CompetitionCoverDto, CompetitionDto } from "@futrob/api-contracts"
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
-  Badge,
   Button,
   Caption,
   PageHeader,
@@ -23,11 +22,11 @@ import {
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { organizationCompetitionStatusLabel } from "@/modules/organizations/presentation/organization-home-copy.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { competitionCoverSrc } from "../competition-cover-assets.ts";
 import {
   competitionFormatLabel,
   competitionGameEditionLabel,
-  competitionListBadgeVariant,
   competitionPlatformLabel,
   competitionScheduleLabel,
   competitionTeamsLabel,
@@ -106,13 +105,12 @@ export function CompetitionOverviewHeader({
           <div {...applyStyles(overviewLayout.identityCopy)}>
             <div {...applyStyles(overviewLayout.titleRow)}>
               <PageHeaderTitle truncate>{competition.data.name}</PageHeaderTitle>
-              <Badge
+              <StatusBadge
                 className={styles.statusBadge}
-                variant={competitionListBadgeVariant(competition.data.status)}
-              >
-                <span aria-hidden="true" {...applyStyles(styles.statusDot)} />
-                {organizationCompetitionStatusLabel(competition.data.status, t)}
-              </Badge>
+                domain="competition"
+                label={organizationCompetitionStatusLabel(competition.data.status, t)}
+                status={competition.data.status}
+              />
             </div>
             {summaryMeta ? <Caption as="p">{summaryMeta}</Caption> : null}
           </div>

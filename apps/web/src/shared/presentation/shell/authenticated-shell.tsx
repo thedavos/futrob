@@ -3,7 +3,11 @@ import * as stylex from "@stylexjs/stylex";
 import { applyStyles, SidebarInset, SidebarProvider, SidebarRail } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import {
+  CommandPaletteTrigger,
+  ShellCommandPalette,
+} from "@/shared/presentation/shell/command-palette.tsx";
 import {
   ShellActionBarHost,
   ShellActionBarProvider,
@@ -134,6 +138,13 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
   );
   const [collapsed, onCollapsedChange] = useShellChromeCollapsed();
   const [addClubOpen, setAddClubOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const paletteReturnFocusRef = useRef<HTMLElement | null>(null);
+  function openCommandPalette(trigger?: HTMLElement | null) {
+    paletteReturnFocusRef.current =
+      trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setPaletteOpen(true);
+  }
   const commandActions = useShellCommandActions(commands, {
     onAddClub: () => setAddClubOpen(true),
   });
@@ -176,11 +187,13 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
                 sidebarLayout={sidebarLayout}
                 title={identityLabel}
               />
+              <CommandPaletteTrigger onOpen={openCommandPalette} variant="icon" />
             </SidebarRail>
             <CommandBar
               actions={commandActions}
               identity={selectionState.playerIdentity}
               identityReady={selectionState.playerIdentityReady}
+              onOpenCommandPalette={openCommandPalette}
               workspace={workspace}
               workspaceRoleLabel={workspaceRoleLabel}
             />
@@ -198,6 +211,12 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
             onOpenChange={setAddClubOpen}
             open={addClubOpen}
           />
+          <ShellCommandPalette
+            onOpenChange={setPaletteOpen}
+            onRequestAddClub={() => setAddClubOpen(true)}
+            open={paletteOpen}
+            returnFocusRef={paletteReturnFocusRef}
+          />
         </ShellAccountDialogsProvider>
       </ShellActionBarProvider>
     </SidebarProvider>
@@ -208,12 +227,14 @@ function CommandBar({
   actions,
   identity,
   identityReady,
+  onOpenCommandPalette,
   workspace,
   workspaceRoleLabel,
 }: {
   readonly actions: readonly ShellBarAction[];
   readonly identity: CommandBarIdentity;
   readonly identityReady: boolean;
+  readonly onOpenCommandPalette: (trigger?: HTMLElement | null) => void;
   readonly workspace: CommandBarWorkspace | null;
   readonly workspaceRoleLabel: string | null;
 }) {
@@ -238,11 +259,10 @@ function CommandBar({
           />
         )}
       </div>
-      {actions.length > 0 ? (
-        <div {...applyStyles(styles.commands)}>
-          <ShellCommandButtons actions={actions} />
-        </div>
-      ) : null}
+      <div {...applyStyles(styles.commands)}>
+        <CommandPaletteTrigger onOpen={onOpenCommandPalette} variant="bar" />
+        {actions.length > 0 ? <ShellCommandButtons actions={actions} /> : null}
+      </div>
     </header>
   );
 }

@@ -10,7 +10,6 @@ import type {
 } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
   Button,
   Caption,
   Card,
@@ -29,12 +28,9 @@ import {
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { competitionCoverSrc } from "./competition-cover-assets.ts";
-import {
-  competitionFormatLabel,
-  competitionGameEditionLabel,
-  competitionListBadgeVariant,
-} from "./competition-labels.ts";
+import { competitionFormatLabel, competitionGameEditionLabel } from "./competition-labels.ts";
 import { styles } from "./organization-competitions-page.styles.ts";
 
 interface CompetitionCapacityView {
@@ -157,13 +153,12 @@ export function CompetitionsCollection({
                       </div>
                     </TableCell>
                     <TableCell className={bodyCell.className} style={bodyCell.style}>
-                      <Badge
+                      <StatusBadge
                         className={styles.badge}
-                        variant={competitionListBadgeVariant(competition.status)}
-                      >
-                        <span aria-hidden="true" {...applyStyles(styles.dot)} />
-                        {competitionStatusCopy(competition.status, t)}
-                      </Badge>
+                        domain="competition"
+                        label={competitionStatusCopy(competition.status, t)}
+                        status={competition.status}
+                      />
                     </TableCell>
                     <TableCell align="end" className={bodyCell.className} style={bodyCell.style}>
                       <span
@@ -213,13 +208,12 @@ export function CompetitionsCollection({
                   <CompetitionActions competition={competition} />
                 </div>
                 <div {...applyStyles(styles.mobileMeta)}>
-                  <Badge
+                  <StatusBadge
                     className={styles.badge}
-                    variant={competitionListBadgeVariant(competition.status)}
-                  >
-                    <span aria-hidden="true" {...applyStyles(styles.dot)} />
-                    {competitionStatusCopy(competition.status, t)}
-                  </Badge>
+                    domain="competition"
+                    label={competitionStatusCopy(competition.status, t)}
+                    status={competition.status}
+                  />
                   <Caption as="span" className={styles.mobileMetaPair}>
                     <span>{t("org.competitions.table.capacity")}:</span>
                     <span {...applyStyles(capacity.missing ? styles.missing : null)}>

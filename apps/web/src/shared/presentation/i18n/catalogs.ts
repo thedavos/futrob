@@ -405,6 +405,8 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "organizations.profile.logo.alt": { readonly name: string };
   readonly "competitions.setup.step": { readonly step: number; readonly total: number };
   readonly "support.retryAfter": { readonly seconds: number };
+  readonly "shell.commandPalette.resultsCount": { readonly count: number };
+  readonly "shell.commandPalette.noMatchesDescription": { readonly query: string };
   readonly "onboarding.shell.stepSummary": {
     readonly current: number;
     readonly label: string;
@@ -483,6 +485,23 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "player.matches.feat.scorer": { readonly name: string };
   readonly "player.matches.appearance.goalsUnit": { readonly count: number };
   readonly "player.matches.appearance.assistsUnit": { readonly count: number };
+  readonly "player.matches.record.balanceHint": {
+    readonly percent: string;
+    readonly total: number;
+  };
+  readonly "player.matches.record.playedHint": { readonly count: number };
+  readonly "player.matches.record.goalsWithShareHint": {
+    readonly average: string;
+    readonly percent: string;
+  };
+  readonly "player.matches.record.assistsWithGaHint": {
+    readonly average: string;
+    readonly ga: string;
+  };
+  readonly "player.matches.record.ratingTrendHint": {
+    readonly delta: string;
+    readonly count: number;
+  };
   readonly "player.matches.performance.vsLast": { readonly count: number };
   readonly "player.matches.performance.trendAria": {
     readonly status: string;

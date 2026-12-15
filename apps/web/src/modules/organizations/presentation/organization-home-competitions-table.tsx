@@ -8,7 +8,6 @@ import type { CompetitionCoverDto, CompetitionDto } from "@futrob/api-contracts"
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
-  Badge,
   Button,
   Caption,
   Card,
@@ -33,19 +32,20 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import {
   competitionFormatLabel,
   competitionGameEditionLabel,
-  competitionListBadgeVariant,
 } from "@/modules/competitions/presentation/competition-labels.ts";
 import { competitionCoverSrc } from "@/modules/competitions/presentation/competition-cover-assets.ts";
 import { listCompetitionParticipants } from "@/modules/competitions/presentation/competitions-browser-client.ts";
+import { ResponsiveDataView } from "@/shared/presentation/data-view/responsive-data-view.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import {
   formatCompetitionStart,
   organizationCompetitionHref,
   organizationCompetitionStatusLabel,
 } from "./organization-home-copy.ts";
 import { organizationHomeLayout as layout } from "./organization-home.styles.ts";
-import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
   trophy: {
@@ -71,18 +71,6 @@ const styles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  badge: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "0.375rem",
-  },
-  dot: {
-    width: "0.375rem",
-    height: "0.375rem",
-    flexShrink: 0,
-    borderRadius: "var(--corner-full)",
-    backgroundColor: "currentColor",
-  },
   missing: {
     color: colors.mutedForeground,
   },
@@ -90,6 +78,25 @@ const styles = stylex.create({
     display: "inline-block",
     width: "1.5rem",
     height: "1rem",
+  },
+  mobileTop: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.75rem",
+    minWidth: 0,
+  },
+  mobileMeta: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.5rem 0.75rem",
+    minWidth: 0,
+  },
+  mobileMetaPair: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "0.25rem",
   },
 });
 
@@ -113,6 +120,28 @@ export function OrganizationHomeCompetitionsTable({
     })),
   });
 
+  function rowModel(competition: CompetitionDto, index: number) {
+    const query = participantQueries[index];
+    const approved =
+      competition.approvedTeamsCount !== undefined
+        ? competition.approvedTeamsCount
+        : query?.isSuccess === true
+          ? query.data.participants.filter((entry) => entry.status === "approved").length
+          : null;
+    const start = formatCompetitionStart(competition.schedule.startsOn, locale);
+    const href = organizationCompetitionHref(
+      competition.organizationId,
+      competition.id,
+      competition.status,
+    );
+    const teamLabel = approved === null || approved === 0 ? null : numberFormat.format(approved);
+    const countPending = competition.approvedTeamsCount === undefined && query?.isPending === true;
+    const subtitle = `${competitionFormatLabel(competition.format, t)} · ${competitionGameEditionLabel(competition.gameEdition)}`;
+    const statusLabel = organizationCompetitionStatusLabel(competition.status, t);
+
+    return { start, href, teamLabel, countPending, subtitle, statusLabel };
+  }
+
   return (
     <Card className={layout.card}>
       <CardHeader className={layout.header}>
@@ -129,60 +158,37 @@ export function OrganizationHomeCompetitionsTable({
         </TextLink>
       </CardHeader>
       <CardContent className={layout.tableContent}>
-        <Table containerLabelledBy={titleId}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("org.home.table.name")}</TableHead>
-              <TableHead>{t("org.home.table.status")}</TableHead>
-              <TableHead>{t("org.home.table.teams")}</TableHead>
-              <TableHead>{t("org.home.table.start")}</TableHead>
-              <TableHead align="center">{t("org.home.table.actions")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {competitions.map((competition, index) => {
-              const query = participantQueries[index];
-              const approved =
-                competition.approvedTeamsCount !== undefined
-                  ? competition.approvedTeamsCount
-                  : query?.isSuccess === true
-                    ? query.data.participants.filter((entry) => entry.status === "approved").length
-                    : null;
-              const start = formatCompetitionStart(competition.schedule.startsOn, locale);
-              const href = organizationCompetitionHref(
-                competition.organizationId,
-                competition.id,
-                competition.status,
-              );
-              const teamLabel =
-                approved === null || approved === 0 ? null : numberFormat.format(approved);
-              const countPending =
-                competition.approvedTeamsCount === undefined && query?.isPending === true;
-              return (
-                <TableRow key={competition.id}>
-                  <TableCell className={bodyCell.className} style={bodyCell.style}>
-                    <div {...applyStyles(layout.identity)}>
-                      <CompetitionCover cover={competition.cover} />
-                      <span {...applyStyles(layout.copy)}>
-                        <Link params={href.params} to={href.to} {...applyStyles(styles.nameLink)}>
-                          {competition.name}
-                        </Link>
-                        <Caption {...applyStyles(styles.subtitle)}>
-                          {`${competitionFormatLabel(competition.format, t)} · ${competitionGameEditionLabel(competition.gameEdition)}`}
-                        </Caption>
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className={bodyCell.className} style={bodyCell.style}>
-                    <Badge
-                      className={styles.badge}
-                      variant={competitionListBadgeVariant(competition.status)}
-                    >
-                      <span aria-hidden {...applyStyles(styles.dot)} />
-                      {organizationCompetitionStatusLabel(competition.status, t)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className={bodyCell.className} style={bodyCell.style}>
+        <ResponsiveDataView
+          getKey={(competition) => competition.id}
+          items={competitions}
+          listLabelledBy={titleId}
+          renderMobileItem={(competition, index) => {
+            const { start, href, teamLabel, countPending, subtitle, statusLabel } = rowModel(
+              competition,
+              index,
+            );
+            return (
+              <>
+                <div {...applyStyles(styles.mobileTop)}>
+                  <div {...applyStyles(layout.identity)}>
+                    <CompetitionCover cover={competition.cover} />
+                    <span {...applyStyles(layout.copy)}>
+                      <Link params={href.params} to={href.to} {...applyStyles(styles.nameLink)}>
+                        {competition.name}
+                      </Link>
+                      <Caption {...applyStyles(styles.subtitle)}>{subtitle}</Caption>
+                    </span>
+                  </div>
+                  <CompetitionActions competition={competition} dense={false} />
+                </div>
+                <div {...applyStyles(styles.mobileMeta)}>
+                  <StatusBadge
+                    domain="competition"
+                    label={statusLabel}
+                    status={competition.status}
+                  />
+                  <Caption as="span" className={styles.mobileMetaPair}>
+                    <span>{`${t("org.home.table.teams")}:`}</span>
                     {countPending ? (
                       <Skeleton {...applyStyles(styles.countSkeleton)} />
                     ) : (
@@ -190,21 +196,81 @@ export function OrganizationHomeCompetitionsTable({
                         {teamLabel ?? "—"}
                       </span>
                     )}
-                  </TableCell>
-                  <TableCell className={bodyCell.className} style={bodyCell.style}>
-                    <span {...applyStyles(start === null && styles.missing)}>{start ?? "—"}</span>
-                  </TableCell>
-                  <TableCell
-                    className={actionsCell.className}
-                    style={{ ...actionsCell.style, textAlign: "center" }}
-                  >
-                    <CompetitionActions competition={competition} />
-                  </TableCell>
+                  </Caption>
+                  {start ? <Caption as="span">{start}</Caption> : null}
+                </div>
+              </>
+            );
+          }}
+          renderTable={(rows) => (
+            <Table containerLabelledBy={titleId}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("org.home.table.name")}</TableHead>
+                  <TableHead>{t("org.home.table.status")}</TableHead>
+                  <TableHead>{t("org.home.table.teams")}</TableHead>
+                  <TableHead>{t("org.home.table.start")}</TableHead>
+                  <TableHead align="center">{t("org.home.table.actions")}</TableHead>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+              </TableHeader>
+              <TableBody>
+                {rows.map((competition, index) => {
+                  const { start, href, teamLabel, countPending, subtitle, statusLabel } = rowModel(
+                    competition,
+                    index,
+                  );
+                  return (
+                    <TableRow key={competition.id}>
+                      <TableCell className={bodyCell.className} style={bodyCell.style}>
+                        <div {...applyStyles(layout.identity)}>
+                          <CompetitionCover cover={competition.cover} />
+                          <span {...applyStyles(layout.copy)}>
+                            <Link
+                              params={href.params}
+                              to={href.to}
+                              {...applyStyles(styles.nameLink)}
+                            >
+                              {competition.name}
+                            </Link>
+                            <Caption {...applyStyles(styles.subtitle)}>{subtitle}</Caption>
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className={bodyCell.className} style={bodyCell.style}>
+                        <StatusBadge
+                          domain="competition"
+                          label={statusLabel}
+                          status={competition.status}
+                        />
+                      </TableCell>
+                      <TableCell className={bodyCell.className} style={bodyCell.style}>
+                        {countPending ? (
+                          <Skeleton {...applyStyles(styles.countSkeleton)} />
+                        ) : (
+                          <span {...applyStyles(teamLabel === null && styles.missing)}>
+                            {teamLabel ?? "—"}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className={bodyCell.className} style={bodyCell.style}>
+                        <span {...applyStyles(start === null && styles.missing)}>
+                          {start ?? "—"}
+                        </span>
+                      </TableCell>
+                      <TableCell
+                        className={actionsCell.className}
+                        style={{ ...actionsCell.style, textAlign: "center" }}
+                      >
+                        <CompetitionActions competition={competition} dense />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+          surface="card"
+        />
       </CardContent>
     </Card>
   );
@@ -226,7 +292,13 @@ function CompetitionCover({ cover }: { readonly cover: CompetitionCoverDto }) {
   );
 }
 
-function CompetitionActions({ competition }: { readonly competition: CompetitionDto }) {
+function CompetitionActions({
+  competition,
+  dense,
+}: {
+  readonly competition: CompetitionDto;
+  readonly dense: boolean;
+}) {
   const { t } = useI18n();
   const open = organizationCompetitionHref(
     competition.organizationId,
@@ -239,14 +311,14 @@ function CompetitionActions({ competition }: { readonly competition: Competition
         render={
           <Button
             aria-label={t("org.home.actions.menu", { name: competition.name })}
-            dense
+            dense={dense}
             size="icon"
             type="button"
             variant="ghost"
           />
         }
       >
-        <DotsThreeIcon aria-hidden="true" size={20} weight="bold" />
+        <DotsThreeIcon aria-hidden="true" size={20} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem render={<Link params={open.params} to={open.to} />}>

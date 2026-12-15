@@ -21,7 +21,7 @@ semantics. Use the current source of these references:
   label, value and hint.
 
 Choose by the meaning of the data when the user does not specify a pattern. Do not
-mix the two compositions or copy the legacy `SummaryCard` from Mis partidos. Keep
+mix the two compositions or invent a third KPI pattern. Keep
 the selected pattern's responsive behavior and equal scales for peer metrics.
 
 ## Implement

@@ -350,6 +350,7 @@ function useWorkspaceSelectionState() {
       playerIdentity,
       playerIdentityReady,
       playerProfile,
+      teams: teamsQuery.data,
       allowedPermissions,
       capability,
       navPending,
@@ -373,6 +374,7 @@ function useWorkspaceSelectionState() {
       select,
       selection,
       selectorModel,
+      teamsQuery.data,
     ],
   );
 }
