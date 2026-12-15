@@ -1,10 +1,14 @@
 import type {
+  CompetitionFormatDto,
+  PublicCalendarEntryDto,
   GetPublicRankingResponse,
   GetPublicStandingsResponse,
   PublicRankingKindDto,
   PublicStandingRowDto,
   PublicStandingTableDto,
 } from "@futrob/api-contracts";
+import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 
 /**
  * The tables to show, in the server's order: one per league, group or Swiss stage (#359).
@@ -23,6 +27,46 @@ export function publicStandingsTables(
       rows: standings.rows,
     },
   ];
+}
+
+export interface FeaturedStandings {
+  readonly table: PublicStandingTableDto;
+  readonly home: PublicStandingRowDto;
+  readonly away: PublicStandingRowDto;
+}
+
+/** The calendar has names only. A partial or ambiguous match cannot identify a pair of clubs. */
+export function featuredStandings(
+  entry: PublicCalendarEntryDto,
+  format: CompetitionFormatDto,
+  tables: readonly PublicStandingTableDto[],
+): FeaturedStandings | null {
+  if (
+    entry.status !== "official" ||
+    !entry.score?.length ||
+    format === "knockout" ||
+    entry.homeTeamName === entry.awayTeamName
+  )
+    return null;
+
+  const matches = tables.flatMap((table) =>
+    table.rows
+      .filter((row) => row.teamName === entry.homeTeamName || row.teamName === entry.awayTeamName)
+      .map((row) => ({ table, row })),
+  );
+  if (matches.length !== 2) return null;
+  const home = matches.find(({ row }) => row.teamName === entry.homeTeamName);
+  const away = matches.find(({ row }) => row.teamName === entry.awayTeamName);
+  if (!home || !away || home.table !== away.table || home.row.withdrawn || away.row.withdrawn)
+    return null;
+
+  const { table } = home;
+  if (
+    !table.groupLabel &&
+    (tables.length > 1 || table.stageKind === "groups" || format === "groups-knockout")
+  )
+    return null;
+  return { table, home: home.row, away: away.row };
 }
 
 /**
@@ -136,6 +180,26 @@ export function rankingUsesPerMatchRate(kind: PublicRankingKindDto): boolean {
   return kind !== "rating";
 }
 
+function rankingLead(first: number, second: number) {
+  // Match Intl rounding at display precision, with a locale-independent decimal separator.
+  const metric = getNumberFormat("en", { maximumFractionDigits: 2, useGrouping: false });
+  const difference = Number(metric.format(first)) - Number(metric.format(second));
+  return Number(difference.toFixed(2));
+}
+
+/** Compare the displayed metrics without inferring a shared rank or a change of position. */
+export function rankingComparisonLabel(
+  value: number,
+  next: { readonly playerName: string; readonly value: number },
+  number: Intl.NumberFormat,
+  t: Translator,
+) {
+  const player = next.playerName;
+  const lead = rankingLead(value, next.value);
+  if (lead === 0) return t("portal.rankings.sameValue", { player });
+  return lead > 0 ? t("portal.rankings.ahead", { value: number.format(lead), player }) : null;
+}
+
 export function publicRankingSummary(
   ranking: GetPublicRankingResponse["ranking"],
 ): PublicRankingSummary {
@@ -163,7 +227,7 @@ export function publicRankingSummary(
           playerName: first.playerName,
           teamName: first.teamName,
           value: first.value,
-          lead: second ? Number((first.value - second.value).toFixed(2)) : null,
+          lead: second ? rankingLead(first.value, second.value) : null,
         }
       : null,
     runnerUp: second ? { playerName: second.playerName, teamName: second.teamName } : null,
@@ -171,4 +235,16 @@ export function publicRankingSummary(
     teamCount: teams.size,
     bestPerMatch,
   };
+}
+
+// Keep server, browser, caption and downloaded table on the same projection timestamp.
+export function standingsTimestamp(iso: string, locale: string) {
+  return (
+    getDateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      hourCycle: "h23",
+      timeZone: "UTC",
+    }).format(new Date(iso)) + " UTC"
+  );
 }

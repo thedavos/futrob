@@ -212,6 +212,14 @@ class Connections implements ExternalClubConnectionRepository, ExternalClubCrest
   async findByTeam(teamId: ExternalClubConnection["teamId"]) {
     return this.rows.get(teamId) ?? null;
   }
+  async findByTeams(_organizationId: string, teamIds: readonly ExternalClubConnection["teamId"][]) {
+    return new Map(
+      teamIds.flatMap((id) => {
+        const row = this.rows.get(id);
+        return row ? [[id, row] as const] : [];
+      }),
+    );
+  }
   async upsert(draft: ExternalClubConnectionDraft) {
     const previous = this.rows.get(draft.teamId);
     const same = previous !== undefined && isSameExternalClub(previous, draft);

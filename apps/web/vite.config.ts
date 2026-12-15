@@ -56,6 +56,9 @@ export default defineConfig(({ command }) => ({
     port: 3000,
   },
   build: {
+    // StyleX emits one global ruleset. Keep it in the stylesheet linked by the root
+    // instead of letting a lazy chunk own the styles for direct portal visits.
+    cssCodeSplit: false,
     // The gzip budget is enforced against dist/client by `npm run bundle:budget`.
     // Keep this raw-size warning above the current framework entry to avoid a second,
     // incomparable budget based on uncompressed bytes.

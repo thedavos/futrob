@@ -140,7 +140,7 @@ export function createTeamsModule(input: {
     rosterActors = new InMemoryOrganizationRosterActorReader(inMemoryRosters, inMemoryProfiles);
     preferences = new InMemoryActiveTeamPreferenceRepository();
     rosterStates = new InMemoryCompetitionRosterStateRepository();
-    connections = new InMemoryExternalClubConnectionRepository();
+    connections = new InMemoryExternalClubConnectionRepository(teams);
     rosterInvitations = new InMemoryRosterInvitationRepository();
     rosterMutations = new InMemoryRosterMutationPort();
     directory = new RepositoryPlayerDirectoryReader({

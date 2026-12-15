@@ -1,5 +1,5 @@
 import { gameDataProviderKeyQuerySchema } from "@futrob/api-contracts";
-import { asTeamId, Panic, type TeamId } from "@futrob/shared-kernel";
+import { asTeamId, Panic, type OrganizationId, type TeamId } from "@futrob/shared-kernel";
 import {
   isSameExternalClub,
   type ExternalClubConnection,
@@ -12,6 +12,7 @@ import {
   type TeamRepository,
 } from "@futrob/teams";
 import type { Pool } from "pg";
+import { InMemoryTeamRepository } from "./team.repositories.ts";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
 /** Where a connection's crest lookup stands: which save it is, and whether it was answered. */
@@ -24,11 +25,24 @@ interface CrestCheckState {
 export class InMemoryExternalClubConnectionRepository
   implements ExternalClubConnectionRepository, ExternalClubCrestRepository
 {
+  constructor(
+    private readonly teams: Pick<TeamRepository, "findByIds"> = new InMemoryTeamRepository(),
+  ) {}
+
   readonly rows = new Map<TeamId, ExternalClubConnection>();
   private readonly crestChecks = new Map<TeamId, CrestCheckState>();
 
   async findByTeam(teamId: TeamId): Promise<ExternalClubConnection | null> {
     return this.rows.get(teamId) ?? null;
+  }
+
+  async findByTeams(organizationId: OrganizationId, teamIds: readonly TeamId[]) {
+    const found = new Map<TeamId, ExternalClubConnection>();
+    for (const { id: teamId } of await this.teams.findByIds(organizationId, teamIds)) {
+      const row = this.rows.get(teamId);
+      if (row) found.set(teamId, row);
+    }
+    return found;
   }
 
   async upsert(draft: ExternalClubConnectionDraft): Promise<ExternalClubConnection> {
@@ -118,6 +132,22 @@ export class PostgresExternalClubConnectionRepository
       [teamId],
     );
     return result.rows[0] ? rehydrate(result.rows[0]) : null;
+  }
+
+  async findByTeams(organizationId: OrganizationId, teamIds: readonly TeamId[]) {
+    const found = new Map<TeamId, ExternalClubConnection>();
+    if (teamIds.length === 0) return found;
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT ${CONNECTION_COLUMNS} FROM team_external_club_connections
+       WHERE team_id = ANY($2::text[])
+         AND team_id IN (SELECT id FROM teams WHERE organization_id = $1)`,
+      [organizationId, teamIds],
+    );
+    for (const row of result.rows) {
+      const connection = rehydrate(row);
+      found.set(connection.teamId, connection);
+    }
+    return found;
   }
 
   /**

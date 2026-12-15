@@ -4,6 +4,10 @@ import { media } from "@futrob/ui/styles/media.stylex";
 
 export const PUBLIC_BRACKET_HEADINGS_HEIGHT = 64;
 
+// Vertical distances follow the text. The canvas can narrow to fit one card per viewport.
+export const bracketRem = (units: number) => `${units / 16}rem`;
+export const bracketPercent = (units: number, width: number) => `${(units / width) * 100}%`;
+
 export const bracketStyles = stylex.create({
   stack: {
     display: "flex",
@@ -12,22 +16,7 @@ export const bracketStyles = stylex.create({
     minWidth: 0,
   },
   tabs: {
-    gap: space.s5,
-    minWidth: 0,
-  },
-  toolbar: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.75rem 1rem",
-    minWidth: 0,
-  },
-  toolbarStart: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.75rem 1rem",
+    gap: space.s3,
     minWidth: 0,
   },
   summary: {
@@ -39,25 +28,11 @@ export const bracketStyles = stylex.create({
     padding: 0,
     listStyle: "none",
   },
-  filter: {
-    flexGrow: { default: 1, [media.sm]: 0 },
-    flexBasis: { default: "100%", [media.sm]: "15rem" },
-    minWidth: 0,
-  },
-  filterTrigger: {
-    width: "100%",
-    minWidth: 0,
-  },
-  filterSummary: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.5rem 1rem",
-  },
   panel: {
+    paddingTop: { default: 0, [media.sm]: space.s4 },
     display: "flex",
     flexDirection: "column",
-    gap: space.s8,
+    gap: space.s4,
     minWidth: 0,
   },
   stage: {
@@ -67,6 +42,7 @@ export const bracketStyles = stylex.create({
     minWidth: 0,
   },
   stageHeader: {
+    justifyContent: "space-between",
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
@@ -82,6 +58,7 @@ export const bracketStyles = stylex.create({
     listStyle: "none",
   },
   scroller: {
+    containerType: "inline-size",
     overflowX: "auto",
     overflowY: "hidden",
     overscrollBehaviorX: "contain",
@@ -144,6 +121,8 @@ export const bracketStyles = stylex.create({
     transform: "translateY(-50%)",
   },
   card: {
+    containerType: "inline-size",
+    position: "relative",
     display: "grid",
     gridTemplateRows: "2rem 2.25rem 2.25rem 2rem",
     height: "8.5rem",
@@ -154,6 +133,39 @@ export const bracketStyles = stylex.create({
     borderRadius: "var(--corner-xl)",
     backgroundColor: colors.surface,
     color: "inherit",
+  },
+  byeCard: {
+    gridTemplateRows: "2rem 1fr 2rem",
+  },
+  interactiveCard: {
+    outlineColor: colors.ring,
+    outlineStyle: { default: "none", ":hover": "solid", ":focus-within": "solid" },
+    outlineWidth: { default: 1, ":focus-within": 2 },
+    outlineOffset: { default: -1, ":focus-within": -2 },
+  },
+  legCount: { display: { default: "inline", "@container (max-width: 13rem)": "none" } },
+  cardDate: {
+    paddingInlineEnd: space.s6,
+    whiteSpace: "nowrap",
+  },
+  openTie: {
+    scrollMarginBlock: "7rem",
+    position: "absolute",
+    inset: 0,
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "flex-end",
+    paddingTop: "0.5rem",
+    paddingInlineEnd: space.s3,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    color: {
+      default: colors.mutedForeground,
+      ":hover": colors.primary,
+      ":focus-visible": colors.primary,
+    },
+    cursor: "pointer",
+    outlineStyle: "none",
   },
   cardDimmed: {
     borderStyle: "dashed",
@@ -180,7 +192,11 @@ export const bracketStyles = stylex.create({
     minWidth: 0,
   },
   sideRowFollowed: {
-    boxShadow: "inset 3px 0 0 var(--primary)",
+    gridTemplateColumns: "auto minmax(0, 1fr) auto",
+    backgroundColor: colors.accent,
+  },
+  followIcon: {
+    color: colors.accentForeground,
   },
   scoreCell: {
     display: "inline-flex",
@@ -200,9 +216,8 @@ export const bracketStyles = stylex.create({
     color: colors.textTertiary,
   },
   scoreLegs: {
-    fontSize: "var(--typo-caption-size)",
-    fontWeight: "var(--font-weight-medium)",
-    color: colors.textTertiary,
+    fontSize: "var(--text-sm)",
+    color: colors.foreground,
   },
   cardFooter: {
     display: "flex",
@@ -245,6 +260,10 @@ export const bracketStyles = stylex.create({
     height: "0.875rem",
   },
   champion: {
+    scrollMarginBlock: "7rem",
+    outlineColor: colors.ring,
+    outlineOffset: 2,
+    outlineStyle: { default: "none", ":focus-visible": "solid" },
     position: "absolute",
     transform: "translateY(-50%)",
     display: "flex",
@@ -266,6 +285,7 @@ export const bracketStyles = stylex.create({
     borderColor: "color-mix(in oklab, var(--emphasis) 45%, transparent)",
   },
   championIcon: {
+    flexShrink: 0,
     width: "1.5rem",
     height: "1.5rem",
     color: colors.textTertiary,
@@ -273,16 +293,26 @@ export const bracketStyles = stylex.create({
   championIconWon: {
     color: colors.emphasis,
   },
+  championIdentity: {
+    minWidth: 0,
+    maxWidth: "100%",
+    display: "grid",
+    gap: space.s1,
+  },
+  finalAction: {
+    flexShrink: 0,
+    marginInlineStart: 0,
+  },
+  listFinalAction: {
+    marginInlineStart: "auto",
+    marginInlineEnd: "-0.5rem",
+  },
   championName: {
     overflowWrap: "anywhere",
   },
   listGrid: {
     display: "grid",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.md]: "repeat(2, minmax(0, 1fr))",
-      [media.xl]: "repeat(4, minmax(0, 1fr))",
-    },
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))",
     gap: space.s6,
   },
   listRound: {
@@ -305,24 +335,17 @@ export const bracketStyles = stylex.create({
     overflow: "hidden",
   },
   listRow: {
-    display: "flex",
-    flexDirection: "column",
+    display: "grid",
+    containerType: "inline-size",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    overflowWrap: "anywhere",
     gap: space.s2,
     padding: space.s4,
     borderTopWidth: { default: 1, ":first-child": 0 },
     borderTopStyle: "solid",
     borderTopColor: colors.border,
   },
-  listRowDimmed: {
-    backgroundColor: colors.background,
-    color: colors.mutedForeground,
-  },
-  listRowSide: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto",
-    alignItems: "baseline",
-    gap: space.s2,
-  },
+
   listRowMeta: {
     display: "flex",
     flexWrap: "wrap",

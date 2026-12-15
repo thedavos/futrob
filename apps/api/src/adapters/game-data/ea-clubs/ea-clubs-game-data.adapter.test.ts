@@ -1,3 +1,5 @@
+import { buildEaClubCrestUrl } from "@futrob/ea-clubs";
+import { readVerifiedCrest } from "./verified-crest.ts";
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ProviderSchemaError, ProviderTimeout } from "@futrob/game-data";
@@ -147,4 +149,26 @@ describe("EaClubsGameDataAdapter", () => {
       }
     },
   );
+});
+
+describe("verified crest delivery", () => {
+  it("never follows redirects, arbitrary origins or paths, and bounds PNG reads", async () => {
+    const url = buildEaClubCrestUrl("FC 26", "99160122");
+    if (!url) throw new Error("Invalid edition");
+    const fetcher = vi.fn(
+      async () =>
+        new Response(new Uint8Array(512 * 1024 + 1), { headers: { "content-type": "image/png" } }),
+    );
+    for (const value of [
+      null,
+      "https://example.org/crest.png",
+      url + "?other=1",
+      url.replace("/fc/", "/other/"),
+    ]) {
+      expect(await readVerifiedCrest(fetcher, value)).toBeNull();
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await readVerifiedCrest(fetcher, url)).toBeNull();
+    expect(fetcher).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: "error" }));
+  });
 });

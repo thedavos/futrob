@@ -1,6 +1,8 @@
 import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
+  getPublicFixtureResponseSchema,
+  getPublicResultResponseSchema,
   getPublicCompetitionResponseSchema,
   getPublicCoverResponseSchema,
   getPublicOrganizationResponseSchema,
@@ -47,6 +49,15 @@ export const GetPublicStandingsResponse = namedSchema(
   getPublicStandingsResponseSchema,
 );
 export const PublicCalendarEntry = namedSchema("PublicCalendarEntry", publicCalendarEntrySchema);
+export const GetPublicFixtureResponse = namedSchema(
+  "GetPublicFixtureResponse",
+  getPublicFixtureResponseSchema,
+);
+export const GetPublicResultResponse = namedSchema(
+  "GetPublicResultResponse",
+  getPublicResultResponseSchema,
+);
+
 export const GetPublicCalendarResponse = namedSchema(
   "GetPublicCalendarResponse",
   getPublicCalendarResponseSchema,

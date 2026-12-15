@@ -2,6 +2,8 @@ import { createOrganizationCompetitionFixture } from "@/http/organization-compet
 import {
   apiErrorSchema,
   getPublicCalendarResponseSchema,
+  getPublicFixtureResponseSchema,
+  getPublicResultResponseSchema,
   getPublicCompetitionResponseSchema,
   getPublicCoverResponseSchema,
   getPublicOrganizationResponseSchema,
@@ -17,6 +19,7 @@ import {
   type GetPublicCalendarResponse,
 } from "@futrob/api-contracts";
 import { z } from "zod";
+import { createFutrobClient } from "@futrob/sdk";
 import {
   asActorId,
   asCompetitionId,
@@ -32,7 +35,7 @@ import {
   competitionWideStandingTable,
   RANKING_FORMULA_VERSION,
 } from "@futrob/statistics";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
 import { providerMatch } from "@/di/official-selection.composition.fixture.ts";
 import { createApp } from "@/app.ts";
@@ -107,6 +110,7 @@ const rules = {
 const WEB_BASE_URL = "https://futrob.test";
 
 async function setup(options: {
+  readonly graphics?: boolean;
   readonly publish: boolean;
   readonly format?: "league" | "knockout";
   readonly providerMatches?: ProviderMatchRepository;
@@ -125,14 +129,17 @@ async function setup(options: {
     providerMatches: options.providerMatches,
     clock: options.clock,
   });
-  const app = createApp({
-    modules,
-    correlationLogger: { info() {}, error() {} },
-    internalJobSecret: INTERNAL_JOB_SECRET,
-    checkDbHealth: async () => "skipped",
-    // A trailing slash, as an operator may configure it, must not double the path separator.
-    webBaseUrl: `${WEB_BASE_URL}/`,
-  });
+  const createPortalApp = (resultGraphicsEnabled?: boolean) =>
+    createApp({
+      modules,
+      resultGraphicsEnabled,
+      correlationLogger: { info() {}, error() {} },
+      internalJobSecret: INTERNAL_JOB_SECRET,
+      checkDbHealth: async () => "skipped",
+      // A trailing slash, as an operator may configure it, must not double the path separator.
+      webBaseUrl: `${WEB_BASE_URL}/`,
+    });
+  const app = createPortalApp(options.graphics ?? true);
   const privateRequest = (path: string, init: RequestInit = {}) =>
     app.request(`/api/v1${path}`, { ...init, headers: serviceHeaders(ORGANIZER) });
 
@@ -184,16 +191,19 @@ async function setup(options: {
     asOrganizationId(organizationId),
   );
   if (!organization) throw new Error("organization fixture missing");
-  const anonymous = (path: string) =>
-    app.request(`/api/v1/public/organizations/${organization.slug}/competitions${path}`);
+  const publicReader = (server: typeof app) => ({
+    app: server,
+    anonymous: (path: string) =>
+      server.request(`/api/v1/public/organizations/${organization.slug}/competitions${path}`),
+  });
   return {
-    app,
+    ...publicReader(app),
+    withoutGraphics: () => publicReader(createPortalApp()),
     modules,
     organizationId,
     competitionId,
     base,
     slug: organization.slug,
-    anonymous,
     privateRequest,
   };
 }
@@ -515,7 +525,8 @@ describe("public portal reads", () => {
   });
 
   it("serves an empty table before any result and the official table after projection", async () => {
-    const { anonymous, modules, organizationId, competitionId } = await setup({ publish: true });
+    const ctx = await setup({ publish: true });
+    const { anonymous, modules, organizationId, competitionId } = ctx;
     const empty = await anonymous(`/${competitionId}/standings`);
     expect(empty.status).toBe(200);
     await expectMatchesOpenApi(empty.clone(), "get", `${PUBLIC_PATH}/standings`);
@@ -580,6 +591,99 @@ describe("public portal reads", () => {
       await anonymous(`/${competitionId}/standings?include=tables`),
     );
     expect(withTables.standings.tables.map((table) => table.rows.length)).toEqual([3]);
+    expect(withTables.standings.tables[0]?.graphic).toBeUndefined();
+    const optIn = await anonymous(`/${competitionId}/standings?include=tables,deductions,graphics`);
+    expect(optIn.headers.get("cache-control")).toBe("no-store");
+    await expectMatchesOpenApi(optIn.clone(), "get", `${PUBLIC_PATH}/standings`);
+    const { standings } = await parseResponse(getPublicStandingsResponseSchema, optIn);
+    const graphic = standings.tables[0]!.graphic!;
+    expect(standings.tables[0]!.tableRef).toBe(graphic.ref);
+    const disabled = await parseResponse(
+      getPublicStandingsResponseSchema,
+      await ctx
+        .withoutGraphics()
+        .anonymous(`/${competitionId}/standings?include=tables,deductions,graphics`),
+    );
+    expect(disabled.standings.tables[0]?.tableRef).toBe(graphic.ref);
+    expect(disabled.standings.tables[0]?.graphic).toBeUndefined();
+    expect(graphic.versions).toHaveLength(1);
+    expect(graphic.url).toContain(`/${ctx.slug}/${competitionId}/standings#table-${graphic.ref}`);
+    const client = createFutrobClient({
+      baseUrl: "https://api.test/api/v1",
+      fetchImpl: async (input, init) => ctx.app.request(String(input), init),
+    }).publicPortal;
+    const address = { organizationSlug: ctx.slug, competitionKey: competitionId };
+    expect(
+      (await client.getStandings(address, { includeGraphics: true })).standings.tables[0]?.graphic,
+    ).toEqual(graphic);
+    const path = `/${competitionId}/standings/${graphic.ref}`;
+    const v = graphic.versions[0]!;
+    const image = graphicUrl(path, v);
+    const png = await anonymous(image);
+    expect(png.status).toBe(200);
+    expect(png.headers.get("cache-control")).toBe("no-store");
+    const file = await client.getStandingsGraphic(address, graphic.ref, {
+      format: "feed",
+      locale: "es",
+      v,
+    });
+    expect(Buffer.from(await png.arrayBuffer()).equals(file)).toBe(true);
+    for (const url of [
+      graphicUrl(path, "0".repeat(64)),
+      graphicUrl(`/${competitionId}/standings/${"x".repeat(22)}`, v),
+    ]) {
+      expect((await anonymous(url)).status).toBe(404);
+    }
+    // An updated badge changes the PNG revision even with the same table and timestamp.
+    const connections = modules.teams.externalClubConnections;
+    const teamId = teamIds[1]!;
+    await connections.upsert({
+      teamId,
+      providerKey: "ea-clubs",
+      gameEdition: "fc26",
+      platform: "common-gen5",
+      externalClubId: "standings-club",
+      externalClubName: "Club",
+    });
+    const club = (
+      await modules.teams.externalClubCrests.listDueForCrestCheck({
+        providerKeys: ["ea-clubs"],
+        checkedBefore: new Date("2026-12-13T00:00:00Z"),
+        limit: 5,
+      })
+    ).find((item) => item.teamId === teamId)!;
+    await modules.teams.externalClubCrests.recordCrestCheck({
+      club,
+      answer: { kind: "answered", crestAssetId: "111" },
+      checkedAt: new Date("2026-12-13T01:00:00Z"),
+    });
+    const refreshed = await client.getStandings(address, { includeGraphics: true });
+    const next = refreshed.standings.tables[0]!.graphic!;
+    expect(next.ref).toBe(graphic.ref);
+    expect(next.versions[0]).not.toBe(v);
+    expect(JSON.stringify(refreshed)).not.toMatch(/crestUrl|easports|standings-club/);
+    const batch = await client.getStandings(address, {
+      includeGraphics: true,
+      includeCrests: true,
+    });
+    const badges = batch.standings.tables[0]?.graphic?.crestUrls;
+    expect(badges).toHaveLength(3);
+    expect(badges?.filter(Boolean)).toEqual([expect.stringContaining("111.png")]);
+    expect(JSON.stringify(batch)).not.toContain("standings-club");
+    expect((await anonymous(image)).status).toBe(404);
+    const currentImage = graphicUrl(path, next.versions[0]!);
+    expect((await anonymous(currentImage)).status).toBe(200);
+    await modules.statistics.ports.standings.upsert({
+      organizationId: asOrganizationId("another-organization"),
+      competitionId: asCompetitionId(competitionId),
+      tables: [],
+      sourceRevisionMax: 43,
+      formulaVersion: COMPETITION_STANDING_FORMULA_VERSION,
+      updatedAt: new Date("2026-09-09T20:00:00.000Z"),
+    });
+    const denied = await anonymous(currentImage);
+    expect(denied.status).toBe(404);
+    expect(denied.headers.get("cache-control")).toBe("no-store");
     expect(body.standings.updatedAt).toBe("2026-09-08T20:00:00.000Z");
     expect(body.standings.rows.map((row) => row.position)).toEqual([1, 2, 3]);
     expect(body.standings.rows.map((row) => row.points)).toEqual([6, 3, 0]);
@@ -956,6 +1060,415 @@ async function approve(
   });
   if (projected.isErr()) throw projected.error;
 }
+
+async function resultLink(ctx: Setup) {
+  const response = await ctx.anonymous(`/${ctx.competitionId}/calendar?include=origin,share`);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/calendar`);
+  const { calendar } = await parseResponse(getPublicCalendarResponseSchema, response);
+  const refs = calendar.entries.flatMap((entry) => (entry.resultRef ? [entry.resultRef] : []));
+  expect(refs).toHaveLength(1);
+  return `/${ctx.competitionId}/results/${refs[0]}`;
+}
+
+const graphicUrl = (path: string, version: string, format = "feed") =>
+  `${path}/graphic?format=${format}&locale=es&v=${version}`;
+
+async function graphicRefs(ctx: Setup) {
+  const response = await ctx.anonymous(`/${ctx.competitionId}/calendar?include=origin,graphics`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/calendar`);
+  const { calendar } = await parseResponse(getPublicCalendarResponseSchema, response);
+  expect(calendar.entries.some((entry) => entry.status === "official")).toBe(true);
+  return calendar.entries.flatMap((entry) => (entry.resultRef ? [entry.resultRef] : []));
+}
+
+describe("public fixture distribution", () => {
+  const before = new Date("2026-08-30T00:00:00Z");
+  async function fixtures(ctx: Setup) {
+    const response = await ctx.anonymous(
+      `/${ctx.competitionId}/calendar?include=origin,graphics,fixtures`,
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { calendar } = await parseResponse(getPublicCalendarResponseSchema, response);
+    return calendar.entries.flatMap((e) => (e.fixtureRef ? [e.fixtureRef] : []));
+  }
+  it("keeps the existing calendar contract and withdraws even a cached fixture at kickoff", async () => {
+    let now = before;
+    const ctx = await setup({ publish: true, clock: { now: () => now } });
+    const [ref] = await fixtures(ctx);
+    expect(ref).toHaveLength(22);
+    const readRounds = async (client: Pick<Setup, "anonymous">) =>
+      (
+        await parseResponse(
+          getPublicCalendarResponseSchema,
+          await client.anonymous(`/${ctx.competitionId}/calendar?include=origin,graphics`),
+        )
+      ).calendar.entries;
+    const rounds = await readRounds(ctx);
+    expect(rounds[0]?.roundRef).toHaveLength(22);
+    expect(rounds[0]?.stageKind).toBe("league");
+    expect((await readRounds(ctx.withoutGraphics()))[0]?.roundRef).toBe(rounds[0]?.roundRef);
+    const old = await ctx.anonymous(`/${ctx.competitionId}/calendar?include=origin,graphics`);
+    expect(await old.text()).not.toContain("fixtureRef");
+    const path = `/${ctx.competitionId}/fixtures/${ref}`;
+    const response = await ctx.anonymous(path);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/fixtures/{fixtureRef}`);
+    const { fixture } = await parseResponse(getPublicFixtureResponseSchema, response);
+    expect(fixture).toMatchObject({
+      ref,
+      timeZone: "America/Lima",
+      url: `${WEB_BASE_URL}/${ctx.slug}/${ctx.competitionId}/calendar`,
+    });
+    expect(fixture).not.toHaveProperty("score");
+    expect((await ctx.anonymous(path.replace(ctx.competitionId, "another"))).status).toBe(404);
+    expect((await ctx.anonymous(path.replace("/fixtures/", "/results/"))).status).toBe(404);
+    const image = graphicUrl(path, fixture.version);
+    expect((await ctx.anonymous(graphicUrl(path, fixture.version, "social"))).status).toBe(400);
+    expect((await ctx.anonymous(graphicUrl(path, "0".repeat(64)))).status).toBe(404);
+    const png = await ctx.anonymous(image);
+    expect(png.status).toBe(200);
+    expect(png.headers.get("content-type")).toBe("image/png");
+    const client = createFutrobClient({
+      baseUrl: "https://api.test/api/v1",
+      fetchImpl: async (input, init) => ctx.app.request(String(input), init),
+    });
+    const address = { organizationSlug: ctx.slug, competitionKey: ctx.competitionId };
+    const portal = client.publicPortal;
+    expect(
+      (await portal.getCalendar(address, { includeGraphics: true, includeFixtures: true })).calendar
+        .entries[0]?.fixtureRef,
+    ).toBe(fixture.ref);
+    expect((await portal.getFixture(address, fixture.ref)).fixture).toEqual(fixture);
+    const round = () =>
+      portal.getCalendar(address, {
+        includeGraphics: true,
+        includeFixtures: true,
+        roundRef: rounds[0]!.roundRef,
+      });
+    expect((await round()).graphicVersions?.[fixture.ref]).toBe(fixture.version);
+    const downloaded = await portal.getFixtureGraphic(address, fixture.ref, {
+      format: "feed",
+      locale: "es",
+      v: fixture.version,
+    });
+    expect(Buffer.from(await png.arrayBuffer()).equals(downloaded)).toBe(true);
+    now = new Date(fixture.scheduledStartAt);
+    expect((await round()).graphicVersions?.[fixture.ref]).toBeUndefined();
+    expect(await fixtures(ctx)).not.toContain(ref);
+    for (const url of [path, image]) {
+      const denied = await ctx.anonymous(url);
+      expect(denied.status).toBe(404);
+      expect(denied.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+  it("invalidates a warmed image on rescheduling without changing the public calendar link", async () => {
+    const ctx = await setup({ publish: true, clock: { now: () => before } });
+    const [ref] = await fixtures(ctx);
+    const path = `/${ctx.competitionId}/fixtures/${ref}`;
+    const read = async () =>
+      (await parseResponse(getPublicFixtureResponseSchema, await ctx.anonymous(path))).fixture;
+    const original = await read();
+    const previous = graphicUrl(path, original.version);
+    expect((await ctx.anonymous(previous)).status).toBe(200);
+    const repo = ctx.modules.scheduling.fixturePlans;
+    const plans = await repo.listActive(
+      asOrganizationId(ctx.organizationId),
+      asCompetitionId(ctx.competitionId),
+    );
+    const next = new Date("2026-09-22T03:30:00Z");
+    vi.spyOn(repo, "listActive").mockResolvedValue(
+      plans.map((plan) => ({
+        ...plan,
+        stages: plan.stages.map((stage) => ({
+          ...stage,
+          rounds: stage.rounds.map((round) => ({
+            ...round,
+            encounters: round.encounters.map((entry) => ({ ...entry, scheduledStartAt: next })),
+          })),
+        })),
+      })),
+    );
+    expect((await ctx.anonymous(previous)).status).toBe(404);
+    const updated = await read();
+    expect(updated).toMatchObject({ ref, url: original.url, scheduledStartAt: next.toISOString() });
+    expect(updated.version).not.toBe(original.version);
+    expect((await ctx.anonymous(graphicUrl(path, updated.version))).status).toBe(200);
+  });
+  it("suppresses fixture references when disabled, approved or unlisted", async () => {
+    const options = { publish: true, clock: { now: () => before } };
+    const disabled = await setup({ ...options, graphics: false });
+    expect(await fixtures(disabled)).toEqual([]);
+    expect(
+      (await disabled.anonymous(`/${disabled.competitionId}/fixtures/${"x".repeat(22)}`)).status,
+    ).toBe(404);
+    const ctx = await setup(options);
+    const refs = await fixtures(ctx);
+    const [first] = await pairedEncounters(ctx);
+    if (!first) throw new Error("Missing fixture");
+    await approve(ctx, first.encounter, first, [2, 1]);
+    const active = await fixtures(ctx);
+    expect(active.length).toBe(refs.length - 1);
+    const removed = refs.find((ref) => !active.includes(ref));
+    expect((await ctx.anonymous(`/${ctx.competitionId}/fixtures/${removed}`)).status).toBe(404);
+    await ctx.privateRequest(`${ctx.base}/explore-listing`, {
+      method: "PUT",
+      body: JSON.stringify({ exploreListing: "unlisted" }),
+    });
+    expect(await fixtures(ctx)).toEqual([]);
+    const denied = await ctx.anonymous(
+      `/${ctx.competitionId}/calendar?include=graphics,fixtures&roundRef=${"r".repeat(22)}`,
+    );
+    expect(denied.status).toBe(404);
+    expect(denied.headers.get("cache-control")).toBe("no-store");
+    expect((await ctx.anonymous(`/${ctx.competitionId}/fixtures/${active[0]}`)).status).toBe(404);
+  });
+});
+
+describe("public result distribution", () => {
+  it("keeps the public result but denies warmed PNGs when graphics are switched off", async () => {
+    const ctx = await setup({ publish: true });
+    const [first] = await pairedEncounters(ctx);
+    if (!first) throw new Error("missing encounter");
+    await approve(ctx, first.encounter, first, [1, 1]);
+    const path = await resultLink(ctx);
+    const { result } = await parseResponse(
+      getPublicResultResponseSchema,
+      await ctx.anonymous(path),
+    );
+    const images = ["feed", "story", "social"].map((format) =>
+      graphicUrl(path, result.version, format),
+    );
+    for (const image of images) {
+      expect((await ctx.anonymous(image)).status).toBe(200);
+    }
+
+    // Keep the same published competition and renderer cache across the configuration change.
+    const disabled = { ...ctx, ...ctx.withoutGraphics() };
+    const lookup = vi.spyOn(ctx.modules.publicPortal.graphics, "get");
+    expect(await graphicRefs(disabled)).toEqual([]);
+    expect(await resultLink(disabled)).toBe(path);
+    expect(await (await disabled.anonymous(path + "?include=social")).json()).toEqual({ result });
+    for (const image of images) {
+      const denied = await disabled.anonymous(image);
+      expect(denied.status).toBe(404);
+      expect(denied.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("drops finished work when the competition is unlisted while rendering", async () => {
+    const ctx = await setup({ publish: true });
+    const [first] = await pairedEncounters(ctx);
+    if (!first) throw new Error("missing encounter");
+    await approve(ctx, first.encounter, first, [1, 1]);
+    const path = await resultLink(ctx);
+    const { result } = await parseResponse(
+      getPublicResultResponseSchema,
+      await ctx.anonymous(path),
+    );
+    const url = graphicUrl(path, result.version);
+    const graphics = ctx.modules.publicPortal.graphics;
+    const render = graphics.get.bind(graphics);
+    vi.spyOn(graphics, "get").mockImplementationOnce(async (input) => {
+      const image = await render(input);
+      const change = await ctx.privateRequest(`${ctx.base}/explore-listing`, {
+        method: "PUT",
+        body: JSON.stringify({ exploreListing: "unlisted" }),
+      });
+      expect(change.status).toBe(200);
+      return image;
+    });
+    const response = await ctx.anonymous(url);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect((await ctx.anonymous(url)).status).toBe(404);
+    expect(graphics.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the link stable through a correction and withdraws the result after annulment", async () => {
+    const ctx = await setup({ publish: true });
+    const [first] = await pairedEncounters(ctx);
+    if (!first) throw new Error("missing encounter");
+    await approve(ctx, first.encounter, first, [3, 1]);
+    const { anonymous, competitionId, organizationId, modules } = ctx;
+    const path = await resultLink(ctx);
+    const response = await anonymous(path);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expectMatchesOpenApi(response.clone(), "get", `${PUBLIC_PATH}/results/{resultRef}`);
+    const { result } = await parseResponse(getPublicResultResponseSchema, response);
+    expect(result).toEqual({
+      ref: path.split("/").at(-1),
+      version: expect.stringMatching(/^[a-f0-9]{64}$/),
+      url: `${WEB_BASE_URL}/${ctx.slug}${path}`,
+      competitionName: "Copa Barranco",
+      stageKind: "league",
+      roundNumber: 1,
+      home: { name: await nameOf(ctx, first.home), crestUrl: null },
+      away: { name: await nameOf(ctx, first.away), crestUrl: null },
+      score: [{ homeGoals: 3, awayGoals: 1 }],
+      resultOrigin: null,
+    });
+    for (const hidden of [
+      organizationId,
+      first.home,
+      first.away,
+      first.encounter.id,
+      EXTERNAL_MATCH_ID,
+      EXTERNAL_CLUB_ID,
+      "approver-secret-actor",
+      "revision",
+      "actorId",
+      "rawPayload",
+    ]) {
+      expect(JSON.stringify(result)).not.toContain(hidden);
+    }
+    const graphic = graphicUrl(path, result.version);
+    for (const malformed of [
+      graphic.replace("feed", "square"),
+      graphic.replace("locale=es", "locale=de"),
+      graphic.split("&v=")[0]!,
+    ]) {
+      expect((await anonymous(malformed)).status).toBe(400);
+    }
+    const png = await anonymous(graphic);
+    expect(png.status).toBe(200);
+    expect(png.headers.get("content-type")).toBe("image/png");
+    expect(png.headers.get("cache-control")).toBe("no-store");
+    const originalPng = Buffer.from(await png.arrayBuffer());
+    const client = createFutrobClient({
+      baseUrl: "https://api.test/api/v1",
+      fetchImpl: async (input, init) => ctx.app.request(String(input), init),
+    });
+    const ref = { organizationSlug: ctx.slug, competitionKey: competitionId };
+    const query = { format: "feed", locale: "es", v: result.version } as const;
+    const full = await client.publicPortal.getCalendar(ref, { includeGraphics: true });
+    expect(full).not.toHaveProperty("graphicVersions");
+    const { entries } = full.calendar;
+    const roundRef = entries.find((row) => row.resultRef === result.ref)!.roundRef!;
+    const round = () =>
+      client.publicPortal.getCalendar(ref, {
+        includeGraphics: true,
+        includeFixtures: true,
+        roundRef,
+      });
+    const list = vi.spyOn(modules.scheduling.fixturePlans, "listActive");
+    const scores = vi.spyOn(modules.results.results, "listScoresByCompetition");
+    const rows = await round();
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(scores).toHaveBeenCalledTimes(1);
+    const pathForRound = `/${competitionId}/calendar?include=origin,graphics,fixtures&roundRef=${roundRef}`;
+    const responseForRound = await anonymous(pathForRound);
+    expect(responseForRound.headers.get("cache-control")).toBe("no-store");
+    await expectMatchesOpenApi(responseForRound, "get", `${PUBLIC_PATH}/calendar`);
+    expect((await ctx.withoutGraphics().anonymous(pathForRound)).status).toBe(404);
+    expect((await anonymous(pathForRound.replace(roundRef, "bad"))).status).toBe(400);
+    const unrelated = await client.publicPortal.getCalendar(ref, {
+      includeGraphics: true,
+      roundRef: "z".repeat(22),
+    });
+    expect(unrelated.calendar.entries).toEqual([]);
+    expect(unrelated.graphicVersions).toEqual({});
+    expect(rows.calendar.entries).toHaveLength(
+      entries.filter((row) => row.roundRef === roundRef).length,
+    );
+    expect(rows.graphicVersions?.[result.ref]).toBe(result.version);
+    expect(JSON.stringify(rows)).not.toContain("revision");
+    expect(await client.publicPortal.getResult(ref, result.ref)).toEqual({ result });
+    expect(await client.publicPortal.getResult(ref, result.ref, { includeSocial: true })).toEqual({
+      result,
+      socialPreview: true,
+    });
+    const social = await client.publicPortal.getResultGraphic(ref, result.ref, {
+      ...query,
+      format: "social",
+    });
+    const landscape = Buffer.from(social);
+    expect([landscape.readUInt32BE(16), landscape.readUInt32BE(20)]).toEqual([1200, 630]);
+    const viaSdk = await client.publicPortal.getResultGraphic(ref, result.ref, query);
+    expect(originalPng.equals(viaSdk)).toBe(true);
+    expect(originalPng.equals(Buffer.from(await (await anonymous(graphic)).arrayBuffer()))).toBe(
+      true,
+    );
+    expect((await anonymous(graphic.replace(competitionId, "another"))).status).toBe(404);
+    const legacy = await anonymous(`/${competitionId}/calendar?include=origin`);
+    expect(await legacy.text()).not.toContain("resultRef");
+    const repo = modules.results.results;
+    const original = await repo.findLatestByEncounter(first.encounter.id);
+    if (!original) throw new Error("missing approval");
+    await repo.markVoided(original.id);
+    const corrected = await repo.append({
+      ...original,
+      id: "corrected",
+      revision: 2,
+      slots: original.slots.map((slot) => ({ ...slot, homeGoals: 2 })),
+    });
+    expect(await resultLink(ctx)).toBe(path);
+    const next = (await parseResponse(getPublicResultResponseSchema, await anonymous(path))).result;
+    expect(next.score).toEqual([{ homeGoals: 2, awayGoals: 1 }]);
+    expect(next.version).not.toBe(result.version);
+    expect((await round()).graphicVersions?.[result.ref]).toBe(next.version);
+    expect(next.url).toBe(result.url);
+    expect((await anonymous(graphic)).status).toBe(404);
+    const oldCard = await anonymous(graphicUrl(path, result.version, "social"));
+    expect(oldCard.status).toBe(404);
+    expect(oldCard.headers.get("cache-control")).toBe("no-store");
+    const cardUrl = graphicUrl(path, next.version, "social");
+    const newCard = await anonymous(cardUrl);
+    expect(newCard.status).toBe(200);
+    expect(landscape.equals(Buffer.from(await newCard.arrayBuffer()))).toBe(false);
+    const correctedUrl = graphicUrl(path, next.version);
+    const updated = await anonymous(correctedUrl);
+    expect(updated.status).toBe(200);
+    expect(originalPng.equals(Buffer.from(await updated.arrayBuffer()))).toBe(false);
+    await repo.markVoided(corrected.id);
+    expect((await round()).graphicVersions?.[result.ref]).toBeUndefined();
+    expect((await anonymous(cardUrl)).status).toBe(404);
+    expect((await anonymous(correctedUrl)).status).toBe(404);
+    expect((await anonymous(path)).status).toBe(404);
+    expect(
+      await (await anonymous(`/${competitionId}/calendar?include=share`)).text(),
+    ).not.toContain("resultRef");
+  });
+
+  it("denies unlisted distribution for every viewer and rejects mismatched scopes", async () => {
+    const ctx = await setup({ publish: true });
+    const [first] = await pairedEncounters(ctx);
+    if (!first) throw new Error("missing encounter");
+    await approve(ctx, first.encounter, first, [0, 0]);
+    const path = await resultLink(ctx);
+    expect(await graphicRefs(ctx)).toEqual([path.split("/").at(-1)]);
+    const url = `/api/v1/public/organizations/${ctx.slug}/competitions${path}`;
+    const missing = await ctx.app.request(url.replace(ctx.slug, "other-org"));
+    expect(missing.status).toBe(404);
+    const { requestId: _missingRequest, ...denied } = await parseResponse(apiErrorSchema, missing);
+    expect((await ctx.anonymous(path.replace(ctx.competitionId, "another"))).status).toBe(404);
+    expect((await ctx.anonymous(`/${ctx.competitionId}/results/${"x".repeat(22)}`)).status).toBe(
+      404,
+    );
+    const unlisted = await ctx.privateRequest(`${ctx.base}/explore-listing`, {
+      method: "PUT",
+      body: JSON.stringify({ exploreListing: "unlisted" }),
+    });
+    expect(unlisted.status).toBe(200);
+    expect(await graphicRefs(ctx)).toEqual([]);
+    expect((await ctx.anonymous(`/${ctx.competitionId}/calendar`)).status).toBe(200);
+    expect((await ctx.anonymous(`/${ctx.competitionId}/calendar?include=share`)).status).toBe(404);
+    for (const headers of [
+      undefined,
+      serviceHeaders(ORGANIZER),
+      serviceHeaders("unrelated-actor"),
+    ]) {
+      const response = await ctx.app.request(url, { headers });
+      expect(response.status).toBe(404);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const { requestId: _request, ...body } = await parseResponse(apiErrorSchema, response);
+      expect(body).toEqual(denied);
+    }
+  });
+});
 
 async function teamRefs(ctx: Setup): Promise<ReadonlyMap<string, string>> {
   const body = await parseResponse(
@@ -1436,6 +1949,46 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     ...counts,
   });
 
+  it("versions a shared result when a verified crest appears or is withdrawn", async () => {
+    const { ea, fetcher } = crestProvider();
+    const { ctx, connect, runCrestChecks } = await crestFixture(fetcher, {
+      now: () => new Date("2026-12-10T12:00:00Z"),
+    });
+    const [first] = await pairedEncounters(ctx);
+    if (!first) throw new Error("missing encounter");
+    await approve(ctx, first.encounter, first, [2, 0]);
+    const link = await resultLink(ctx);
+    const read = async () =>
+      (await parseResponse(getPublicResultResponseSchema, await ctx.anonymous(link))).result;
+    ea.crests.set("10754", "99160122");
+    await connect("10754");
+    const pending = await read();
+    const calendarPath = `/${ctx.competitionId}/calendar?include=graphics`;
+    const { calendar } = await parseResponse(
+      getPublicCalendarResponseSchema,
+      await ctx.anonymous(calendarPath),
+    );
+    const roundRef = calendar.entries.find((entry) => entry.resultRef === pending.ref)!.roundRef!;
+    const roundVersion = async () =>
+      (
+        await parseResponse(
+          getPublicCalendarResponseSchema,
+          await ctx.anonymous(calendarPath + "&roundRef=" + roundRef),
+        )
+      ).graphicVersions?.[pending.ref];
+    expect(await roundVersion()).toBe(pending.version);
+    expect(pending.home.crestUrl).toBeNull();
+    await runCrestChecks();
+    const verified = await read();
+    expect(verified.home.crestUrl).toBe(crestOf("99160122"));
+    expect(verified.version).not.toBe(pending.version);
+    expect(await roundVersion()).toBe(verified.version);
+    expect((await ctx.anonymous(graphicUrl(link, pending.version))).status).toBe(404);
+    await connect("20002");
+    expect(await read()).toEqual(pending);
+    expect(await roundVersion()).toBe(pending.version);
+  });
+
   it("publishes only the crest EA names for the connected club, through connection, switch and retry (#399)", async () => {
     const { ea, fetcher } = crestProvider();
     let now = new Date("2026-12-10T12:00:00.000Z");
@@ -1659,6 +2212,88 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       completed: false,
     });
     expect(body.competition.championName).toBeNull();
+  });
+
+  it("versions the finished champion separately from the ordinary cover and withdraws cached titles", async () => {
+    const ctx = await setup({ publish: true });
+    const { anonymous, competitionId, base, privateRequest, modules } = ctx;
+    const games = await pairedEncounters(ctx);
+    const club = games[0]!.home;
+    for (const game of games) {
+      await approve(ctx, game.encounter, game, game.away === club ? [0, 3] : [3, 0]);
+    }
+    const path = `/${competitionId}/cover`;
+    const read = async () => {
+      const r = await anonymous(path + "?include=graphics");
+      expect(r.headers.get("cache-control")).toBe("no-store");
+      await expectMatchesOpenApi(r.clone(), "get", `${PUBLIC_PATH}/cover`);
+      return parseResponse(getPublicCoverResponseSchema, r);
+    };
+    expect((await read()).championGraphic).toBeUndefined();
+    const finished = await privateRequest(base + "/finish", { method: "POST", body: "{}" });
+    expect(finished.status).toBe(200);
+    expect((await anonymous(path)).headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
+    expect(await (await anonymous(path)).text()).not.toContain("championGraphic");
+    const cover = await read();
+    const graphic = cover.championGraphic!;
+    expect(graphic.champion.name).toBe(cover.standings.rows[0]?.teamName);
+    expect(cover.competition.championName).toBe(graphic.champion.name);
+    expect(graphic.url).toBe(`${WEB_BASE_URL}/${ctx.slug}/${competitionId}`);
+    for (const hidden of [
+      club,
+      ctx.organizationId,
+      "championShare",
+      "revision",
+      EXTERNAL_MATCH_ID,
+      "approver-secret-actor",
+    ]) {
+      expect(JSON.stringify(cover)).not.toContain(hidden);
+    }
+    const imagePath = `/${competitionId}/champions/${graphic.ref}`;
+    const image = graphicUrl(imagePath, graphic.version);
+    expect((await anonymous(graphicUrl(imagePath, "0".repeat(64)))).status).toBe(404);
+    expect((await anonymous(image.replace(competitionId, "another"))).status).toBe(404);
+    const png = await anonymous(image);
+    expect(png.status).toBe(200);
+    expect(png.headers.get("cache-control")).toBe("no-store");
+    const portal = createFutrobClient({
+      baseUrl: "https://api.test/api/v1",
+      fetchImpl: async (input, init) => ctx.app.request(String(input), init),
+    }).publicPortal;
+    const ref = { organizationSlug: ctx.slug, competitionKey: competitionId };
+    expect((await portal.getCover(ref, { includeGraphics: true })).championGraphic).toEqual(
+      graphic,
+    );
+    const bytes = await portal.getChampionGraphic(ref, graphic.ref, {
+      format: "feed",
+      locale: "es",
+      v: graphic.version,
+    });
+    expect(Buffer.from(await png.arrayBuffer()).equals(bytes)).toBe(true);
+    const repository = modules.statistics.ports.standings;
+    const snapshot = await repository.findByCompetition(asCompetitionId(competitionId));
+    if (!snapshot) throw new Error("missing official table");
+    await repository.upsert({
+      ...snapshot,
+      sourceRevisionMax: snapshot.sourceRevisionMax + 1,
+      updatedAt: new Date("2026-12-01T00:00:00Z"),
+      tables: snapshot.tables.map((table) => ({
+        ...table,
+        rows: [...table.rows]
+          .reverse()
+          .map((row, index) => ({ ...row, position: index + 1, points: 6 - index * 3 })),
+      })),
+    });
+    const next = (await read()).championGraphic!;
+    expect(next.ref).not.toBe(graphic.ref);
+    expect(next.version).not.toBe(graphic.version);
+    expect(next.url).toBe(graphic.url);
+    expect((await anonymous(image)).status).toBe(404);
+    const current = graphicUrl(`/${competitionId}/champions/${next.ref}`, next.version);
+    expect((await anonymous(current)).status).toBe(200);
+    await modules.results.results.markVoided("official-result-secret-" + games[0]!.encounter.id);
+    expect((await read()).championGraphic).toBeUndefined();
+    expect((await anonymous(current)).status).toBe(404);
   });
 
   it("serves the composite public cover with allowlisted keys and 404 on draft/missing", async () => {

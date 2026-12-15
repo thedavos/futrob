@@ -1,3 +1,4 @@
+import { providerSyncCooldown } from "@futrob/sdk";
 import { Alert, AlertDescription, Button, Caption } from "@futrob/ui";
 import { CloudArrowDownIcon } from "@phosphor-icons/react";
 import { PlanUpsellAlert } from "@/modules/billing/presentation/plan-upsell-alert.tsx";
@@ -16,9 +17,7 @@ export function ProviderSyncButton({
   readonly t: Translator;
 }) {
   const syncing = state.requesting || state.status?.state === "syncing";
-  const coolingDown =
-    (state.status?.state === "succeeded" || state.status?.state === "failed") &&
-    state.status.cooldownUntil !== null;
+  const coolingDown = providerSyncCooldown(state.status) !== null;
   return (
     <Button disabled={syncing || coolingDown} onClick={state.request} variant="secondary">
       <CloudArrowDownIcon aria-hidden="true" />

@@ -21,6 +21,8 @@ export function sanctionFailureText(error: Error | null, t: Translator): string 
 export function useCompetitionSanctionsQuery(organizationId: string, competitionId: string) {
   return useQuery({
     queryKey: queryKeys.competitions.sanctions(organizationId, competitionId),
+    // A sanction can be revoked in another tab while the operator is in Match Center.
+    refetchOnMount: "always",
     queryFn: ({ signal }) =>
       browserSdkClient().sanctions.list(organizationId, competitionId, { signal }),
     retry: shouldRetryQuery,

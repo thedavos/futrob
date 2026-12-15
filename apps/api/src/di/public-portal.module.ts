@@ -5,6 +5,8 @@ import {
   GetPublicCoverUseCase,
   GetPublicOrganizationUseCase,
   GetPublicRankingsUseCase,
+  GetPublicFixtureUseCase,
+  GetPublicResultUseCase,
   GetPublicRulesUseCase,
   GetPublicStandingsUseCase,
   GetPublicTeamUseCase,
@@ -48,7 +50,11 @@ import {
 } from "@/adapters/public-portal/directories.ts";
 import { FixtureStandingStructureReader } from "@/adapters/statistics/fixture-standing-structure-reader.ts";
 
+import { readVerifiedCrest } from "@/adapters/game-data/ea-clubs/verified-crest.ts";
+import { ResultGraphics } from "@/adapters/public-portal/graphics/result-graphics.ts";
+
 export function createPublicPortalModule(input: {
+  readonly fetcher: typeof fetch;
   readonly clock: ClockPort;
   readonly organizations: Pick<OrganizationRepository, "getBySlug" | "getById" | "getByIds">;
   readonly discovery: CompetitionDiscoveryReader;
@@ -68,7 +74,7 @@ export function createPublicPortalModule(input: {
     "listByCompetitionAndPlayers" | "listByTeam"
   >;
   readonly accounts: Pick<PlayerGameAccountRepository, "findByIds">;
-  readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
+  readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam" | "findByTeams">;
 }) {
   const competitions = new OrganizationScopedPublishedCompetitionReader(
     input.organizations,
@@ -95,6 +101,16 @@ export function createPublicPortalModule(input: {
   const rankings = new StatisticsPublicRankingsReader(input.rankings);
   const players = new RosterPublicPlayerDirectory(input.rosters, input.accounts);
   return {
+    graphics: new ResultGraphics(
+      {
+        async render(model) {
+          const { renderResultGraphic } =
+            await import("@/adapters/public-portal/graphics/node-result-graphic.ts");
+          return renderResultGraphic(model, (url) => readVerifiedCrest(input.fetcher, url));
+        },
+      },
+      input.clock,
+    ),
     listCompetitions: new ListPublicCompetitionsUseCase(
       new DiscoveryPublishedCompetitionDirectory(input.discovery, input.organizations),
     ),
@@ -123,6 +139,8 @@ export function createPublicPortalModule(input: {
       teams,
       clock: input.clock,
     }),
+    getFixture: new GetPublicFixtureUseCase({ competitions, calendar, teams, clock: input.clock }),
+    getResult: new GetPublicResultUseCase({ competitions, calendar, teams }),
     getTeams: new GetPublicTeamsUseCase({ competitions, teams }),
     getTeam: new GetPublicTeamUseCase({
       competitions,

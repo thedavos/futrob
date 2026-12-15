@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildEaClubCrestUrl,
+  isEaClubCrestUrl,
   crestAssetIdFromCustomKit,
   parseEaCrestAssetId,
 } from "./crest-url.ts";
@@ -47,4 +48,17 @@ describe("buildEaClubCrestUrl", () => {
     expect(crestAssetIdFromCustomKit({ crestAssetId: "javascript:alert(1)" })).toBeNull();
     expect(crestAssetIdFromCustomKit(undefined)).toBeNull();
   });
+});
+
+it("only accepts the exact public CDN asset for its edition", () => {
+  const url = buildEaClubCrestUrl("fc26", "123")!;
+  expect(isEaClubCrestUrl(url)).toBe(true);
+  for (const other of [
+    url + "?extra=1",
+    url.replace("26.", "25."),
+    url.replace("easports.com", "example.org"),
+    url.replace("l123", "../l123"),
+  ]) {
+    expect(isEaClubCrestUrl(other)).toBe(false);
+  }
 });

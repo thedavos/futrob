@@ -23,7 +23,7 @@ import {
 import { ArrowRightIcon, LockIcon, SealCheckIcon } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { EncounterScorePill } from "./encounter-score.tsx";
-import type { EncounterPreview } from "./encounter-preview.ts";
+import type { EncounterPreview } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 import type { Formats } from "./encounter-parts.tsx";
 import { proposalLabel } from "./selection-record.tsx";

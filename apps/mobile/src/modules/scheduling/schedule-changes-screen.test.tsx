@@ -1,4 +1,7 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
+import { createMobileQueryClient } from "@/modules/query/create-query-client";
+import { mockAppState } from "../../../test/app-state";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
   EncounterViewDto,
@@ -70,6 +73,26 @@ function openRequest(overrides: Partial<ScheduleChangeRequestDto> = {}): Schedul
   };
 }
 
+function counteredByTigres(
+  request: ScheduleChangeRequestDto,
+  actorId: string,
+): ScheduleChangeRequestDto {
+  const next = {
+    ...request.proposals[0]!,
+    id: "proposal-2",
+    proposedByTeamId: "team-tigres",
+    proposedByActorId: actorId,
+    proposedStartAt: "2026-12-11T02:30:00.000Z",
+    reason: "Torneo local",
+  };
+  return {
+    ...request,
+    version: request.version + 1,
+    currentProposalId: next.id,
+    proposals: [...request.proposals, next],
+  };
+}
+
 const NO_CREATION: ListScheduleChangeRequestsResponse["creation"] = {
   blockedReason: null,
   teams: [{ teamId: "team-tigres", blockedReason: null }],
@@ -119,6 +142,7 @@ function encounterApi(list: ListScheduleChangeRequestsResponse, extra: Record<st
       window: { from: "2026-12-04T23:00:00.000Z", to: "2026-12-05T04:00:00.000Z" },
       candidates: [],
     }),
+    "/authorization/effective-access/batch": (_url, init) => fx.accessBatch(init),
     "/authorization/effective-access": (url) =>
       Response.json({
         actorId: "actor-tigres",
@@ -127,7 +151,9 @@ function encounterApi(list: ListScheduleChangeRequestsResponse, extra: Record<st
         permissions: [
           {
             permission: url.searchParams.get("permissions") ?? "",
-            allowed: false,
+            allowed:
+              url.searchParams.get("permissions") === "encounters.read" &&
+              url.searchParams.has("encounterId"),
             decidedAt: "organization",
           },
         ],
@@ -149,6 +175,7 @@ beforeEach(async () => {
 afterEach(async () => {
   cleanupApp();
   await clearSession();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -184,7 +211,51 @@ describe("rescheduling on the Encounter route", () => {
       ],
     }));
     const user = userEvent.setup();
-    renderApp(ROUTE);
+    const list = vi.fn(() =>
+      Response.json({
+        competition: view.competition,
+        encounters: [
+          {
+            encounterId: view.encounterId,
+            round: {
+              id: "round-4",
+              number: 4,
+              total: 10,
+              stage: { id: "stage-1", kind: "league", order: 1 },
+            },
+            scheduledStartAt:
+              harness.state.list.requests[0]?.application?.appliedEncounterStartAt ??
+              view.scheduledStartAt,
+            officialMatchCount: 1,
+            resolutionMode: view.resolutionMode,
+            home: view.home,
+            away: view.away,
+            status: "awaiting_result",
+            score: null,
+            administrativeKind: null,
+          },
+        ],
+      }),
+    );
+    harness.api.routes["/organizations/org-1/competitions/competition-liga/encounters"] = list;
+    const access = harness.api.routes["/authorization/effective-access"]!;
+    harness.api.routes["/authorization/effective-access"] = (url, init) =>
+      url.searchParams.has("encounterId")
+        ? access(url, init)
+        : Response.json({
+            actorId: "actor-tigres",
+            scope: { organizationId: "org-1", competitionId: "competition-liga" },
+            roles: [],
+            permissions: [
+              { permission: "competitions.read", allowed: true, decidedAt: "competition" },
+            ],
+          });
+    renderApp("/orgs/org-1/competitions/competition-liga/fixture", {
+      queryClient: createMobileQueryClient(),
+    });
+    const row = await screen.findByRole("button", { name: /Cuervos FC1 vs Tigres FC/ });
+    expect(screen.getByText(/4 dic 2026, 20:00/)).toBeTruthy();
+    await user.click(row);
 
     expect(
       await screen.findByRole("heading", { name: "Cuervos FC1 VS Tigres FC" }),
@@ -217,9 +288,14 @@ describe("rescheduling on the Encounter route", () => {
         },
       },
     ]);
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    await screen.findByRole("button", { name: /Cuervos FC1 vs Tigres FC/ });
+    expect(await screen.findByText(/5 dic 2026, 20:00/)).toBeTruthy();
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
-  it("sends a new request on the competition's wall clock", async () => {
+  it("sends a new request on the competition's wall clock after reauthorization", async () => {
+    const appState = mockAppState();
     const creation: ListScheduleChangeRequestsResponse["creation"] = {
       blockedReason: null,
       teams: [{ teamId: "team-tigres", blockedReason: null }],
@@ -248,7 +324,13 @@ describe("rescheduling on the Encounter route", () => {
     await user.type(within(dialog).getByLabelText("Fecha"), "2026-12-10");
     await user.type(within(dialog).getByLabelText("Hora"), "21:30");
     await user.type(within(dialog).getByLabelText("Motivo para el rival"), "Torneo local");
-    await user.click(within(dialog).getByRole("button", { name: "Enviar solicitud" }));
+    await act(async () => appState("background"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Sin solicitudes de reprogramación")).toBeNull();
+    await act(async () => appState("active"));
+    const resumed = within(await screen.findByRole("dialog"));
+    expect(resumed.getByLabelText("Motivo para el rival")).toHaveProperty("value", "Torneo local");
+    await user.click(resumed.getByRole("button", { name: "Enviar solicitud" }));
 
     expect(
       await screen.findByText("Solicitud enviada. El horario no cambia hasta que el rival acepte."),
@@ -266,6 +348,39 @@ describe("rescheduling on the Encounter route", () => {
         },
       },
     ]);
+
+    harness.state.list = {
+      creation,
+      requests: [
+        openRequest({ status: "accepted", version: 2, allowedActions: [], respondAs: null }),
+      ],
+    };
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    await screen.findByText("Horario aplicado por consentimiento");
+    expect(screen.queryByText(/Solicitud enviada/)).toBeNull();
+  });
+
+  it("shows a disabled request with a reason when the result protects all kickoffs", async () => {
+    const api = encounterApi(
+      {
+        requests: [],
+        creation: {
+          ...NO_CREATION,
+          scopes: NO_CREATION.scopes.map((option) => ({
+            ...option,
+            blockedReason: "result_protected",
+          })),
+        },
+      },
+      {},
+    );
+    renderApp(ROUTE);
+    await screen.findByText(/Hay una selección de resultados protegida/);
+    const trigger = screen.getByRole("button", { name: "Solicitar reprogramación" });
+    expect(trigger).toBeDisabled();
+    trigger.click();
+    expect(screen.queryByText("Nueva solicitud de reprogramación")).toBeNull();
+    expect(api.sent).toEqual([]);
   });
 
   it("offers no command to a reader the server does not allow", async () => {
@@ -337,6 +452,136 @@ describe("rescheduling on the Encounter route", () => {
         },
       },
     ]);
+  });
+
+  it("keeps a captain's counterproposal when only the organizer role is lost", async () => {
+    const appState = mockAppState();
+    const team = { authority: "rival_team", teamId: "team-tigres" } as const;
+    const request = openRequest({
+      version: 2,
+      decisions: [
+        {
+          id: "consent-1",
+          proposalId: "proposal-1",
+          requestVersion: 1,
+          kind: "consent",
+          responder: team,
+          actorId: "other-captain",
+          reason: null,
+          createdAt: "2026-11-30T16:00:00.000Z",
+        },
+      ],
+      respondAs: { authority: "organizer" },
+    });
+    const harness = encounterApi({ requests: [request], creation: NO_CREATION }, {});
+    const path = `${PROPOSAL}/counter`;
+    harness.api.routes[path] = harness.command(path, () => ({
+      creation: NO_CREATION,
+      requests: [
+        { ...counteredByTigres(request, "actor-tigres"), allowedActions: [], respondAs: null },
+      ],
+    }));
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+    await user.click(await screen.findByRole("button", { name: "Contraproponer" }));
+    const form = within(screen.getByRole("dialog"));
+    await user.type(form.getByLabelText("Fecha"), "2026-12-10");
+    await user.type(form.getByLabelText("Hora"), "21:30");
+    await user.type(form.getByLabelText("Motivo de la contrapropuesta"), "Torneo local");
+    await act(async () => appState("background"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    harness.state.list = {
+      creation: NO_CREATION,
+      requests: [
+        {
+          ...request,
+          respondAs: team,
+          allowedActions: ["reject", "counter"],
+          blockedActions: [{ action: "accept", reason: "already_consented" }],
+        },
+      ],
+    };
+    await act(async () => appState("active"));
+    await screen.findByText("Respondes como Tigres FC");
+    const resumed = within(screen.getByRole("dialog"));
+    expect(resumed.getByText("Contrapropones como Tigres FC")).toBeTruthy();
+    expect(harness.sent).toEqual([]);
+    await user.click(resumed.getByRole("button", { name: "Enviar contrapropuesta" }));
+    await screen.findByText(/Contrapropuesta enviada/);
+    expect(harness.sent).toEqual([
+      {
+        path,
+        body: {
+          teamId: "team-tigres",
+          expectedVersion: 2,
+          reason: "Torneo local",
+          timeZone: "America/Lima",
+          proposedWallTime: { year: 2026, month: 12, day: 10, hour: 21, minute: 30, second: 0 },
+          commandKey: expect.any(String),
+        },
+      },
+    ]);
+  });
+
+  it("drops a counterproposal when the rival team changes even if counter is still offered", async () => {
+    const appState = mockAppState();
+    const request = openRequest({ respondAs: { authority: "organizer" } });
+    const harness = encounterApi({ requests: [request], creation: NO_CREATION }, {});
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+    await user.click(await screen.findByRole("button", { name: "Contraproponer" }));
+    await user.type(screen.getByLabelText("Motivo de la contrapropuesta"), "Private");
+    await act(async () => appState("background"));
+    harness.state.list = {
+      creation: { ...NO_CREATION, teams: [{ teamId: "team-cuervos", blockedReason: null }] },
+      requests: [counteredByTigres(request, "other-captain")],
+    };
+    await act(async () => appState("active"));
+    const counter = await screen.findByRole("button", { name: "Contraproponer" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(counter);
+    expect(screen.getByLabelText("Motivo de la contrapropuesta")).toHaveProperty("value", "");
+    expect(harness.sent).toEqual([]);
+  });
+
+  it("restores an authorized reply but discards it when responding is revoked", async () => {
+    const appState = mockAppState();
+    const initial = { requests: [openRequest()], creation: NO_CREATION };
+    const harness = encounterApi(initial, {});
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+    const reject = () => screen.findByRole("button", { name: "Rechazar" });
+    const reason = () => screen.getByLabelText("Motivo (opcional)");
+    await user.click(await reject());
+    await user.type(reason(), "Private reply");
+    await act(async () => appState("background"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => appState("active"));
+    await screen.findByRole("dialog");
+    expect(reason()).toHaveProperty("value", "Private reply");
+    await act(async () => appState("background"));
+    harness.state.list = {
+      creation: { blockedReason: "permission", teams: [], scopes: [] },
+      requests: [
+        openRequest({
+          allowedActions: [],
+          respondAs: null,
+          blockedActions: [{ action: "reject", reason: "permission" }],
+        }),
+      ],
+    };
+    await act(async () => appState("active"));
+    await screen.findByText(
+      "Solo el capitán rival o el organizador pueden responder a esta propuesta.",
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    harness.state.list = initial;
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    const restored = await reject();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(restored);
+    expect(reason()).toHaveProperty("value", "");
+    expect(harness.sent).toEqual([]);
   });
 
   it("closes a stale answer and explains it after a version conflict", async () => {

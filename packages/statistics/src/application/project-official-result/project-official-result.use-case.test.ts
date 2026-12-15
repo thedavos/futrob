@@ -10,10 +10,10 @@ import {
 } from "@futrob/shared-kernel";
 import {
   asEncounterStageId,
-  isAdministrativeSlot,
   type EncounterScheduleSnapshot,
   type OfficialResult,
   type OfficialResultReaderPort,
+  type ProviderOfficialResultSlot,
 } from "@futrob/results";
 import type {
   CompetitionMatchPointsRules,
@@ -1078,7 +1078,7 @@ describe("ProjectOfficialResultUseCase", () => {
       approvalBasis: "administrative",
       administrativeDecision: { kind: "walkover", winningTeamId: asTeamId("home-team") },
       slots: [
-        { ...ea.slots[0]!, homeTeamId: asTeamId("home-team"), awayTeamId: asTeamId("away-team") },
+        { ...ea.slots[0], homeTeamId: asTeamId("home-team"), awayTeamId: asTeamId("away-team") },
         administrativeSlot(2, 3, 0),
       ],
     };
@@ -1105,6 +1105,121 @@ describe("ProjectOfficialResultUseCase", () => {
       minutes: 90,
       partial: { goals: true, minutes: true },
     });
+  });
+
+  it("credits the approved teams per leg when only the first provider match is reversed", async () => {
+    const first = officialResult({
+      homeExternalClubId: "club-2",
+      awayExternalClubId: "club-1",
+      homeGoals: 1,
+      awayGoals: 2,
+      players: [
+        player({ externalPlayerId: "scorer", externalClubId: "club-1", goals: 2 }),
+        player({ externalPlayerId: "rival", externalClubId: "club-2", goals: 1 }),
+      ],
+    });
+    const home = asTeamId("home-team");
+    const away = asTeamId("away-team");
+    const result: OfficialResult = {
+      ...first,
+      slots: [
+        { ...first.slots[0], homeTeamId: away, awayTeamId: home },
+        {
+          ...officialResult({ homeGoals: 0, awayGoals: 0 }).slots[0],
+          officialSlot: 2,
+          providerMatchRef: { providerKey: "ea-clubs", externalId: "second" },
+          homeTeamId: home,
+          awayTeamId: away,
+        },
+      ],
+    };
+    const harness = makeHarness({
+      results: [result],
+      resolutions: {},
+      encounter: { ...defaultEncounter(result), officialMatchCount: 2 },
+      pointsRules: {
+        winPoints: 3,
+        drawPoints: 1,
+        lossPoints: 0,
+        resolutionMode: "aggregate_score",
+      },
+    });
+
+    expect((await harness.project.execute({ officialResultId: result.id })).isOk()).toBe(true);
+    const projected = statisticsState(harness, result.competitionId);
+    expect(flatStandings(projected.standings)?.rows).toMatchObject([
+      { teamId: home, played: 1, goalsFor: 2, goalsAgainst: 1, points: 3 },
+      { teamId: away, played: 1, goalsFor: 1, goalsAgainst: 2, points: 0 },
+    ]);
+    expect(harness.identityInputs).toMatchObject([
+      { externalPlayerId: "scorer", teamId: home },
+      { externalPlayerId: "rival", teamId: away },
+    ]);
+    expect(await harness.contributions.listByOfficialResult(result.id)).toMatchObject([
+      { externalClubId: "club-1", teamId: home },
+      { externalClubId: "club-2", teamId: away },
+    ]);
+    expect(await harness.teamContributions.listByEncounter(result.encounterId)).toMatchObject([
+      { officialSlot: 1, teamId: away, externalClubId: "club-2", goalsFor: 1, goals: 1 },
+      { officialSlot: 1, teamId: home, externalClubId: "club-1", goalsFor: 2, goals: 2 },
+      { officialSlot: 2, teamId: home, externalClubId: "club-1" },
+      { officialSlot: 2, teamId: away, externalClubId: "club-2" },
+    ]);
+
+    // Simulate the materialized rows from before the per-leg orientation fix.
+    // Only derived data is stale. The approved result still carries the right IDs.
+    const approved = JSON.stringify(result);
+    const swapped = (teamId: typeof home | null) => (teamId === home ? away : home);
+    const snapshot = projected.standings!;
+    await harness.standings.upsert({
+      ...snapshot,
+      tables: snapshot.tables.map((table) => ({
+        ...table,
+        rows: table.rows.map((row) => ({ ...row, teamId: swapped(row.teamId) })),
+      })),
+    });
+    await harness.contributions.saveMany(
+      projected.players.map((row) => ({ ...row, teamId: swapped(row.teamId) })),
+    );
+    await harness.teamContributions.saveMany(
+      projected.teams.map((row) =>
+        row.officialSlot === 1 ? { ...row, teamId: swapped(row.teamId) } : row,
+      ),
+    );
+    const stale = statisticsState(harness, result.competitionId);
+    expect(flatStandings(stale.standings)?.rows[0]).toMatchObject({ teamId: away, points: 3 });
+    expect(stale.players).toContainEqual(
+      expect.objectContaining({ externalPlayerId: "scorer", teamId: away }),
+    );
+
+    const { rebuild } = makeRebuild(harness);
+    expect((await rebuild.execute({ competitionId: result.competitionId })).isOk()).toBe(true);
+    expect(statisticsState(harness, result.competitionId)).toEqual(projected);
+    expect(JSON.stringify(await harness.officialResults.getById(result.id))).toBe(approved);
+  });
+
+  it("does not attribute a club explicitly unmatched at approval to the live encounter team", async () => {
+    const first = officialResult({
+      players: [player({ externalPlayerId: "ghost", externalClubId: "club-1" })],
+    });
+    const result: OfficialResult = {
+      ...first,
+      slots: [{ ...first.slots[0], homeTeamId: null, awayTeamId: asTeamId("away-team") }],
+    };
+    const harness = makeHarness({
+      results: [result],
+      resolutions: {},
+      encounter: defaultEncounter(result),
+    });
+
+    expect((await harness.project.execute({ officialResultId: result.id })).isOk()).toBe(true);
+    expect(await harness.teamContributions.listByEncounter(result.encounterId)).toMatchObject([
+      { teamId: null, correlationStatus: "unmatched" },
+      { teamId: asTeamId("away-team"), correlationStatus: "matched" },
+    ]);
+    expect(await harness.contributions.listByOfficialResult(result.id)).toMatchObject([
+      { teamId: null },
+    ]);
   });
 
   it("marks team sides unmatched when no encounter snapshot is available", async () => {
@@ -2348,7 +2463,7 @@ function officialResult(
     readonly awayExternalClubId?: string;
     readonly occurredAt?: Date;
   } = {},
-): OfficialResult {
+): Omit<OfficialResult, "slots"> & { readonly slots: readonly [ProviderOfficialResultSlot] } {
   return {
     id: input.id ?? "result-1",
     encounterId: asEncounterId(input.encounterId ?? "encounter-1"),
@@ -2420,9 +2535,6 @@ function twoLegResult(input: {
     awayGoals: input.awayGoalsFirst,
   });
   const firstSlot = first.slots[0];
-  if (!firstSlot || isAdministrativeSlot(firstSlot)) {
-    throw new Error("officialResult() builds one provider slot");
-  }
   return {
     ...first,
     slots: [

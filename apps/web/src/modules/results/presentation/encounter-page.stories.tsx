@@ -13,6 +13,10 @@ import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
+import {
+  ShellActionBarProvider,
+  ShellActionBarHost,
+} from "@/shared/presentation/shell/shell-action-bar.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { ScheduleChangesState } from "@/modules/scheduling/presentation/schedule-changes-section.tsx";
@@ -21,7 +25,17 @@ import {
   noCreation,
   openScheduleChange,
 } from "@/modules/scheduling/presentation/schedule-changes.fixtures.ts";
-import { encounterView, m1, m2, m3, m4, m5, readyCandidates } from "./encounter-page.fixtures.ts";
+import {
+  encounterView,
+  reversedWin,
+  laterWin,
+  m1,
+  m2,
+  m3,
+  m4,
+  m5,
+  readyCandidates,
+} from "./encounter-page.fixtures.ts";
 import type { CandidatesState } from "./encounter-candidates.tsx";
 import { EncounterPageView, type EncounterState } from "./encounter-page.tsx";
 import type { ProviderSyncState } from "./encounter-provider-sync-queries.ts";
@@ -49,6 +63,10 @@ const styles = stylex.create({
     paddingInline: { default: "1rem", [media.lg]: "2.5rem" },
     paddingBlock: "1.5rem",
   },
+  actionBar: {
+    position: "sticky",
+    bottom: 0,
+  },
   narrow: {
     width: 360,
     paddingInline: "1rem",
@@ -56,6 +74,7 @@ const styles = stylex.create({
 });
 
 type Scenario =
+  | "rematches"
   | "aggregate"
   | "independent"
   | "singleMatch"
@@ -67,6 +86,7 @@ type Scenario =
   | "candidatesError"
   | "refreshFailed"
   | "loading"
+  | "loadingFromList"
   | "notFound"
   | "forbidden"
   | "error";
@@ -106,7 +126,7 @@ function scheduleStateFor(
 ): ScheduleChangesState | undefined {
   if (!scenario) return undefined;
   const commands = {
-    create: asyncNoop,
+    create: async () => openScheduleChange(),
     accept: asyncNoop,
     reject: asyncNoop,
     counter: asyncNoop,
@@ -238,6 +258,11 @@ function stateFor(scenario: Scenario): {
   const ready = (view = encounterView()): EncounterState => ({ kind: "ready", view });
   const list = candidatesReady(readyCandidates([m1, m3, m2, m4, m5]));
   switch (scenario) {
+    case "rematches":
+      return {
+        encounter: ready(),
+        candidates: candidatesReady(readyCandidates([m1, reversedWin, laterWin])),
+      };
     case "aggregate":
       return { encounter: ready(), candidates: list };
     case "independent":
@@ -276,6 +301,11 @@ function stateFor(scenario: Scenario): {
       return { encounter: ready(), candidates: { kind: "error", retry: noop } };
     case "refreshFailed":
       return { encounter: ready(), candidates: candidatesReady(readyCandidates([m1, m2]), true) };
+    case "loadingFromList":
+      return {
+        encounter: { kind: "loading", header: { home: "Cuervos FC", away: "Maderas FC" } },
+        candidates: { kind: "loading" },
+      };
     case "loading":
       return { encounter: { kind: "loading" }, candidates: { kind: "loading" } };
     case "notFound":
@@ -356,14 +386,20 @@ function EncounterStory({
   }, [review, scenario, schedule, selection, sync]);
   return (
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
-      <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
-        <RouterProvider router={router} />
-      </div>
+      <ShellActionBarProvider>
+        <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
+          <RouterProvider router={router} />
+        </div>
+        <div {...applyProps(undefined, undefined, styles.actionBar)}>
+          <ShellActionBarHost />
+        </div>
+      </ShellActionBarProvider>
     </I18nProvider>
   );
 }
 
 const scenarios: readonly Scenario[] = [
+  "rematches",
   "aggregate",
   "independent",
   "singleMatch",
@@ -375,6 +411,7 @@ const scenarios: readonly Scenario[] = [
   "candidatesError",
   "refreshFailed",
   "loading",
+  "loadingFromList",
   "notFound",
   "forbidden",
   "error",
@@ -405,8 +442,31 @@ type Story = StoryObj<StoryArgs>;
 
 export const Playground: Story = {};
 
+export const RepeatedScores: Story = {
+  name: "Selección: dos victorias 2–1",
+  args: { scenario: "rematches", selection: "none", sync: "cooldown", schedule: "empty" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = within(await canvas.findByRole("list", { name: "Partidos EA candidatos" }));
+    const first = within(list.getByRole("listitem", { name: /m-1$/ }));
+    const second = within(list.getByRole("listitem", { name: /ea-4821$/ }));
+    await expect(second.getByText(/Maderas EA 1–2 Cuervos EA/)).toBeVisible();
+    await userEvent.click(first.getByRole("button", { name: "Usar en partido 1" }));
+    await userEvent.click(second.getByRole("button", { name: "Usar en partido 2" }));
+    await expect(
+      within(canvas.getByRole("group", { name: "Global" })).getByText("3–1"),
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Proponer selección" })).toBeEnabled();
+  },
+};
+export const RepeatedScoresEnglish: Story = {
+  args: { scenario: "rematches", selection: "none", locale: "en", sync: "failed" },
+};
+
 export const AggregatePreview: Story = {
   name: "Vista previa agregada",
+  args: { selection: "none" },
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -426,13 +486,13 @@ export const AggregatePreview: Story = {
   },
 };
 
-export const IndependentMatches: Story = { args: { scenario: "independent" } };
+export const IndependentMatches: Story = { args: { scenario: "independent", selection: "none" } };
 
-export const SingleMatch: Story = { args: { scenario: "singleMatch" } };
+export const SingleMatch: Story = { args: { scenario: "singleMatch", selection: "none" } };
 
-export const ResolutionUnknown: Story = { args: { scenario: "modeUnknown" } };
+export const ResolutionUnknown: Story = { args: { scenario: "modeUnknown", selection: "none" } };
 
-export const NoCandidates: Story = { args: { scenario: "noCandidates" } };
+export const NoCandidates: Story = { args: { scenario: "noCandidates", selection: "none" } };
 
 export const AwayClubNotConnected: Story = {
   args: { scenario: "awayNotConnected", sync: "idle" },
@@ -510,6 +570,18 @@ export const CandidatesError: Story = { args: { scenario: "candidatesError" } };
 
 export const RefreshFailedWithCachedCandidates: Story = { args: { scenario: "refreshFailed" } };
 
+export const LoadingFromList: Story = {
+  args: { scenario: "loadingFromList" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Cuervos FC vs Maderas FC")).toBeVisible();
+    await expect(canvas.getByRole("main")).toHaveAttribute("aria-busy", "true");
+    await expect(canvas.queryByRole("button")).toBeNull();
+    await expect(canvas.queryByRole("list", { name: "Partidos EA candidatos" })).toBeNull();
+  },
+};
+
 export const Loading: Story = {
   args: { scenario: "loading" },
   play: async ({ canvasElement }) => {
@@ -573,7 +645,7 @@ export const SelectionNotProposed: Story = {
     const canvas = within(canvasElement);
     const panel = within(await canvas.findByRole("region", { name: "Selección oficial" }));
     await expect(panel.getByText("Aún no hay propuesta")).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Proponer selección" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Proponer selección" })).toBeVisible();
   },
 };
 
@@ -585,7 +657,9 @@ export const SelectionPendingAsProposer: Story = {
       await within(canvasElement).findByRole("region", { name: "Selección oficial" }),
     );
     await expect(panel.getByText("Esperando confirmación del rival")).toBeVisible();
-    await expect(panel.queryByRole("button", { name: "Confirmar propuesta" })).toBeNull();
+    await expect(
+      within(canvasElement).queryByRole("button", { name: "Confirmar propuesta" }),
+    ).toBeNull();
   },
 };
 
@@ -594,16 +668,15 @@ export const SelectionPendingAsRival: Story = {
   args: { selection: "pendingAsRival" },
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
-    const panel = within(
-      await within(canvasElement).findByRole("region", { name: "Selección oficial" }),
-    );
+    const canvas = within(canvasElement);
+    await canvas.findByRole("region", { name: "Selección oficial" });
     for (const name of [
       "Confirmar propuesta",
       "Rechazar",
       "Proponer alternativa",
       "Abrir disputa",
     ]) {
-      await expect(panel.getByRole("button", { name })).toBeVisible();
+      await expect(canvas.getByRole("button", { name })).toBeVisible();
     }
   },
 };
@@ -649,7 +722,9 @@ export const SelectionAlternativeDisputed: Story = {
     ).toBeVisible();
     await expect(panel.getByRole("listitem", { name: "Propuesta 1 · ronda 1" })).toBeVisible();
     await expect(panel.getByRole("listitem", { name: "Propuesta 2 · ronda 1" })).toBeVisible();
-    await expect(panel.queryByRole("button", { name: "Confirmar propuesta" })).toBeNull();
+    await expect(
+      within(canvasElement).queryByRole("button", { name: "Confirmar propuesta" }),
+    ).toBeNull();
   },
 };
 
@@ -819,6 +894,12 @@ export const OrganizerApprovedMatchCenter: Story = {
         ),
       ).toBeVisible(),
     );
+    await expect(
+      canvas.getByRole("button", {
+        name: "Solicitar reprogramación",
+        description: /Hay una selección de resultados protegida/,
+      }),
+    ).toBeDisabled();
   },
 };
 

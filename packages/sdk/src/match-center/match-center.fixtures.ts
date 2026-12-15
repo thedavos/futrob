@@ -1,9 +1,12 @@
-import type {
-  OfficialSelectionActionDto,
-  OfficialSelectionCommandResponse,
-  OfficialSelectionProposalDto,
-  OfficialSelectionViewDto,
+import {
+  effectiveAccessBatchRequestSchema,
+  type EffectiveAccessBatchItemDto,
+  type OfficialSelectionActionDto,
+  type OfficialSelectionCommandResponse,
+  type OfficialSelectionProposalDto,
+  type OfficialSelectionViewDto,
 } from "@futrob/api-contracts";
+import { parseMockJsonBody } from "../testing/mock-fetch.ts";
 
 const ref = (externalId: string) => ({ providerKey: "ea-clubs" as const, externalId });
 const slots = (first: string, second: string) => [
@@ -390,4 +393,24 @@ export function commandResponse(view: OfficialSelectionViewDto): OfficialSelecti
     integrityFlags: view.integrityFlags,
     replayed: false,
   };
+}
+
+export function accessBatch(
+  init: RequestInit | undefined,
+  allowed: (permission: string, scope: EffectiveAccessBatchItemDto["scope"]) => boolean = () =>
+    true,
+) {
+  const { requests } = effectiveAccessBatchRequestSchema.parse(parseMockJsonBody(init));
+  return Response.json({
+    results: requests.map(({ scope, permissions }) => ({
+      actorId: "actor-1",
+      scope,
+      roles: [],
+      permissions: permissions?.map((permission) => ({
+        permission,
+        allowed: allowed(permission, scope),
+        decidedAt: "encounter",
+      })),
+    })),
+  });
 }

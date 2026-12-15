@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AcceptRosterInvitationRequest,
@@ -109,8 +111,9 @@ export function useAcceptRosterInvitationMutation() {
 }
 
 export function useMyNextEncounterQuery(enabled = true) {
+  const actorId = useContext(SessionActorContext);
   return useQuery({
-    queryKey: queryKeys.players.meNextEncounter(),
+    queryKey: queryKeys.players.nextEncounterForActor(actorId),
     queryFn: () => teamsBrowserClient.getMyNextEncounter(),
     enabled,
   });

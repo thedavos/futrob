@@ -9,7 +9,7 @@ import type {
 type PublicBracket = NonNullable<GetPublicBracketResponse["bracket"]>;
 type PublicBracketRound = PublicBracketStageDto["rounds"][number];
 
-/** Canvas units in CSS pixels, matching `BRACKET_GEOMETRY` in the authenticated bracket canvas. */
+/** Logical viewBox units at the default 16px root size. The public canvas scales both axes. */
 export const PUBLIC_BRACKET_GEOMETRY = {
   nodeWidth: 232,
   nodeHeight: 136,

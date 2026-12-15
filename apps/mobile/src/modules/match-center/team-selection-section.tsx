@@ -4,12 +4,12 @@ import type { OfficialSelectionProposalDto, OfficialSelectionViewDto } from "@fu
 import {
   buildTeamIntent,
   currentProposalOf,
+  currentSelectionCommand,
+  isTeamResponse,
   needsReason,
   needsSlots,
   readVersionOf,
   REASON_MAX_LENGTH,
-  selectionsFor,
-  teamCommandsFor,
   type EncounterPreview,
   type SelectionRead,
   type TeamCommand,
@@ -19,12 +19,14 @@ import {
 } from "@futrob/sdk";
 import { theme } from "@/theme/theme";
 import { Button, Dialog, ErrorState, Input, LoadingState, Tabs, Text } from "@/ui";
+import type { MatchDecision } from "./match-decision";
 import { SectionHeading } from "./match-center-parts";
 import {
   History,
   ProposalList,
   ProposalSlots,
   SlotLines,
+  SeriesLine,
   RefreshRow,
   SelectionSummary,
   SubmissionNotice,
@@ -37,24 +39,29 @@ export function TeamSelectionSection({
   state,
   draft,
   dispatch,
-  preview,
+  decision,
   ...shared
 }: Shared & {
   readonly state: TeamPanelState;
   readonly draft: TeamDraft;
   readonly dispatch: Dispatch<TeamDraftEvent>;
-  readonly preview: EncounterPreview;
+  readonly decision: MatchDecision;
 }) {
   const { view, copy } = shared;
   if (state.kind === "hidden") return null;
   // A refused command means the server no longer lets this actor speak for the Team.
   const read: SelectionRead<TeamIntent> =
     draft.submission.status === "refused" ? { kind: "forbidden" } : state.read;
+  const accepted = currentSelectionCommand(draft, read);
   return (
     <View style={{ gap: theme.spacing[3] }}>
       <SectionHeading title={copy.selectionTitle} description={copy.selectionDescription} />
       <Text accessibilityLiveRegion="polite" role="label">
-        {draft.accepted && !draft.open ? copy.command[draft.accepted].success : ""}
+        {accepted === "open_dispute" && draft.receipt?.existingCase
+          ? copy.existingDispute
+          : accepted
+            ? copy.command[accepted].success
+            : ""}
       </Text>
       {state.sides.length < 2 ? (
         <Text role="label">{`${copy.actingAs}: ${view[state.side].name}`}</Text>
@@ -70,20 +77,21 @@ export function TeamSelectionSection({
           />
         </View>
       )}
+      {state.resolve === "checking" ? (
+        <LoadingState label={copy.selectionLoading} rows={1} />
+      ) : null}
+      {state.resolve === "denied" || state.resolve === "failed" ? (
+        <Text color="warning" accessibilityRole="alert">
+          {state.resolve === "denied" ? copy.resolveDenied : copy.resolveFailed}
+        </Text>
+      ) : null}
       {read.kind === "loading" ? <LoadingState label={copy.selectionLoading} rows={2} /> : null}
       {read.kind === "forbidden" ? <Text>{copy.selectionForbidden}</Text> : null}
       {read.kind === "error" ? (
         <ErrorState title={copy.selectionError} retryLabel={copy.retry} onRetry={read.retry} />
       ) : null}
       {read.kind === "ready" ? (
-        <TeamReady
-          {...shared}
-          read={read}
-          draft={draft}
-          dispatch={dispatch}
-          preview={preview}
-          actingTeamId={view[state.side].teamId}
-        />
+        <TeamReady {...shared} read={read} draft={draft} dispatch={dispatch} decision={decision} />
       ) : null}
     </View>
   );
@@ -93,31 +101,30 @@ function TeamReady({
   read,
   draft,
   dispatch,
-  preview,
-  actingTeamId,
+  decision,
+
   ...shared
 }: Shared & {
   readonly read: Ready<TeamIntent>;
   readonly draft: TeamDraft;
   readonly dispatch: Dispatch<TeamDraftEvent>;
-  readonly preview: EncounterPreview;
-  readonly actingTeamId: string;
+  readonly decision: MatchDecision;
 }) {
-  const { view: encounter, copy, candidates } = shared;
+  const { copy } = shared;
   const send = useCommandAttempt<TeamCommand, TeamIntent>(dispatch);
   const { view } = read;
-  const allowed = teamCommandsFor(view, actingTeamId);
+  const { allowed, primary, available, preview } = decision;
   const target = currentProposalOf(view);
   const readVersion = readVersionOf(view);
 
   function submit(command: TeamCommand) {
     const checked = buildTeamIntent(command, {
       proposalId: target?.id ?? null,
-      selections: selectionsFor(encounter, candidates, draft.input.assignments),
+      selections: decision.selections,
       reason: needsReason(command) ? draft.input.reasons[command] : "",
     });
     if (!checked.ok) return checked.missing;
-    if (allowed.includes(command)) send(draft.submission, checked.intent, readVersion, read.submit);
+    if (available(command)) send(draft.submission, checked.intent, readVersion, read.submit);
     return null;
   }
 
@@ -137,16 +144,24 @@ function TeamReady({
           </Text>
         </View>
       ) : null}
+      <ProposalList {...shared} selection={view} />
       {allowed.length > 0 ? (
         <View style={{ gap: theme.spacing[2] }}>
-          {allowed.map((command) => (
-            <Button
-              key={command}
-              variant={command === "confirm" || command === "propose" ? "primary" : "outline"}
-              label={copy.command[command].trigger}
-              onPress={() => dispatch({ type: "open", command })}
-            />
-          ))}
+          {allowed
+            .filter(
+              (command) =>
+                command !== primary &&
+                !(primary === "propose_alternative" && command === "confirm"),
+            )
+            .map((command) => (
+              <Button
+                key={command}
+                disabled={!available(command)}
+                variant="outline"
+                label={copy.command[command].trigger}
+                onPress={() => dispatch({ type: "open", command })}
+              />
+            ))}
         </View>
       ) : (
         <Text role="caption" color="muted-foreground">
@@ -158,7 +173,8 @@ function TeamReady({
           {...shared}
           key={draft.open}
           command={draft.open}
-          available={allowed.includes(draft.open)}
+          available={available(draft.open)}
+          same={decision.same}
           draft={draft}
           dispatch={dispatch}
           preview={preview}
@@ -167,7 +183,6 @@ function TeamReady({
           onSubmit={() => submit(draft.open!)}
         />
       ) : null}
-      <ProposalList {...shared} selection={view} />
       <History {...shared} selection={view} />
     </>
   );
@@ -175,6 +190,7 @@ function TeamReady({
 
 function TeamCommandDialog({
   command,
+  same,
   available,
   draft,
   dispatch,
@@ -186,6 +202,7 @@ function TeamCommandDialog({
 }: Shared & {
   readonly command: TeamCommand;
   readonly available: boolean;
+  readonly same: boolean;
   readonly draft: TeamDraft;
   readonly dispatch: Dispatch<TeamDraftEvent>;
   readonly preview: EncounterPreview;
@@ -197,14 +214,19 @@ function TeamCommandDialog({
   const [missing, setMissing] = useState<"slots" | "reason" | "proposal" | null>(null);
   const text = copy.command[command];
   const pending = draft.submission.status === "pending";
-  const responds = command !== "propose" && command !== "open_dispute";
 
   return (
     <Dialog
       open
       onClose={() => dispatch({ type: "close" })}
       title={text.title}
-      description={text.description}
+      description={
+        command === "propose_alternative"
+          ? same
+            ? copy.sameAlternative
+            : copy.differentAlternative
+          : text.description
+      }
       closeLabel={copy.close}
       actions={
         <>
@@ -224,7 +246,7 @@ function TeamCommandDialog({
         </>
       }
     >
-      {responds && target ? (
+      {isTeamResponse(command) && target ? (
         <View style={{ gap: theme.spacing[1] }}>
           <Text role="label">{copy.dialogTarget}</Text>
           <ProposalSlots {...shared} proposal={target} />
@@ -234,7 +256,8 @@ function TeamCommandDialog({
         <View style={{ gap: theme.spacing[1] }}>
           <Text role="label">{copy.dialogSlots}</Text>
           <SlotLines {...shared} previews={preview.slots} />
-          {missing === "slots" ? (
+          <SeriesLine {...shared} preview={preview} />
+          {missing === "slots" && preview.slots.some((slot) => slot.kind !== "scored") ? (
             <Text color="danger" accessibilityRole="alert">
               {copy.dialogSlotsIncomplete}
             </Text>
@@ -245,7 +268,11 @@ function TeamCommandDialog({
         <Input
           label={copy.reasonLabel}
           hint={copy.reasonHelp}
-          error={missing === "reason" ? copy.reasonRequired : null}
+          error={
+            missing === "reason" && !draft.input.reasons[command].trim()
+              ? copy.reasonRequired
+              : null
+          }
           multiline
           maxLength={REASON_MAX_LENGTH}
           value={draft.input.reasons[command]}

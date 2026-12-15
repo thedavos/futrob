@@ -19,6 +19,7 @@ import {
   publicCalendarFixture,
   publicCompetitionFixture,
   publicOrganizationFixture,
+  publicResultFixture,
   publicStandingsFixture,
   publicTeamFixture,
 } from "./public-portal.fixtures.ts";
@@ -32,6 +33,7 @@ const portalServer = vi.hoisted(() => ({
   getPublicPortalCover: vi.fn<() => Promise<PortalRead<GetPublicCoverResponse>>>(),
   getPublicPortalRanking: vi.fn(),
   getPublicPortalRules: vi.fn(),
+  getPublicPortalResult: vi.fn(),
   getPublicPortalStandings: vi.fn<() => Promise<PortalRead<GetPublicStandingsResponse>>>(),
   getPublicPortalTeams: vi.fn<() => Promise<PortalRead<GetPublicTeamsResponse>>>(),
   getPublicPortalTeam: vi.fn<() => Promise<PortalRead<GetPublicTeamResponse>>>(),
@@ -47,11 +49,15 @@ vi.mock("@/modules/public-portal/server/public-portal.functions.ts", () => porta
 const { Route: PortalLayoutRoute } = await import("@/routes/$organizationSlug/$competitionKey.tsx");
 const { Route: PortalCoverRoute } =
   await import("@/routes/$organizationSlug/$competitionKey/index.tsx");
+const { Route: PortalRulesRoute } =
+  await import("@/routes/$organizationSlug/$competitionKey/rules.tsx");
 const { Route: PortalTeamsRoute } =
   await import("@/routes/$organizationSlug/$competitionKey/teams.tsx");
 
 const { Route: PortalTeamRoute } =
   await import("@/routes/$organizationSlug/$competitionKey/teams_.$teamRef.tsx");
+const { Route: PortalResultRoute } =
+  await import("@/routes/$organizationSlug/$competitionKey_.results.$resultRef.tsx");
 const { Route: PortalOrganizationRoute } = await import("@/routes/$organizationSlug/index.tsx");
 
 type Read = PortalRead<{ readonly value: string }>;
@@ -225,11 +231,17 @@ describe("portal section loaders", () => {
   });
 });
 
-/** Mounts a real page route's loader at `path`, alone under the root. */
+/** Mounts a real page route's loader and head at `path`, alone under the root. */
 function realPageRouter(route: { readonly options: unknown }, path: string, initialEntry: string) {
   const rootRoute = createRootRoute();
-  const options = route.options as Parameters<typeof createRoute>[0];
-  const page = createRoute({ getParentRoute: () => rootRoute, path, loader: options.loader });
+  const createPage = createRoute<unknown, typeof rootRoute, string>;
+  const options = route.options as Parameters<typeof createPage>[0];
+  const page = createPage({
+    getParentRoute: () => rootRoute,
+    path,
+    loader: options.loader,
+    head: options.head,
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([page]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
@@ -326,7 +338,7 @@ describe("team and organization page loaders", () => {
     };
     portalServer.getPublicPortalCover.mockResolvedValue({ status: "ready", data: coverData });
 
-    const { router, layoutRoute, indexRoute } = coldCoverRouter();
+    const { router, layoutRoute, indexRoute } = coldPortalRouter();
 
     await router.load();
 
@@ -344,7 +356,7 @@ describe("team and organization page loaders", () => {
       status: "ready",
       data: { competition: publicCompetitionFixture },
     });
-    const { router, layoutRoute, indexRoute } = coldCoverRouter();
+    const { router, layoutRoute, indexRoute } = coldPortalRouter();
 
     await router.load();
 
@@ -358,24 +370,115 @@ describe("team and organization page loaders", () => {
   });
 });
 
-/** The real portal layout + cover loaders, cold-loaded at the cover URL. */
-function coldCoverRouter() {
+describe("rules page metadata", () => {
+  it("drops the competition preview if the rules disappear after the layout loads", async () => {
+    portalServer.getPublicPortalCompetition.mockResolvedValue({
+      status: "ready",
+      data: { competition: publicCompetitionFixture },
+    });
+    portalServer.getPublicPortalRules.mockResolvedValue({ status: "not_found" });
+    const { router, layoutRoute } = coldPortalRouter("/rules");
+    await router.load();
+    const layout = router.state.matches.find((match) => match.routeId === layoutRoute.id);
+    expect(layout?.status).toBe("notFound");
+    expect(layout?.meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
+    expect(layout?.meta).not.toContainEqual(expect.objectContaining({ property: "og:title" }));
+    expect(layout?.links ?? []).toEqual([]);
+  });
+});
+
+/** Real portal layout, cover and rules options on a fresh navigation. */
+function coldPortalRouter(section = "") {
   const rootRoute = createRootRoute();
   const realLayout = PortalLayoutRoute.options as unknown as Parameters<typeof createRoute>[0];
   const realIndex = PortalCoverRoute.options as unknown as Parameters<typeof createRoute>[0];
+  type LayoutHeadContext = Parameters<NonNullable<typeof PortalLayoutRoute.options.head>>[0];
   const layoutRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/$organizationSlug/$competitionKey",
     loader: realLayout.loader,
+    // The isolated router has the same loader and params but a different generated route tree.
+    head: (context) =>
+      PortalLayoutRoute.options.head?.(context as unknown as LayoutHeadContext) ?? {},
+    notFoundComponent: realLayout.notFoundComponent,
   });
   const indexRoute = createRoute({
     getParentRoute: () => layoutRoute,
     path: "/",
     loader: realIndex.loader,
   });
+  const realRules = PortalRulesRoute.options as unknown as Parameters<typeof createRoute>[0];
+  const rulesRoute = createRoute({
+    getParentRoute: () => layoutRoute,
+    path: "/rules",
+    loader: realRules.loader,
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([layoutRoute.addChildren([indexRoute])]),
-    history: createMemoryHistory({ initialEntries: ["/liga-norte/cmp_apertura"] }),
+    routeTree: rootRoute.addChildren([layoutRoute.addChildren([indexRoute, rulesRoute])]),
+    history: createMemoryHistory({ initialEntries: [`/liga-norte/cmp_apertura${section}`] }),
   });
   return { router, layoutRoute, indexRoute };
 }
+
+describe("standalone public result links", () => {
+  function resultPage(ref = publicResultFixture.ref) {
+    return realPageRouter(
+      PortalResultRoute,
+      "/$organizationSlug/$competitionKey/results/$resultRef",
+      `/liga-norte/cmp_apertura/results/${ref}`,
+    );
+  }
+
+  it("rereads after withdrawal without borrowing the unlisted competition layout", async () => {
+    portalServer.getPublicPortalResult
+      .mockResolvedValueOnce({ status: "ready", data: { result: publicResultFixture } })
+      .mockResolvedValueOnce({ status: "not_found" });
+    const page = resultPage();
+    await page.router.load();
+    expect(page.match()?.loaderData).toEqual({
+      ref: portalRefFixture,
+      result: publicResultFixture,
+    });
+    expect(portalServer.getPublicPortalResult).toHaveBeenCalledWith({
+      data: { ...portalRefFixture, resultRef: publicResultFixture.ref },
+    });
+    await page.router.invalidate({ sync: true });
+    expect(page.match()?.status).toBe("notFound");
+    expect(portalServer.getPublicPortalCompetition).not.toHaveBeenCalled();
+  });
+
+  it.each(["not_found", "error"] as const)(
+    "discards stale link metadata when the refresh returns %s",
+    async (status) => {
+      portalServer.getPublicPortalResult
+        .mockResolvedValueOnce({
+          status: "ready",
+          data: { result: publicResultFixture, socialPreview: true },
+        })
+        .mockResolvedValueOnce({ status });
+      const page = resultPage();
+      await page.router.load();
+      expect(page.match()?.meta).toContainEqual(
+        expect.objectContaining({
+          property: "og:image",
+          content: expect.stringContaining(publicResultFixture.version),
+        }),
+      );
+      await page.router.invalidate({ sync: true });
+      expect(page.match()?.meta).toContainEqual({ name: "robots", content: "noindex, nofollow" });
+      expect(JSON.stringify(page.match()?.meta)).not.toContain(publicResultFixture.home.name);
+      expect(page.match()?.links).toBeUndefined();
+    },
+  );
+
+  it("rejects malformed references before reading and preserves retryable errors", async () => {
+    const malformed = resultPage("private");
+    await malformed.router.load();
+    expect(malformed.match()?.status).toBe("notFound");
+    expect(portalServer.getPublicPortalResult).not.toHaveBeenCalled();
+    portalServer.getPublicPortalResult.mockResolvedValueOnce({ status: "error" });
+    const page = resultPage();
+    await page.router.load();
+    expect(page.match()?.status).toBe("error");
+  });
+});

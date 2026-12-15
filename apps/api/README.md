@@ -167,6 +167,93 @@ npm run api
 
 `src/main.ts` loads `apps/api/.env` via `src/utils/load-dotenv.ts` (does not override vars already set in the shell). `.env` is gitignored; commit only `.env.example`.
 
+## Public result graphics
+
+PNG rendering is off by default. To enable a review environment, run `npm run fetch:fonts`
+at the repository root during the build. Keep the generated `apps/api/assets/result-graphics/`
+directory in the runtime image. This stages the verified Satoshi Bold font, license and the
+shared Futrob logo, trophy and match background. Set `RESULT_GRAPHICS_ENABLED=true` on the
+API and configure `WEB_BASE_URL` to the public web origin used in QR codes.
+
+Deploy support for `calendar?include=origin,graphics` before the web calendar. This read
+uses `no-store` and returns the usual calendar without result references when the switch
+is off or a competition is unlisted. The switch controls both the calendar action and PNG
+delivery. Existing `include=share` requests still require a listed competition and may
+return result links independently of PNG support.
+
+For the title image, deploy API support for `cover?include=graphics` before the web client.
+Read the optional `championGraphic` and request
+`champions/{ref}/graphic?format=feed&locale=es&v={version}`. The same switch controls both.
+Only listed, finished competitions with a verified public winner and a complete official
+table or decided final qualify. The Swiss table must be final. The link opens the cover.
+Refresh on a 404. The opt-in read and the PNG use `no-store`.
+
+Deploy the API before enabling standings in the web client. Request
+`standings?include=tables,deductions,team_refs,graphics` for per-table metadata. Use
+`tableRef` for navigation even when there is no graphic. Add `crests` to the include list
+to get one verified URL or null per row in an eligible table’s `graphic.crestUrls`. The same
+switch and limits apply. Listed public competitions need a saved official snapshot, all
+team names and at least one played match in that table. Each entry in `graphic.versions`
+covers up to five rows. Request `standings/{tableRef}/graphic?format=feed&locale=es&v={version}`.
+Every page links to the complete table. The renderer reads only that page’s verified crests
+and uses initials for missing or invalid images. Changing one stored crest invalidates all
+page versions of the group, including pages already prepared for a ZIP. Refresh the standings
+on a stale version. Both
+responses use `no-store` and the renderer needs no persistent storage or background jobs.
+
+The sharing calendar exposes an opaque `roundRef` and a `stageKind`. Round numbers repeat
+across stages. Use the reference for grouping and for the shared calendar link.
+For ZIP validation, add `roundRef` to `/calendar?include=origin,graphics,fixtures`.
+Only that round and its `graphicVersions` map are returned. This uncached read requires
+listing and enabled graphics. A missing match or version invalidates the archive.
+For upcoming matchups the web calendar also requests `fixtures` in the include list.
+Deploy the updated API before the web client. The same switch and limits apply. Only a listed
+competition in `published` state with a future, paired encounter and no result history can
+return `fixtureRef`. Read `/fixtures/{fixtureRef}` and request
+`/fixtures/{fixtureRef}/graphic?format=story&locale=en&v={version}` under the public competition.
+A time change invalidates the previous image version. Kickoff or an early approval withdraws
+the fixture image. Its QR opens the competition calendar, which can then show the score.
+
+Read the current version from the public result before requesting its `/graphic` resource.
+All graphics support `feed` and `story` in `es` and `en`. Official results also support
+`format=social` for 1200 × 630 link cards. Deploy the API first. Only a result request with
+`?include=social` and graphics enabled returns `socialPreview: true`. Otherwise the web
+keeps the default site image. The public `social.png` route requires `locale` and `v` and
+fixes the format. An external service may keep an old preview after access is withdrawn.
+
+The web proxy
+uses the `public-result-graphic` policy with 20 requests per IP per minute. The API caps
+requests at 30 per second per process and allows two distinct renders at once. Saturation
+returns 429 with `Retry-After`. The local cache holds up to 64 images or 32 MiB for five
+minutes, reduced to 15 seconds after a failed crest read. Cache hits still require a fresh
+eligibility check. Bump `RESULT_GRAPHIC_TEMPLATE` when changing the artwork, font or copy.
+Monitor `public_portal.graphic` and `public_portal.graphic_failed` for render timings,
+cache use, crest fallback and errors. No additional persistent store or job is required.
+
+### Verify activation and rollback
+
+Use a listed test competition with an approved result. Keep publication, listing and the
+score unchanged while toggling the switch. Run the route regression from the repository
+root with `npm run test -- run apps/api/src/http/routes/public-portal.test.ts`.
+
+1. With graphics enabled, save the canonical result URL, the current versioned Feed and
+   Story URLs and the social image URL from the HTML. Fetch each anonymously. Expect
+   `200 image/png` and `Cache-Control: no-store`. Check the score and QR destination.
+2. For rollback, unset `RESULT_GRAPHICS_ENABLED` or set it to `false` and restart every
+   API replica. The API reads this value at startup. Wait for the rollout to finish.
+3. Request the saved image URLs again. Each should return `404` and `no-store`, including
+   the social image through the web proxy. Reload the result signed out. Expect the same
+   score and canonical link, the default site image in the HTML and no `socialPreview`
+   in the result read. The calendar with `include=origin,graphics,fixtures` should retain
+   the entries without image references. The separate `include=origin,share` read should
+   still return the result link.
+4. To restore the feature, enable the switch on all replicas, restart and read the
+   current versions again. Check both the web preview and a fresh download. If the
+   score changes, the previous image URL must stay unavailable.
+
+This stops new image requests. Already downloaded files, open previews and social
+network caches can retain earlier copies.
+
 ## Railway notes
 
 - Apply every SQL migration in `apps/api/migrations/` in filename order before relying on persistence: `npm run migrate -w @futrob/api` runs the pending files (one transaction each, recorded in `schema_migrations`) against `DATABASE_URL`. This is the single history for product, auth (`auth_*`), `actors`/`identity_subjects` and `app_rate_limit_windows` ([ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)); do not stop at an older documented migration number. A database whose schema predates the ledger (it has tables but no `schema_migrations`) is never replayed from `0001`: the runner refuses until you record where it stands with `npm run migrate -w @futrob/api -- --baseline <N>` (`N` = number of the last migration already applied); those files are recorded, not executed.
@@ -182,6 +269,41 @@ npm run api
   requests are not blocked by EA's edge.
 - A growing `retry_scheduled` queue indicates transient degradation. `dead` jobs require operator
   review after the upstream or schema issue is understood; replaying the same successful job is safe.
+
+### Match Center rollout for existing EA team attribution
+
+After deploying the per-leg statistics projection, identify competitions with an approved
+provider slot whose recorded teams differ from the fixture. An explicit null records an
+unmatched club. A legacy slot with neither attribution field uses the fixture order.
+Use a read-only session on the intended environment and retain this list with the rollout
+record. The general
+`standings:rebuild` scan only selects legacy tables and active deductions, so it can miss
+current tables with incorrect player and team contributions.
+
+```sql
+SELECT DISTINCT r.organization_id, r.competition_id
+FROM official_results AS r
+JOIN encounter_schedule_snapshots AS e
+  USING (organization_id, competition_id, encounter_id)
+CROSS JOIN LATERAL jsonb_array_elements(r.slots) AS slot
+WHERE r.status = 'approved'
+  AND COALESCE(slot->>'source', 'provider') = 'provider'
+  AND (slot ? 'homeTeamId' OR slot ? 'awayTeamId')
+  AND (slot->>'homeTeamId' IS DISTINCT FROM e.home_team_id
+       OR slot->>'awayTeamId' IS DISTINCT FROM e.away_team_id)
+ORDER BY 1, 2;
+```
+
+1. For each listed competition, capture the approved result IDs, revisions and slot teams,
+   the standings and the affected team and player contributions before rebuilding.
+2. With authorized service access and a superuser actor, call
+   `POST /api/v1/internal/organizations/{organizationId}/competitions/{competitionId}/statistics/rebuild`
+   once per pair. Record the projection counts. A 409 leaves the competition unchanged.
+   Refer the bracket conflict to the organizer before retrying.
+3. Check points against the recorded scores, competition rules and deductions. Verify the
+   scorer and both teams against the approved slot IDs, including mixed-orientation series and
+   unmatched clubs. Compare result IDs, revisions and slots with the originals. Keep failures on the rollout
+   list until verified. Never reapprove a result to refresh its projection.
 
 ## Layout
 

@@ -1,6 +1,8 @@
 import type {
+  CompetitionEncounterStatusDto,
   CompetitionFormatDto,
   CompetitionStatusDto,
+  SanctionTypeDto,
   RankingKindDto,
   RosterMembershipRoleDto,
 } from "@futrob/api-contracts";
@@ -28,11 +30,29 @@ export type CompetitionCopy = {
   readonly round: (name: FixtureRoundName) => string;
   readonly side: (side: FixtureSide) => string;
   readonly ordinal: (rank: number) => string;
+  readonly sanctions: ReadStateCopy & {
+    readonly title: string;
+    readonly emptyTitle: string;
+    readonly emptyDescription: string;
+    readonly types: Record<SanctionTypeDto, string>;
+    readonly team: string;
+    readonly player: string;
+    readonly active: string;
+    readonly revoked: string;
+    readonly defeatHint: string;
+    readonly officialize: string;
+    readonly unavailable: string;
+    readonly origin: (team: string) => string;
+  };
   readonly fixture: ReadStateCopy & {
     readonly title: string;
     readonly emptyTitle: string;
     readonly emptyDescription: string;
     readonly timeZone: (zone: string) => string;
+    readonly teamSchedule: string;
+    readonly noMatches: string;
+    readonly noMatchesDescription: string;
+    readonly matchStatus: Readonly<Record<CompetitionEncounterStatusDto, string>>;
     readonly bye: (team: string) => string;
     readonly closed: string;
     readonly withdrawn: string;

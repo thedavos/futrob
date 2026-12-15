@@ -1,10 +1,11 @@
-import type { EncounterCandidateDto } from "@futrob/api-contracts";
-import { applyStyles, Badge, Button, Caption, elevation, Score, Text, vis } from "@futrob/ui";
-import { CheckIcon, InfoIcon, SealCheckIcon, WarningIcon } from "@phosphor-icons/react";
+import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contracts";
+import { applyStyles, Badge, Button, Caption, Text } from "@futrob/ui";
+import { CheckIcon, InfoIcon, PlusIcon, SealCheckIcon, WarningIcon } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import type { OfficialSlot } from "./encounter-preview.ts";
+import { candidateOrientation, type OfficialSlot } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
-import { type Formats } from "./encounter-parts.tsx";
+import { compareTime } from "@futrob/shared-kernel";
+import { TeamScoreLine, type Formats } from "./encounter-parts.tsx";
 
 export function CandidateRow({
   approvedSlot,
@@ -14,7 +15,9 @@ export function CandidateRow({
   formats,
   onAssign,
   selectionLocked,
-  slots,
+  view,
+  proposedSlot,
+  canAssign,
   t,
 }: {
   readonly approvedSlot: OfficialSlot | null;
@@ -24,20 +27,25 @@ export function CandidateRow({
   readonly formats: Formats;
   readonly onAssign: (slot: OfficialSlot) => void;
   readonly selectionLocked: boolean;
-  readonly slots: readonly OfficialSlot[];
+  readonly view: EncounterViewDto;
+  readonly proposedSlot: OfficialSlot | null;
+  readonly canAssign: boolean;
   readonly t: Translator;
 }) {
   const playedAt = formats.kickoff.format(new Date(candidate.occurredAt));
   const { metadata } = candidate;
-  const homeLeads = candidate.home.goals > candidate.away.goals;
-  const awayLeads = candidate.away.goals > candidate.home.goals;
+  const orientation = candidateOrientation(view, candidate);
+  const reversed = orientation === "reversed";
+  const matched = orientation !== null;
+  const eaScore = `${candidate.home.name} ${candidate.home.goals}–${candidate.away.goals} ${candidate.away.name}`;
+  const reference = t("encounter.candidate.reference", { match: candidate.reference.externalId });
   return (
     <li
-      aria-label={t("encounter.candidate.label", {
+      aria-label={`${t("encounter.candidate.label", {
         home: candidate.home.name,
         away: candidate.away.name,
         time: playedAt,
-      })}
+      })} · ${reference}`}
       {...applyStyles(
         styles.row,
         first && styles.rowFirst,
@@ -45,9 +53,9 @@ export function CandidateRow({
       )}
     >
       <div {...applyStyles(styles.rowTop)}>
-        <Caption as="span">
+        <Text as="span" weight="semibold">
           <time dateTime={candidate.occurredAt}>{playedAt}</time>
-        </Caption>
+        </Text>
         {approvedSlot !== null ? (
           <Badge variant="approved">
             <SealCheckIcon aria-hidden="true" />
@@ -56,7 +64,11 @@ export function CandidateRow({
         ) : (
           <Text look="caption" weight="semibold" className={styles.status}>
             {assignedSlot === null ? (
-              t("encounter.candidate.unused")
+              proposedSlot ? (
+                t("encounter.candidate.proposed", { slot: proposedSlot })
+              ) : (
+                t("encounter.candidate.unused")
+              )
             ) : (
               <>
                 <CheckIcon aria-hidden="true" />
@@ -66,27 +78,26 @@ export function CandidateRow({
           </Text>
         )}
       </div>
-      <div {...applyStyles(styles.scoreLine)}>
-        <Text tone="default" weight="semibold" className={styles.scoreHome}>
-          {candidate.home.name}
-        </Text>
-        <span {...applyStyles(styles.scorePill, elevation.sm)}>
-          <Score as="span">
-            <span {...applyStyles(vis.srOnly)}>
-              {`${candidate.home.goals}–${candidate.away.goals}`}
-            </span>
-            <span aria-hidden="true">
-              <span {...applyStyles(homeLeads && styles.scoreLead)}>{candidate.home.goals}</span>
-              <span {...applyStyles(styles.scoreDash)}>–</span>
-              <span {...applyStyles(awayLeads && styles.scoreLead)}>{candidate.away.goals}</span>
-            </span>
-          </Score>
-        </span>
-        <Text tone="default" weight="semibold" className={styles.scoreAway}>
-          {candidate.away.name}
-        </Text>
+      {matched ? (
+        <TeamScoreLine
+          view={view}
+          score={{
+            home: reversed ? candidate.away.goals : candidate.home.goals,
+            away: reversed ? candidate.home.goals : candidate.away.goals,
+          }}
+        />
+      ) : (
+        <Text className={styles.warning}>{t("encounter.slot.unmatched")}</Text>
+      )}
+      <div {...applyStyles(styles.sectionCopy)}>
+        <Caption className={styles.teamName}>
+          {reversed ? `${t("encounter.candidate.reversed")} · ` : ""}
+          {eaScore}
+        </Caption>
+        <Caption className={styles.teamName}>{reference}</Caption>
       </div>
       <div {...applyStyles(styles.inline)}>
+        <Caption as="span">{kickoffOffset(view, candidate, t)}</Caption>
         <Caption as="span">
           {metadata.durationSeconds === null
             ? t("encounter.candidate.durationUnknown")
@@ -120,19 +131,21 @@ export function CandidateRow({
       </div>
       {selectionLocked ? (
         <Caption>{t("encounter.candidate.selectionClosed")}</Caption>
-      ) : (
-        <div {...applyStyles(styles.actions)}>
-          {slots.map((slot) => {
+      ) : !canAssign || !matched ? null : (
+        <div {...applyStyles(styles.assignmentActions)}>
+          {view.officialMatches.map(({ officialSlot: slot }) => {
             const pressed = assignedSlot === slot;
             return (
               <Button
+                aria-label={t("encounter.candidate.useIn", { slot })}
                 aria-pressed={pressed}
                 key={slot}
                 onClick={() => onAssign(slot)}
+                className={styles.assignButton}
                 variant={pressed ? "secondary" : "outline"}
               >
-                {pressed ? <CheckIcon aria-hidden="true" /> : null}
-                {t("encounter.candidate.useIn", { slot })}
+                {pressed ? <CheckIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
+                {t("encounter.slot.label", { slot })}
               </Button>
             );
           })}
@@ -140,4 +153,26 @@ export function CandidateRow({
       )}
     </li>
   );
+}
+
+// The nearest kickoff is context only. Association and eligibility remain server decisions.
+function kickoffOffset(view: EncounterViewDto, candidate: EncounterCandidateDto, t: Translator) {
+  const at = new Date(candidate.occurredAt);
+  const offsets = view.officialMatches.map((match) => ({
+    slot: match.officialSlot,
+    delta: compareTime(at, new Date(match.scheduledStartAt)),
+  }));
+  const nearest = offsets.reduce((best, item) =>
+    Math.abs(item.delta) < Math.abs(best.delta) ? item : best,
+  );
+  const minutes = Math.round(Math.abs(nearest.delta) / 60_000);
+  const relative =
+    minutes === 0
+      ? t("encounter.candidate.onTime")
+      : t(nearest.delta < 0 ? "encounter.candidate.before" : "encounter.candidate.after", {
+          minutes,
+        });
+  return offsets.every((item) => item.delta === nearest.delta)
+    ? relative
+    : `${t("encounter.slot.label", { slot: nearest.slot })} · ${relative}`;
 }

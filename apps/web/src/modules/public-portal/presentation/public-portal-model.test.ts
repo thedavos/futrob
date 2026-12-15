@@ -18,6 +18,7 @@ import {
   calendarDays,
   calendarRounds,
   featuredCoverEncounter,
+  featuredStandings,
   filterCalendarEntries,
   kickoffLabel,
   latestResults,
@@ -97,6 +98,21 @@ describe("portal sections", () => {
 });
 
 describe("calendar", () => {
+  it("keeps repeated round numbers in league and playoffs separate even after filtering", () => {
+    const league = "l".repeat(22);
+    const playoffs = "p".repeat(22);
+    const entries = publicCalendarFixture.map((entry, i) => ({
+      ...entry,
+      roundNumber: 1,
+      roundRef: i < 2 ? league : playoffs,
+    }));
+    const rounds = calendarRounds(entries);
+    expect(rounds.map((round) => round.entries.length)).toEqual([2, 2]);
+    expect(
+      filterCalendarEntries(entries, { team: null, status: null, round: "round-" + playoffs }),
+    ).toEqual(entries.slice(2));
+  });
+
   it("groups by round and local competition date in kick-off order", () => {
     const rounds = calendarRounds([...publicCalendarFixture].reverse());
     expect(rounds.map((round) => round.roundNumber)).toEqual([1, 2]);
@@ -149,6 +165,30 @@ describe("calendar", () => {
 });
 
 describe("standings and rankings summaries", () => {
+  it("omits the cover comparison when calendar names cannot identify two active clubs in one table", () => {
+    const [match] = publicCalendarFixture;
+    const [group, other] = publicGroupStandingsFixture.tables;
+    if (!match || !group || !other) throw new Error("missing fixtures");
+    const tables = [group, other];
+    expect(featuredStandings(match, "knockout", tables)).toBeNull();
+    expect(featuredStandings({ ...match, status: "awaiting_result" }, "league", tables)).toBeNull();
+    expect(
+      featuredStandings({ ...match, awayTeamName: "Unión Este" }, "groups-knockout", tables),
+    ).toBeNull();
+    expect(featuredStandings(match, "groups-knockout", [group, group])).toBeNull();
+    expect(
+      featuredStandings(match, "groups-knockout", [{ ...group, groupLabel: null }]),
+    ).toBeNull();
+    expect(
+      featuredStandings(match, "league", [{ ...group, rows: group.rows.slice(1) }]),
+    ).toBeNull();
+    expect(
+      featuredStandings(match, "swiss", [
+        { ...group, rows: group.rows.map((row) => ({ ...row, withdrawn: true })) },
+      ]),
+    ).toBeNull();
+  });
+
   it("computes standings KPI summary", () => {
     const summary = publicStandingsSummary(publicStandingsFixture);
     expect(summary.leader).toEqual({ teamName: "Atlético Norte", points: 3, leadOverSecond: 3 });

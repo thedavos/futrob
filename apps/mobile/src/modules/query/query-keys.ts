@@ -26,12 +26,18 @@ export const mobileQueryKeys = {
     [...sessionScope(generation), "encounters"] as const,
   encounterView: (generation: SessionGeneration, organizationId: string, encounterId: string) =>
     [...sessionScope(generation), "encounters", "view", organizationId, encounterId] as const,
-  matchCenter: (generation: SessionGeneration, organizationId: string, encounterId: string) =>
+  matchCenter: (
+    generation: SessionGeneration,
+    organizationId: string,
+    competitionId: string,
+    encounterId: string,
+  ) =>
     [
       ...sessionScope(generation),
       "encounters",
       "match-center",
       organizationId,
+      competitionId,
       encounterId,
     ] as const,
   scheduleChanges: (generation: SessionGeneration, encounterId: string) =>

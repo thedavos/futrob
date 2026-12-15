@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import type {
-  CreateScheduleChangeRequestBody,
+  ScheduleChangeRequestDto,
   ScheduleChangeCreationOptionsDto,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
@@ -21,7 +21,7 @@ import {
   Textarea,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import type { ScheduleChangeCommands } from "./schedule-changes-section.tsx";
 import {
   recoverFrom,
   recoveryText,
@@ -38,28 +38,6 @@ type ScopeOption = ScheduleChangeCreationOptionsDto["scopes"][number];
 export const scopeKey = (scope: Scope) =>
   scope.type === "entire_encounter" ? "entire" : `slot-${scope.officialSlot}`;
 
-/** Why no request can be sent at all, one message per distinct reason; empty when one can. */
-export function creationBlocks(
-  creation: ScheduleChangeCreationOptionsDto,
-  teamName: (id: string) => string,
-  t: Translator,
-): readonly string[] {
-  if (creation.blockedReason) return [t(`reschedule.create.blocked.${creation.blockedReason}`)];
-  if (!creation.teams.some((team) => !team.blockedReason)) {
-    return creation.teams.length > 0
-      ? creation.teams.map((team) =>
-          t("reschedule.create.blocked.limit_reached", { team: teamName(team.teamId) }),
-        )
-      : [t("reschedule.create.blocked.permission")];
-  }
-  if (!creation.scopes.some((option) => !option.blockedReason)) {
-    return [
-      ...new Set(creation.scopes.map((option) => option.blockedReason ?? "result_protected")),
-    ].map((reason) => t(`reschedule.create.blocked.${reason}`));
-  }
-  return [];
-}
-
 export function ScheduleChangeCreateForm({
   creation,
   timeZone,
@@ -75,13 +53,16 @@ export function ScheduleChangeCreateForm({
   readonly timeZone: string;
   readonly format: Intl.DateTimeFormat;
   readonly teamName: (id: string) => string;
-  readonly create: (body: CreateScheduleChangeRequestBody) => Promise<void>;
+  readonly create: ScheduleChangeCommands["create"];
   readonly headingRef: Ref<HTMLHeadingElement>;
   /** The last reread failed: keep the draft and its key, but send only after a good read. */
   readonly paused: boolean;
   readonly onCancel: () => void;
   /** The request was sent, or refused in a way the form cannot fix; the message explains. */
-  readonly onClosed: (message: string, outcome: "sent" | "refused") => void;
+  readonly onClosed: (
+    message: string,
+    outcome: "refused" | Pick<ScheduleChangeRequestDto, "id" | "version">,
+  ) => void;
 }) {
   const { t } = useI18n();
   const id = useId();
@@ -126,20 +107,22 @@ export function ScheduleChangeCreateForm({
     };
     inFlight.current = true;
     setPending(true);
-    let failed: CommandRecovery | null = null;
+    let created: ScheduleChangeRequestDto;
     try {
-      await create({ ...payload, idempotencyKey: commandKey(payload) });
+      created = await create({ ...payload, idempotencyKey: commandKey(payload) });
     } catch (cause) {
-      failed = recoverFrom(cause instanceof FutrobApiError ? cause : null, "create");
+      const failed = recoverFrom(cause instanceof FutrobApiError ? cause : null, "create");
+      if (failed.draft === "close") return onClosed(recoveryText(failed, t), "refused");
+      flushSync(() => {
+        setPending(false);
+        setFailure(failed);
+      });
+      if (failed.field === "date") dateInput.current?.focus();
+      return;
+    } finally {
+      inFlight.current = false;
     }
-    inFlight.current = false;
-    if (!failed) return onClosed(t("reschedule.create.success"), "sent");
-    if (failed.draft === "close") return onClosed(recoveryText(failed, t), "refused");
-    flushSync(() => {
-      setPending(false);
-      setFailure(failed);
-    });
-    if (failed.field === "date") dateInput.current?.focus();
+    onClosed(t("reschedule.create.success"), { id: created.id, version: created.version });
   }
 
   const scopeLabel = (option: ScopeOption) =>

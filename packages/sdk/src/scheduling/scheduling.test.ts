@@ -10,6 +10,7 @@ import {
   competitionWallTimeFields,
   competitionWallTimeInstant,
   counterProposalTeamId,
+  isPendingScheduleChange,
   isScheduleChangeDraftStale,
   offeredScheduleChangeResponses,
   parseCompetitionWallTime,
@@ -105,6 +106,18 @@ describe("competition wall time", () => {
 });
 
 describe("schedule change model", () => {
+  it("keeps a sent notice only for the submitted version of the open request", () => {
+    const sent = openRequest();
+    const other = openRequest({ id: "another-request" });
+    expect(isPendingScheduleChange([other, sent], sent)).toBe(true);
+    expect(isPendingScheduleChange([other], sent)).toBe(false);
+    expect(isPendingScheduleChange([openRequest({ status: "accepted" })], sent)).toBe(false);
+    expect(
+      isPendingScheduleChange([openRequest({ version: 2, currentProposalId: "counter" })], sent),
+    ).toBe(false);
+    expect(isPendingScheduleChange([], sent)).toBe(false);
+  });
+
   it("summarizes pending, applied and closed requests", () => {
     expect(scheduleChangeSummary(openRequest(), encounter)).toEqual({
       kind: "pending",

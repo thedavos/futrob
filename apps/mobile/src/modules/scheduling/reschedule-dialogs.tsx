@@ -30,7 +30,10 @@ import {
 import type { ScheduleChangeCommands } from "./use-schedule-changes";
 
 /** The dialog closed after a command: announce success, or explain a refusal on the screen. */
-export type OnClosed = (message: string, outcome: "sent" | "refused") => void;
+export type OnClosed = (
+  message: string,
+  outcome: "sent" | "refused" | Pick<ScheduleChangeRequestDto, "id" | "version">,
+) => void;
 
 export interface Shared {
   readonly copy: RescheduleCopy;
@@ -39,6 +42,7 @@ export interface Shared {
   readonly teamName: (teamId: string) => string;
   /** The last reread failed: keep the draft and its key, but send only after a good read. */
   readonly paused: boolean;
+  readonly covered: boolean;
   readonly onCancel: () => void;
   readonly onClosed: OnClosed;
 }
@@ -89,6 +93,7 @@ export function CreateRequestDialog({
   const [failure, setFailure] = useState<ScheduleChangeRecovery | null>(null);
   const inFlight = useRef(false);
   const commandKey = useCommandKey();
+  if (shared.covered) return null;
 
   async function submit() {
     if (inFlight.current || paused) return;
@@ -109,17 +114,22 @@ export function CreateRequestDialog({
     };
     inFlight.current = true;
     setPending(true);
-    let failed: ScheduleChangeRecovery | null = null;
+    let created: ScheduleChangeRequestDto;
     try {
-      await create({ ...payload, idempotencyKey: commandKey(payload) });
+      created = await create({ ...payload, idempotencyKey: commandKey(payload) });
     } catch (cause) {
-      failed = scheduleChangeRecovery(cause instanceof FutrobApiError ? cause : null, "create");
+      const failed = scheduleChangeRecovery(
+        cause instanceof FutrobApiError ? cause : null,
+        "create",
+      );
+      if (failed.draft === "close") return onClosed(recoveryText(copy, failed), "refused");
+      setPending(false);
+      setFailure(failed);
+      return;
+    } finally {
+      inFlight.current = false;
     }
-    inFlight.current = false;
-    if (!failed) return onClosed(copy.create.success, "sent");
-    if (failed.draft === "close") return onClosed(recoveryText(copy, failed), "refused");
-    setPending(false);
-    setFailure(failed);
+    onClosed(copy.create.success, { id: created.id, version: created.version });
   }
 
   const dateError =
@@ -211,6 +221,17 @@ interface Target {
   readonly version: number;
 }
 
+/** Accept and reject use respondAs. A counterproposal always represents the rival team. */
+export function draftResponder(
+  request: ScheduleChangeRequestDto,
+  action: ScheduleChangeResponseAction,
+  view: EncounterViewDto,
+): ScheduleChangeRequestDto["respondAs"] {
+  return action === "counter"
+    ? { authority: "rival_team", teamId: counterProposalTeamId(request, view) }
+    : request.respondAs;
+}
+
 export function ResponseDialog({
   action,
   request,
@@ -235,6 +256,7 @@ export function ResponseDialog({
   const [failure, setFailure] = useState<ScheduleChangeRecovery | null>(null);
   const inFlight = useRef(false);
   const commandKey = useCommandKey();
+  if (shared.covered) return null;
 
   const proposal = currentScheduleChangeProposal(request);
   const rivalTeamId = counterProposalTeamId(request, view);

@@ -1,8 +1,15 @@
+import { useActiveScreen } from "@/modules/query/use-active-screen";
 import { useCallback } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
-import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import type {
   CompetitionDraftDto,
   CompetitionTeamManagementDetailResponse,
@@ -52,6 +59,7 @@ function useCompetitionRead<T>(
   resource: string,
   read: (signal: AbortSignal) => Promise<T>,
   enabled = true,
+  refresh?: Pick<UseQueryOptions<T | Refused>, "staleTime" | "refetchInterval">,
 ) {
   const generation = useSessionGeneration();
   return useQuery({
@@ -63,8 +71,29 @@ function useCompetitionRead<T>(
     ),
     queryFn: ({ signal }) => readKeepingRefusal(() => read(signal)),
     enabled,
+    ...refresh,
     retry: (failureCount, error) => !isUnauthorized(error) && failureCount < 2,
   });
+}
+
+export function useCompetitionSanctions(scope: CompetitionScope) {
+  return useCompetitionRead(
+    scope,
+    "sanctions",
+    (signal) =>
+      getFutrobClient().sanctions.list(scope.organizationId, scope.competitionId, { signal }),
+    true,
+    { staleTime: 0 },
+  );
+}
+
+/** Team members see only the encounters the server includes for this actor. */
+export function useCompetitionEncounters(scope: CompetitionScope) {
+  return useCompetitionRead(scope, "encounters", (signal) =>
+    getFutrobClient().encounters.listByCompetition(scope.organizationId, scope.competitionId, {
+      signal,
+    }),
+  );
 }
 
 export function useCompetitionFixture(scope: CompetitionScope) {
@@ -75,12 +104,21 @@ export function useCompetitionFixture(scope: CompetitionScope) {
   );
 }
 
+const STANDINGS_REFRESH_MS = 15_000;
+
 export function useCompetitionStandings(scope: CompetitionScope, enabled: boolean) {
+  const active = useActiveScreen();
   return useCompetitionRead<GetCompetitionStandingsResponse>(
     scope,
     "standings",
     (signal) => getFutrobClient().statistics.getCompetitionStandings(scope, { signal }),
-    enabled,
+    enabled && active,
+    {
+      // Other devices cannot invalidate this cache. Recheck on return and poll even an empty table.
+      staleTime: 0,
+      refetchInterval: ({ state }) =>
+        state.data && !isRefused(state.data) ? STANDINGS_REFRESH_MS : false,
+    },
   );
 }
 

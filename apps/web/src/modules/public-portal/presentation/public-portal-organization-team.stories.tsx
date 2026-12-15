@@ -32,6 +32,7 @@ import { PortalTeamNotFound, PortalTeamView } from "./public-portal-team.tsx";
 
 type Scenario =
   | "organization"
+  | "organizationDirectory"
   | "organizationEmpty"
   | "organizationLoading"
   | "organizationError"
@@ -44,6 +45,7 @@ type Scenario =
 
 const SCENARIOS = [
   "organization",
+  "organizationDirectory",
   "organizationEmpty",
   "organizationLoading",
   "organizationError",
@@ -77,6 +79,24 @@ function organizationPage(scenario: Scenario): ReactNode {
   switch (scenario) {
     case "organization":
       return <PortalOrganizationView {...STORY_ORGANIZATION} />;
+    case "organizationDirectory":
+      return (
+        <PortalOrganizationView
+          {...STORY_ORGANIZATION}
+          competitions={[
+            ...STORY_ORGANIZATION.competitions,
+            ...STORY_ORGANIZATION.competitions.map((competition, index) => ({
+              ...competition,
+              competitionKey: `cmp_extra_${index}`,
+              name:
+                index === 0 ? "Copa Unión" : "Torneo de preparación de clubes de la región norte",
+              status: "paused" as const,
+              coverPreset: "groups" as const,
+              endsOn: null,
+            })),
+          ]}
+        />
+      );
     case "organizationEmpty":
       return <PortalOrganizationView {...STORY_ORGANIZATION} competitions={[]} />;
     case "organizationLoading":
@@ -140,6 +160,11 @@ function PageStory({ locale, scenario }: { readonly locale: Locale; readonly sce
           competition={publicCompetitionFixture}
           portalRef={portalRefFixture}
           section={scenario === "standingsDeducted" ? "standings" : null}
+          sharePath={
+            scenario === "team" || scenario === "teamEmpty"
+              ? portalTeamPath(portalRefFixture, publicTeamFixture.ref)
+              : undefined
+          }
         >
           {portalBody(scenario)}
         </PublicPortalLayout>
@@ -182,11 +207,22 @@ export const Organization: Story = {
       canvas.findByRole("heading", { level: 1, name: "Liga Norte" }),
     ).resolves.toBeVisible();
     const list = within(await canvas.findByRole("list", { name: "Competiciones" }));
-    await expect(list.getAllByRole("link")).toHaveLength(2);
+    await expect(list.getByRole("link", { name: /^Liga Norte Apertura/ })).toHaveAttribute(
+      "href",
+      "/liga-norte/cmp_apertura",
+    );
+    await expect(list.getByRole("link", { name: "Ver partidos de Copa Invierno" })).toHaveAttribute(
+      "href",
+      "/liga-norte/cmp_copa/calendar",
+    );
   },
 };
+export const OrganizationDirectory: Story = {
+  name: "Organización con filtros",
+  args: { scenario: "organizationDirectory" },
+};
 export const OrganizationEmpty: Story = {
-  name: "Organización sin competiciones",
+  name: "Organización sin torneos en la lista",
   args: { scenario: "organizationEmpty" },
 };
 export const OrganizationLoading: Story = {
@@ -209,6 +245,14 @@ export const Team: Story = {
     await expect(
       canvas.findByRole("heading", { level: 2, name: "Real Sur" }),
     ).resolves.toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Ver partidos" })).toHaveAttribute(
+      "href",
+      "/liga-norte/cmp_apertura/calendar?team=Real+Sur",
+    );
+    await expect(canvas.getByRole("link", { name: "Equipos" })).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
     await expect(canvas.findByText("3 puntos descontados por sanción")).resolves.toBeTruthy();
   },
 };

@@ -14,6 +14,7 @@ export interface ButtonProps extends Omit<ViewProps, "children"> {
   variant?: ButtonVariant;
   label: string;
   onPress?: () => void;
+  onIntent?: () => void;
   disabled?: boolean;
   loading?: boolean;
 }
@@ -63,6 +64,7 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
     variant = "primary",
     label,
     onPress,
+    onIntent,
     disabled = false,
     loading = false,
     style,
@@ -86,7 +88,11 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
         accessibilityState={{ ...accessibilityState, busy: loading, disabled: isInactive }}
         disabled={isInactive}
         onPress={onPress}
-        onPressIn={() => setPressed(true)}
+        onFocus={onIntent}
+        onPressIn={() => {
+          setPressed(true);
+          onIntent?.();
+        }}
         onPressOut={() => setPressed(false)}
         style={[
           {

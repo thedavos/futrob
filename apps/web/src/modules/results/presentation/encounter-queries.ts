@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import { useQuery } from "@tanstack/react-query";
 import { FutrobApiError } from "@futrob/sdk";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
@@ -13,18 +15,10 @@ export function useEncounterViewQuery(organizationId: string, encounterId: strin
   });
 }
 
-export function useMatchCenterQuery(organizationId: string, encounterId: string) {
-  return useQuery({
-    queryKey: queryKeys.encounters.matchCenter(organizationId, encounterId),
-    queryFn: ({ signal }) =>
-      browserSdkClient().encounters.getMatchCenter(organizationId, encounterId, { signal }),
-    retry: shouldRetryQuery,
-  });
-}
-
 export function useCompetitionEncountersQuery(organizationId: string, competitionId: string) {
+  const actorId = useContext(SessionActorContext);
   return useQuery({
-    queryKey: queryKeys.encounters.competition(organizationId, competitionId),
+    queryKey: queryKeys.encounters.competitionForActor(organizationId, competitionId, actorId),
     queryFn: ({ signal }) =>
       browserSdkClient().encounters.listByCompetition(organizationId, competitionId, { signal }),
     retry: shouldRetryQuery,

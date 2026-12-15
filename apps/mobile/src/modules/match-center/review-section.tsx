@@ -5,6 +5,7 @@ import {
   acknowledgementRequired,
   approvableProposals,
   buildOperatorIntent,
+  currentReviewWarning,
   EMPTY_OPERATOR_DRAFT,
   flagsFor,
   operatorCommandsFor,
@@ -32,39 +33,82 @@ import {
   type Ready,
   type Shared,
 } from "./selection-record";
-import { useCommandAttempt, type ReviewPanelState } from "./use-match-center";
+import { canRecordResult, ResultControls } from "./result-controls";
+import { useCommandAttempt, type ReviewIntent, type ReviewPanelState } from "./use-match-center";
 
-export function ReviewSection({ state, ...shared }: Shared & { readonly state: ReviewPanelState }) {
-  const { copy } = shared;
+/** The review panel and rescheduling history share one permission and submission lifecycle. */
+export function useOrganizationReview(state: ReviewPanelState) {
   const [draft, dispatch] = useReducer(operatorDraftReducer, EMPTY_OPERATOR_DRAFT);
+  const [refused, setRefused] = useState(false);
+  const [notice, setNotice] = useState<{ command: ReviewIntent["kind"]; version: number } | null>(
+    null,
+  );
   if (state.kind === "hidden") return null;
-  const read: SelectionRead<OperatorIntent> =
-    draft.submission.status === "refused" ? { kind: "forbidden" } : state.read;
-  return (
-    <View style={{ gap: theme.spacing[3] }}>
+  const read: SelectionRead<ReviewIntent> = refused ? { kind: "forbidden" } : state.read;
+  const accepted =
+    read.kind === "ready" && notice && readVersionOf(read.view) === notice.version
+      ? notice.command
+      : null;
+  if (read.kind !== "ready") return { read, accepted, draft, dispatch };
+  const ready: Ready<ReviewIntent> = {
+    ...read,
+    submit: async (attempt) => {
+      setNotice(null);
+      const outcome = await read.submit(attempt);
+      if (outcome.ok) {
+        setNotice({
+          command: attempt.intent.kind,
+          version: outcome.receipt?.version ?? attempt.expectedVersion + 1,
+        });
+      } else if (outcome.failure === "refused") setRefused(true);
+      return outcome;
+    },
+  };
+  return { read: ready, accepted, draft, dispatch };
+}
+
+export function ReviewSection({
+  review,
+  covered,
+  ...shared
+}: Shared & {
+  readonly covered: boolean;
+  readonly review: NonNullable<ReturnType<typeof useOrganizationReview>>;
+}) {
+  const { copy } = shared;
+  const { read, accepted, draft, dispatch } = review;
+  const heading = covered ? null : (
+    <>
       <SectionHeading title={copy.reviewTitle} description={copy.reviewDescription} />
       <Text accessibilityLiveRegion="polite" role="label">
-        {draft.accepted && !draft.open ? copy.review[draft.accepted].success : ""}
+        {accepted ? copy.review[accepted].success : ""}
       </Text>
       {read.kind === "loading" ? <LoadingState label={copy.reviewLoading} rows={2} /> : null}
       {read.kind === "forbidden" ? <Text>{copy.reviewForbidden}</Text> : null}
       {read.kind === "error" ? (
         <ErrorState title={copy.reviewError} retryLabel={copy.retry} onRetry={read.retry} />
       ) : null}
+    </>
+  );
+  return (
+    <View style={covered ? { display: "none" } : { gap: theme.spacing[3] }}>
+      {heading}
       {read.kind === "ready" ? (
-        <ReviewReady {...shared} read={read} draft={draft} dispatch={dispatch} />
+        <ReviewReady covered={covered} {...shared} read={read} draft={draft} dispatch={dispatch} />
       ) : null}
     </View>
   );
 }
 
 function ReviewReady({
+  covered,
   read,
   draft,
   dispatch,
   ...shared
 }: Shared & {
-  readonly read: Ready<OperatorIntent>;
+  readonly covered: boolean;
+  readonly read: Ready<ReviewIntent>;
   readonly draft: OperatorDraft;
   readonly dispatch: Dispatch<OperatorDraftEvent>;
 }) {
@@ -73,15 +117,24 @@ function ReviewReady({
   const { view } = read;
   const allowed = operatorCommandsFor(view);
   const readVersion = readVersionOf(view);
+  const fresh = !read.refreshing && !read.refreshFailed;
+  const record = canRecordResult(shared.view, read);
+  const voidId =
+    view.allowedActions.includes("void") &&
+    (shared.view.approvedResultId === undefined ||
+      shared.view.approvedResultId === view.approvedResultId)
+      ? view.approvedResultId
+      : null;
 
   function submit(command: OperatorCommand) {
     const checked = buildOperatorIntent(command, view, draft.input, draft.submission);
     if (!checked.ok) return checked.missing;
-    if (allowed.includes(command)) send(draft.submission, checked.intent, readVersion, read.submit);
+    if (fresh && allowed.includes(command))
+      send(draft.submission, checked.intent, readVersion, read.submit);
     return null;
   }
 
-  return (
+  const summary = covered ? null : (
     <>
       <RefreshRow
         label={copy.reviewRefresh}
@@ -89,42 +142,59 @@ function ReviewReady({
         read={read}
       />
       <SelectionSummary {...shared} selection={view} />
+      {view.proposals.length === 0 ? (
+        voidId ? null : (
+          <Text role="caption" color="muted-foreground">
+            {copy.reviewEmpty}
+          </Text>
+        )
+      ) : (
+        <ProposalList {...shared} selection={view} />
+      )}
       {allowed.length > 0 ? (
         <View style={{ gap: theme.spacing[2] }}>
           {OPERATOR_COMMANDS.filter((command) => allowed.includes(command)).map((command) => (
             <Button
               key={command}
+              disabled={!fresh}
               variant={command === "approve_proposal" ? "primary" : "outline"}
               label={copy.review[command].trigger}
               onPress={() => dispatch({ type: "open", command })}
             />
           ))}
         </View>
-      ) : (
+      ) : record || voidId ? null : (
         <Text role="caption" color="muted-foreground">
           {copy.reviewNoCommands}
         </Text>
       )}
-      {draft.open ? (
+    </>
+  );
+  return (
+    <>
+      {summary}
+      {record || voidId ? (
+        <ResultControls
+          covered={covered}
+          {...shared}
+          read={read}
+          voidId={voidId}
+          key={voidId ?? "record"}
+        />
+      ) : null}
+      {!covered && draft.open ? (
         <ReviewDialog
           {...shared}
           key={draft.open}
           command={draft.open}
-          available={allowed.includes(draft.open)}
+          available={fresh && allowed.includes(draft.open)}
           draft={draft}
           dispatch={dispatch}
           selection={view}
           onSubmit={() => submit(draft.open!)}
         />
       ) : null}
-      {view.proposals.length === 0 ? (
-        <Text role="caption" color="muted-foreground">
-          {copy.reviewEmpty}
-        </Text>
-      ) : (
-        <ProposalList {...shared} selection={view} />
-      )}
-      <History {...shared} selection={view} />
+      {!covered ? <History {...shared} selection={view} /> : null}
     </>
   );
 }
@@ -146,7 +216,8 @@ function ReviewDialog({
   readonly onSubmit: () => "proposal" | "acknowledgement" | "reason" | null;
 }) {
   const { copy } = shared;
-  const [missing, setMissing] = useState<"proposal" | "acknowledgement" | "reason" | null>(null);
+  const [reported, setMissing] = useState<"proposal" | "acknowledgement" | "reason" | null>(null);
+  const missing = currentReviewWarning(reported, command, selection, draft);
   const text = copy.review[command];
   const pending = draft.submission.status === "pending";
   const { input } = draft;

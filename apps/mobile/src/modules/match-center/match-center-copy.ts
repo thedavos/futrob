@@ -20,6 +20,54 @@ interface CommandCopy {
 /** Same wording as web's `encounter.*` catalog, so both clients name things alike. */
 export const es = {
   back: "Volver",
+  nextPick: (slot: number, team: string) => `Elige el partido ${slot} para ${team}.`,
+  nextReview: "Revisa los partidos antes de enviar la propuesta.",
+  nextWait: (team: string) => `Le toca responder a ${team}.`,
+  nextRespond: (team: string) => `Revisa la propuesta de ${team}.`,
+  nextOrganization: "La organización debe revisar el caso.",
+  nextTake: "Toma el caso para revisar las propuestas.",
+  nextResolve: "Revisa las pruebas y resuelve la disputa.",
+  nextVoid: "Resultado anulado. Ya no cuenta en la tabla ni en las estadísticas.",
+  nextApproved: "El resultado aprobado cuenta en la tabla y en las estadísticas.",
+  nextPending: "Solo los resultados aprobados cuentan en la tabla y en las estadísticas.",
+  existingDispute: "La disputa ya estaba abierta. No se añadió tu motivo.",
+  nextCorrection: "Si elegiste mal, abre una disputa y explica qué partido debe cambiar.",
+  nextAlternative: "Elige todos los partidos de tu alternativa.",
+  sameAlternative:
+    "Son los mismos partidos. Enviar esta selección confirma la propuesta del rival.",
+  differentAlternative: "La selección cambia. La organización resolverá la disputa.",
+  missingEvidence:
+    "Faltan partidos EA para comprobar la propuesta. Actualiza los candidatos antes de confirmar.",
+  resolveDenied: "No tienes permiso para responder por este equipo.",
+  resolveFailed: "No pudimos comprobar tu permiso. Actualiza la selección para reintentar.",
+  reversed: "Localía invertida",
+  candidateOfficial: (slot: number) => `Oficial · Partido ${slot}`,
+  candidateProposed: (slot: number) => `Propuesto · Partido ${slot}`,
+  sync: {
+    idle: "Sin sincronización de EA",
+    syncing: "Sincronizando con EA",
+    failed: "Falló la sincronización con EA. Conservamos los candidatos guardados.",
+    succeeded: "Sincronización de EA completada",
+  },
+  syncAction: "Sincronizar con EA",
+  syncCost:
+    "Sincronizar usa cupo de la organización. Actualizar candidatos solo consulta partidos guardados.",
+  syncProgress: "Los candidatos se actualizarán al terminar.",
+  syncCooldown: (time: string) => `Podrás volver a sincronizar el ${time}.`,
+  syncUnavailable:
+    "No pudimos iniciar la sincronización con EA. Inténtalo de nuevo en unos minutos.",
+  syncUnknown:
+    "No pudimos comprobar el estado de EA. Actualiza los candidatos antes de volver a sincronizar.",
+  syncQuota: "La organización agotó su cupo de sincronizaciones con EA.",
+  syncPartial: "Solo se inició parte de la sincronización. Se agotó el cupo de la organización.",
+  syncPlan: "Ver plan y uso",
+  syncPlanError: "No pudimos abrir el plan. Consúltalo en la web de Futrob.",
+  retryAt: (time: string) => `Próximo intento a partir de ${time}`,
+  administrative: {
+    manual_result: "Resultado administrativo",
+    walkover: "Victoria por incomparecencia",
+    administrative_defeat: "Derrota administrativa",
+  },
   vs: "VS",
   round: (number: number, total: number | null) =>
     total ? `Jornada ${number} de ${total}` : `Jornada ${number}`,
@@ -36,8 +84,7 @@ export const es = {
   slotUnassigned: "Sin partido EA asignado",
   slotUnmatched: "Los clubes de este partido EA no son los de ambos equipos.",
   slotClear: (slot: number) => `Quitar partido EA del partido ${slot}`,
-  previewNote:
-    "Solo en esta pantalla: no se guarda ni oficializa. El resultado cuenta cuando el rival confirma la propuesta.",
+  previewNote: "Borrador local. Puedes cambiar o quitar partidos antes de enviarlo.",
   previewIncomplete: "Asigna un partido EA a cada partido oficial para ver la serie.",
   previewAggregate: "Global",
   previewResult: "Resultado",
@@ -54,7 +101,7 @@ export const es = {
       ranges.map(({ from, to }) => `entre ${from} y ${to}`),
       "y",
     )}`,
-  candidatesUpdated: (time: string) => `Actualizado a las ${time}`,
+  candidatesUpdated: (time: string) => `Candidatos consultados a las ${time}`,
   candidatesRefresh: "Actualizar candidatos",
   candidatesRefreshFailed: "No pudimos actualizar. Ves los últimos candidatos cargados.",
   candidatesEmptyTitle: "Sin partidos EA todavía",
@@ -83,8 +130,7 @@ export const es = {
   candidateUsedIn: (slot: number) => `En partido ${slot}`,
   candidateUnused: "Sin usar",
   selectionTitle: "Selección oficial",
-  selectionDescription:
-    "Propón los partidos EA que cuentan, responde a la propuesta del rival o abre una disputa. Nada es oficial hasta que el rival confirma.",
+  selectionDescription: "Comprueba la hora, el marcador y la referencia EA de cada partido.",
   actingAs: "Actúas por",
   selectionLoading: "Cargando la selección oficial",
   selectionError: "No pudimos cargar la selección oficial.",
@@ -108,7 +154,7 @@ export const es = {
     voided: "Anulada",
   } satisfies Record<SelectionStatus | "none", string>,
   version: (version: number) => `Versión ${version}`,
-  deadline: (date: string) => `El rival puede responder hasta ${date}`,
+  deadline: (date: string) => `Plazo para responder hasta ${date}`,
   approved: "Resultado oficial aprobado",
   notOfficial: "Todavía no es un resultado oficial y no genera estadísticas.",
   noCommands: "No hay acciones disponibles para tu equipo en este estado.",
@@ -215,6 +261,8 @@ export const es = {
     switch (code ?? "") {
       case "results.reason_required":
         return "Escribe un motivo para continuar.";
+      case "results.administrative_origin_mismatch":
+        return "La decisión de origen ya no respalda este resultado. Cierra el formulario y revisa la sanción o la reprogramación.";
       case "results.invalid_selection":
         return "La selección no es válida. Revisa los partidos EA asignados.";
       case "results.duplicate_provider_match":
@@ -227,7 +275,7 @@ export const es = {
   },
   reviewTitle: "Revisión de la organización",
   reviewDescription:
-    "Revisa la disputa, toma el caso y decide. Solo lo ve quien aprueba resultados y no se publica.",
+    "Revisa el expediente y decide el resultado. Solo lo ve quien aprueba resultados y no se publica.",
   reviewLoading: "Cargando el expediente",
   reviewError: "No pudimos cargar el expediente.",
   reviewForbidden: "No puedes revisar disputas de este enfrentamiento.",
@@ -238,7 +286,48 @@ export const es = {
   reviewNoCommands: "No hay decisiones pendientes para la organización en este estado.",
   reviewReasonHelp:
     "Obligatorio. Queda en el historial y lo verán ambos equipos. Máximo 1000 caracteres.",
+  correctionHint: "Para corregir el marcador, anula el resultado y registra uno nuevo.",
+  decisionType: "Tipo de decisión",
+  manualResult: "Resultado manual",
+  winner: "Equipo ganador",
+  manualScore: "Marcador administrativo",
+  eaMatch: "Partido EA",
+  goalsFor: (team: string) => `Goles de ${team}`,
+  reviewResult: "Revisar resultado",
+  recordWalkover: "Oficializar walkover",
+  walkoverApproved: "Walkover oficializado. Ya cuenta para la clasificación.",
+  walkoverOrigin: "La resolución de la reprogramación fija el ganador de este walkover.",
+  editResult: "Editar resultado",
+  adminReason: "Explica la decisión. Solo la ven quienes aprueban resultados.",
+  voidReason: "Explica por qué se anula. El motivo queda en la auditoría.",
+  confirmResult: "Confirmo que se aplica de inmediato. Para corregirlo tendré que anularlo.",
+  metricsNote:
+    "Los marcadores administrativos cuentan para la tabla y el cuadro, sin sumar estadísticas de jugadores ni de equipo.",
+  resultMissing: {
+    kind: "Elige el tipo de decisión.",
+    winner: "Elige el equipo ganador.",
+    score: "Escribe de 0 a 99 goles por equipo en cada marcador.",
+    provider_match: "Elige un partido EA disponible o escribe el marcador.",
+    administrative_slot: "Esta decisión requiere al menos un marcador administrativo.",
+    contradiction: "Cada marcador administrativo debe favorecer al ganador.",
+    confirmation: "Confirma la decisión para continuar.",
+  },
   review: {
+    record_administrative_result: {
+      trigger: "Registrar resultado administrativo",
+      title: "Resultado administrativo",
+      description: "Oficializa el resultado sin acuerdo de los equipos.",
+      submit: "Oficializar resultado",
+      success: "Resultado administrativo oficializado.",
+    },
+    void: {
+      trigger: "Anular resultado",
+      title: "Anular el resultado oficial",
+      description:
+        "Se retira de la tabla, las estadísticas y el cuadro. Se conserva el historial y podrás registrar otro resultado.",
+      submit: "Confirmar anulación",
+      success: "Resultado anulado. Puedes registrar otro resultado.",
+    },
     review_dispute: {
       trigger: "Tomar el caso",
       title: "Tomar el caso",
@@ -262,7 +351,7 @@ export const es = {
       submit: "Devolver a selección",
       success: "Caso devuelto a selección.",
     },
-  } satisfies Record<OperatorCommand, CommandCopy>,
+  } satisfies Record<OperatorCommand | "record_administrative_result" | "void", CommandCopy>,
   reviewChoose: "Propuesta que apruebas",
   reviewChooseRequired: "Elige la propuesta que vas a aprobar.",
   reviewFlags: "Avisos de integridad de esta propuesta",
@@ -305,8 +394,9 @@ export function formatInCompetitionZone(
   }).format(new Date(iso));
 }
 
-export function formatClock(epochMs: number, language: MobileLanguage): string {
+export function formatClock(epochMs: number, language: MobileLanguage, timeZone: string): string {
   return new Intl.DateTimeFormat(language === "en" ? "en-GB" : "es", {
     timeStyle: "short",
+    timeZone,
   }).format(new Date(epochMs));
 }

@@ -1,4 +1,4 @@
-import { AppState, type AppStateStatus } from "react-native";
+import { mockAppState } from "../../../test/app-state";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -149,6 +149,54 @@ function competitionApi(allowed: readonly string[], routes: Record<string, FakeR
   });
 }
 
+function standingsApi() {
+  const row = (position: number, teamId: string, points: number) => ({
+    position,
+    teamId,
+    played: 1,
+    wins: points === 3 ? 1 : 0,
+    draws: 0,
+    losses: points === 3 ? 0 : 1,
+    goalsFor: 1,
+    goalsAgainst: 0,
+    goalDifference: points === 3 ? 1 : -1,
+    points,
+    form: [],
+  });
+  const group = (groupId: string, label: string, rows: ReturnType<typeof row>[]) => ({
+    stageId: "groups",
+    stageKind: "groups" as const,
+    stageOrder: 1,
+    groupId,
+    groupLabel: label,
+    qualifyingSpots: 1,
+    rows,
+  });
+  const tables = [
+    group("g1", "A", [row(1, "t1", 3), row(2, "t2", 0)]),
+    group("g2", "B", [row(1, "t3", 3), row(2, "t4", 0)]),
+  ];
+  return competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.statisticsRead], {
+    [`${COMPETITION}/standings`]: json({
+      standings: {
+        competitionId: "competition-liga",
+        organizationId: "org-1",
+        formulaVersion: "points-gd-gf-v1",
+        tables,
+        rows: tables[0]!.rows,
+        sourceRevisionMax: 1,
+        updatedAt: at,
+        playoffSpots: 1,
+        swiss: null,
+      },
+    }),
+    [`${COMPETITION}/team-management`]: json({
+      items: [team("t1", "Rayo"), team("t2", "Norte"), team("t3", "Sur"), team("t4", "Este")],
+      nextCursor: null,
+    }),
+  });
+}
+
 beforeEach(async () => {
   await saveSession({
     token: "session-token",
@@ -160,13 +208,68 @@ afterEach(async () => {
   cleanupApp();
   await clearSession();
   await SecureStore.deleteItemAsync("futrob.mobile.language");
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("competition read views", () => {
-  it.each(["fixture", "bracket"])("shows the rescheduled encounter kickoff in %s", async (view) => {
+  it("opens only the team schedule without competition-wide encounter access and returns to it", async () => {
+    const user = userEvent.setup();
+    const api = competitionApi([MOBILE_PERMISSION.competitionsRead], {
+      [`${COMPETITION}/encounters`]: json({
+        competition: { id: "competition-liga", name: "Liga", timeZone: "America/Lima" },
+        encounters: [
+          {
+            encounterId: "round:1:encounter:2",
+            round: { id: "r1", number: 1, total: 3, stage: { id: "s1", kind: "league", order: 1 } },
+            home: { teamId: "t1", name: "Rayo" },
+            away: { teamId: "t2", name: "Norte" },
+            scheduledStartAt: at,
+            officialMatchCount: 2,
+            resolutionMode: "aggregate_score",
+            status: "awaiting_result",
+            score: null,
+            administrativeKind: null,
+          },
+        ],
+      }),
+      "/organizations/org-1/encounters/round%3A1%3Aencounter%3A2/match-center": () =>
+        Response.json({}, { status: 404 }),
+    });
+    renderApp(`${ROOT}/fixture`);
+    const row = await screen.findByRole("button", { name: /Rayo vs Norte/ });
+    expect(screen.getByText(/1 oct 2026, 13:00/)).toBeTruthy();
+    await user.click(row);
+    expect(currentLocation()?.pathname).toBe(`${ROOT}/encounters/round%3A1%3Aencounter%3A2`);
+    await screen.findByText("Enfrentamiento no disponible");
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    expect(await screen.findByRole("button", { name: /Rayo vs Norte/ })).toBeTruthy();
+    expect(api.requests.some(({ path }) => path.endsWith("/fixture"))).toBe(false);
+  });
+
+  it("distinguishes an empty team schedule from a missing competition", async () => {
     competitionApi([MOBILE_PERMISSION.competitionsRead], {
+      [`${COMPETITION}/encounters`]: json({
+        competition: { id: "competition-liga", name: "Liga", timeZone: "America/Lima" },
+        encounters: [],
+      }),
+    });
+    renderApp(`${ROOT}/fixture`);
+    expect(await screen.findByText("Aún no tienes enfrentamientos")).toBeTruthy();
+  });
+
+  it.each(["fixture", "bracket"])("does not read %s without access", async (view) => {
+    const api = competitionApi([]);
+    renderApp(`${ROOT}/${view}`);
+    expect(await screen.findByText("No tienes acceso")).toBeTruthy();
+    expect(api.requests.some(({ path }) => /\/(fixture|encounters)$/.test(path))).toBe(false);
+  });
+
+  it.each(["fixture", "bracket"])("shows the rescheduled encounter kickoff in %s", async (view) => {
+    const user = userEvent.setup();
+    competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.encountersRead], {
+      "/organizations/org-1/encounters/e-1/match-center": () => Response.json({}, { status: 403 }),
       [`${COMPETITION}/fixture`]: json({
         ...fixture,
         fixture: {
@@ -180,10 +283,15 @@ describe("competition read views", () => {
     expect(await screen.findByText("Rayo vs Norte")).toBeTruthy();
     expect(screen.getByText(/^Final ·/)).toBeTruthy();
     expect(screen.getByText(/2 oct 2026, 16:30/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Rayo vs Norte/ }));
+    expect(currentLocation()?.pathname).toBe(`${ROOT}/encounters/e-1`);
+    expect(await screen.findByText("Enfrentamiento no disponible")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    expect(currentLocation()?.pathname).toBe(`${ROOT}/${view}`);
   });
 
   it("says there is no schedule yet instead of an empty list", async () => {
-    competitionApi([MOBILE_PERMISSION.competitionsRead], {
+    competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.encountersRead], {
       [`${COMPETITION}/fixture`]: json({ fixture: null, teams: [] }),
     });
     renderApp(`${ROOT}/fixture`);
@@ -199,52 +307,59 @@ describe("competition read views", () => {
     expect(api.requests.some((request) => request.path.endsWith("/standings"))).toBe(false);
   });
 
+  it("refreshes the open table after approval elsewhere and stops on loss of access", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const path = `${COMPETITION}/standings`;
+    const api = standingsApi();
+    const reads = () => api.requests.filter((request) => request.path === path);
+    const approved = api.routes[path]!;
+    api.routes[path] = json({ standings: null });
+    renderApp(`${ROOT}/standings`);
+    expect(await screen.findByText("Aún no hay clasificación oficial")).toBeTruthy();
+
+    api.routes[path] = approved;
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(reads()).toHaveLength(2);
+    expect(await screen.findByLabelText(/Rayo: 3 puntos/)).toBeTruthy();
+
+    api.routes[path] = () => Response.json({}, { status: 403 });
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(await screen.findByText("No tienes acceso a la clasificación")).toBeTruthy();
+    expect(screen.queryByText("Rayo")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(reads()).toHaveLength(3);
+  });
+
+  it.each(["tab", "app"])(
+    "pauses standings while the %s is hidden and checks once on return",
+    async (surface) => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const appStateChanged = mockAppState();
+      const visible = (show: boolean) =>
+        surface === "tab"
+          ? setTestScreenFocused(show)
+          : appStateChanged(show ? "active" : "background");
+      const api = standingsApi();
+      const reads = () => api.requests.filter((request) => request.path.endsWith("/standings"));
+      const client = createMobileQueryClient();
+      const route = renderApp(`${ROOT}/standings`, { queryClient: client });
+      expect(await screen.findByText("Rayo")).toBeTruthy();
+
+      await act(async () => visible(false));
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(reads()).toHaveLength(1);
+      await act(async () => visible(true));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(reads()).toHaveLength(2);
+      route.unmount();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(reads()).toHaveLength(2);
+      client.clear();
+    },
+  );
+
   it("shows each group as its own table with its own cut (#359)", async () => {
-    const row = (position: number, teamId: string, points: number) => ({
-      position,
-      teamId,
-      played: 1,
-      wins: points === 3 ? 1 : 0,
-      draws: 0,
-      losses: points === 3 ? 0 : 1,
-      goalsFor: 1,
-      goalsAgainst: 0,
-      goalDifference: points === 3 ? 1 : -1,
-      points,
-      form: [],
-    });
-    const group = (groupId: string, label: string, rows: ReturnType<typeof row>[]) => ({
-      stageId: "groups",
-      stageKind: "groups" as const,
-      stageOrder: 1,
-      groupId,
-      groupLabel: label,
-      qualifyingSpots: 1,
-      rows,
-    });
-    const tables = [
-      group("g1", "A", [row(1, "t1", 3), row(2, "t2", 0)]),
-      group("g2", "B", [row(1, "t3", 3), row(2, "t4", 0)]),
-    ];
-    competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.statisticsRead], {
-      [`${COMPETITION}/standings`]: json({
-        standings: {
-          competitionId: "competition-liga",
-          organizationId: "org-1",
-          formulaVersion: "points-gd-gf-v1",
-          tables,
-          rows: tables[0]!.rows,
-          sourceRevisionMax: 1,
-          updatedAt: at,
-          playoffSpots: 1,
-          swiss: null,
-        },
-      }),
-      [`${COMPETITION}/team-management`]: json({
-        items: [team("t1", "Rayo"), team("t2", "Norte"), team("t3", "Sur"), team("t4", "Este")],
-        nextCursor: null,
-      }),
-    });
+    standingsApi();
     renderApp(`${ROOT}/standings`);
 
     expect(await screen.findByText("Grupo A")).toBeTruthy();
@@ -271,21 +386,13 @@ describe("competition read views", () => {
 
 for (const trigger of ["screen focus", "app active"] as const) {
   it(`refreshes stale competition data on ${trigger} without remounting`, async () => {
-    const appStateListeners = new Set<(state: AppStateStatus) => void>();
-    const appStateChanged = (state: AppStateStatus) => {
-      for (const listener of [...appStateListeners]) listener(state);
-    };
-    vi.spyOn(AppState, "addEventListener").mockImplementation((_event, listener) => {
-      appStateListeners.add(listener);
-      return {
-        remove: () => {
-          appStateListeners.delete(listener);
-        },
-      };
-    });
-    const api = competitionApi([MOBILE_PERMISSION.competitionsRead], {
-      [`${COMPETITION}/fixture`]: json(fixture),
-    });
+    const appStateChanged = mockAppState();
+    const api = competitionApi(
+      [MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.encountersRead],
+      {
+        [`${COMPETITION}/fixture`]: json(fixture),
+      },
+    );
     const client = createMobileQueryClient();
     renderApp(`${ROOT}/fixture`, { queryClient: client });
     expect(await screen.findByText("Rayo vs Norte")).toBeTruthy();

@@ -8,7 +8,8 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import "@/styles.css";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -16,10 +17,12 @@ import {
   publicBracketFixture,
   publicCalendarFixture,
   publicCompetitionFixture,
+  publicCoverStandingsFixture,
   publicRankingFixture,
   publicRulesFixture,
   publicGroupStandingsFixture,
   publicStandingsFixture,
+  publicTeamFixture,
 } from "./public-portal.fixtures.ts";
 import { PortalCalendarView } from "./public-portal-calendar.tsx";
 import { coverLeadersFromRankings, PortalCoverView } from "./public-portal-cover.tsx";
@@ -32,8 +35,18 @@ import { PortalRankingView, PortalStandingsView } from "./public-portal-tables.t
 
 type Scenario =
   | "cover"
+  | "beforeKickoff"
+  | "finished"
+  | "finishedEmpty"
+  | "finishedNoTeams"
+  | "coverEmpty"
+  | "knockout"
+  | "paused"
+  | "sixRounds"
+  | "teamCalendar"
   | "calendar"
   | "noFixture"
+  | "noFixtureOrTeams"
   | "standings"
   | "standingsGroups"
   | "standingsEmpty"
@@ -44,6 +57,8 @@ type Scenario =
   | "rankings"
   | "rankingsEmpty"
   | "rules"
+  | "rulesEmpty"
+  | "rulesSwiss"
   | "loadingCover"
   | "loadingCalendar"
   | "loadingStandings"
@@ -57,13 +72,131 @@ type Scenario =
 
 const CALENDAR = { timeZone: "America/Lima", entries: publicCalendarFixture };
 const NO_CALENDAR = { timeZone: "America/Lima", entries: [] };
-const COVER_LEADERS = coverLeadersFromRankings([publicRankingFixture]);
-const COVER_PROGRESS = portalCalendarProgress(publicCalendarFixture, "published");
+const FINISHED_STANDINGS = {
+  ...publicStandingsFixture,
+  rows: [
+    ...publicStandingsFixture.rows.map((row) =>
+      row.position === 1
+        ? { ...row, played: 2, wins: 2, goalsFor: 3, points: 6, goalDifference: 2 }
+        : {
+            ...row,
+            played: 2,
+            wins: 1,
+            goalsFor: 2,
+            points: 2,
+            goalDifference: 0,
+            pointsDeducted: 1,
+            teamRef: publicTeamFixture.ref,
+          },
+    ),
+    {
+      teamName: "Unión Oeste",
+      position: 3,
+      played: 2,
+      wins: 0,
+      draws: 0,
+      losses: 2,
+      goalsFor: 0,
+      goalsAgainst: 2,
+      goalDifference: -2,
+      points: 0,
+      form: [],
+    },
+  ],
+};
+const COVER_LEADERS = coverLeadersFromRankings([
+  publicRankingFixture,
+  {
+    ...publicRankingFixture,
+    kind: "assister",
+    rows: publicRankingFixture.rows.map((row) => ({ ...row, value: 3 })),
+  },
+  {
+    ...publicRankingFixture,
+    kind: "rating",
+    rows: publicRankingFixture.rows.slice(0, 1).map((row) => ({ ...row, value: 8.75 })),
+  },
+]);
+function competitionFor(scenario: Scenario) {
+  if (scenario === "finishedEmpty" || scenario === "finishedNoTeams")
+    return {
+      ...publicCompetitionFixture,
+      status: "finished" as const,
+      approvedTeamCount:
+        scenario === "finishedNoTeams" ? 0 : publicCompetitionFixture.approvedTeamCount,
+    };
+  if (scenario === "noFixtureOrTeams" || scenario === "teamsEmpty") {
+    return { ...publicCompetitionFixture, approvedTeamCount: 0 };
+  }
+  if (scenario === "cover")
+    return {
+      ...publicCompetitionFixture,
+      approvedTeamCount: publicCoverStandingsFixture.rows.length,
+    };
+  if (scenario === "rulesSwiss") return { ...publicCompetitionFixture, format: "swiss" as const };
+  if (scenario === "finished")
+    return {
+      ...publicCompetitionFixture,
+      status: "finished" as const,
+      format: "league" as const,
+      championName: "Atlético Norte",
+    };
+  if (scenario === "paused") return { ...publicCompetitionFixture, status: "paused" as const };
+  if (scenario === "knockout") return { ...publicCompetitionFixture, format: "knockout" as const };
+  return publicCompetitionFixture;
+}
+
+function calendarFor(scenario: Scenario) {
+  if (scenario === "sixRounds") {
+    return {
+      ...CALENDAR,
+      entries: Array.from({ length: 6 }, (_, index) => ({
+        ...publicCalendarFixture[0]!,
+        roundNumber: index + 1,
+      })),
+    };
+  }
+  if (
+    scenario === "finishedEmpty" ||
+    scenario === "finishedNoTeams" ||
+    scenario === "coverEmpty" ||
+    scenario === "noFixture" ||
+    scenario === "noFixtureOrTeams" ||
+    scenario === "teamsEmpty"
+  ) {
+    return NO_CALENDAR;
+  }
+  if (scenario === "beforeKickoff")
+    return {
+      ...CALENDAR,
+      entries: publicCalendarFixture.map((entry) => ({
+        ...entry,
+        status: "scheduled" as const,
+        score: null,
+      })),
+    };
+  if (scenario === "finished")
+    return {
+      ...CALENDAR,
+      entries: publicCalendarFixture.filter((entry) => entry.status === "official"),
+    };
+  return CALENDAR;
+}
 
 const SECTION_OF: Record<Exclude<Scenario, "notFound">, PortalSection> = {
   cover: "cover",
+  beforeKickoff: "cover",
+  finished: "cover",
+  finishedEmpty: "cover",
+  finishedNoTeams: "cover",
+  coverEmpty: "cover",
+  knockout: "cover",
+  paused: "cover",
   calendar: "calendar",
+  teamCalendar: "calendar",
+  sixRounds: "calendar",
   noFixture: "calendar",
+  noFixtureOrTeams: "calendar",
   standings: "standings",
   standingsGroups: "standings",
   standingsEmpty: "standings",
@@ -74,6 +207,8 @@ const SECTION_OF: Record<Exclude<Scenario, "notFound">, PortalSection> = {
   rankings: "rankings",
   rankingsEmpty: "rankings",
   rules: "rules",
+  rulesSwiss: "rules",
+  rulesEmpty: "rules",
   loadingCover: "cover",
   loadingCalendar: "calendar",
   loadingStandings: "standings",
@@ -87,19 +222,61 @@ const SECTION_OF: Record<Exclude<Scenario, "notFound">, PortalSection> = {
 
 function body(scenario: Exclude<Scenario, "notFound">): ReactNode {
   switch (scenario) {
-    case "cover":
+    case "beforeKickoff":
+    case "finishedEmpty":
+    case "finishedNoTeams":
+    case "coverEmpty":
+    case "knockout":
+    case "paused":
+    case "finished":
+    case "cover": {
+      const calendar = calendarFor(scenario);
+      const official = calendar.entries.some((entry) => entry.status === "official");
       return (
         <PortalCoverView
-          calendar={CALENDAR}
-          leaders={COVER_LEADERS}
+          calendar={calendar}
+          competition={competitionFor(scenario)}
+          leaders={official ? COVER_LEADERS : []}
           portalRef={portalRefFixture}
-          standings={publicStandingsFixture}
+          standings={
+            scenario === "cover"
+              ? publicCoverStandingsFixture
+              : scenario === "finished"
+                ? FINISHED_STANDINGS
+                : official && scenario !== "knockout"
+                  ? {
+                      ...publicStandingsFixture,
+                      rows: publicStandingsFixture.rows.map((row) =>
+                        row.teamName === publicTeamFixture.name
+                          ? { ...row, teamRef: publicTeamFixture.ref }
+                          : row,
+                      ),
+                    }
+                  : null
+          }
         />
       );
+    }
+    case "teamCalendar":
+      return (
+        <PortalCalendarView
+          portalRef={portalRefFixture}
+          calendar={CALENDAR}
+          team={publicTeamFixture.name}
+        />
+      );
+    case "sixRounds":
     case "calendar":
-      return <PortalCalendarView calendar={CALENDAR} />;
+      return <PortalCalendarView portalRef={portalRefFixture} calendar={calendarFor(scenario)} />;
     case "noFixture":
-      return <PortalCalendarView calendar={NO_CALENDAR} />;
+    case "noFixtureOrTeams":
+      return (
+        <PortalCalendarView
+          approvedTeamCount={competitionFor(scenario).approvedTeamCount}
+          calendar={NO_CALENDAR}
+          portalRef={portalRefFixture}
+        />
+      );
     case "standings":
       return <PortalStandingsView standings={publicStandingsFixture} />;
     case "standingsGroups":
@@ -107,36 +284,74 @@ function body(scenario: Exclude<Scenario, "notFound">): ReactNode {
     case "standingsEmpty":
       return (
         <PortalStandingsView
+          portalRef={portalRefFixture}
           standings={{ tables: [], rows: [], swiss: null, qualifyingSpots: null, updatedAt: null }}
         />
       );
     case "bracket":
       return <PortalBracketView bracket={publicBracketFixture} format="league-playoffs" />;
     case "bracketEmpty":
-      return <PortalBracketView bracket={null} format="league-playoffs" />;
+      return (
+        <PortalBracketView bracket={null} format="league-playoffs" portalRef={portalRefFixture} />
+      );
     case "teams":
       return (
         <PortalTeamsView
           portalRef={portalRefFixture}
-          standings={publicStandingsFixture}
-          teams={["Atlético Norte", "Deportivo Este", "Real Sur", "Unión Oeste"].map((name) => ({
-            name,
-          }))}
+          standings={publicGroupStandingsFixture}
+          teams={publicGroupStandingsFixture.tables.flatMap(({ rows }) =>
+            rows.map(({ teamName: name }) =>
+              name === publicTeamFixture.name ? { name, ref: publicTeamFixture.ref } : { name },
+            ),
+          )}
         />
       );
     case "teamsEmpty":
-      return <PortalTeamsView teams={[]} />;
+      return (
+        <PortalTeamsView
+          competition={competitionFor(scenario)}
+          portalRef={portalRefFixture}
+          teams={[]}
+        />
+      );
     case "rankings":
       return <PortalRankingView portalRef={portalRefFixture} ranking={publicRankingFixture} />;
     case "rankingsEmpty":
       return (
         <PortalRankingView
           portalRef={portalRefFixture}
+          progress={portalCalendarProgress(
+            calendarFor(scenario).entries,
+            competitionFor(scenario).status,
+          )}
           ranking={{ kind: "assister", rows: [], updatedAt: null }}
         />
       );
     case "rules":
-      return <PortalRulesView rules={publicRulesFixture} />;
+      return <PortalRulesView portalRef={portalRefFixture} rules={publicRulesFixture} />;
+    case "rulesEmpty":
+      return (
+        <PortalRulesView
+          portalRef={portalRefFixture}
+          approvedTeamCount={competitionFor(scenario).approvedTeamCount}
+          progress={portalCalendarProgress(
+            calendarFor(scenario).entries,
+            competitionFor(scenario).status,
+          )}
+          rules={{ ...publicRulesFixture, teams: null, stages: [], maxRosterSize: null }}
+        />
+      );
+    case "rulesSwiss":
+      return (
+        <PortalRulesView
+          portalRef={portalRefFixture}
+          rules={{
+            ...publicRulesFixture,
+            format: "swiss",
+            stages: publicRulesFixture.stages.filter(({ stage }) => stage === "regular"),
+          }}
+        />
+      );
     case "loadingCover":
       return <PortalSectionLoading portalRef={portalRefFixture} section="cover" />;
     case "loadingCalendar":
@@ -170,6 +385,7 @@ function PortalStory({
   readonly scenario: Scenario;
 }) {
   const router = useMemo(() => {
+    const competition = competitionFor(scenario);
     const rootRoute = createRootRoute({ component: Outlet });
     const home = createRoute({
       getParentRoute: () => rootRoute,
@@ -186,9 +402,11 @@ function PortalStory({
           body(scenario)
         ) : (
           <PublicPortalLayout
-            competition={publicCompetitionFixture}
+            competition={competition}
+            championName={competition.championName ?? null}
+            coverWithoutFixtures={scenario === "coverEmpty"}
             portalRef={portalRefFixture}
-            progress={COVER_PROGRESS}
+            progress={portalCalendarProgress(calendarFor(scenario).entries, competition.status)}
             section={SECTION_OF[scenario]}
           >
             {body(scenario)}
@@ -219,8 +437,18 @@ const meta = {
       control: "select",
       options: [
         "cover",
+        "beforeKickoff",
+        "finished",
+        "finishedEmpty",
+        "finishedNoTeams",
+        "coverEmpty",
+        "paused",
+        "knockout",
         "calendar",
+        "teamCalendar",
+        "sixRounds",
         "noFixture",
+        "noFixtureOrTeams",
         "standings",
         "standingsGroups",
         "standingsEmpty",
@@ -231,6 +459,8 @@ const meta = {
         "rankings",
         "rankingsEmpty",
         "rules",
+        "rulesSwiss",
+        "rulesEmpty",
         "loadingCover",
         "loadingCalendar",
         "loadingStandings",
@@ -258,17 +488,144 @@ export const Cover: Story = {
     await expect(
       canvas.findByRole("heading", { level: 1, name: "Liga Norte Apertura" }),
     ).resolves.toBeVisible();
-    await expect(canvas.findByRole("region", { name: "Podio oficial" })).resolves.toBeVisible();
+    await expect(
+      canvas.findByRole("article", { name: "Próximo enfrentamiento" }),
+    ).resolves.toBeVisible();
     const scores = await canvas.findAllByLabelText("Resultado oficial 2–1");
-    await expect(scores.length).toBeGreaterThan(0);
-    // Only spectator share button; no operator actions (UX-PUB-001).
-    const buttons = canvas.getAllByRole("button");
-    await expect(buttons).toHaveLength(1);
-    await expect(buttons[0]).toHaveAccessibleName("Compartir");
+    await expect(scores).toHaveLength(1);
+    const featured = within(canvas.getByRole("article", { name: "Partido destacado" }));
+    const next = within(canvas.getByRole("article", { name: "Próximo enfrentamiento" }));
+    await expect(next.getByText("Torneo · Lima")).toBeVisible();
+    await expect(next.getByText("20:00")).toBeVisible();
+    await expect(next.getByText(/9 nov/)).toBeVisible();
+    await expect(
+      next.getByRole("link", { name: "Ver partidos de Deportivo Este" }),
+    ).toHaveAttribute("href", "/liga-norte/cmp_apertura/calendar?team=Deportivo+Este");
+    await expect(featured.getByRole("link", { name: "Ver partidos de Real Sur" })).toHaveAttribute(
+      "href",
+      "/liga-norte/cmp_apertura/calendar?team=Real+Sur",
+    );
+    await expect(canvas.getByRole("link", { name: "Real Sur" })).toHaveAttribute(
+      "href",
+      "/liga-norte/cmp_apertura/teams/Zk3pQ9wX1aB2",
+    );
+    const standings = within(canvas.getByRole("table"));
+    await expect(standings.getByText("1 equipo intermedio")).toBeVisible();
+    await expect(standings.getByText("2 equipos intermedios")).toBeVisible();
+    // Only the spectator share action and, on phones, the section picker (UX-PUB-001).
+    await expect(canvas.getByRole("button", { name: "Compartir" })).toBeVisible();
+    for (const button of canvas.getAllByRole("button")) {
+      await expect(button).toHaveAccessibleName(/^(Compartir|Ver todas las secciones)$/);
+    }
+  },
+};
+export const BeforeKickoff: Story = { name: "Antes de jugar", args: { scenario: "beforeKickoff" } };
+export const Finished: Story = { name: "Finalizada", args: { scenario: "finished" } };
+export const FinishedEmpty: Story = {
+  name: "Finalizada sin resultados",
+  args: { scenario: "finishedEmpty" },
+};
+export const FinishedNoTeams: Story = {
+  name: "Finalizada sin resultados ni equipos",
+  args: { scenario: "finishedNoTeams" },
+};
+export const CoverEmpty: Story = {
+  name: "Portada sin calendario",
+  args: { scenario: "coverEmpty" },
+};
+export const Knockout: Story = { name: "Eliminatoria", args: { scenario: "knockout" } };
+export const Paused: Story = { name: "En pausa", args: { scenario: "paused" } };
+export const TeamCalendar: Story = {
+  name: "Calendario de un equipo",
+  args: { scenario: "teamCalendar" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const summary = within(await canvas.findByRole("region", { name: "Ver partidos de Real Sur" }));
+    const next = within(summary.getByRole("article", { name: "Próximo enfrentamiento" }));
+    await expect(next.getByText("Torneo · Lima")).toBeVisible();
+    await expect(next.getByText("20:00")).toBeVisible();
+    await expect(next.getByRole("link", { name: "Ver partidos de Deportivo Este" })).toBeVisible();
+  },
+};
+export const TeamCalendarRecovery: Story = {
+  name: "Recuperar el calendario del equipo",
+  args: { scenario: "teamCalendar" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole("tab", { name: "Agenda" }));
+    const toggle = canvas.queryByRole("button", { name: "Jornada y estado" });
+    if (toggle) await userEvent.click(toggle);
+    await userEvent.click(canvas.getByRole("combobox", { name: "Filtrar por estado" }));
+    await userEvent.click(await page.findByRole("option", { name: "Pendiente de resultado" }));
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Ver los 2 partidos de Real Sur" }),
+    );
+    await expect(
+      await canvas.findByRole("region", { name: "Ver partidos de Real Sur" }),
+    ).toHaveFocus();
+    await expect(canvas.getByRole("tab", { name: "Agenda" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   },
 };
 export const Calendar: Story = { name: "Calendario y resultados", args: { scenario: "calendar" } };
+export const LargeTextRoundPicker: Story = {
+  name: "Seis jornadas · texto al 200 %",
+  args: { scenario: "sixRounds" },
+  globals: { viewport: { value: "phone360" } },
+  parameters: {
+    viewport: {
+      options: { phone360: { name: "Phone 360", styles: { width: "360px", height: "800px" } } },
+    },
+  },
+  beforeEach: () => {
+    const root = document.documentElement;
+    const previous = root.style.fontSize;
+    root.style.fontSize = "200%";
+    return () => {
+      root.style.fontSize = previous;
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const canvas = within(canvasElement);
+    const trigger = await canvas.findByRole("button", { name: "Jornada 1" });
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    const filters = canvas.getByRole("button", { name: "Jornada y estado" });
+    await expect(filters).toBeVisible();
+    await expect(filters.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    await userEvent.click(trigger);
+    const popup = await page.findByRole("dialog", { name: "Ir a otra jornada" });
+    const rounds = within(popup).getAllByRole("link");
+    await expect(rounds).toHaveLength(6);
+    await expect(popup.scrollWidth).toBeLessThanOrEqual(popup.clientWidth);
+    const bounds = popup.getBoundingClientRect();
+    for (const round of rounds) {
+      const box = round.getBoundingClientRect();
+      await expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+      await expect(box.right).toBeLessThanOrEqual(bounds.right);
+      await expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    const first = rounds[0]!;
+    const below = rounds.find((round) => round.offsetTop > first.offsetTop);
+    await expect(below).toBeDefined();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(below).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    await expect(first).toHaveFocus();
+    await userEvent.keyboard("{End}");
+    await expect(rounds.at(-1)).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+  },
+};
 export const NoFixture: Story = { name: "Sin fixture", args: { scenario: "noFixture" } };
+export const NoFixtureOrTeams: Story = {
+  name: "Sin partidos ni equipos",
+  args: { scenario: "noFixtureOrTeams" },
+};
 export const Standings: Story = { name: "Tabla", args: { scenario: "standings" } };
 export const StandingsGroups: Story = {
   name: "Tabla por grupos",
@@ -282,6 +639,23 @@ export const StandingsGroups: Story = {
 };
 export const StandingsEmpty: Story = { name: "Tabla vacía", args: { scenario: "standingsEmpty" } };
 export const Bracket: Story = { name: "Bracket", args: { scenario: "bracket" } };
+export const BracketTeam: Story = {
+  name: "Eliminatorias por equipo",
+  args: { scenario: "bracket" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("combobox", { name: "Seguir a un equipo" }));
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole("option", { name: "Real Sur" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Lista" }));
+    const match = within(await canvas.findByRole("region", { name: "Ronda 2 · Cruce 1" }));
+    await expect(match.getByText("Ganador del cruce 1 (ronda 1)")).toBeVisible();
+    await expect(match.getByText("Torneo · Lima")).toBeVisible();
+    await expect(match.getByText("20:00")).toBeVisible();
+    await expect(canvas.getByText("Descanso")).toBeVisible();
+    await expect(canvas.queryByText("1.º de la fase anterior")).toBeNull();
+  },
+};
 export const BracketEmpty: Story = {
   name: "Bracket sin cuadro",
   args: { scenario: "bracketEmpty" },
@@ -290,6 +664,11 @@ export const Teams: Story = { name: "Equipos", args: { scenario: "teams" } };
 export const TeamsEmpty: Story = { name: "Equipos vacío", args: { scenario: "teamsEmpty" } };
 export const Rankings: Story = { name: "Rankings", args: { scenario: "rankings" } };
 export const RankingsEmpty: Story = { name: "Ranking vacío", args: { scenario: "rankingsEmpty" } };
+export const RulesSwiss: Story = { name: "Reglamento suizo", args: { scenario: "rulesSwiss" } };
+export const RulesEmpty: Story = {
+  name: "Reglamento sin publicar",
+  args: { scenario: "rulesEmpty" },
+};
 export const Rules: Story = { name: "Reglamento", args: { scenario: "rules" } };
 export const LoadingCover: Story = { name: "Cargando portada", args: { scenario: "loadingCover" } };
 export const LoadingCalendar: Story = {
@@ -327,13 +706,10 @@ export const LoadingRankings: Story = {
   args: { scenario: "loadingRankings" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      canvas.findByRole("navigation", { name: "Tipo de ranking" }),
-    ).resolves.toBeVisible();
-    await expect(canvas.findByText("Goleadores")).resolves.toBeVisible();
-    await expect(
-      canvas.getByRole("navigation", { name: "Tipo de ranking" }).querySelector("a"),
-    ).toBeNull();
+    const kinds = await canvas.findByRole("navigation", { name: "Tipo de ranking" });
+    await expect(kinds).toBeVisible();
+    await expect(within(kinds).getByText("Goleadores")).toBeVisible();
+    await expect(within(kinds).queryByRole("link")).toBeNull();
     const table = canvasElement.querySelector("[data-slot='table-container']");
     await expect(table).toHaveAttribute("tabindex", "-1");
   },

@@ -1,10 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type {
-  EncounterViewDto,
-  MatchCenterSelectionSectionDto,
-  OfficialSelectionCommandResponse,
-} from "@futrob/api-contracts";
-import { administrativeRequestOf } from "@futrob/sdk";
+import type { EncounterViewDto, MatchCenterSelectionSectionDto } from "@futrob/api-contracts";
+import { sendOperatorIntent } from "@futrob/sdk";
 import { RESULT_PERMISSION } from "@futrob/results";
 import { allowedPermissionSet, getEffectiveAccess } from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -12,7 +8,6 @@ import type { AdministrativeEntry } from "./administrative-entry.ts";
 import type { DisputeReviewState, ReviewIntent } from "./dispute-review-section.tsx";
 import { officialSelectionBrowserClient } from "./official-selection-browser-client.ts";
 import { useSelectionRead } from "./official-selection-queries.ts";
-import type { Attempt } from "./selection-draft.ts";
 
 const APPROVES_RESULTS = [RESULT_PERMISSION.resultApprove];
 
@@ -70,7 +65,12 @@ export function useDisputeReview({
       officialSelectionBrowserClient().getOperatorOfficialSelection(organizationId, encounterId, {
         signal,
       }),
-    send: (attempt) => sendDecision(organizationId, encounterId, attempt),
+    send: (attempt) =>
+      sendOperatorIntent(
+        officialSelectionBrowserClient(),
+        { organizationId, encounterId },
+        attempt,
+      ),
   });
 
   async function voidResult(officialResultId: string, reason: string) {
@@ -79,45 +79,4 @@ export function useDisputeReview({
   }
 
   return operates ? { kind: "visible", read, administrativeEntry, voidResult } : { kind: "hidden" };
-}
-
-function sendDecision(
-  organizationId: string,
-  encounterId: string,
-  attempt: Attempt<ReviewIntent>,
-): Promise<OfficialSelectionCommandResponse> {
-  const results = officialSelectionBrowserClient();
-  const { intent, expectedVersion, commandKey } = attempt;
-  if (intent.kind === "record_administrative_result") {
-    return results.recordAdministrativeResult(
-      organizationId,
-      encounterId,
-      administrativeRequestOf({ intent, expectedVersion, commandKey }),
-    );
-  }
-  const base = { expectedVersion, commandKey, reason: intent.reason };
-  switch (intent.kind) {
-    case "review_dispute":
-      return results.reviewMatchDispute(organizationId, encounterId, base);
-    case "approve_proposal":
-      return results.resolveMatchDispute(organizationId, encounterId, {
-        ...base,
-        decision: intent.acknowledgeIntegrityFlags
-          ? {
-              type: "approve_proposal",
-              proposalId: intent.proposalId,
-              acknowledgeIntegrityFlags: true,
-            }
-          : { type: "approve_proposal", proposalId: intent.proposalId },
-      });
-    case "return_to_selection":
-      return results.resolveMatchDispute(organizationId, encounterId, {
-        ...base,
-        decision: { type: "return_to_selection" },
-      });
-    default: {
-      const exhaustive: never = intent;
-      return exhaustive;
-    }
-  }
 }

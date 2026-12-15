@@ -8,6 +8,7 @@ export const MOBILE_PERMISSION = {
   organizationsInvitationsManage: "organizations.invitations.manage",
   organizationsRolesManage: "authorization.roles.manage",
   competitionsRead: "competitions.read",
+  competitionsSanctionsRead: "competitions.sanctions.read",
   competitionsUpdate: "competitions.update",
   competitionsPublish: "competitions.publish",
   competitionsParticipantsRead: "competitions.participants.read",
@@ -19,8 +20,10 @@ export const MOBILE_PERMISSION = {
   teamsInvitationsManage: "teams.roster.invitations.manage",
   teamsExternalClubRead: "teams.external-club.read",
   teamsExternalClubManage: "teams.external-club.manage",
+  encountersRead: "encounters.read",
   /** Speaks for a Team in its Encounter's official selection. */
   encountersOfficialSelectionPropose: "encounters.official-selection.propose",
+  encountersOfficialSelectionResolve: "encounters.official-selection.resolve",
   /** Reviews and resolves selection disputes. */
   encountersResultsApprove: "encounters.results.approve",
   statisticsRead: "statistics.read",
@@ -33,6 +36,7 @@ export const SHELL_PERMISSIONS = [
   MOBILE_PERMISSION.organizationsInvitationsManage,
   MOBILE_PERMISSION.organizationsRolesManage,
   MOBILE_PERMISSION.competitionsRead,
+  MOBILE_PERMISSION.competitionsSanctionsRead,
   MOBILE_PERMISSION.competitionsUpdate,
   MOBILE_PERMISSION.competitionsPublish,
   MOBILE_PERMISSION.competitionsParticipantsRead,
@@ -44,6 +48,7 @@ export const SHELL_PERMISSIONS = [
   MOBILE_PERMISSION.teamsInvitationsManage,
   MOBILE_PERMISSION.teamsExternalClubRead,
   MOBILE_PERMISSION.teamsExternalClubManage,
+  MOBILE_PERMISSION.encountersRead,
   MOBILE_PERMISSION.encountersResultsApprove,
   MOBILE_PERMISSION.statisticsRead,
 ] as const satisfies readonly PermissionDto[];

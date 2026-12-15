@@ -155,36 +155,6 @@ export const styles = stylex.create({
     borderTopStyle: "solid",
     borderTopColor: colors.border,
   },
-  encounter: {
-    display: "grid",
-    alignItems: "center",
-    gap: "0.25rem 0.75rem",
-    padding: space.s4,
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr) auto",
-      [media.md]: "10rem minmax(0, 1fr) auto",
-    },
-  },
-  encounterWhen: {
-    gridColumn: {
-      default: "1 / -1",
-      [media.md]: "auto",
-    },
-  },
-  encounterTeams: {
-    display: "flex",
-    minWidth: 0,
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: "0.25rem 0.5rem",
-    overflowWrap: "anywhere",
-  },
-  encounterSide: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    gap: space.s1,
-  },
   rounds: {
     display: "flex",
     flexDirection: "column",
@@ -201,7 +171,7 @@ export const styles = stylex.create({
       default: "row",
       [media.lg]: "column",
     },
-    gridAutoColumns: "minmax(16rem, 1fr)",
+    gridAutoColumns: "minmax(min(16rem, 100%), 1fr)",
   },
   bracketEncounter: {
     display: "flex",
@@ -297,11 +267,6 @@ export const styles = stylex.create({
     height: "1.5rem",
     borderRadius: "var(--corner-full)",
   },
-  factsBone: {
-    width: "22rem",
-    maxWidth: "100%",
-    height: "1rem",
-  },
   timeZoneBone: {
     width: "10rem",
     height: "1rem",
@@ -318,10 +283,6 @@ export const styles = stylex.create({
     width: "8rem",
     maxWidth: "100%",
     height: "1rem",
-  },
-  versusBone: {
-    width: "1.25rem",
-    height: "0.75rem",
   },
   scoreBone: {
     width: "2.5rem",
@@ -347,16 +308,6 @@ export const styles = stylex.create({
     width: "7rem",
     maxWidth: "100%",
     height: "1rem",
-  },
-  teamCardBone: {
-    width: "9rem",
-    maxWidth: "100%",
-    height: "1rem",
-  },
-  metaValueBone: {
-    width: "8rem",
-    maxWidth: "100%",
-    height: "1.25rem",
   },
   bracketCaptionBone: {
     width: "12rem",

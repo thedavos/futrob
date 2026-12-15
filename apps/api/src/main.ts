@@ -112,6 +112,7 @@ const app = createApp({
   internalJobSecret: env.internalJobSecret,
   bffServiceSecret: env.bffServiceSecret,
   webBaseUrl: env.webBaseUrl,
+  resultGraphicsEnabled: process.env.RESULT_GRAPHICS_ENABLED === "true",
   verifyBearerSession,
   directRateLimit: {
     rateLimits: modules.rateLimits,
