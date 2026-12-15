@@ -29,8 +29,8 @@ export const queryKeys = {
     all: ["activities"] as const,
     organization: (organizationId: string, query: ActivityQueryKey) =>
       [...queryKeys.activities.all, "organization", organizationId, query] as const,
-    organizationFeed: (organizationId: string) =>
-      [...queryKeys.activities.all, "organization", organizationId, "feed"] as const,
+    organizationFeed: (organizationId: string, query: ActivityQueryKey = {}) =>
+      [...queryKeys.activities.all, "organization", organizationId, "feed", query] as const,
     mineFeed: (query: ActivityQueryKey = {}) =>
       [...queryKeys.activities.all, "mine", "feed", query] as const,
     mine: (query: ActivityQueryKey) => [...queryKeys.activities.all, "mine", query] as const,

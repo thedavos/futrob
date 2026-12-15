@@ -19,6 +19,7 @@ import type {
   SetOrganizationLogoRequest,
   UpdateOrganizationProfileRequest,
 } from "@futrob/api-contracts";
+import { BILLING_PERMISSION } from "@futrob/billing";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { futrobApiError } from "@futrob/sdk/testing";
 import { AppToastProvider } from "@/shared/presentation/app-toast-provider.tsx";
@@ -272,25 +273,35 @@ describe("OrganizationSettingsForm", () => {
     expect(screen.getByRole("button", { name: "Subir escudo" })).toBeVisible();
   });
 
-  it("is read-only without permission: fields disabled and no save button", () => {
+  it("is read-only without permission: renders MetaList without disabled inputs or save button", () => {
     renderForm(profile, false);
 
-    expect(nameField()).toBeDisabled();
-    expect(slugField()).toBeDisabled();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Guardar cambios" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Subir escudo" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Subir escudo" })).toBeNull();
+    expect(document.querySelector("[data-slot='meta-list']")).not.toBeNull();
+    expect(screen.getByText("Liga Norte")).toBeVisible();
+    expect(screen.getByText("/liga-norte")).toBeVisible();
+    expect(screen.getByText("Monograma automático")).toBeVisible();
   });
 });
 
 function seedPageCapabilities(
   client: QueryClient,
   organizationId: string,
-  canEdit = true,
-  canAudit = false,
+  options: {
+    readonly canEdit?: boolean;
+    readonly canAudit?: boolean;
+    readonly canMembers?: boolean;
+    readonly canPlan?: boolean;
+  } = {},
 ) {
+  const { canEdit = true, canAudit = false, canMembers = false, canPlan = false } = options;
   client.setQueryData(
     effectiveAccessQueryKey({ organizationId }, [
       ORGANIZATION_PERMISSION.auditTrailRead,
+      ORGANIZATION_PERMISSION.membershipsRead,
+      BILLING_PERMISSION.read,
       ORGANIZATION_PERMISSION.update,
     ]),
     {
@@ -304,6 +315,16 @@ function seedPageCapabilities(
           decidedAt: "organization",
         },
         {
+          permission: ORGANIZATION_PERMISSION.membershipsRead,
+          allowed: canMembers,
+          decidedAt: "organization",
+        },
+        {
+          permission: BILLING_PERMISSION.read,
+          allowed: canPlan,
+          decidedAt: "organization",
+        },
+        {
           permission: ORGANIZATION_PERMISSION.update,
           allowed: canEdit,
           decidedAt: "organization",
@@ -313,19 +334,34 @@ function seedPageCapabilities(
   );
 }
 
-function createPageQueryClient(organizationId: string, canEdit = true, canAudit = false) {
+function createPageQueryClient(
+  organizationId: string,
+  options: {
+    readonly canEdit?: boolean;
+    readonly canAudit?: boolean;
+    readonly canMembers?: boolean;
+    readonly canPlan?: boolean;
+  } = {},
+) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, staleTime: Infinity, gcTime: 0 },
       mutations: { retry: false },
     },
   });
-  seedPageCapabilities(client, organizationId, canEdit, canAudit);
+  seedPageCapabilities(client, organizationId, options);
   return client;
 }
 
-function renderSettingsPage(router: ReturnType<typeof settingsRouter>) {
-  const client = createPageQueryClient(profile.organizationId, true, true);
+function renderSettingsPage(
+  router: ReturnType<typeof settingsRouter>,
+  client = createPageQueryClient(profile.organizationId, {
+    canEdit: true,
+    canAudit: true,
+    canMembers: true,
+    canPlan: true,
+  }),
+) {
   return render(
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
       <AppToastProvider>
@@ -353,8 +389,23 @@ function settingsRouter(
     path: "/orgs/$orgId/settings/audit",
     component: () => <h1>Historial de auditoría</h1>,
   });
+  const membersRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/settings/members",
+    component: () => <h1>Miembros y roles</h1>,
+  });
+  const planRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/orgs/$orgId/settings/plan",
+    component: () => <h1>Plan y uso</h1>,
+  });
+  const portalRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/$organizationSlug",
+    component: () => <h1>Portal público</h1>,
+  });
   return createRouter({
-    routeTree: root.addChildren([settingsRoute, auditRoute]),
+    routeTree: root.addChildren([settingsRoute, auditRoute, membersRoute, planRoute, portalRoute]),
     history,
   });
 }
@@ -370,19 +421,24 @@ describe("OrganizationSettingsPage", () => {
     );
 
     const client = createPageQueryClient(profile.organizationId);
+    const router = settingsRouter();
     const { container } = render(
       <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
         <LiveStatusRegion />
         <AppToastProvider>
           <QueryTestProvider client={client}>
-            <OrganizationSettingsPage organizationId={profile.organizationId} />
+            <RouterProvider router={router} />
           </QueryTestProvider>
         </AppToastProvider>
       </I18nProvider>,
     );
 
     const status = screen.getByRole("status");
-    const profileContainer = container.querySelector("[data-slot='organization-settings-profile']");
+    const profileContainer = await waitFor(() => {
+      const node = container.querySelector("[data-slot='organization-settings-profile']");
+      expect(node).not.toBeNull();
+      return node;
+    });
     expect(status.closest("[aria-busy='true']")).toBeNull();
     expect(screen.getByRole("main")).not.toHaveAttribute("aria-busy", "true");
     expect(profileContainer).toHaveAttribute("aria-busy", "true");
@@ -410,20 +466,39 @@ describe("OrganizationSettingsPage", () => {
     mocks.getProfile.mockImplementationOnce(() => new Promise(() => undefined));
 
     const client = createPageQueryClient(profile.organizationId);
-    seedPageCapabilities(client, "org-2", true, false);
+    seedPageCapabilities(client, "org-2", { canEdit: true, canAudit: false });
 
-    const renderPage = (organizationId: string, locale: Locale = "en") => (
-      <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
+    const root = createRootRoute({ component: Outlet });
+    const settingsRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/settings",
+      component: function DynamicSettingsRoute() {
+        const { orgId } = settingsRoute.useParams();
+        return <OrganizationSettingsPage organizationId={orgId} />;
+      },
+    });
+    const portalRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/$organizationSlug",
+      component: () => <h1>Portal público</h1>,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([settingsRoute, portalRoute]),
+      history: createMemoryHistory({
+        initialEntries: [`/orgs/${profile.organizationId}/settings`],
+      }),
+    });
+
+    const { container } = render(
+      <I18nProvider initialLocale="en" persistLocale={async () => undefined}>
         <LiveStatusRegion />
         <AppToastProvider>
           <QueryTestProvider client={client}>
-            <OrganizationSettingsPage organizationId={organizationId} />
+            <RouterProvider router={router} />
           </QueryTestProvider>
         </AppToastProvider>
-      </I18nProvider>
+      </I18nProvider>,
     );
-
-    const { container, rerender } = render(renderPage(profile.organizationId));
 
     expect(await screen.findByRole("textbox", { name: "Organization name" })).toHaveValue(
       "Liga Norte",
@@ -431,7 +506,7 @@ describe("OrganizationSettingsPage", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("");
 
-    rerender(renderPage("org-2"));
+    await router.navigate({ to: "/orgs/$orgId/settings", params: { orgId: "org-2" } });
 
     await waitFor(() => expect(status).toHaveTextContent("Loading profile…"));
     expect(screen.getByRole("status")).toBe(status);
@@ -444,7 +519,10 @@ describe("OrganizationSettingsPage", () => {
 
   it("asks before leaving with unsaved edits and keeps them when the user stays", async () => {
     mocks.getProfile.mockResolvedValue(profile);
-    const client = createPageQueryClient(profile.organizationId, true, true);
+    const client = createPageQueryClient(profile.organizationId, {
+      canEdit: true,
+      canAudit: true,
+    });
     const router = settingsRouter();
     render(
       <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
@@ -509,7 +587,10 @@ describe("OrganizationSettingsPage", () => {
   it("arms the browser's reload prompt only while edits are unsaved", async () => {
     mocks.getProfile.mockResolvedValue(profile);
     window.history.replaceState(null, "", `/orgs/${profile.organizationId}/settings`);
-    const client = createPageQueryClient(profile.organizationId, true, true);
+    const client = createPageQueryClient(profile.organizationId, {
+      canEdit: true,
+      canAudit: true,
+    });
     render(
       <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
         <AppToastProvider>
@@ -537,34 +618,12 @@ describe("OrganizationSettingsPage", () => {
 
   it("navigates to the audit log via the SPA router without a full page reload", async () => {
     mocks.getProfile.mockResolvedValueOnce(profile);
-    const client = createPageQueryClient(profile.organizationId, true, true);
-    const root = createRootRoute({ component: Outlet });
-    const settingsRoute = createRoute({
-      getParentRoute: () => root,
-      path: "/orgs/$orgId/settings",
-      component: () => <OrganizationSettingsPage organizationId={profile.organizationId} />,
+    const client = createPageQueryClient(profile.organizationId, {
+      canEdit: true,
+      canAudit: true,
     });
-    const auditRoute = createRoute({
-      getParentRoute: () => root,
-      path: "/orgs/$orgId/settings/audit",
-      component: () => <h1>Historial de auditoría</h1>,
-    });
-    const router = createRouter({
-      routeTree: root.addChildren([settingsRoute, auditRoute]),
-      history: createMemoryHistory({
-        initialEntries: [`/orgs/${profile.organizationId}/settings`],
-      }),
-    });
-
-    render(
-      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
-        <AppToastProvider>
-          <QueryTestProvider client={client}>
-            <RouterProvider router={router} />
-          </QueryTestProvider>
-        </AppToastProvider>
-      </I18nProvider>,
-    );
+    const router = settingsRouter();
+    renderSettingsPage(router, client);
 
     const auditLink = await screen.findByRole("link", { name: "Auditoría" });
     expect(auditLink).toHaveAttribute("href", `/orgs/${profile.organizationId}/settings/audit`);
@@ -575,5 +634,64 @@ describe("OrganizationSettingsPage", () => {
       expect(router.state.location.pathname).toBe(`/orgs/${profile.organizationId}/settings/audit`),
     );
     expect(await screen.findByRole("heading", { name: "Historial de auditoría" })).toBeVisible();
+  });
+
+  it("previews the edited slug live while keeping the portal link on the saved slug until saved", async () => {
+    mocks.getProfile.mockResolvedValue(profile);
+    mocks.updateProfile.mockResolvedValueOnce({ ...profile, slug: "norte-fc" });
+    renderSettingsPage(settingsRouter());
+
+    const slug = await screen.findByRole("textbox", { name: "Slug" });
+    const portalLink = screen.getByRole("link", { name: "Abrir portal público" });
+    expect(portalLink).toHaveAttribute("href", "/liga-norte");
+
+    fireEvent.change(slug, { target: { value: "norte-fc" } });
+    const slugPreview = document.querySelector("[data-slot='organization-slug-preview']");
+    expect(slugPreview?.textContent).toContain("/norte-fc");
+    // Portal CTA must keep the saved slug, not the unsaved draft.
+    expect(portalLink).toHaveAttribute("href", "/liga-norte");
+    expect(
+      screen.getByText(
+        "El enlace abre la dirección guardada actualmente hasta que guardes los cambios.",
+      ),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+        "href",
+        "/norte-fc",
+      ),
+    );
+  });
+
+  it("gates each Administration link individually by its effective permission", async () => {
+    mocks.getProfile.mockResolvedValue(profile);
+    const partialClient = createPageQueryClient(profile.organizationId, {
+      canEdit: true,
+      canMembers: true,
+      canPlan: false,
+      canAudit: false,
+    });
+    renderSettingsPage(settingsRouter(), partialClient);
+
+    expect(await screen.findByRole("link", { name: "Miembros y roles" })).toHaveAttribute(
+      "href",
+      `/orgs/${profile.organizationId}/settings/members`,
+    );
+    expect(screen.queryByRole("link", { name: "Plan y uso" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Auditoría" })).toBeNull();
+
+    cleanup();
+    const noneClient = createPageQueryClient(profile.organizationId, {
+      canEdit: false,
+      canMembers: false,
+      canPlan: false,
+      canAudit: false,
+    });
+    renderSettingsPage(settingsRouter(), noneClient);
+
+    await screen.findByText("Solo quien organiza puede cambiar estos datos.");
+    expect(screen.queryByRole("heading", { name: "Administración" })).toBeNull();
   });
 });

@@ -2,9 +2,10 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { GetOrganizationPlanResponse } from "@futrob/api-contracts";
+import type { GetOrganizationPlanResponse, OrganizationPlan } from "@futrob/api-contracts";
 import { BILLING_PERMISSION } from "@futrob/billing";
 import { applyStyles } from "@futrob/ui";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -14,6 +15,7 @@ import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import {
   useCancelPlanRequestMutation,
   useOrganizationPlanQuery,
+  usePublicPlansQuery,
   useRequestPlanMutation,
 } from "./billing-queries.ts";
 import {
@@ -33,6 +35,7 @@ export type OrganizationPlanState =
   | {
       readonly kind: "ready";
       readonly plan: GetOrganizationPlanResponse;
+      readonly catalog?: readonly OrganizationPlan[] | null;
       readonly request?: PlanRequestControls;
       /** A background refresh failed; the last plan stays on screen. */
       readonly refreshRetry?: () => void;
@@ -43,23 +46,33 @@ const PLAN_CAPABILITIES = {
   request: BILLING_PERMISSION.plansRequest,
 } as const;
 
+async function fetchPublicPlanCatalog(): Promise<readonly OrganizationPlan[] | null> {
+  try {
+    const response = await browserSdkClient().billing.listPublicPlans();
+    return response.plans;
+  } catch {
+    return null;
+  }
+}
+
 export function OrganizationPlanRoute({ organizationId }: { readonly organizationId: string }) {
   const queryClient = useQueryClient();
   const caps = useCapabilities({ organizationId }, PLAN_CAPABILITIES);
   const query = useOrganizationPlanQuery(organizationId, caps.read);
+  const publicPlans = usePublicPlansQuery(fetchPublicPlanCatalog);
   const requestPlan = useRequestPlanMutation(organizationId);
   const cancelRequest = useCancelPlanRequestMutation(organizationId);
   const request: PlanRequestControls = {
     canRequest: caps.request,
     busy: requestPlan.isPending || cancelRequest.isPending,
     failure: requestPlan.isError ? "request" : cancelRequest.isError ? "cancel" : null,
-    onRequest: (planKey) => {
+    onRequest: (planKey, callbacks) => {
       cancelRequest.reset();
-      requestPlan.mutate({ planKey });
+      requestPlan.mutate({ planKey }, { onSuccess: () => callbacks?.onSuccess?.() });
     },
-    onCancel: () => {
+    onCancel: (callbacks) => {
       requestPlan.reset();
-      cancelRequest.mutate();
+      cancelRequest.mutate(undefined, { onSuccess: () => callbacks?.onSuccess?.() });
     },
   };
 
@@ -84,6 +97,7 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
       return {
         kind: "ready",
         plan: read.value,
+        catalog: publicPlans.data ?? null,
         request,
         refreshRetry: query.isRefetchError ? () => void query.refetch() : undefined,
       };
@@ -144,7 +158,11 @@ export function OrganizationPlanPageView({
                 ) : null}
                 <div {...applyStyles(styles.grid)}>
                   <PlanUsageCard plan={state.plan} />
-                  <PlanSummaryCard plan={state.plan} request={state.request} />
+                  <PlanSummaryCard
+                    catalog={state.catalog}
+                    plan={state.plan}
+                    request={state.request}
+                  />
                   <PlanFeaturesCard plan={state.plan} />
                   <PlanChangesCard changes={state.plan.recentChanges} />
                 </div>

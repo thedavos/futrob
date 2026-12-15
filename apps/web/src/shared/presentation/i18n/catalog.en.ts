@@ -5090,4 +5090,73 @@ export const en: Catalog = {
   "org.competitions.filteredEmpty.title": "No competitions in this status",
   "org.competitions.filteredEmpty.description":
     "Pick another status or clear the filter to see them all.",
+  "org.competitions.search.label": "Search competition",
+  "org.competitions.search.placeholder": "Search by name…",
+  "org.competitions.search.chip": "Search",
+  "org.competitions.tabs.label": "Filter competitions by status",
+  "org.competitions.tabs.all": "All",
+  "org.competitions.tabs.active": "Active",
+  "org.competitions.tabs.drafts": "Drafts",
+  "org.competitions.tabs.finished": "Finished",
+  "org.competitions.table.label": "Competitions list",
+  "org.competitions.table.capacity": "Capacity",
+  "org.competitions.capacity.noData": "No data",
+  "org.competitions.capacity.ratio": ({ approved, max }) => `${approved} / ${max}`,
+  "org.competitions.actions.encounters": "Encounters",
+  "org.competitions.forbidden.title": "You can't view these competitions",
+  "org.competitions.forbidden.description":
+    "Ask an organizer to grant you read access to view them.",
+  "org.competitions.filteredEmpty.searchTitle": "No matching competitions",
+  "org.competitions.filteredEmpty.searchDescription":
+    "Try another search term or clear filters to see them all.",
+  "activity.org.filter.action": "Action required",
+  "activity.org.filter.all": "All",
+  "activity.org.filter.matches": "Matches",
+  "activity.org.filter.entries": "Registrations",
+  "activity.org.filter.emptyAction": "No pending actions",
+  "activity.org.filter.emptyActionDescription":
+    "When disputes, registrations, or reschedule requests need review, they will appear here.",
+  "billing.usage.remaining": ({ count }) => `${count} left`,
+  "billing.features.group.included": "Available on your plan",
+  "billing.features.group.higher": "On higher plans",
+  "billing.features.group.soon": "Coming soon",
+  "billing.compare.open": "Compare and request plan",
+  "billing.compare.viewPlans": "Compare plans",
+  "billing.compare.title": "Compare plans",
+  "billing.compare.description":
+    "Review limits and reference prices before sending a manual request.",
+  "billing.compare.currentBadge": "Current plan",
+  "billing.compare.pendingBadge": "Requested",
+  "billing.compare.perMonth": "/ month",
+  "billing.compare.referenceNote":
+    "Prices are reference rates. Plan changes are activated manually once our team approves your request.",
+  "billing.compare.catalogUnavailable":
+    "We couldn't load the full plan catalog. You can check details on the pricing page or send your request anyway.",
+  "billing.compare.close": "Close",
+  "billing.compare.quota.competitions": "Active competitions",
+  "billing.compare.quota.teams": "Teams per competition",
+  "billing.compare.quota.staff": "Staff members",
+  "billing.compare.quota.syncs": "EA syncs / month",
+  "billing.compare.unlimited": "Unlimited",
+  "billing.compare.fullPricing": "View full comparison",
+  "organizations.settings.section.identity.title": "Identity",
+  "organizations.settings.section.identity.description":
+    "Public name and crest players recognize across your competitions.",
+  "organizations.settings.section.portal.title": "Public portal and time zone",
+  "organizations.settings.section.portal.description":
+    "Your organization's public address and default time zone for new competitions.",
+  "organizations.settings.section.readOnly.title": "Organization profile",
+  "organizations.settings.slugPreview.label": "Public address preview",
+  "organizations.settings.preview.title": "Public preview",
+  "organizations.settings.preview.description":
+    "How your organization appears on the public portal.",
+  "organizations.settings.preview.openPortal": "Open public portal",
+  "organizations.settings.preview.savedSlugHint":
+    "This link opens the currently saved address until you save your changes.",
+  "organizations.settings.admin.title": "Administration",
+  "organizations.settings.admin.description":
+    "Management shortcuts available with your current permissions.",
+  "organizations.settings.readOnly.logo": "Crest",
+  "organizations.settings.readOnly.logoUploaded": "Custom crest",
+  "organizations.settings.readOnly.logoMonogram": "Automatic monogram",
 };

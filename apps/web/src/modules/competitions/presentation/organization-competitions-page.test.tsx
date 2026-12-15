@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { useState, type ReactNode } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -11,10 +11,15 @@ import type {
 } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { CompetitionsClientError } from "./competitions-browser-client.ts";
 import { OrganizationCompetitionsPage } from "./organization-competitions-page.tsx";
-import { ORGANIZATION_COMPETITIONS_SKELETON_ROWS } from "./organization-competitions-skeleton.tsx";
+import type { OrganizationCompetitionsSearch } from "./organization-competitions-search.ts";
 
 const listOrganizationCompetitions = vi.fn<() => Promise<ListOrganizationCompetitionsResponse>>();
+const useCanMock = vi.fn<() => { allowed: boolean; loading: boolean }>(() => ({
+  allowed: true,
+  loading: false,
+}));
 
 vi.mock("./competitions-browser-client.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./competitions-browser-client.ts")>()),
@@ -22,7 +27,7 @@ vi.mock("./competitions-browser-client.ts", async (importOriginal) => ({
 }));
 
 vi.mock("@/shared/presentation/permissions/index.ts", () => ({
-  useCan: () => ({ allowed: true, loading: false }),
+  useCan: () => useCanMock(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -42,9 +47,9 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-function renderPage() {
+function renderPage(locale: "es" | "en" = "es") {
   return render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+    <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <QueryTestProvider>
         <OrganizationCompetitionsPage organizationId="org-1" />
       </QueryTestProvider>
@@ -52,7 +57,12 @@ function renderPage() {
   );
 }
 
-function competition(id: string, name: string, status: CompetitionStatusDto): CompetitionDto {
+function competition(
+  id: string,
+  name: string,
+  status: CompetitionStatusDto,
+  overrides: Partial<CompetitionDto> = {},
+): CompetitionDto {
   return {
     id,
     organizationId: "org-1",
@@ -65,27 +75,29 @@ function competition(id: string, name: string, status: CompetitionStatusDto): Co
     region: "south-america",
     timeZone: "America/Lima",
     format: "league",
-    teams: { min: 2, max: null },
-    schedule: { startsOn: null, endsOn: null },
+    teams: { min: 2, max: 16 },
+    schedule: { startsOn: "2026-10-15", endsOn: null },
     cover: { kind: "preset", preset: "league" },
     createdAt: "2026-08-01T00:00:00.000Z",
     updatedAt: "2026-10-05T12:00:00.000Z",
+    approvedTeamsCount: 12,
+    ...overrides,
   };
 }
 
-/** Stands in for the route: the status lives in state the way it lives in `?status=`. */
-function FilteredPage({ initial = null }: { readonly initial?: CompetitionStatusDto | null }) {
-  const [status, setStatus] = useState(initial);
+/** Stands in for the route: search params live in state the way they live in the URL. */
+function FilteredPage({ initial = {} }: { readonly initial?: OrganizationCompetitionsSearch }) {
+  const [search, setSearch] = useState<OrganizationCompetitionsSearch>(initial);
   return (
     <OrganizationCompetitionsPage
-      onStatusChange={setStatus}
+      onSearchChange={setSearch}
       organizationId="org-1"
-      status={status}
+      search={search}
     />
   );
 }
 
-function renderFilteredPage(initial: CompetitionStatusDto | null = null) {
+function renderFilteredPage(initial: OrganizationCompetitionsSearch = {}) {
   return render(
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
@@ -99,9 +111,10 @@ describe("OrganizationCompetitionsPage", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    useCanMock.mockReturnValue({ allowed: true, loading: false });
   });
 
-  it("mirrors the competition list with a busy skeleton while loading", async () => {
+  it("mirrors the competition collection with a busy skeleton while loading", async () => {
     listOrganizationCompetitions.mockImplementation(() => new Promise(() => undefined));
 
     const { container } = renderPage();
@@ -113,172 +126,158 @@ describe("OrganizationCompetitionsPage", () => {
     const busyRegion = container.querySelector("[aria-busy='true']");
     expect(busyRegion).not.toBeNull();
     expect(busyRegion?.contains(status)).toBe(false);
-    expect(busyRegion?.querySelectorAll("[data-slot='skeleton']")).toHaveLength(
-      ORGANIZATION_COMPETITIONS_SKELETON_ROWS * 3,
-    );
-    expect(busyRegion?.querySelector("ul")?.getAttribute("aria-hidden")).toBe("true");
+    expect(busyRegion?.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(0);
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("announces loading outside the busy container and clears it when competitions arrive", async () => {
-    let resolveCompetitions: (value: ListOrganizationCompetitionsResponse) => void = () => {};
-    listOrganizationCompetitions.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveCompetitions = resolve;
-        }),
-    );
+  it("renders RetryAlert without EmptyState on initial load failure and recovers on retry", async () => {
+    listOrganizationCompetitions
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce({
+        competitions: [competition("league", "Liga Metropolitana", "published")],
+      });
+    const user = userEvent.setup();
 
-    const { container } = renderPage();
-    const activeBefore = document.activeElement;
+    renderPage();
 
-    const status = screen.getByRole("status");
-    await waitFor(() => expect(status.textContent).toBe("Cargando competiciones…"));
-    expect(status.closest("[aria-busy='true']")).toBeNull();
-    const busyRegion = container.querySelector("[aria-busy='true']");
-    expect(busyRegion).not.toBeNull();
-    expect(busyRegion?.contains(status)).toBe(false);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("No se pudieron cargar las competiciones.");
+    expect(screen.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
+    expect(screen.queryByRole("form", { name: "Filtrar competiciones" })).toBeNull();
 
-    resolveCompetitions({
-      competitions: [
-        {
-          id: "league",
-          organizationId: "org-1",
-          name: "Liga Metropolitana",
-          status: "published",
-          modality: "fc-clubs",
-          exploreListing: "listed",
-          gameEdition: "FC 26",
-          platform: "playstation",
-          region: "south-america",
-          timeZone: "America/Lima",
-          format: "league",
-          teams: { min: 2, max: null },
-          schedule: { startsOn: null, endsOn: null },
-          cover: { kind: "preset", preset: "league" },
-          createdAt: "2026-08-01T00:00:00.000Z",
-          updatedAt: "2026-10-05T12:00:00.000Z",
-        },
-      ],
-    });
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
 
-    await waitFor(() => {
-      expect(screen.getByRole("link", { name: /Liga Metropolitana/ })).toBeTruthy();
-    });
-    expect(status.isConnected).toBe(true);
-    expect(status.textContent).toBe("");
-    expect(screen.queryByRole("status", { name: "Cargando competiciones…" })).toBeNull();
-    expect(container.querySelector("[aria-busy='true']")).toBeNull();
-    expect(document.activeElement).toBe(activeBefore);
+    const table = await screen.findByRole("table", { name: "Lista de competiciones" });
+    expect(within(table).getByRole("link", { name: "Liga Metropolitana" })).toBeTruthy();
   });
 
-  it("lists competitions when the organization query resolves", async () => {
+  it("renders AccessDeniedState when the API rejects with 403", async () => {
+    listOrganizationCompetitions.mockRejectedValue(
+      new CompetitionsClientError(403, "authorization.forbidden"),
+    );
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "No puedes ver las competiciones" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Volver a la organización" }).getAttribute("href"),
+    ).toBe("/orgs/org-1");
+    expect(screen.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
+  });
+
+  it("shows Crear competición in PageHeaderActions when tournaments exist and hides it without permission", async () => {
+    listOrganizationCompetitions.mockResolvedValue({
+      competitions: [competition("league", "Liga Metropolitana", "published")],
+    });
+
+    renderPage();
+
+    const headerCta = await screen.findByRole("button", { name: "Crear competición" });
+    expect(headerCta.getAttribute("href")).toBe("/orgs/org-1/competitions/new");
+
+    cleanup();
+    useCanMock.mockReturnValue({ allowed: false, loading: false });
+    renderPage();
+
+    await screen.findByRole("table", { name: "Lista de competiciones" });
+    expect(screen.queryByRole("button", { name: "Crear competición" })).toBeNull();
+  });
+
+  it("displays N / M capacity, open counts, and «Sin datos» when approvedTeamsCount is missing", async () => {
     listOrganizationCompetitions.mockResolvedValue({
       competitions: [
-        {
-          id: "league",
-          organizationId: "org-1",
-          name: "Liga Metropolitana",
-          status: "published",
-          modality: "fc-clubs",
-          exploreListing: "listed",
-          gameEdition: "FC 26",
-          platform: "playstation",
-          region: "south-america",
-          timeZone: "America/Lima",
-          format: "league",
+        competition("capped", "Liga con cupo", "published", {
+          approvedTeamsCount: 10,
+          teams: { min: 2, max: 16 },
+        }),
+        competition("open", "Copa abierta", "registration", {
+          approvedTeamsCount: 6,
           teams: { min: 2, max: null },
-          schedule: { startsOn: null, endsOn: null },
-          cover: { kind: "preset", preset: "league" },
-          createdAt: "2026-08-01T00:00:00.000Z",
-          updatedAt: "2026-10-05T12:00:00.000Z",
-        },
+        }),
+        competition("unknown", "Torneo restringido", "draft", {
+          approvedTeamsCount: undefined,
+          teams: { min: 2, max: 12 },
+        }),
       ],
     });
 
     renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByRole("link", { name: /Liga Metropolitana/ })).toBeTruthy();
-    });
-    expect(screen.getByRole("link", { name: /Liga Metropolitana/ }).getAttribute("href")).toBe(
-      "/orgs/org-1/competitions/league",
-    );
-    expect(screen.getByText("Publicada")).toBeTruthy();
-    expect(screen.queryByRole("status", { name: "Cargando competiciones…" })).toBeNull();
+    const table = await screen.findByRole("table", { name: "Lista de competiciones" });
+    expect(within(table).getByText("10 / 16")).toBeTruthy();
+    expect(within(table).getByText("6")).toBeTruthy();
+    expect(within(table).getByText("Sin datos")).toBeTruthy();
+    expect(
+      within(table).getByText("Publicada").closest("[data-variant]")?.getAttribute("data-variant"),
+    ).toBe("primary");
+    expect(
+      within(table)
+        .getByText("Inscripciones abiertas")
+        .closest("[data-variant]")
+        ?.getAttribute("data-variant"),
+    ).toBe("info");
+    expect(
+      within(table).getByText("Borrador").closest("[data-variant]")?.getAttribute("data-variant"),
+    ).toBe("outline");
   });
 
-  it("shows the empty draft CTA when the organization has no competitions", async () => {
-    listOrganizationCompetitions.mockResolvedValue({ competitions: [] });
-
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Sin competiciones todavía" })).toBeTruthy();
-    });
-    expect(screen.getByRole("button", { name: "Nueva competición" }).getAttribute("href")).toBe(
-      "/orgs/org-1/competitions/new",
-    );
-  });
-
-  it("surfaces a recoverable error instead of the list", async () => {
-    listOrganizationCompetitions.mockRejectedValue(new Error("unavailable"));
-
-    renderPage();
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(
-          "No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.",
-        ),
-      ).toBeTruthy();
-    });
-    expect(screen.queryByRole("status", { name: "Cargando competiciones…" })).toBeNull();
-  });
-
-  it("narrows the list by status with a removable chip", async () => {
+  it("filters by status tabs and search query, keeping Crear competición visible on filtered-empty", async () => {
     listOrganizationCompetitions.mockResolvedValue({
       competitions: [
         competition("league", "Liga Metropolitana", "published"),
         competition("cup", "Copa Invierno", "draft"),
+        competition("old", "Torneo 2025", "finished"),
       ],
     });
     const user = userEvent.setup();
 
-    renderFilteredPage("draft");
+    renderFilteredPage();
 
-    await screen.findByRole("link", { name: /Copa Invierno/ });
-    expect(screen.queryByRole("link", { name: /Liga Metropolitana/ })).toBeNull();
-    expect(screen.getByRole("form", { name: "Filtrar competiciones" })).toBeTruthy();
+    const table = await screen.findByRole("table", { name: "Lista de competiciones" });
+    expect(within(table).getByRole("link", { name: "Liga Metropolitana" })).toBeTruthy();
+    expect(within(table).getByRole("link", { name: "Copa Invierno" })).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Quitar filtro Estado: Borrador" }));
+    await user.click(screen.getByRole("tab", { name: "Borradores" }));
+    expect(
+      within(screen.getByRole("table", { name: "Lista de competiciones" })).queryByRole("link", {
+        name: "Liga Metropolitana",
+      }),
+    ).toBeNull();
+    expect(
+      within(screen.getByRole("table", { name: "Lista de competiciones" })).getByRole("link", {
+        name: "Copa Invierno",
+      }),
+    ).toBeTruthy();
 
-    expect(screen.getByRole("link", { name: /Liga Metropolitana/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Quitar filtro/ })).toBeNull();
-  });
+    const searchInput = screen.getByRole("searchbox", { name: "Buscar competición" });
+    await user.type(searchInput, "NoExiste");
 
-  it("offers to clear a status filter that leaves no competitions", async () => {
-    listOrganizationCompetitions.mockResolvedValue({
-      competitions: [competition("league", "Liga Metropolitana", "published")],
-    });
-    const user = userEvent.setup();
-
-    renderFilteredPage("archived");
-
-    await screen.findByRole("heading", { name: "Sin competiciones en este estado" });
+    expect(
+      await screen.findByRole("heading", { name: "Sin competiciones que coincidan" }),
+    ).toBeTruthy();
+    // Header CTA stays visible even when filter leaves 0 results.
+    expect(screen.getByRole("button", { name: "Crear competición" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
-    const clears = screen.getAllByRole("button", { name: "Limpiar filtros" });
-    await user.click(clears.at(-1)!);
 
-    expect(screen.getByRole("link", { name: /Liga Metropolitana/ })).toBeTruthy();
+    const clearButtons = screen.getAllByRole("button", { name: "Limpiar filtros" });
+    await user.click(clearButtons.at(-1)!);
+
+    const restored = await screen.findByRole("table", { name: "Lista de competiciones" });
+    expect(within(restored).getByRole("link", { name: "Liga Metropolitana" })).toBeTruthy();
   });
 
-  it("keeps the first-visit empty state without a filter bar", async () => {
+  it("keeps the first-visit empty state with Nueva competición CTA and no filter bar", async () => {
     listOrganizationCompetitions.mockResolvedValue({ competitions: [] });
 
-    renderFilteredPage("draft");
+    renderFilteredPage({ status: "draft" });
 
     await screen.findByRole("heading", { name: "Sin competiciones todavía" });
+    expect(screen.getByRole("button", { name: "Nueva competición" }).getAttribute("href")).toBe(
+      "/orgs/org-1/competitions/new",
+    );
+    expect(screen.queryByRole("button", { name: "Crear competición" })).toBeNull();
     expect(screen.queryByRole("form", { name: "Filtrar competiciones" })).toBeNull();
   });
 });

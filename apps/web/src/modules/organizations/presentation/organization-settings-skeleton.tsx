@@ -1,18 +1,40 @@
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Skeleton } from "@futrob/ui";
+import { applyStyles, Card, CardContent, CardHeader, Skeleton } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 
-/** Bones sized to the profile form they reserve: name, slug, time zone, logo, save. */
+/** Bones sized to the two-card settings column they reserve. */
 const bones = stylex.create({
   form: {
     display: "flex",
     flexDirection: "column",
-    gap: "1.5rem",
+    gap: "1.25rem",
   },
-  fields: {
+  card: {
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+  },
+  header: {
+    paddingInline: "1.25rem",
+    paddingTop: "1.25rem",
+    paddingBottom: "0.75rem",
+    gap: "0.375rem",
+  },
+  content: {
+    paddingInline: "1.25rem",
+    paddingBottom: "1.25rem",
     display: "flex",
     flexDirection: "column",
     gap: "1.25rem",
+  },
+  headingBone: {
+    width: "10rem",
+    height: "1.25rem",
+  },
+  subtitleBone: {
+    width: "18rem",
+    maxWidth: "90%",
+    height: "0.875rem",
   },
   field: {
     display: "flex",
@@ -78,7 +100,8 @@ const bones = stylex.create({
     justifySelf: "start",
   },
   submit: {
-    width: "100%",
+    width: "10rem",
+    maxWidth: "100%",
     height: "var(--control-height)",
     borderRadius: "var(--corner-lg)",
   },
@@ -101,25 +124,39 @@ function FieldSkeleton({ label }: { readonly label: keyof typeof fieldLabels }) 
 }
 
 /**
- * Loading layout for organization settings. Mirrors the profile form so the
+ * Loading layout for organization settings. Mirrors the two-card profile column so the
  * page does not jump when the read resolves.
  */
 export function OrganizationSettingsFormSkeleton({ showSubmit }: { readonly showSubmit: boolean }) {
   return (
     <div data-slot="organization-settings-form-skeleton" {...applyStyles(bones.form)}>
-      <div {...applyStyles(bones.fields)}>
-        <FieldSkeleton label="name" />
-        <FieldSkeleton label="slug" />
-        <FieldSkeleton label="timeZone" />
-        <div aria-hidden="true" {...applyStyles(bones.logoRow)}>
-          <Skeleton className={bones.logo} />
-          <div {...applyStyles(bones.logoCopy)}>
-            <Skeleton className={bones.labelLogo} />
-            <Skeleton className={bones.logoDescription} />
-            <Skeleton className={bones.logoAction} />
+      <Card aria-hidden="true" className={bones.card}>
+        <CardHeader className={bones.header}>
+          <Skeleton className={bones.headingBone} />
+          <Skeleton className={bones.subtitleBone} />
+        </CardHeader>
+        <CardContent className={bones.content}>
+          <FieldSkeleton label="name" />
+          <div {...applyStyles(bones.logoRow)}>
+            <Skeleton className={bones.logo} />
+            <div {...applyStyles(bones.logoCopy)}>
+              <Skeleton className={bones.labelLogo} />
+              <Skeleton className={bones.logoDescription} />
+              <Skeleton className={bones.logoAction} />
+            </div>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
+      <Card aria-hidden="true" className={bones.card}>
+        <CardHeader className={bones.header}>
+          <Skeleton className={bones.headingBone} />
+          <Skeleton className={bones.subtitleBone} />
+        </CardHeader>
+        <CardContent className={bones.content}>
+          <FieldSkeleton label="slug" />
+          <FieldSkeleton label="timeZone" />
+        </CardContent>
+      </Card>
       {showSubmit ? <Skeleton aria-hidden="true" className={bones.submit} /> : null}
     </div>
   );

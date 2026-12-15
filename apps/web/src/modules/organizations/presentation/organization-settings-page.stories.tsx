@@ -14,6 +14,7 @@ import * as stylex from "@stylexjs/stylex";
 import { applyStyles } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
+import { BILLING_PERMISSION } from "@futrob/billing";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
@@ -54,6 +55,9 @@ const ORG = "org-story";
 type StoryArgs = {
   readonly locale: Locale;
   readonly canEdit: boolean;
+  readonly canMembers?: boolean;
+  readonly canPlan?: boolean;
+  readonly canAudit?: boolean;
   readonly profileLoad: "success" | "pending" | "error";
   readonly profileSave: OrganizationsProfileStoryState;
   readonly slugCheck: OrganizationsSlugStoryState;
@@ -81,9 +85,14 @@ function SettingsStoryShell(args: StoryArgs) {
         mutations: { retry: false },
       },
     });
+    const canAudit = args.canAudit ?? args.canEdit;
+    const canMembers = args.canMembers ?? args.canEdit;
+    const canPlan = args.canPlan ?? args.canEdit;
     queryClient.setQueryData(
       effectiveAccessQueryKey({ organizationId: ORG }, [
         ORGANIZATION_PERMISSION.auditTrailRead,
+        ORGANIZATION_PERMISSION.membershipsRead,
+        BILLING_PERMISSION.read,
         ORGANIZATION_PERMISSION.update,
       ]),
       {
@@ -93,7 +102,17 @@ function SettingsStoryShell(args: StoryArgs) {
         permissions: [
           {
             permission: ORGANIZATION_PERMISSION.auditTrailRead,
-            allowed: args.canEdit,
+            allowed: canAudit,
+            decidedAt: "organization",
+          },
+          {
+            permission: ORGANIZATION_PERMISSION.membershipsRead,
+            allowed: canMembers,
+            decidedAt: "organization",
+          },
+          {
+            permission: BILLING_PERMISSION.read,
+            allowed: canPlan,
             decidedAt: "organization",
           },
           {
@@ -106,7 +125,10 @@ function SettingsStoryShell(args: StoryArgs) {
     );
     return queryClient;
   }, [
+    args.canAudit,
     args.canEdit,
+    args.canMembers,
+    args.canPlan,
     args.logo,
     args.profileLoad,
     args.profileSave,
@@ -125,8 +147,29 @@ function SettingsStoryShell(args: StoryArgs) {
       path: "/orgs/$orgId/settings/audit",
       component: () => <p>Auditoría</p>,
     });
+    const membersRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/settings/members",
+      component: () => <p>Miembros y roles</p>,
+    });
+    const planRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/settings/plan",
+      component: () => <p>Plan y uso</p>,
+    });
+    const portalRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/$organizationSlug",
+      component: () => <p>Portal público</p>,
+    });
     return createRouter({
-      routeTree: root.addChildren([settingsRoute, auditRoute]),
+      routeTree: root.addChildren([
+        settingsRoute,
+        auditRoute,
+        membersRoute,
+        planRoute,
+        portalRoute,
+      ]),
       history: createMemoryHistory({ initialEntries: [`/orgs/${ORG}/settings`] }),
     });
   }, []);
@@ -306,14 +349,48 @@ export const LoadFailed: Story = {
 };
 
 export const ReadOnly: Story = {
-  args: { canEdit: false },
+  args: { canEdit: false, canMembers: true, canPlan: false, canAudit: false },
+  parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
       await canvas.findByText("Solo quien organiza puede cambiar estos datos."),
     ).toBeVisible();
-    await expect(await canvas.findByLabelText("Nombre de la organización")).toBeDisabled();
+    await expect(canvas.queryByRole("textbox")).toBeNull();
+    await expect(canvasElement.querySelector("[data-slot='meta-list']")).not.toBeNull();
+    await expect(canvas.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+      "href",
+      "/liga-story",
+    );
+    await expect(canvas.getByRole("link", { name: "Miembros y roles" })).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Plan y uso" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "Auditoría" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Guardar cambios" })).toBeNull();
+  },
+};
+
+export const ReadOnlyNarrow: Story = {
+  name: "Solo lectura · 390",
+  args: { canEdit: false, canMembers: false, canPlan: false, canAudit: false },
+  globals: { viewport: { value: "phone390", isRotated: false } },
+  parameters: { ...mobileViewport, a11y: { test: "error" } },
+};
+
+export const SlugLivePreviewVsSavedPortal: Story = {
+  name: "Preview slug editado vs portal guardado",
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const slug = await canvas.findByLabelText("Slug");
+    await userEvent.clear(slug);
+    await userEvent.type(slug, "nueva-liga");
+    await expect(
+      canvasElement.querySelector("[data-slot='organization-slug-preview']"),
+    ).toHaveTextContent("/nueva-liga");
+    await expect(canvas.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+      "href",
+      "/liga-story",
+    );
   },
 };
 

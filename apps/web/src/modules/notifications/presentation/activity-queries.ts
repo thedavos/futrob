@@ -13,9 +13,10 @@ import {
 const openActions = { status: "open", requiresAction: true } as const;
 
 function feedKey(source: ActivityFeedSource, onlyPending: boolean) {
+  const filters = onlyPending ? openActions : {};
   return source.kind === "organization"
-    ? queryKeys.activities.organizationFeed(source.organizationId)
-    : queryKeys.activities.mineFeed(onlyPending ? openActions : {});
+    ? queryKeys.activities.organizationFeed(source.organizationId, filters)
+    : queryKeys.activities.mineFeed(filters);
 }
 
 export function useRecentActivityQuery(source: ActivityFeedSource) {
@@ -43,10 +44,11 @@ export function useActivityFeedQuery(source: ActivityFeedSource, onlyPending = f
   >({
     queryKey: feedKey(source, onlyPending),
     queryFn: ({ pageParam }) => {
-      const query = { limit: ACTIVITY_FEED_PAGE_SIZE, cursor: pageParam };
+      const base = { limit: ACTIVITY_FEED_PAGE_SIZE, cursor: pageParam };
+      const query = onlyPending ? { ...base, ...openActions } : base;
       return source.kind === "organization"
         ? activityBrowserClient.listForOrganization(source.organizationId, query)
-        : activityBrowserClient.listMine(onlyPending ? { ...query, ...openActions } : query);
+        : activityBrowserClient.listMine(query);
     },
     initialPageParam: undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,

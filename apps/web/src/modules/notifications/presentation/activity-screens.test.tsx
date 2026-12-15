@@ -463,6 +463,74 @@ describe("activity screens", () => {
     listForOrganization.mockRejectedValue(apiError(403, "authorization.forbidden"));
     renderWith(<OrganizationActivityPage organizationId={ORG} />);
     expect(await screen.findByText("No puedes ver esta actividad")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Volver a la organización" }).getAttribute("href"),
+    ).toBe(`/orgs/${ORG}`);
+  });
+
+  it("filters Requieren acción on the server before pagination and keeps Cargar más on categories", async () => {
+    const entryRow = entry({
+      id: "entry-pending",
+      kind: "competition_entry",
+      resourceType: "competition",
+      resourceId: "cmp-a",
+      subject: {
+        competitionName: "Liga A",
+        encounterLabel: null,
+        teamName: "Cuervos",
+        outcome: null,
+      },
+    });
+    listForOrganization.mockImplementation(async (_organizationId, query) => {
+      if (query?.requiresAction) {
+        return query.cursor === "pending-page-2"
+          ? page([entryRow])
+          : page([dispute], "pending-page-2");
+      }
+      return query?.cursor === "all-page-2" ? page([entryRow]) : page([publication], "all-page-2");
+    });
+    renderWith(<OrganizationActivityPage organizationId={ORG} />);
+
+    expect(await screen.findByText("Competición publicada")).toBeTruthy();
+    await userEvent.click(screen.getByRole("tab", { name: "Requieren acción" }));
+    expect(await screen.findByText("Resolver disputa")).toBeTruthy();
+    expect(screen.queryByText("Competición publicada")).toBeNull();
+    expect(listForOrganization).toHaveBeenCalledWith(ORG, {
+      limit: 25,
+      cursor: undefined,
+      status: "open",
+      requiresAction: true,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Cargar más" }));
+    expect(await screen.findByText("Revisar inscripción")).toBeTruthy();
+    expect(listForOrganization).toHaveBeenCalledWith(ORG, {
+      limit: 25,
+      cursor: "pending-page-2",
+      status: "open",
+      requiresAction: true,
+    });
+
+    // Switching to a category tab keeps «Cargar más» visible while more pages exist.
+    await userEvent.click(screen.getByRole("tab", { name: "Inscripciones" }));
+    expect(screen.getByText("Competición publicada")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Cargar más" }));
+    expect(await screen.findByText("Revisar inscripción")).toBeTruthy();
+    expect(listForOrganization).toHaveBeenLastCalledWith(ORG, {
+      limit: 25,
+      cursor: "all-page-2",
+    });
+  });
+
+  it("retries an organization feed failure with RetryAlert", async () => {
+    listForOrganization
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(page([dispute]));
+    renderWith(<OrganizationActivityPage organizationId={ORG} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo cargar la actividad.");
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Resolver disputa")).toBeTruthy();
   });
 
   it("asks the server for the active space so the limit never hides its rows", async () => {
