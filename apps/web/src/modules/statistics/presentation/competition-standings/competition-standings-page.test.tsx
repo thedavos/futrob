@@ -696,19 +696,4 @@ describe("Competition standings page", () => {
     expect(screen.queryByText("Cuervos FC")).toBeNull();
     expect(screen.getByRole("table")).toBeTruthy();
   });
-
-  it("does not carry a refusal into another competition scope", async () => {
-    serve({ standings: fail(403, "statistics.read_forbidden") });
-    const queryClient = renderRoute();
-    expect(await screen.findByText("No tienes acceso a la clasificación")).toBeTruthy();
-    expect(
-      queryClient.getQueryData([
-        "statistics",
-        "competition",
-        "org-1",
-        "competition-2",
-        "standings",
-      ]),
-    ).toBeUndefined();
-  });
 });

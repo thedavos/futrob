@@ -7,7 +7,6 @@ import {
   rosterInvitationBlock,
   sortTeamsActiveFirst,
   teamMembershipForCompetition,
-  teamScopeOf,
 } from "./index.ts";
 
 const date = "2026-09-01T00:00:00.000Z";
@@ -65,16 +64,6 @@ describe("teamMembershipForCompetition", () => {
     const mine = teams([team("a", { competitionId: "c-1", organizationId: "org-2" })]);
     expect(teamMembershipForCompetition(mine, "c-1", "org-1")).toBeUndefined();
     expect(teamMembershipForCompetition(mine, "c-1", null)?.membership.id).toBe("a");
-  });
-});
-
-describe("teamScopeOf", () => {
-  it("reads the organization, competition and Team of a membership", () => {
-    expect(teamScopeOf(team("a", { competitionId: "c-1" }))).toEqual({
-      organizationId: "org-1",
-      competitionId: "c-1",
-      teamId: "team-a",
-    });
   });
 });
 

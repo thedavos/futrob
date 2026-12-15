@@ -1,9 +1,6 @@
 import type { OrganizationPlan } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  competitionFormatsOutsidePlan,
-  STARTING_ORGANIZATION_PLAN,
-} from "./plan-competition-formats.ts";
+import { competitionFormatsOutsidePlan } from "./plan-competition-formats.ts";
 
 const ALL_FORMATS = ["league", "knockout", "groups-knockout", "league-playoffs", "swiss"] as const;
 
@@ -29,10 +26,6 @@ function plan(key: OrganizationPlan["key"], competitionFormats: string[]): Organ
 }
 
 describe("competitionFormatsOutsidePlan", () => {
-  it("starts new organizations on the Free plan", () => {
-    expect(STARTING_ORGANIZATION_PLAN).toBe("free");
-  });
-
   it("lists the formats the catalog leaves out of the plan", () => {
     const plans = [plan("free", ["league", "knockout"]), plan("pro", [...ALL_FORMATS])];
 

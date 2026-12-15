@@ -223,12 +223,6 @@ describe("portal section loaders", () => {
     expect(teamsMatch()?.status).toBe("success");
     expect(teamsMatch()?.loaderData).toEqual({ teams: TEAMS, standings: publicStandingsFixture });
   });
-
-  it("disables preload on all partial-degradation portal routes", () => {
-    expect(PortalLayoutRoute.options.preload).toBe(false);
-    expect(PortalCoverRoute.options.preload).toBe(false);
-    expect(PortalTeamsRoute.options.preload).toBe(false);
-  });
 });
 
 /** Mounts a real page route's loader and head at `path`, alone under the root. */

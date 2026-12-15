@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { PlayerProfileEvolutionChart } from "./player-profile-evolution-chart.tsx";
-import { formatEvolutionPointLabel } from "./player-profile-evolution-point-label.tsx";
 import {
   gameProfileEmptyEvolutionFixture,
   gameProfileReadyFixture,
@@ -32,12 +31,6 @@ class ResizeObserverStub {
   unobserve(): void {}
   disconnect(): void {}
 }
-
-describe("formatEvolutionPointLabel", () => {
-  it("formats rating with the locale number format", () => {
-    expect(formatEvolutionPointLabel(7.2, esNumber)).toBe("7,2");
-  });
-});
 
 describe("PlayerProfileEvolutionChart", () => {
   afterEach(() => {

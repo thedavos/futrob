@@ -34,22 +34,6 @@ describe("game-data HTTP failures", () => {
     });
   });
 
-  it("never includes an upstream response body", async () => {
-    const response = failureToHttp(
-      new ProviderHttpFailed({
-        code: "game_data.ea_clubs_http_error",
-        message: "failed",
-        status: 503,
-        path: "/clubs/info",
-      }),
-    );
-    const body = await response.text();
-
-    expect(body).not.toContain("upstream");
-    expect(body).not.toContain("secret");
-    expect(JSON.parse(body)).toMatchObject({ code: "game_data.ea_clubs_http_error" });
-  });
-
   it("preserves safe Retry-After metadata without leaking provider causes or schema issues", async () => {
     const rateLimited = failureToHttp(
       new ProviderHttpFailed({

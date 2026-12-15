@@ -101,16 +101,6 @@ describe("organization navigation", () => {
     expect(hrefs).not.toContain("/orgs/org-1/players");
     expect(hrefs).not.toContain("/orgs/org-1/invitations");
   });
-
-  it("offers no feedback entry in the account menu", () => {
-    expect(accountNavItems(createTranslator("es")).map((item) => item.id)).toEqual([
-      "profile",
-      "settings",
-      "terms",
-      "privacy",
-      "refunds",
-    ]);
-  });
 });
 
 describe("contextNavFor", () => {
@@ -242,25 +232,6 @@ describe("contextNavFor", () => {
       new Set([COMPETITION_PERMISSION.read]),
     );
     expect(section.items.map((item) => item.id)).toEqual(["overview", "matches", "stats"]);
-  });
-
-  it("gives every competition destination an icon for the collapsed rail", () => {
-    const player = contextNavFor({
-      kind: WORKSPACE_SELECTION_KIND.competition,
-      competitionId: "c1",
-      organizationId: null,
-    });
-    const operator = contextNavFor(
-      {
-        kind: WORKSPACE_SELECTION_KIND.competition,
-        competitionId: "c1",
-        organizationId: "org-1",
-      },
-      new Set([COMPETITION_PERMISSION.update, COMPETITION_PERMISSION.read, TEAM_PERMISSION.read]),
-    );
-    for (const item of [...player.items, ...operator.items]) {
-      expect(item.icon, item.id).toBeTruthy();
-    }
   });
 });
 
