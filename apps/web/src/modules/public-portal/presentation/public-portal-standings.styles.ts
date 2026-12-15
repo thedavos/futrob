@@ -3,6 +3,24 @@ import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
 export const standingsStyles = stylex.create({
+  kpiSection: { containerType: "inline-size", containerName: "standings-summary" },
+  kpiGrid: {
+    display: "grid",
+    gridTemplateColumns: {
+      default: "repeat(2, minmax(0, 1fr))",
+      "@container standings-summary (max-width: 17rem)": "minmax(0, 1fr)",
+      [media.lg]: "repeat(4, minmax(0, 1fr))",
+    },
+    columnGap: { default: space.s2, [media.sm]: space.s4 },
+    rowGap: { default: space.s2, [media.sm]: space.s4 },
+  },
+  groupKpis: {
+    gridTemplateColumns: {
+      default: "repeat(2, minmax(0, 1fr))",
+      "@container standings-summary (max-width: 17rem)": "minmax(0, 1fr)",
+      [media.md]: "repeat(3, minmax(0, 1fr))",
+    },
+  },
   empty: {
     display: "grid",
     gridTemplateColumns: {

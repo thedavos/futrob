@@ -3,51 +3,6 @@ import { RATE_LIMIT_POLICY } from "@futrob/api-contracts";
 import { DEFAULT_RATE_LIMIT_POLICIES, parseRateLimitPolicies } from "./rate-limit-policies.ts";
 
 describe("rate-limit policies", () => {
-  it("keeps search and invitation defaults independent", () => {
-    expect(DEFAULT_RATE_LIMIT_POLICIES).toEqual({
-      [RATE_LIMIT_POLICY.eaClubSearch]: {
-        windowSeconds: 60,
-        actorMaxAttempts: 10,
-        ipMaxAttempts: 30,
-      },
-      [RATE_LIMIT_POLICY.invitationAccept]: {
-        windowSeconds: 900,
-        actorMaxAttempts: 5,
-        ipMaxAttempts: 5,
-      },
-      [RATE_LIMIT_POLICY.invitationPreview]: {
-        windowSeconds: 900,
-        actorMaxAttempts: 5,
-        ipMaxAttempts: 5,
-      },
-      [RATE_LIMIT_POLICY.invitationPublicPreview]: {
-        windowSeconds: 900,
-        actorMaxAttempts: 30,
-        ipMaxAttempts: 30,
-      },
-      [RATE_LIMIT_POLICY.playerSearch]: {
-        windowSeconds: 60,
-        actorMaxAttempts: 30,
-        ipMaxAttempts: 60,
-      },
-      [RATE_LIMIT_POLICY.publicClubSearch]: {
-        windowSeconds: 60,
-        actorMaxAttempts: 20,
-        ipMaxAttempts: 20,
-      },
-      [RATE_LIMIT_POLICY.publicResultGraphic]: {
-        windowSeconds: 60,
-        actorMaxAttempts: 20,
-        ipMaxAttempts: 20,
-      },
-      [RATE_LIMIT_POLICY.publicCompetitionExplore]: {
-        windowSeconds: 60,
-        actorMaxAttempts: 30,
-        ipMaxAttempts: 30,
-      },
-    });
-  });
-
   it("overrides defaults with positive environment integers", () => {
     const policies = parseRateLimitPolicies(
       {

@@ -57,6 +57,7 @@ export const coverStyles = stylex.create({
       [media.lg]: "minmax(0, 1.45fr) minmax(0, 1fr)",
     },
   },
+  stretch: { alignSelf: "stretch" },
   podiumGrid: {
     gridTemplateRows: { default: null, [media.lg]: "auto 1fr" },
   },
@@ -215,67 +216,6 @@ export const coverStyles = stylex.create({
   miniPoints: {
     fontWeight: "var(--font-weight-bold)",
     color: colors.foreground,
-  },
-  leadersList: {
-    display: "flex",
-    flexDirection: "column",
-    margin: 0,
-    padding: 0,
-    listStyle: "none",
-  },
-  leaderRowItem: {
-    borderTopWidth: { default: 1, ":first-child": 0 },
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
-  },
-  leaderRowLink: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s1,
-    minHeight: "var(--control-height-touch)",
-    paddingBlock: space.s3,
-    textDecoration: "none",
-    color: "inherit",
-    borderRadius: "var(--corner-md)",
-    backgroundColor: {
-      default: "transparent",
-      ":hover": colors.surfaceRaised,
-    },
-    paddingInline: space.s2,
-    marginInline: "-0.5rem",
-    transitionProperty: "background-color",
-    transitionDuration: "var(--duration-normal)",
-    transitionTimingFunction: "var(--ease-emphasized)",
-  },
-  leaderLine: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: space.s2,
-  },
-  leaderName: {
-    fontSize: "var(--text-base)",
-    overflowWrap: "anywhere",
-  },
-  leaderValue: {
-    flexShrink: 0,
-    fontSize: "var(--text-lg)",
-    color: colors.primary,
-  },
-  leaderDetails: {
-    display: "flex",
-    flexWrap: "wrap",
-    overflowWrap: "anywhere",
-    justifyContent: "space-between",
-    columnGap: space.s3,
-    rowGap: space.s1,
-  },
-  caretMuted: {
-    color: colors.mutedForeground,
-    flexShrink: 0,
-  },
-  emptyBody: {
-    paddingBlock: space.s4,
   },
   cutNote: {
     display: "flex",

@@ -35,6 +35,7 @@ import { PortalRankingView, PortalStandingsView } from "./public-portal-tables.t
 
 type Scenario =
   | "cover"
+  | "singleMatch"
   | "beforeKickoff"
   | "finished"
   | "finishedEmpty"
@@ -147,6 +148,8 @@ function competitionFor(scenario: Scenario) {
 }
 
 function calendarFor(scenario: Scenario) {
+  if (scenario === "singleMatch")
+    return { ...CALENDAR, entries: publicCalendarFixture.slice(0, 1) };
   if (scenario === "sixRounds") {
     return {
       ...CALENDAR,
@@ -185,6 +188,7 @@ function calendarFor(scenario: Scenario) {
 
 const SECTION_OF: Record<Exclude<Scenario, "notFound">, PortalSection> = {
   cover: "cover",
+  singleMatch: "cover",
   beforeKickoff: "cover",
   finished: "cover",
   finishedEmpty: "cover",
@@ -222,6 +226,7 @@ const SECTION_OF: Record<Exclude<Scenario, "notFound">, PortalSection> = {
 
 function body(scenario: Exclude<Scenario, "notFound">): ReactNode {
   switch (scenario) {
+    case "singleMatch":
     case "beforeKickoff":
     case "finishedEmpty":
     case "finishedNoTeams":
@@ -437,6 +442,7 @@ const meta = {
       control: "select",
       options: [
         "cover",
+        "singleMatch",
         "beforeKickoff",
         "finished",
         "finishedEmpty",
@@ -518,6 +524,10 @@ export const Cover: Story = {
       await expect(button).toHaveAccessibleName(/^(Compartir|Ver todas las secciones)$/);
     }
   },
+};
+export const SingleMatch: Story = {
+  name: "Portada con un partido",
+  args: { scenario: "singleMatch" },
 };
 export const BeforeKickoff: Story = { name: "Antes de jugar", args: { scenario: "beforeKickoff" } };
 export const Finished: Story = { name: "Finalizada", args: { scenario: "finished" } };

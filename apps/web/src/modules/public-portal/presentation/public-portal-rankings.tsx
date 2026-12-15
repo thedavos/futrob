@@ -1,12 +1,12 @@
-import { type ReactNode, useId, useRef, useState } from "react";
-import { Link, useHydrated } from "@tanstack/react-router";
+import { Fragment, type ReactNode, useId, useRef, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import {
   CaretDownIcon,
   CaretUpIcon,
   CheckCircleIcon,
   CrownSimpleIcon,
 } from "@phosphor-icons/react";
-import type { GetPublicRankingResponse, PublicRankingKindDto } from "@futrob/api-contracts";
+import type { GetPublicRankingResponse } from "@futrob/api-contracts";
 import {
   applyStyles,
   Badge,
@@ -27,7 +27,6 @@ import {
 import emptyStatsUrl from "@/assets/illustration-my-stats.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
-  PORTAL_RANKING_KINDS,
   rankingUsesPerMatchRate,
   rankingComparisonLabel,
   type PortalProgress,
@@ -35,56 +34,18 @@ import {
 } from "./public-portal-model.ts";
 import { portalUpdateLabel } from "./public-portal-shared.tsx";
 import { PortalDirectoryFilters, portalSearchName } from "./public-portal-directory-filters.tsx";
-import { PortalRankingsHeader } from "./public-portal-rankings-header.tsx";
-import { PortalRankingSummaryStrip } from "./public-portal-rankings-summary.tsx";
+import { PortalRankingsHeader, RankingKinds } from "./public-portal-rankings-header.tsx";
+import {
+  PortalRankingDetails,
+  PortalRankingSummaryStrip,
+} from "./public-portal-rankings-summary.tsx";
 import { rankingsStyles } from "./public-portal-rankings.styles.ts";
-import { useActivePortalTab } from "./use-active-portal-tab.ts";
 import { PortalEmptySection } from "./public-portal-empty-section.tsx";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Ranking = GetPublicRankingResponse["ranking"];
 
 const ALL_TEAMS = "";
-
-function RankingKinds({
-  current,
-  team,
-  portalRef,
-}: {
-  readonly current: PublicRankingKindDto;
-  readonly team?: string;
-  readonly portalRef: PortalRef;
-}) {
-  const { t } = useI18n();
-  const strip = useActivePortalTab<HTMLElement>(current);
-  return (
-    <nav
-      ref={strip}
-      aria-label={t("portal.rankings.kinds")}
-      {...applyStyles(rankingsStyles.kindsWrap)}
-    >
-      <ul {...applyStyles(rankingsStyles.kinds)}>
-        {PORTAL_RANKING_KINDS.map((kind) => (
-          <li key={kind}>
-            <Link
-              aria-current={kind === current ? "page" : undefined}
-              params={portalRef}
-              search={{ kind, team }}
-              to="/$organizationSlug/$competitionKey/rankings"
-              {...applyStyles(
-                typography.label,
-                rankingsStyles.kind,
-                kind === current && rankingsStyles.kindActive,
-              )}
-            >
-              {t(`competition.rankings.kind.${kind}`)}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
 
 export function PortalRankingView({
   portalRef,
@@ -282,10 +243,13 @@ function RankingResults({
   const comparison = second
     ? (rankingComparisonLabel(first.value, second, valueFormat, t) ?? second.playerName)
     : t("competition.rankings.summary.leadAlone");
+  const inTable = visibleRows[0] === first;
+  const details = expanded ? <PortalRankingDetails id={detailsId} ranking={ranking} /> : null;
   const Caret = expanded ? CaretUpIcon : CaretDownIcon;
   const toggle = (
     <Button
       variant="ghost"
+      className={rankingsStyles.detailsToggle}
       type="button"
       disabled={!hydrated}
       aria-controls={expanded ? detailsId : undefined}
@@ -300,10 +264,10 @@ function RankingResults({
       <PortalRankingSummaryStrip
         ranking={ranking}
         label={label}
-        inTable={visibleRows[0] === first}
+        inTable={inTable}
         comparison={comparison}
-        toggle={toggle}
-        detailsId={expanded ? detailsId : undefined}
+        toggle={inTable ? null : toggle}
+        details={inTable ? null : details}
       />
       {children}
       {visibleRows.length === 0 ? (
@@ -322,84 +286,90 @@ function RankingResults({
             {visibleRows.map((row) => {
               const leader = row === first;
               return (
-                <TableRow
-                  className={[rankingsStyles.row, leader && rankingsStyles.leaderRow]}
-                  key={`${row.position}:${row.playerName}:${row.teamName}`}
-                >
-                  <TableCell className={rankingsStyles.positionCell}>
-                    {leader ? (
-                      <span
-                        aria-hidden="true"
-                        {...applyStyles(
-                          rankingsStyles.leaderBar,
-                          row.position !== 1 && rankingsStyles.desktopOnly,
-                        )}
-                      />
-                    ) : null}
-                    <div {...applyStyles(rankingsStyles.position)}>
-                      <Score as="span" size="table">
-                        {integer.format(row.position)}
-                      </Score>
+                <Fragment key={`${row.position}:${row.playerName}:${row.teamName}`}>
+                  <TableRow className={[rankingsStyles.row, leader && rankingsStyles.leaderRow]}>
+                    <TableCell className={rankingsStyles.positionCell}>
                       {leader ? (
                         <span
-                          role="img"
-                          aria-label={label}
-                          title={label}
-                          {...applyStyles(rankingsStyles.crown)}
-                        >
-                          <CrownSimpleIcon weight="fill" size={18} aria-hidden="true" />
-                        </span>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div {...applyStyles(rankingsStyles.player)}>
-                      <div {...applyStyles(rankingsStyles.identity)}>
-                        <span
+                          aria-hidden="true"
                           {...applyStyles(
-                            rankingsStyles.playerName,
-                            leader && rankingsStyles.firstPlayer,
+                            rankingsStyles.leaderBar,
+                            row.position !== 1 && rankingsStyles.desktopOnly,
                           )}
-                        >
-                          {row.playerName}
-                        </span>
-                        <Caption
-                          as="span"
-                          className={[rankingsStyles.wrap, rankingsStyles.mobileOnly]}
-                        >
-                          {row.teamName ?? "—"}
-                        </Caption>
+                        />
+                      ) : null}
+                      <div {...applyStyles(rankingsStyles.position)}>
+                        <Score as="span" size="table">
+                          {integer.format(row.position)}
+                        </Score>
                         {leader ? (
-                          <Caption as="span" className={rankingsStyles.comparison}>
-                            {comparison}
-                          </Caption>
+                          <span
+                            role="img"
+                            aria-label={label}
+                            title={label}
+                            {...applyStyles(rankingsStyles.crown)}
+                          >
+                            <CrownSimpleIcon weight="fill" size={18} aria-hidden="true" />
+                          </span>
                         ) : null}
                       </div>
-                      {leader ? (
-                        <div {...applyStyles(rankingsStyles.desktopOnly)}>{toggle}</div>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell className={rankingsStyles.teamColumn}>{row.teamName ?? "—"}</TableCell>
-                  <TableCell align="end">{integer.format(row.matchesPlayed)}</TableCell>
-                  {usesRate ? (
-                    <TableCell align="end" className={rankingsStyles.wideOnly}>
-                      {row.matchesPlayed > 0
-                        ? rateFormat.format(row.value / row.matchesPlayed)
-                        : "—"}
                     </TableCell>
+                    <TableCell>
+                      <div {...applyStyles(rankingsStyles.player)}>
+                        <div {...applyStyles(rankingsStyles.identity)}>
+                          <span
+                            {...applyStyles(
+                              rankingsStyles.playerName,
+                              leader && rankingsStyles.firstPlayer,
+                            )}
+                          >
+                            {row.playerName}
+                          </span>
+                          <Caption
+                            as="span"
+                            className={[rankingsStyles.wrap, rankingsStyles.mobileOnly]}
+                          >
+                            {row.teamName ?? "—"}
+                          </Caption>
+                          {leader ? (
+                            <Caption as="span" className={rankingsStyles.comparison}>
+                              {comparison}
+                            </Caption>
+                          ) : null}
+                        </div>
+                        {leader ? toggle : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className={rankingsStyles.teamColumn}>
+                      {row.teamName ?? "—"}
+                    </TableCell>
+                    <TableCell align="end">{integer.format(row.matchesPlayed)}</TableCell>
+                    {usesRate ? (
+                      <TableCell align="end" className={rankingsStyles.wideOnly}>
+                        {row.matchesPlayed > 0
+                          ? rateFormat.format(row.value / row.matchesPlayed)
+                          : "—"}
+                      </TableCell>
+                    ) : null}
+                    <TableCell
+                      align="end"
+                      className={[
+                        rankingsStyles.metricCell,
+                        leader && rankingsStyles.firstMetric,
+                        row.position === 1 && rankingsStyles.metricLeader,
+                      ]}
+                    >
+                      {valueFormat.format(row.value)}
+                    </TableCell>
+                  </TableRow>
+                  {leader && details ? (
+                    <TableRow className={rankingsStyles.detailRow}>
+                      <TableCell colSpan={usesRate ? 6 : 5} className={rankingsStyles.detailCell}>
+                        {details}
+                      </TableCell>
+                    </TableRow>
                   ) : null}
-                  <TableCell
-                    align="end"
-                    className={[
-                      rankingsStyles.metricCell,
-                      leader && rankingsStyles.firstMetric,
-                      row.position === 1 && rankingsStyles.metricLeader,
-                    ]}
-                  >
-                    {valueFormat.format(row.value)}
-                  </TableCell>
-                </TableRow>
+                </Fragment>
               );
             })}
           </TableBody>

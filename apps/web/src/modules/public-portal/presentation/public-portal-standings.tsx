@@ -94,6 +94,7 @@ export function PortalStandingsView({
 
   return (
     <div {...applyStyles(standingsStyles.stack)}>
+      <PortalStandingsSummaryStrip standings={standings} />
       <section
         aria-labelledby={headingId}
         {...applyStyles(standingsStyles.section, stylex.defaultMarker())}
@@ -193,7 +194,6 @@ export function PortalStandingsView({
           <Caption as="p">{t("portal.standings.caption")}</Caption>
         </div>
       </section>
-      <PortalStandingsSummaryStrip standings={standings} updated={updated} />
     </div>
   );
 }

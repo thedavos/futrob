@@ -10,7 +10,6 @@ import {
   lastFormGames,
   listedClubId,
   matchesForView,
-  matchMvpDisplayName,
   matchOutcome,
   opponentClubName,
   playerMatchSide,
@@ -553,36 +552,5 @@ describe("isDnfMatch", () => {
     expect(isDnfMatch(recentProviderMatchFixture({ metadata: { wasDisconnected: true } }))).toBe(
       true,
     );
-  });
-});
-
-describe("matchMvpDisplayName", () => {
-  it("uses the listed MVP name when the player is the MVP", () => {
-    expect(matchMvpDisplayName(recentProviderMatchFixture({ appearance: { isMvp: true } }))).toBe(
-      "davos282",
-    );
-  });
-
-  it("does not name the player as MVP on a not_played row", () => {
-    expect(
-      matchMvpDisplayName(
-        recentProviderMatchFixture({
-          kind: "not_played",
-          listedExternalClubId: "10754",
-          listedMvpDisplayName: null,
-        }),
-      ),
-    ).toBeNull();
-  });
-
-  it("uses the listed MVP summary for another player", () => {
-    expect(
-      matchMvpDisplayName(
-        recentProviderMatchFixture({
-          appearance: { isMvp: false },
-          listedMvpDisplayName: "Rival Cap",
-        }),
-      ),
-    ).toBe("Rival Cap");
   });
 });

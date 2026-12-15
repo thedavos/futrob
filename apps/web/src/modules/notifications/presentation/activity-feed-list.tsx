@@ -25,7 +25,14 @@ const styles = stylex.create({
   },
   group: { marginBlock: "0.75rem 0.25rem", color: colors.mutedForeground },
   detail: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" },
-  interactive: { backgroundColor: { default: null, ":hover": colors.muted } },
+  interactive: {
+    paddingInline: "0.5rem",
+    marginInline: "-0.5rem",
+    backgroundColor: { default: null, ":hover": colors.muted },
+    transitionProperty: "background-color",
+    transitionDuration: "var(--duration-fast)",
+    transitionTimingFunction: "var(--ease-standard)",
+  },
   expanded: { whiteSpace: "normal", overflowWrap: "anywhere" },
   item: {
     minWidth: 0,
@@ -127,7 +134,11 @@ function RowContent({
         ) : null}
         {grouped ? (
           <span {...applyStyles(styles.detail)}>
-            {view.pending ? <Badge variant="neutral">{t("activity.pending")}</Badge> : null}
+            {view.pending ? (
+              <Badge variant={view.tone === "urgent" ? "destructive" : "warning"}>
+                {t("activity.pending")}
+              </Badge>
+            ) : null}
             {time}
           </span>
         ) : null}

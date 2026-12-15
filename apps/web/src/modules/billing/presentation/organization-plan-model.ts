@@ -13,6 +13,8 @@ export interface UsageRow {
   readonly id: UsageId;
   readonly used: number;
   readonly limit: number | null;
+  /** Remaining allowance before hitting the limit; null when unlimited. */
+  readonly remaining: number | null;
   readonly level: UsageLevel;
   /** 0–100 for the meter; null when unlimited. */
   readonly percent: number | null;
@@ -31,6 +33,7 @@ function row(id: UsageId, used: number, limit: number | null): UsageRow {
     id,
     used,
     limit,
+    remaining: limit === null ? null : Math.max(0, limit - used),
     level: usageLevel(used, limit),
     percent: limit === null ? null : limit === 0 ? 100 : Math.min(100, (used / limit) * 100),
   };

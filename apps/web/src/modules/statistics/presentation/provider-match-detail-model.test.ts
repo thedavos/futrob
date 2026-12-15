@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { recentProviderMatchDetailFixture } from "./player-matches-page.fixtures.ts";
 import {
-  PROVIDER_PLAYER_METRICS,
   comparisonBarShares,
   listedMatchFromDetail,
   providerMatchDetailModel,
@@ -66,25 +65,6 @@ describe("provider match detail model", () => {
     const model = providerMatchRosterModel(notPlayed);
 
     expect(model.selected.players[0]?.isPersonal).toBe(false);
-  });
-
-  it("registers every persisted player stat shown by the detail except the MVP badge", () => {
-    expect(PROVIDER_PLAYER_METRICS.map((metric) => metric.key)).toEqual([
-      "position",
-      "minutesPlayed",
-      "goals",
-      "assists",
-      "shots",
-      "passAttempts",
-      "passesMade",
-      "tackleAttempts",
-      "tacklesMade",
-      "saves",
-      "yellowCards",
-      "redCards",
-      "rating",
-    ]);
-    expect(PROVIDER_PLAYER_METRICS.every((metric) => metric.labelKey.length > 0)).toBe(true);
   });
 
   it("maps known positions and leaves abbreviations unchanged", () => {

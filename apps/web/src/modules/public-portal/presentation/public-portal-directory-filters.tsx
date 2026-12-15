@@ -24,11 +24,13 @@ export function portalSearchName(name: string, locale: string) {
 }
 
 export function PortalDirectoryToolbar({
+  compact = false,
   heading,
   onClear,
   clearLabel,
   children,
 }: {
+  readonly compact?: boolean;
   readonly heading: ReactNode;
   readonly onClear?: () => void;
   readonly clearLabel?: ReactNode;
@@ -45,7 +47,9 @@ export function PortalDirectoryToolbar({
           </Button>
         ) : null}
       </div>
-      {children ? <div {...applyStyles(styles.inline)}>{children}</div> : null}
+      {children ? (
+        <div {...applyStyles(styles.inline, compact && styles.compact)}>{children}</div>
+      ) : null}
     </div>
   );
 }
@@ -255,6 +259,7 @@ const styles = stylex.create({
   inline: {
     width: { default: "100%", [media.sm]: "min(26rem, 100%)" },
   },
+  compact: { maxWidth: { default: null, [media.sm]: "16rem" } },
   searchBox: { minWidth: 0, flexGrow: 1, flexBasis: 0, containerType: "inline-size" },
   input: {
     textOverflow: "ellipsis",

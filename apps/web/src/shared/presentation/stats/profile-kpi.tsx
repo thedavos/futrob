@@ -20,6 +20,11 @@ const styles = stylex.create({
     columnGap: "1rem",
     rowGap: "1rem",
   },
+  responsive: {
+    containerType: "inline-size",
+    containerName: "profile-kpi",
+    overflowWrap: "anywhere",
+  },
   panel: {
     height: "100%",
     minWidth: 0,
@@ -33,23 +38,30 @@ const styles = stylex.create({
   },
   stack: {
     display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
+    gridTemplateColumns: {
+      default: "auto minmax(0, 1fr)",
+      "@container profile-kpi (max-width: 11rem)": "minmax(0, 1fr)",
+    },
     alignItems: "center",
     minWidth: 0,
     columnGap: "0.75rem",
   },
   iconCell: {
+    display: { default: "block", "@container profile-kpi (max-width: 11rem)": "none" },
     gridColumn: "1",
     gridRow: "1 / -1",
     alignSelf: "center",
     color: colors.mutedForeground,
   },
   textCol: {
-    gridColumn: "2",
+    gridColumn: { default: "2", "@container profile-kpi (max-width: 11rem)": "1" },
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
     gap: "0.25rem",
+  },
+  value: {
+    whiteSpace: { default: "nowrap", "@container profile-kpi (max-width: 11rem)": "normal" },
   },
   icon: {
     display: "block",
@@ -68,24 +80,31 @@ export function ProfileKpiStat({
   emptyLabel,
   hint,
   icon: Glyph,
+  adaptToWidth = false,
   label,
   value,
 }: {
   readonly emptyLabel: string;
   readonly hint: ReactNode;
   readonly icon: Icon;
+  readonly adaptToWidth?: boolean;
   readonly label: string;
   readonly value: string | null;
 }) {
   return (
-    <Stat className={styles.panel}>
+    <Stat className={[styles.panel, adaptToWidth && styles.responsive]}>
       <div {...applyStyles(styles.stack)}>
         <span aria-hidden {...applyStyles(styles.iconCell)}>
           <Glyph aria-hidden size={KPI_ICON_SIZE} {...applyStyles(styles.icon)} />
         </span>
         <div {...applyStyles(styles.textCol)}>
           <StatLabel>{label}</StatLabel>
-          <MetricStatValue emptyLabel={emptyLabel} size="default" value={value} />
+          <MetricStatValue
+            className={styles.value}
+            emptyLabel={emptyLabel}
+            size="default"
+            value={value}
+          />
           {hint}
         </div>
       </div>

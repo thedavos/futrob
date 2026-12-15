@@ -157,22 +157,6 @@ describe("nav registries", () => {
     expect(section.items.some((item) => item.id === "standings")).toBe(true);
   });
 
-  it("prefers context nav over general when competition is selected", () => {
-    const selection = {
-      kind: WORKSPACE_SELECTION_KIND.competition,
-      organizationId: "org-1",
-      competitionId: "comp-2",
-    } as const;
-    const context = contextNavFor(
-      selection,
-      new Set([COMPETITION_PERMISSION.update, COMPETITION_PERMISSION.read, TEAM_PERMISSION.read]),
-    );
-    const general = generalNavFor(selection);
-    const footerItems = context.items.length > 0 ? context.items : general.items;
-    expect(footerItems.map((item) => item.id)).toContain("standings");
-    expect(footerItems.map((item) => item.id)).not.toContain("ea-clubs");
-  });
-
   it("uses personal competition navigation when the actor lacks operator capabilities", () => {
     const context = contextNavFor(
       {

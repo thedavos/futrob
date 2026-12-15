@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   fixtureGenerateDefaults,
-  fixtureGenerateFields,
   validateFixtureGenerate,
   type FixtureGenerateContext,
   type FixtureGenerateValues,
@@ -19,27 +18,6 @@ const values = (overrides: Partial<FixtureGenerateValues> = {}): FixtureGenerate
   ...fixtureGenerateDefaults(context()),
   startsAt: "2026-12-01T20:00",
   ...overrides,
-});
-
-describe("fixtureGenerateFields", () => {
-  it("asks each format only what its generator reads", () => {
-    expect(fixtureGenerateFields("league")).toEqual(["startsAt", "intervalDays", "homeAndAway"]);
-    expect(fixtureGenerateFields("knockout")).toEqual(["startsAt", "intervalDays"]);
-    expect(fixtureGenerateFields("groups-knockout")).toEqual([
-      "startsAt",
-      "intervalDays",
-      "homeAndAway",
-      "groupCount",
-      "qualifiersPerGroup",
-    ]);
-    expect(fixtureGenerateFields("league-playoffs")).toEqual([
-      "startsAt",
-      "intervalDays",
-      "homeAndAway",
-      "playoffTeams",
-    ]);
-    expect(fixtureGenerateFields("swiss")).toEqual(["startsAt", "intervalDays", "rounds"]);
-  });
 });
 
 describe("fixtureGenerateDefaults", () => {

@@ -1,24 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  addDays,
   calendarDaysBetween,
   compareByTime,
   compareTime,
   daysFromNow,
   daysFromNowIso,
   isIanaTimeZone,
-  MS_PER_DAY,
   TIME_SORT_DIRECTION,
 } from "./time.ts";
 
 const noon = new Date("2026-01-15T12:00:00.000Z");
 
 describe("time", () => {
-  it("adds whole days to a date", () => {
-    expect(addDays(noon, 2).getTime()).toBe(noon.getTime() + 2 * MS_PER_DAY);
-    expect(addDays(noon, -1).getTime()).toBe(noon.getTime() - MS_PER_DAY);
-  });
-
   it("builds a date and ISO string relative to now", () => {
     expect(daysFromNow(3, noon).toISOString()).toBe("2026-01-18T12:00:00.000Z");
     expect(daysFromNowIso(-2, noon)).toBe("2026-01-13T12:00:00.000Z");

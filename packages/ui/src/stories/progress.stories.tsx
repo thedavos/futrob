@@ -111,6 +111,34 @@ export const States: Story = {
   ),
 };
 
+export const Tones: Story = {
+  render: () => (
+    <div {...applyProps(undefined, undefined, styles.panel)}>
+      <Progress value={45}>
+        <ProgressLabel>Uso normal</ProgressLabel>
+        <ProgressValue />
+        <ProgressTrack>
+          <ProgressIndicator tone="default" />
+        </ProgressTrack>
+      </Progress>
+      <Progress value={85}>
+        <ProgressLabel>Cerca del límite</ProgressLabel>
+        <ProgressValue />
+        <ProgressTrack>
+          <ProgressIndicator tone="warning" />
+        </ProgressTrack>
+      </Progress>
+      <Progress value={100}>
+        <ProgressLabel>Límite alcanzado</ProgressLabel>
+        <ProgressValue />
+        <ProgressTrack>
+          <ProgressIndicator tone="danger" />
+        </ProgressTrack>
+      </Progress>
+    </div>
+  ),
+};
+
 export const TrackOnly: Story = {
   render: () => (
     <div {...applyProps(undefined, undefined, styles.trackOnly)}>

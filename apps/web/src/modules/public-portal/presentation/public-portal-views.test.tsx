@@ -4121,7 +4121,7 @@ describe("calendar and cover", () => {
 describe("tables", () => {
   it("renders the official table with KPI summary and form strip", async () => {
     await renderEs(<PortalStandingsView standings={publicStandingsFixture} />);
-    expect(screen.getAllByText(/0?3:00 · UTC/)).toHaveLength(2);
+    expect(screen.getByText(/0?3:00 · UTC/)).toBeTruthy();
     expect(screen.getByRole("region", { name: "Resumen de la clasificación" })).toBeTruthy();
     expect(screen.getByRole("cell", { name: /Atlético Norte/ })).toBeTruthy();
     expect(screen.getByRole("cell", { name: "-1" })).toBeTruthy();
@@ -4421,10 +4421,16 @@ describe("tables", () => {
     const summary = within(screen.getByRole("region", { name: "Resumen del ranking" }));
     expect(summary.getByText("Nico_10")).toBeTruthy();
     expect(summary.getByText("+1 sobre ElTanque")).toBeTruthy();
-    const details = summary.getByRole("button", { name: "Detalles" });
+    const details = screen.getByRole("button", { name: "Detalles" });
     expect(details.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(details);
-    expect(summary.getByText(/Mejor ritmo por PJ/)).toBeTruthy();
+    const comparison = within(screen.getByRole("region", { name: "Comparación del líder" }));
+    expect(comparison.getByText("Nico_10")).toBeTruthy();
+    expect(comparison.getByText("ElTanque")).toBeTruthy();
+    expect(comparison.getByText("2,00")).toBeTruthy();
+    expect(comparison.getByText("1,00")).toBeTruthy();
+    fireEvent.click(details);
+    expect(screen.queryByRole("region", { name: "Comparación del líder" })).toBeNull();
     expect(screen.getByText("Más goles en partidos oficiales aprobados.")).toBeTruthy();
     expect(screen.getByRole("cell", { name: /Nico_10/ })).toBeTruthy();
     const kinds = within(screen.getByRole("navigation", { name: "Tipo de ranking" }));
@@ -4462,8 +4468,11 @@ describe("tables", () => {
     expect(table.queryByRole("button", { name: "Detalles" })).toBeNull();
     expect(table.getByRole("cell", { name: "Real Sur" })).toBeTruthy();
     const summary = within(screen.getByRole("region", { name: "Resumen del ranking" }));
+    const comparison = within(summary.getByRole("region", { name: "Comparación del líder" }));
+    expect(comparison.getByText("Nico_10")).toBeTruthy();
+    expect(comparison.getByText("ElTanque")).toBeTruthy();
+    fireEvent.click(summary.getByRole("button", { name: "Detalles", expanded: true }));
     expect(summary.getByText("Nico_10")).toBeTruthy();
-    expect(summary.getByRole("button", { name: "Detalles", expanded: true })).toBeTruthy();
   });
 
   it("preserves overall positions on a shared team ranking and carries the team across categories", async () => {
@@ -4478,7 +4487,11 @@ describe("tables", () => {
     );
     expect(screen.getByText("Líder del equipo · N.º 2 general")).toBeTruthy();
     const teamLeader = within(screen.getByRole("row", { name: /ElTanque/ }));
-    expect(teamLeader.getByRole("button", { name: "Detalles" })).toBeTruthy();
+    fireEvent.click(teamLeader.getByRole("button", { name: "Detalles" }));
+    const performance = within(screen.getByRole("region", { name: "Rendimiento del líder" }));
+    expect(performance.getByText("ElTanque")).toBeTruthy();
+    expect(performance.queryByText("Nico_10")).toBeNull();
+    fireEvent.click(teamLeader.getByRole("button", { name: "Detalles" }));
     expect(screen.getByRole("cell", { name: /ElTanque/ })).toBeTruthy();
     expect(screen.queryByRole("cell", { name: /Nico_10/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Asistencias" }).getAttribute("href")).toBe(
