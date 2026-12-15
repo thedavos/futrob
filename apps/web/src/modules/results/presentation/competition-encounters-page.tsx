@@ -69,11 +69,10 @@ export function CompetitionEncountersRoute({
 }: Scope & ListPage) {
   const query = useCompetitionEncountersQuery(scope.organizationId, scope.competitionId);
   const state: CompetitionEncountersState = (() => {
+    if (isRefusal(query.error)) return { kind: "not_found" };
     if (query.data) return { kind: "ready", data: query.data };
     if (query.isError) {
-      return isRefusal(query.error)
-        ? { kind: "not_found" }
-        : { kind: "error", retry: () => void query.refetch() };
+      return { kind: "error", retry: () => void query.refetch() };
     }
     return { kind: "loading" };
   })();
@@ -151,7 +150,7 @@ export function CompetitionEncountersPageView({
           data={state.data}
           filters={chosenFilters}
           locale={locale}
-          onFiltersChange={setFilters}
+          onFiltersChange={(next) => setFilters({ ...next, cursor: undefined })}
           organizationId={organizationId}
           origin={origin}
           t={t}

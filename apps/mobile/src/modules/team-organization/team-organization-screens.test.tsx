@@ -604,7 +604,9 @@ describe("Activity", () => {
           Response.json(
             url.searchParams.get("cursor") === "page-2"
               ? {
-                  activities: [activity("a-2", { kind: "competition_published" })],
+                  activities: [
+                    activity("a-2", { kind: "competition_published", resourceType: "competition" }),
+                  ],
                   nextCursor: null,
                 }
               : { activities: [activity("a-1")], nextCursor: "page-2" },
@@ -623,14 +625,56 @@ describe("Activity", () => {
     expect(currentLocation()?.pathname).toBe("/orgs/org-1/competitions/competition-liga");
   });
 
+  it.each([
+    ["selection_confirmation", "Confirmar selección"],
+    ["schedule_change", "Responder reprogramación"],
+    ["ea_candidates", "Partidos de EA listos para elegir"],
+    ["match_dispute", "Resolver disputa"],
+  ] as const)(
+    "opens the scoped match from %s and returns to Activity after a refusal",
+    async (kind, title) => {
+      const user = userEvent.setup();
+      const staff = kind === "match_dispute";
+      const path = staff ? "/orgs/org-1/activity" : "/player/activity";
+      api(
+        {},
+        {
+          [staff ? "/organizations/org-1/activities" : "/players/me/activities"]: json({
+            activities: [
+              activity("one", {
+                kind,
+                audience: staff ? "organization" : "team",
+                requiresAction: kind !== "ea_candidates",
+                resourceId: "round:1",
+              }),
+            ],
+            nextCursor: null,
+          }),
+          "/organizations/org-1/encounters/round%3A1/match-center": () =>
+            Response.json({}, { status: 403 }),
+        },
+      );
+      renderApp(path);
+      const label = `${title} · Cuervos FC vs Tigres FC · Liga Futrob`;
+      await user.click(await screen.findByRole("button", { name: label }));
+      expect(currentLocation()?.pathname).toBe(
+        "/orgs/org-1/competitions/competition-liga/encounters/round%3A1",
+      );
+      await screen.findByText("Enfrentamiento no disponible");
+      await user.click(screen.getByRole("button", { name: "Volver" }));
+      expect(currentLocation()?.pathname).toBe(path);
+      expect(await screen.findByRole("button", { name: label })).toBeTruthy();
+    },
+  );
+
   it("links a row only to a screen that shows or answers it", async () => {
     api(
       {},
       {
         "/players/me/activities": json({
           activities: [
-            activity("selection"),
-            activity("dispute", { kind: "match_dispute", requiresAction: false }),
+            activity("selection", { competitionId: null }),
+            activity("dispute", { kind: "match_dispute", requiresAction: false, resourceId: "" }),
             activity("sent", {
               kind: "roster_invitation",
               requiresAction: false,
@@ -644,7 +688,7 @@ describe("Activity", () => {
     const user = userEvent.setup();
     renderApp("/player/activity");
 
-    // Selections and disputes are answered in the match center, which mobile does not have yet.
+    // Incomplete encounter references remain informational.
     expect(await screen.findByText("Confirmar selección")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirmar selección" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Resolver disputa" })).toBeNull();

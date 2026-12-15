@@ -60,7 +60,7 @@ export const en: RescheduleCopy = {
       "Applies the new date to the requested scope and consumes allowance from the Team that opened the request.",
     schedule_kept: "Keeps the current schedule and closes the request without consuming allowance.",
     walkover_intended:
-      "Records an intention only. It creates no official result and changes no statistics, standings or bracket.",
+      "The intention leaves standings, statistics and the bracket unchanged. The walkover counts once the organization approves it.",
   },
   reason: "Resolution reason",
   reasonRequired: "Enter a reason to close the request.",

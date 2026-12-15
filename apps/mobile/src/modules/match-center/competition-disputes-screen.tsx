@@ -1,3 +1,4 @@
+import { usePreloadMatchCenter } from "@/modules/match-center/match-center-query";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { isSelectionRefusal } from "@futrob/sdk";
@@ -26,6 +27,7 @@ export function CompetitionDisputesScreen(params: Params) {
 
 function DisputesContent({ organizationId, competitionId }: Params) {
   const router = useRouter();
+  const preload = usePreloadMatchCenter();
   const { language } = useMobileCopy();
   const copy = matchCenterCopy(language);
   const query = useCompetitionDisputes(organizationId, competitionId);
@@ -90,6 +92,12 @@ function DisputesContent({ organizationId, competitionId }: Params) {
               return (
                 <ListItem
                   key={dispute.encounterId}
+                  onIntent={() =>
+                    preload(
+                      { organizationId, competitionId, encounterId: dispute.encounterId },
+                      { home, away },
+                    )
+                  }
                   title={`${home} ${copy.vs} ${away}`}
                   description={`${copy.disputesStatus[dispute.status]} · ${copy.disputesKickoff(when)}`}
                   accessibilityLabel={copy.disputesOpen(home, away)}

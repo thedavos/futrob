@@ -18,6 +18,7 @@ import {
   type TransactionPort,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
+import { removeDeletedActorBilling } from "@/adapters/billing/subscriptions.ts";
 import { removeDeletedActorFromCompetitions } from "@/adapters/competitions/account-deletion.cleanup.ts";
 import {
   InMemoryAccountDeletionRepository,
@@ -71,6 +72,7 @@ export function postgresActorDeletedReactions(pool: Pool): ActorDeletedReaction[
     (actorId, at) => removeDeletedActorFromTeams(pool, actorId, at),
     (actorId) => removeDeletedActorFromOrganizations(pool, actorId),
     (actorId, at) => removeDeletedActorFromCompetitions(pool, actorId, at),
+    (actorId) => removeDeletedActorBilling(pool, actorId),
     (actorId) => removeDeletedActorPersonalStats(pool, actorId),
     (actorId, at) => closeDeletedActorActivity(pool, actorId, at),
     (actorId, at) => retireDeletedActorEmail(pool, actorId, at),

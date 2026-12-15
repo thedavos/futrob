@@ -122,3 +122,4 @@ export {
   type ManageDisputesInput,
   type ManageDisputesResult,
 } from "./application/manage-disputes/manage-disputes.use-case.ts";
+export { PlayerPlus, type PlayerPlusStore } from "./application/player-plus/player-plus.ts";

@@ -1,11 +1,12 @@
 import { CheckCircleIcon, ShieldIcon, SoccerBallIcon, TrophyIcon } from "@phosphor-icons/react";
 import type { GetPublicStandingsResponse } from "@futrob/api-contracts";
-import { StatHint } from "@futrob/ui";
+import { applyStyles, StatGroup, StatHint } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
+import { standingsStyles } from "./public-portal-standings.styles.ts";
+import { ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
 import { publicStandingsSummary, type PublicStandingsGoalsLeader } from "./public-portal-model.ts";
-import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 type Standings = GetPublicStandingsResponse["standings"];
 
@@ -45,11 +46,6 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
     maximumFractionDigits: 1,
   });
   const unavailable = t("standings.summary.unavailable");
-  const updated = standings.updatedAt
-    ? getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(standings.updatedAt),
-      )
-    : null;
 
   const leaderHint = (() => {
     if (!summary.leader) return null;
@@ -70,10 +66,13 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
   })();
 
   return (
-    <section aria-label={t("standings.summary.label")}>
-      <ProfileKpiGroup>
+    <section aria-label={t("standings.summary.label")} {...applyStyles(standingsStyles.kpiSection)}>
+      <StatGroup
+        className={[standingsStyles.kpiGrid, summary.tableCount > 1 && standingsStyles.groupKpis]}
+      >
         {summary.tableCount > 1 ? null : (
           <ProfileKpiStat
+            adaptToWidth
             emptyLabel={unavailable}
             hint={leaderHint}
             icon={TrophyIcon}
@@ -86,6 +85,7 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
           />
         )}
         <ProfileKpiStat
+          adaptToWidth
           emptyLabel={unavailable}
           hint={goalsLeaderHint(summary.bestAttack, rate, t)}
           icon={SoccerBallIcon}
@@ -93,6 +93,7 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
           value={summary.bestAttack ? integer.format(summary.bestAttack.value) : null}
         />
         <ProfileKpiStat
+          adaptToWidth
           emptyLabel={unavailable}
           hint={goalsLeaderHint(summary.bestDefense, rate, t)}
           icon={ShieldIcon}
@@ -100,24 +101,14 @@ export function PortalStandingsSummaryStrip({ standings }: { readonly standings:
           value={summary.bestDefense ? integer.format(summary.bestDefense.value) : null}
         />
         <ProfileKpiStat
+          adaptToWidth
           emptyLabel={unavailable}
-          hint={
-            updated ? (
-              <StatHint>
-                {t("standings.summary.results.hint", {
-                  teams: integer.format(summary.teamCount),
-                  time: updated,
-                })}
-              </StatHint>
-            ) : (
-              <StatHint>{t("portal.header.teams", { count: summary.teamCount })}</StatHint>
-            )
-          }
+          hint={<StatHint>{t("portal.header.teams", { count: summary.teamCount })}</StatHint>}
           icon={CheckCircleIcon}
           label={t("standings.summary.results")}
           value={integer.format(summary.officialMatches)}
         />
-      </ProfileKpiGroup>
+      </StatGroup>
     </section>
   );
 }

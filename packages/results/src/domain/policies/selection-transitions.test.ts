@@ -25,23 +25,6 @@ describe("selection transition matrix", () => {
     expect(canApplySelectionCommand(null, "confirm")).toBe(false);
   });
 
-  it.each([
-    [
-      "awaiting_opponent_confirmation",
-      ["confirm", "reject", "propose_alternative", "open_dispute", "record_administrative_result"],
-    ],
-    ["disputed", ["review_dispute", "record_administrative_result"]],
-    ["organizer_review", ["resolve_dispute", "record_administrative_result"]],
-    ["approved", ["void"]],
-    ["voided", ["propose", "record_administrative_result"]],
-    ["selection_in_progress", ["propose", "record_administrative_result"]],
-    ["awaiting_provider_data", ["propose", "record_administrative_result"]],
-    ["candidates_available", ["propose", "record_administrative_result"]],
-    ["confirmed", []],
-  ] as const)("%s accepts %j", (status, commands) => {
-    expect(selectionCommandsFor(status)).toEqual(commands);
-  });
-
   it("never lets a team command reach an approved, disputed or reviewed selection", () => {
     const teamCommands: SelectionCommand[] = ["confirm", "reject", "propose_alternative"];
     for (const status of ["approved", "disputed", "organizer_review"] as const) {

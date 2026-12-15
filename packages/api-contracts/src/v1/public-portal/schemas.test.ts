@@ -3,6 +3,8 @@ import {
   getPublicBracketResponseSchema,
   getPublicCalendarResponseSchema,
   getPublicRankingResponseSchema,
+  getPublicFixtureResponseSchema,
+  getPublicResultResponseSchema,
   getPublicTeamsResponseSchema,
   getPublicCompetitionResponseSchema,
   getPublicOrganizationResponseSchema,
@@ -10,11 +12,14 @@ import {
   getPublicStandingsResponseSchema,
   getPublicTeamResponseSchema,
   listPublicCompetitionsResponseSchema,
-  publicCompetitionCoverPath,
   publicCompetitionSchema,
   publicIncludes,
-  publicOrganizationLogoPath,
 } from "./schemas.ts";
+import {
+  publicCompetitionCoverPath,
+  publicOrganizationLogoPath,
+  publicResultSocialPath,
+} from "./media-paths.ts";
 
 const competition = {
   name: "Copa Barranco",
@@ -126,6 +131,18 @@ describe("public portal wire schemas", () => {
         getPublicCalendarResponseSchema.safeParse(body({ ...calendarEntry, ...extra })).success,
       ).toBe(false);
     }
+  });
+
+  it("accepts only opaque match references and SHA-256 versions in the round response", () => {
+    const calendar = { timeZone: "America/Lima", entries: [calendarEntry] };
+    const ref = "r".repeat(22);
+    const version = "a".repeat(64);
+    const parse = (graphicVersions: object) =>
+      getPublicCalendarResponseSchema.safeParse({ calendar, graphicVersions }).success;
+    expect(parse({ [ref]: version })).toBe(true);
+    expect(parse({ "internal-id": version })).toBe(false);
+    expect(parse({ [ref]: { revision: 3 } })).toBe(false);
+    expect(parse({ [ref]: "pending" })).toBe(false);
   });
 
   it("admits only goals on a calendar score", () => {
@@ -243,6 +260,9 @@ describe("public portal wire schemas", () => {
     expect(publicOrganizationLogoPath("liga norte")).toBe(
       "/media/public/organizations/liga%20norte/logo",
     );
+    expect(publicResultSocialPath("liga norte", "copa/1", "a_b-1")).toBe(
+      "/media/public/organizations/liga%20norte/competitions/copa%2F1/results/a_b-1/social.png",
+    );
     expect(publicCompetitionCoverPath("liga-norte", "copa/1")).toBe(
       "/media/public/organizations/liga-norte/competitions/copa%2F1/cover",
     );
@@ -326,4 +346,64 @@ describe("public portal wire schemas", () => {
       getPublicOrganizationResponseSchema.safeParse(body(listed, { id: "org-1" })).success,
     ).toBe(false);
   });
+});
+
+it("admits only the public result projection with one or two official scores", () => {
+  const side = { name: "Barranco", crestUrl: null };
+  const leg = { homeGoals: 0, awayGoals: 2 };
+  const result = {
+    ref: "a".repeat(22),
+    version: "f".repeat(64),
+    url: "https://futrob.app/liga/copa/results/" + "a".repeat(22),
+    competitionName: competition.name,
+    stageKind: "league",
+    roundNumber: 1,
+    home: side,
+    away: { ...side, name: "Surquillo" },
+    score: [leg],
+    resultOrigin: "walkover",
+  };
+  const accepts = (changes: Record<string, unknown>) =>
+    getPublicResultResponseSchema.safeParse({ result: { ...result, ...changes } }).success;
+  expect(accepts({})).toBe(true);
+  expect(accepts({ score: [leg, leg] })).toBe(true);
+  for (const change of [
+    { score: [] },
+    { score: [leg, leg, leg] },
+    { score: [{ ...leg, eaMatchId: "private" }] },
+    { home: { ...side, actorId: "private" } },
+    { revision: 2 },
+    { resultOrigin: "ea" },
+    { ref: "encounter_id" },
+  ]) {
+    expect(accepts(change)).toBe(false);
+  }
+});
+
+it("limits a fixture to its public teams and kickoff, with no score or evidence", () => {
+  const fixture = {
+    ref: "f".repeat(22),
+    version: "a".repeat(64),
+    url: "https://futrob.app/liga/copa/calendar",
+    competitionName: competition.name,
+    stageKind: "league",
+    roundNumber: 2,
+    home: { name: "Norte", crestUrl: null },
+    away: { name: "Sur", crestUrl: null },
+    scheduledStartAt: "2026-08-02T03:30:00Z",
+    timeZone: "America/Lima",
+  };
+  expect(getPublicFixtureResponseSchema.safeParse({ fixture }).success).toBe(true);
+  for (const changes of [
+    { score: null },
+    { resultOrigin: "walkover" },
+    { timeZone: "" },
+    { scheduledStartAt: "tomorrow" },
+    { home: { ...fixture.home, actorId: "hidden" } },
+    { rawPayload: {} },
+  ]) {
+    expect(
+      getPublicFixtureResponseSchema.safeParse({ fixture: { ...fixture, ...changes } }).success,
+    ).toBe(false);
+  }
 });

@@ -48,6 +48,11 @@ export const DEFAULT_RATE_LIMIT_POLICIES = {
     actorMaxAttempts: 20,
     ipMaxAttempts: 20,
   },
+  [RATE_LIMIT_POLICY.publicResultGraphic]: {
+    windowSeconds: 60,
+    actorMaxAttempts: 20,
+    ipMaxAttempts: 20,
+  },
   [RATE_LIMIT_POLICY.publicCompetitionExplore]: {
     windowSeconds: 60,
     actorMaxAttempts: 30,
@@ -84,6 +89,7 @@ const POLICY_ENV_PREFIX = {
   [RATE_LIMIT_POLICY.playerSearch]: "RATE_LIMIT_PLAYER_SEARCH",
   [RATE_LIMIT_POLICY.publicClubSearch]: "RATE_LIMIT_PUBLIC_CLUB_SEARCH",
   [RATE_LIMIT_POLICY.publicCompetitionExplore]: "RATE_LIMIT_PUBLIC_COMPETITION_EXPLORE",
+  [RATE_LIMIT_POLICY.publicResultGraphic]: "RATE_LIMIT_PUBLIC_RESULT_GRAPHIC",
 } as const satisfies Record<RateLimitPolicy, string>;
 
 /**
@@ -122,6 +128,7 @@ export function parseRateLimitPolicies(
     ),
     [RATE_LIMIT_POLICY.playerSearch]: policyFromEnv(RATE_LIMIT_POLICY.playerSearch),
     [RATE_LIMIT_POLICY.publicClubSearch]: policyFromEnv(RATE_LIMIT_POLICY.publicClubSearch),
+    [RATE_LIMIT_POLICY.publicResultGraphic]: policyFromEnv(RATE_LIMIT_POLICY.publicResultGraphic),
     [RATE_LIMIT_POLICY.publicCompetitionExplore]: policyFromEnv(
       RATE_LIMIT_POLICY.publicCompetitionExplore,
     ),

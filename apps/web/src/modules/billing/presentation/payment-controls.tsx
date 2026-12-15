@@ -33,9 +33,11 @@ const fields = [
 export function PaymentControls({
   organizationId,
   manual,
+  comparison,
 }: {
   organizationId: string;
   manual: ReactNode;
+  comparison: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const id = useId();
@@ -284,7 +286,7 @@ export function PaymentControls({
           </div>
         </form>
       ) : null}
-      {data && !data.provider ? manual : null}
+      {data ? (data.provider ? comparison : manual) : null}
       {data?.receipts.map((r) => (
         <Caption key={r.reference}>
           {formatPlanDate(r.paidAt, locale)} · {r.currency} {(r.amount / 100).toFixed(2)} ·{" "}

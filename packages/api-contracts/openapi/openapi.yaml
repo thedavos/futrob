@@ -451,6 +451,65 @@ paths:
       summary: List organizations waiting for a plan (platform superuser)
       parameters:
         - $ref: "#/components/parameters/RequestId"
+  /billing/player-plus:
+    put:
+      responses:
+        "200":
+          description: Assignment saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerAssignmentResult"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a10
+          $ref: "#/components/responses/ApiError"
+        "401": *a10
+        "403": *a10
+      operationId: assignPlayerPlus
+      tags:
+        - billing
+      summary: Manage a personal subscription as platform superuser
+      description: A trial lasts 14 days from server time. Repeating an ongoing trial
+        does not extend it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignPlayerPlus"
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 160
+          required: true
+          name: actorId
+          in: query
+      responses:
+        "200":
+          description: Personal subscription and audit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerPlusDetails"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a11
+          $ref: "#/components/responses/ApiError"
+        "401": *a11
+        "403": *a11
+      operationId: getPlayerPlus
+      tags:
+        - billing
+      summary: Read a personal subscription and its ten most recent changes as
+        platform superuser
   /billing/webhooks/{processor}:
     post:
       parameters:
@@ -466,10 +525,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a10
+        "400": &a12
           $ref: "#/components/responses/ApiError"
-        "401": *a10
-        "503": *a10
+        "401": *a12
+        "503": *a12
       operationId: billingPaymentNotification
       tags:
         - billing
@@ -592,9 +651,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a11
+        "400": &a13
           $ref: "#/components/responses/ApiError"
-        "401": *a11
+        "401": *a13
       operationId: exploreCompetitions
       tags:
         - competitions
@@ -618,9 +677,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a12
+        "401": &a14
           $ref: "#/components/responses/ApiError"
-        "404": *a12
+        "404": *a14
       operationId: getExploreCompetition
       tags:
         - competitions
@@ -644,11 +703,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a13
+        "400": &a15
           $ref: "#/components/responses/ApiError"
-        "401": *a13
-        "404": *a13
-        "409": *a13
+        "401": *a15
+        "404": *a15
+        "409": *a15
       operationId: applyToCompetition
       tags:
         - competitions
@@ -736,9 +795,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a14
+        "400": &a16
           $ref: "#/components/responses/ApiError"
-        "401": *a14
+        "401": *a16
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -749,7 +808,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "404": *a14
+        "404": *a16
         "409":
           description: Invitation already redeemed by another actor or not a competition
             invitation (`organizations.invitation_invalid`), or its redemptions
@@ -821,10 +880,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a15
+        "401": &a17
           $ref: "#/components/responses/ApiError"
-        "404": *a15
-        "503": *a15
+        "404": *a17
+        "503": *a17
       operationId: listEncounterCandidates
       tags:
         - encounters
@@ -973,12 +1032,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a16
+        "400": &a18
           $ref: "#/components/responses/ApiError"
-        "401": *a16
-        "403": *a16
-        "404": *a16
-        "409": *a16
+        "401": *a18
+        "403": *a18
+        "404": *a18
+        "409": *a18
       operationId: createScheduleChangeRequest
       tags:
         - encounters
@@ -1020,9 +1079,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a17
+        "401": &a19
           $ref: "#/components/responses/ApiError"
-        "404": *a17
+        "404": *a19
       operationId: listScheduleChangeRequests
       tags:
         - encounters
@@ -1062,9 +1121,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a18
+        "401": &a20
           $ref: "#/components/responses/ApiError"
-        "404": *a18
+        "404": *a20
       operationId: getScheduleChangeRequest
       tags:
         - encounters
@@ -1105,12 +1164,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a19
+        "400": &a21
           $ref: "#/components/responses/ApiError"
-        "401": *a19
-        "403": *a19
-        "404": *a19
-        "409": *a19
+        "401": *a21
+        "403": *a21
+        "404": *a21
+        "409": *a21
       operationId: acceptScheduleChangeProposal
       tags:
         - encounters
@@ -1188,12 +1247,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a20
+        "400": &a22
           $ref: "#/components/responses/ApiError"
-        "401": *a20
-        "403": *a20
-        "404": *a20
-        "409": *a20
+        "401": *a22
+        "403": *a22
+        "404": *a22
+        "409": *a22
       operationId: counterScheduleChangeProposal
       tags:
         - encounters
@@ -1270,12 +1329,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a21
+        "400": &a23
           $ref: "#/components/responses/ApiError"
-        "401": *a21
-        "403": *a21
-        "404": *a21
-        "409": *a21
+        "401": *a23
+        "403": *a23
+        "404": *a23
+        "409": *a23
       operationId: rejectScheduleChangeProposal
       tags:
         - encounters
@@ -1341,12 +1400,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a22
+        "400": &a24
           $ref: "#/components/responses/ApiError"
-        "401": *a22
-        "403": *a22
-        "404": *a22
-        "409": *a22
+        "401": *a24
+        "403": *a24
+        "404": *a24
+        "409": *a24
       operationId: resolveScheduleChangeRequest
       tags:
         - encounters
@@ -1407,9 +1466,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a23
+        "401": &a25
           $ref: "#/components/responses/ApiError"
-        "404": *a23
+        "404": *a25
       operationId: getEncounterScheduleSnapshot
       tags:
         - encounters
@@ -1432,11 +1491,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a24
+        "400": &a26
           $ref: "#/components/responses/ApiError"
-        "401": *a24
-        "403": *a24
-        "409": *a24
+        "401": *a26
+        "403": *a26
+        "409": *a26
       operationId: upsertEncounterScheduleSnapshot
       tags:
         - encounters
@@ -1501,12 +1560,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a25
+        "400": &a27
           $ref: "#/components/responses/ApiError"
-        "401": *a25
-        "403": *a25
-        "404": *a25
-        "409": *a25
+        "401": *a27
+        "403": *a27
+        "404": *a27
+        "409": *a27
       operationId: previewEntryInvitation
       tags:
         - competitions
@@ -1530,9 +1589,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a26
+        "400": &a28
           $ref: "#/components/responses/ApiError"
-        "401": *a26
+        "401": *a28
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -1543,9 +1602,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a26
-        "404": *a26
-        "409": *a26
+        "403": *a28
+        "404": *a28
+        "409": *a28
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptEntryInvitation
@@ -1581,11 +1640,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a27
+        "401": &a29
           $ref: "#/components/responses/ApiError"
-        "403": *a27
-        "404": *a27
-        "409": *a27
+        "403": *a29
+        "404": *a29
+        "409": *a29
       operationId: declineEntryInvitation
       tags:
         - competitions
@@ -1609,12 +1668,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a28
+        "400": &a30
           $ref: "#/components/responses/ApiError"
-        "401": *a28
-        "403": *a28
-        "404": *a28
-        "409": *a28
+        "401": *a30
+        "403": *a30
+        "404": *a30
+        "409": *a30
       operationId: previewEntryInvitationLink
       tags:
         - competitions
@@ -1638,9 +1697,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a29
+        "400": &a31
           $ref: "#/components/responses/ApiError"
-        "401": *a29
+        "401": *a31
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -1651,9 +1710,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a29
-        "404": *a29
-        "409": *a29
+        "403": *a31
+        "404": *a31
+        "409": *a31
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptEntryInvitationLink
@@ -1717,11 +1776,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a30
+        "400": &a32
           $ref: "#/components/responses/ApiError"
-        "401": *a30
-        "404": *a30
-        "502": *a30
+        "401": *a32
+        "404": *a32
+        "502": *a32
       operationId: getExternalClub
       tags:
         - game-data
@@ -1784,10 +1843,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a31
+        "400": &a33
           $ref: "#/components/responses/ApiError"
-        "401": *a31
-        "502": *a31
+        "401": *a33
+        "502": *a33
       operationId: getRecentProviderMatches
       tags:
         - game-data
@@ -1837,12 +1896,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a32
+        "400": &a34
           $ref: "#/components/responses/ApiError"
-        "401": *a32
+        "401": *a34
         "429":
           $ref: "#/components/responses/RateLimited"
-        "502": *a32
+        "502": *a34
       operationId: searchExternalClubs
       tags:
         - game-data
@@ -1929,9 +1988,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a33
+        "400": &a35
           $ref: "#/components/responses/ApiError"
-        "401": *a33
+        "401": *a35
         "403":
           description: The password does not match this account
             (`identity.reauthentication_failed`)
@@ -2005,9 +2064,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a34
+        "400": &a36
           $ref: "#/components/responses/ApiError"
-        "401": *a34
+        "401": *a36
       operationId: saveOnboardingProgress
       tags:
         - onboarding
@@ -2054,9 +2113,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a35
+        "400": &a37
           $ref: "#/components/responses/ApiError"
-        "401": *a35
+        "401": *a37
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -2067,8 +2126,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "404": *a35
-        "409": *a35
+        "404": *a37
+        "409": *a37
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: completeInvitationOnboarding
@@ -2130,11 +2189,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a36
+        "400": &a38
           $ref: "#/components/responses/ApiError"
-        "401": *a36
-        "404": *a36
-        "409": *a36
+        "401": *a38
+        "404": *a38
+        "409": *a38
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: inspectCompetitionInvitation
@@ -2167,9 +2226,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a37
+        "400": &a39
           $ref: "#/components/responses/ApiError"
-        "401": *a37
+        "401": *a39
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -2180,7 +2239,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "409": *a37
+        "409": *a39
       operationId: completeOrganizationOnboarding
       tags:
         - onboarding
@@ -2248,9 +2307,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a38
+        "400": &a40
           $ref: "#/components/responses/ApiError"
-        "401": *a38
+        "401": *a40
         "404":
           description: The provider does not know the requested external club
           content:
@@ -2260,7 +2319,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "409": *a38
+        "409": *a40
       operationId: completePlayerOnboarding
       tags:
         - onboarding
@@ -2362,9 +2421,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a39
+        "400": &a41
           $ref: "#/components/responses/ApiError"
-        "401": *a39
+        "401": *a41
       operationId: saveActorPreferences
       tags:
         - identity
@@ -2433,9 +2492,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a40
+        "400": &a42
           $ref: "#/components/responses/ApiError"
-        "401": *a40
+        "401": *a42
       operationId: listOpenCompetitionsAnonymously
       tags:
         - competitions
@@ -2464,9 +2523,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a41
+        "400": &a43
           $ref: "#/components/responses/ApiError"
-        "401": *a41
+        "401": *a43
       operationId: previewPublicEntryInvitationLink
       tags:
         - competitions
@@ -2519,10 +2578,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a42
+        "400": &a44
           $ref: "#/components/responses/ApiError"
-        "401": *a42
-        "502": *a42
+        "401": *a44
+        "502": *a44
       operationId: searchExternalClubsAnonymously
       tags:
         - game-data
@@ -2553,9 +2612,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a43
+        "401": &a45
           $ref: "#/components/responses/ApiError"
-        "403": *a43
+        "403": *a45
       operationId: getProviderHealth
       tags:
         - game-data
@@ -2572,9 +2631,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a44
+        "400": &a46
           $ref: "#/components/responses/ApiError"
-        "401": *a44
+        "401": *a46
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -2617,9 +2676,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a45
+        "401": &a47
           $ref: "#/components/responses/ApiError"
-        "409": *a45
+        "409": *a47
       operationId: runProviderSyncJob
       tags:
         - game-data
@@ -2814,12 +2873,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a46
+        "400": &a48
           $ref: "#/components/responses/ApiError"
-        "401": *a46
-        "403": *a46
-        "404": *a46
-        "409": *a46
+        "401": *a48
+        "403": *a48
+        "404": *a48
+        "409": *a48
       operationId: rebuildCompetitionStatistics
       tags:
         - statistics
@@ -2928,9 +2987,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a47
+        "400": &a49
           $ref: "#/components/responses/ApiError"
-        "401": *a47
+        "401": *a49
         "503":
           description: Rate limiting is not configured or its store is unavailable
           content:
@@ -3040,9 +3099,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a48
+        "401": &a50
           $ref: "#/components/responses/ApiError"
-        "409": *a48
+        "409": *a50
         "503":
           description: Provisioned system actor unavailable
           content:
@@ -3127,9 +3186,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a49
+        "400": &a51
           $ref: "#/components/responses/ApiError"
-        "401": *a49
+        "401": *a51
         "404":
           description: The account was deleted (`identity.account_deleted`)
           content:
@@ -3219,9 +3278,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a50
+        "400": &a52
           $ref: "#/components/responses/ApiError"
-        "401": *a50
+        "401": *a52
       operationId: saveEmailPreferences
       tags:
         - notifications
@@ -3273,12 +3332,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a51
+        "400": &a53
           $ref: "#/components/responses/ApiError"
-        "401": *a51
-        "403": *a51
-        "404": *a51
-        "409": *a51
+        "401": *a53
+        "403": *a53
+        "404": *a53
+        "409": *a53
       operationId: voidOfficialResult
       tags:
         - results
@@ -3392,10 +3451,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a52
+        "400": &a54
           $ref: "#/components/responses/ApiError"
-        "401": *a52
-        "409": *a52
+        "401": *a54
+        "409": *a54
       operationId: createOrganization
       tags:
         - organizations
@@ -3446,10 +3505,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a53
+        "401": &a55
           $ref: "#/components/responses/ApiError"
-        "403": *a53
-        "404": *a53
+        "403": *a55
+        "404": *a55
       operationId: getOrganizationProfile
       tags:
         - organizations
@@ -3472,12 +3531,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a54
+        "400": &a56
           $ref: "#/components/responses/ApiError"
-        "401": *a54
-        "403": *a54
-        "404": *a54
-        "409": *a54
+        "401": *a56
+        "403": *a56
+        "404": *a56
+        "409": *a56
       operationId: updateOrganizationProfile
       tags:
         - organizations
@@ -3558,10 +3617,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a55
+        "400": &a57
           $ref: "#/components/responses/ApiError"
-        "401": *a55
-        "403": *a55
+        "401": *a57
+        "403": *a57
       operationId: listOrganizationActivities
       tags:
         - notifications
@@ -3637,11 +3696,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a56
+        "400": &a58
           $ref: "#/components/responses/ApiError"
-        "401": *a56
-        "403": *a56
-        "404": *a56
+        "401": *a58
+        "403": *a58
+        "404": *a58
       operationId: listOrganizationAudit
       tags:
         - organizations
@@ -3669,10 +3728,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a57
+        "401": &a59
           $ref: "#/components/responses/ApiError"
-        "403": *a57
-        "404": *a57
+        "403": *a59
+        "404": *a59
       operationId: getOrganizationEntitlements
       tags:
         - billing
@@ -3697,12 +3756,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a58
+        "400": &a60
           $ref: "#/components/responses/ApiError"
-        "401": *a58
-        "403": *a58
-        "409": *a58
-        "503": *a58
+        "401": *a60
+        "403": *a60
+        "409": *a60
+        "503": *a60
       operationId: manageBillingPayment
       tags:
         - billing
@@ -3732,11 +3791,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a59
+        "400": &a61
           $ref: "#/components/responses/ApiError"
-        "401": *a59
-        "403": *a59
-        "404": *a59
+        "401": *a61
+        "403": *a61
+        "404": *a61
       operationId: assignOrganizationPlan
       tags:
         - billing
@@ -3766,10 +3825,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a60
+        "401": &a62
           $ref: "#/components/responses/ApiError"
-        "403": *a60
-        "404": *a60
+        "403": *a62
+        "404": *a62
       operationId: getOrganizationPlan
       tags:
         - billing
@@ -3790,10 +3849,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a61
+        "401": &a63
           $ref: "#/components/responses/ApiError"
-        "403": *a61
-        "404": *a61
+        "403": *a63
+        "404": *a63
       operationId: cancelOrganizationPlanRequest
       tags:
         - billing
@@ -3817,11 +3876,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a62
+        "400": &a64
           $ref: "#/components/responses/ApiError"
-        "401": *a62
-        "403": *a62
-        "404": *a62
+        "401": *a64
+        "403": *a64
+        "404": *a64
       operationId: requestOrganizationPlan
       tags:
         - billing
@@ -3855,9 +3914,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a63
+        "400": &a65
           $ref: "#/components/responses/ApiError"
-        "401": *a63
+        "401": *a65
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -3868,7 +3927,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a63
+        "403": *a65
       operationId: createCompetitionDraft
       tags:
         - competitions
@@ -4253,10 +4312,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a64
+        "400": &a66
           $ref: "#/components/responses/ApiError"
-        "401": *a64
-        "403": *a64
+        "401": *a66
+        "403": *a66
       operationId: listOrganizationCompetitions
       tags:
         - competitions
@@ -4281,10 +4340,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a65
+        "403": &a67
           $ref: "#/components/responses/ApiError"
-        "404": *a65
-        "409": *a65
+        "404": *a67
+        "409": *a67
       operationId: deleteCompetitionDraft
       tags:
         - competitions
@@ -4312,10 +4371,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a66
+        "401": &a68
           $ref: "#/components/responses/ApiError"
-        "403": *a66
-        "404": *a66
+        "403": *a68
+        "404": *a68
       operationId: getCompetitionDraft
       tags:
         - competitions
@@ -4343,7 +4402,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a67
+        "400": &a69
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -4355,9 +4414,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a67
-        "404": *a67
-        "409": *a67
+        "403": *a69
+        "404": *a69
+        "409": *a69
       operationId: updateCompetitionDraft
       tags:
         - competitions
@@ -4392,10 +4451,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a68
+        "403": &a70
           $ref: "#/components/responses/ApiError"
-        "404": *a68
-        "409": *a68
+        "404": *a70
+        "409": *a70
       operationId: archiveCompetition
       tags:
         - competitions
@@ -4424,11 +4483,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a69
+        "400": &a71
           $ref: "#/components/responses/ApiError"
-        "403": *a69
-        "404": *a69
-        "409": *a69
+        "403": *a71
+        "404": *a71
+        "409": *a71
       operationId: updateCompetitionCover
       tags:
         - competitions
@@ -4516,10 +4575,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a70
+        "400": &a72
           $ref: "#/components/responses/ApiError"
-        "401": *a70
-        "404": *a70
+        "401": *a72
+        "404": *a72
       operationId: listCompetitionDisputes
       tags:
         - results
@@ -4568,10 +4627,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a71
+        "400": &a73
           $ref: "#/components/responses/ApiError"
-        "401": *a71
-        "404": *a71
+        "401": *a73
+        "404": *a73
       operationId: listCompetitionEncounters
       tags:
         - encounters
@@ -4601,9 +4660,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a72
+        "400": &a74
           $ref: "#/components/responses/ApiError"
-        "401": *a72
+        "401": *a74
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -4614,9 +4673,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a72
-        "404": *a72
-        "409": *a72
+        "403": *a74
+        "404": *a74
+        "409": *a74
       operationId: registerTeamEntry
       tags:
         - competitions
@@ -4656,7 +4715,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a73
+        "401": &a75
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -4668,9 +4727,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a73
-        "404": *a73
-        "409": *a73
+        "403": *a75
+        "404": *a75
+        "409": *a75
       operationId: approveTeamEntry
       tags:
         - competitions
@@ -4704,11 +4763,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a74
+        "401": &a76
           $ref: "#/components/responses/ApiError"
-        "403": *a74
-        "404": *a74
-        "409": *a74
+        "403": *a76
+        "404": *a76
+        "409": *a76
       operationId: rejectTeamEntry
       tags:
         - competitions
@@ -4737,12 +4796,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a75
+        "400": &a77
           $ref: "#/components/responses/ApiError"
-        "401": *a75
-        "403": *a75
-        "404": *a75
-        "409": *a75
+        "401": *a77
+        "403": *a77
+        "404": *a77
+        "409": *a77
       operationId: inviteTeamCaptain
       tags:
         - competitions
@@ -4781,9 +4840,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a76
+        "401": &a78
           $ref: "#/components/responses/ApiError"
-        "403": *a76
+        "403": *a78
       operationId: listSentEntryInvitations
       tags:
         - competitions
@@ -4814,11 +4873,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a77
+        "401": &a79
           $ref: "#/components/responses/ApiError"
-        "403": *a77
-        "404": *a77
-        "409": *a77
+        "403": *a79
+        "404": *a79
+        "409": *a79
       operationId: revokeEntryInvitation
       tags:
         - competitions
@@ -4854,10 +4913,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a78
+        "400": &a80
           $ref: "#/components/responses/ApiError"
-        "401": *a78
-        "403": *a78
+        "401": *a80
+        "403": *a80
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: searchEntryInvitees
@@ -4889,10 +4948,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a79
+        "401": &a81
           $ref: "#/components/responses/ApiError"
-        "403": *a79
-        "409": *a79
+        "403": *a81
+        "409": *a81
       operationId: ensureEntryInvitationLink
       tags:
         - competitions
@@ -4921,10 +4980,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a80
+        "401": &a82
           $ref: "#/components/responses/ApiError"
-        "403": *a80
-        "409": *a80
+        "403": *a82
+        "409": *a82
       operationId: regenerateEntryInvitationLink
       tags:
         - competitions
@@ -4953,11 +5012,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a81
+        "400": &a83
           $ref: "#/components/responses/ApiError"
-        "403": *a81
-        "404": *a81
-        "409": *a81
+        "403": *a83
+        "404": *a83
+        "409": *a83
       operationId: updateCompetitionExploreListing
       tags:
         - competitions
@@ -5003,11 +5062,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a82
+        "400": &a84
           $ref: "#/components/responses/ApiError"
-        "403": *a82
-        "404": *a82
-        "409": *a82
+        "403": *a84
+        "404": *a84
+        "409": *a84
       operationId: finishCompetition
       tags:
         - competitions
@@ -5051,11 +5110,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a83
+        "400": &a85
           $ref: "#/components/responses/ApiError"
-        "401": *a83
-        "403": *a83
-        "409": *a83
+        "401": *a85
+        "403": *a85
+        "409": *a85
       operationId: generateCompetitionFixture
       tags:
         - fixtures
@@ -5089,9 +5148,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a84
+        "401": &a86
           $ref: "#/components/responses/ApiError"
-        "404": *a84
+        "404": *a86
       operationId: getCurrentCompetitionFixture
       tags:
         - fixtures
@@ -5120,11 +5179,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a85
+        "400": &a87
           $ref: "#/components/responses/ApiError"
-        "401": *a85
-        "403": *a85
-        "409": *a85
+        "401": *a87
+        "403": *a87
+        "409": *a87
       operationId: previewCompetitionFixture
       tags:
         - fixtures
@@ -5164,9 +5223,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a86
+        "401": &a88
           $ref: "#/components/responses/ApiError"
-        "404": *a86
+        "404": *a88
       operationId: getCompetitionFixture
       tags:
         - fixtures
@@ -5205,12 +5264,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a87
+        "400": &a89
           $ref: "#/components/responses/ApiError"
-        "401": *a87
-        "403": *a87
-        "404": *a87
-        "409": *a87
+        "401": *a89
+        "403": *a89
+        "404": *a89
+        "409": *a89
       operationId: editFixtureEncounter
       tags:
         - fixtures
@@ -5255,13 +5314,13 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a88
+        "400": &a90
           $ref: "#/components/responses/ApiError"
-        "401": *a88
-        "403": *a88
-        "404": *a88
-        "409": *a88
-        "422": *a88
+        "401": *a90
+        "403": *a90
+        "404": *a90
+        "409": *a90
+        "422": *a90
       operationId: resolveFixtureTie
       tags:
         - fixtures
@@ -5325,12 +5384,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a89
+        "400": &a91
           $ref: "#/components/responses/ApiError"
-        "401": *a89
-        "403": *a89
-        "404": *a89
-        "409": *a89
+        "401": *a91
+        "403": *a91
+        "404": *a91
+        "409": *a91
       operationId: closeSwissRound
       tags:
         - fixtures
@@ -5380,12 +5439,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a90
+        "400": &a92
           $ref: "#/components/responses/ApiError"
-        "401": *a90
-        "403": *a90
-        "404": *a90
-        "409": *a90
+        "401": *a92
+        "403": *a92
+        "404": *a92
+        "409": *a92
       operationId: withdrawSwissTeam
       tags:
         - fixtures
@@ -5433,11 +5492,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a91
+        "400": &a93
           $ref: "#/components/responses/ApiError"
-        "401": *a91
-        "403": *a91
-        "404": *a91
+        "401": *a93
+        "403": *a93
+        "404": *a93
       operationId: createCompetitionInvitation
       tags:
         - competitions
@@ -5511,9 +5570,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a92
+        "403": &a94
           $ref: "#/components/responses/ApiError"
-        "404": *a92
+        "404": *a94
       operationId: changeCompetitionRole
       tags:
         - authorization
@@ -5548,7 +5607,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a93
+        "400": &a95
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -5560,8 +5619,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a93
-        "409": *a93
+        "403": *a95
+        "409": *a95
       operationId: addCompetitionParticipant
       tags:
         - competitions
@@ -5650,10 +5709,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a94
+        "400": &a96
           $ref: "#/components/responses/ApiError"
-        "401": *a94
-        "403": *a94
+        "401": *a96
+        "403": *a96
       operationId: listCompetitionParticipants
       tags:
         - competitions
@@ -5683,10 +5742,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a95
+        "403": &a97
           $ref: "#/components/responses/ApiError"
-        "404": *a95
-        "409": *a95
+        "404": *a97
+        "409": *a97
       operationId: removeCompetitionParticipant
       tags:
         - competitions
@@ -5715,10 +5774,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a96
+        "403": &a98
           $ref: "#/components/responses/ApiError"
-        "404": *a96
-        "409": *a96
+        "404": *a98
+        "409": *a98
       operationId: pauseCompetition
       tags:
         - competitions
@@ -5748,10 +5807,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a97
+        "403": &a99
           $ref: "#/components/responses/ApiError"
-        "404": *a97
-        "409": *a97
+        "404": *a99
+        "409": *a99
       operationId: publishCompetition
       tags:
         - competitions
@@ -5806,10 +5865,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a98
+        "400": &a100
           $ref: "#/components/responses/ApiError"
-        "401": *a98
-        "403": *a98
+        "401": *a100
+        "403": *a100
         "409":
           description: Ranking cursor is stale because the snapshot revision changed
             (`statistics.ranking_cursor_stale`)
@@ -5848,10 +5907,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a99
+        "403": &a101
           $ref: "#/components/responses/ApiError"
-        "404": *a99
-        "409": *a99
+        "404": *a101
+        "409": *a101
       operationId: closeCompetitionRegistration
       tags:
         - competitions
@@ -5880,10 +5939,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a100
+        "403": &a102
           $ref: "#/components/responses/ApiError"
-        "404": *a100
-        "409": *a100
+        "404": *a102
+        "409": *a102
       operationId: openCompetitionRegistration
       tags:
         - competitions
@@ -5913,10 +5972,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a101
+        "403": &a103
           $ref: "#/components/responses/ApiError"
-        "404": *a101
-        "409": *a101
+        "404": *a103
+        "409": *a103
       operationId: resumeCompetition
       tags:
         - competitions
@@ -5945,12 +6004,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a102
+        "400": &a104
           $ref: "#/components/responses/ApiError"
-        "401": *a102
-        "403": *a102
-        "404": *a102
-        "409": *a102
+        "401": *a104
+        "403": *a104
+        "404": *a104
+        "409": *a104
       operationId: imposeSanction
       tags:
         - competitions
@@ -6011,11 +6070,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a103
+        "400": &a105
           $ref: "#/components/responses/ApiError"
-        "401": *a103
-        "403": *a103
-        "404": *a103
+        "401": *a105
+        "403": *a105
+        "404": *a105
       operationId: listCompetitionSanctions
       tags:
         - competitions
@@ -6052,12 +6111,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a104
+        "400": &a106
           $ref: "#/components/responses/ApiError"
-        "401": *a104
-        "403": *a104
-        "404": *a104
-        "409": *a104
+        "401": *a106
+        "403": *a106
+        "404": *a106
+        "409": *a106
       operationId: revokeSanction
       tags:
         - competitions
@@ -6103,9 +6162,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a105
+        "401": &a107
           $ref: "#/components/responses/ApiError"
-        "403": *a105
+        "403": *a107
       operationId: getCompetitionStandings
       tags:
         - statistics
@@ -6275,9 +6334,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a106
+        "400": &a108
           $ref: "#/components/responses/ApiError"
-        "403": *a106
+        "403": *a108
       operationId: listCompetitionTeamManagement
       tags:
         - teams
@@ -6311,9 +6370,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": &a107
+        "403": &a109
           $ref: "#/components/responses/ApiError"
-        "404": *a107
+        "404": *a109
       operationId: getCompetitionTeamManagement
       tags:
         - teams
@@ -6343,7 +6402,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a108
+        "401": &a110
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -6355,7 +6414,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a108
+        "403": *a110
       operationId: getTeamPerformanceRanking
       tags:
         - statistics
@@ -6385,9 +6444,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a109
+        "401": &a111
           $ref: "#/components/responses/ApiError"
-        "403": *a109
+        "403": *a111
       operationId: getCompetitionTeamStatistics
       tags:
         - statistics
@@ -6421,11 +6480,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a110
+        "400": &a112
           $ref: "#/components/responses/ApiError"
-        "401": *a110
-        "403": *a110
-        "404": *a110
+        "401": *a112
+        "403": *a112
+        "404": *a112
       operationId: connectCompetitionTeamExternalClub
       tags:
         - teams
@@ -6464,9 +6523,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a111
+        "401": &a113
           $ref: "#/components/responses/ApiError"
-        "403": *a111
+        "403": *a113
       operationId: getCompetitionTeamExternalClub
       tags:
         - teams
@@ -6500,12 +6559,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a112
+        "400": &a114
           $ref: "#/components/responses/ApiError"
-        "401": *a112
-        "403": *a112
-        "404": *a112
-        "409": *a112
+        "401": *a114
+        "403": *a114
+        "404": *a114
+        "409": *a114
       operationId: addToTeamRoster
       tags:
         - teams
@@ -6544,9 +6603,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a113
+        "401": &a115
           $ref: "#/components/responses/ApiError"
-        "403": *a113
+        "403": *a115
       operationId: listTeamRoster
       tags:
         - teams
@@ -6580,11 +6639,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a114
+        "400": &a116
           $ref: "#/components/responses/ApiError"
-        "401": *a114
-        "403": *a114
-        "409": *a114
+        "401": *a116
+        "403": *a116
+        "409": *a116
       operationId: createRosterInvitation
       tags:
         - teams
@@ -6629,12 +6688,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a115
+        "400": &a117
           $ref: "#/components/responses/ApiError"
-        "401": *a115
-        "403": *a115
-        "404": *a115
-        "409": *a115
+        "401": *a117
+        "403": *a117
+        "404": *a117
+        "409": *a117
       operationId: changeRosterRole
       tags:
         - teams
@@ -6674,10 +6733,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a116
+        "401": &a118
           $ref: "#/components/responses/ApiError"
-        "403": *a116
-        "409": *a116
+        "403": *a118
+        "409": *a118
       operationId: closeTeamRoster
       tags:
         - teams
@@ -6711,10 +6770,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a117
+        "401": &a119
           $ref: "#/components/responses/ApiError"
-        "403": *a117
-        "409": *a117
+        "403": *a119
+        "409": *a119
       operationId: openTeamRoster
       tags:
         - teams
@@ -6762,10 +6821,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a118
+        "400": &a120
           $ref: "#/components/responses/ApiError"
-        "401": *a118
-        "403": *a118
+        "401": *a120
+        "403": *a120
       operationId: listTeamSanctions
       tags:
         - competitions
@@ -6797,9 +6856,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a119
+        "401": &a121
           $ref: "#/components/responses/ApiError"
-        "404": *a119
+        "404": *a121
       operationId: getEncounterView
       tags:
         - encounters
@@ -6829,9 +6888,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a120
+        "401": &a122
           $ref: "#/components/responses/ApiError"
-        "404": *a120
+        "404": *a122
       operationId: getMatchCenter
       tags:
         - encounters
@@ -6878,11 +6937,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a121
+        "400": &a123
           $ref: "#/components/responses/ApiError"
-        "401": *a121
-        "403": *a121
-        "404": *a121
+        "401": *a123
+        "403": *a123
+        "404": *a123
       operationId: getTeamOfficialSelection
       tags:
         - results
@@ -6916,12 +6975,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a122
+        "400": &a124
           $ref: "#/components/responses/ApiError"
-        "401": *a122
-        "403": *a122
-        "404": *a122
-        "409": *a122
+        "401": *a124
+        "403": *a124
+        "404": *a124
+        "409": *a124
       operationId: recordAdministrativeResult
       tags:
         - results
@@ -6991,10 +7050,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a123
+        "401": &a125
           $ref: "#/components/responses/ApiError"
-        "403": *a123
-        "404": *a123
+        "403": *a125
+        "404": *a125
       operationId: getOperatorOfficialSelection
       tags:
         - results
@@ -7028,12 +7087,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a124
+        "400": &a126
           $ref: "#/components/responses/ApiError"
-        "401": *a124
-        "403": *a124
-        "404": *a124
-        "409": *a124
+        "401": *a126
+        "403": *a126
+        "404": *a126
+        "409": *a126
       operationId: openMatchDispute
       tags:
         - results
@@ -7086,12 +7145,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a125
+        "400": &a127
           $ref: "#/components/responses/ApiError"
-        "401": *a125
-        "403": *a125
-        "404": *a125
-        "409": *a125
+        "401": *a127
+        "403": *a127
+        "404": *a127
+        "409": *a127
       operationId: resolveMatchDispute
       tags:
         - results
@@ -7153,12 +7212,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a126
+        "400": &a128
           $ref: "#/components/responses/ApiError"
-        "401": *a126
-        "403": *a126
-        "404": *a126
-        "409": *a126
+        "401": *a128
+        "403": *a128
+        "404": *a128
+        "409": *a128
       operationId: reviewMatchDispute
       tags:
         - results
@@ -7219,12 +7278,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a127
+        "400": &a129
           $ref: "#/components/responses/ApiError"
-        "401": *a127
-        "403": *a127
-        "404": *a127
-        "409": *a127
+        "401": *a129
+        "403": *a129
+        "404": *a129
+        "409": *a129
       operationId: proposeOfficialSelection
       tags:
         - results
@@ -7282,12 +7341,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a128
+        "400": &a130
           $ref: "#/components/responses/ApiError"
-        "401": *a128
-        "403": *a128
-        "404": *a128
-        "409": *a128
+        "401": *a130
+        "403": *a130
+        "404": *a130
+        "409": *a130
       operationId: proposeAlternativeOfficialSelection
       tags:
         - results
@@ -7345,12 +7404,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a129
+        "400": &a131
           $ref: "#/components/responses/ApiError"
-        "401": *a129
-        "403": *a129
-        "404": *a129
-        "409": *a129
+        "401": *a131
+        "403": *a131
+        "404": *a131
+        "409": *a131
       operationId: confirmOfficialSelection
       tags:
         - results
@@ -7408,12 +7467,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a130
+        "400": &a132
           $ref: "#/components/responses/ApiError"
-        "401": *a130
-        "403": *a130
-        "404": *a130
-        "409": *a130
+        "401": *a132
+        "403": *a132
+        "404": *a132
+        "409": *a132
       operationId: rejectOfficialSelection
       tags:
         - results
@@ -7461,9 +7520,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a131
+        "400": &a133
           $ref: "#/components/responses/ApiError"
-        "401": *a131
+        "401": *a133
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -7474,9 +7533,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a131
-        "404": *a131
-        "409": *a131
+        "403": *a133
+        "404": *a133
+        "409": *a133
       operationId: createOrganizationInvitation
       tags:
         - organizations
@@ -7522,11 +7581,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a132
+        "400": &a134
           $ref: "#/components/responses/ApiError"
-        "401": *a132
-        "403": *a132
-        "404": *a132
+        "401": *a134
+        "403": *a134
+        "404": *a134
       operationId: listOrganizationInvitations
       tags:
         - organizations
@@ -7559,11 +7618,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a133
+        "401": &a135
           $ref: "#/components/responses/ApiError"
-        "403": *a133
-        "404": *a133
-        "409": *a133
+        "403": *a135
+        "404": *a135
+        "409": *a135
       operationId: revokeOrganizationInvitation
       tags:
         - organizations
@@ -7591,11 +7650,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a134
+        "400": &a136
           $ref: "#/components/responses/ApiError"
-        "401": *a134
-        "403": *a134
-        "404": *a134
+        "401": *a136
+        "403": *a136
+        "404": *a136
       operationId: setOrganizationLogo
       tags:
         - organizations
@@ -7786,12 +7845,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a135
+        "400": &a137
           $ref: "#/components/responses/ApiError"
-        "401": *a135
-        "403": *a135
-        "404": *a135
-        "409": *a135
+        "401": *a137
+        "403": *a137
+        "404": *a137
+        "409": *a137
       operationId: listOrganizationMembers
       tags:
         - organizations
@@ -7892,10 +7951,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a136
+        "401": &a138
           $ref: "#/components/responses/ApiError"
-        "403": *a136
-        "404": *a136
+        "403": *a138
+        "404": *a138
       operationId: listMemberAccessGrants
       tags:
         - authorization
@@ -7924,7 +7983,7 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a137
+        "400": &a139
           $ref: "#/components/responses/ApiError"
         "402":
           description: The organization's plan does not include this action, or its
@@ -7936,9 +7995,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "403": *a137
-        "404": *a137
-        "409": *a137
+        "403": *a139
+        "404": *a139
+        "409": *a139
       operationId: changeOrganizationRole
       tags:
         - authorization
@@ -7968,11 +8027,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a138
+        "400": &a140
           $ref: "#/components/responses/ApiError"
-        "401": *a138
-        "403": *a138
-        "409": *a138
+        "401": *a140
+        "403": *a140
+        "409": *a140
       operationId: createOrganizationTeam
       tags:
         - teams
@@ -8045,10 +8104,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a139
+        "400": &a141
           $ref: "#/components/responses/ApiError"
-        "401": *a139
-        "403": *a139
+        "401": *a141
+        "403": *a141
       operationId: listOrganizationTeams
       tags:
         - teams
@@ -8077,11 +8136,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a140
+        "400": &a142
           $ref: "#/components/responses/ApiError"
-        "401": *a140
-        "403": *a140
-        "404": *a140
+        "401": *a142
+        "403": *a142
+        "404": *a142
       operationId: connectOrganizationTeamExternalClub
       tags:
         - teams
@@ -8115,9 +8174,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a141
+        "401": &a143
           $ref: "#/components/responses/ApiError"
-        "403": *a141
+        "403": *a143
       operationId: getOrganizationTeamExternalClub
       tags:
         - teams
@@ -8165,9 +8224,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a142
+        "400": &a144
           $ref: "#/components/responses/ApiError"
-        "401": *a142
+        "401": *a144
         "402":
           description: The organization's plan does not include this action, or its
             monthly quota is used
@@ -8178,8 +8237,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "404": *a142
-        "409": *a142
+        "404": *a144
+        "409": *a144
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptOrganizationInvitation
@@ -8289,9 +8348,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a143
+        "400": &a145
           $ref: "#/components/responses/ApiError"
-        "401": *a143
+        "401": *a145
       operationId: checkOrganizationNameAvailability
       tags:
         - organizations
@@ -8357,9 +8416,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a144
+        "400": &a146
           $ref: "#/components/responses/ApiError"
-        "401": *a144
+        "401": *a146
       operationId: checkOrganizationSlugAvailability
       tags:
         - organizations
@@ -8414,11 +8473,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a145
+        "400": &a147
           $ref: "#/components/responses/ApiError"
-        "401": *a145
-        "403": *a145
-        "404": *a145
+        "401": *a147
+        "403": *a147
+        "404": *a147
       operationId: setMyActiveTeam
       tags:
         - teams
@@ -8489,9 +8548,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a146
+        "400": &a148
           $ref: "#/components/responses/ApiError"
-        "401": *a146
+        "401": *a148
       operationId: listMyActivities
       tags:
         - notifications
@@ -8531,10 +8590,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a147
+        "400": &a149
           $ref: "#/components/responses/ApiError"
-        "401": *a147
-        "404": *a147
+        "401": *a149
+        "404": *a149
       operationId: associateMyPlayerExternalClub
       tags:
         - players
@@ -8559,9 +8618,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a148
+        "400": &a150
           $ref: "#/components/responses/ApiError"
-        "401": *a148
+        "401": *a150
       operationId: addMyPlayerGameAccount
       tags:
         - players
@@ -8594,11 +8653,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a149
+        "400": &a151
           $ref: "#/components/responses/ApiError"
-        "401": *a149
-        "404": *a149
-        "409": *a149
+        "401": *a151
+        "404": *a151
+        "409": *a151
       operationId: updateMyPlayerGameAccount
       tags:
         - players
@@ -8613,6 +8672,13 @@ paths:
     get:
       parameters:
         - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            enum:
+              - "true"
+          required: false
+          name: includeInsights
+          in: query
         - schema:
             type: string
             minLength: 1
@@ -8641,10 +8707,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a150
+        "400": &a152
           $ref: "#/components/responses/ApiError"
-        "401": *a150
-        "503": *a150
+        "401": *a152
+        "503": *a152
       operationId: getMyGameProfile
       tags:
         - players
@@ -8710,10 +8776,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a151
+        "400": &a153
           $ref: "#/components/responses/ApiError"
-        "401": *a151
-        "403": *a151
+        "401": *a153
+        "403": *a153
       operationId: getMyMatches
       tags:
         - players
@@ -8741,6 +8807,53 @@ paths:
         belongs to
       parameters:
         - $ref: "#/components/parameters/RequestId"
+  /players/me/plan:
+    get:
+      responses:
+        "200":
+          description: My plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerPlan"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/ApiError"
+      operationId: getPlayerPlan
+      tags:
+        - billing
+      summary: Read personal and included Player Plus access
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+    put:
+      responses:
+        "200":
+          description: My plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerPlan"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a154
+          $ref: "#/components/responses/ApiError"
+        "401": *a154
+        "403": *a154
+      operationId: setPlayerOptIn
+      tags:
+        - billing
+      summary: Enable or disable the creator benefit for this account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerOptIn"
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
   /players/me/recent-matches:
     get:
       parameters:
@@ -8763,11 +8876,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a152
+        "400": &a155
           $ref: "#/components/responses/ApiError"
-        "401": *a152
-        "403": *a152
-        "502": *a152
+        "401": *a155
+        "403": *a155
+        "502": *a155
       operationId: getMyRecentMatches
       tags:
         - players
@@ -8809,12 +8922,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a153
+        "400": &a156
           $ref: "#/components/responses/ApiError"
-        "401": *a153
-        "403": *a153
-        "502": *a153
-        "503": *a153
+        "401": *a156
+        "403": *a156
+        "502": *a156
+        "503": *a156
       operationId: getMyRecentMatch
       tags:
         - players
@@ -8992,9 +9105,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a154
+        "401": &a157
           $ref: "#/components/responses/ApiError"
-        "403": *a154
+        "403": *a157
       operationId: getMyStatistics
       tags:
         - players
@@ -9260,8 +9373,13 @@ paths:
           in: path
         - schema:
             type: string
-            enum:
-              - origin
+            pattern: ^[A-Za-z0-9_-]{22}$
+          required: false
+          name: roundRef
+          in: query
+        - schema:
+            type: string
+            pattern: ^(origin|share|graphics|fixtures)(,(origin|share|graphics|fixtures))*$
           required: false
           name: include
           in: query
@@ -9295,7 +9413,90 @@ paths:
         s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With
         `include=origin`, each entry also says whether an organizer recorded its
         official result administratively (manual result, walkover or
-        administrative defeat); never its reason, author or matches."
+        administrative defeat); never its reason, author or matches. Adding
+        `share` to the comma-separated include list requires a listed
+        competition, adds resultRef to official entries only and overrides
+        caching with no-store. With graphics, fixtures or share, roundRef
+        identifies a fixture round independently of its display number and
+        stageKind names the stage. The graphics option keeps direct calendar
+        access, uses no-store and adds resultRef only when graphics are enabled
+        for a listed competition. The fixtures option also uses no-store and
+        adds fixtureRef for a future, paired encounter without a result in a
+        listed competition in play, only when graphics are enabled. An optional
+        roundRef selects one listed round with a graphicVersions map keyed by
+        eligible result and fixture references. This distribution read requires
+        enabled graphics, uses no-store and omits private revisions."
+      security: []
+  /public/organizations/{organizationSlug}/competitions/{competitionKey}/champions/{championRef}/graphic:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: competitionKey
+          in: path
+        - schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+          required: true
+          name: championRef
+          in: path
+        - schema:
+            type: string
+            enum:
+              - feed
+              - story
+          required: true
+          name: format
+          in: query
+        - schema:
+            type: string
+            enum:
+              - es
+              - en
+          required: true
+          name: locale
+          in: query
+        - schema:
+            type: string
+            pattern: ^[a-f0-9]{64}$
+          required: true
+          name: v
+          in: query
+      responses:
+        "200":
+          description: 1080 × 1350 feed or 1080 × 1920 story
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a158
+          $ref: "#/components/responses/ApiError"
+        "404": *a158
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503": *a158
+      operationId: getPublicChampionGraphic
+      tags:
+        - public-portal
+      summary: Read the official champion as a PNG
+      description: Anonymous and no-store. Use championGraphic.version from
+        getPublicCover (include=graphics) as v. Stale versions, unavailable
+        champions and disabled graphics return the same 404.
       security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/cover:
     get:
@@ -9315,6 +9516,13 @@ paths:
           required: true
           name: competitionKey
           in: path
+        - schema:
+            type: string
+            enum:
+              - graphics
+          required: false
+          name: include
+          in: query
       responses:
         "200":
           description: Allowlisted composite cover payload
@@ -9325,6 +9533,8 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
+        "400":
+          $ref: "#/components/responses/ApiError"
         "404":
           description: The organization or competition is unknown, the competition belongs
             to another organization, or it is not published
@@ -9345,7 +9555,125 @@ paths:
         the publication gate once and returns the hero summary (`coverImageUrl`,
         `progress`, `championName`), official standings (with tables, deductions
         and team refs), calendar entries with administrative origin, and bounded
-        individual leaders (`scorer`, `assister`, `rating`)."
+        individual leaders (`scorer`, `assister`, `rating`). Use
+        `include=graphics` for the optional champion graphic on a finished
+        listed competition. This opt-in read uses no-store."
+      security: []
+  /public/organizations/{organizationSlug}/competitions/{competitionKey}/fixtures/{fixtureRef}:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: competitionKey
+          in: path
+        - schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          required: true
+          name: fixtureRef
+          in: path
+      responses:
+        "200":
+          description: Public kickoff and both named sides
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetPublicFixtureResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a159
+          $ref: "#/components/responses/ApiError"
+        "404": *a159
+      operationId: getPublicFixture
+      tags:
+        - public-portal
+      summary: Read an upcoming fixture for a share graphic
+      description: Anonymous and no-store. Only for listed competitions in play with
+        graphics enabled. The link opens the current calendar. Kickoff uses the
+        competition time zone.
+      security: []
+  /public/organizations/{organizationSlug}/competitions/{competitionKey}/fixtures/{fixtureRef}/graphic:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: competitionKey
+          in: path
+        - schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          required: true
+          name: fixtureRef
+          in: path
+        - schema:
+            type: string
+            enum:
+              - feed
+              - story
+          required: true
+          name: format
+          in: query
+        - schema:
+            type: string
+            enum:
+              - es
+              - en
+          required: true
+          name: locale
+          in: query
+        - schema:
+            type: string
+            pattern: ^[a-f0-9]{64}$
+          required: true
+          name: v
+          in: query
+      responses:
+        "200":
+          description: 1080 × 1350 feed or 1080 × 1920 story
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a160
+          $ref: "#/components/responses/ApiError"
+        "404": *a160
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503": *a160
+      operationId: getPublicFixtureGraphic
+      tags:
+        - public-portal
+      summary: Read the upcoming fixture as a PNG
+      description: Anonymous and no-store. Use the version from getPublicFixture as v.
+        Stale versions, unavailable fixtures and disabled graphics return the
+        same 404.
       security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/rankings/{kind}:
     get:
@@ -9414,6 +9742,140 @@ paths:
         read. Successful responses send `Cache-Control: public, max-age=0,
         s-maxage=30, stale-while-revalidate=60`; errors are `no-store`."
       security: []
+  /public/organizations/{organizationSlug}/competitions/{competitionKey}/results/{resultRef}:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: competitionKey
+          in: path
+        - schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          required: true
+          name: resultRef
+          in: path
+        - schema:
+            type: string
+            enum:
+              - social
+          required: false
+          name: include
+          in: query
+      responses:
+        "200":
+          description: Public teams and official scores in fixture order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetPublicResultResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400":
+          $ref: "#/components/responses/ApiError"
+        "404":
+          description: No result available for public sharing at this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: getPublicResult
+      tags:
+        - public-portal
+      summary: Read a shareable official result
+      description: Anonymous, no-store. Requires a listed, published, paused or
+        finished competition and a current approved result in its active
+        fixture. The link survives corrections. The opaque version tracks
+        changes to the projection. With include=social, socialPreview is true
+        only when social images are enabled.
+      security: []
+  /public/organizations/{organizationSlug}/competitions/{competitionKey}/results/{resultRef}/graphic:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: competitionKey
+          in: path
+        - schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          required: true
+          name: resultRef
+          in: path
+        - schema:
+            type: string
+            enum:
+              - feed
+              - story
+              - social
+          required: true
+          name: format
+          in: query
+        - schema:
+            type: string
+            enum:
+              - es
+              - en
+          required: true
+          name: locale
+          in: query
+        - schema:
+            type: string
+            pattern: ^[a-f0-9]{64}$
+          required: true
+          name: v
+          in: query
+      responses:
+        "200":
+          description: 1080 × 1350 feed, 1080 × 1920 story or 1200 × 630 social card
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a161
+          $ref: "#/components/responses/ApiError"
+        "404": *a161
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503": *a161
+      operationId: getPublicResultGraphic
+      tags:
+        - public-portal
+      summary: Read the current official result as a PNG
+      description: Anonymous and no-store. Use the version from getPublicResult as v.
+        Stale versions, unavailable results and disabled graphics return the
+        same 404.
+      security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/rules:
     get:
       parameters:
@@ -9481,7 +9943,7 @@ paths:
           in: path
         - schema:
             type: string
-            pattern: ^(tables|deductions|team_refs)(,(tables|deductions|team_refs))*$
+            pattern: ^(tables|deductions|team_refs|graphics|crests)(,(tables|deductions|team_refs|graphics|crests))*$
           required: false
           name: include
           in: query
@@ -9517,7 +9979,82 @@ paths:
         is the first table, the shape older clients accept (#359). `deductions`
         adds `pointsDeducted` (points active sanctions took away, already out of
         `points`; never the sanction) and `team_refs` adds `teamRef` to every
-        row, `rows` included (#368)."
+        row, `rows` included (#368). With tables and deductions, graphics
+        includes a stable tableRef even when sharing is disabled and opts into
+        versioned five-row pages of complete, listed official tables and
+        no-store. Adding crests includes ordered public crest URLs only inside
+        an eligible graphic."
+      security: []
+  /public/organizations/{organizationSlug}/competitions/{competitionKey}/standings/{tableRef}/graphic:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+          required: true
+          name: organizationSlug
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: competitionKey
+          in: path
+        - schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{22}$
+          required: true
+          name: tableRef
+          in: path
+        - schema:
+            type: string
+            enum:
+              - feed
+              - story
+          required: true
+          name: format
+          in: query
+        - schema:
+            type: string
+            enum:
+              - es
+              - en
+          required: true
+          name: locale
+          in: query
+        - schema:
+            type: string
+            pattern: ^[a-f0-9]{64}$
+          required: true
+          name: v
+          in: query
+      responses:
+        "200":
+          description: 1080 × 1350 feed or 1080 × 1920 story
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a162
+          $ref: "#/components/responses/ApiError"
+        "404": *a162
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503": *a162
+      operationId: getPublicStandingsGraphic
+      tags:
+        - public-portal
+      summary: Read an official standings page as a PNG
+      description: Anonymous and no-store. Use one page version from
+        getPublicStandings (include=tables,deductions,graphics) as v. Stale
+        versions, unavailable tables and disabled graphics return the same 404.
       security: []
   /public/organizations/{organizationSlug}/competitions/{competitionKey}/teams:
     get:
@@ -9735,12 +10272,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a155
+        "400": &a163
           $ref: "#/components/responses/ApiError"
-        "401": *a155
-        "403": *a155
-        "404": *a155
-        "409": *a155
+        "401": *a163
+        "403": *a163
+        "404": *a163
+        "409": *a163
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: respondToRosterInvitation
@@ -9774,11 +10311,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a156
+        "400": &a164
           $ref: "#/components/responses/ApiError"
-        "401": *a156
-        "404": *a156
-        "409": *a156
+        "401": *a164
+        "404": *a164
+        "409": *a164
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptRosterInvitation
@@ -10417,6 +10954,35 @@ components:
         - organizationId
         - subscription
       additionalProperties: false
+    AssignPlayerPlus:
+      type: object
+      properties:
+        actorId:
+          type: string
+          minLength: 1
+          maxLength: 160
+        state:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - active
+                - trialing
+                - past_due
+                - canceled
+          required:
+            - status
+          additionalProperties: false
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+        - actorId
+        - state
+        - reason
+      additionalProperties: false
     AssociateMyPlayerExternalClubRequest:
       type: object
       properties:
@@ -10565,6 +11131,7 @@ components:
             - invitation-public-preview
             - player-search
             - public-club-search
+            - public-result-graphic
             - public-competition-explore
         actorId:
           type:
@@ -22259,6 +22826,110 @@ components:
                 - summary
                 - byTeam
                 - byPosition
+            insights:
+              oneOf:
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - partial
+                  required:
+                    - status
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - insufficient
+                    count:
+                      type: integer
+                      minimum: 0
+                  required:
+                    - status
+                    - count
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - ready
+                    current:
+                      type: object
+                      properties:
+                        rating:
+                          type:
+                            - number
+                            - "null"
+                        goals:
+                          type:
+                            - number
+                            - "null"
+                        assists:
+                          type:
+                            - number
+                            - "null"
+                        accuracy:
+                          type:
+                            - number
+                            - "null"
+                      required:
+                        - rating
+                        - goals
+                        - assists
+                        - accuracy
+                    previous:
+                      type: object
+                      properties:
+                        rating:
+                          type:
+                            - number
+                            - "null"
+                        goals:
+                          type:
+                            - number
+                            - "null"
+                        assists:
+                          type:
+                            - number
+                            - "null"
+                        accuracy:
+                          type:
+                            - number
+                            - "null"
+                      required:
+                        - rating
+                        - goals
+                        - assists
+                        - accuracy
+                    roles:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          role:
+                            type: string
+                            enum:
+                              - attack
+                              - midfield
+                              - defense
+                              - goalkeeper
+                              - unknown
+                          count:
+                            type: integer
+                          rating:
+                            type:
+                              - number
+                              - "null"
+                        required:
+                          - role
+                          - count
+                          - rating
+                  required:
+                    - status
+                    - current
+                    - previous
+                    - roles
           required:
             - status
             - profile
@@ -24618,6 +25289,23 @@ components:
               items:
                 type: object
                 properties:
+                  roundRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
+                  stageKind:
+                    type: string
+                    enum:
+                      - league
+                      - groups
+                      - knockout
+                      - playoffs
+                      - swiss
+                  fixtureRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
+                  resultRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
                   roundNumber:
                     type: integer
                     exclusiveMinimum: 0
@@ -24674,6 +25362,11 @@ components:
             - timeZone
             - entries
           additionalProperties: false
+        graphicVersions:
+          type: object
+          additionalProperties:
+            type: string
+            pattern: ^[a-f0-9]{64}$
       required:
         - calendar
       additionalProperties: false
@@ -24802,6 +25495,42 @@ components:
     GetPublicCoverResponse:
       type: object
       properties:
+        championGraphic:
+          type: object
+          properties:
+            ref:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{1,64}$
+            url:
+              type: string
+              format: uri
+            version:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+            competitionName:
+              type: string
+              minLength: 1
+            champion:
+              type: object
+              properties:
+                name:
+                  type: string
+                crestUrl:
+                  type:
+                    - string
+                    - "null"
+                  format: uri
+              required:
+                - name
+                - crestUrl
+              additionalProperties: false
+          required:
+            - ref
+            - url
+            - version
+            - competitionName
+            - champion
+          additionalProperties: false
         competition:
           type: object
           properties:
@@ -24926,6 +25655,39 @@ components:
               items:
                 type: object
                 properties:
+                  tableRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
+                  graphic:
+                    type: object
+                    properties:
+                      ref:
+                        type: string
+                        pattern: ^[A-Za-z0-9_-]{22}$
+                      crestUrls:
+                        type: array
+                        items:
+                          type:
+                            - string
+                            - "null"
+                          format: uri
+                      competitionName:
+                        type: string
+                      url:
+                        type: string
+                        format: uri
+                      versions:
+                        type: array
+                        items:
+                          type: string
+                          pattern: ^[a-f0-9]{64}$
+                        minItems: 1
+                    required:
+                      - ref
+                      - competitionName
+                      - url
+                      - versions
+                    additionalProperties: false
                   stageKind:
                     type:
                       - string
@@ -25136,6 +25898,23 @@ components:
               items:
                 type: object
                 properties:
+                  roundRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
+                  stageKind:
+                    type: string
+                    enum:
+                      - league
+                      - groups
+                      - knockout
+                      - playoffs
+                      - swiss
+                  fixtureRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
+                  resultRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
                   roundNumber:
                     type: integer
                     exclusiveMinimum: 0
@@ -25347,6 +26126,83 @@ components:
         - calendar
         - rankings
       additionalProperties: false
+    GetPublicFixtureResponse:
+      type: object
+      properties:
+        fixture:
+          type: object
+          properties:
+            version:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+            url:
+              type: string
+              format: uri
+            competitionName:
+              type: string
+            stageKind:
+              type: string
+              enum:
+                - league
+                - groups
+                - knockout
+                - playoffs
+                - swiss
+            roundNumber:
+              type: integer
+              exclusiveMinimum: 0
+            home:
+              type: object
+              properties:
+                name:
+                  type: string
+                crestUrl:
+                  type:
+                    - string
+                    - "null"
+                  format: uri
+              required:
+                - name
+                - crestUrl
+              additionalProperties: false
+            away:
+              type: object
+              properties:
+                name:
+                  type: string
+                crestUrl:
+                  type:
+                    - string
+                    - "null"
+                  format: uri
+              required:
+                - name
+                - crestUrl
+              additionalProperties: false
+            ref:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{22}$
+            scheduledStartAt:
+              type: string
+              format: date-time
+            timeZone:
+              type: string
+              minLength: 1
+          required:
+            - version
+            - url
+            - competitionName
+            - stageKind
+            - roundNumber
+            - home
+            - away
+            - ref
+            - scheduledStartAt
+            - timeZone
+          additionalProperties: false
+      required:
+        - fixture
+      additionalProperties: false
     GetPublicOrganizationResponse:
       type: object
       properties:
@@ -25491,6 +26347,107 @@ components:
       required:
         - ranking
       additionalProperties: false
+    GetPublicResultResponse:
+      type: object
+      properties:
+        socialPreview:
+          type: boolean
+          enum:
+            - true
+        result:
+          type: object
+          properties:
+            version:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+            url:
+              type: string
+              format: uri
+            competitionName:
+              type: string
+            stageKind:
+              type: string
+              enum:
+                - league
+                - groups
+                - knockout
+                - playoffs
+                - swiss
+            roundNumber:
+              type: integer
+              exclusiveMinimum: 0
+            home:
+              type: object
+              properties:
+                name:
+                  type: string
+                crestUrl:
+                  type:
+                    - string
+                    - "null"
+                  format: uri
+              required:
+                - name
+                - crestUrl
+              additionalProperties: false
+            away:
+              type: object
+              properties:
+                name:
+                  type: string
+                crestUrl:
+                  type:
+                    - string
+                    - "null"
+                  format: uri
+              required:
+                - name
+                - crestUrl
+              additionalProperties: false
+            ref:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{22}$
+            score:
+              type: array
+              items:
+                type: object
+                properties:
+                  homeGoals:
+                    type: integer
+                    minimum: 0
+                  awayGoals:
+                    type: integer
+                    minimum: 0
+                required:
+                  - homeGoals
+                  - awayGoals
+                additionalProperties: false
+              minItems: 1
+              maxItems: 2
+            resultOrigin:
+              type:
+                - string
+                - "null"
+              enum:
+                - manual_result
+                - walkover
+                - administrative_defeat
+                - null
+          required:
+            - version
+            - url
+            - competitionName
+            - stageKind
+            - roundNumber
+            - home
+            - away
+            - ref
+            - score
+            - resultOrigin
+          additionalProperties: false
+      required:
+        - result
+      additionalProperties: false
     GetPublicRulesResponse:
       type: object
       properties:
@@ -25615,6 +26572,39 @@ components:
               items:
                 type: object
                 properties:
+                  tableRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
+                  graphic:
+                    type: object
+                    properties:
+                      ref:
+                        type: string
+                        pattern: ^[A-Za-z0-9_-]{22}$
+                      crestUrls:
+                        type: array
+                        items:
+                          type:
+                            - string
+                            - "null"
+                          format: uri
+                      competitionName:
+                        type: string
+                      url:
+                        type: string
+                        format: uri
+                      versions:
+                        type: array
+                        items:
+                          type: string
+                          pattern: ^[a-f0-9]{64}$
+                        minItems: 1
+                    required:
+                      - ref
+                      - competitionName
+                      - url
+                      - versions
+                    additionalProperties: false
                   stageKind:
                     type:
                       - string
@@ -25849,6 +26839,23 @@ components:
               items:
                 type: object
                 properties:
+                  roundRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
+                  stageKind:
+                    type: string
+                    enum:
+                      - league
+                      - groups
+                      - knockout
+                      - playoffs
+                      - swiss
+                  fixtureRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
+                  resultRef:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{22}$
                   roundNumber:
                     type: integer
                     exclusiveMinimum: 0
@@ -30311,6 +31318,15 @@ components:
         - ok
         - service
         - apiVersion
+    PlayerAssignmentResult:
+      type: object
+      properties:
+        saved:
+          type: boolean
+          enum:
+            - true
+      required:
+        - saved
     PlayerExternalClubAssociation:
       type: object
       properties:
@@ -30583,6 +31599,14 @@ components:
         - redCards
         - isMvp
         - rating
+    PlayerOptIn:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
+      additionalProperties: false
     PlayerPersonalStats:
       type: object
       properties:
@@ -30744,6 +31768,226 @@ components:
         - partial
         - sourceRevisionMax
         - updatedAt
+    PlayerPlan:
+      type: object
+      properties:
+        personal:
+          type: boolean
+        eligible:
+          type: boolean
+        optedIn:
+          type: boolean
+        active:
+          type: boolean
+      required:
+        - personal
+        - eligible
+        - optedIn
+        - active
+      additionalProperties: false
+    PlayerPlusDetails:
+      type: object
+      properties:
+        state:
+          oneOf:
+            - type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - active
+              required:
+                - status
+              additionalProperties: false
+            - type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - trialing
+                trialEndsAt:
+                  type: string
+                  format: date-time
+              required:
+                - status
+                - trialEndsAt
+              additionalProperties: false
+            - type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - past_due
+                pastDueSince:
+                  type: string
+                  format: date-time
+              required:
+                - status
+                - pastDueSince
+              additionalProperties: false
+            - type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - canceled
+                canceledAt:
+                  type: string
+                  format: date-time
+              required:
+                - status
+                - canceledAt
+              additionalProperties: false
+            - type: "null"
+        personal:
+          type: boolean
+        recentChanges:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              changedByActorId:
+                type: string
+              before:
+                type:
+                  - object
+                  - "null"
+                properties:
+                  planKey:
+                    type: string
+                  state:
+                    oneOf:
+                      - type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - active
+                        required:
+                          - status
+                        additionalProperties: false
+                      - type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - trialing
+                          trialEndsAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - status
+                          - trialEndsAt
+                        additionalProperties: false
+                      - type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - past_due
+                          pastDueSince:
+                            type: string
+                            format: date-time
+                        required:
+                          - status
+                          - pastDueSince
+                        additionalProperties: false
+                      - type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - canceled
+                          canceledAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - status
+                          - canceledAt
+                        additionalProperties: false
+                required:
+                  - planKey
+                  - state
+                additionalProperties: false
+              after:
+                type: object
+                properties:
+                  planKey:
+                    type: string
+                  state:
+                    oneOf:
+                      - type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - active
+                        required:
+                          - status
+                        additionalProperties: false
+                      - type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - trialing
+                          trialEndsAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - status
+                          - trialEndsAt
+                        additionalProperties: false
+                      - type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - past_due
+                          pastDueSince:
+                            type: string
+                            format: date-time
+                        required:
+                          - status
+                          - pastDueSince
+                        additionalProperties: false
+                      - type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - canceled
+                          canceledAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - status
+                          - canceledAt
+                        additionalProperties: false
+                required:
+                  - planKey
+                  - state
+                additionalProperties: false
+              reason:
+                type: string
+              occurredAt:
+                type: string
+                format: date-time
+            required:
+              - id
+              - changedByActorId
+              - before
+              - after
+              - reason
+              - occurredAt
+            additionalProperties: false
+      required:
+        - state
+        - personal
+        - recentChanges
+      additionalProperties: false
     PlayerProfile:
       type: object
       properties:
@@ -33219,6 +34463,23 @@ components:
     PublicCalendarEntry:
       type: object
       properties:
+        roundRef:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22}$
+        stageKind:
+          type: string
+          enum:
+            - league
+            - groups
+            - knockout
+            - playoffs
+            - swiss
+        fixtureRef:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22}$
+        resultRef:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22}$
         roundNumber:
           type: integer
           exclusiveMinimum: 0
@@ -33665,6 +34926,39 @@ components:
     PublicStandingTable:
       type: object
       properties:
+        tableRef:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22}$
+        graphic:
+          type: object
+          properties:
+            ref:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{22}$
+            crestUrls:
+              type: array
+              items:
+                type:
+                  - string
+                  - "null"
+                format: uri
+            competitionName:
+              type: string
+            url:
+              type: string
+              format: uri
+            versions:
+              type: array
+              items:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+              minItems: 1
+          required:
+            - ref
+            - competitionName
+            - url
+            - versions
+          additionalProperties: false
         stageKind:
           type:
             - string
@@ -33785,6 +35079,23 @@ components:
           items:
             type: object
             properties:
+              roundRef:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{22}$
+              stageKind:
+                type: string
+                enum:
+                  - league
+                  - groups
+                  - knockout
+                  - playoffs
+                  - swiss
+              fixtureRef:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{22}$
+              resultRef:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{22}$
               roundNumber:
                 type: integer
                 exclusiveMinimum: 0
@@ -37049,7 +38360,7 @@ components:
     ApiError:
       description: API error
       headers:
-        X-Request-ID: &a157
+        X-Request-ID: &a165
           $ref: "#/components/headers/RequestId"
       content:
         application/json:
@@ -37058,7 +38369,7 @@ components:
     RateLimited:
       description: Rate limit exceeded
       headers:
-        X-Request-ID: *a157
+        X-Request-ID: *a165
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
       content:

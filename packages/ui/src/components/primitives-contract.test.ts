@@ -8,6 +8,7 @@ import { Logo } from "../logo.tsx";
 import { Breadcrumb, BreadcrumbEllipsis } from "./breadcrumb.tsx";
 import { Button } from "./button.tsx";
 import { Caption } from "./caption/caption.tsx";
+import { Progress, ProgressIndicator, ProgressTrack } from "./progress.tsx";
 import { Stepper } from "./stepper.tsx";
 import { Table, TableBody, TableCell, TableEmpty, TableRow } from "./table.tsx";
 import { Text } from "./text/text.tsx";
@@ -165,6 +166,22 @@ describe("Table", () => {
     );
     expect(markup).toContain(">No records.</td>");
     expect(markup).not.toContain("No hay datos para mostrar.");
+  });
+});
+
+describe("ProgressIndicator", () => {
+  it("exposes closed warning and danger tones via data-tone", () => {
+    const renderTone = (tone: "default" | "warning" | "danger") =>
+      renderToStaticMarkup(
+        createElement(
+          Progress,
+          { value: 85 },
+          createElement(ProgressTrack, null, createElement(ProgressIndicator, { tone })),
+        ),
+      );
+    expect(renderTone("default")).toContain('data-tone="default"');
+    expect(renderTone("warning")).toContain('data-tone="warning"');
+    expect(renderTone("danger")).toContain('data-tone="danger"');
   });
 });
 

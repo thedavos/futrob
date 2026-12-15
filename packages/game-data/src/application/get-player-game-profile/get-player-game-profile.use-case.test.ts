@@ -65,6 +65,33 @@ describe("GetPlayerGameProfileUseCase", () => {
     expect(result.value.profile.byPosition[0]?.position).toBe("forward");
   });
 
+  it("reports how many appearances precede a missing lineup in the selected period", async () => {
+    const missing = match({ players: [], occurredAt: new Date("2026-08-12T00:00:00Z") });
+    const provider = recordingProvider({
+      leagueMatch: [
+        { ...missing, metadata: { ...missing.metadata, completeness: "partial" } },
+        ...Array.from({ length: 10 }, (_, i) =>
+          match({
+            externalMatchId: String(i + 2),
+            occurredAt: new Date(Date.UTC(2026, 7, 1 + i)),
+            players: [playerStats({ displayName: "Davos282", externalPlayerId: "player-1" })],
+          }),
+        ),
+      ],
+    });
+    const useCase = new GetPlayerGameProfileUseCase(registryOf(provider));
+    const input = { accounts: [account()], clubs: [club()] };
+    expect(await useCase.execute(input)).toMatchObject({
+      value: { appearancesBeforeGap: 0, profile: { sampleSize: 10 } },
+    });
+    expect(
+      await useCase.execute({
+        ...input,
+        period: { from: new Date("2026-08-01T00:00:00Z"), to: missing.occurredAt },
+      }),
+    ).toMatchObject({ value: { appearancesBeforeGap: null } });
+  });
+
   it("keeps a match on the inclusive from bound and drops the exclusive to bound", async () => {
     const provider = recordingProvider({
       leagueMatch: [

@@ -88,6 +88,29 @@ export const en: CompetitionCopy = {
         return `${englishOrdinal(side.rank)} in ${enStage[side.stage]}`;
     }
   },
+  sanctions: {
+    title: "Sanctions",
+    loading: "Checking sanctions…",
+    error: "We couldn’t load sanctions.",
+    refreshError: "We couldn’t refresh sanctions.",
+    emptyTitle: "No sanctions",
+    emptyDescription: "This competition has no sanctions yet.",
+    types: {
+      warning: "Warning",
+      points_deduction: "Points deducted",
+      match_suspension: "Matches suspended",
+      administrative_defeat: "Administrative defeat",
+    },
+    team: "Unnamed team",
+    player: "Unnamed player",
+    active: "Active",
+    revoked: "Revoked",
+    defeatHint: "The defeat counts toward standings only after the result is approved.",
+    officialize: "Officialize defeat",
+    unavailable:
+      "This sanction does not support a defeat in this encounter. Return to Sanctions to review it.",
+    origin: (team) => `Sanctioned team: ${team}. The sanction determines the winner.`,
+  },
   fixture: {
     title: "Schedule",
     loading: "Loading the schedule",
@@ -96,6 +119,14 @@ export const en: CompetitionCopy = {
     emptyTitle: "No schedule yet",
     emptyDescription: "Once the fixture is generated, you'll see each stage and its rounds here.",
     timeZone: (zone) => `Times in ${zone}`,
+    teamSchedule: "My fixtures",
+    noMatches: "No fixtures yet",
+    noMatchesDescription: "Your team's fixtures in this competition will appear here.",
+    matchStatus: {
+      scheduled: "Scheduled",
+      awaiting_result: "Awaiting result",
+      official: "Official result",
+    },
     bye: (team) => `${team} rests`,
     closed: "Not played",
     withdrawn: "Withdrawn",

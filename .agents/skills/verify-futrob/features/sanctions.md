@@ -4,7 +4,8 @@ An organizer or competition staff records sanctions on a Team or a player (warni
 
 ## Sub-features
 
-- `sanctions-list` is the `Sanciones` page: table `Sanciones de la competición` with `Sanción`, `Sancionado`, `Motivo`, `Impuesta`, `Estado` (`Vigente` / `Revocada` with date and reason). Empty: `Sin sanciones`. Refusal: `Sanciones no disponibles`.
+- `sanctions-list` is the `Sanciones` page: table `Sanciones de la competición` with `Sanción`, `Sancionado`, `Motivo`, `Impuesta`, `Estado` (`Vigente` / `Revocada` with date and reason). Empty: `Sin sanciones`. A 403 shows `Sanciones no disponibles` with `Volver a la competición`. A 404 always shows `Competición no encontrada` with `Volver al espacio personal`. It also offers `Volver a la organización` when both the organization profile and competition list are readable.
+- `sanctions-defeat` opens Match Center from an active administrative defeat tied to an Encounter. The operator needs both `competitions.sanctions.read` and `encounters.results.approve` for the shortcut.
 - `sanctions-impose` is the header button `Sancionar` (only with `competitions.sanctions.manage`): dialog `Nueva sanción` with `A quién`, `Tipo`, `Equipo`, `Jugador`, `Puntos a descontar` / `Partidos de suspensión` / `Partido`, `Motivo`, `Registrar sanción`.
 - `sanctions-revoke` is `Revocar` on an active row: dialog `Revocar sanción` with `Motivo`. The row stays as `Revocada`; a revoked row has no `Revocar`.
 - `sanctions-team` is the `Sanciones` section under the roster on `Mi equipo` and `Plantilla` (org and player routes): read-only table `Sanciones del equipo`, or `Tu equipo no tiene sanciones en esta competición.`
@@ -14,9 +15,22 @@ An organizer or competition staff records sanctions on a Team or a player (warni
 ## How to get to it (user POV)
 
 - Operator: competition sidebar `Sanciones`, or `/orgs/$orgId/competitions/$competitionId/sanctions`. The item needs `competitions.sanctions.read` (organizer, organization staff, competition staff).
+- Native operators open **Más → Sanciones** at the same competition path. Mobile lists sanctions and links to the result review. Imposing and revoking remain web actions.
 - Team: competition sidebar `Mi equipo`, `/orgs/$orgId/competitions/$competitionId/team` or `/player/competitions/$competitionId/team`, and their `/roster` destinations for captains.
 - BFF under `/api/v1/organizations/$organizationId/competitions/$competitionId`: `GET`/`POST sanctions`, `POST sanctions/$sanctionId/revoke`, `GET teams/$teamId/sanctions`.
 - CLI: `sanction-list`, `sanctions-smoke`.
+
+## Web administrative defeat
+
+Use **Oficializar derrota** on an active sanction. Check that the draft waits for a fresh sanctions read and preselects the opposing team. On an already approved encounter, the same link must open **Resumen** with the official score. Opening **Expediente** must leave the form closed and preserve authorized annulment.
+
+Save the original link, revoke the sanction in another tab while the encounter has no approved result, then revisit the link. Verify a focused warning, no dialog and no result mutation. Follow **Ver sanciones** with the keyboard and check the refreshed row shows **Revocada** without a shortcut. A rejected read must disclose no reasons. A transient error offers retry. Revocation while a valid draft is already open is still checked by the API on submission.
+
+## Native administrative defeat
+
+On iOS and Android, capture the list, then tap **Oficializar derrota**. Verify the penalized team, locked rival winner, each proposed 3–0 in fixture order and the aggregate. Cancel and return to the list. A revoked or mismatched sanction must not open a linked draft. Check that readers without approval see no shortcut and denied actors see no reasons.
+
+Reopen, enter a separate reason, confirm explicitly and verify one approval with the sanction ID as its origin. Compare the standings before and after, then void the result and verify the original totals and a closed form. Retain snapshots, screenshots and sanitized audit readbacks. Revocation alone does not void the result.
 
 ## Driving it with verify-futrob
 
@@ -36,7 +50,8 @@ Steps:
 6. **Revoke.** Choose `Revocar` on the row, write a reason, `Revocar sanción`. The row reads `Revocada` with date and reason and has no `Revocar`. `Clasificación` is back.
 7. **Team view.** As a roster player of that Team, open `Mi equipo`: section `Sanciones` lists both, without buttons. A player of another Team does not see them.
 8. **Permissions.** As a roster player, the sidebar has no `Sanciones`; opening the URL shows `Sanciones no disponibles`. Manual POSTs to the BFF answer 403.
-9. **Activity.** Follow each sanction feed entry as the organizer to `Sanciones` and as the affected Team to `Mi equipo`.
+9. **Missing competition.** As an organizer with organization-wide sanctions read access, open the sanctions URL with a nonexistent competition id. Check that the sanctions request returns 404 and that `Volver a la organización` opens `/orgs/$orgId`. With the organization permission request delayed, Tab to the personal exit. Once the organization exit appears, press Enter and confirm that `/player` loads. Repeat with organization-wide sanctions read access but without `organizations.read` or `competitions.read`. Follow `Volver al espacio personal` and confirm that `/player` loads. Actors without organization-wide sanctions read access still receive 403 for the missing competition.
+10. **Activity.** Follow each sanction feed entry as the organizer to `Sanciones` and as the affected Team to `Mi equipo`.
 
 Proof: ARIA snapshot and screenshot per step, the CLI transcripts with exit codes, and the actor used.
 

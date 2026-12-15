@@ -56,6 +56,14 @@ export interface HttpRequestInput<T> {
   readonly parse: (data: HttpResponseBody) => T;
 }
 
+type BinaryRequest<T> = Omit<HttpRequestInput<T>, "parse" | "method" | "body"> & {
+  readonly method: "GET";
+  readonly body?: never;
+  readonly accept: "image/png";
+  readonly readBinary: (response: Response) => Promise<T>;
+};
+type RequestInput<T> = HttpRequestInput<T> | BinaryRequest<T>;
+
 interface CallerSignal {
   readonly signal: AbortSignal | undefined;
   readonly dispose: () => void;
@@ -100,7 +108,7 @@ export class HttpClient {
     this.clientSignal = options.signal;
   }
 
-  async request<T>(input: HttpRequestInput<T>): Promise<T> {
+  async request<T>(input: RequestInput<T>): Promise<T> {
     const callerSignal = mergeCallerSignals(this.clientSignal, input.options?.signal);
     try {
       return await this.send(input, callerSignal.signal);
@@ -109,7 +117,7 @@ export class HttpClient {
     }
   }
 
-  private async send<T>(input: HttpRequestInput<T>, signal: AbortSignal | undefined): Promise<T> {
+  private async send<T>(input: RequestInput<T>, signal: AbortSignal | undefined): Promise<T> {
     const options = input.options ?? {};
     const url = `${this.baseUrl}${input.path}`;
     const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
@@ -129,6 +137,10 @@ export class HttpClient {
             signal: attemptSignals.signal,
           });
           try {
+            if (response.ok && "readBinary" in input) {
+              // Keep the attempt timeout and cancellation attached until all bytes are read.
+              return await input.readBinary(response);
+            }
             raw = response.status === 204 ? null : parseResponseBody(await response.text());
           } catch (bodyError) {
             // A refusal must stay a refusal when its body is cut off: callers drop cached data
@@ -161,15 +173,18 @@ export class HttpClient {
         throw this.toApiError(response, raw);
       }
 
-      return input.parse(raw);
+      if ("parse" in input) return input.parse(raw);
+      throw new Error("Expected a binary response");
     }
   }
 
   private async buildHeaders<T>(
-    input: HttpRequestInput<T>,
+    input: RequestInput<T>,
     options: RequestOptions,
   ): Promise<Record<string, string>> {
-    const headerMap = new Map<string, string>([["Accept", "application/json"]]);
+    const headerMap = new Map<string, string>([
+      ["Accept", "accept" in input ? input.accept : "application/json"],
+    ]);
 
     const extra = this.getExtraHeaders ? await this.getExtraHeaders() : undefined;
     if (extra) {

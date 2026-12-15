@@ -7,6 +7,7 @@ import {
   ManageDisputes,
   PaymentsUseCase,
   type PaymentSettings,
+  PlayerPlus,
   AssignOrganizationPlanUseCase,
   CancelOrganizationPlanRequestUseCase,
   CheckOrganizationFeatureUseCase,
@@ -27,7 +28,11 @@ import type {
   TransactionPort,
 } from "@futrob/shared-kernel";
 import type { ActiveCompetitionCount } from "@/adapters/competitions/active-competition-count.query.ts";
-import type { OrganizationRepository, StaffSeatHoldersPort } from "@futrob/organizations";
+import type {
+  MembershipRepository,
+  OrganizationRepository,
+  StaffSeatHoldersPort,
+} from "@futrob/organizations";
 import type { Pool } from "pg";
 import { PendingPlanRequestsQuery } from "@/application/billing/pending-plan-requests.query.ts";
 import { OrganizationPlanUsageQuery } from "@/application/billing/organization-plan-usage.query.ts";
@@ -126,6 +131,14 @@ export function createBillingModule(
             requests,
           })
         : null,
+    playerDeps: {
+      subscriptions,
+      audit,
+      clock: deps.clock,
+      ids: deps.ids,
+      transaction: deps.transaction,
+      authorization,
+    },
     audit,
     useCases: {
       resolveOrganizationEntitlements: resolve,
@@ -208,14 +221,30 @@ export function withPlanUsage(
   activeCompetitions: ActiveCompetitionCount,
   {
     staffSeatHolders,
+    memberships,
     organizations,
   }: {
+    readonly memberships: Pick<MembershipRepository, "findByActor">;
     readonly staffSeatHolders: Pick<StaffSeatHoldersPort, "listHolders">;
     readonly organizations: Pick<OrganizationRepository, "getByIds">;
   },
 ) {
   return {
     ...billing,
+    playerPlus: new PlayerPlus({
+      ...billing.playerDeps,
+      personal: billing.useCases.resolveActorEntitlements,
+      organizations: billing.useCases.resolveOrganizationEntitlements,
+      async createdAndOrganized(actorId) {
+        const ids = (await memberships.findByActor(actorId))
+          .filter((m) => m.role === "organizer")
+          .map((m) => m.organizationId);
+        if (!ids.length) return [];
+        return (await organizations.getByIds(ids))
+          .filter((o) => o.createdByActorId === actorId)
+          .map((o) => o.id);
+      },
+    }),
     planUsage: new OrganizationPlanUsageQuery({
       plan: billing.useCases.getOrganizationPlan,
       activeCompetitions,

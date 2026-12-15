@@ -17,10 +17,13 @@ export async function competitionPermissionError(input: {
     permission: input.permission,
     scope: input.scope,
   });
-  if (decision.allowed) return null;
+  return decision.allowed ? null : competitionForbidden(input.permission);
+}
+
+export function competitionForbidden(permission: Permission): CompetitionAuthorizationForbidden {
   return new CompetitionAuthorizationForbidden({
     code: "authorization.forbidden",
     message: "The actor cannot perform this competition operation",
-    permission: input.permission,
+    permission,
   });
 }

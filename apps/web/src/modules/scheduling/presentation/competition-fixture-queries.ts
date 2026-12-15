@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CloseSwissRoundRequest,
@@ -15,8 +17,9 @@ import type { FixtureTieCommands } from "./fixture-tie-commands.ts";
 import type { FixtureCommands } from "./swiss-fixture-commands.ts";
 
 export function useCurrentCompetitionFixture(organizationId: string, competitionId: string) {
+  const actorId = useContext(SessionActorContext);
   return useQuery({
-    queryKey: queryKeys.scheduling.currentFixture(organizationId, competitionId),
+    queryKey: queryKeys.scheduling.currentFixtureForActor(organizationId, competitionId, actorId),
     queryFn: ({ signal }) =>
       browserSdkClient().encounters.getCurrentFixture(organizationId, competitionId, { signal }),
     retry: shouldRetryQuery,
@@ -184,5 +187,5 @@ export function useFixtureTieCommands(
 }
 
 export function isFixtureRefusal(error: Error | null): boolean {
-  return error instanceof FutrobApiError && (error.status === 403 || error.status === 404);
+  return error instanceof FutrobApiError && [401, 403, 404].includes(error.status);
 }

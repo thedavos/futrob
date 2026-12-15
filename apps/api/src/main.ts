@@ -1,4 +1,5 @@
 import "@/http/openapi/zod-openapi-setup.ts";
+import { startProfileCachePurge } from "@/di/game-data-persistence.composition.ts";
 import { serve } from "@hono/node-server";
 import {
   createPostgresHealth,
@@ -102,6 +103,10 @@ const paymentTimer = modules.billing.payments
       }
     }, 15000).unref()
   : undefined;
+const stopProfilePurge = startProfileCachePurge(pool, { now: () => new Date() }, (error) =>
+  apiConsoleLogger.error("profile_cache.purge.failed", { errorName: error.name }),
+);
+
 const rateLimitPurgeSchedule = startRateLimitWindowPurge({
   pool: rateLimitPool,
   clock: { now: () => new Date() },
@@ -128,6 +133,7 @@ const app = createApp({
   internalJobSecret: env.internalJobSecret,
   bffServiceSecret: env.bffServiceSecret,
   webBaseUrl: env.webBaseUrl,
+  resultGraphicsEnabled: process.env.RESULT_GRAPHICS_ENABLED === "true",
   verifyBearerSession,
   directRateLimit: {
     rateLimits: modules.rateLimits,
@@ -153,6 +159,7 @@ async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   clearInterval(paymentTimer);
+  stopProfilePurge?.();
   apiConsoleLogger.info("server.stopping", { signal });
   await Promise.race([
     new Promise<void>((resolve) => server.close(() => resolve())),

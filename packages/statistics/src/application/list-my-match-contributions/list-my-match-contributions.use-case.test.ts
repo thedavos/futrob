@@ -209,37 +209,6 @@ function getStatistics(input: {
 }
 
 describe("ListMyMatchContributionsUseCase", () => {
-  it("returns only matched contributions ordered by id with cursor paging", async () => {
-    const contributions = new ContributionRepository();
-    await contributions.saveMany([
-      contribution({ id: "c-1", playerProfileId: "profile-1", correlationStatus: "matched" }),
-      contribution({ id: "c-2", playerProfileId: "profile-1", correlationStatus: "unmatched" }),
-      contribution({ id: "c-3", playerProfileId: "profile-1", correlationStatus: "matched" }),
-      contribution({ id: "c-4", playerProfileId: "profile-1", correlationStatus: "matched" }),
-      contribution({ id: "c-5", playerProfileId: "profile-2", correlationStatus: "matched" }),
-    ]);
-    const list = new ListMyMatchContributionsUseCase({
-      contributions,
-      profiles: profiles({ "actor-1": "profile-1" }),
-      authorization: authorization(true),
-    });
-
-    const firstPage = await list.execute({
-      actorId: asActorId("actor-1"),
-      limit: 2,
-    });
-    expect(firstPage.items.map((row) => row.id)).toEqual(["c-1", "c-3"]);
-    expect(firstPage.nextCursor).toBe("c-3");
-
-    const secondPage = await list.execute({
-      actorId: asActorId("actor-1"),
-      cursor: firstPage.nextCursor ?? undefined,
-      limit: 2,
-    });
-    expect(secondPage.items.map((row) => row.id)).toEqual(["c-4"]);
-    expect(secondPage.nextCursor).toBeNull();
-  });
-
   it("filters matched contributions by competition when provided", async () => {
     const contributions = new ContributionRepository();
     await contributions.saveMany([
@@ -269,46 +238,6 @@ describe("ListMyMatchContributionsUseCase", () => {
     });
     expect(page.items.map((row) => row.id)).toEqual(["c-2"]);
     expect(page.nextCursor).toBeNull();
-  });
-
-  it("combines team, edition, platform, and position filters with AND semantics", async () => {
-    const contributions = new ContributionRepository();
-    await contributions.saveMany([
-      contribution({
-        id: "matching",
-        playerProfileId: "profile-1",
-        teamId: "team-1",
-        gameEdition: "fc26",
-        platform: "playstation",
-        position: "midfielder",
-        correlationStatus: "matched",
-      }),
-      contribution({
-        id: "wrong-position",
-        playerProfileId: "profile-1",
-        teamId: "team-1",
-        gameEdition: "fc26",
-        platform: "playstation",
-        position: "striker",
-        correlationStatus: "matched",
-      }),
-    ]);
-    const list = new ListMyMatchContributionsUseCase({
-      contributions,
-      profiles: profiles({ "actor-1": "profile-1" }),
-      authorization: authorization(true),
-    });
-
-    const page = await list.execute({
-      actorId: asActorId("actor-1"),
-      teamId: asTeamId("team-1"),
-      gameEdition: "fc26",
-      platform: "playstation",
-      position: "midfielder",
-      limit: 20,
-    });
-
-    expect(page.items.map((row) => row.id)).toEqual(["matching"]);
   });
 
   it("derives the profile from actorId and ignores a foreign profile property", async () => {

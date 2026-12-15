@@ -3,6 +3,7 @@ export {
   canResolveScheduleChange,
   counterProposalTeamId,
   currentScheduleChangeProposal,
+  isPendingScheduleChange,
   isScheduleChangeDraftStale,
   offeredScheduleChangeResponses,
   rescheduleScopeKey,

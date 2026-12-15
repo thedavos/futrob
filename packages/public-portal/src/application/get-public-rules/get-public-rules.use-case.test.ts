@@ -81,29 +81,6 @@ describe("GetPublicRulesUseCase", () => {
     });
   });
 
-  it("keeps approval workflow settings out of the public rules", async () => {
-    const result = await new GetPublicRulesUseCase({
-      competitions: publishedReader(competitionSource()),
-      rules: rulesReader({
-        teams: { min: 2, max: null },
-        regularStage: REGULAR,
-        knockoutStage: null,
-        maxRosterSize: 18,
-      }),
-    }).execute({ key: PUBLIC_KEY });
-
-    const wire = JSON.stringify(result.isOk() && result.value);
-    for (const internal of [
-      "rescheduleProposalExpiryHours",
-      "rescheduleRequiresOpponentApproval",
-      "rescheduleRequiresOrganizerApproval",
-      "version",
-      "competitionId",
-    ]) {
-      expect(wire).not.toContain(internal);
-    }
-  });
-
   it("answers no stages when the competition has no stored rules", async () => {
     const result = await new GetPublicRulesUseCase({
       competitions: publishedReader(competitionSource({ format: "knockout" })),

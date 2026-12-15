@@ -201,6 +201,10 @@ export function SelectionProposalList({
               <ProposalSlots
                 candidates={candidates}
                 encounter={encounter}
+                approved={
+                  standing === STANDING.approved &&
+                  view.approvedResultId === encounter.approvedResultId
+                }
                 slots={proposal.slots}
                 t={t}
               />

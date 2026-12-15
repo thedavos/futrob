@@ -8,7 +8,7 @@ import {
   type OfficialSlot,
   type SlotPreview,
   type SlotSelection,
-} from "./encounter-preview.ts";
+} from "@futrob/sdk";
 import { styles } from "./selection.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
@@ -28,6 +28,7 @@ export type SlotLine = {
   readonly slot: OfficialSlot;
   readonly summary: string;
   readonly match: string | null;
+  readonly warning?: string;
 };
 
 /** Each slot resolved to its persisted official or candidate score; the provider reference when gone. */
@@ -69,6 +70,7 @@ function SlotLineList({ lines }: { readonly lines: readonly SlotLine[] }) {
         <li key={line.slot} {...applyStyles(styles.slot)}>
           <Text tone="default">{line.summary}</Text>
           {line.match ? <Caption as="span">{line.match}</Caption> : null}
+          {line.warning ? <Text className={styles.warning}>{line.warning}</Text> : null}
         </li>
       ))}
     </ul>
@@ -85,7 +87,21 @@ function slotLine(
   switch (preview.kind) {
     case "scored": {
       const selection = sent.find((row) => row.officialSlot === slot);
+      const metadata = preview.candidate?.metadata;
+      const warning = [
+        metadata?.wasDisconnected && t("encounter.candidate.disconnected"),
+        metadata &&
+          metadata.completeness !== "complete" &&
+          t(
+            metadata.completeness === "partial"
+              ? "encounter.candidate.partial"
+              : "encounter.candidate.unverified",
+          ),
+      ]
+        .filter(Boolean)
+        .join(" · ");
       return {
+        warning,
         slot,
         summary: t("encounter.selection.slot.score", {
           slot,

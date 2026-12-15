@@ -126,3 +126,27 @@ export const readyCandidates = (
   ],
   candidates,
 });
+
+/** Two 2–1s in fixture order. Only the first has reversed EA sides. */
+export const reversedWin = candidate(
+  "ea-4821",
+  "2026-09-17T01:33:00.000Z",
+  ["club-maderas", "Maderas EA", 1],
+  ["club-cuervos", "Cuervos EA", 2],
+);
+export const laterWin = candidate(
+  "ea-7630",
+  "2026-09-17T02:09:00.000Z",
+  ["club-cuervos", "Cuervos EA", 2],
+  ["club-maderas", "Maderas EA", 1],
+  { durationSeconds: 360, wasDisconnected: true },
+);
+
+export function responseAccess(url: URL, allowed = true) {
+  return Response.json({
+    actorId: "actor-away",
+    scope: Object.fromEntries(url.searchParams),
+    roles: [],
+    permissions: [{ permission: url.searchParams.get("permissions"), allowed, decidedAt: "team" }],
+  });
+}

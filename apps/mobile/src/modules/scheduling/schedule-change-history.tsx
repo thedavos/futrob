@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import type { ScheduleChangeRequestDto } from "@futrob/api-contracts";
 import { theme } from "@/theme/theme";
 import { Text } from "@/ui";
 import type { RescheduleCopy } from "./reschedule-copy";
+
+export type WalkoverAction = (requestId: string, winningTeamId: string) => ReactNode;
 
 /** Proposals, decisions, expiry, resolution and the applied schedule, oldest first (web's history). */
 export function ScheduleChangeHistory({

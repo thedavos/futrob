@@ -1,217 +1,283 @@
+import { useId } from "react";
+import { Link } from "@tanstack/react-router";
 import {
+  BookOpenIcon,
   CalendarBlankIcon,
-  CheckCircleIcon,
+  CaretRightIcon,
   ClockIcon,
   SealCheckIcon,
+  TableIcon,
+  TreeStructureIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react";
-import type { PublicCalendarEntryDto, PublicStandingRowDto } from "@futrob/api-contracts";
-import { applyStyles, Badge, Caption, Card, elevation, Score, Text, vis } from "@futrob/ui";
-import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import type {
+  PublicCalendarEntryDto,
+  PublicCompetitionDto,
+  PublicStandingRowDto,
+} from "@futrob/api-contracts";
+import { applyStyles, Badge, Caption, Card, typography, vis } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx";
-import { kickoffLabel, scoreLabel, scoreSummary } from "./public-portal-model.ts";
-import { coverStyles } from "./public-portal-cover.styles.ts";
-import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { hasBracket, type FeaturedStandings, type PortalRef } from "./public-portal-model.ts";
+import { PortalMatchScore, PortalMatchTeam } from "./public-portal-matchup.tsx";
+import {
+  PortalKickoff,
+  PortalKickoffComparison,
+  PortalPointsDeducted,
+} from "./public-portal-shared.tsx";
+import { heroStyles } from "./public-portal-cover-hero.styles.ts";
 
-export function CoverPodiumBlock({ rows }: { readonly rows: readonly PublicStandingRowDto[] }) {
-  const { locale, t } = useI18n();
-  const leader = rows[0];
-  if (!leader) return null;
-  const chasers = rows.slice(1, 3);
-  const crest = applyStyles(coverStyles.crestMd);
-  const signed = getNumberFormat(locale, { signDisplay: "exceptZero" });
-  const integer = getNumberFormat(locale);
-  const pointsLabel = t("portal.cover.podium.points");
-
+function MatchSide({
+  name,
+  portalRef,
+  row,
+}: {
+  readonly name: string;
+  readonly portalRef: PortalRef;
+  readonly row?: PublicStandingRowDto;
+}) {
+  const { t } = useI18n();
+  const standingId = useId();
   return (
-    <section
-      aria-label={t("portal.cover.podium")}
-      {...applyStyles(coverStyles.podium, chasers.length === 0 && coverStyles.podiumSingle)}
-    >
-      <div {...applyStyles(coverStyles.leaderTile)}>
-        <div {...applyStyles(coverStyles.leaderTop)}>
-          <span aria-hidden="true" {...applyStyles(coverStyles.leaderRank)}>
-            1
+    <div {...applyStyles(heroStyles.pitchSide)}>
+      <PortalMatchTeam
+        name={name}
+        layout="pitch"
+        portalRef={portalRef}
+        describedBy={row ? standingId : undefined}
+      />
+      {row ? (
+        <Caption as="span" id={standingId} className={heroStyles.matchStanding}>
+          <span {...applyStyles(vis.srOnly)}>
+            {t("standings.col.position.full")} {row.position} · {t("standings.col.points.full")}{" "}
+            {row.points}
           </span>
-          <Badge variant="approved">
-            <CheckCircleIcon aria-hidden="true" {...applyStyles(coverStyles.statusIcon)} />
-            {t("standings.officialBadge")}
-          </Badge>
-        </div>
-        <div {...applyStyles(coverStyles.leaderFoot)}>
-          <div {...applyStyles(coverStyles.leaderIdentity)}>
-            <div {...applyStyles(coverStyles.teamRow)}>
-              <ClubCrestAvatar
-                className={crest.className}
-                imageUrl={null}
-                name={leader.teamName}
-                style={crest.style}
-              />
-              <span {...applyStyles(coverStyles.leaderName)}>{leader.teamName}</span>
-            </div>
-            <Caption as="p">
-              {`${t("portal.cover.podium.record", {
-                wins: leader.wins,
-                draws: leader.draws,
-                losses: leader.losses,
-              })} · ${t("standings.col.goalDifference")} ${signed.format(leader.goalDifference)}`}
-            </Caption>
-          </div>
-          <div {...applyStyles(coverStyles.leaderPoints)}>
-            <span {...applyStyles(coverStyles.leaderPointsValue)}>
-              {integer.format(leader.points)}
+          <span aria-hidden="true" {...applyStyles(heroStyles.position)}>
+            {t("portal.teams.position", { position: row.position })}
+          </span>
+          <span aria-hidden="true">
+            {row.points} {t("portal.cover.podium.points")}
+          </span>
+          {row.pointsDeducted ? (
+            <span {...applyStyles(heroStyles.deduction)}>
+              <span aria-hidden="true">{t("portal.teams.deduction")}</span>
+              <PortalPointsDeducted points={row.pointsDeducted} />
             </span>
-            <Caption as="span">{pointsLabel}</Caption>
-          </div>
-        </div>
-      </div>
-
-      {chasers.length > 0 ? (
-        <ol start={2} {...applyStyles(coverStyles.chasers)}>
-          {chasers.map((row) => (
-            <li key={`${row.position}:${row.teamName}`} {...applyStyles(coverStyles.chaser)}>
-              <span aria-hidden="true" {...applyStyles(coverStyles.chaserRank)}>
-                {row.position}
-              </span>
-              <ClubCrestAvatar
-                className={crest.className}
-                imageUrl={null}
-                name={row.teamName}
-                style={crest.style}
-              />
-              <div {...applyStyles(coverStyles.chaserCopy)}>
-                <Text weight="semibold">{row.teamName}</Text>
-                <Caption as="span">
-                  {`${t("portal.cover.podium.record", {
-                    wins: row.wins,
-                    draws: row.draws,
-                    losses: row.losses,
-                  })} · ${t("standings.col.goalDifference")} ${signed.format(row.goalDifference)}`}
-                </Caption>
-              </div>
-              <span {...applyStyles(coverStyles.chaserPoints)}>{integer.format(row.points)}</span>
-            </li>
-          ))}
-        </ol>
+          ) : null}
+        </Caption>
       ) : null}
-    </section>
+    </div>
+  );
+}
+
+export function CoverGuideLinks({
+  portalRef,
+  competition,
+}: {
+  readonly portalRef: PortalRef;
+  readonly competition?: Pick<PublicCompetitionDto, "approvedTeamCount" | "format">;
+}) {
+  const { t } = useI18n();
+  const links = [
+    {
+      to: "/$organizationSlug/$competitionKey/teams",
+      icon: UsersThreeIcon,
+      label: t("portal.section.teams"),
+      detail: competition && t("portal.confirmedTeams", { count: competition.approvedTeamCount }),
+    },
+    {
+      to: "/$organizationSlug/$competitionKey/rules",
+      icon: BookOpenIcon,
+      label: t("portal.section.rules"),
+      detail: competition && t(`competitionRules.format.${competition.format}`),
+    },
+  ] as const;
+  return (
+    <div {...applyStyles(heroStyles.context, competition && heroStyles.quickLinks)}>
+      {links.map(({ to, icon: Icon, label, detail }) => (
+        <Link
+          key={to}
+          params={portalRef}
+          to={to}
+          {...applyStyles(
+            typography.body,
+            heroStyles.contextLink,
+            competition && heroStyles.guideLink,
+          )}
+        >
+          <Icon aria-hidden="true" size={18} {...applyStyles(heroStyles.contextIcon)} />
+          {detail ? (
+            <span {...applyStyles(heroStyles.guideCopy)}>
+              {label} <Caption as="span">{detail}</Caption>
+            </span>
+          ) : (
+            label
+          )}
+        </Link>
+      ))}
+    </div>
   );
 }
 
 export function CoverFeaturedMatchCard({
   entry,
+  next,
   timeZone,
+  competition,
+  portalRef,
+  comparison,
+  groupAnchor,
 }: {
   readonly entry: PublicCalendarEntryDto;
+  readonly next: PublicCalendarEntryDto | null;
   readonly timeZone: string;
+  readonly competition: PublicCompetitionDto;
+  readonly portalRef: PortalRef;
+  readonly comparison: FeaturedStandings | null;
+  readonly groupAnchor?: string;
 }) {
-  const { locale, t } = useI18n();
-  const formattedScore = entry.score ? scoreLabel(entry.score) : null;
-  const summary = scoreSummary(entry.score);
-  const crest = applyStyles(coverStyles.crestPitch);
-
-  const badge =
-    entry.status === "official"
-      ? {
-          variant: "approved" as const,
-          label: t("portal.cover.featured.official"),
-          icon: SealCheckIcon,
-        }
-      : entry.status === "awaiting_result"
-        ? {
-            variant: "warning" as const,
-            label: t("portal.cover.featured.awaiting"),
-            icon: ClockIcon,
-          }
-        : {
-            variant: "neutral" as const,
-            label: t("portal.cover.featured.upcoming"),
-            icon: CalendarBlankIcon,
-          };
-  const StatusIcon = badge.icon;
-
+  const { t } = useI18n();
+  const score = entry.status === "official" ? entry.score : null;
+  const doubleDigits = score?.some(
+    ({ homeGoals, awayGoals }) => homeGoals >= 10 || awayGoals >= 10,
+  );
+  // The centered pitch leaves about 16 characters per club on a phone.
+  const allowRows =
+    score !== null &&
+    (score.length > 1 ||
+      doubleDigits ||
+      Math.max(entry.homeTeamName.length, entry.awayTeamName.length) > 16);
+  const round = t("portal.calendar.round", { round: entry.roundNumber });
+  const scheduled = entry.status === "scheduled";
+  const showPath = hasBracket(competition.format);
+  const scheduledLabel =
+    competition.status === "paused"
+      ? t("portal.encounter.status.scheduled")
+      : t("portal.cover.featured.upcoming");
+  const status = score
+    ? t("portal.cover.featured.official")
+    : scheduled
+      ? scheduledLabel
+      : t("portal.cover.featured.awaiting");
+  const StatusIcon = score ? SealCheckIcon : scheduled ? CalendarBlankIcon : ClockIcon;
   return (
-    <Card className={coverStyles.pitchCard}>
-      <MatchPitchSurface
-        away={{ imageUrl: null, name: entry.awayTeamName }}
-        home={{ imageUrl: null, name: entry.homeTeamName }}
+    <Card className={[heroStyles.pitchCard, allowRows && heroStyles.adaptiveResult]}>
+      <article
+        aria-label={t("portal.cover.featured.label")}
+        {...applyStyles(heroStyles.pitchArticle)}
       >
-        <div aria-hidden="true" {...applyStyles(coverStyles.pitchWash)} />
-        <article
-          aria-label={t("portal.cover.featured.label")}
-          {...applyStyles(coverStyles.pitchBody)}
+        <MatchPitchSurface
+          away={{ imageUrl: null, name: entry.awayTeamName }}
+          home={{ imageUrl: null, name: entry.homeTeamName }}
         >
-          <div {...applyStyles(coverStyles.pitchTop)}>
-            <Badge variant="primary">
-              {t("portal.calendar.round", { round: entry.roundNumber })}
-            </Badge>
-            <Badge variant={badge.variant}>
-              <StatusIcon aria-hidden="true" {...applyStyles(coverStyles.statusIcon)} />
-              {badge.label}
-            </Badge>
+          <div aria-hidden="true" {...applyStyles(heroStyles.pitchWash)} />
+          <div {...applyStyles(heroStyles.pitchBody)}>
+            <div {...applyStyles(heroStyles.pitchTop)}>
+              <Badge variant={score ? "approved" : scheduled ? "neutral" : "warning"}>
+                <StatusIcon aria-hidden="true" {...applyStyles(heroStyles.statusIcon)} />
+                {status}
+              </Badge>
+              <Caption>
+                <span {...applyStyles(heroStyles.wideOnly)}>{round}</span>
+                {allowRows ? (
+                  <abbr title={round} {...applyStyles(heroStyles.shortRound)}>
+                    {t("portal.calendar.roundShort", { round: entry.roundNumber })}
+                  </abbr>
+                ) : null}
+              </Caption>
+            </div>
+            <div {...applyStyles(heroStyles.pitchMatchup)}>
+              <MatchSide portalRef={portalRef} name={entry.homeTeamName} row={comparison?.home} />
+              <div {...applyStyles(heroStyles.pitchScore)}>
+                <PortalMatchScore score={score} compact={doubleDigits} featured={allowRows} />
+              </div>
+              <MatchSide portalRef={portalRef} name={entry.awayTeamName} row={comparison?.away} />
+            </div>
+            {!scheduled ? (
+              <div {...applyStyles(heroStyles.pitchFooter)}>
+                {score && entry.resultOrigin ? (
+                  <Badge variant="outline">
+                    {t(`portal.encounter.origin.${entry.resultOrigin}`)}
+                  </Badge>
+                ) : null}
+                <PortalKickoff
+                  iso={entry.scheduledStartAt}
+                  timeZone={timeZone}
+                  compactZone={allowRows}
+                />
+              </div>
+            ) : null}
           </div>
-
-          <div {...applyStyles(coverStyles.pitchMatchup)}>
-            <div {...applyStyles(coverStyles.pitchSide)}>
-              <ClubCrestAvatar
-                className={crest.className}
-                imageUrl={null}
-                name={entry.homeTeamName}
-                style={crest.style}
+        </MatchPitchSurface>
+        {scheduled ? (
+          <PortalKickoffComparison iso={entry.scheduledStartAt} timeZone={timeZone} />
+        ) : null}
+      </article>
+      {score || competition.format === "knockout" ? (
+        <div {...applyStyles(heroStyles.context)}>
+          {competition.format !== "knockout" ? (
+            <Link
+              params={portalRef}
+              hash={groupAnchor}
+              to="/$organizationSlug/$competitionKey/standings"
+              {...applyStyles(typography.body, heroStyles.contextLink)}
+            >
+              <TableIcon aria-hidden="true" size={18} {...applyStyles(heroStyles.contextIcon)} />
+              {comparison?.table.groupLabel
+                ? `${t("portal.section.standings")} · ${t("standings.group.title", { label: comparison.table.groupLabel })}`
+                : t("portal.cover.standings")}
+            </Link>
+          ) : null}
+          {showPath ? (
+            <Link
+              params={portalRef}
+              to="/$organizationSlug/$competitionKey/bracket"
+              {...applyStyles(typography.body, heroStyles.contextLink)}
+            >
+              <TreeStructureIcon
+                aria-hidden="true"
+                size={18}
+                {...applyStyles(heroStyles.contextIcon)}
               />
-              <Text className={coverStyles.pitchTeamName} weight="semibold">
-                {entry.homeTeamName}
-              </Text>
+              {t("portal.section.bracket")}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      {entry.status !== "official" && competition.status !== "finished" ? (
+        <CoverGuideLinks portalRef={portalRef} />
+      ) : null}
+      {next ? (
+        <article aria-label={scheduledLabel} {...applyStyles(heroStyles.next)}>
+          <div>
+            <div {...applyStyles(heroStyles.pitchTop)}>
+              <span {...applyStyles(typography.label, heroStyles.nextLabel)}>
+                <CalendarBlankIcon aria-hidden="true" size={18} />
+                {scheduledLabel}
+              </span>
+              <Caption>{t("portal.calendar.round", { round: next.roundNumber })}</Caption>
             </div>
-
-            <div {...applyStyles(coverStyles.pitchCenter)}>
-              {formattedScore && summary ? (
-                <span {...applyStyles(coverStyles.pitchScorePill, elevation.md)}>
-                  <Score
-                    aria-label={t("portal.encounter.score", { score: formattedScore })}
-                    as="span"
-                  >
-                    <span {...applyStyles(vis.srOnly)}>{formattedScore}</span>
-                    <span aria-hidden="true">
-                      <span {...applyStyles(summary.leader === "home" && coverStyles.scoreLead)}>
-                        {summary.homeGoals}
-                      </span>
-                      <span {...applyStyles(coverStyles.scoreDash)}>–</span>
-                      <span {...applyStyles(summary.leader === "away" && coverStyles.scoreLead)}>
-                        {summary.awayGoals}
-                      </span>
-                    </span>
-                  </Score>
-                </span>
-              ) : (
-                <span aria-hidden="true" {...applyStyles(coverStyles.pitchVs)}>
-                  {t("portal.encounter.versus").toUpperCase()}
-                </span>
-              )}
-            </div>
-
-            <div {...applyStyles(coverStyles.pitchSide)}>
-              <ClubCrestAvatar
-                className={crest.className}
-                imageUrl={null}
-                name={entry.awayTeamName}
-                style={crest.style}
-              />
-              <Text className={coverStyles.pitchTeamName} weight="semibold">
-                {entry.awayTeamName}
-              </Text>
+            <div {...applyStyles(typography.title, heroStyles.nextPairing)}>
+              <PortalMatchTeam layout="inline" name={next.homeTeamName} portalRef={portalRef} />
+              <span {...applyStyles(heroStyles.versus)}>{t("portal.encounter.versus")}</span>
+              <PortalMatchTeam layout="inline" name={next.awayTeamName} portalRef={portalRef} />
             </div>
           </div>
-
-          <div {...applyStyles(coverStyles.pitchFooter)}>
-            <Caption as="p">
-              <time dateTime={entry.scheduledStartAt}>
-                {kickoffLabel(entry.scheduledStartAt, timeZone, locale)}
-              </time>
-            </Caption>
-          </div>
+          <PortalKickoffComparison compact iso={next.scheduledStartAt} timeZone={timeZone} />
         </article>
-      </MatchPitchSurface>
+      ) : score && competition.status === "published" ? (
+        <Caption as="p" className={heroStyles.next}>
+          {t("portal.cover.upcoming.empty")}
+        </Caption>
+      ) : null}
+      <Link
+        params={portalRef}
+        to="/$organizationSlug/$competitionKey/calendar"
+        {...applyStyles(typography.label, heroStyles.calendarLink)}
+      >
+        {t("portal.cover.calendarLink")}
+        <CaretRightIcon aria-hidden="true" size={16} />
+      </Link>
     </Card>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { PlayerComparison } from "./player-comparison.tsx";
+import { PlayerPlanCard, usePlayerPlan } from "@/modules/billing/presentation/player-plan-card.tsx";
 import { lazy, Suspense } from "react";
 import { ArrowRightIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
@@ -31,7 +33,7 @@ import myStatsUrl from "@/assets/illustration-my-stats.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
-import { playerDataScope, useMyGameProfileQuery } from "../statistics-queries.ts";
+import { playerDataScope, usePlayerStatisticsProfile } from "../statistics-queries.ts";
 import { PlayerProfileIdentity, type PlayerStatsIdentity } from "./player-profile-identity.tsx";
 import { PlayerProfileKpis } from "./player-profile-kpis.tsx";
 import { PlayerProfilePeriodFilter } from "./player-profile-period-filter.tsx";
@@ -163,10 +165,15 @@ function PlayerStatisticsPageLoaded({
   readonly profileReady: boolean;
 }) {
   const { t, locale } = useI18n();
-  const query = gameProfileQueryFromRange({ externalClubId, range: period });
-  const profileQuery = useMyGameProfileQuery(query, profileReady, scope);
+  const plan = usePlayerPlan();
+  const active = plan.isSuccess && plan.data.active;
+  const { profileQuery, data, insights, comparisonFailure } = usePlayerStatisticsProfile(
+    gameProfileQueryFromRange({ externalClubId, range: period }),
+    profileReady,
+    active,
+    scope,
+  );
   const matchSearch = { club: externalClubId, ...period };
-  const data = profileReady && !profileQuery.isError ? profileQuery.data : undefined;
   const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     maximumFractionDigits: 2,
   });
@@ -208,7 +215,7 @@ function PlayerStatisticsPageLoaded({
         ) : null}
         {profileQuery.isPlaceholderData ? (
           <span role="status">{t("player.statistics.updating")}</span>
-        ) : readyProfile ? (
+        ) : readyProfile || insights?.status === "partial" ? (
           <TextLink
             render={<Link to="/player/matches" search={matchSearch} />}
             className={styles.link}
@@ -220,7 +227,8 @@ function PlayerStatisticsPageLoaded({
       {profileQuery.isPending ? <ProfileLoading t={t} /> : null}
       {profileQuery.isError ? (
         <RetryAlert
-          message={t("player.statistics.error")}
+          message={data ? t("player.competitionStats.refreshFailed") : t("player.statistics.error")}
+          variant={data ? "warning" : "destructive"}
           retry={() => void profileQuery.refetch()}
           t={t}
         />
@@ -243,7 +251,9 @@ function PlayerStatisticsPageLoaded({
           title={t("player.statistics.needsGameAccount.title")}
         />
       ) : null}
-      {data?.status === "ready" && data.profile.sampleSize === 0 ? (
+      {data?.status === "ready" &&
+      data.profile.sampleSize === 0 &&
+      insights?.status !== "partial" ? (
         <ProfileEmpty
           actionHref="/player/matches"
           matchSearch={matchSearch}
@@ -262,6 +272,16 @@ function PlayerStatisticsPageLoaded({
           t={t}
         />
       ) : null}
+      {insights ? <PlayerComparison insights={insights} /> : null}
+      {comparisonFailure ? (
+        <RetryAlert
+          message={t("plus.comparisonError")}
+          variant="warning"
+          retry={() => void comparisonFailure.refetch()}
+          t={t}
+        />
+      ) : null}
+      <PlayerPlanCard plan={plan} />
     </main>
   );
 }

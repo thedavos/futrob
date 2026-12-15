@@ -1,4 +1,11 @@
 import {
+  playerPlanSchema,
+  playerOptInSchema,
+  playerPlusQuerySchema,
+  playerPlusDetailsSchema,
+  assignPlayerPlusSchema,
+  playerAssignmentResultSchema,
+  type AssignPlayerPlus,
   assignOrganizationPlanRequestSchema,
   paymentCommandSchema,
   disputeCommandSchema,
@@ -65,6 +72,41 @@ export function createBillingResource(http: HttpClient) {
         body: paymentCommandSchema.parse(input),
         options,
         parse: (data) => paymentResultSchema.parse(data),
+      });
+    },
+    async getPlayerPlan(options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("players", "me", "plan"),
+        method: "GET",
+        options,
+        parse: (data) => playerPlanSchema.parse(data),
+      });
+    },
+    async setPlayerOptIn(enabled: boolean, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("players", "me", "plan"),
+        method: "PUT",
+        body: playerOptInSchema.parse({ enabled }),
+        options,
+        parse: (data) => playerPlanSchema.parse(data),
+      });
+    },
+    async getPlayerPlus(actorId: string, options: RequestOptions = {}) {
+      const parameters = new URLSearchParams(playerPlusQuerySchema.parse({ actorId }));
+      return http.request({
+        path: `${apiPath("billing", "player-plus")}?${parameters}`,
+        method: "GET",
+        options,
+        parse: (data) => playerPlusDetailsSchema.parse(data),
+      });
+    },
+    async assignPlayerPlus(input: AssignPlayerPlus, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("billing", "player-plus"),
+        method: "PUT",
+        body: assignPlayerPlusSchema.parse(input),
+        options,
+        parse: (data) => playerAssignmentResultSchema.parse(data),
       });
     },
     /** Anonymous pricing catalog; works on a client without `getAccessToken`. */

@@ -8,6 +8,7 @@ import type { PublicCompetitionScope } from "./published-competition-reader.port
 export interface PublicTeamIdentity {
   readonly name: string;
   readonly ref: string;
+  readonly crestUrl?: string | null;
 }
 
 export interface PublicTeamDirectoryPort {
@@ -15,6 +16,7 @@ export interface PublicTeamDirectoryPort {
   identitiesOf(
     scope: PublicCompetitionScope,
     teamIds: readonly TeamId[],
+    options?: { readonly crests: boolean },
   ): Promise<ReadonlyMap<TeamId, PublicTeamIdentity>>;
   /** The competition's approved participants, in no particular order. */
   listParticipants(scope: PublicCompetitionScope): Promise<readonly PublicTeamIdentity[]>;

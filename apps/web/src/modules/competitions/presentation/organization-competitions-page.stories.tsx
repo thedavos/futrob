@@ -18,16 +18,11 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { OrganizationCompetitionsPage } from "./organization-competitions-page.tsx";
-import {
-  competitionStatusFilter,
-  competitionsSearchFromStatus,
-  organizationCompetitionsSearchSchema,
-} from "./organization-competitions-search.ts";
-import { ORGANIZATION_COMPETITIONS_SKELETON_ROWS } from "./organization-competitions-skeleton.tsx";
+import { organizationCompetitionsSearchSchema } from "./organization-competitions-search.ts";
 
 const ORG_ID = "org-story";
 const LOADING_LABEL = "Cargando competiciones…";
@@ -45,19 +40,33 @@ const styles = stylex.create({
   },
 });
 
+const mobileViewport = {
+  viewport: {
+    options: {
+      phone390: {
+        name: "Phone 390",
+        styles: { width: "390px", height: "844px" },
+        type: "mobile",
+      },
+    },
+  },
+};
+
 const SCENARIO_IDS = [
   "ready",
+  "readOnly",
   "loading",
-  "transition",
   "empty",
-  "error",
   "forbiddenEmpty",
+  "forbidden",
+  "error",
 ] as const;
 
 type ScenarioId = (typeof SCENARIO_IDS)[number];
 
 type StoryArgs = {
   readonly scenario: ScenarioId;
+  readonly locale?: Locale;
   readonly narrow?: boolean;
   /** Query string the list opens with, as a shared link would carry it. */
   readonly search?: string;
@@ -75,11 +84,12 @@ function competition(
     region: "south-america",
     timeZone: "America/Lima",
     format: "league",
-    teams: { min: 2, max: null },
-    schedule: { startsOn: null, endsOn: null },
+    teams: { min: 2, max: 16 },
+    schedule: { startsOn: "2026-10-18", endsOn: null },
     cover: { kind: "preset", preset: "league" },
     createdAt: "2026-08-01T00:00:00.000Z",
     updatedAt: "2026-10-05T12:00:00.000Z",
+    approvedTeamsCount: 12,
     ...overrides,
   };
 }
@@ -88,6 +98,8 @@ const published = competition({
   id: "league",
   name: "Liga Metropolitana",
   status: "published",
+  approvedTeamsCount: 16,
+  teams: { min: 2, max: 16 },
 });
 
 const draft = competition({
@@ -96,6 +108,8 @@ const draft = competition({
   status: "draft",
   format: "knockout",
   cover: { kind: "preset", preset: "cup" },
+  approvedTeamsCount: undefined,
+  schedule: { startsOn: null, endsOn: null },
   updatedAt: "2026-09-20T12:00:00.000Z",
 });
 
@@ -103,43 +117,46 @@ const registration = competition({
   id: "open",
   name: "Apertura Nocturna",
   status: "registration",
+  approvedTeamsCount: 8,
+  teams: { min: 4, max: 12 },
 });
 
 const paused = competition({
   id: "supercup",
   name: "Supercopa Continental",
   status: "paused",
+  approvedTeamsCount: 6,
+  teams: { min: 2, max: null },
 });
 
 const finished = competition({
   id: "invitational",
   name: "Torneo Invitacional",
   status: "finished",
+  approvedTeamsCount: 8,
+  teams: { min: 4, max: 8 },
 });
 
 const FIVE_COMPETITIONS = [published, draft, registration, paused, finished] as const;
 
-let resolveTransitionQuery: (() => void) | null = null;
-
 function OrganizationCompetitionsStoryShell({
+  locale = "es",
   narrow = false,
   scenario,
   search = "",
-}: {
-  readonly narrow?: boolean;
-  readonly scenario: ScenarioId;
-  readonly search?: string;
-}) {
+}: StoryArgs) {
   const client = useMemo(() => {
     configureCompetitionsStory({
       organizationCompetitions:
-        scenario === "loading" || scenario === "transition"
+        scenario === "loading"
           ? "pending"
           : scenario === "error"
             ? "error"
-            : scenario === "empty" || scenario === "forbiddenEmpty"
-              ? { competitions: [] }
-              : { competitions: [...FIVE_COMPETITIONS] },
+            : scenario === "forbidden"
+              ? "forbidden"
+              : scenario === "empty" || scenario === "forbiddenEmpty"
+                ? { competitions: [] }
+                : { competitions: [...FIVE_COMPETITIONS] },
     });
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -147,15 +164,7 @@ function OrganizationCompetitionsStoryShell({
         mutations: { retry: false },
       },
     });
-    resolveTransitionQuery =
-      scenario === "transition"
-        ? () => {
-            queryClient.setQueryData(queryKeys.competitions.byOrganization(ORG_ID), {
-              competitions: [...FIVE_COMPETITIONS],
-            });
-          }
-        : null;
-    const canCreate = scenario !== "forbiddenEmpty";
+    const canCreate = scenario !== "forbiddenEmpty" && scenario !== "readOnly";
     queryClient.setQueryData(
       effectiveAccessQueryKey({ organizationId: ORG_ID }, [COMPETITION_PERMISSION.update]),
       {
@@ -185,16 +194,16 @@ function OrganizationCompetitionsStoryShell({
         const navigate = useNavigate();
         return (
           <OrganizationCompetitionsPage
-            onStatusChange={(status) => {
+            onSearchChange={(next) => {
               void navigate({
                 to: "/orgs/$orgId/competitions",
                 params: { orgId: ORG_ID },
                 replace: true,
-                search: competitionsSearchFromStatus(status),
+                search: next,
               });
             }}
             organizationId={ORG_ID}
-            status={competitionStatusFilter(query)}
+            search={query}
           />
         );
       },
@@ -208,9 +217,12 @@ function OrganizationCompetitionsStoryShell({
     return createRouter({
       routeTree: rootRoute.addChildren([
         indexRoute,
+        destination("/orgs/$orgId", "Inicio organización"),
         destination("/orgs/$orgId/competitions/new", "Nueva competición"),
         destination("/orgs/$orgId/competitions/$competitionId", "Detalle de competición"),
         destination("/orgs/$orgId/competitions/$competitionId/setup", "Configuración"),
+        destination("/orgs/$orgId/competitions/$competitionId/teams", "Equipos"),
+        destination("/orgs/$orgId/competitions/$competitionId/encounters", "Enfrentamientos"),
       ]),
       history: createMemoryHistory({
         initialEntries: [`/orgs/${ORG_ID}/competitions/${search}`],
@@ -220,7 +232,7 @@ function OrganizationCompetitionsStoryShell({
 
   return (
     <QueryClientProvider client={client}>
-      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
         <div {...applyProps(undefined, undefined, styles.frame, narrow && styles.narrow)}>
           <RouterProvider router={router} />
         </div>
@@ -232,9 +244,10 @@ function OrganizationCompetitionsStoryShell({
 const meta = {
   title: "Product/Organizer/Competitions",
   parameters: { layout: "fullscreen" },
-  args: { scenario: "ready", narrow: false },
+  args: { scenario: "ready", locale: "es", narrow: false },
   argTypes: {
     scenario: { control: "select", options: [...SCENARIO_IDS] },
+    locale: { control: "inline-radio", options: ["es", "en"] },
     narrow: { control: "boolean" },
   },
 } satisfies Meta<StoryArgs>;
@@ -242,13 +255,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<StoryArgs>;
 
-function story(name: string, args: StoryArgs, play?: Story["play"]): Story {
+function story(name: string, args: StoryArgs, play?: Story["play"], extra?: Partial<Story>): Story {
   return {
     name,
     args,
+    parameters: { a11y: { test: "error" }, ...extra?.parameters },
+    globals: extra?.globals,
     render: (storyArgs) => (
       <OrganizationCompetitionsStoryShell
-        key={`${storyArgs.scenario}-${storyArgs.narrow ? "narrow" : "wide"}-${storyArgs.search ?? ""}`}
+        key={`${storyArgs.scenario}-${storyArgs.locale ?? "es"}-${storyArgs.narrow ? "narrow" : "wide"}-${storyArgs.search ?? ""}`}
+        locale={storyArgs.locale}
         narrow={storyArgs.narrow}
         scenario={storyArgs.scenario}
         search={storyArgs.search}
@@ -263,43 +279,79 @@ export const Playground = story("Playground", { scenario: "ready" });
 export const Ready = story("Con datos", { scenario: "ready" }, async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
-  await expect(canvas.getByText("Competiciones que administra esta organización.")).toBeVisible();
-  const league = canvas.getByRole("link", { name: /Liga Metropolitana/ });
-  await expect(league).toHaveAttribute("href", "/orgs/org-story/competitions/league");
-  await expect(canvas.getByText("Publicada")).toBeVisible();
-  await expect(canvas.getByRole("link", { name: /Copa de otoño/ })).toHaveAttribute(
+  await expect(canvas.getByRole("button", { name: "Crear competición" })).toHaveAttribute(
+    "href",
+    "/orgs/org-story/competitions/new",
+  );
+  const table = await canvas.findByRole("table", { name: "Lista de competiciones" });
+  await expect(within(table).getByRole("link", { name: "Liga Metropolitana" })).toHaveAttribute(
+    "href",
+    "/orgs/org-story/competitions/league",
+  );
+  await expect(within(table).getByText("16 / 16")).toBeVisible();
+  await expect(within(table).getByText("Sin datos")).toBeVisible();
+  await expect(within(table).getByRole("link", { name: "Copa de otoño" })).toHaveAttribute(
     "href",
     "/orgs/org-story/competitions/cup/setup",
   );
-  await expect(canvas.getByText("Borrador")).toBeVisible();
-  await expect(canvas.getByRole("link", { name: /Apertura Nocturna/ })).toBeVisible();
-  await expect(canvas.getByText("Inscripciones abiertas")).toBeVisible();
-  await expect(canvas.queryByText(LOADING_LABEL)).toBeNull();
-  await userEvent.click(league);
-  await expect(await canvas.findByText("Detalle de competición")).toBeVisible();
+  await userEvent.click(canvas.getByRole("tab", { name: "Activas" }));
+  await expect(within(table).queryByRole("link", { name: "Copa de otoño" })).toBeNull();
+  await expect(within(table).getByRole("link", { name: "Liga Metropolitana" })).toBeVisible();
 });
+
+export const ReadyNarrow = story(
+  "Con datos · 390",
+  { scenario: "ready", narrow: true },
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Crear competición" })).toBeVisible();
+    const list = await canvas.findByRole("list", { name: "Lista de competiciones" });
+    await expect(within(list).getByRole("link", { name: "Liga Metropolitana" })).toBeVisible();
+    await expect(within(list).getByText("16 / 16")).toBeVisible();
+    await expect(within(list).getByText("Sin datos")).toBeVisible();
+  },
+  {
+    globals: { viewport: { value: "phone390", isRotated: false } },
+    parameters: mobileViewport,
+  },
+);
+
+export const ReadyEnglish = story(
+  "Ready · EN",
+  { scenario: "ready", locale: "en" },
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.findByRole("heading", { name: "Competitions" })).resolves.toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Create competition" })).toBeVisible();
+    await expect(canvas.getByRole("tab", { name: "Active" })).toBeVisible();
+    const table = await canvas.findByRole("table", { name: "Competitions list" });
+    await expect(within(table).getByText("No data")).toBeVisible();
+  },
+);
+
+export const ReadOnly = story(
+  "Solo lectura (sin permiso crear)",
+  { scenario: "readOnly" },
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.findByRole("table", { name: "Lista de competiciones" }),
+    ).resolves.toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Crear competición" })).toBeNull();
+  },
+);
 
 export const Loading = story("Cargando", { scenario: "loading" }, async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
-  await expect(canvas.getByText("Competiciones que administra esta organización.")).toBeVisible();
   const status = await canvas.findByRole("status");
   await waitFor(() => expect(status).toHaveTextContent(LOADING_LABEL));
   await expect(status.closest("[aria-busy='true']")).toBeNull();
   const busyRegion = canvasElement.querySelector("[aria-busy='true']");
   await expect(busyRegion).not.toBeNull();
   await expect(busyRegion?.contains(status)).toBe(false);
-  await expect(busyRegion?.querySelectorAll("[data-slot='skeleton']")).toHaveLength(
-    ORGANIZATION_COMPETITIONS_SKELETON_ROWS * 3,
-  );
-  await expect(canvas.queryByRole("link", { name: /Liga Metropolitana/ })).toBeNull();
-  await expect(canvas.queryByText("Publicada")).toBeNull();
   await expect(canvas.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
-  await userEvent.tab();
-  await expect(canvasElement.ownerDocument.activeElement).not.toHaveAttribute(
-    "data-slot",
-    "skeleton",
-  );
 });
 
 export const LoadingNarrow = story(
@@ -307,67 +359,14 @@ export const LoadingNarrow = story(
   { scenario: "loading", narrow: true },
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
     const status = await canvas.findByRole("status");
     await waitFor(() => expect(status).toHaveTextContent(LOADING_LABEL));
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
     const busyRegion = canvasElement.querySelector<HTMLElement>("[aria-busy='true']");
-    await expect(busyRegion).not.toBeNull();
-    await expect(busyRegion?.contains(status)).toBe(false);
-    await expect(busyRegion?.querySelectorAll("[data-slot='skeleton']")).toHaveLength(
-      ORGANIZATION_COMPETITIONS_SKELETON_ROWS * 3,
-    );
     await expect(busyRegion ? busyRegion.scrollWidth <= busyRegion.clientWidth : false).toBe(true);
   },
-);
-
-export const ReadyNarrow = story("Con datos · 390", { scenario: "ready", narrow: true });
-
-async function assertLoadingToReadyParity(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
-  const status = await canvas.findByRole("status");
-  await waitFor(() => expect(status).toHaveTextContent(LOADING_LABEL));
-  await expect(status.closest("[aria-busy='true']")).toBeNull();
-  const busyRegion = canvasElement.querySelector<HTMLElement>("[aria-busy='true']");
-  await expect(busyRegion).not.toBeNull();
-  await expect(busyRegion?.contains(status)).toBe(false);
-
-  const skeletonList = busyRegion?.querySelector("ul");
-  await expect(skeletonList).not.toBeNull();
-  const skeletonRect = skeletonList!.getBoundingClientRect();
-  const activeBefore = canvasElement.ownerDocument.activeElement;
-
-  resolveTransitionQuery?.();
-
-  await waitFor(async () => {
-    await expect(canvas.getByRole("link", { name: /Liga Metropolitana/ })).toBeVisible();
-  });
-  await expect(status.isConnected).toBe(true);
-  await expect(status).toHaveTextContent("");
-  await expect(canvas.queryByText(LOADING_LABEL)).toBeNull();
-  await expect(canvasElement.querySelector("[aria-busy='true']")).toBeNull();
-  await expect(canvasElement.ownerDocument.activeElement).toBe(activeBefore);
-
-  const loadedList = canvas.getByRole("list");
-  const loadedRect = loadedList.getBoundingClientRect();
-  await expect(Math.abs(loadedRect.top - skeletonRect.top)).toBeLessThanOrEqual(1);
-  await expect(Math.abs(loadedRect.bottom - skeletonRect.bottom)).toBeLessThanOrEqual(1);
-}
-
-export const LoadingToReady = story(
-  "Transición carga a datos",
-  { scenario: "transition" },
-  async ({ canvasElement }) => {
-    await assertLoadingToReadyParity(canvasElement);
-  },
-);
-
-export const LoadingToReadyNarrow = story(
-  "Transición carga a datos · 390",
-  { scenario: "transition", narrow: true },
-  async ({ canvasElement }) => {
-    await assertLoadingToReadyParity(canvasElement);
+  {
+    globals: { viewport: { value: "phone390", isRotated: false } },
+    parameters: mobileViewport,
   },
 );
 
@@ -381,9 +380,7 @@ export const Empty = story(
     ).resolves.toBeVisible();
     const create = canvas.getByRole("button", { name: "Nueva competición" });
     await expect(create).toHaveAttribute("href", "/orgs/org-story/competitions/new");
-    await expect(canvas.queryByText(LOADING_LABEL)).toBeNull();
-    await userEvent.click(create);
-    await expect(await canvas.findByText("Nueva competición")).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Crear competición" })).toBeNull();
   },
 );
 
@@ -394,11 +391,27 @@ export const ErrorState = story("Error", { scenario: "error" }, async ({ canvasE
       "No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.",
     ),
   ).resolves.toBeVisible();
-  await expect(canvas.queryByText(LOADING_LABEL)).toBeNull();
+  await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(canvas.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
 });
 
+export const Forbidden = story(
+  "Acceso denegado",
+  { scenario: "forbidden" },
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.findByRole("heading", { name: "No puedes ver las competiciones" }),
+    ).resolves.toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Volver a la organización" })).toHaveAttribute(
+      "href",
+      "/orgs/org-story",
+    );
+  },
+);
+
 export const ForbiddenEmpty = story(
-  "Vacío sin permiso",
+  "Vacío sin permiso crear",
   { scenario: "forbiddenEmpty" },
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -409,40 +422,32 @@ export const ForbiddenEmpty = story(
   },
 );
 
-export const FilteredByStatus = story(
-  "Filtrado por estado",
-  { scenario: "ready", search: "?status=draft" },
-  async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const chip = await canvas.findByRole("button", { name: "Quitar filtro Estado: Borrador" });
-    await expect(canvas.getByRole("link", { name: /Copa de otoño/ })).toBeVisible();
-    await expect(canvas.queryByRole("link", { name: /Liga Metropolitana/ })).toBeNull();
-    await userEvent.click(chip);
-    await expect(await canvas.findByRole("link", { name: /Liga Metropolitana/ })).toBeVisible();
-  },
-);
-
 export const FilteredEmpty = story(
   "Filtrado sin resultados",
-  { scenario: "ready", search: "?status=archived" },
+  { scenario: "ready", search: "?q=inexistente" },
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      canvas.findByRole("heading", { name: "Sin competiciones en este estado" }),
+      canvas.findByRole("heading", { name: "Sin competiciones que coincidan" }),
     ).resolves.toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Crear competición" })).toBeVisible();
     await expect(canvas.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
   },
 );
 
 export const FilteredNarrow = story(
   "Filtrado · 390",
-  { scenario: "ready", narrow: true, search: "?status=registration" },
+  { scenario: "ready", narrow: true, search: "?tab=drafts" },
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const chip = await canvas.findByRole("button", {
-      name: "Quitar filtro Estado: Inscripciones abiertas",
+      name: "Quitar filtro Estado: Borradores",
     });
     const frame = canvasElement.querySelector("main")!.getBoundingClientRect();
     await expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(frame.right);
+  },
+  {
+    globals: { viewport: { value: "phone390", isRotated: false } },
+    parameters: mobileViewport,
   },
 );

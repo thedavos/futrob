@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { createFutrobClient } from "../client.ts";
+import { mockFetch, parseMockJsonBody, requestUrl } from "../testing/mock-fetch.ts";
 import {
   acknowledgementRequired,
   approvableProposals,
@@ -6,10 +8,12 @@ import {
   EMPTY_OPERATOR_DRAFT,
   operatorCommandsFor,
   operatorDraftReducer,
+  sendOperatorIntent,
   type OperatorDraft,
   type OperatorDraftEvent,
 } from "./dispute-review.ts";
 import {
+  commandResponse,
   disputeCase,
   m3Disconnected,
   resolvedByApproval,
@@ -203,5 +207,56 @@ describe("operator submissions", () => {
       { type: "settled", outcome: { ok: true } },
     );
     expect(draft).toEqual({ ...EMPTY_OPERATOR_DRAFT, accepted: "approve_proposal" });
+  });
+});
+
+describe("sendOperatorIntent", () => {
+  it("resolves a dispute with the acknowledgement only when the operator ticked it", async () => {
+    const bodies: unknown[] = [];
+    const routes: string[] = [];
+    const client = createFutrobClient({
+      baseUrl: "https://app.test/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        routes.push(`${init?.method} ${requestUrl(input)}`);
+        bodies.push(parseMockJsonBody(init));
+        return Response.json(commandResponse(resolvedByApproval()));
+      }),
+    });
+    const scope = { organizationId: "org-1", encounterId: "enc-1" };
+    for (const acknowledgeIntegrityFlags of [false, true]) {
+      await sendOperatorIntent(client.results, scope, {
+        intent: {
+          kind: "approve_proposal",
+          proposalId: "proposal-2",
+          reason: "R",
+          acknowledgeIntegrityFlags,
+        },
+        expectedVersion: 3,
+        commandKey: "key-a",
+      });
+    }
+
+    expect(routes).toEqual([
+      "POST https://app.test/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
+      "POST https://app.test/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
+    ]);
+    expect(bodies).toEqual([
+      {
+        expectedVersion: 3,
+        commandKey: "key-a",
+        reason: "R",
+        decision: { type: "approve_proposal", proposalId: "proposal-2" },
+      },
+      {
+        expectedVersion: 3,
+        commandKey: "key-a",
+        reason: "R",
+        decision: {
+          type: "approve_proposal",
+          proposalId: "proposal-2",
+          acknowledgeIntegrityFlags: true,
+        },
+      },
+    ]);
   });
 });

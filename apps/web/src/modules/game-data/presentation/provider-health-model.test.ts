@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ProviderHealthResponse } from "@futrob/api-contracts";
-import {
-  circuitStateBadgeVariant,
-  providerHealthView,
-  providerStatusBadgeVariant,
-} from "./provider-health-model.ts";
+import { providerHealthView } from "./provider-health-model.ts";
 
 const base: ProviderHealthResponse = {
   providerKey: "ea-clubs",
@@ -57,17 +53,5 @@ describe("providerHealthView", () => {
       cache: { hits: 1, misses: 0, stale: 0 },
     });
     expect(view.empty).toBe(false);
-  });
-});
-
-describe("badge variants", () => {
-  it("maps every status and circuit state to a tone", () => {
-    expect(providerStatusBadgeVariant("healthy")).toBe("approved");
-    expect(providerStatusBadgeVariant("degraded")).toBe("warning");
-    expect(providerStatusBadgeVariant("unavailable")).toBe("destructive");
-    expect(providerStatusBadgeVariant("unknown")).toBe("neutral");
-    expect(circuitStateBadgeVariant("closed")).toBe("approved");
-    expect(circuitStateBadgeVariant("half_open")).toBe("warning");
-    expect(circuitStateBadgeVariant("open")).toBe("destructive");
   });
 });

@@ -2,9 +2,10 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { GetOrganizationPlanResponse } from "@futrob/api-contracts";
+import type { GetOrganizationPlanResponse, OrganizationPlan } from "@futrob/api-contracts";
 import { BILLING_PERMISSION } from "@futrob/billing";
-import { applyStyles } from "@futrob/ui";
+import { applyStyles, Button } from "@futrob/ui";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -14,6 +15,7 @@ import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import {
   useCancelPlanRequestMutation,
   useOrganizationPlanQuery,
+  usePublicPlansQuery,
   useRequestPlanMutation,
 } from "./billing-queries.ts";
 import {
@@ -22,6 +24,7 @@ import {
   PlanSummaryCard,
   PlanUsageCard,
   type PlanRequestControls,
+  type PublicPlanCatalogState,
 } from "./organization-plan-sections.tsx";
 import { PaymentControls } from "./payment-controls.tsx";
 import { OrganizationPlanSkeleton } from "./organization-plan-skeleton.tsx";
@@ -34,6 +37,7 @@ export type OrganizationPlanState =
   | {
       readonly kind: "ready";
       readonly plan: GetOrganizationPlanResponse;
+      readonly catalog?: PublicPlanCatalogState;
       readonly request?: PlanRequestControls;
       readonly showPayments?: boolean;
       /** A background refresh failed; the last plan stays on screen. */
@@ -45,25 +49,37 @@ const PLAN_CAPABILITIES = {
   request: BILLING_PERMISSION.plansRequest,
 } as const;
 
+async function fetchPublicPlanCatalog(): Promise<readonly OrganizationPlan[]> {
+  const response = await browserSdkClient().billing.listPublicPlans();
+  return response.plans;
+}
+
 export function OrganizationPlanRoute({ organizationId }: { readonly organizationId: string }) {
   const queryClient = useQueryClient();
   const caps = useCapabilities({ organizationId }, PLAN_CAPABILITIES);
   const query = useOrganizationPlanQuery(organizationId, caps.read);
+  const publicPlans = usePublicPlansQuery(fetchPublicPlanCatalog, caps.read);
   const requestPlan = useRequestPlanMutation(organizationId);
   const cancelRequest = useCancelPlanRequestMutation(organizationId);
   const request: PlanRequestControls = {
     canRequest: caps.request,
     busy: requestPlan.isPending || cancelRequest.isPending,
     failure: requestPlan.isError ? "request" : cancelRequest.isError ? "cancel" : null,
-    onRequest: (planKey) => {
+    onRequest: (planKey, callbacks) => {
       cancelRequest.reset();
-      requestPlan.mutate({ planKey });
+      requestPlan.mutate({ planKey }, { onSuccess: () => callbacks?.onSuccess?.() });
     },
-    onCancel: () => {
+    onCancel: (callbacks) => {
       requestPlan.reset();
-      cancelRequest.mutate();
+      cancelRequest.mutate(undefined, { onSuccess: () => callbacks?.onSuccess?.() });
     },
   };
+
+  const catalog: PublicPlanCatalogState = (() => {
+    if (publicPlans.data) return { kind: "ready", plans: publicPlans.data };
+    if (publicPlans.isError) return { kind: "error", retry: () => void publicPlans.refetch() };
+    return { kind: "loading" };
+  })();
 
   const state: OrganizationPlanState = (() => {
     // Access is decided first, so a revoked role never sees a cached plan.
@@ -86,6 +102,7 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
       return {
         kind: "ready",
         plan: read.value,
+        catalog,
         showPayments: caps.request,
         request,
         refreshRetry: query.isRefetchError ? () => void query.refetch() : undefined,
@@ -148,21 +165,28 @@ export function OrganizationPlanPageView({
                 <div {...applyStyles(styles.grid)}>
                   <PlanUsageCard plan={state.plan} />
                   <PlanSummaryCard
+                    catalog={state.catalog}
                     plan={state.plan}
                     request={state.request}
                     payments={
                       state.showPayments
-                        ? (manual) => (
+                        ? (manual, comparison) => (
                             <PaymentControls
                               key={organizationId}
                               organizationId={organizationId}
                               manual={manual}
+                              comparison={comparison}
                             />
                           )
                         : undefined
                     }
                   />
                   <PlanFeaturesCard plan={state.plan} />
+                  {state.plan.plan.key !== "free" ? (
+                    <Button variant="outline" render={<Link to="/player/statistics" />}>
+                      {t("plus.request")}
+                    </Button>
+                  ) : null}
                   <PlanChangesCard changes={state.plan.recentChanges} />
                 </div>
               </>

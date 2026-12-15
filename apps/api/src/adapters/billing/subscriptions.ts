@@ -73,6 +73,37 @@ const UPSERT_COLUMNS = `id, subject_type, organization_id, actor_id, plan_key, s
 export class PostgresSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly pool: Pool) {}
 
+  async actorExists(id: ActorId) {
+    const result = await getPgExecutor(this.pool).query(
+      "SELECT 1 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE",
+      [id],
+    );
+    return result.rows.length > 0;
+  }
+  async optedIn(id: ActorId) {
+    const result = await getPgExecutor(this.pool).query<{ enabled: boolean }>(
+      "SELECT enabled FROM billing_player_plus_preferences WHERE actor_id=$1",
+      [id],
+    );
+    return result.rows[0]?.enabled ?? false;
+  }
+  async setOptIn(id: ActorId, enabled: boolean, now: Date) {
+    await getPgExecutor(this.pool).query(
+      `INSERT INTO billing_player_plus_preferences (actor_id, enabled, updated_at)
+       SELECT id, $2, $3 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE
+       ON CONFLICT (actor_id) DO UPDATE SET enabled=EXCLUDED.enabled, updated_at=EXCLUDED.updated_at`,
+      [id, enabled, now],
+    );
+  }
+  withActorLock<T>(id: ActorId, fn: () => Promise<T>) {
+    return runInPgAtomicScope(this.pool, async () => {
+      await getPgExecutor(this.pool).query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [`billing-actor:${id}`],
+      );
+      return fn();
+    });
+  }
   withOrganizationLock<T>(organizationId: OrganizationId, operation: () => Promise<T>): Promise<T> {
     return runInPgAtomicScope(this.pool, async () => {
       await getPgExecutor(this.pool).query(
@@ -167,7 +198,6 @@ const snapshotSchema = z.object({
 
 const planChangeRowSchema = z.object({
   id: z.string(),
-  organization_id: z.string(),
   changed_by_actor_id: z.string().nullable(),
   before_json: z.null().or(pgJsonInputSchema.pipe(snapshotSchema)),
   after_json: pgJsonInputSchema.pipe(snapshotSchema),
@@ -207,19 +237,28 @@ export class PostgresPlanChangeAuditRepository implements PlanChangeAuditReposit
   }
 
   async listForOrganization(organizationId: OrganizationId, limit: number) {
+    return this.list({ type: "organization", organizationId }, limit);
+  }
+
+  async listForActor(actorId: ActorId, limit: number) {
+    return this.list({ type: "actor", actorId }, limit);
+  }
+
+  private async list(subject: PlanChangeAuditEntry["subject"], limit: number) {
+    const column = subject.type === "actor" ? "actor_id" : "organization_id";
     const result = await getPgExecutor(this.pool).query(
-      `SELECT id, organization_id, changed_by_actor_id, before_json, after_json, reason, occurred_at
+      `SELECT id, changed_by_actor_id, before_json, after_json, reason, occurred_at
        FROM billing_plan_changes
-       WHERE organization_id = $1
+       WHERE ${column} = $1
        ORDER BY occurred_at DESC, id DESC
        LIMIT $2`,
-      [organizationId, limit],
+      [subject.type === "actor" ? subject.actorId : subject.organizationId, limit],
     );
     return result.rows.map((raw): PlanChangeAuditEntry => {
       const row = planChangeRowSchema.parse(raw);
       return {
         id: row.id,
-        subject: { type: "organization", organizationId: asOrganizationId(row.organization_id) },
+        subject,
         changedByActorId: row.changed_by_actor_id ? asActorId(row.changed_by_actor_id) : null,
         before: row.before_json === null ? null : toSnapshot(row.before_json),
         after: toSnapshot(row.after_json),
@@ -233,12 +272,29 @@ export class PostgresPlanChangeAuditRepository implements PlanChangeAuditReposit
 export class InMemorySubscriptionRepository implements SubscriptionRepository {
   private readonly organizations = new Map<OrganizationId, OrganizationSubscription>();
   private readonly actors = new Map<ActorId, ActorSubscription>();
-  private readonly assignmentTails = new Map<OrganizationId, Promise<void>>();
+  private readonly assignmentTails = new Map<string, Promise<void>>();
+  private readonly optedActors = new Set<ActorId>();
+  async actorExists() {
+    return true;
+  }
+  async optedIn(id: ActorId) {
+    return this.optedActors.has(id);
+  }
+  async setOptIn(id: ActorId, enabled: boolean) {
+    if (enabled) this.optedActors.add(id);
+    else this.optedActors.delete(id);
+  }
+  withActorLock<T>(id: ActorId, fn: () => Promise<T>) {
+    return this.lock("actor:" + id, fn);
+  }
 
   async withOrganizationLock<T>(
     organizationId: OrganizationId,
     operation: () => Promise<T>,
   ): Promise<T> {
+    return this.lock("org:" + organizationId, operation);
+  }
+  private async lock<T>(organizationId: string, operation: () => Promise<T>) {
     const previous = this.assignmentTails.get(organizationId) ?? Promise.resolve();
     let release!: () => void;
     const hold = new Promise<void>((resolve) => {
@@ -291,6 +347,13 @@ export class InMemoryPlanChangeAuditRepository implements PlanChangeAuditReposit
     this.entries.push(entry);
   }
 
+  async listForActor(actorId: ActorId, limit: number) {
+    return [...this.entries]
+      .reverse()
+      .filter((entry) => entry.subject.type === "actor" && entry.subject.actorId === actorId)
+      .slice(0, limit);
+  }
+
   async listForOrganization(organizationId: OrganizationId, limit: number) {
     return [...this.entries]
       .filter(
@@ -300,4 +363,11 @@ export class InMemoryPlanChangeAuditRepository implements PlanChangeAuditReposit
       .sort((a, b) => compareTime(b.occurredAt, a.occurredAt) || b.id.localeCompare(a.id))
       .slice(0, limit);
   }
+}
+
+/** ADR-0030 keeps actor tombstones and historical audit entries, but no personal settings. */
+export async function removeDeletedActorBilling(pool: Pool, actorId: ActorId) {
+  const db = getPgExecutor(pool);
+  await db.query("DELETE FROM billing_player_plus_preferences WHERE actor_id=$1", [actorId]);
+  await db.query("DELETE FROM billing_subscriptions WHERE actor_id=$1", [actorId]);
 }

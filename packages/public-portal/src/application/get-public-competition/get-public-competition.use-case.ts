@@ -1,3 +1,4 @@
+import { publicChampion } from "../public-champion.ts";
 import { err, ok, type ClockPort, type Result, type TeamId } from "@futrob/shared-kernel";
 import type { PublicCompetition } from "../../domain/entities/public-competition.ts";
 import type { PublicCompetitionNotFound } from "../../domain/errors/public-portal.errors.ts";
@@ -15,12 +16,8 @@ import { publicCover } from "../public-cover.ts";
 import { toPublicCalendarEntries } from "../public-calendar-entries.ts";
 import {
   bracketTeamIds,
-  computePublicBracketChampionName,
   computePublicCompetitionProgress,
-  computePublicStandingsChampionName,
   hasBracketFormat,
-  projectPublicBracket,
-  projectPublicStandings,
 } from "../public-competition-hero.ts";
 
 export interface GetPublicCompetitionDependencies {
@@ -41,6 +38,7 @@ export class GetPublicCompetitionUseCase {
 
   async execute(input: {
     readonly key: PublicCompetitionKey;
+    readonly graphics?: boolean;
     readonly includeProgress?: boolean;
     readonly includeChampion?: boolean;
   }): Promise<Result<PublicCompetition, PublicCompetitionNotFound>> {
@@ -61,7 +59,9 @@ export class GetPublicCompetitionUseCase {
       needChampion && base.status === "finished" && !hasBracketFormat(base.format);
 
     const [calendarSource, bracketSource, standingsSource] = await Promise.all([
-      needProgress && this.deps.calendar ? this.deps.calendar.list(scope) : Promise.resolve(null),
+      (needProgress || (input.graphics && needFinishedStandings)) && this.deps.calendar
+        ? this.deps.calendar.list(scope)
+        : Promise.resolve(null),
       needFinishedBracket && this.deps.bracket
         ? this.deps.bracket.read(scope)
         : Promise.resolve(null),
@@ -100,31 +100,19 @@ export class GetPublicCompetitionUseCase {
         : null
       : undefined;
 
-    let championName: string | null | undefined;
-    if (needChampion) {
-      if (base.status !== "finished") {
-        championName = null;
-      } else if (needFinishedBracket) {
-        championName = computePublicBracketChampionName(
-          projectPublicBracket(bracketSource, teams, now),
-        );
-      } else {
-        championName = computePublicStandingsChampionName(
-          projectPublicStandings(standingsSource, teams),
-        );
-      }
-    }
-
-    const competition: PublicCompetition =
-      progress !== undefined && championName !== undefined
-        ? { ...base, progress, championName }
-        : progress !== undefined
-          ? { ...base, progress }
-          : championName !== undefined
-            ? { ...base, championName }
-            : base;
-
-    return ok(competition);
+    const champion = needChampion
+      ? await publicChampion({
+          source: resolved.value,
+          standings: standingsSource,
+          bracket: bracketSource,
+          calendar: calendarSource,
+          teams,
+          directory: this.deps.teams,
+          graphics: !!input.graphics,
+        })
+      : {};
+    const summary = progress === undefined ? base : { ...base, progress };
+    return ok({ ...summary, ...champion });
   }
 }
 

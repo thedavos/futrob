@@ -42,6 +42,7 @@ export function ResolveDialog({
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const commandKey = useCommandKey();
+  if (shared.covered) return null;
 
   async function submit() {
     if (inFlight.current || paused) return;
