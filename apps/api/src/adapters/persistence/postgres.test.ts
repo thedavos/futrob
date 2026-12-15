@@ -30,6 +30,34 @@ describe("Postgres pools", () => {
     },
   );
 
+  it("applies defensive default timeouts and keepAlive to product and rate-limit pools without overrides", async () => {
+    const product = createPostgresPool(DATABASE_URL, () => undefined);
+    const rateLimit = createRateLimitPostgresPool({
+      databaseUrl: DATABASE_URL,
+      onConnectionError: () => undefined,
+    });
+    try {
+      expect(product?.options).toMatchObject({
+        keepAlive: true,
+        max: 15,
+        connectionTimeoutMillis: 3_000,
+        idleTimeoutMillis: 60_000,
+        statement_timeout: 15_000,
+        idle_in_transaction_session_timeout: 30_000,
+      });
+      expect(rateLimit?.options).toMatchObject({
+        keepAlive: true,
+        max: 5,
+        connectionTimeoutMillis: 1_000,
+        idleTimeoutMillis: 60_000,
+        statement_timeout: 1_000,
+      });
+    } finally {
+      await product?.end();
+      await rateLimit?.end();
+    }
+  });
+
   it("returns no pool without DATABASE_URL", () => {
     expect(createPostgresPool(undefined, () => undefined)).toBeUndefined();
     expect(

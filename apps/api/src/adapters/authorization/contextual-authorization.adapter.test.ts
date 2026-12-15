@@ -132,23 +132,32 @@ describe("ContextualAuthorizationAdapter", () => {
       permission: TEAM_PERMISSION.rosterRolesManage,
       scope,
     });
-    const playerRead = await fixture.authorization.decide({
-      actorId: fixture.actors.rosterPlayer,
-      permission: TEAM_PERMISSION.rosterRead,
-      scope,
-    });
-    const playerManage = await fixture.authorization.decide({
-      actorId: fixture.actors.rosterPlayer,
-      permission: TEAM_PERMISSION.rosterManage,
-      scope,
-    });
-    expect([
-      captain.allowed,
-      vice.allowed,
-      viceRoles.allowed,
-      playerRead.allowed,
-      playerManage.allowed,
-    ]).toEqual([true, true, false, true, false]);
+    const playerAllowed = await Promise.all(
+      [TEAM_PERMISSION.read, TEAM_PERMISSION.rosterRead].map((permission) =>
+        fixture.authorization.decide({
+          actorId: fixture.actors.rosterPlayer,
+          permission,
+          scope,
+        }),
+      ),
+    );
+    const playerDenied = await Promise.all(
+      [
+        TEAM_PERMISSION.rosterManage,
+        TEAM_PERMISSION.rosterRolesManage,
+        TEAM_PERMISSION.invitationsManage,
+        TEAM_PERMISSION.externalClubManage,
+      ].map((permission) =>
+        fixture.authorization.decide({
+          actorId: fixture.actors.rosterPlayer,
+          permission,
+          scope,
+        }),
+      ),
+    );
+    expect([captain.allowed, vice.allowed, viceRoles.allowed]).toEqual([true, true, false]);
+    expect(playerAllowed.map((decision) => decision.allowed)).toEqual([true, true]);
+    expect(playerDenied.map((decision) => decision.allowed)).toEqual([false, false, false, false]);
   });
 
   it("lets a roster-only player rediscover its competition but not a sibling", async () => {
