@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import { createConsoleLogger } from "@futrob/logger";
 import { createAuth } from "./adapters/auth/better-auth.ts";
 import { createAuthDb, createAuthPool } from "./adapters/auth/database.ts";
+import { createSessionRevocationReader } from "./adapters/auth/session-revocations.ts";
 import { createInternalActorOperations } from "./adapters/auth/internal-actor-operations.ts";
 import { createAuthApp } from "./app.ts";
 import { buildAuthServerConfig, collectProductionAuthWarnings } from "./auth-env.ts";
@@ -75,13 +76,19 @@ const app = createAuthApp({
   internal: {
     secret: config.internalSecret,
     actors: createInternalActorOperations(db),
-    resolveSessionActor: async (token) => {
+    resolveSession: async (token) => {
       // `auth.api` runs in process, so Better Auth's per-IP HTTP rate limit does not apply.
       const session = await auth.api.getSession({
         headers: new Headers({ authorization: `Bearer ${token}` }),
       });
-      return session?.actorId ?? null;
+      if (!session) return null;
+      return {
+        actorId: session.actorId ?? null,
+        userId: session.user.id,
+        expiresAt: new Date(session.session.expiresAt),
+      };
     },
+    readSessionRevocations: createSessionRevocationReader(db, reportDefect),
   },
 });
 

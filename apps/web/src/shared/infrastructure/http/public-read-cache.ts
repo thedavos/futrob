@@ -1,4 +1,5 @@
 import { PUBLIC_READ_CACHE_CONTROL } from "@futrob/api-contracts";
+import { withConditionalGet } from "./conditional-response.ts";
 
 /** The slice of the Workers Cache API (`caches.default`) the public reads use. */
 export interface EdgeCache {
@@ -35,10 +36,12 @@ export function publicReadCacheKey(
 /**
  * Serves an anonymous public GET from the edge cache. On a miss it runs `load`, which holds
  * everything that costs a round trip (rate limit, product API), and stores the answer only when
- * it succeeded, with the product API's public policy. Every other answer, 4xx, 5xx and 429
- * included, leaves as `no-store` and is never cached.
+ * it succeeded, with the product API's public policy and a body-derived `ETag`. Every other
+ * answer, 4xx, 5xx and 429 included, leaves as `no-store` and is never cached. A hit and a miss
+ * both answer `304` to a browser whose `If-None-Match` still matches (#407).
  */
 export async function servePublicRead(input: {
+  readonly request: Request;
   readonly cacheKey: string;
   readonly load: () => Promise<Response>;
   readonly cache?: EdgeCache;
@@ -48,14 +51,16 @@ export async function servePublicRead(input: {
   // A cache that cannot answer is a miss: the read still reaches the product API.
   const hit = cache ? await cache.match(key).catch(() => undefined) : undefined;
   // A cached Response has immutable headers; copy it so the BFF can stamp its `X-Request-ID`.
-  if (hit) return new Response(hit.body, hit);
+  if (hit) return withConditionalGet(input.request, new Response(hit.body, hit));
 
-  const response = await input.load();
-  if (!response.ok) {
-    response.headers.set("cache-control", "no-store");
-    return response;
+  const loaded = await input.load();
+  if (!loaded.ok) {
+    loaded.headers.set("cache-control", "no-store");
+    return loaded;
   }
-  response.headers.set("cache-control", PUBLIC_READ_CACHE_CONTROL);
+  loaded.headers.set("cache-control", PUBLIC_READ_CACHE_CONTROL);
+  // Validate a plain GET so the stored copy carries the validator every later hit repeats.
+  const response = await withConditionalGet(new Request(input.request.url), loaded);
   if (cache) await cache.put(key, response.clone()).catch(() => undefined);
-  return response;
+  return withConditionalGet(input.request, response);
 }

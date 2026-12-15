@@ -4,6 +4,8 @@
 - Fecha: 2026-11-17
 - Relacionado: [ADR-0001](/docs/adr/0001-monorepo-and-tanstack-start-deployable.md),
   [ADR-0005](/docs/adr/0005-typed-private-api.md)
+- Ampliado por: [ADR-0036](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)
+  (caché positiva de sesión con feed de revocaciones, punto 4)
 - Reemplaza parcialmente: [ADR-0015](/docs/adr/0015-auth-extraction.md) (runtime Worker,
   proxy por `AUTH_SERVICE` y `CF-Connecting-IP` en auth) y
   [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md) (acceso de auth por
@@ -35,7 +37,10 @@ Drizzle y el dominio vive en `@futrob/identity`.
    `SIGTERM`/`SIGINT` cierran el servidor, esperan esas tareas, cierran el pool y vacían
    Sentry (`@sentry/node`).
 4. Web (que sigue en Workers) alcanza auth por **HTTP** en `FUTROB_AUTH_BASE_URL` (memoizando
-   `get-session` por `Request` para evitar round trips duplicados). Cada llamada lleva
+   `get-session` por `Request` para evitar round trips duplicados y, desde #407, con una caché
+   positiva de 15 s por huella de credencial que se revoca por el feed
+   `GET /internal/sessions/revocations`; ver
+   [ADR-0036](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)). Cada llamada lleva
    `x-futrob-proxy-secret` (`AUTH_PROXY_SECRET`, compartido entre web y auth) y la IP del
    cliente en `x-futrob-client-ip`, tomada de `CF-Connecting-IP`.
 5. Better Auth lee la IP solo de `x-futrob-client-ip`, que auth escribe en cada request
@@ -59,8 +64,9 @@ Drizzle y el dominio vive en `@futrob/identity`.
   al API.
 - Cada SSR/BFF autenticado hace `get-session` por HTTPS desde el edge hasta la región de
   auth. Antes cruzaba Worker → Hyperdrive → Postgres; ahora auth habla con Postgres en su
-  red. No se midió la latencia; la caché de sesión en cookie de Better Auth sigue como
-  mitigación disponible.
+  red. No se midió la latencia. Desde #407 la mitiga una caché positiva de sesión con
+  revocación entre réplicas (ADR-0036), en vez de la caché en cookie de Better Auth, que
+  obligaría a web a verificar firmas.
 - Auth queda expuesta en internet para clientes nativos. Sin `AUTH_TRUSTED_IP_HEADER`
   detrás de un balanceador, todos los clientes directos comparten la IP del balanceador
   en el rate limit. El valor depende del proveedor y debe confirmarse al desplegar.

@@ -7,6 +7,7 @@ export const REQUIRED_AUTH_TABLES = [
   "actors",
   "identity_subjects",
   "actor_contact_profiles",
+  "auth_session_revocations",
 ] as const;
 
 export function hasRequiredAuthTables(tableNames: readonly string[]): boolean {

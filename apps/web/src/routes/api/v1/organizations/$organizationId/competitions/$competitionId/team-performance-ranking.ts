@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { privateConditionalRead } from "@/shared/infrastructure/http/conditional-response.ts";
 import { createAuthenticatedProductApiClient } from "@/context/create-authenticated-product-api-client.ts";
 import { handleGetTeamPerformanceRankingRequest } from "./-team-performance-ranking.handler.ts";
 
@@ -8,12 +9,15 @@ export const Route = createFileRoute(
   server: {
     handlers: {
       GET: ({ request, params }) =>
-        handleGetTeamPerformanceRankingRequest(params, {
-          load: async (scope) => {
-            const { client } = await createAuthenticatedProductApiClient(request);
-            return client.statistics.getTeamPerformanceRanking(scope);
-          },
-        }),
+        privateConditionalRead(
+          request,
+          handleGetTeamPerformanceRankingRequest(params, {
+            load: async (scope) => {
+              const { client } = await createAuthenticatedProductApiClient(request);
+              return client.statistics.getTeamPerformanceRanking(scope);
+            },
+          }),
+        ),
     },
   },
 });

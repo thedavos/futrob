@@ -3,7 +3,8 @@
 - Estado: Aceptada
 - Fecha: 2026-10-29 (actualizada 2026-11-10: URL pública y portal web; 2026-12-07: portada
   subida, deducciones, fichas de equipo y de organización, #368; 2026-12-10: `include=progress,champion`
-  y lectura compuesta `.../cover`, #406; escudo de equipo verificado por EA, #399)
+  y lectura compuesta `.../cover`, #406; escudo de equipo verificado por EA, #399; 2026-12-15:
+  `ETag`, caché de borde y medios revalidados, #407 → [ADR-0036](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md))
 - Relacionado: [ADR-0004](/docs/adr/0004-multi-tenant-d1-scoping.md) · [ADR-0005](/docs/adr/0005-typed-private-api.md) · [ADR-0018](/docs/adr/0018-authenticated-competition-discovery.md) · [ADR-0022](/docs/adr/0022-organization-profile-and-logo.md)
 - Extiende: ADR-0005 (un grupo de rutas anónimo de primera parte, junto al contrato privado) y ADR-0018 (la lectura anónima que aquel dejó fuera)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
@@ -150,8 +151,10 @@ El Worker web, dueño de R2, resuelve esa dirección con dos rutas de servicio
 publicación y responden `{ key, version }` o `404 public_portal.media_not_found` (preset,
 monograma, o dueño no público). La versión cambia con cada subida: un `?v=` distinto del actual
 nombra una imagen reemplazada y responde 404, así que los bytes nuevos nunca quedan en caché bajo
-la URL anterior. Como la publicación se puede retirar, la imagen no es inmutable: se sirve con
-`public, max-age=300` y se revalida contra la puerta de publicación al vencer.
+la URL anterior. Como la publicación se puede retirar, la imagen no es inmutable: desde #407 se
+sirve con `public, no-cache` y `ETag` `"<versión>"`, y cada uso pasa por la puerta de publicación
+antes del `304` o de los bytes, que se cachean en el borde detrás de la puerta
+([ADR-0036](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)).
 
 **La URL pública es `/{organizationSlug}/{competitionKey}`.** `PublicCompetitionKey` es el par
 slug de organización (ADR-0022) + clave de competición. El slug acota la búsqueda: una
@@ -314,10 +317,12 @@ copias descargadas o reenviadas.
 30 s y una copia vieja otros 60 s mientras refresca. Las proyecciones oficiales se ejecutan en
 proceso al confirmar un resultado, así que esa ventana es lo máximo que un espectador ve la tabla
 anterior. Los errores siguen `no-store`: su cuerpo lleva el `requestId` de la petición. No hay
-`Set-Cookie`, no se lee `Authorization` y la respuesta no varía por credenciales. Pendiente para la
-tarea de caché pública: quitar `X-Request-ID` de las copias almacenadas, decidir invalidación con
-`statistics.rankings-updated`, `ETag` y rate limiting en el borde. Esas cifras son un punto de
-partida; cambiarlas es editar una constante.
+`Set-Cookie`, no se lee `Authorization` y la respuesta no varía por credenciales. Desde #407 cada
+`200` lleva un `ETag` débil derivado del cuerpo y responde `304` solo después de pasar la puerta de
+publicación; el HTML del portal se cachea en `caches.default` antes de los loaders
+([ADR-0036](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)). Siguen pendientes:
+quitar `X-Request-ID` de las copias almacenadas, invalidar con `statistics.rankings-updated` y
+rate limiting en el borde. Esas cifras son un punto de partida; cambiarlas es editar una constante.
 
 Desde #401 el BFF web aplica la misma política a `/api/v1/public/plans` y
 `/api/v1/public/competitions/explore` y guarda sus éxitos en la Cache API de Workers

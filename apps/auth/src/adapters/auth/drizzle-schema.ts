@@ -10,7 +10,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 /**
- * Drizzle mirror of migrations `0043_auth_and_actors.sql` and `0056_actor_contact_profiles.sql`.
+ * Drizzle mirror of migrations `0043_auth_and_actors.sql`, `0056_actor_contact_profiles.sql` and
+ * `0081_auth_session_revocations.sql`.
  * Property names are Better Auth's field names; SQL columns are snake_case.
  */
 const timestamptz = (column: string) => timestamp(column, { withTimezone: true, mode: "date" });
@@ -120,6 +121,17 @@ export const identitySubjects = pgTable(
  * Keys are Better Auth model names (`user`, `session`, `account`, `verification`,
  * `rateLimit`); the Drizzle adapter resolves tables through them.
  */
+/** Written only by the `auth_sessions` triggers of migration 0081; read by the revocation feed. */
+export const authSessionRevocations = pgTable(
+  "auth_session_revocations",
+  {
+    seq: bigint("seq", { mode: "number" }).primaryKey(),
+    userId: text("user_id").notNull(),
+    revokedAt: timestamptz("revoked_at").notNull(),
+  },
+  (t) => [index("auth_session_revocations_revoked_at_index").on(t.revokedAt)],
+);
+
 export const authSchema = {
   user: authUsers,
   session: authSessions,

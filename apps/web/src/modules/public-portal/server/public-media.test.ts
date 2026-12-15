@@ -1,5 +1,6 @@
 import { FutrobApiError } from "@futrob/sdk";
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { EdgeCache } from "@/shared/infrastructure/http/public-read-cache.ts";
 import type { MediaBucket } from "@/shared/infrastructure/media/media-storage.ts";
 import { handlePublicResultGraphic } from "./public-result-graphic.ts";
 import * as limiter from "@/shared/infrastructure/rate-limit/enforce-bff-rate-limit.ts";
@@ -22,6 +23,19 @@ function bucketWith(objects: Record<string, string>): MediaBucket {
 }
 
 const VERSION = "1a2b3c4d";
+const MEDIA_URL =
+  "https://futrob.test/media/public/organizations/liga-norte/competitions/c1/cover?v=1a2b3c4d";
+
+function memoryEdgeCache() {
+  const entries = new Map<string, Response>();
+  const cache: EdgeCache = {
+    match: async (request) => entries.get(request.url)?.clone(),
+    put: async (request, response) => {
+      entries.set(request.url, new Response(await response.arrayBuffer(), response));
+    },
+  };
+  return { cache, entries };
+}
 
 const resolvesTo = (key: string) => async () => ({ key, version: VERSION });
 
@@ -35,7 +49,7 @@ async function expectNoKey(response: Response) {
 }
 
 describe("servePublicMedia", () => {
-  it("streams the current image for its version, revalidating within minutes", async () => {
+  it("streams the current image for its version, revalidated by the browser on every use", async () => {
     const response = await servePublicMedia({
       bucket: bucketWith({ [KEY]: "png-bytes" }),
       resolve: resolvesTo(KEY),
@@ -45,7 +59,8 @@ describe("servePublicMedia", () => {
     expect(response.status).toBe(200);
     expect(await response.clone().text()).toBe("png-bytes");
     expect(response.headers.get("content-type")).toBe("image/png");
-    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(response.headers.get("cache-control")).toBe("public, no-cache");
+    expect(response.headers.get("etag")).toBe(`"${VERSION}"`);
     await expectNoKey(response);
   });
 
@@ -61,7 +76,7 @@ describe("servePublicMedia", () => {
     expect(await response.text()).toBe("");
   });
 
-  it("serves the current image to an unversioned URL with the same short cache", async () => {
+  it("serves the current image to an unversioned URL with the same revalidation", async () => {
     const response = await servePublicMedia({
       bucket: bucketWith({ [KEY]: "png-bytes" }),
       resolve: resolvesTo(KEY),
@@ -69,7 +84,7 @@ describe("servePublicMedia", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(response.headers.get("cache-control")).toBe("public, no-cache");
   });
 
   it("answers 404 when the API says there is no public image", async () => {
@@ -110,6 +125,85 @@ describe("servePublicMedia", () => {
     expect(response.status).toBe(502);
     expect(response.headers.get("cache-control")).toBe("no-store");
     await expectNoKey(response);
+  });
+
+  it("answers 304 to the current version without reading the bucket (#407)", async () => {
+    const bucket = bucketWith({ [KEY]: "png-bytes" });
+    const get = vi.spyOn(bucket, "get");
+    const response = await servePublicMedia({
+      bucket,
+      resolve: resolvesTo(KEY),
+      version: VERSION,
+      request: new Request(MEDIA_URL, { headers: { "If-None-Match": `"${VERSION}"` } }),
+    });
+
+    expect(response.status).toBe(304);
+    expect(response.headers.get("etag")).toBe(`"${VERSION}"`);
+    expect(response.headers.get("cache-control")).toBe("public, no-cache");
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("serves bytes from the edge copy only after the gate confirms the version, everywhere (#407)", async () => {
+    const { cache, entries } = memoryEdgeCache();
+    const bucket = bucketWith({ [KEY]: "png-bytes" });
+    const get = vi.spyOn(bucket, "get");
+    let current: { key: string; version: string } | null = { key: KEY, version: VERSION };
+    const serve = (headers: HeadersInit = {}) =>
+      servePublicMedia({
+        bucket,
+        cache,
+        request: new Request(MEDIA_URL, { headers }),
+        version: VERSION,
+        resolve: async () => {
+          if (!current) throw apiError(404, "public_portal.media_not_found");
+          return current;
+        },
+      });
+
+    expect(await (await serve()).text()).toBe("png-bytes");
+    expect(await (await serve()).text()).toBe("png-bytes");
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(entries.size).toBe(1);
+
+    // Unpublished: the stored bytes stay, but no data center reaches them any more.
+    current = null;
+    const withdrawn = await serve({ "If-None-Match": `"${VERSION}"` });
+    expect(withdrawn.status).toBe(404);
+    expect(withdrawn.headers.get("cache-control")).toBe("no-store");
+
+    // Replaced: the old URL is not found, whatever copy or validator is still around.
+    current = { key: "competition-covers/org_8f2a/cover-2.png", version: "5e6f7a8b" };
+    expect((await serve({ "If-None-Match": `"${VERSION}"` })).status).toBe(404);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("streams the first bytes without waiting for the edge copy to be written (#407)", async () => {
+    const { cache, entries } = memoryEdgeCache();
+    let finishPut: () => void = () => undefined;
+    const slowCache: EdgeCache = {
+      match: cache.match,
+      put: async (request, response) => {
+        await new Promise<void>((resolve) => {
+          finishPut = resolve;
+        });
+        await cache.put(request, response);
+      },
+    };
+    const tasks: Promise<unknown>[] = [];
+    const response = await servePublicMedia({
+      bucket: bucketWith({ [KEY]: "png-bytes" }),
+      cache: slowCache,
+      request: new Request(MEDIA_URL),
+      version: VERSION,
+      resolve: resolvesTo(KEY),
+      waitUntil: (task) => tasks.push(task),
+    });
+
+    expect(await response.text()).toBe("png-bytes");
+    expect(entries.size).toBe(0);
+    finishPut();
+    await Promise.all(tasks);
+    expect(entries.size).toBe(1);
   });
 
   it("answers 503 without asking the API when the media bucket is not bound", async () => {

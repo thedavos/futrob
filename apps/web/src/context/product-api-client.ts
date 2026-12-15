@@ -1,4 +1,9 @@
-import { createFutrobClient, type FutrobClient } from "@futrob/sdk";
+import {
+  createFutrobClient,
+  createMemoryConditionalReadStore,
+  type ConditionalReadsOptions,
+  type FutrobClient,
+} from "@futrob/sdk";
 import { REQUEST_ID_HEADER, type RequestId } from "@futrob/api-contracts";
 import type { ActorId } from "@futrob/shared-kernel";
 
@@ -24,6 +29,23 @@ export function resolveProductApiBaseUrl(explicit?: string): string {
   ).replace(/\/$/, "");
 }
 
+/**
+ * Validators of the product API's public and statistics reads, kept per isolate (#407). Entries
+ * are partitioned by actor, so one visitor's body never answers another's revalidation; the API
+ * still runs the publication gate or authorization before each `304`. Only transfer is saved.
+ */
+const conditionalReadStore = createMemoryConditionalReadStore({
+  maxEntries: 256,
+  maxBytes: 4 * 1024 * 1024,
+});
+
+/** Conditional reads for one partition: an actor, or a caller without one. */
+export function productApiConditionalReads(
+  partition: `actor:${string}` | "service" | "anonymous",
+): ConditionalReadsOptions {
+  return { store: conditionalReadStore, partition: () => partition };
+}
+
 /** Server-only SDK client: Bearer INTERNAL_JOB_SECRET + trusted ActorId. */
 export function createProductApiClient(input: {
   readonly actorId: ActorId;
@@ -44,6 +66,7 @@ export function createProductApiClient(input: {
     }),
     fetchImpl: withUnreachableMapping(input.fetchImpl),
     signal: input.signal,
+    conditionalReads: productApiConditionalReads(`actor:${input.actorId}`),
   });
 }
 
@@ -65,6 +88,7 @@ export function createServiceProductApiClient(input: {
     getExtraHeaders: () => ({ [REQUEST_ID_HEADER]: input.requestId }),
     fetchImpl: withUnreachableMapping(input.fetchImpl),
     signal: input.signal,
+    conditionalReads: productApiConditionalReads("service"),
   });
 }
 

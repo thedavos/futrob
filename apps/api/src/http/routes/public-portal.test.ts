@@ -825,6 +825,72 @@ describe("public portal reads", () => {
     }
   });
 
+  it("revalidates a public read with 304 only while the publication gate still lets it through (#407)", async () => {
+    const { anonymous, app, modules, organizationId, competitionId, privateRequest, base, slug } =
+      await setup({ publish: true });
+    const path = `/api/v1/public/organizations/${slug}/competitions/${competitionId}`;
+    const full = await app.request(path);
+    const etag = full.headers.get("etag");
+    expect(full.status).toBe(200);
+    expect(etag).toMatch(/^W\/"[\w-]{22}"$/);
+    expect(full.headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
+
+    const revalidated = await app.request(path, { headers: { "If-None-Match": etag ?? "" } });
+    expect(revalidated.status).toBe(304);
+    expect(await revalidated.text()).toBe("");
+    expect(revalidated.headers.get("etag")).toBe(etag);
+    expect(revalidated.headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
+    expect(revalidated.headers.get("content-type")).toBeNull();
+
+    // A browser on an allowed origin revalidates too: the 304 keeps the CORS grant of the 200.
+    const origin = { Origin: "http://localhost:3000" };
+    const crossOrigin = await app.request(path, { headers: origin });
+    expect(crossOrigin.headers.get("access-control-allow-origin")).toBe(origin.Origin);
+    const crossRevalidated = await app.request(path, {
+      headers: { ...origin, "If-None-Match": crossOrigin.headers.get("etag") ?? "" },
+    });
+    expect(crossRevalidated.status).toBe(304);
+    expect(await crossRevalidated.text()).toBe("");
+    expect(crossRevalidated.headers.get("access-control-allow-origin")).toBe(origin.Origin);
+    expect(crossRevalidated.headers.get("access-control-expose-headers")).toContain("ETag");
+
+    // A visible change (paused) is a new representation, whatever the stored revisions say.
+    expect((await privateRequest(`${base}/pause`, { method: "POST" })).status).toBe(200);
+    const changed = await app.request(path, { headers: { "If-None-Match": etag ?? "" } });
+    expect(changed.status).toBe(200);
+    expect(changed.headers.get("etag")).not.toBe(etag);
+    expect(await changed.text()).toContain('"status":"paused"');
+
+    // Withdrawn from the portal: the old validator gets the same 404 as anybody else.
+    const stored = await modules.competitions.repository.findById(
+      asOrganizationId(organizationId),
+      asCompetitionId(competitionId),
+    );
+    if (!stored) throw new Error("competition fixture missing");
+    await modules.competitions.repository.changeStatus(
+      { ...stored, competition: { ...stored.competition, status: "archived" } },
+      "paused",
+    );
+    const withdrawn = await anonymous(`/${competitionId}`);
+    const gone = await app.request(path, {
+      headers: { "If-None-Match": changed.headers.get("etag") ?? "" },
+    });
+    expect(withdrawn.status).toBe(404);
+    expect(gone.status).toBe(404);
+    expect(gone.headers.get("etag")).toBeNull();
+    expect(gone.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("gives no validator to share reads that nobody may store (#407)", async () => {
+    const { anonymous, competitionId } = await setup({ publish: true });
+    const share = await anonymous(`/${competitionId}/calendar?include=share`);
+    expect(share.status).toBe(200);
+    expect(share.headers.get("cache-control")).toBe("no-store");
+    expect(share.headers.get("etag")).toBeNull();
+    const revalidated = await anonymous(`/${competitionId}/calendar?include=share`);
+    expect(revalidated.status).toBe(200);
+  });
+
   it("answers no bracket for a league and draws a knockout by team names", async () => {
     const league = await setup({ publish: true });
     const none = await league.anonymous(`/${league.competitionId}/bracket`);

@@ -19,6 +19,7 @@ export const Route = createFileRoute("/api/v1/public/plans")({
     handlers: {
       GET: ({ request }) =>
         servePublicRead({
+          request,
           cacheKey: publicReadCacheKey(request),
           load: async () => {
             try {

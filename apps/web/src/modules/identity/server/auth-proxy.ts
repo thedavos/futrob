@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { apiErrorResponse } from "@/shared/infrastructure/http/api-response.ts";
 import { AuthServiceUnavailableError } from "./auth-errors.ts";
+import {
+  sessionCredentialFingerprint,
+  sharedWebSessionCache,
+  type WebSessionCache,
+} from "./session-cache.ts";
 
 export const AUTH_PROXY_TIMEOUT_MS = 10_000;
 /** Placeholder origin; `createHttpAuthService` rewrites it to `FUTROB_AUTH_BASE_URL`. */
@@ -45,6 +50,11 @@ export interface AuthServiceBinding {
    * binding object itself is the identity.
    */
   readonly configKey?: string;
+  /**
+   * Short positive cache of `get-session` answers, kept in step with the auth revocation feed
+   * (#407, ADR-0036). Without it every lookup asks apps/auth.
+   */
+  readonly sessionCache?: WebSessionCache;
 }
 
 /**
@@ -58,16 +68,27 @@ export function createHttpAuthService(input: {
 }): AuthServiceBinding {
   const base = new URL(input.baseUrl);
   const fetcher = input.fetcher ?? fetch;
+  const forward = (request: Request) => {
+    const source = new URL(request.url);
+    const target = new URL(`${source.pathname}${source.search}`, base);
+    const forwarded = new Request(target, request);
+    forwarded.headers.set(AUTH_PROXY_SECRET_HEADER, input.proxySecret);
+    return fetcher(forwarded);
+  };
+  // A custom fetcher is a different transport, so it never shares lookups or cached sessions.
+  if (input.fetcher) return { fetch: forward };
+  const configKey = `${base.href}\n${input.proxySecret}`;
   return {
-    // A custom fetcher is a different transport, so it never shares lookups by configuration.
-    configKey: input.fetcher ? undefined : `${base.href}\n${input.proxySecret}`,
-    fetch(request) {
-      const source = new URL(request.url);
-      const target = new URL(`${source.pathname}${source.search}`, base);
-      const forwarded = new Request(target, request);
-      forwarded.headers.set(AUTH_PROXY_SECRET_HEADER, input.proxySecret);
-      return fetcher(forwarded);
-    },
+    configKey,
+    fetch: forward,
+    sessionCache: sharedWebSessionCache(configKey, (pathAndQuery) =>
+      forward(
+        new Request(`${AUTH_SERVICE_ORIGIN}${pathAndQuery}`, {
+          headers: { accept: "application/json" },
+          signal: AbortSignal.timeout(AUTH_PROXY_TIMEOUT_MS),
+        }),
+      ),
+    ),
   };
 }
 
@@ -139,7 +160,13 @@ export async function proxyAuthRequest(
   }
 
   const method = request.method.toUpperCase();
-  const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
+  const mutates = method !== "GET" && method !== "HEAD";
+  const body = mutates ? await request.arrayBuffer() : undefined;
+  // Sign-out, revocations, password and account changes: this isolate forgets the credential
+  // before and after auth answers; other isolates learn it from the revocation feed.
+  const cache = mutates ? authService.sessionCache : undefined;
+  const fingerprint = cache ? await sessionCredentialFingerprint(request) : null;
+  if (cache && fingerprint) cache.invalidate(fingerprint);
   const upstream = await authService.fetch(
     new Request(target, {
       method: request.method,
@@ -149,6 +176,7 @@ export async function proxyAuthRequest(
       signal: AbortSignal.timeout(timeoutMs),
     }),
   );
+  if (cache && fingerprint) cache.invalidate(fingerprint);
 
   return new Response(upstream.body, {
     status: upstream.status,
@@ -188,8 +216,19 @@ export interface AuthSessionSnapshot {
 
 const authSessionSnapshotSchema = z.object({
   actorId: z.string().min(1).nullish(),
-  user: z.object({ name: z.string().nullish() }).nullish(),
+  user: z.object({ id: z.string().min(1).nullish(), name: z.string().nullish() }).nullish(),
+  // Only read to bound the session cache: a missing or odd value just skips caching.
+  session: z
+    .object({ expiresAt: z.iso.datetime({ offset: true }).nullish().catch(null) })
+    .nullish()
+    .catch(null),
 });
+
+/** A looked-up session with what the cache needs to bound and revoke it, when auth sends it. */
+interface LookedUpSession extends AuthSessionSnapshot {
+  readonly userId: string | null;
+  readonly expiresAt: Date | null;
+}
 
 interface CachedSessionEntry {
   readonly key: AuthServiceBinding | string;
@@ -225,7 +264,7 @@ export async function fetchAuthSession(
     return cached.promise;
   }
 
-  const pending = performAuthSessionLookup(request, authService, timeoutMs).catch((error) => {
+  const pending = resolveAuthSession(request, authService, timeoutMs).catch((error) => {
     if (requestSessionCache.get(request)?.promise === pending) {
       requestSessionCache.delete(request);
     }
@@ -235,11 +274,44 @@ export async function fetchAuthSession(
   return pending;
 }
 
-async function performAuthSessionLookup(
+const snapshotOf = (session: AuthSessionSnapshot): AuthSessionSnapshot => ({
+  actorId: session.actorId,
+  userName: session.userName,
+});
+
+/**
+ * Answers from the positive session cache when the binding has one and the request carries a
+ * credential; otherwise, and on every miss, asks apps/auth. Only a session with an actor, a user
+ * and an expiry is kept (#407).
+ */
+async function resolveAuthSession(
   request: Request,
   authService: AuthServiceBinding,
   timeoutMs: number,
 ): Promise<AuthSessionSnapshot | null> {
+  const cache = authService.sessionCache;
+  const fingerprint = cache ? await sessionCredentialFingerprint(request) : null;
+  if (!cache || !fingerprint) {
+    const session = await performAuthSessionLookup(request, authService, timeoutMs);
+    return session ? snapshotOf(session) : null;
+  }
+  let uncached: AuthSessionSnapshot | null = null;
+  const cached = await cache.resolve(fingerprint, async () => {
+    const session = await performAuthSessionLookup(request, authService, timeoutMs);
+    if (session?.userId && session.expiresAt) {
+      return { ...snapshotOf(session), userId: session.userId, expiresAt: session.expiresAt };
+    }
+    uncached = session ? snapshotOf(session) : null;
+    return null;
+  });
+  return cached ? snapshotOf(cached) : uncached;
+}
+
+async function performAuthSessionLookup(
+  request: Request,
+  authService: AuthServiceBinding,
+  timeoutMs: number,
+): Promise<LookedUpSession | null> {
   const incoming = new URL(request.url);
   try {
     const upstream = await authService.fetch(
@@ -273,6 +345,8 @@ async function performAuthSessionLookup(
     return {
       actorId: parsed.data.actorId,
       userName: trimmedName ? trimmedName : null,
+      userId: parsed.data.user?.id ?? null,
+      expiresAt: parsed.data.session?.expiresAt ? new Date(parsed.data.session.expiresAt) : null,
     };
   } catch (error) {
     if (error instanceof AuthServiceUnavailableError) {

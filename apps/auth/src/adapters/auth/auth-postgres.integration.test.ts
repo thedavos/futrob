@@ -14,6 +14,8 @@ import { upsertActorContactProfile } from "./actor-contact-profile.ts";
 import { createEmailVerificationToken } from "better-auth/api";
 import { createAuth, PASSWORD_RESET_APP_CALLBACK } from "./better-auth.ts";
 import { createAuthDb } from "./database.ts";
+import { createInternalActorOperations } from "./internal-actor-operations.ts";
+import { createSessionRevocationReader } from "./session-revocations.ts";
 import {
   authSchema,
   authVerifications,
@@ -77,6 +79,113 @@ suite("auth on product Postgres (migration 0043)", () => {
       expect(await db.select().from(actors)).toHaveLength(1);
       expect(await db.select().from(identitySubjects)).toHaveLength(1);
       await Promise.all(clients.map((client) => client.end()));
+    });
+  });
+
+  it("records every way a session ends for the session caches, in the same transaction (#407)", async () => {
+    await withSchema(async ({ connect }) => {
+      const client = await connect();
+      const db = createAuthDb(client);
+      const auth = createAuth({
+        db,
+        env: buildAuthEnv({
+          APP_BASE_URL: "http://localhost:3000",
+          BETTER_AUTH_SECRET: "test-secret-at-least-32-characters!!",
+          BETTER_AUTH_TRUSTED_ORIGINS: "http://localhost:3000",
+        }),
+        clock: new SystemClock(),
+        ids: new CryptoIdGenerator(),
+        reportDefect: (cause) => {
+          throw cause;
+        },
+      });
+      const json = { "content-type": "application/json", origin: "http://localhost:3000" };
+      const cookieOf = (response: Response) =>
+        response.headers
+          .getSetCookie()
+          .map((value) => value.split(";")[0])
+          .join("; ");
+      const email = `revoke-${randomUUID()}@futrob.test`;
+      const signUp = await auth.handler(
+        new Request("http://localhost:3000/api/auth/sign-up/email", {
+          method: "POST",
+          headers: json,
+          body: JSON.stringify({ email, password: "password-at-least-8", name: "Captain" }),
+        }),
+      );
+      const signIn = () =>
+        auth.handler(
+          new Request("http://localhost:3000/api/auth/sign-in/email", {
+            method: "POST",
+            headers: json,
+            body: JSON.stringify({ email, password: "password-at-least-8" }),
+          }),
+        );
+      const web = cookieOf(signUp);
+      const phone = cookieOf(await signIn());
+      const session = (await (
+        await auth.handler(
+          new Request("http://localhost:3000/api/auth/get-session", { headers: { cookie: web } }),
+        )
+      ).json()) as { actorId: string; user: { id: string }; session: { expiresAt: string } };
+      // What the web cache keys revocations and expiry on.
+      expect(session.user.id).toEqual(expect.any(String));
+      expect(Date.parse(session.session.expiresAt)).toBeGreaterThan(Date.now());
+
+      const read = createSessionRevocationReader(db, (cause) => {
+        throw cause;
+      });
+      const first = await read(null);
+      expect(first).toMatchObject({ revocations: [], truncated: false });
+
+      // A rename changes what the caches hold (the display name) without touching a session.
+      const rename = await auth.handler(
+        new Request("http://localhost:3000/api/auth/update-user", {
+          method: "POST",
+          headers: { ...json, cookie: web },
+          body: JSON.stringify({ name: "Captain Renamed" }),
+        }),
+      );
+      expect(rename.status).toBe(200);
+      const afterRename = await read(first.serverTime);
+      expect(afterRename.revocations.map(({ userId }) => userId)).toEqual([session.user.id]);
+
+      const signOut = await auth.handler(
+        new Request("http://localhost:3000/api/auth/sign-out", {
+          method: "POST",
+          headers: { ...json, cookie: web },
+        }),
+      );
+      expect(signOut.status).toBe(200);
+      const afterSignOut = await read(afterRename.serverTime);
+      const signOutRows = afterSignOut.revocations.filter(
+        ({ revokedAt }) => revokedAt > afterRename.serverTime,
+      );
+      expect(signOutRows.map(({ userId }) => userId)).toEqual([session.user.id]);
+      expect(afterSignOut.serverTime.getTime()).toBeGreaterThanOrEqual(
+        signOutRows[0]!.revokedAt.getTime(),
+      );
+
+      // apps/api's revoke-all and account erasure (user cascade) leave rows too.
+      await createInternalActorOperations(db).revokeSessions(session.actorId);
+      const afterRevokeAll = await read(afterSignOut.serverTime);
+      expect(afterRevokeAll.revocations.length).toBeGreaterThanOrEqual(1);
+      expect(cookieOf(await signIn())).not.toBe(phone);
+      await createInternalActorOperations(db).eraseIdentity(session.actorId);
+      const afterErase = await read(afterRevokeAll.serverTime);
+      expect(afterErase.revocations.at(-1)?.userId).toBe(session.user.id);
+
+      // A rolled-back delete records nothing.
+      await client.query("BEGIN");
+      await client.query("DELETE FROM auth_sessions");
+      await client.query("ROLLBACK");
+      expect(
+        (await read(afterErase.serverTime)).revocations.filter(
+          ({ revokedAt }) => revokedAt > afterErase.serverTime,
+        ),
+      ).toEqual([]);
+      await expect(isAuthSchemaReady(client)).resolves.toBe(true);
+      await client.end();
     });
   });
 
@@ -816,6 +925,15 @@ async function withSchema(
         resolve(
           import.meta.dirname,
           "../../../../api/migrations/0069_actor_contact_email_verified.sql",
+        ),
+        "utf8",
+      ),
+    );
+    await setup.query(
+      await readFile(
+        resolve(
+          import.meta.dirname,
+          "../../../../api/migrations/0081_auth_session_revocations.sql",
         ),
         "utf8",
       ),

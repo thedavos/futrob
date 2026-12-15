@@ -1,6 +1,6 @@
 # Registro de decisiones de arquitectura
 
-Actualizado: 2026-11-24.
+Actualizado: 2026-12-15.
 
 Este índice distingue la **vigencia de una decisión** del **estado de su implementación**.
 Aceptada no significa desplegada ni verificada de extremo a extremo. Las referencias
@@ -45,7 +45,7 @@ al código describen el checkout revisado, no certifican infraestructura de prod
 | [ADR-0021: Auth, actores y rate limits en el Postgres de producto](/docs/adr/0021-auth-and-actors-in-product-postgres.md)                           | Aceptada    | Acceso de auth → ADR-0032; rate limits de web por el API → ADR-0034                                |
 | [ADR-0022: Perfil de organización: slug, zona horaria y escudo](/docs/adr/0022-organization-profile-and-logo.md)                                    | Aceptada    | Implementado; slug y escudo usados por el portal público (ADR-0024)                                |
 | [ADR-0023: Invitaciones de inscripción de equipos](/docs/adr/0023-competition-entry-invitations.md)                                                 | Aceptada    | Invitación dirigida y enlace; deep link nativo y email pendientes                                  |
-| [ADR-0024: Lecturas públicas anónimas del portal](/docs/adr/0024-anonymous-public-portal-reads.md)                                                  | Aceptada    | Portal, fichas de equipo y organización, portada subida; clave corta y caché pendientes            |
+| [ADR-0024: Lecturas públicas anónimas del portal](/docs/adr/0024-anonymous-public-portal-reads.md)                                                  | Aceptada    | Portal, fichas de equipo y organización, portada subida; caché → ADR-0036; clave corta pendiente   |
 | [ADR-0025: Planes, entitlements y cupos en el BC billing](/docs/adr/0025-billing-plans-and-entitlements.md)                                         | Aceptada    | Fase 0 sin pagos; revisión manual FR-09 y sync automático pendientes                               |
 | [ADR-0026: Historial del embudo de onboarding en identity](/docs/adr/0026-onboarding-funnel-history.md)                                             | Propuesta   | Historial append-only implementado; resultado de cuenta EA y club pendiente                        |
 | [ADR-0027: Sistema suizo con rondas emparejadas por reconciliación](/docs/adr/0027-swiss-format-rounds-paired-by-reconciliation.md)                 | Aceptada    | API, web y móvil; pendientes aviso al emparejar y paso automático a `finished`                     |
@@ -57,6 +57,7 @@ al código describen el checkout revisado, no certifican infraestructura de prod
 | [ADR-0033: Inscripciones abiertas en la landing y competiciones no listadas](/docs/adr/0033-public-open-registrations-and-unlisted-competitions.md) | Aceptada    | Lista anónima de `registration` en la landing y `exploreListing`; móvil sin ajuste                 |
 | [ADR-0034: Los rate limits del BFF se cuentan en el API de producto](/docs/adr/0034-bff-rate-limits-in-api.md)                                      | Aceptada    | Web sin Hyperdrive ni `pg`; sin medir latencia ni probar contra Railway                            |
 | [ADR-0035: Competiciones de fútbol con fuentes de resultados más allá de EA](/docs/adr/0035-competition-result-sources-beyond-ea.md)                | Aceptada    | Visión y roadmap post-MVP; solo documentación, sin código                                          |
+| [ADR-0036: Lecturas condicionales, caché de borde y caché de sesión](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)              | Aceptada    | `ETag`/`304`, HTML del portal en `caches.default` y sesión con feed; sin probar en Cloudflare      |
 
 ## Consolidación de septiembre de 2026
 
@@ -68,7 +69,7 @@ al código describen el checkout revisado, no certifican infraestructura de prod
 - ADR-0032 (noviembre) reemplaza el runtime Worker de auth: Hono sobre Node, web por HTTP con secreto de proxy.
 - ADR-0034 (noviembre) mueve los rate limits del BFF al API: web deja Hyperdrive y `pg`.
 
-Quedan **28 decisiones vigentes y 3 registros reemplazados**. Los IDs y nombres de
+Quedan **29 decisiones vigentes y 3 registros reemplazados**. Los IDs y nombres de
 archivo antiguos se conservan para no romper referencias. Para implementación nueva,
 seguir el sucesor indicado, aunque un enlace histórico aún apunte al documento anterior.
 

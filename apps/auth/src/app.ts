@@ -4,7 +4,20 @@ import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
 import type { InternalActorOperations } from "./adapters/auth/internal-actor-operations.ts";
-import { resolveClientIp, withClientIp, type ClientIpPolicy } from "./client-ip.ts";
+import type { SessionRevocationReader } from "./adapters/auth/session-revocations.ts";
+import {
+  PROXY_SECRET_HEADER,
+  resolveClientIp,
+  withClientIp,
+  type ClientIpPolicy,
+} from "./client-ip.ts";
+
+/** A Bearer session as `apps/api` caches it: whose it is and until when it is valid. */
+export interface ResolvedSession {
+  readonly actorId: string | null;
+  readonly userId: string;
+  readonly expiresAt: Date;
+}
 
 export interface AuthAppDeps {
   /** Better Auth's fetch handler. */
@@ -18,11 +31,16 @@ export interface AuthAppDeps {
     readonly secret?: string;
     readonly actors: InternalActorOperations;
     /**
-     * Resolves a user's Bearer session token to its ActorId for `apps/api`. Runs in process,
-     * outside Better Auth's per-IP HTTP rate limit: every direct mobile request reaches auth
-     * from the API's address, and the API applies its own per-client limit (ADR-0034).
+     * Resolves a user's Bearer session token for `apps/api`. Runs in process, outside Better
+     * Auth's per-IP HTTP rate limit: every direct mobile request reaches auth from the API's
+     * address, and the API applies its own per-client limit (ADR-0034).
      */
-    readonly resolveSessionActor: (token: string) => Promise<string | null>;
+    readonly resolveSession: (token: string) => Promise<ResolvedSession | null>;
+    /**
+     * Revocations recorded since a cursor, for the web and API session caches (#407). Readable
+     * with the internal secret (API) or the proxy secret (web), which never sees the former.
+     */
+    readonly readSessionRevocations?: SessionRevocationReader;
   };
 }
 
@@ -43,10 +61,17 @@ function isAuthorizedInternal(authorization: string | undefined, secret: string)
   return timingSafeEqual(digest(authorization), digest(`Bearer ${secret}`));
 }
 
+function isTrustedProxy(presented: string | undefined, secret: string | undefined): boolean {
+  if (!presented || !secret) return false;
+  return timingSafeEqual(digest(presented), digest(secret));
+}
+
+const revocationsQuerySchema = z.object({ since: z.iso.datetime({ offset: true }).optional() });
+
 /**
  * futrob-auth HTTP surface (ADR-0015): `/api/auth/*` (Better Auth),
- * `/internal/actors/*` and `/internal/sessions/resolve` (service-authenticated operations
- * for `apps/api`),
+ * `/internal/actors/*`, `/internal/sessions/resolve` and `/internal/sessions/revocations`
+ * (service-authenticated operations for `apps/api`; web reads the revocations too),
  * and `/meta/health`. Everything else is 404.
  */
 export function createAuthApp(deps: AuthAppDeps) {
@@ -59,6 +84,43 @@ export function createAuthApp(deps: AuthAppDeps) {
   app.get("/meta/health", async (c) => {
     const ok = await deps.checkHealth().catch(() => false);
     return c.json({ ok, service: "futrob-auth" }, ok ? 200 : 503);
+  });
+
+  // Registered before the `/internal/*` guard: web reads it with its proxy secret.
+  app.get("/internal/sessions/revocations", async (c) => {
+    const read = deps.internal?.readSessionRevocations;
+    if (!read) {
+      return c.json(
+        { code: "auth.internal_unconfigured", messageKey: "errors.auth.internal_unconfigured" },
+        503,
+      );
+    }
+    const authorized =
+      isAuthorizedInternal(c.req.header("authorization"), deps.internal?.secret ?? "") ||
+      isTrustedProxy(c.req.header(PROXY_SECRET_HEADER), deps.clientIp.proxySecret);
+    if (!authorized) {
+      return c.json(
+        { code: "auth.internal_unauthorized", messageKey: "errors.auth.internal_unauthorized" },
+        401,
+      );
+    }
+    const query = revocationsQuerySchema.safeParse({ since: c.req.query("since") });
+    if (!query.success) {
+      return c.json(
+        { code: "auth.invalid_request", messageKey: "errors.auth.invalid_request" },
+        400,
+      );
+    }
+    const feed = await read(query.data.since ? new Date(query.data.since) : null);
+    c.header("cache-control", "no-store");
+    return c.json({
+      serverTime: feed.serverTime.toISOString(),
+      revocations: feed.revocations.map(({ userId, revokedAt }) => ({
+        userId,
+        revokedAt: revokedAt.toISOString(),
+      })),
+      truncated: feed.truncated,
+    });
   });
 
   app.use("/internal/*", async (c, next) => {
@@ -87,8 +149,17 @@ export function createAuthApp(deps: AuthAppDeps) {
         400,
       );
     }
-    const actorId = await deps.internal!.resolveSessionActor(parsed.data.token);
-    return c.json({ actorId });
+    const session = await deps.internal!.resolveSession(parsed.data.token);
+    // `userId` and `expiresAt` let the API cache the answer until revocation or expiry (#407).
+    return c.json(
+      session
+        ? {
+            actorId: session.actorId,
+            userId: session.userId,
+            expiresAt: session.expiresAt.toISOString(),
+          }
+        : { actorId: null },
+    );
   });
 
   app.post("/internal/actors/:actorId/verify-password", async (c) => {
