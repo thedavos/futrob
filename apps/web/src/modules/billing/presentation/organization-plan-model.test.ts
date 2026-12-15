@@ -11,17 +11,19 @@ describe("organization plan model", () => {
     expect(usageLevel(3, null)).toBe("unlimited");
   });
 
-  it("builds the three usage rows from the plan read", () => {
+  it("builds the three usage rows from the plan read with remaining counts", () => {
     const plan: GetOrganizationPlanResponse = {
       ...freePlanFixture,
       usage: { activeCompetitions: 1, staffMembers: 1 },
-      quotas: [{ ...freePlanFixture.quotas[0]!, used: 60 }],
+      quotas: [{ ...freePlanFixture.quotas[0]!, used: 50 }],
     };
 
-    expect(usageRows(plan).map(({ id, level, percent }) => [id, level, percent])).toEqual([
-      ["activeCompetitions", "reached", 100],
-      ["staffMembers", "ok", 50],
-      ["providerSyncJobs", "reached", 100],
+    expect(
+      usageRows(plan).map(({ id, level, percent, remaining }) => [id, level, percent, remaining]),
+    ).toEqual([
+      ["activeCompetitions", "reached", 100, 0],
+      ["staffMembers", "ok", 50, 1],
+      ["providerSyncJobs", "near", (50 / 60) * 100, 10],
     ]);
   });
 

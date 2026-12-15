@@ -1,4 +1,4 @@
-import type { ActivityFilter } from "./activity-filters.ts";
+import type { ActivityFilter, OrganizationActivityFilter } from "./activity-filters.ts";
 import { useMemo, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -37,6 +37,10 @@ const styles = stylex.create({
     width: "min(56rem, 100vw - 2rem)",
     backgroundColor: colors.background,
     padding: "1.5rem",
+  },
+  narrow: {
+    width: 390,
+    padding: "1rem",
   },
   card: { width: "min(40rem, 92vw)" },
   sidebar: {
@@ -98,15 +102,19 @@ function FeedPage({
   state,
   personal = false,
   locale,
+  narrow = false,
+  initialOrgFilter = "all",
 }: {
   readonly state: OrganizationActivityPageState;
   readonly personal?: boolean;
   readonly locale?: "es" | "en";
+  readonly narrow?: boolean;
+  readonly initialOrgFilter?: OrganizationActivityFilter;
 }) {
   return (
     <Harness locale={locale}>
-      <div {...applyProps(undefined, undefined, styles.page)}>
-        <FeedContent personal={personal} state={state} />
+      <div {...applyProps(undefined, undefined, styles.page, narrow && styles.narrow)}>
+        <FeedContent initialOrgFilter={initialOrgFilter} personal={personal} state={state} />
       </div>
     </Harness>
   );
@@ -115,13 +123,21 @@ function FeedPage({
 function FeedContent({
   state,
   personal,
+  initialOrgFilter,
 }: {
   readonly state: OrganizationActivityPageState;
   readonly personal: boolean;
+  readonly initialOrgFilter: OrganizationActivityFilter;
 }) {
   const [filter, onFilterChange] = useState<ActivityFilter>("all");
+  const [orgFilter, onOrgFilterChange] = useState<OrganizationActivityFilter>(initialOrgFilter);
   return (
     <OrganizationActivityPageView
+      organization={
+        personal
+          ? undefined
+          : { organizationId: "org-1", filter: orgFilter, onFilterChange: onOrgFilterChange }
+      }
       player={personal ? { filter, onFilterChange } : undefined}
       now={ACTIVITY_STORY_NOW}
       state={state}
@@ -192,7 +208,7 @@ export const RecentActivityError: Story = {
 
 export const FeedWithMore: Story = {
   name: "Feed page / With more",
-  parameters: { layout: "fullscreen" },
+  parameters: { layout: "fullscreen", a11y: { test: "error" } },
   render: () => (
     <FeedPage
       state={{
@@ -204,6 +220,62 @@ export const FeedWithMore: Story = {
       }}
     />
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("tab", { name: "Requieren acción" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Hoy" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Ayer" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("tab", { name: "Requieren acción" }));
+    await expect(canvas.getByRole("tab", { name: "Requieren acción" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(await canvas.findByText("Resolver disputa")).toBeVisible();
+    await expect(canvas.queryByText("Competición publicada")).toBeNull();
+    await userEvent.click(canvas.getByRole("tab", { name: "Inscripciones" }));
+    await expect(await canvas.findByText("Revisar inscripción")).toBeVisible();
+  },
+};
+
+export const FeedNarrow: Story = {
+  name: "Feed page / Narrow 390",
+  parameters: { layout: "fullscreen", a11y: { test: "error" } },
+  render: () => (
+    <FeedPage
+      narrow
+      state={{
+        status: "success",
+        activities: organizationActivityFixture,
+        hasMore: true,
+        loadingMore: false,
+        loadMore: noop,
+      }}
+    />
+  ),
+};
+
+export const FeedEnglishFilteredEmpty: Story = {
+  name: "Feed page / Action empty (EN)",
+  parameters: { layout: "fullscreen", a11y: { test: "error" } },
+  render: () => (
+    <FeedPage
+      initialOrgFilter="action"
+      locale="en"
+      state={{
+        status: "success",
+        activities: organizationActivityFixture.filter((item) => !item.requiresAction),
+        hasMore: false,
+        loadingMore: false,
+        loadMore: noop,
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("No pending actions")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "View all activity" }));
+    await expect(canvas.getByRole("tab", { name: "All" })).toHaveFocus();
+  },
 };
 
 export const FeedLoadingMore: Story = {

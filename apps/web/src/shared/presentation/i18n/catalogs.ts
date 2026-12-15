@@ -764,6 +764,11 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly reference: string;
   };
   readonly "organizations.members.invitations.revokeLink": { readonly reference: string };
+  readonly "org.competitions.capacity.ratio": {
+    readonly approved: string;
+    readonly max: string;
+  };
+  readonly "billing.usage.remaining": { readonly count: number };
 }
 
 export type ParameterizedMessageKey = keyof MessageParamsByKey;

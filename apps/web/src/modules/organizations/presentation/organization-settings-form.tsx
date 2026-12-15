@@ -1,13 +1,29 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
-import * as stylex from "@stylexjs/stylex";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   OrganizationProfileDto,
   UpdateOrganizationProfileRequest,
 } from "@futrob/api-contracts";
-import { applyStyles, Button, useToast } from "@futrob/ui";
+import {
+  applyStyles,
+  Button,
+  Caption,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  Heading,
+  Input,
+  typography,
+  useToast,
+} from "@futrob/ui";
 import { FutrobApiError } from "@futrob/sdk";
+import { portalOrganizationPath } from "@/modules/public-portal/presentation/public-portal-model.ts";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useFocusWhenIdle } from "@/shared/presentation/forms/use-focus-when-idle.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -16,27 +32,23 @@ import {
   SupportErrorAlert,
   type SupportError,
 } from "@/shared/presentation/support-error-alert.tsx";
+import { TimeZoneSelect } from "@/shared/presentation/time-zone-select.tsx";
+import { OrganizationLogoPicker } from "./organization-logo-picker.tsx";
+import {
+  ORGANIZATION_NAME_MAX_LENGTH,
+  ORGANIZATION_SLUG_MAX_LENGTH,
+  type OrganizationProfileErrors,
+  type OrganizationProfileValue,
+} from "./organization-profile-fields.tsx";
 import {
   useChangeOrganizationLogoMutation,
   useCheckOrganizationSlugMutation,
   useUpdateOrganizationProfileMutation,
 } from "./organization-queries.ts";
-import {
-  ORGANIZATION_NAME_MAX_LENGTH,
-  OrganizationProfileFields,
-  type OrganizationProfileErrors,
-  type OrganizationProfileValue,
-} from "./organization-profile-fields.tsx";
+import { styles } from "./organization-settings-form.styles.ts";
+import { OrganizationSettingsReadOnly } from "./organization-settings-readonly.tsx";
 
-const styles = stylex.create({
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1.5rem",
-  },
-});
-
-const form = applyStyles(styles.form);
+const suggestionStyle = applyStyles(styles.suggestion);
 
 function initialValue(profile: OrganizationProfileDto): OrganizationProfileValue {
   return {
@@ -47,13 +59,31 @@ function initialValue(profile: OrganizationProfileDto): OrganizationProfileValue
   };
 }
 
-/** Edits an existing organization. Fields are read-only without `organizations.update`. */
+export interface OrganizationSettingsDraftSnapshot {
+  readonly name: string;
+  readonly slug: string;
+}
+
+/**
+ * Edits an existing organization across two flat cards (Identity + Public portal & time zone),
+ * or displays a readable `MetaList` when the actor lacks `organizations.update`.
+ */
 export function OrganizationSettingsForm({
   profile,
   canEdit,
-}: Readonly<{ profile: OrganizationProfileDto; canEdit: boolean }>) {
+  onDraftChange,
+  onSaved,
+}: Readonly<{
+  profile: OrganizationProfileDto;
+  canEdit: boolean;
+  onDraftChange?: (draft: OrganizationSettingsDraftSnapshot | null) => void;
+  onSaved?: (saved: OrganizationProfileDto) => void;
+}>) {
   const { t } = useI18n();
   const toast = useToast();
+  const identityHeadingId = useId();
+  const portalHeadingId = useId();
+
   // The last saved profile; edits are compared against it, whatever the parent re-renders with.
   const [stored, setStored] = useState(profile);
   const [value, setValue] = useState(() => initialValue(profile));
@@ -69,14 +99,22 @@ export function OrganizationSettingsForm({
   const fieldRefs = useMemo(() => ({ name: nameRef, slug: slugRef }), []);
   const focusWhenIdle = useFocusWhenIdle(busy, fieldRefs);
 
+  if (!canEdit) {
+    return <OrganizationSettingsReadOnly profile={stored} />;
+  }
+
   const name = value.name.trim();
   const patch = changedFields(stored, { ...value, name });
   const logoChanged = logoNeedsSaving(stored, value);
   const profileChanged = Object.values(patch).some((field) => field !== undefined);
   const dirty = profileChanged || logoChanged;
+  const previewSlug = value.slug.trim() || stored.slug;
+  const previewPath = portalOrganizationPath(previewSlug);
 
   function change(next: Partial<OrganizationProfileValue>) {
-    setValue((current) => ({ ...current, ...next }));
+    const updated = { ...value, ...next };
+    setValue(updated);
+    onDraftChange?.({ name: updated.name, slug: updated.slug });
     setErrors((current) => ({
       name: next.name === undefined ? current.name : null,
       slug: next.slug === undefined ? current.slug : null,
@@ -99,7 +137,7 @@ export function OrganizationSettingsForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !canEdit || !dirty) return;
+    if (busy || !dirty) return;
     setAlert(null);
     setErrors({});
     setSlugSuggestion(null);
@@ -152,6 +190,7 @@ export function OrganizationSettingsForm({
         const clientError = caught instanceof FutrobApiError ? caught : null;
         setStored(current);
         setValue({ ...initialValue(current), logo: value.logo });
+        onSaved?.(current);
         setAlert(supportError(clientError, t("organizations.settings.logoFailed")));
         return;
       }
@@ -159,6 +198,7 @@ export function OrganizationSettingsForm({
 
     setStored(current);
     setValue(initialValue(current));
+    onSaved?.(current);
     toast.show({
       id: "organization-settings-saved",
       title: t("organizations.settings.saved"),
@@ -168,34 +208,143 @@ export function OrganizationSettingsForm({
 
   function discard() {
     setValue(initialValue(stored));
+    onDraftChange?.(null);
     setErrors({});
     setSlugSuggestion(null);
     setAlert(null);
   }
 
+  const nameId = "organization-settings-name";
+  const slugId = "organization-settings-slug";
+  const timeZoneId = "organization-settings-time-zone";
+
   return (
-    <form {...form} aria-busy={busy} noValidate onSubmit={(event) => void submit(event)}>
-      <DirtyFormGuard dirty={canEdit && dirty} onDiscard={discard} />
+    <form
+      aria-busy={busy}
+      noValidate
+      onSubmit={(event) => void submit(event)}
+      {...applyStyles(styles.form)}
+    >
+      <DirtyFormGuard dirty={dirty} onDiscard={discard} />
       {alert ? <SupportErrorAlert error={alert} /> : null}
 
-      <OrganizationProfileFields
-        currentLogo={stored.logo}
-        disabled={busy || !canEdit}
-        errors={errors}
-        idPrefix="organization-settings"
-        nameRef={nameRef}
-        onChange={change}
-        onUseSlugSuggestion={(suggestion) => change({ slug: suggestion })}
-        slugRef={slugRef}
-        slugSuggestion={slugSuggestion}
-        value={value}
-      />
+      <Card aria-labelledby={identityHeadingId} className={styles.card}>
+        <CardHeader className={styles.cardHeader}>
+          <Heading className={typography.title} id={identityHeadingId}>
+            {t("organizations.settings.section.identity.title")}
+          </Heading>
+          <CardDescription>
+            {t("organizations.settings.section.identity.description")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className={styles.cardContent}>
+          <Field invalid={Boolean(errors.name)}>
+            <FieldLabel htmlFor={nameId}>{t("organizations.create.name.label")}</FieldLabel>
+            <Input
+              aria-describedby={errors.name ? `${nameId}-error` : undefined}
+              aria-invalid={Boolean(errors.name)}
+              autoComplete="organization"
+              disabled={busy}
+              id={nameId}
+              maxLength={ORGANIZATION_NAME_MAX_LENGTH}
+              onChange={(event) => change({ name: event.target.value })}
+              placeholder={t("organizations.create.name.placeholder")}
+              ref={nameRef}
+              value={value.name}
+            />
+            <FieldDescription>{t("organizations.create.name.description")}</FieldDescription>
+            {errors.name ? (
+              <FieldError id={`${nameId}-error`} match>
+                {errors.name}
+              </FieldError>
+            ) : null}
+          </Field>
 
-      {canEdit ? (
+          <Field>
+            <OrganizationLogoPicker
+              choice={value.logo}
+              currentLogo={stored.logo}
+              disabled={busy}
+              idPrefix="organization-settings"
+              onChange={(logo) => change({ logo })}
+              organizationName={value.name}
+            />
+          </Field>
+        </CardContent>
+      </Card>
+
+      <Card aria-labelledby={portalHeadingId} className={styles.card}>
+        <CardHeader className={styles.cardHeader}>
+          <Heading className={typography.title} id={portalHeadingId}>
+            {t("organizations.settings.section.portal.title")}
+          </Heading>
+          <CardDescription>
+            {t("organizations.settings.section.portal.description")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className={styles.cardContent}>
+          <Field invalid={Boolean(errors.slug)}>
+            <FieldLabel htmlFor={slugId}>{t("organizations.profile.slug.label")}</FieldLabel>
+            <Input
+              aria-describedby={errors.slug ? `${slugId}-error` : undefined}
+              aria-invalid={Boolean(errors.slug)}
+              autoCapitalize="none"
+              autoComplete="off"
+              disabled={busy}
+              id={slugId}
+              maxLength={ORGANIZATION_SLUG_MAX_LENGTH}
+              onChange={(event) => change({ slug: event.target.value.toLowerCase() })}
+              ref={slugRef}
+              spellCheck={false}
+              value={value.slug}
+            />
+            <FieldDescription>{t("organizations.profile.slug.description")}</FieldDescription>
+            {errors.slug ? (
+              <FieldError id={`${slugId}-error`} match>
+                {errors.slug}
+              </FieldError>
+            ) : null}
+            {slugSuggestion ? (
+              <Button
+                className={suggestionStyle.className}
+                disabled={busy}
+                onClick={() => change({ slug: slugSuggestion })}
+                style={suggestionStyle.style}
+                type="button"
+                variant="outline"
+              >
+                {t("organizations.profile.slug.useSuggestion", { slug: slugSuggestion })}
+              </Button>
+            ) : null}
+          </Field>
+
+          <div data-slot="organization-slug-preview" {...applyStyles(styles.slugPreview)}>
+            <Caption>{t("organizations.settings.slugPreview.label")}</Caption>
+            <span {...applyStyles(styles.slugPreviewUrl)}>{previewPath}</span>
+          </div>
+
+          <Field>
+            <FieldLabel htmlFor={timeZoneId}>
+              {t("organizations.profile.timeZone.label")}
+            </FieldLabel>
+            <TimeZoneSelect
+              disabled={busy}
+              id={timeZoneId}
+              onChange={(timeZone) => change({ timeZone })}
+              placeholder={t("organizations.profile.timeZone.placeholder")}
+              value={value.timeZone}
+            />
+            <FieldDescription>{t("organizations.profile.timeZone.description")}</FieldDescription>
+          </Field>
+        </CardContent>
+      </Card>
+
+      <div {...applyStyles(styles.actions)}>
         <Button disabled={busy || !dirty} type="submit">
           {busy ? t("organizations.settings.saving") : t("organizations.settings.save")}
         </Button>
-      ) : null}
+        {dirty ? <Caption>{t("dirtyForm.unsaved")}</Caption> : null}
+      </div>
     </form>
   );
 }
