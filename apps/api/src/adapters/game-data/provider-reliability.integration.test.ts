@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { Pool } from "pg";
 import type { QueuedProviderSyncJob } from "@futrob/game-data";
 import { PostgresProviderSyncJobRepository } from "./jobs/postgres-provider-sync-job.repository.ts";
+import { PostgresProviderResponseCache } from "./resilience/provider-response-cache.ts";
 import { PostgresProviderCircuitBreaker } from "./resilience/postgres-provider-circuit-breaker.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -35,6 +36,32 @@ describe.skipIf(!databaseUrl)("provider reliability Postgres", () => {
       await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await admin.end();
     }
+  });
+
+  it("purges expired profile windows in bounded batches without disturbing live refreshes", async () => {
+    const cache = new PostgresProviderResponseCache(pool);
+    const now = new Date("2026-08-11T00:00:00Z");
+    const fresh = new Date("2026-08-11T00:01:00Z");
+    for (const key of ["expired-a", "expired-b", "live", "refreshing", "metadata"]) {
+      const lease = {
+        key,
+        providerKey: "ea-clubs",
+        operation: key === "metadata" ? "club-info" : "profile-matches",
+        token: "claim",
+        now,
+        leaseExpiresAt: fresh,
+      };
+      await cache.tryAcquireRefresh(lease);
+      const until = key === "live" ? fresh : now;
+      await cache.write({ ...lease, value: [], freshUntil: until, staleUntil: until });
+      if (key === "refreshing") await cache.tryAcquireRefresh(lease);
+    }
+    expect(await cache.purgeExpiredProfiles(now, 1)).toBe(1);
+    expect(await cache.purgeExpiredProfiles(now)).toBe(1);
+    for (const key of ["expired-a", "expired-b"]) expect(await cache.read(key)).toBeNull();
+    for (const key of ["live", "refreshing", "metadata"])
+      expect(await cache.read(key)).not.toBeNull();
+    expect(await cache.purgeExpiredProfiles(fresh)).toBe(2);
   });
 
   it("rejects a stale checkpoint writer and retains an empty ingestion across reclaim", async () => {

@@ -1,4 +1,13 @@
 import {
+  playerPlusQuerySchema,
+  playerPlusDetailsSchema,
+  playerPlanSchema,
+  playerOptInSchema,
+  assignPlayerPlusSchema,
+  playerAssignmentResultSchema,
+} from "@futrob/api-contracts";
+import { namedSchema } from "@/http/openapi/named-schema.ts";
+import {
   AssignOrganizationPlanRequest,
   AssignOrganizationPlanResponse,
   GetOrganizationEntitlementsResponse,
@@ -104,4 +113,55 @@ export const listPlanRequestsRoute = defineRoute({
     schema: ListPlanRequestsResponse,
   },
   errors: [401, 403],
+});
+
+const playerPlan = namedSchema("PlayerPlan", playerPlanSchema);
+export const getPlayerPlanRoute = defineRoute({
+  method: "get",
+  path: "/players/me/plan",
+  operationId: "getPlayerPlan",
+  tags: ["billing"],
+  summary: "Read personal and included Player Plus access",
+  success: { status: 200, description: "My plan", schema: playerPlan },
+  errors: [401],
+});
+export const setPlayerOptInRoute = defineRoute({
+  method: "put",
+  path: "/players/me/plan",
+  operationId: "setPlayerOptIn",
+  tags: ["billing"],
+  summary: "Enable or disable the creator benefit for this account",
+  body: namedSchema("PlayerOptIn", playerOptInSchema),
+  success: { status: 200, description: "My plan", schema: playerPlan },
+  errors: [400, 401, 403],
+});
+export const getPlayerPlusRoute = defineRoute({
+  method: "get",
+  path: "/billing/player-plus",
+  operationId: "getPlayerPlus",
+  tags: ["billing"],
+  summary: "Read a personal subscription and its ten most recent changes as platform superuser",
+  query: playerPlusQuerySchema,
+  success: {
+    status: 200,
+    description: "Personal subscription and audit",
+    schema: namedSchema("PlayerPlusDetails", playerPlusDetailsSchema),
+  },
+  errors: [400, 401, 403],
+});
+export const assignPlayerPlusRoute = defineRoute({
+  method: "put",
+  path: "/billing/player-plus",
+  operationId: "assignPlayerPlus",
+  tags: ["billing"],
+  summary: "Manage a personal subscription as platform superuser",
+  description:
+    "A trial lasts 14 days from server time. Repeating an ongoing trial does not extend it.",
+  body: namedSchema("AssignPlayerPlus", assignPlayerPlusSchema),
+  success: {
+    status: 200,
+    description: "Assignment saved",
+    schema: namedSchema("PlayerAssignmentResult", playerAssignmentResultSchema),
+  },
+  errors: [400, 401, 403],
 });

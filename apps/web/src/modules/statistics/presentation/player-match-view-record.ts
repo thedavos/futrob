@@ -31,9 +31,12 @@ export type MatchRecordSummary = {
   readonly draws: number;
   readonly losses: number;
   readonly goals: number | null;
+  readonly goalsSampleCount: number;
   readonly assists: number | null;
+  readonly assistsSampleCount: number;
   readonly goalsPlusAssists: number | null;
   readonly averageRating: number | null;
+  readonly ratingSampleCount: number;
   readonly contributions: ContributionSummary;
 };
 
@@ -169,9 +172,12 @@ export function summarizeMatchRecord(
     draws,
     losses,
     goals,
+    goalsSampleCount: goalsCount,
     assists,
+    assistsSampleCount: assistsCount,
     goalsPlusAssists,
     averageRating: ratingCount === 0 ? null : ratingSum / ratingCount,
+    ratingSampleCount: ratingCount,
     contributions: summarizeContributions({ matches, goalsPlusAssists }),
   };
 }

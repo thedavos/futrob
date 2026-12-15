@@ -195,3 +195,32 @@ export const listPlanRequestsResponseSchema = z
   })
   .strict();
 export type ListPlanRequestsResponse = z.infer<typeof listPlanRequestsResponseSchema>;
+
+export const playerPlanSchema = z
+  .object({
+    personal: z.boolean(),
+    eligible: z.boolean(),
+    optedIn: z.boolean(),
+    active: z.boolean(),
+  })
+  .strict();
+export type PlayerPlan = z.infer<typeof playerPlanSchema>;
+export const playerOptInSchema = z.object({ enabled: z.boolean() }).strict();
+export const playerPlusQuerySchema = z
+  .object({ actorId: z.string().trim().min(1).max(160) })
+  .strict();
+export const playerPlusDetailsSchema = z
+  .object({
+    state: subscriptionStateSchema.nullable(),
+    personal: z.boolean(),
+    recentChanges: z.array(planChangeSchema),
+  })
+  .strict();
+export const assignPlayerPlusSchema = playerPlusQuerySchema
+  .extend({
+    state: z.object({ status: z.enum(["active", "trialing", "past_due", "canceled"]) }).strict(),
+    reason: z.string().trim().min(1).max(500),
+  })
+  .strict();
+export type AssignPlayerPlus = z.infer<typeof assignPlayerPlusSchema>;
+export const playerAssignmentResultSchema = z.object({ saved: z.literal(true) });

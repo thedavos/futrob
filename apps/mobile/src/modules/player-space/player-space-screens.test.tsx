@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { AppState, type AppStateStatus } from "react-native";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
   ExploreCompetitionDto,
@@ -6,7 +7,15 @@ import type {
 } from "@futrob/api-contracts";
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
+import { rememberPersonalClub } from "@/modules/navigation/personal-club";
+import { createTestMobileQueryClient } from "@/modules/query/create-query-client";
+import { mobileQueryKeys } from "@/modules/query/query-keys";
+import {
+  getSessionGeneration,
+  clearSession,
+  getSession,
+  saveSession,
+} from "@/modules/identity/session-store";
 import {
   gameProfile,
   lastMatch,
@@ -77,6 +86,7 @@ function playerApi() {
         match: { ...lastMatch.match, players: [ownLine, rivalLine] },
       },
     }),
+    "/players/me/plan": json({ active: false, personal: false, eligible: false, optedIn: false }),
     "/players/me/game-profile": json({ status: "ready", profile: gameProfile }),
     "/competitions/mine": json(competitions),
     "/competitions/explore": json({ items: [explored], total: 1, nextCursor: null }),
@@ -173,8 +183,172 @@ describe("Mis partidos", () => {
 });
 
 describe("Mis estadísticas", () => {
-  it("shows the EA profile of the selected club", async () => {
-    playerApi();
+  it("refreshes a free profile after a grant and hides comparisons on revocation", async () => {
+    const listeners = new Set<(state: AppStateStatus) => void>();
+    vi.spyOn(AppState, "addEventListener").mockImplementation((_event, listener) => {
+      listeners.add(listener);
+      return {
+        remove: () => {
+          listeners.delete(listener);
+        },
+      };
+    });
+    const api = playerApi();
+    renderApp("/player/statistics");
+    expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
+    expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    api.routes["/players/me/game-profile"] = json({
+      status: "ready",
+      profile: gameProfile,
+      insights: { status: "partial" },
+    });
+    act(() => {
+      for (const listener of [...listeners]) listener("active");
+    });
+    expect(await screen.findByText(/Player Plus · Últimos/)).toBeInTheDocument();
+    api.routes["/players/me/plan"] = json({
+      active: false,
+      personal: false,
+      eligible: false,
+      optedIn: false,
+    });
+    act(() => {
+      for (const listener of [...listeners]) listener("active");
+    });
+    await waitFor(() => expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull());
+    expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
+  });
+
+  it("keeps free statistics and retries Plus separately after a failed comparison", async () => {
+    const api = playerApi();
+    const user = userEvent.setup();
+    let grant!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      grant = resolve;
+    });
+    api.routes["/players/me/plan"] = () => pending;
+    renderApp("/player/statistics");
+    await screen.findByLabelText("MVP: 1");
+    api.routes["/players/me/game-profile"] = async () => {
+      throw new Error("offline");
+    };
+    grant(Response.json({ active: true, personal: true, eligible: false, optedIn: false }));
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(screen.getByLabelText("MVP: 1")).toBeInTheDocument();
+    api.routes["/players/me/game-profile"] = json({
+      status: "ready",
+      profile: gameProfile,
+      insights: { status: "partial" },
+    });
+    await user.click(retry);
+    expect(await screen.findByText(/Player Plus · Últimos/)).toBeInTheDocument();
+  });
+
+  it("loads the new club's basic statistics after a comparison failure", async () => {
+    const api = playerApi();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    api.routes["/players/me/game-profile"] = (url) => {
+      const next = url.searchParams.get("externalClubId") === "club-maderas";
+      if (next && url.searchParams.has("includeInsights"))
+        return Response.json({ code: "api.unavailable" }, { status: 503 });
+      return Response.json(
+        next
+          ? {
+              status: "ready",
+              profile: {
+                ...gameProfile,
+                identity: { ...gameProfile.identity, displayName: "New club" },
+              },
+            }
+          : { status: "ready", profile: gameProfile, insights: { status: "partial" } },
+      );
+    };
+    renderApp("/player/statistics");
+    await screen.findByText(/Player Plus · Últimos/);
+    act(() => rememberPersonalClub("club-maderas"));
+    await screen.findByRole("button", { name: "Reintentar" });
+    expect(await screen.findByText("New club")).toBeInTheDocument();
+    expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull();
+  });
+
+  it("shows partial coverage when EA returns no appearances", async () => {
+    const api = playerApi();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    const empty = {
+      ...gameProfile,
+      sampleSize: 0,
+      evolution: [],
+      summary: { ...gameProfile.summary, matchesPlayed: 0 },
+    };
+    api.routes["/players/me/game-profile"] = (url) =>
+      Response.json(
+        url.searchParams.has("includeInsights")
+          ? { status: "ready", profile: empty, insights: { status: "partial" } }
+          : { status: "ready", profile: empty },
+      );
+    renderApp("/player/statistics");
+    expect(await screen.findByText("EA devolvió datos incompletos.")).toBeInTheDocument();
+  });
+
+  it("keeps current Plus statistics on a failed refresh but drops them on denial", async () => {
+    const api = playerApi();
+    const queryClient = createTestMobileQueryClient();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    api.routes["/players/me/game-profile"] = (url) =>
+      Response.json(
+        url.searchParams.has("includeInsights")
+          ? { status: "ready", profile: gameProfile, insights: { status: "partial" } }
+          : { status: "ready", profile: gameProfile },
+      );
+    renderApp("/player/statistics", { queryClient });
+    await screen.findByText(/Player Plus · Últimos/);
+    const queryKey = mobileQueryKeys.playerSpace(
+      getSessionGeneration(),
+      "game-profile",
+      "club-cuervos",
+      "free",
+    );
+    async function fail(status: number) {
+      api.routes["/players/me/game-profile"] = () => apiError(status);
+      await act(async () => {
+        await queryClient.invalidateQueries({ queryKey, exact: true });
+      });
+      await waitFor(() =>
+        expect(queryClient.getQueryState(queryKey)?.error).toMatchObject({ status }),
+      );
+    }
+    await fail(503);
+    expect(screen.getByText(/Player Plus · Últimos/)).toBeInTheDocument();
+    expect(screen.getByLabelText("MVP: 1")).toBeInTheDocument();
+    await fail(403);
+    await waitFor(() => expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull());
+    expect(screen.queryByLabelText("MVP: 1")).toBeNull();
+  });
+
+  it("shows the EA profile of the selected club while the plan read is pending", async () => {
+    const api = playerApi();
+    api.routes["/players/me/plan"] = () => new Promise(() => undefined);
     renderApp("/player/statistics");
 
     expect(await screen.findByRole("heading", { name: "Mis estadísticas" })).toBeInTheDocument();

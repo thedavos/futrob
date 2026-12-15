@@ -146,7 +146,7 @@ export function ShellActionOverflow({ actions }: { readonly actions: readonly Sh
         aria-label={t("shell.actions.more")}
         render={<Button size="icon" type="button" variant="outline" />}
       >
-        <DotsThreeIcon aria-hidden="true" size={20} weight="bold" />
+        <DotsThreeIcon aria-hidden="true" size={20} />
       </AdaptiveDialogTrigger>
       <AdaptiveDialogContent closeLabel={t("common.close")}>
         <AdaptiveDialogHeader>

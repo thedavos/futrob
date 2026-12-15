@@ -60,6 +60,11 @@ export function PricingPage({ plans }: { readonly plans: readonly OrganizationPl
       >
         <PricingPlanGrid label={t("pricing.title")} plans={plans} />
       </LandingSection>
+      <LandingSection title={t("plus.title")} subtitle={t("plus.offer")} layout="stacked">
+        <LandingActions>
+          <Button render={<Link to="/player/statistics" />}>{t("plus.request")}</Button>
+        </LandingActions>
+      </LandingSection>
       <LandingSection
         copy={
           <LandingActions>

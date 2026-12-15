@@ -148,6 +148,9 @@ describe("toPlayerGameProfileDto", () => {
     const appearance = playerStats({ displayName: "davos282", rating: 7.1 });
     const later = { ...playerStats({ displayName: "davos282" }), rating: null };
     const dto = toPlayerGameProfileDto({
+      samples: [],
+      partial: false,
+      appearancesBeforeGap: null,
       status: "ready",
       profile: buildPlayerGameProfile([
         appearanceSample({

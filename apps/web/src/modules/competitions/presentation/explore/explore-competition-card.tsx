@@ -4,7 +4,6 @@ import { Link } from "@tanstack/react-router";
 import type { ExploreCompetitionDto } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
   Button,
   Caption,
   Card,
@@ -29,7 +28,6 @@ import {
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import {
-  competitionListBadgeVariant,
   competitionPlatformLabel,
   competitionRegionLabel,
   competitionScheduleLabel,
@@ -38,6 +36,7 @@ import {
 } from "@/modules/competitions/presentation/competition-labels.ts";
 import { competitionCoverSrc } from "@/modules/competitions/presentation/competition-cover-assets.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { styles } from "./explore-competitions-page.styles.ts";
 import { exploreCompetitionShareUrl } from "./explore-search.ts";
 import { EXPLORE_ACTIONS, type ExploreViewerRelation } from "./explore-viewer-relation.ts";
@@ -86,9 +85,11 @@ export function ExploreCompetitionCard({
               {t("player.competitions.explore.card.organizer", { name: organization.name })}
             </Caption>
           </div>
-          <Badge variant={competitionListBadgeVariant(competition.status)}>
-            {competitionStatusLabel(competition.status, t)}
-          </Badge>
+          <StatusBadge
+            domain="competition"
+            label={competitionStatusLabel(competition.status, t)}
+            status={competition.status}
+          />
         </div>
       </CardHeader>
       <CardContent>

@@ -7,7 +7,14 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import clubInfoFixture from "@/adapters/game-data/ea-clubs/fixtures/club-info.json";
 import clubMatchesFixture from "@/adapters/game-data/ea-clubs/fixtures/club-matches.json";
-import { buildApp, createFetch, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
+import { asActorId } from "@futrob/shared-kernel";
+import {
+  buildAppWithModules,
+  buildApp,
+  createFetch,
+  serviceHeaders,
+  stubFetch,
+} from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 
 describe("apps/api personal statistics routes", () => {
@@ -187,6 +194,57 @@ describe("apps/api personal statistics routes", () => {
     expect(body.profile.summary.matchesPlayed).toBe(body.profile.sampleSize);
     expect(body.profile).not.toHaveProperty("elo");
     expect(body.profile.evolution.every((point) => !("elo" in point))).toBe(true);
+  });
+
+  it("checks Plus on each request without exposing raw samples or fetching EA twice", async () => {
+    const requests: (string | null)[] = [];
+    const { app, modules } = buildAppWithModules(
+      createFetch((url) => {
+        if (url.includes("/clubs/info")) return Response.json(clubInfoFixture);
+        if (url.includes("/clubs/matches")) {
+          requests.push(new URL(url).searchParams.get("matchType"));
+          return Response.json(clubMatchesFixture);
+        }
+        return Response.json([]);
+      }),
+    );
+    const actor = "actor-player-plus";
+    await onboardPlayerWithAccount(app, actor);
+    await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
+    const read = async (includeInsights = true) => {
+      const path = "/api/v1/players/me/game-profile?externalClubId=10754";
+      const response = await app.request(includeInsights ? path + "&includeInsights=true" : path, {
+        headers: serviceHeaders(actor),
+      });
+      expect(response.status).toBe(200);
+      return parseResponse(getMyGameProfileResponseSchema, response);
+    };
+    const admin = asActorId("platform-admin");
+    await modules.organizations.repositories.platformRoles.assignSuperuser({
+      actorId: admin,
+      role: "superuser",
+      assignedByActorId: admin,
+      createdAt: new Date(),
+    });
+    await modules.billing.playerPlus.assign(admin, asActorId(actor), { status: "active" }, "test");
+    const basic = await read(false);
+    expect(basic.status).toBe("ready");
+    expect(basic).not.toHaveProperty("insights");
+    const modes = ["friendlyMatch", "leagueMatch", "playoffMatch"];
+    expect(requests).toEqual(modes);
+    const plus = await read();
+    expect(plus).toMatchObject(basic);
+    expect(plus).toHaveProperty("insights");
+    expect(plus).not.toHaveProperty("samples");
+    expect(requests).toEqual(modes);
+    await modules.billing.playerPlus.assign(
+      admin,
+      asActorId(actor),
+      { status: "canceled" },
+      "test",
+    );
+    expect(await read()).not.toHaveProperty("insights");
+    expect(requests).toEqual(modes);
   });
 
   it("rejects a game-profile query that sends only one period bound", async () => {

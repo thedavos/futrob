@@ -2,11 +2,12 @@ import type {
   OrganizationSubscription,
   PlanRequest,
   PlanChangeSnapshot,
+  PlanChangeAuditEntry,
   SubscriptionState,
 } from "@futrob/billing";
 import type { OrganizationPlanUsage } from "@/application/billing/organization-plan-usage.query.ts";
 
-function stateDto(state: SubscriptionState) {
+export function stateDto(state: SubscriptionState) {
   switch (state.status) {
     case "active":
       return { status: "active" as const };
@@ -56,13 +57,17 @@ export function organizationPlanDto(overview: OrganizationPlanUsage) {
     })),
     usage: overview.usage,
     pendingRequest: overview.pendingRequest ? planRequestDto(overview.pendingRequest) : null,
-    recentChanges: overview.recentChanges.map((change) => ({
-      id: change.id,
-      changedByActorId: change.changedByActorId,
-      before: change.before ? snapshotDto(change.before) : null,
-      after: snapshotDto(change.after),
-      reason: change.reason,
-      occurredAt: change.occurredAt.toISOString(),
-    })),
+    recentChanges: overview.recentChanges.map(planChangeDto),
+  };
+}
+
+export function planChangeDto(change: PlanChangeAuditEntry) {
+  return {
+    id: change.id,
+    changedByActorId: change.changedByActorId,
+    before: change.before ? snapshotDto(change.before) : null,
+    after: snapshotDto(change.after),
+    reason: change.reason,
+    occurredAt: change.occurredAt.toISOString(),
   };
 }

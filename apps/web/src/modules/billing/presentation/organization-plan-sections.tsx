@@ -26,6 +26,7 @@ import {
   PlanCompareDialog,
   type PublicPlanCatalogState,
 } from "./organization-plan-compare-dialog.tsx";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import {
   planStatus,
   requestablePlans,
@@ -107,7 +108,7 @@ export function PlanSummaryCard({
       <CardContent className={styles.content}>
         <div {...applyStyles(styles.planLine)}>
           <span {...applyStyles(styles.planName)}>{t(planNameKey(plan.plan.key))}</span>
-          <Badge variant={status.kind === "past_due" ? "warning" : "neutral"}>{statusText}</Badge>
+          <StatusBadge domain="plan" label={statusText} status={status.kind} />
         </div>
         {/* An open request stays visible and withdrawable whatever the plan; only starting a new one needs a higher plan to ask for. */}
         {pending ? (

@@ -74,8 +74,10 @@ describe("PlayerMatchesPage", () => {
     expect(screen.getByText("Cargando tus partidos…")).toBeTruthy();
     expect(screen.getByLabelText("Cargando el resumen de partidos…")).toBeTruthy();
     expect(
-      screen.getByLabelText("Cargando el resumen de partidos…").getAttribute("data-record-cards"),
-    ).toBe("3");
+      screen
+        .getByLabelText("Cargando el resumen de partidos…")
+        .getAttribute("data-profile-kpi-skeleton"),
+    ).toBe("4");
     expect(screen.queryByText("Oficiales")).toBeNull();
   });
 
@@ -99,8 +101,8 @@ describe("PlayerMatchesPage", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "No pudimos cargar tus partidos.",
     );
-    expect(screen.queryByText("Ganados")).toBeNull();
-    expect(screen.queryByText("0", { selector: "[data-metric='record-wins']" })).toBeNull();
+    expect(screen.queryByText("V–E–D")).toBeNull();
+    expect(screen.queryByText("0–0–0", { selector: "[data-metric='record-balance']" })).toBeNull();
   });
 
   it("asks to associate a club without sending the player to game accounts", async () => {
@@ -109,7 +111,7 @@ describe("PlayerMatchesPage", () => {
     renderPage();
 
     expect(await screen.findByText("Asocia un club para ver partidos recientes")).toBeTruthy();
-    expect(screen.queryByText("Ganados")).toBeNull();
+    expect(screen.queryByText("V–E–D")).toBeNull();
     expect(screen.queryByRole("button", { name: "Revisar datos de juego" })).toBeNull();
     expect(screen.queryByText("Oficiales")).toBeNull();
   });
@@ -133,7 +135,7 @@ describe("PlayerMatchesPage", () => {
     expect(
       screen.getByRole("button", { name: "Revisar datos de juego" }).getAttribute("href"),
     ).toBe("/player/game-accounts");
-    expect(screen.queryByText("Ganados")).toBeNull();
+    expect(screen.queryByText("V–E–D")).toBeNull();
   });
 
   it("does not tell the player to link game data when associated clubs returned no appearances", async () => {
@@ -145,7 +147,7 @@ describe("PlayerMatchesPage", () => {
     expect(screen.getByText("Todavía no hay apariciones en el club seleccionado.")).toBeTruthy();
     expect(screen.queryByText("Vincula tus datos de juego")).toBeNull();
     expect(screen.queryByRole("button", { name: "Revisar datos de juego" })).toBeNull();
-    expect(screen.queryByText("Ganados")).toBeNull();
+    expect(screen.queryByText("V–E–D")).toBeNull();
   });
 
   it("requests appearances for the selected club", async () => {
@@ -216,70 +218,25 @@ describe("PlayerMatchesPage", () => {
     ).toBe("https://example.com/inter.png");
     expect(homeWinItem.querySelector("[data-crest-watermark='away'] img")).toBeNull();
     expect(screen.queryByText("Hat-trick")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Rendimiento" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Record" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Contribuciones" })).toBeTruthy();
-    const summary = screen.getByRole("group", { name: "Resumen de esta vista" });
+    const summary = screen.getByRole("region", { name: "Resumen de esta vista" });
+    expect(within(summary).getByText("V–E–D")).toBeTruthy();
     expect(
-      within(summary)
-        .getAllByRole("heading")
-        .map((heading) => heading.textContent),
-    ).toEqual(["Rendimiento", "Record", "Contribuciones"]);
-    expect(summary.getAttribute("data-record-cards")).toBe("3");
-    expect(
-      screen
-        .getByRole("heading", { name: "Rendimiento" })
-        .closest("[data-slot='card']")
-        ?.getAttribute("data-record-slot"),
-    ).toBe("performance");
-    expect(
-      screen
-        .getByRole("heading", { name: "Contribuciones" })
-        .closest("[data-slot='card']")
-        ?.getAttribute("data-record-slot"),
-    ).toBe("contributions");
-    expect(
-      screen
-        .getByRole("heading", { name: "Record" })
-        .closest("[data-slot='card']")
-        ?.getAttribute("data-record-slot"),
-    ).toBe("record");
-    expect(screen.getByText("1", { selector: "[data-metric='record-wins']" })).toBeTruthy();
-    expect(
-      screen.getByText("1", { selector: "[data-metric='record-goals-plus-assists']" }),
+      within(summary).getByText("1–0–0", { selector: "[data-metric='record-balance']" }),
     ).toBeTruthy();
-    expect(screen.getByText("1 gol · 0 asistencias")).toBeTruthy();
+    expect(within(summary).getByText(/100\s*% victorias · 1 partido/)).toBeTruthy();
     expect(
-      screen.getByText("1/1", { selector: "[data-metric='record-contributed']" }),
+      within(summary).getByText("8,4", { selector: "[data-metric='record-rating']" }),
     ).toBeTruthy();
-    expect(screen.getByText("1", { selector: "[data-metric='record-pace']" })).toBeTruthy();
-    expect(screen.getByText("50%", { selector: "[data-metric='record-share']" })).toBeTruthy();
+    expect(within(summary).getByText("Rating promedio")).toBeTruthy();
+    expect(within(summary).getByText("En 1 partido jugado")).toBeTruthy();
     expect(
-      screen.getByRole("button", {
-        name: "Marcaste o asististe en 1 de 1 partido. No cuenta partidos sin datos de goles o asistencias.",
-      }),
+      within(summary).getByText("1", { selector: "[data-metric='record-goals']" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Media de 1 G+A por partido." })).toBeTruthy();
+    expect(within(summary).getByText("1/partido · 50% del club")).toBeTruthy();
     expect(
-      screen.getByRole("button", {
-        name: "Marcaste el 50% de los goles del club. No incluye asistencias.",
-      }),
+      within(summary).getByText("0", { selector: "[data-metric='record-assists']" }),
     ).toBeTruthy();
-    expect(document.querySelector("[data-metric-icon='record-wins']")).toBeTruthy();
-    expect(document.querySelector("[data-metric-icon='record-draws']")).toBeTruthy();
-    expect(document.querySelector("[data-metric-icon='record-losses']")).toBeTruthy();
-    expect(document.querySelector("[data-metric-icon='record-goals-plus-assists']")).toBeTruthy();
-    expect(
-      document
-        .querySelector("[data-metric='record-goals-plus-assists']")
-        ?.getAttribute("data-size"),
-    ).toBe("compact");
-    expect(screen.getByText("8,4", { selector: "[data-metric='record-rating']" })).toBeTruthy();
-    expect(screen.getByText("Rating promedio")).toBeTruthy();
-    expect(screen.getByText("1", { selector: "[data-metric='record-matches']" })).toBeTruthy();
-    expect(document.querySelector("[data-rating-ring]")).toBeTruthy();
-    expect(document.querySelector("[data-rating-trend]")).toBeNull();
-    expect(screen.queryByLabelText("Forma reciente")).toBeNull();
+    expect(within(summary).getByText("0/partido · 1 G+A")).toBeTruthy();
     expect(screen.queryByText("Oficial")).toBeNull();
   });
 
@@ -293,35 +250,13 @@ describe("PlayerMatchesPage", () => {
     expect(screen.getByText("Atlético Norte")).toBeTruthy();
     expect(screen.getByText("1 de agosto del 2026")).toBeTruthy();
     expect(screen.getByText("1 de agosto del 2026").closest("time")?.dateTime).toBe("2026-08-01");
-    expect(screen.getByText("1", { selector: "[data-metric='record-wins']" })).toBeTruthy();
-    expect(screen.getByText("1", { selector: "[data-metric='record-losses']" })).toBeTruthy();
-    expect(screen.getByText("1", { selector: "[data-metric='record-draws']" })).toBeTruthy();
-    expect(
-      screen.getByText("4", { selector: "[data-metric='record-goals-plus-assists']" }),
-    ).toBeTruthy();
-    expect(screen.getByText("3 goles · 1 asistencia")).toBeTruthy();
-    expect(
-      screen.getByText("2/3", { selector: "[data-metric='record-contributed']" }),
-    ).toBeTruthy();
-    expect(screen.getByText("1,33", { selector: "[data-metric='record-pace']" })).toBeTruthy();
-    expect(screen.getByText("75%", { selector: "[data-metric='record-share']" })).toBeTruthy();
-    expect(screen.getByText("3", { selector: "[data-metric='record-matches']" })).toBeTruthy();
+    expect(screen.getByText("1–1–1", { selector: "[data-metric='record-balance']" })).toBeTruthy();
+    expect(screen.getByText(/33\s*% victorias · 3 partidos/)).toBeTruthy();
+    expect(screen.getByText("3", { selector: "[data-metric='record-goals']" })).toBeTruthy();
+    expect(screen.getByText("1/partido · 75% del club")).toBeTruthy();
+    expect(screen.getByText("1", { selector: "[data-metric='record-assists']" })).toBeTruthy();
+    expect(screen.getByText("0,33/partido · 4 G+A")).toBeTruthy();
     expect(screen.getByText("3 partidos")).toBeTruthy();
-    expect(document.querySelector("[data-rating-ring]")).toBeTruthy();
-    expect(document.querySelector("[data-rating-trend]")).toBeNull();
-    expect(screen.getByLabelText("Forma reciente")).toBeTruthy();
-    expect(screen.getByText("Forma reciente")).toBeTruthy();
-    expect(document.querySelector("[data-recent-form-bar]")).toBeTruthy();
-    expect(
-      [...document.querySelectorAll("[data-form-segment]")].map((segment) =>
-        segment.getAttribute("data-form-segment"),
-      ),
-    ).toEqual(["draw", "loss", "win"]);
-    expect(
-      [...document.querySelectorAll("[data-last-game-outcome]")].map((mark) =>
-        mark.getAttribute("data-last-game-outcome"),
-      ),
-    ).toEqual(["draw", "loss", "win"]);
     expect(document.querySelector("[data-match-type='friendlyMatch']")?.textContent).toBe(
       "Amistoso",
     );
@@ -330,9 +265,6 @@ describe("PlayerMatchesPage", () => {
     expect(drawItem.querySelector("[data-match-backdrop]")).toBeTruthy();
     expect(drawItem.querySelector("[data-pitch-fill]")).toBeNull();
     expect(drawItem.querySelector("[data-pitch-half]")).toBeNull();
-    expect(document.querySelector("[data-form-segment='draw']")).toBeTruthy();
-    expect(document.querySelector("[data-last-game-outcome='draw']")).toBeTruthy();
-    expect(document.querySelector("[data-last-game-outcome='draw']")?.textContent).toBe("E");
   });
 
   it("counts missed games separately within the date range before calculating the record", async () => {
@@ -353,7 +285,9 @@ describe("PlayerMatchesPage", () => {
     expect(screen.getByRole("link", { name: "Mis estadísticas" }).getAttribute("href")).toBe(
       "/player/statistics?club=10754&from=2026-08-13&to=2026-08-14",
     );
-    expect(screen.getByText("2", { selector: "[data-metric='record-matches']" })).toBeTruthy();
+    expect(screen.getByText("2–0–0", { selector: "[data-metric='record-balance']" })).toBeTruthy();
+    expect(screen.getByText(/100\s*% victorias · 2 partidos/)).toBeTruthy();
+    expect(screen.getByText("En 1 partido jugado")).toBeTruthy();
   });
 
   it("shows older matches in Todos without a 7-day empty wall", async () => {
@@ -511,7 +445,7 @@ describe("PlayerMatchesPage", () => {
     expect(document.querySelector("[data-match-type]")).toBeNull();
     expect(screen.queryByText("Cuervos FC")).toBeNull();
     expect(screen.queryByText("Atlético Norte")).toBeNull();
-    expect(screen.queryByLabelText("Forma reciente")).toBeNull();
+    expect(screen.getByText("1–0–0", { selector: "[data-metric='record-balance']" })).toBeTruthy();
 
     await user.click(screen.getByRole("radio", { name: "Playoff" }));
     expect(await screen.findByText("Cuervos FC")).toBeTruthy();
@@ -659,7 +593,7 @@ describe("PlayerMatchesPage", () => {
 
     expect(await screen.findByLabelText("Ha mejorado. +1 vs últimos 5")).toBeTruthy();
     expect(document.querySelector("[data-rating-trend='up']")).toBeTruthy();
-    expect(screen.getByText("6", { selector: "[data-metric='record-matches']" })).toBeTruthy();
+    expect(screen.getByText("6–0–0", { selector: "[data-metric='record-balance']" })).toBeTruthy();
   });
 
   it("shows No jugaste and hides personal stats when the player lined up for the other club", async () => {
@@ -684,18 +618,20 @@ describe("PlayerMatchesPage", () => {
     ).toBeNull();
     expect(document.querySelector("[data-metric='recent-goals']")).toBeNull();
     expect(document.querySelector("[data-match-outcome='win']")).toBeTruthy();
-    expect(screen.getByText("1", { selector: "[data-metric='record-wins']" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Rendimiento" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Contribuciones" })).toBeNull();
-    expect(document.querySelector("[data-metric='record-goals-plus-assists']")).toBeNull();
-    expect(document.querySelector("[data-contribution-composition]")).toBeNull();
-    expect(document.querySelector("[data-metric='record-contributed']")).toBeNull();
-    expect(document.querySelector("[data-metric='record-pace']")).toBeNull();
-    expect(document.querySelector("[data-metric='record-share']")).toBeNull();
-    expect(document.querySelector("[data-rating-ring]")).toBeNull();
+    expect(screen.getByText("1–0–0", { selector: "[data-metric='record-balance']" })).toBeTruthy();
+    expect(screen.getByText("Sin apariciones en esta vista")).toBeTruthy();
+    expect(
+      screen.getByText("Sin datos", { selector: "[data-metric='record-rating']" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Sin datos", { selector: "[data-metric='record-goals']" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Sin datos", { selector: "[data-metric='record-assists']" }),
+    ).toBeTruthy();
   });
 
-  it("hides contribution and performance cards when G+A and rating are missing", async () => {
+  it("shows muted no-data states when G+A and rating are missing", async () => {
     getMyRecentMatches.mockResolvedValue(
       recentMatchesReadyFixture([
         recentProviderMatchFixture({ appearance: { goals: null, assists: null, rating: null } }),
@@ -704,25 +640,58 @@ describe("PlayerMatchesPage", () => {
 
     renderPage();
 
-    expect(await screen.findByRole("heading", { name: "Record" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Contribuciones" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Rendimiento" })).toBeNull();
-    expect(document.querySelector("[data-metric='record-goals-plus-assists']")).toBeNull();
-    expect(document.querySelector("[data-metric='record-contributed']")).toBeNull();
-    expect(document.querySelector("[data-metric='record-pace']")).toBeNull();
-    expect(document.querySelector("[data-metric='record-share']")).toBeNull();
-    expect(document.querySelector("[data-rating-ring]")).toBeNull();
     expect(
-      screen
-        .getByRole("group", { name: "Resumen de esta vista" })
-        .getAttribute("data-record-cards"),
-    ).toBe("1");
+      await screen.findByText("1–0–0", { selector: "[data-metric='record-balance']" }),
+    ).toBeTruthy();
     expect(
-      screen
-        .getByRole("heading", { name: "Record" })
-        .closest("[data-slot='card']")
-        ?.getAttribute("data-record-slot"),
-    ).toBe("record");
+      screen.getByText("Sin datos", { selector: "[data-metric='record-rating']" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Sin datos", { selector: "[data-metric='record-goals']" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Sin datos", { selector: "[data-metric='record-assists']" }),
+    ).toBeTruthy();
+  });
+
+  it("averages goals, assists, and rating over observed counts without turning null into zero", async () => {
+    getMyRecentMatches.mockResolvedValue(
+      recentMatchesReadyFixture([
+        recentProviderMatchFixture({
+          id: "obs-1",
+          externalMatchId: "obs-1",
+          home: { externalClubId: "10754", name: "Fera Enjaulada", goals: 2, imageUrl: null },
+          away: { externalClubId: "99", name: "Night Owls", goals: 0, imageUrl: null },
+          appearance: { goals: 2, assists: 1, rating: 8 },
+        }),
+        recentProviderMatchFixture({
+          id: "obs-2",
+          externalMatchId: "obs-2",
+          home: { externalClubId: "10754", name: "Fera Enjaulada", goals: 0, imageUrl: null },
+          away: { externalClubId: "99", name: "Night Owls", goals: 1, imageUrl: null },
+          appearance: { goals: 0, assists: 0, rating: 7 },
+        }),
+        recentProviderMatchFixture({
+          id: "obs-3",
+          externalMatchId: "obs-3",
+          home: { externalClubId: "10754", name: "Fera Enjaulada", goals: 1, imageUrl: null },
+          away: { externalClubId: "99", name: "Night Owls", goals: 1, imageUrl: null },
+          appearance: { goals: null, assists: null, rating: null },
+        }),
+      ]),
+    );
+
+    renderPage();
+
+    expect(
+      await screen.findByText("1–1–1", { selector: "[data-metric='record-balance']" }),
+    ).toBeTruthy();
+    expect(screen.getByText("7,5", { selector: "[data-metric='record-rating']" })).toBeTruthy();
+    expect(screen.getByText("En 2 partidos jugados")).toBeTruthy();
+    expect(screen.getByText("2", { selector: "[data-metric='record-goals']" })).toBeTruthy();
+    expect(screen.getByText("1/partido · 100% del club")).toBeTruthy();
+    expect(screen.getByText("1", { selector: "[data-metric='record-assists']" })).toBeTruthy();
+    expect(screen.getByText("0,5/partido · 3 G+A")).toBeTruthy();
   });
 });
 
