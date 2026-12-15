@@ -4943,6 +4943,8 @@ export const es = {
   "portal.rankings.teamLeader": ({ position }) => `Líder del equipo · N.º ${position} general`,
   "portal.rankings.ahead": ({ value, player }) => `+${value} sobre ${player}`,
   "portal.rankings.sameValue": ({ player }) => `Misma cifra que ${player}`,
+  "portal.rankings.comparison": "Comparación del líder",
+  "portal.rankings.performance": "Rendimiento del líder",
   "portal.rankings.details": "Detalles",
   "portal.rankings.missingTeam":
     "El equipo no figura en este ranking. Se muestran todos los equipos.",

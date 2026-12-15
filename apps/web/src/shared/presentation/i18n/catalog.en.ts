@@ -4859,6 +4859,8 @@ export const en: Catalog = {
   "portal.rankings.teamLeader": ({ position }) => `Team leader · #${position} overall`,
   "portal.rankings.ahead": ({ value, player }) => `+${value} ahead of ${player}`,
   "portal.rankings.sameValue": ({ player }) => `Same value as ${player}`,
+  "portal.rankings.comparison": "Leader comparison",
+  "portal.rankings.performance": "Leader performance",
   "portal.rankings.details": "Details",
   "portal.rankings.missingTeam": "This team isn't in this ranking. Showing all teams.",
   "portal.rankings.kinds": "Ranking type",

@@ -101,7 +101,7 @@ export interface PublicStandingsSummary {
 }
 
 /**
- * Derives the 4 KPI summary values for the public standings strip (`ProfileKpiGroup`).
+ * Derives the summary values for the public standings.
  * Attack, defense and matches span every table; the leader only exists with a single table.
  */
 export function publicStandingsSummary(

@@ -1237,8 +1237,11 @@ con un balón y una leyenda distinta de la zona de clasificación. Si se omiten 
 entre dos equipos visibles, indicar cuántos equipos hay entre ellos. Contar las
 filas publicadas para respetar empates y saltos de posición.
 Si no hay coincidencia, conservar la primera tabla con datos sin asociarla al partido.
-En eliminatorias enlazar el cuadro. Cabecera compacta, formato, fechas y progreso
-después del contenido en portada. En escritorio, tabla y líderes a la derecha.
+En eliminatorias enlazar el cuadro. Con calendario, presentar formato, región, equipos,
+fechas y progreso disponible en la cabecera de portada, antes de las pestañas.
+En escritorio, si hay un único partido destacado y una minitabla, alinearlos en paralelo
+y distribuir los líderes en una fila a todo el ancho debajo. Cuando haya más partidos,
+mantener tabla y líderes en la columna derecha. En móvil, apilar estos bloques.
 
 En liga o suizo finalizados, abrir con el podio en móvil y situarlo junto al último
 resultado en escritorio. Mostrarlo solo cuando el campeón confirmado coincide con
@@ -1517,7 +1520,12 @@ título y explicar que la tabla aparecerá con el primer resultado oficial. Ofre
 «Ver calendario» debajo del texto y, desde 40 rem, a la derecha en la misma fila.
 Abrir el calendario de la competición sin filtros, aunque aún no haya fechas.
 
-Cuando haya filas, mostrar primero la clasificación oficial y luego el resumen estadístico.
+Cuando haya filas, abrir con el resumen estadístico antes de la clasificación oficial.
+Distribuir líder, mejor ataque, mejor defensa y resultados en dos columnas en móvil y
+cuatro desde 64 rem. Con 17 rem o menos de ancho útil, apilar las tarjetas para admitir
+texto ampliado. Omitir el líder global con varias tablas. En teselas estrechas
+priorizar etiqueta, cifra y contexto sobre el icono. Mostrar la actualización junto a
+la tabla una sola vez.
 En móvil, mantener visibles posición, equipo, forma, PJ, DG, Buchholz si corresponde
 y puntos netos con las deducciones aparte. «Más estadísticas» despliega G, E, P,
 GF y GC debajo de cada equipo. Usar el mismo contorno compacto y área táctil de
@@ -1552,7 +1560,9 @@ a partir de los totales de la clasificación.
 En Rankings, Equipos y la página pública de la organización, integrar la búsqueda
 y el selector de equipo, grupo o estado en una fila con un único contorno y un
 separador corto. Cada control mantiene su foco de teclado y un área táctil de
-44 px. Si no hay alternativas, la búsqueda ocupa todo el ancho disponible.
+44 px. Sin selector, la búsqueda ocupa su contenedor completo. En Equipos sin selector,
+limitarlo a 16 rem desde 40 rem. En Rankings, reservar 22 rem al control combinado
+desde 64 rem. En móvil, aprovechar todo el ancho.
 La × limpia solo el texto. «Limpiar filtros» restablece también el selector.
 Ambas acciones devuelven el foco al buscador. Mantener visibles los resultados
 publicados mientras los controles esperan a que cargue JavaScript.
@@ -1567,8 +1577,14 @@ coincidencias, conservar los filtros y la acción para limpiarlos.
 En los líderes de portada y en rankings, destacar al primer jugador de cada listado
 junto a su club, partidos y cifra. Mostrar el margen frente al siguiente jugador
 publicado a partir de las cifras visibles o indicar que coinciden, sin cambiar el orden oficial.
-En portada, omitir la comparación si solo hay un jugador y enlazar toda la fila
-a la categoría correspondiente.
+En portada, colocar «Líderes individuales» y «Ver rankings» sobre una franja
+con el fondo tenue del partido destacado. Usar una cifra lima grande a la izquierda
+del jugador, club y PJ. Desde 54 rem de ancho del bloque, distribuir las categorías
+en columnas con icono y nombre arriba y la comparación bajo un separador.
+En móvil y en la columna lateral, apilar las categorías en filas, con la comparación
+bajo el club y la flecha en el extremo derecho. Con texto ampliado y muy poco ancho,
+pasar la cifra encima del nombre. Omitir la comparación si solo hay un jugador y
+enlazar cada bloque completo a su categoría.
 El filtro de equipo conserva las posiciones generales y destaca al primero de ese club.
 Al cambiar de categoría, recordar el equipo aunque no figure en la lista intermedia.
 Compartir conserva el equipo solo si figura en la categoría. La búsqueda libre se queda
@@ -1576,8 +1592,12 @@ en la página. En móvil, mantener el resumen encima de la búsqueda y el club b
 el jugador. Desde 64 rem, usar todo el ancho para la tabla y separar el equipo
 en su propia columna. Alinear categoría y recuento con el buscador. Destacar
 al líder en su propia fila con corona, ventaja o empate, cifra y «Detalles».
-Si el texto de búsqueda oculta esa fila, conservar el líder en un resumen
-compacto sobre la tabla. Nunca atribuir el liderato a otra coincidencia.
+Desplegar el rendimiento justo debajo de esa fila y comparar con el siguiente jugador
+publicado del mismo ámbito. Mostrar club, cifra, PJ y promedio por partido cuando
+corresponda. Si solo hay un jugador, mostrar su rendimiento individual. El rating
+ya es un promedio. Mantener los datos de la categoría como contexto secundario.
+Si el texto de búsqueda oculta la fila, conservar el líder, «Detalles» y su estado en
+el resumen sobre la tabla. Nunca atribuir el liderato a otra coincidencia.
 
 En Equipos sin participantes confirmados, usar la misma disposición que en el
 calendario vacío. La fila «Reglamento» muestra el formato publicado y abre las

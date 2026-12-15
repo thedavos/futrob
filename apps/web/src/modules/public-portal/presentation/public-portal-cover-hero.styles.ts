@@ -5,7 +5,9 @@ import { media } from "@futrob/ui/styles/media.stylex";
 const rows = "@container cover-result (max-width: 26rem)";
 
 export const heroStyles = stylex.create({
+  pitchArticle: { display: "flex", flexDirection: "column", flexGrow: 1 },
   pitchCard: {
+    flexGrow: 1,
     overflow: "hidden",
     display: "flex",
     flexDirection: "column",
