@@ -19,6 +19,8 @@ const styles = stylex.create({
 });
 
 const sizeStyles = { sm: styles.sm, md: styles.md, lg: styles.lg } as const;
+/** The rendered size in CSS pixels, so the logo's box is reserved before it loads. */
+const sizePixels = { sm: 24, md: 40, lg: 64 } as const;
 
 /**
  * The organization's logo, or its monogram when it has none (or while the image loads).
@@ -50,12 +52,15 @@ export function OrganizationAvatar({
         alt={alt}
         data-outline="none"
         data-slot="organization-logo"
+        decoding="async"
+        height={sizePixels[size]}
         ref={(image) => {
           // The browser may have already emitted the error before hydration.
           if (image?.complete && image.naturalWidth === 0) setFailedSource(source);
         }}
         onError={() => setFailedSource(source)}
         src={source}
+        width={sizePixels[size]}
         {...applyStyles(sizeStyles[size], styles.bareImage)}
       />
     );

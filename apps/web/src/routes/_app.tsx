@@ -15,6 +15,7 @@ import {
   WORKSPACE_SELECTION_KIND,
   workspaceSelectionFromPathname,
 } from "@/shared/presentation/shell/workspace-selection.ts";
+import { PersistedQueries } from "@/shared/presentation/query/persistence/persisted-queries.tsx";
 import { SessionActorContext, sessionActorId } from "@/shared/presentation/query/session-actor.ts";
 import { PendingScreen } from "@/shared/presentation/status-screen.tsx";
 
@@ -49,6 +50,8 @@ function AppLayout() {
       ) : (
         <PrivateContentGate>
           <SessionActorContext value={sessionActorId.parse(session.data)}>
+            {/* Inside the gate: restores only once the session and its actor are confirmed. */}
+            <PersistedQueries actorId={sessionActorId.parse(session.data)} />
             <SignedInAppGates>
               <Outlet />
             </SignedInAppGates>

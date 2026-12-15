@@ -123,8 +123,11 @@ function CompetitionRow({ item }: { readonly item: ExploreCompetitionDto }) {
       <img
         alt=""
         data-outline="none"
+        decoding="async"
+        height={512}
         loading="lazy"
         src={competitionCoverSrc(competition.cover)}
+        width={512}
         {...applyStyles(styles.thumb, styles.cover)}
       />
       <span {...applyStyles(styles.copy)}>

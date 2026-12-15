@@ -327,10 +327,19 @@ function ProfileReady({
   );
 }
 
+/**
+ * Holds the charts' height while Recharts (lazy, kept out of the initial bundle by
+ * `bundle:budget`) downloads, so the attributes below never jump.
+ */
 function ChartSectionFallback({ t }: { readonly t: Translator }) {
   return (
     <>
-      <div aria-label={t("player.statistics.loading")} {...applyStyles(profileLayout.charts)}>
+      <div
+        aria-busy="true"
+        aria-label={t("player.statistics.loading")}
+        role="group"
+        {...applyStyles(profileLayout.charts)}
+      >
         <Skeleton className={styles.skeletonChart} />
         <Skeleton className={styles.skeletonChart} />
       </div>

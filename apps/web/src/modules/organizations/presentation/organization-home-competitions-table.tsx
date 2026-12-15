@@ -285,8 +285,12 @@ function CompetitionCover({ cover }: { readonly cover: CompetitionCoverDto }) {
     <img
       alt=""
       data-outline="none"
+      decoding="async"
+      height={512}
+      loading="lazy"
       onError={() => setFailed(true)}
       src={competitionCoverSrc(cover)}
+      width={512}
       {...applyStyles(layout.cover)}
     />
   );

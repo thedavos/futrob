@@ -51,6 +51,10 @@ export const roundStyles = stylex.create({
     borderColor: colors.border,
     borderRadius: "var(--corner-lg)",
     overflow: "hidden",
+    // Rounds outside the scroller's view skip layout and paint but keep their DOM, so focus,
+    // find in page and screen readers still reach them.
+    contentVisibility: "auto",
+    containIntrinsicBlockSize: "auto 24rem",
   },
   columnHead: {
     display: "flex",

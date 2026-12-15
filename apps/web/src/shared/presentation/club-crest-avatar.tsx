@@ -47,6 +47,9 @@ const styles = stylex.create({
   },
 });
 
+/** Crests are square; CSS sets the rendered size, these attributes only give the aspect ratio. */
+const CREST_INTRINSIC_PX = 64;
+
 export function ClubCrestAvatar({
   name,
   imageUrl,
@@ -83,9 +86,14 @@ export function ClubCrestAvatar({
           alt=""
           data-outline={framed ? undefined : "none"}
           data-slot="club-crest-image"
+          decoding="async"
+          // Crests repeat down long tables: reserve a square box and fetch them as they scroll in.
+          height={CREST_INTRINSIC_PX}
+          loading="lazy"
           onError={() => setFailedUrl(imageUrl)}
           referrerPolicy="no-referrer"
           src={imageUrl}
+          width={CREST_INTRINSIC_PX}
           {...applyStyles(styles.image, !framed && styles.imageUnframed)}
         />
       ) : (

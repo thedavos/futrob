@@ -1,5 +1,5 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useRef } from "react";
+import { memo, useCallback, useDeferredValue, useRef } from "react";
 import { CalendarBlankIcon, ClockIcon, ColumnsIcon, ListBulletsIcon } from "@phosphor-icons/react";
 import {
   applyStyles,
@@ -85,48 +85,55 @@ export function FixtureCalendar({
   const monthFits = useFixtureMonthViewFits();
   const teamTrigger = useRef<HTMLButtonElement>(null);
   const locationSearch = useRouterState({ select: (state) => state.location.search });
+  // A big league puts hundreds of Encounters in the Agenda or Rounds. The search lives in the
+  // router store (useSyncExternalStore), which `startTransition` cannot defer, so the panel
+  // reads a deferred copy: the controls answer at once, and the memoized panel re-renders
+  // with the new filters, month or day once React is free.
+  const shownSearch = useDeferredValue(locationSearch);
+  const panelPending = shownSearch !== locationSearch;
   const selection = fixtureCalendarSearchSchema.parse(locationSearch);
+  const shown = fixtureCalendarSearchSchema.parse(shownSearch);
   const navigate = useNavigate({ from: "/orgs/$orgId/competitions/$competitionId/fixture" });
-  const changeSelection = (patch: Partial<FixtureCalendarSearch>) => {
-    void navigate({
-      replace: true,
-      resetScroll: false,
-      search: (previous) => ({ ...previous, ...patch }),
-    });
-  };
+  const changeSelection = useCallback(
+    (patch: Partial<FixtureCalendarSearch>) => {
+      void navigate({
+        replace: true,
+        resetScroll: false,
+        search: (previous) => ({ ...previous, ...patch }),
+      });
+    },
+    [navigate],
+  );
   const chosenView = selection.view ?? initialView;
-  const chosenFilters = { teamId: selection.team ?? null, roundId: selection.round ?? null };
-  const chosenMonth = selection.month;
-  const chosenDay = selection.day;
-
   const activeView = chosenView === "month" && !monthFits ? "agenda" : chosenView;
-  const today = zonedDateKey(now.toISOString(), view.timeZone);
   const format = fixtureCalendarFormat(locale, view.timeZone, t, view.stages.length);
-  const entries = fixtureCalendarEntries(view);
   const teams = fixtureCalendarTeams(view, locale);
   const rounds = fixtureCalendarRounds(view);
-  const filters = validFixtureFilters(chosenFilters, teams, rounds);
-  const filtered = filterFixtureEntries(entries, filters);
-  const days = fixtureCalendarDays(filtered);
-  const nextDate = nextFixtureDate(filtered, today);
-  const month = chosenMonth ?? initialFixtureMonth(filtered, today);
-  const openDay = chosenDay && monthOf(chosenDay) === month ? chosenDay : null;
-  const selectedDay = openDay ?? defaultFixtureDay(days, month, today);
+  // The controls show the reader's latest choice; the panel and its count show `shown`.
+  const filters = validFixtureFilters(searchFilters(selection), teams, rounds);
+  const shownFiltered = filterFixtureEntries(
+    fixtureCalendarEntries(view),
+    validFixtureFilters(searchFilters(shown), teams, rounds),
+  );
+  const shownDays = fixtureCalendarDays(shownFiltered).length;
 
   // The month and day follow the filters: a new filter reopens on its next date.
-  const changeFilters = (next: FixtureCalendarFilters) => {
-    changeSelection({
-      team: next.teamId ?? undefined,
-      round: next.roundId ?? undefined,
-      month: undefined,
-      day: undefined,
-    });
-  };
+  const changeFilters = useCallback(
+    (next: FixtureCalendarFilters) => {
+      changeSelection({
+        team: next.teamId ?? undefined,
+        round: next.roundId ?? undefined,
+        month: undefined,
+        day: undefined,
+      });
+    },
+    [changeSelection],
+  );
 
-  const resetFilters = () => {
+  const resetFilters = useCallback(() => {
     changeFilters(NO_FIXTURE_FILTERS);
     teamTrigger.current?.focus();
-  };
+  }, [changeFilters]);
 
   const teamItems = [
     { value: ALL, label: t("fixture.filters.allTeams") },
@@ -164,63 +171,21 @@ export function FixtureCalendar({
     { value: "rounds", label: t("fixture.views.rounds"), icon: ColumnsIcon },
   ];
 
-  const filteredEmpty = (
-    <EmptyState>
-      <EmptyStateCopy>
-        <EmptyStateTitle>{t("fixture.filtered.title")}</EmptyStateTitle>
-        <EmptyStateDescription>{t("fixture.filtered.description")}</EmptyStateDescription>
-      </EmptyStateCopy>
-      <EmptyStateActions>
-        <Button onClick={resetFilters} variant="outline">
-          {t("fixture.filters.reset")}
-        </Button>
-      </EmptyStateActions>
-    </EmptyState>
+  const panel = (
+    <FixtureCalendarPanel
+      activeView={activeView}
+      competitionId={scope.competitionId}
+      day={shown.day}
+      month={shown.month}
+      now={now}
+      onChangeSelection={changeSelection}
+      onResetFilters={resetFilters}
+      organizationId={scope.organizationId}
+      round={shown.round}
+      team={shown.team}
+      view={view}
+    />
   );
-
-  const panel = (() => {
-    if (filtered.length === 0) return filteredEmpty;
-    switch (activeView) {
-      case "agenda":
-        return <FixtureCalendarAgenda days={days} format={format} nextDate={nextDate} {...scope} />;
-      case "month":
-        return (
-          <FixtureCalendarMonth
-            days={days}
-            format={format}
-            month={month}
-            nextDate={nextDate}
-            onCloseDay={() => {
-              changeSelection({ day: undefined });
-            }}
-            onMonthChange={(next) => {
-              changeSelection({ month: next, day: undefined });
-            }}
-            onSelectDay={(day) => {
-              changeSelection({ month: monthOf(day), day });
-            }}
-            openDay={openDay}
-            selectedDay={selectedDay}
-            timeZone={view.timeZone}
-            today={today}
-            {...scope}
-          />
-        );
-      case "rounds":
-        return (
-          <FixtureCalendarRounds
-            boards={fixtureRoundBoards(view, entries, filters)}
-            currentRoundId={currentFixtureRoundId(entries, today)}
-            format={format}
-            {...scope}
-          />
-        );
-      default: {
-        const exhaustive: never = activeView;
-        return exhaustive;
-      }
-    }
-  })();
 
   return (
     <div {...applyStyles(styles.root)}>
@@ -316,7 +281,7 @@ export function FixtureCalendar({
         </div>
         <div {...applyStyles(styles.metaBar)}>
           <Caption as="p" className={styles.status} role="status">
-            {t("fixture.summary", { count: filtered.length, dates: days.length })}
+            {t("fixture.summary", { count: shownFiltered.length, dates: shownDays })}
           </Caption>
           <Caption as="p" className={styles.zone}>
             <ClockIcon aria-hidden="true" {...applyStyles(styles.zoneIcon)} />
@@ -324,11 +289,122 @@ export function FixtureCalendar({
           </Caption>
         </div>
         {views.map(({ value }) => (
-          <TabsContent className={styles.panel} key={value} value={value}>
-            {value === activeView ? panel : null}
+          <TabsContent
+            aria-busy={panelPending || undefined}
+            className={styles.panel}
+            key={value}
+            value={value}
+          >
+            {value === activeView ? (
+              <div {...applyStyles(panelPending && styles.panelPending)}>{panel}</div>
+            ) : null}
           </TabsContent>
         ))}
       </Tabs>
     </div>
   );
 }
+
+function searchFilters(search: FixtureCalendarSearch): FixtureCalendarFilters {
+  return { teamId: search.team ?? null, roundId: search.round ?? null };
+}
+
+/**
+ * The visible reading of the schedule. Memoized on primitive props, so a change of filter,
+ * month or day re-renders it only once the deferred search catches up, never during the
+ * click that asked for it. A change of view still renders at once: it mounts another panel.
+ */
+const FixtureCalendarPanel = memo(function FixtureCalendarPanel({
+  activeView,
+  day,
+  month: chosenMonth,
+  now,
+  onChangeSelection,
+  onResetFilters,
+  round,
+  team,
+  view,
+  ...scope
+}: FixtureCalendarScope & {
+  readonly activeView: FixtureCalendarViewKind;
+  readonly view: CompetitionFixtureView;
+  readonly now: Date;
+  readonly team: string | undefined;
+  readonly round: string | undefined;
+  readonly month: FixtureCalendarSearch["month"];
+  readonly day: FixtureCalendarSearch["day"];
+  readonly onChangeSelection: (patch: Partial<FixtureCalendarSearch>) => void;
+  readonly onResetFilters: () => void;
+}) {
+  const { locale, t } = useI18n();
+  const today = zonedDateKey(now.toISOString(), view.timeZone);
+  const format = fixtureCalendarFormat(locale, view.timeZone, t, view.stages.length);
+  const entries = fixtureCalendarEntries(view);
+  const filters = validFixtureFilters(
+    { teamId: team ?? null, roundId: round ?? null },
+    fixtureCalendarTeams(view, locale),
+    fixtureCalendarRounds(view),
+  );
+  const filtered = filterFixtureEntries(entries, filters);
+  const days = fixtureCalendarDays(filtered);
+  const nextDate = nextFixtureDate(filtered, today);
+  const month = chosenMonth ?? initialFixtureMonth(filtered, today);
+  const openDay = day && monthOf(day) === month ? day : null;
+  const selectedDay = openDay ?? defaultFixtureDay(days, month, today);
+
+  if (filtered.length === 0) {
+    return (
+      <EmptyState>
+        <EmptyStateCopy>
+          <EmptyStateTitle>{t("fixture.filtered.title")}</EmptyStateTitle>
+          <EmptyStateDescription>{t("fixture.filtered.description")}</EmptyStateDescription>
+        </EmptyStateCopy>
+        <EmptyStateActions>
+          <Button onClick={onResetFilters} variant="outline">
+            {t("fixture.filters.reset")}
+          </Button>
+        </EmptyStateActions>
+      </EmptyState>
+    );
+  }
+  switch (activeView) {
+    case "agenda":
+      return <FixtureCalendarAgenda days={days} format={format} nextDate={nextDate} {...scope} />;
+    case "month":
+      return (
+        <FixtureCalendarMonth
+          days={days}
+          format={format}
+          month={month}
+          nextDate={nextDate}
+          onCloseDay={() => {
+            onChangeSelection({ day: undefined });
+          }}
+          onMonthChange={(next) => {
+            onChangeSelection({ month: next, day: undefined });
+          }}
+          onSelectDay={(selected) => {
+            onChangeSelection({ month: monthOf(selected), day: selected });
+          }}
+          openDay={openDay}
+          selectedDay={selectedDay}
+          timeZone={view.timeZone}
+          today={today}
+          {...scope}
+        />
+      );
+    case "rounds":
+      return (
+        <FixtureCalendarRounds
+          boards={fixtureRoundBoards(view, entries, filters)}
+          currentRoundId={currentFixtureRoundId(entries, today)}
+          format={format}
+          {...scope}
+        />
+      );
+    default: {
+      const exhaustive: never = activeView;
+      return exhaustive;
+    }
+  }
+});
