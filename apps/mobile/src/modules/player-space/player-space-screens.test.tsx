@@ -473,7 +473,8 @@ describe("Cuentas de juego y Clubes EA", () => {
   });
 
   it.each([
-    { label: "Anterior", id: "account-1", edition: "fc26" },
+    { label: "Anterior 1", id: "account-3", edition: "fc25" },
+    { label: "Anterior 2", id: "account-1", edition: "fc26" },
     { label: "Actual", id: "account-2", edition: "fc27" },
   ])(
     "distinguishes and edits the $label account with the same platform and identifier",
@@ -481,13 +482,15 @@ describe("Cuentas de juego y Clubes EA", () => {
       const api = playerApi();
       const historical = profile.gameAccounts[0]!;
       const current = { ...historical, id: "account-2", gameEdition: "fc27" };
-      api.routes["/players/me"] = json({ ...profile, gameAccounts: [historical, current] });
+      const oldest = { ...historical, id: "account-3", gameEdition: "fc25" };
+      const gameAccounts = [historical, current, oldest];
+      api.routes["/players/me"] = json({ ...profile, gameAccounts });
       let saved: unknown;
       api.routes[`/players/me/game-accounts/${id}`] = (_url, init) => {
         saved = JSON.parse(String(init?.body));
         return Response.json({
           profile: profile.profile,
-          gameAccount: id === current.id ? current : historical,
+          gameAccount: gameAccounts.find((account) => account.id === id),
         });
       };
       const user = userEvent.setup();

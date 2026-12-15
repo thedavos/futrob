@@ -38,20 +38,28 @@ function accountDescription(
   copy: Copy,
 ) {
   const platform = copy.platforms[account.platform];
-  const duplicate = accounts.some(
-    (other) =>
-      other.id !== account.id &&
-      other.platform === account.platform &&
-      other.identifier === account.identifier,
+  const matching = accounts.filter(
+    (other) => other.platform === account.platform && other.identifier === account.identifier,
   );
-  if (!duplicate) return platform;
+  if (matching.length === 1) return platform;
+  const formatter = new Intl.DateTimeFormat(copy.locale, { dateStyle: "medium" });
+  const date = formatter.format(new Date(account.createdAt));
+  if (account.gameEdition === DEFAULT_GAME_EDITION) {
+    return `${platform} · ${copy.gameAccounts.current} · ${date}`;
+  }
+  // Use the unique editions for a stable ordinal even when the API returns rows in a different order.
+  const sameDay = matching
+    .filter(
+      (other) =>
+        other.gameEdition !== DEFAULT_GAME_EDITION &&
+        formatter.format(new Date(other.createdAt)) === date,
+    )
+    .map((other) => other.gameEdition)
+    .sort();
   const status =
-    account.gameEdition === DEFAULT_GAME_EDITION
-      ? copy.gameAccounts.current
+    sameDay.length > 1
+      ? `${copy.gameAccounts.previous} ${sameDay.indexOf(account.gameEdition) + 1}`
       : copy.gameAccounts.previous;
-  const date = new Intl.DateTimeFormat(copy.locale, { dateStyle: "medium" }).format(
-    new Date(account.createdAt),
-  );
   return `${platform} · ${status} · ${date}`;
 }
 
