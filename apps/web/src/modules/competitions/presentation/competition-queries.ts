@@ -146,6 +146,9 @@ export function useAddCompetitionParticipantMutation(
     onSuccess: async (entry) => {
       const participantsKey = queryKeys.competitions.participants(organizationId, competitionId);
       await queryClient.cancelQueries({ queryKey: participantsKey, exact: true });
+      const hadCachedList =
+        queryClient.getQueryData<ListCompetitionParticipantsResponse>(participantsKey) !==
+        undefined;
       queryClient.setQueryData<ListCompetitionParticipantsResponse>(participantsKey, (current) => {
         if (!current) return { participants: [entry] };
         const exists = current.participants.some((item) => item.id === entry.id);
@@ -157,6 +160,9 @@ export function useAddCompetitionParticipantMutation(
         };
       });
       await Promise.all([
+        ...(hadCachedList
+          ? []
+          : [queryClient.invalidateQueries({ queryKey: participantsKey, exact: true })]),
         invalidateOrganizationCompetitions(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: queryKeys.competitions.teams(organizationId) }),
         queryClient.invalidateQueries({
@@ -176,6 +182,15 @@ export function useRemoveCompetitionParticipantMutation(
   return useMutation({
     mutationFn: (entryId: string) =>
       removeCompetitionParticipant(organizationId, competitionId, entryId),
+    onError: () => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: participantsKey, exact: true }),
+        invalidateOrganizationCompetitions(queryClient, organizationId),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
+        }),
+      ]);
+    },
     onSuccess: async (_result, entryId) => {
       await queryClient.cancelQueries({ queryKey: participantsKey, exact: true });
       queryClient.setQueryData<ListCompetitionParticipantsResponse>(participantsKey, (current) =>

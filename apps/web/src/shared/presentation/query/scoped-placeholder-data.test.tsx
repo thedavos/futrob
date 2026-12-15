@@ -259,27 +259,35 @@ describe("scopedPlaceholderData on personal matches query", () => {
 });
 
 describe("Explore competitions refusal handling on paginated active query", () => {
-  it("hides previously loaded cards and cursor when loading the next page is refused with 403", async () => {
+  it("hides previously loaded cards and cursor when loading the next page is refused with 403 and keeps them hidden if retry fails with 503", async () => {
+    let exploreCall = 0;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input), "https://web.test");
         if (url.pathname.endsWith("/competitions/explore")) {
-          if (url.searchParams.get("cursor") === "cursor-2") {
+          exploreCall += 1;
+          if (exploreCall === 1) {
+            return Response.json({
+              total: 2,
+              nextCursor: "cursor-2",
+              items: [
+                exploreCompetitionFixture({
+                  competition: { id: "comp-1", name: "Liga Refusal Test" },
+                }),
+              ],
+            });
+          }
+          if (exploreCall === 2) {
             return Response.json(
               { code: "authorization.forbidden", messageKey: "errors.authorization.forbidden" },
               { status: 403 },
             );
           }
-          return Response.json({
-            total: 2,
-            nextCursor: "cursor-2",
-            items: [
-              exploreCompetitionFixture({
-                competition: { id: "comp-1", name: "Liga Refusal Test" },
-              }),
-            ],
-          });
+          return Response.json(
+            { code: "api.unavailable", messageKey: "errors.api.unavailable" },
+            { status: 503 },
+          );
         }
         if (url.pathname.endsWith("/organizations/mine")) {
           return Response.json({ memberships: [] });
@@ -322,5 +330,12 @@ describe("Explore competitions refusal handling on paginated active query", () =
     await waitFor(() => expect(screen.queryByText("Liga Refusal Test")).toBeNull());
     expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
     expect(await screen.findByRole("alert")).toBeTruthy();
+
+    // Retry fails with transient 503 -> pre-403 cards must remain gone.
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(exploreCall).toBe(3));
+    expect(screen.queryByText("Liga Refusal Test")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
+    expect(screen.getByRole("alert")).toBeTruthy();
   });
 });

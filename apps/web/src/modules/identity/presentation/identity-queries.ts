@@ -98,6 +98,7 @@ export function useSaveActorPreferencesMutation() {
   const preferencesKey = queryKeys.identity.preferences();
 
   return useMutation({
+    scope: { id: "identity.actor-preferences" },
     mutationKey: [...preferencesKey, "write"] as const,
     mutationFn: (input: ActorPreferencesDto) => identityBrowserClient.saveActorPreferences(input),
     onMutate: (input) =>

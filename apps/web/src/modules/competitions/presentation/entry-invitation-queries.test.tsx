@@ -110,9 +110,9 @@ describe("revoking a sent entry invitation", () => {
     ]);
   });
 
-  it("keeps the invitation pending and marks an error when revoking fails", async () => {
+  it("keeps the invitation pending, marks an error, and invalidates the sent list when revoking fails", async () => {
     revokeEntryInvitation.mockRejectedValue(new Error("already decided"));
-    const { result, statuses } = renderCommands();
+    const { queryClient, result, statuses } = renderCommands();
 
     await act(() => result.current.revoke.mutateAsync("a").catch(() => undefined));
 
@@ -120,6 +120,7 @@ describe("revoking a sent entry invitation", () => {
       ["a", "pending"],
       ["b", "pending"],
     ]);
+    expect(queryClient.getQueryState(sentKey)?.isInvalidated).toBe(true);
     await waitFor(() => expect(result.current.revoke.isError).toBe(true));
   });
 
@@ -159,6 +160,44 @@ describe("revoking a sent entry invitation", () => {
       ["a", "pending"],
       ["b", "pending"],
     ]);
+  });
+
+  it("refreshes the sent list when an invite confirms before the initial list load finishes", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    let listCalls = 0;
+    listSentEntryInvitations.mockImplementation(() => {
+      listCalls += 1;
+      if (listCalls === 1) {
+        return new Promise<ListSentEntryInvitationsResponse>(() => undefined);
+      }
+      return Promise.resolve({ invitations: [invitation("new"), invitation("existing")] });
+    });
+    inviteTeamCaptain.mockResolvedValue(invitation("new"));
+
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useEntryInvitationCommands("org-1", "competition-1"), {
+      wrapper,
+    });
+
+    // Initial list GET is still pending (no cached list yet)
+    void queryClient
+      .fetchQuery({
+        queryKey: sentKey,
+        queryFn: ({ signal }) => listSentEntryInvitations({ signal }),
+      })
+      .catch(() => undefined);
+
+    await act(async () => {
+      await result.current.invite.mutateAsync({
+        inviteeActorId: "actor-new",
+        inviteeLabel: "Capitán new",
+        message: null,
+      });
+    });
+
+    expect(queryClient.getQueryState(sentKey)?.isInvalidated).toBe(true);
   });
 
   it("shows Procesando… on the pending row while revocation waits for server confirmation", async () => {

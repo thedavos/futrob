@@ -358,4 +358,42 @@ describe("private competition route loader preloads", () => {
     preloadCompetitionRankings(teamOnlyClient, params);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it("does not let an error on an unrelated permission query block Fixture preload", async () => {
+    session.mockReturnValue(settledSession());
+    const client = createAppQueryClient();
+    seedAuthorizedCompetitionAccess(client);
+    // Simulate a 503 error on a statistics-only effective-access query for the same competition.
+    await client
+      .fetchQuery({
+        queryKey: queryKeys.authorization.effectiveAccess(
+          { organizationId: ORG_ID, competitionId: COMP_ID },
+          [STATISTICS_PERMISSION.read],
+        ),
+        retry: false,
+        queryFn: () => Promise.reject(new Error("effective-access:503")),
+      })
+      .catch(() => undefined);
+
+    const fixtureReads: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), "https://web.test");
+        if (url.pathname.endsWith("/fixture")) {
+          fixtureReads.push(url.pathname);
+          return Response.json(swissFixture);
+        }
+        return Response.json({}, { status: 404 });
+      }),
+    );
+
+    // Rankings requires statistics.read -> still blocked by the erroring statistics probe.
+    preloadCompetitionRankings(client, { orgId: ORG_ID, competitionId: COMP_ID });
+    expect(fixtureReads).toHaveLength(0);
+
+    // Fixture requires competitions.read -> allowed because the shell probe has a fresh allow.
+    preloadCompetitionFixture(client, { orgId: ORG_ID, competitionId: COMP_ID });
+    await waitFor(() => expect(fixtureReads).toHaveLength(1));
+  });
 });

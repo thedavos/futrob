@@ -60,6 +60,8 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
       inviteTeamCaptain(organizationId, competitionId, input),
     onSuccess: async (created) => {
       await queryClient.cancelQueries({ queryKey: sentKey, exact: true });
+      const hadCachedList =
+        queryClient.getQueryData<ListSentEntryInvitationsResponse>(sentKey) !== undefined;
       queryClient.setQueryData<ListSentEntryInvitationsResponse>(sentKey, (current) => {
         if (!current) return { invitations: [created] };
         const exists = current.invitations.some((item) => item.id === created.id);
@@ -69,14 +71,18 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
             : [created, ...current.invitations],
         };
       });
-      await queryClient.invalidateQueries({
-        queryKey: [...sentKey, "invitee-search"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...sentKey, "invitee-search"] }),
+        ...(hadCachedList ? [] : [refreshSent()]),
+      ]);
     },
   });
   const revoke = useMutation({
     mutationFn: (invitationId: string) =>
       revokeEntryInvitation(organizationId, competitionId, invitationId),
+    onError: () => {
+      void refreshSent();
+    },
     onSuccess: async (_result, invitationId) => {
       const respondedAt = new Date().toISOString();
       await queryClient.cancelQueries({ queryKey: sentKey, exact: true });

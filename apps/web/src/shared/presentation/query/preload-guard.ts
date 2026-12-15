@@ -102,6 +102,8 @@ const competitionScopeKeySchema = z.object({
   encounterId: z.string().optional(),
 });
 
+const permissionListKeySchema = z.array(z.string());
+
 /**
  * Verifies from already-cached, fresh `effective-access` reads that `actorId` is authorized for
  * `permission` within `(organizationId, competitionId)` before a route loader prefetches private
@@ -132,7 +134,11 @@ export function hasAuthorizedCompetitionPreloadScope(
   for (const query of accessQueries) {
     if (query.state.status === "error") {
       const scopeEntry = competitionScopeKeySchema.safeParse(query.queryKey[2]);
+      const queriedPermissions = permissionListKeySchema.safeParse(query.queryKey[3]);
+      const coversPermission =
+        !queriedPermissions.success || queriedPermissions.data.includes(input.permission);
       if (
+        coversPermission &&
         scopeEntry.success &&
         scopeEntry.data.organizationId === input.organizationId &&
         scopeEntry.data.competitionId === input.competitionId &&

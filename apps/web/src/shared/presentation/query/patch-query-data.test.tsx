@@ -13,6 +13,7 @@ import type {
   MemberAccessGrantDto,
 } from "@futrob/api-contracts";
 import { purgeCachedIdentity } from "./identity-change.ts";
+import { beginOptimisticQueryPatch } from "./patch-query-data.ts";
 import { queryKeys } from "./query-keys.ts";
 import { useSaveActorPreferencesMutation } from "@/modules/identity/presentation/identity-queries.ts";
 import { identityBrowserClient } from "@/modules/identity/presentation/identity-browser-client.ts";
@@ -165,10 +166,11 @@ describe("optimistic UI rollback under overlapping preference writes", () => {
     });
   });
 
-  it("preserves a newer confirmed write when an older overlapping write settles later", async () => {
+  it("serializes overlapping sidebarLayout saves across mounts so cache matches the server's final write", async () => {
     const first = deferred<ActorPreferencesDto>();
     const second = deferred<ActorPreferencesDto>();
-    vi.spyOn(identityBrowserClient, "saveActorPreferences")
+    const saveSpy = vi
+      .spyOn(identityBrowserClient, "saveActorPreferences")
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
 
@@ -178,31 +180,57 @@ describe("optimistic UI rollback under overlapping preference writes", () => {
     const key = queryKeys.identity.preferences();
     queryClient.setQueryData<ActorPreferencesDto>(key, { sidebarLayout: "navigation" });
 
-    const { result } = renderHook(
-      () => ({
-        first: useSaveActorPreferencesMutation(),
-        second: useSaveActorPreferencesMutation(),
-      }),
-      { wrapper: createWrapper(queryClient) },
-    );
+    const mountA = renderHook(() => useSaveActorPreferencesMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+    const mountB = renderHook(() => useSaveActorPreferencesMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
 
-    // 1. Older write starts ("pending-queue"), then newer write starts ("navigation")
-    act(() => result.current.first.mutate({ sidebarLayout: "pending-queue" }));
-    act(() => result.current.second.mutate({ sidebarLayout: "navigation" }));
+    // Mount A starts saving "pending-queue", then Mount B saves "navigation" while A is in flight.
+    act(() => mountA.result.current.mutate({ sidebarLayout: "pending-queue" }));
+    act(() => mountB.result.current.mutate({ sidebarLayout: "navigation" }));
+
+    // Shared mutation scope serializes the network writes so B does not race ahead of A.
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
     expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("navigation");
 
-    // 2. Newer write confirms FIRST -> must NOT replay older pending write ("pending-queue")
+    await act(async () => {
+      first.resolve({ sidebarLayout: "pending-queue" });
+    });
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2));
+    // While B is in flight, optimistic "navigation" remains visible without flickering back.
+    expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("navigation");
+
     await act(async () => {
       second.resolve({ sidebarLayout: "navigation" });
     });
-    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+    await waitFor(() => expect(mountB.result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("navigation");
+  });
+
+  it("preserves a newer confirmed patch when an older overlapping patch settles out of order", () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity } },
+    });
+    const key = queryKeys.identity.preferences();
+    queryClient.setQueryData<ActorPreferencesDto>(key, { sidebarLayout: "navigation" });
+
+    const older = beginOptimisticQueryPatch<ActorPreferencesDto>(queryClient, key, (current) => ({
+      ...current,
+      sidebarLayout: "pending-queue",
+    }));
+    const newer = beginOptimisticQueryPatch<ActorPreferencesDto>(queryClient, key, (current) => ({
+      ...current,
+      sidebarLayout: "navigation",
+    }));
+
+    // Newer confirms first -> must NOT replay older pending patch ("pending-queue").
+    newer.commit({ sidebarLayout: "navigation" });
     expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("navigation");
 
-    // 3. Older write later fails (or settles late) -> newer confirmed choice stays intact
-    await act(async () => {
-      first.reject(new Error("late failure"));
-    });
-    await waitFor(() => expect(result.current.first.isError).toBe(true));
+    // Older later fails or settles late -> newer confirmed choice stays intact.
+    older.rollback();
     expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("navigation");
   });
 
