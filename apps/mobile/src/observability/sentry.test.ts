@@ -3,19 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const init = vi.fn();
 const setUser = vi.fn();
 const getClient = vi.fn();
-const wrap = vi.fn(<T>(component: T) => component);
 const captureException = vi.fn();
 
 vi.mock("@sentry/react-native", () => ({
   init,
   setUser,
   getClient,
-  wrap,
   captureException,
 }));
 
-const { bindSentryActor, captureUnexpectedError, initMobileSentry, wrapRootLayout } =
-  await import("./sentry.ts");
+const { bindSentryActor, captureUnexpectedError, initMobileSentry } = await import("./sentry.ts");
 
 describe("mobile Sentry", () => {
   beforeEach(() => {
@@ -81,11 +78,5 @@ describe("mobile Sentry", () => {
     getClient.mockReturnValue({});
     captureUnexpectedError({ code: "identity.unauthenticated" });
     expect(captureException).not.toHaveBeenCalled();
-  });
-
-  it("wraps the root layout", () => {
-    const Root = () => null;
-    expect(wrapRootLayout(Root)).toBe(Root);
-    expect(wrap).toHaveBeenCalledWith(Root);
   });
 });

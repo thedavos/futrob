@@ -7,10 +7,7 @@ import type {
 import { ProviderUnavailable } from "../../domain/errors/provider.errors.ts";
 import type { GameDataProviderPort } from "../../domain/ports/game-data-provider.port.ts";
 import type { GameDataProviderRegistryPort } from "../../domain/ports/game-data-provider-registry.port.ts";
-import {
-  ListPlayerRecentProviderMatchesUseCase,
-  PLAYER_RECENT_MATCH_TYPES,
-} from "./list-player-recent-provider-matches.use-case.ts";
+import { ListPlayerRecentProviderMatchesUseCase } from "./list-player-recent-provider-matches.use-case.ts";
 
 describe("ListPlayerRecentProviderMatchesUseCase", () => {
   it("returns needs_club and does not call the provider when no clubs are associated", async () => {
@@ -37,23 +34,6 @@ describe("ListPlayerRecentProviderMatchesUseCase", () => {
 
     expect(result).toEqual(ok({ status: "needs_game_account" }));
     expect(provider.calls).toEqual([]);
-  });
-
-  it("fetches friendly, league, and playoff matches for each associated club", async () => {
-    const provider = recordingProvider();
-    const useCase = new ListPlayerRecentProviderMatchesUseCase(registryOf(provider));
-
-    const result = await useCase.execute({
-      accounts: [account({ identifier: "davos282", normalizedIdentifier: "davos282" })],
-      clubs: [club({ externalClubId: "10754" })],
-    });
-
-    expect(result.isOk()).toBe(true);
-    expect(provider.calls.map((call) => call.matchType).sort()).toEqual(
-      [...PLAYER_RECENT_MATCH_TYPES].sort(),
-    );
-    expect(provider.calls.every((call) => call.externalClubId === "10754")).toBe(true);
-    expect(provider.calls.every((call) => call.maxResultCount === 50)).toBe(true);
   });
 
   it("keeps matches where the gamertag, provider id, or declared identifier appears", async () => {

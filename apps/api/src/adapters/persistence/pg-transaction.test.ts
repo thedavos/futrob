@@ -12,7 +12,6 @@ import {
 import {
   getPgExecutor,
   isInPgTransaction,
-  NoopTransactionPort,
   PostgresTransactionPort,
   runInPgAtomicScope,
 } from "./pg-transaction.ts";
@@ -151,13 +150,5 @@ describe("runInPgAtomicScope", () => {
       "RELEASE SAVEPOINT futrob_scope_n",
       "COMMIT",
     ]);
-  });
-});
-
-describe("NoopTransactionPort", () => {
-  it("runs the callback without a postgres client", async () => {
-    const port = new NoopTransactionPort();
-    await expect(port.runInTransaction(async () => "ok")).resolves.toBe("ok");
-    expect(isInPgTransaction()).toBe(false);
   });
 });

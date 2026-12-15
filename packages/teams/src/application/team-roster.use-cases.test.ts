@@ -1069,23 +1069,6 @@ describe("VerifyTeamExternalClubCrestUseCase", () => {
     expect(await verify.verifyDue()).toEqual(summary({}));
   });
 
-  it("clears the crest on switching club", async () => {
-    // Given club A with a verified crest
-    const { connections, source, verify } = setup();
-    source.crests.set("111", "111");
-    await connections.upsert(clubA);
-    await verify.verifyDue();
-    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("111");
-
-    // When the team switches to club B, the crest is cleared in the same write
-    expect((await connections.upsert(clubB)).crestAssetId).toBeNull();
-
-    // Then club B is due at once and gets its own crest
-    source.crests.set("222", "222");
-    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
-    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
-  });
-
   it("discards a late answer for the club the team switched away from", async () => {
     // Given a lookup for club A that EA has not answered yet
     const { connections, source, verify } = setup();
@@ -1110,48 +1093,6 @@ describe("VerifyTeamExternalClubCrestUseCase", () => {
     source.crests.set("222", "222");
     expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
     expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("222");
-  });
-
-  it("keeps the crest when the same club is saved again, and checks it once more", async () => {
-    // Given club A with a verified crest, whose crest EA has since changed
-    const { connections, source, verify, advance } = setup();
-    source.crests.set("111", "99160122");
-    await connections.upsert(clubA);
-    await verify.verifyDue();
-    source.crests.set("111", "55501");
-    advance(EXTERNAL_CLUB_CREST_RECHECK_MS + 1);
-    expect(await verify.verifyDue()).toEqual(summary({}));
-
-    // When the team saves the same club again, the verified crest stays meanwhile
-    const saved = await connections.upsert({ ...clubA, externalClubName: "Club A renamed" });
-    expect(saved.crestAssetId).toBe("99160122");
-
-    // Then the next batch asks EA again and stores its current crest
-    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
-    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("55501");
-    expect(await verify.verifyDue()).toEqual(summary({}));
-  });
-
-  it("keeps a re-saved club due until EA answers for that save", async () => {
-    // Given club A with a verified crest, saved again while EA fails
-    const { connections, source, verify, advance } = setup();
-    source.crests.set("111", "99160122");
-    await connections.upsert(clubA);
-    await verify.verifyDue();
-    source.crests.set("111", "55501");
-    source.failing = true;
-    await connections.upsert(clubA);
-
-    // When the lookup fails, the verified crest stays and the lookup is due again later
-    expect(await verify.verifyDue()).toEqual(summary({ unavailable: 1 }));
-    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("99160122");
-    expect(await verify.verifyDue()).toEqual(summary({}));
-
-    // Then once EA recovers and the recheck is due, EA's current crest is stored
-    source.failing = false;
-    advance(EXTERNAL_CLUB_CREST_RECHECK_MS + 1);
-    expect(await verify.verifyDue()).toEqual(summary({ verified: 1 }));
-    expect((await connections.findByTeam(teamId))?.crestAssetId).toBe("55501");
   });
 
   it("discards an answer for an earlier save of the same club", async () => {

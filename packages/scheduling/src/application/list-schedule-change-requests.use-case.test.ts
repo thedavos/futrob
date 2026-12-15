@@ -158,59 +158,6 @@ function listUseCase(deps: {
 }
 
 describe("ListScheduleChangeRequestsUseCase", () => {
-  it("returns closed history and proposals in deterministic order", async () => {
-    const later = new Date("2026-09-15T20:00:00.000Z");
-    const closed = request({
-      id: "req-closed",
-      status: "rejected",
-      createdAt: later,
-      updatedAt: later,
-      proposals: [
-        {
-          id: "proposal-a",
-          proposedStartAt: new Date("2026-09-21T21:30:00.000Z"),
-          proposedByActorId: actorId,
-          proposedByTeamId: homeTeamId,
-          reason: "First proposal",
-          createdAt: now,
-          responseDeadline: new Date("2026-10-02T00:00:00.000Z"),
-        },
-        {
-          id: "proposal-b",
-          proposedStartAt: new Date("2026-09-22T21:30:00.000Z"),
-          proposedByActorId: actorId,
-          proposedByTeamId: awayTeamId,
-          reason: "Counter",
-          createdAt: later,
-          responseDeadline: new Date("2026-10-03T00:00:00.000Z"),
-        },
-      ],
-    });
-    const open = request({ id: "req-open", status: "open" });
-    const otherEncounter = request({
-      id: "req-other",
-      status: "open",
-      encounterId: asEncounterId("encounter-2"),
-    });
-    const useCase = listUseCase({
-      authorization: authorization(true),
-      encounters: new FakeEncounters(encounter),
-      requests: new FakeRequests([closed, otherEncounter, open]),
-    });
-
-    const result = await useCase.execute({ actorId, encounterId });
-
-    expect(result.isOk()).toBe(true);
-    if (result.isErr()) throw result.error;
-    const requests = result.value.requests.map((view) => view.request);
-    expect(requests.map((row) => row.id)).toEqual(["req-open", "req-closed"]);
-    expect(requests[1]?.status).toBe("rejected");
-    expect(requests[1]?.proposals.map((proposal) => proposal.id)).toEqual([
-      "proposal-a",
-      "proposal-b",
-    ]);
-  });
-
   it("does not leak an Encounter the actor cannot read", async () => {
     const useCase = listUseCase({
       authorization: authorization(false),

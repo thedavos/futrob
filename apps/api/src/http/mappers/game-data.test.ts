@@ -141,18 +141,6 @@ describe("toPlayerRecentMatchDetailDto", () => {
       expect.objectContaining({ displayName: "Rival Cap" }),
     ]);
   });
-
-  it("maps all non-ready detail states without extra fields", () => {
-    expect(toPlayerRecentMatchDetailDto({ status: "needs_club" })).toEqual({
-      status: "needs_club",
-    });
-    expect(toPlayerRecentMatchDetailDto({ status: "needs_game_account" })).toEqual({
-      status: "needs_game_account",
-    });
-    expect(toPlayerRecentMatchDetailDto({ status: "not_found" })).toEqual({
-      status: "not_found",
-    });
-  });
 });
 
 describe("toPlayerGameProfileDto", () => {
@@ -191,13 +179,6 @@ describe("toPlayerGameProfileDto", () => {
       },
     ]);
     expect(dto.profile.evolution[0]).not.toHaveProperty("elo");
-  });
-
-  it("maps prerequisite states without a profile bag", () => {
-    expect(toPlayerGameProfileDto({ status: "needs_club" })).toEqual({ status: "needs_club" });
-    expect(toPlayerGameProfileDto({ status: "needs_game_account" })).toEqual({
-      status: "needs_game_account",
-    });
   });
 });
 

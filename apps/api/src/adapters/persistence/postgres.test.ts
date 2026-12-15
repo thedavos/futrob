@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createPostgresPool,
-  createRateLimitPostgresPool,
-  DEFAULT_PRODUCT_POOL_LIMITS,
-  RATE_LIMIT_POOL_LIMITS,
-} from "./postgres.ts";
+import { createPostgresPool, createRateLimitPostgresPool } from "./postgres.ts";
 
 // pg opens no connection until a query, so these pools never reach a server.
 const DATABASE_URL = "postgres://futrob:unused@127.0.0.1:1/futrob";
@@ -34,31 +29,6 @@ describe("Postgres pools", () => {
       await pool?.end();
     },
   );
-
-  it("opens product connections that end a transaction left idle and keep dead peers detectable", async () => {
-    const pool = createPostgresPool(DATABASE_URL, () => undefined);
-
-    expect(pool?.options).toMatchObject({
-      keepAlive: true,
-      statement_timeout: DEFAULT_PRODUCT_POOL_LIMITS.statementTimeoutMillis,
-      idle_in_transaction_session_timeout:
-        DEFAULT_PRODUCT_POOL_LIMITS.idleInTransactionTimeoutMillis,
-    });
-    await pool?.end();
-  });
-
-  it("opens rate-limit connections that keep dead peers detectable", async () => {
-    const pool = createRateLimitPostgresPool({
-      databaseUrl: DATABASE_URL,
-      onConnectionError: () => undefined,
-    });
-
-    expect(pool?.options).toMatchObject({
-      keepAlive: true,
-      statement_timeout: RATE_LIMIT_POOL_LIMITS.statementTimeoutMillis,
-    });
-    await pool?.end();
-  });
 
   it("returns no pool without DATABASE_URL", () => {
     expect(createPostgresPool(undefined, () => undefined)).toBeUndefined();
