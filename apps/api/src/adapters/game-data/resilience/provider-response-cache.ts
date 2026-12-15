@@ -73,6 +73,23 @@ export class InMemoryProviderResponseCache implements ProviderResponseCache {
 export class PostgresProviderResponseCache implements ProviderResponseCache {
   constructor(private readonly pool: Pool) {}
 
+  async purgeExpiredProfiles(now: Date, batchSize = 500): Promise<number> {
+    const result = await this.pool.query(
+      `WITH expired AS (
+         SELECT cache_key FROM provider_response_cache
+         WHERE provider_key = 'ea-clubs' AND operation = 'profile-matches'
+           AND (fresh_until IS NULL OR fresh_until <= $1)
+           AND (refresh_token IS NULL OR refresh_lease_expires_at <= $1)
+         ORDER BY fresh_until NULLS FIRST
+         LIMIT $2 FOR UPDATE SKIP LOCKED
+       )
+       DELETE FROM provider_response_cache AS cache
+       USING expired WHERE cache.cache_key = expired.cache_key`,
+      [now.toISOString(), batchSize],
+    );
+    return result.rowCount ?? 0;
+  }
+
   async read(key: string): Promise<ProviderCacheEntry<unknown> | null> {
     const result = await getPgExecutor(this.pool).query(
       `SELECT value_json, fresh_until, stale_until

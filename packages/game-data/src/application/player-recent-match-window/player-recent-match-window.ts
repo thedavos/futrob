@@ -57,6 +57,7 @@ export class PlayerRecentMatchWindowLoader {
 
   async load(
     input: LoadPlayerRecentMatchWindowInput,
+    purpose?: "player-profile",
   ): Promise<Result<PlayerRecentMatchWindow, ProviderError>> {
     const listed = new Map<string, PlayerRecentProviderMatch>();
     let fetchedCount = 0;
@@ -66,13 +67,14 @@ export class PlayerRecentMatchWindowLoader {
       const provider = this.registry.list().find((candidate) => candidate.key === club.providerKey);
       if (!provider) continue;
       for (const matchType of PLAYER_RECENT_MATCH_TYPES) {
-        const result = await provider.getRecentMatches({
+        const request = {
           externalClubId: club.externalClubId,
           platform: club.platform,
           gameEdition: club.gameEdition,
           matchType,
           maxResultCount: MAX_RECENT_MATCHES,
-        });
+        };
+        const result = await provider.getRecentMatches(purpose ? { ...request, purpose } : request);
         if (!result.isOk()) {
           lastError = result.error;
           continue;

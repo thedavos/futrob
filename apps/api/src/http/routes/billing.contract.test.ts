@@ -2,7 +2,7 @@ import {
   createOrganizationResponseSchema,
   listPublicPlansResponseSchema,
 } from "@futrob/api-contracts";
-import { asActorId } from "@futrob/shared-kernel";
+import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
 import {
@@ -18,8 +18,8 @@ const ORGANIZER = "actor-billing-organizer";
 const SUPERUSER = "actor-billing-superuser";
 const OUTSIDER = "actor-billing-outsider";
 
-async function setup() {
-  const { app, modules } = buildAppWithModules(stubFetch);
+async function setup(clock?: { now(): Date }) {
+  const { app, modules } = buildAppWithModules(stubFetch, [], { clock });
   await modules.organizations.repositories.platformRoles.assignSuperuser({
     actorId: asActorId(SUPERUSER),
     role: "superuser",
@@ -33,7 +33,7 @@ async function setup() {
   });
   const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
   const planPath = `/api/v1/organizations/${organizationId}/billing/plan`;
-  return { app, organizationId, planPath };
+  return { app, modules, organizationId, planPath };
 }
 
 describe("billing HTTP contract", () => {
@@ -222,5 +222,126 @@ describe("billing HTTP contract", () => {
     });
     await expectMatchesOpenApi(exhausted, "post", "/internal/game-data/sync-jobs");
     expect((await enqueue("club-0")).status).toBe(202);
+  });
+});
+
+describe("Player Plus", () => {
+  it("requires the creator, current organizer role, effective plan and personal consent", async () => {
+    const { app, modules, organizationId, planPath } = await setup();
+    const api = "/api/v1/players/me/plan";
+    const set = (actor: string, enabled: boolean) =>
+      app.request(api, {
+        method: "PUT",
+        headers: serviceHeaders(actor),
+        body: JSON.stringify({ enabled }),
+      });
+    const read = async () =>
+      (await app.request(api, { headers: serviceHeaders(ORGANIZER) })).json();
+    const plan = async (planKey: string) =>
+      expect(
+        (
+          await app.request(planPath, {
+            method: "PUT",
+            headers: serviceHeaders(SUPERUSER),
+            body: JSON.stringify({ planKey, state: { status: "active" }, reason: "test" }),
+          })
+        ).status,
+      ).toBe(200);
+    expect((await set(ORGANIZER, true)).status).toBe(403);
+    await plan("pro");
+    expect(await read()).toMatchObject({ active: false, eligible: true, optedIn: false });
+    const members = modules.organizations.repositories.memberships;
+    const id = asOrganizationId(organizationId);
+    await members.add({
+      organizationId: id,
+      actorId: asActorId(OUTSIDER),
+      role: "organizer",
+      createdAt: new Date(),
+    });
+    expect((await set(OUTSIDER, true)).status).toBe(403);
+    const activation = await set(ORGANIZER, true);
+    await expectMatchesOpenApi(activation.clone(), "put", "/players/me/plan");
+    expect(await activation.json()).toMatchObject({ active: true, personal: false });
+    await plan("league");
+    expect(await read()).toMatchObject({ active: true });
+    await members.updateRole({
+      organizationId: id,
+      actorId: asActorId(ORGANIZER),
+      role: "staff",
+      createdAt: new Date(),
+    });
+    expect(await read()).toMatchObject({ active: false, eligible: false });
+    await members.updateRole({
+      organizationId: id,
+      actorId: asActorId(ORGANIZER),
+      role: "organizer",
+      createdAt: new Date(),
+    });
+    expect(await read()).toMatchObject({ active: true });
+    await plan("free");
+    expect(await read()).toMatchObject({ active: false });
+    expect((await set(ORGANIZER, false)).status).toBe(200);
+    await plan("pro");
+    expect(await read()).toMatchObject({ active: false });
+  });
+
+  it("times personal trials on the server, denies unauthorized inspection and reports cancellation history", async () => {
+    let now = new Date("2026-10-22T12:00:00Z");
+    const { app } = await setup({ now: () => now });
+    const path = "/api/v1/billing/player-plus";
+    const inspect = (actor = SUPERUSER) =>
+      app.request(path + "?actorId=" + OUTSIDER, { headers: serviceHeaders(actor) });
+    const change = (state: { status: string; trialEndsAt?: string }) =>
+      app.request(path, {
+        method: "PUT",
+        headers: serviceHeaders(SUPERUSER),
+        body: JSON.stringify({ actorId: OUTSIDER, state, reason: "beta" }),
+      });
+    expect((await inspect(ORGANIZER)).status).toBe(403);
+    expect((await inspect(OUTSIDER)).status).toBe(403);
+    expect(await (await inspect()).json()).toMatchObject({ state: null, recentChanges: [] });
+    expect((await change({ status: "trialing", trialEndsAt: "2099-01-01T00:00:00Z" })).status).toBe(
+      400,
+    );
+    expect((await change({ status: "trialing" })).status).toBe(200);
+    now = new Date("2026-10-23T12:00:00Z");
+    expect((await change({ status: "trialing" })).status).toBe(200);
+    const trial = { status: "trialing", trialEndsAt: "2026-11-05T12:00:00.000Z" };
+    expect(await (await inspect()).json()).toMatchObject({ state: trial, personal: true });
+    now = new Date(trial.trialEndsAt);
+    expect(await (await inspect()).json()).toMatchObject({ state: trial, personal: false });
+    expect((await change({ status: "canceled" })).status).toBe(200);
+    const response = await inspect();
+    await expectMatchesOpenApi(response.clone(), "get", "/billing/player-plus");
+    expect(await response.json()).toMatchObject({
+      state: { status: "canceled" },
+      personal: false,
+      recentChanges: [
+        {
+          before: { state: trial },
+          after: { state: { status: "canceled" } },
+          changedByActorId: SUPERUSER,
+          reason: "beta",
+        },
+        { before: null, after: { state: trial } },
+      ],
+    });
+  });
+
+  it("keeps manual personal subscriptions separate from organization access", async () => {
+    const { app } = await setup();
+    const assign = (actor: string, status: string) =>
+      app.request("/api/v1/billing/player-plus", {
+        headers: serviceHeaders(actor),
+        method: "PUT",
+        body: JSON.stringify({ actorId: OUTSIDER, state: { status }, reason: "beta" }),
+      });
+    const read = async () =>
+      (await app.request("/api/v1/players/me/plan", { headers: serviceHeaders(OUTSIDER) })).json();
+    expect((await assign(ORGANIZER, "active")).status).toBe(403);
+    expect((await assign(SUPERUSER, "active")).status).toBe(200);
+    expect(await read()).toMatchObject({ active: true, personal: true, eligible: false });
+    expect((await assign(SUPERUSER, "canceled")).status).toBe(200);
+    expect(await read()).toMatchObject({ active: false, personal: false });
   });
 });

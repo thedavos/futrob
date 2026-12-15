@@ -11,6 +11,7 @@ import {
   type GetMyStatisticsQuery,
   type PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
+import { clientHttpErrorSchema } from "@/shared/infrastructure/http/client-http-error.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   statisticsBrowserClient,
@@ -101,6 +102,46 @@ export function useMyGameProfileQuery(
     enabled,
     retry: false,
   });
+}
+
+function accessDenied(error: Error | null) {
+  if (!error) return false;
+  const status = clientHttpErrorSchema.safeParse(error).data?.status;
+  return status === 401 || status === 403;
+}
+
+export function usePlayerStatisticsProfile(
+  filters: Omit<GetMyGameProfileQueryInput, "includeInsights">,
+  profileReady: boolean,
+  active: boolean,
+  scope?: string,
+) {
+  // Each selection has its own basic profile, even if billing was already resolved.
+  const basic = useMyGameProfileQuery(filters, profileReady, scope);
+  const compare =
+    profileReady &&
+    active &&
+    !accessDenied(basic.error) &&
+    !basic.isPlaceholderData &&
+    basic.data?.status === "ready";
+  const plus = useMyGameProfileQuery(
+    { ...filters, includeInsights: "true" },
+    compare && !basic.isFetching,
+    scope,
+  );
+  const denied = accessDenied(plus.error);
+  const useComparison = compare && !plus.isPlaceholderData && (plus.isSuccess || denied);
+  const insights =
+    useComparison && plus.isSuccess && plus.data.status === "ready"
+      ? plus.data.insights
+      : undefined;
+  const profileQuery = useComparison ? plus : basic;
+  return {
+    profileQuery,
+    data: profileReady && !accessDenied(profileQuery.error) ? profileQuery.data : undefined,
+    insights,
+    comparisonFailure: compare && plus.isError && !denied ? plus : null,
+  };
 }
 
 export function recentMatchListSummary(

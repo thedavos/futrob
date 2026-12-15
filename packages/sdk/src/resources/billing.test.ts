@@ -20,6 +20,37 @@ const entitlements = {
 };
 
 describe("billing SDK resource", () => {
+  it("encodes the target account and leaves personal trial expiry to the server", async () => {
+    const actorId = "player+1&team=2";
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        const url = new URL(requestUrl(input));
+        expect(url.pathname).toBe("/api/v1/billing/player-plus");
+        if (init?.method === "PUT") {
+          expect(JSON.parse(String(init.body))).toEqual({
+            actorId,
+            state: { status: "trialing" },
+            reason: "beta",
+          });
+          return Response.json({ saved: true });
+        }
+        expect([...url.searchParams]).toEqual([["actorId", actorId]]);
+        return Response.json({ personal: false, state: null, recentChanges: [] });
+      }),
+    });
+    expect((await client.billing.getPlayerPlus(actorId)).state).toBeNull();
+    expect(
+      (
+        await client.billing.assignPlayerPlus({
+          actorId,
+          state: { status: "trialing" },
+          reason: "beta",
+        })
+      ).saved,
+    ).toBe(true);
+  });
+
   it("reads the public catalog anonymously and assigns a plan with PUT", async () => {
     const requests: { url: string; method: string; authorization: string | null; body: unknown }[] =
       [];

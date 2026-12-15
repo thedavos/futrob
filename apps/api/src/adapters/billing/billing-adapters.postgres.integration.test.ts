@@ -15,7 +15,7 @@ import {
   CONTRACT_SUPERUSER,
 } from "./billing-adapters.contract.ts";
 import { PostgresActiveCompetitionCount } from "@/adapters/competitions/active-competition-count.query.ts";
-import { asOrganizationId } from "@futrob/shared-kernel";
+import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import { PostgresPlanCatalog } from "./plan-catalog.ts";
 import { PostgresPlanRequestRepository } from "./plan-requests.ts";
 import { PostgresQuotaLedger } from "./quota-ledger.ts";
@@ -35,6 +35,20 @@ describe.skipIf(!databaseUrl)("Postgres billing adapters", () => {
   });
   afterAll(async () => {
     await isolated?.drop();
+  });
+
+  it("stores opt-in per account without creating a paid subscription", async () => {
+    const store = new PostgresSubscriptionRepository(isolated.pool);
+    const a = asActorId("creator-a"),
+      b = asActorId("creator-b");
+    await seedActors(isolated.pool, a, b);
+    expect(await store.optedIn(a)).toBe(false);
+    await store.setOptIn(a, true, new Date());
+    expect(await store.optedIn(a)).toBe(true);
+    expect(await store.optedIn(b)).toBe(false);
+    expect(await store.findForActor(a)).toBeNull();
+    await store.setOptIn(a, false, new Date());
+    expect(await store.optedIn(a)).toBe(false);
   });
 
   async function freshTenants() {

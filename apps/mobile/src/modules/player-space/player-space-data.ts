@@ -1,3 +1,7 @@
+import { useCallback } from "react";
+import { AppState } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import {
   useInfiniteQuery,
   useMutation,
@@ -101,13 +105,71 @@ export function useRecentMatch(
   });
 }
 
-export function useGameProfile(externalClubId: string | undefined) {
+/** Recheck access without repeatedly fetching EA match data. */
+export function usePlayerPlusAccess(enabled: boolean) {
+  const generation = useSessionGeneration();
+  const plan = useQuery({
+    queryKey: mobileQueryKeys.playerSpace(generation, "player-plan"),
+    queryFn: ({ signal }) => guarded(() => getFutrobClient().billing.getPlayerPlan({ signal })),
+    enabled,
+    retry: false,
+    refetchInterval: 30_000,
+  });
+  const { refetch } = plan;
+  const refresh = useCallback(() => {
+    if (enabled) void refetch({ cancelRefetch: false });
+  }, [enabled, refetch]);
+  useFocusEffect(refresh);
+  useExternalSync(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => subscription.remove();
+  }, [refresh]);
+  return plan.isSuccess && plan.data.active;
+}
+
+function accessDenied(error: Error | null) {
+  return error instanceof FutrobApiError && (error.status === 401 || error.status === 403);
+}
+
+export function useGameProfile(externalClubId: string | undefined, active: boolean) {
+  // Always resolve the selected club's own profile before requesting the optional comparison.
+  const basic = useProfileQuery(externalClubId, false, true);
+  const compare = active && !accessDenied(basic.error) && basic.data?.status === "ready";
+  const plus = useProfileQuery(externalClubId, true, compare && !basic.isFetching);
+  const denied = accessDenied(plus.error);
+  const comparisonFailure = compare && plus.isError && !denied ? plus : null;
+  const profile = compare && (plus.isSuccess || denied) ? plus : basic;
+  const refreshFailure =
+    profile.isRefetchError && !accessDenied(profile.error) && profile.data.status === "ready"
+      ? profile
+      : null;
+  return { profile, comparisonFailure, refreshFailure };
+}
+
+function useProfileQuery(
+  externalClubId: string | undefined,
+  includeInsights: boolean,
+  enabled: boolean,
+) {
   const generation = useSessionGeneration();
   return useQuery({
-    queryKey: mobileQueryKeys.playerSpace(generation, "game-profile", externalClubId),
+    // A grant must not reuse a fresh free response that has no comparison.
+    queryKey: mobileQueryKeys.playerSpace(
+      generation,
+      "game-profile",
+      externalClubId,
+      includeInsights ? "plus" : "free",
+    ),
     queryFn: ({ signal }) =>
-      guarded(() => getFutrobClient().statistics.getMyGameProfile({ externalClubId }, { signal })),
-    enabled: externalClubId !== undefined,
+      guarded(() =>
+        getFutrobClient().statistics.getMyGameProfile(
+          includeInsights ? { externalClubId, includeInsights: "true" } : { externalClubId },
+          { signal },
+        ),
+      ),
+    enabled: externalClubId !== undefined && enabled,
     retry: false,
   });
 }

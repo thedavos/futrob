@@ -1,11 +1,16 @@
 import { View } from "react-native";
-import type { PlayerGameProfileDto } from "@futrob/api-contracts";
+import type { GetMyGameProfileResponse, PlayerGameProfileDto } from "@futrob/api-contracts";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { navigationCopy } from "@/modules/navigation/navigation-copy";
 import { theme } from "@/theme/theme";
 import { Card, EmptyState, ErrorState, List, ListItem, LoadingState, Screen, Text } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
-import { isUnauthorized, useGameProfile, usePersonalClub } from "./player-space-data";
+import {
+  isUnauthorized,
+  usePlayerPlusAccess,
+  useGameProfile,
+  usePersonalClub,
+} from "./player-space-data";
 import { LoginRedirect, PrerequisiteState } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
@@ -19,14 +24,19 @@ export function StatisticsScreen() {
   const copy = playerSpaceCopy(language);
   const destinations = navigationCopy(language).destinations;
   const personal = usePersonalClub();
-  const profile = useGameProfile(personal.clubId);
+  const active = usePlayerPlusAccess(personal.clubId !== undefined);
+  const { profile, comparisonFailure, refreshFailure } = useGameProfile(personal.clubId, active);
 
   if (isUnauthorized(personal.profile.error) || isUnauthorized(profile.error)) {
     return <LoginRedirect />;
   }
 
   function body() {
-    const failed = personal.profile.isError ? personal.profile : profile.isError ? profile : null;
+    const failed = personal.profile.isError
+      ? personal.profile
+      : profile.isError && !refreshFailure
+        ? profile
+        : null;
     if (failed) {
       return (
         <ErrorState
@@ -71,15 +81,36 @@ export function StatisticsScreen() {
       );
     }
     const stats = profile.data.profile;
-    if (stats.summary.matchesPlayed === 0) {
-      return (
-        <EmptyState
-          title={copy.statistics.emptyTitle}
-          description={copy.statistics.emptyDescription}
-        />
-      );
-    }
-    return <GameProfile profile={stats} copy={copy} />;
+    const insights = active ? profile.data.insights : undefined;
+    return (
+      <>
+        {stats.summary.matchesPlayed > 0 ? (
+          <GameProfile profile={stats} copy={copy} />
+        ) : insights?.status !== "partial" ? (
+          <EmptyState
+            title={copy.statistics.emptyTitle}
+            description={copy.statistics.emptyDescription}
+          />
+        ) : null}
+        {refreshFailure ? (
+          <ErrorState
+            title={copy.statistics.error}
+            retryLabel={copy.retry}
+            retrying={refreshFailure.isFetching}
+            onRetry={() => void refreshFailure.refetch()}
+          />
+        ) : null}
+        {comparisonFailure ? (
+          <ErrorState
+            title={copy.statistics.comparisonError}
+            retryLabel={copy.retry}
+            retrying={comparisonFailure.isFetching}
+            onRetry={() => void comparisonFailure.refetch()}
+          />
+        ) : null}
+        {insights ? <Comparison copy={copy} insights={insights} /> : null}
+      </>
+    );
   }
 
   return (
@@ -156,5 +187,40 @@ function GameProfile({ profile, copy }: { profile: PlayerGameProfileDto; copy: C
         </Card>
       ) : null}
     </>
+  );
+}
+
+function Comparison({
+  copy,
+  insights,
+}: {
+  copy: Copy;
+  insights: NonNullable<Extract<GetMyGameProfileResponse, { status: "ready" }>["insights"]>;
+}) {
+  const s = copy.statistics;
+  const format = new Intl.NumberFormat(copy.locale, { maximumFractionDigits: 2 });
+  const print = (n: number | null, percent = false) =>
+    n === null ? "—" : percent ? format.format(n * 100) + "%" : format.format(n);
+  return (
+    <Card title={s.compare}>
+      {insights.status === "ready" ? (
+        <View style={{ gap: theme.spacing[2] }}>
+          <Text color="muted-foreground">{s.previous}</Text>
+          {(["rating", "goals", "assists", "accuracy"] as const).map((k) => (
+            <Text key={k}>
+              {k === "accuracy" ? s.passes : s[k]} · {print(insights.previous[k], k === "accuracy")}{" "}
+              → {print(insights.current[k], k === "accuracy")}
+            </Text>
+          ))}
+          {insights.roles.map((row) => (
+            <Text key={row.role}>
+              {s.roles[row.role]} ({row.count}) · {s.rating} {print(row.rating)}
+            </Text>
+          ))}
+        </View>
+      ) : (
+        <Text>{insights.status === "partial" ? s.partial : s.few}</Text>
+      )}
+    </Card>
   );
 }

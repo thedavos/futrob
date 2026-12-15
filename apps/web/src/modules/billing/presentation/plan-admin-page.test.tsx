@@ -46,6 +46,7 @@ const subscription = {
 
 function serve(input: {
   readonly superuser: boolean;
+  readonly player?: () => Response;
   readonly queue?: () => Response | Promise<Response>;
   readonly assign?: (body: unknown) => Response;
 }) {
@@ -54,6 +55,12 @@ function serve(input: {
     if (url.pathname === "/api/v1/authorization/effective-access") {
       return Response.json(access(input.superuser));
     }
+    if (
+      url.pathname === "/api/v1/billing/player-plus" &&
+      input.player &&
+      url.searchParams.get("actorId") === "player-2"
+    )
+      return input.player();
     if (url.pathname === "/api/v1/billing/plan-requests" && input.queue) return input.queue();
     if (url.pathname === "/api/v1/organizations/org-9/billing/plan" && input.assign) {
       return input.assign(JSON.parse(String(init?.body)));
@@ -118,6 +125,30 @@ describe("plan admin page", () => {
     expect(screen.getByRole("heading", { name: "Solicitudes pendientes" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Plan pedido" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Asignar plan" })).toBeNull();
+  });
+
+  it("requires a fresh account lookup before editing a personal subscription", async () => {
+    serve({
+      superuser: true,
+      queue: () => Response.json(queued),
+      player: () =>
+        Response.json({
+          personal: false,
+          state: { status: "trialing", trialEndsAt: "2026-01-01T12:00:00.000Z" },
+          recentChanges: [],
+        }),
+    });
+    const user = userEvent.setup();
+    renderRoute();
+    const id = await screen.findByLabelText("ID de cuenta de Futrob");
+    await user.type(id, "player-2");
+    expect(screen.queryByText("Guardar Player Plus")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Consultar cuenta" }));
+    expect(await screen.findByText(/Prueba vencida/)).toBeTruthy();
+    expect(screen.getByText("Guardar Player Plus")).toBeTruthy();
+    await user.type(id, "0");
+    expect(screen.queryByText("Guardar Player Plus")).toBeNull();
+    expect(screen.queryByText(/Prueba vencida/)).toBeNull();
   });
 
   it("lists pending requests and assigns the requested plan with a reason", async () => {

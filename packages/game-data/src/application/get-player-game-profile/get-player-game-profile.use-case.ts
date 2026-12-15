@@ -1,6 +1,9 @@
 import { err, ok, type Result } from "@futrob/shared-kernel";
 import type { ProviderError } from "../../domain/errors/provider.errors.ts";
-import type { PlayerGameProfile } from "../../domain/policies/player-game-profile.ts";
+import type {
+  PlayerGameProfile,
+  PlayerGameAppearanceSample,
+} from "../../domain/policies/player-game-profile.ts";
 import { buildPlayerGameProfile } from "../../domain/policies/player-game-profile.ts";
 import { playerPitchRole } from "../../domain/policies/player-pitch-role.ts";
 import type { PlayerGameOutcome } from "../../domain/policies/player-attribute-overview.ts";
@@ -26,7 +29,13 @@ export interface GetPlayerGameProfileInput {
 export type PlayerGameProfileResult =
   | { readonly status: "needs_club" }
   | { readonly status: "needs_game_account" }
-  | { readonly status: "ready"; readonly profile: PlayerGameProfile };
+  | {
+      readonly status: "ready";
+      readonly profile: PlayerGameProfile;
+      readonly samples: readonly PlayerGameAppearanceSample[];
+      readonly partial: boolean;
+      readonly appearancesBeforeGap: number | null;
+    };
 
 export class GetPlayerGameProfileUseCase {
   private readonly windowLoader: PlayerRecentMatchWindowLoader;
@@ -41,13 +50,27 @@ export class GetPlayerGameProfileUseCase {
     if (input.clubs.length === 0) return ok({ status: "needs_club" });
     if (input.accounts.length === 0) return ok({ status: "needs_game_account" });
 
-    const window = await this.windowLoader.load(input);
+    const window = await this.windowLoader.load(input, "player-profile");
     if (!window.isOk()) return err(window.error);
-    const samples = window.value.matches
-      .flatMap((row) => samplesFromListedMatch(row))
-      .filter((sample) => isInPeriod(sample.occurredAt, input.period));
+    const selected = window.value.matches.filter((row) =>
+      isInPeriod(row.match.occurredAt, input.period),
+    );
+    const samples = selected.flatMap(samplesFromListedMatch);
+    // Rows are newest first. A missing lineup can hide an appearance, including on a tied timestamp.
+    const gap = selected.find(
+      (row) =>
+        row.kind === "not_played" &&
+        (row.match.metadata.completeness !== "complete" ||
+          !row.match.players.some((player) => player.externalClubId === row.listedExternalClubId)),
+    );
+    const appearancesBeforeGap = gap
+      ? samples.filter((sample) => sample.occurredAt > gap.match.occurredAt).length
+      : null;
     return ok({
       status: "ready",
+      samples,
+      appearancesBeforeGap,
+      partial: window.value.coverage === "partial",
       profile: buildPlayerGameProfile(samples, input.accounts[0]?.identifier ?? null),
     });
   }

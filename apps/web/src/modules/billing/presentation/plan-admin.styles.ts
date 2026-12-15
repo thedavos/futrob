@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 
 export const styles = stylex.create({
+  entry: { overflowWrap: "anywhere" },
   body: { display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem" },
   panel: { minWidth: 0, display: "flex", flexDirection: "column" },
   header: { padding: "1.25rem", gap: "0.5rem" },
