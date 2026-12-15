@@ -168,9 +168,13 @@ export function createQueryPersistence({
     });
   }
 
-  /** The session is gone: nothing stored for it may come back, in this tab or another. */
+  /**
+   * The session is gone: nothing stored for it may come back, in this tab or another. Only a
+   * session the shared epoch still names speaks for the store: once another tab changed the
+   * account, this tab's late `401` belongs to the old one, and its identity notice purges it.
+   */
   function onUnauthorizedSession(owner: Session, keep?: string) {
-    if (!current(owner) || owner.unauthorizedHandled) return;
+    if (!trusted(owner) || owner.unauthorizedHandled) return;
     owner.unauthorizedHandled = true;
     const purged = purgeEverywhere();
     dropPersistableAnswers(keep);

@@ -467,6 +467,49 @@ describe("query persistence", () => {
     channel.close();
   });
 
+  it("ignores a late 401 in a tab that has not yet heard another tab changed to B", async () => {
+    ensureIdentityEpoch(clock);
+    const channel = new BroadcastChannel("test-stale-tab-401");
+    const post = vi.spyOn(channel, "postMessage");
+    const tabA = new QueryClient();
+    persistenceFor(tabA, channel).start(ACTOR_A);
+    await settle();
+    let answer!: (error: Error) => void;
+    const lateRead = readKeepingRefusal(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          answer = reject;
+        }),
+      (error) => (error instanceof FutrobApiError ? error.status : undefined),
+    );
+
+    // The other tab signs in as B; tab A has not processed the identity notice yet.
+    const tabB = new QueryClient();
+    beginIdentityChange(tabB, clock).finish();
+    persistenceFor(tabB).start(ACTOR_B);
+    await serve(tabB, statsKey(ACTOR_B), statistics("profile-b"));
+    await settle();
+    expect(memory.records.size).toBe(1);
+
+    answer(apiError(401));
+    await lateRead;
+    await tabA
+      .fetchQuery({
+        queryKey: statsKey(ACTOR_A),
+        queryFn: async () => {
+          throw apiError(401);
+        },
+        retry: false,
+      })
+      .catch(() => undefined);
+    await settle();
+
+    expect(memory.records.size).toBe(1);
+    expect(tabB.getQueryData(statsKey(ACTOR_B))).toEqual(statistics("profile-b"));
+    expect(post).not.toHaveBeenCalled();
+    channel.close();
+  });
+
   it("does not restore a sibling variant once a 403 arrives while the store is opening", async () => {
     ensureIdentityEpoch(clock);
     const prefix = [...queryKeys.statistics.all, "me", "summary"];

@@ -149,7 +149,9 @@ pintarlas al volver a abrir la app, sin convertir IndexedDB en fuente de verdad:
    vacía IndexedDB, reinicia en memoria las consultas persistibles y avisa al resto de pestañas
    por `BroadcastChannel`. Incluye los `401` que `readKeepingRefusal` guarda como dato (la
    caché los ve como éxito), que avisan por `onUnauthorizedRead` con la época en que empezó la
-   lectura: un `401` de una sesión anterior no purga la vigente. Un `403`/`404` borra todas las
+   lectura: un `401` de una sesión anterior no purga la vigente, ni en esta pestaña ni en otra
+   que aún no recibió el aviso de cambio de identidad (la época compartida debe seguir siendo la
+   de su sesión). Un `403`/`404` borra todas las
    variantes guardadas de esa consulta, igual que los hooks las quitan de memoria, y una
    restauración en curso ya no las repone.
 5. **Medición.** Cada restauración deja `performance.measure`:
