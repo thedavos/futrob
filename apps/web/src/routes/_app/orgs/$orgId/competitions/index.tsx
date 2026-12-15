@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { OrganizationCompetitionsPage } from "@/modules/competitions/presentation/organization-competitions-page.tsx";
-import {
-  competitionStatusFilter,
-  competitionsSearchFromStatus,
-  organizationCompetitionsSearchSchema,
-} from "@/modules/competitions/presentation/organization-competitions-search.ts";
+import { organizationCompetitionsSearchSchema } from "@/modules/competitions/presentation/organization-competitions-search.ts";
 
 export const Route = createFileRoute("/_app/orgs/$orgId/competitions/")({
   validateSearch: organizationCompetitionsSearchSchema,
@@ -17,15 +13,15 @@ function OrganizationCompetitionsRoute() {
   const navigate = Route.useNavigate();
   return (
     <OrganizationCompetitionsPage
-      onStatusChange={(status) => {
+      onSearchChange={(next) => {
         void navigate({
-          search: competitionsSearchFromStatus(status),
+          search: next,
           replace: true,
           resetScroll: false,
         });
       }}
       organizationId={orgId}
-      status={competitionStatusFilter(search)}
+      search={search}
     />
   );
 }

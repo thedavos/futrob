@@ -36,7 +36,7 @@ Reference map, verified against the September 2026 checkout:
 
 Read only references relevant to the task. Use them for visual and interaction
 patterns; do not import private components across modules or duplicate their business
-rules. Mis partidos summary KPIs are legacy, not a third KPI pattern.
+rules. Both Mis estadísticas and Mis partidos use `ProfileKpiGroup` / `ProfileKpiStat`.
 
 ## Compose in the correct layer
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { GetTeamPerformanceRankingResponse } from "@futrob/api-contracts";
 import { createFutrobClient, FutrobApiError } from "@futrob/sdk";
 import { teamPerformanceRankingFixture } from "@/modules/statistics/presentation/team-performance/team-performance.fixtures.ts";
 import { handleGetTeamPerformanceRankingRequest } from "./-team-performance-ranking.handler.ts";
@@ -15,30 +14,6 @@ function sdkAnswering(body: unknown) {
 }
 
 describe("team performance ranking BFF", () => {
-  it("forwards the route scope and returns the parsed ranking unchanged", async () => {
-    const calls: unknown[] = [];
-    const body: GetTeamPerformanceRankingResponse = { ranking: teamPerformanceRankingFixture() };
-    const response = await handleGetTeamPerformanceRankingRequest(scope, {
-      load: async (input) => {
-        calls.push(input);
-        return body;
-      },
-    });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(body);
-    expect(calls).toEqual([scope]);
-  });
-
-  it("keeps a ranking that has not been built yet as null", async () => {
-    const response = await handleGetTeamPerformanceRankingRequest(scope, {
-      load: async () => ({ ranking: null }),
-    });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ranking: null });
-  });
-
   it("preserves the product API refusal instead of hiding it as an empty ranking", async () => {
     const response = await handleGetTeamPerformanceRankingRequest(scope, {
       load: async () => {

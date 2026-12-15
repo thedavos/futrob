@@ -89,7 +89,7 @@ export function contextTabs(
  * Context destinations that do not earn a tab. «Más» lists them and each opens a stack screen
  * above the shell. Same permission as the web navigation item; hidden while access is unknown.
  */
-export type ContextLinkId = "bracket" | "rankings" | "teams" | "rules" | "disputes";
+export type ContextLinkId = "bracket" | "rankings" | "teams" | "rules" | "disputes" | "sanctions";
 
 export type ContextLink = { readonly id: ContextLinkId; readonly href: string };
 
@@ -97,10 +97,15 @@ const CONTEXT_LINKS = {
   personal: [],
   organization: [],
   competition: [
-    { id: "bracket", path: "/bracket", requiredPermission: MOBILE_PERMISSION.competitionsRead },
+    { id: "bracket", path: "/bracket", requiredPermission: MOBILE_PERMISSION.encountersRead },
     { id: "rankings", path: "/rankings", requiredPermission: MOBILE_PERMISSION.competitionsRead },
     { id: "teams", path: "/teams", requiredPermission: MOBILE_PERMISSION.teamsRead },
     { id: "rules", path: "/rules", requiredPermission: MOBILE_PERMISSION.competitionsRead },
+    {
+      id: "sanctions",
+      path: "/sanctions",
+      requiredPermission: MOBILE_PERMISSION.competitionsSanctionsRead,
+    },
     {
       id: "disputes",
       path: "/disputes",

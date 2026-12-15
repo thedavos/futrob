@@ -59,7 +59,7 @@ function ResolutionStory({ scenario, locale, narrow }: Args) {
             refresh: noop,
             creation: noCreation,
             commands: {
-              create: noCommand,
+              create: async () => request,
               accept: noCommand,
               reject: noCommand,
               counter: noCommand,

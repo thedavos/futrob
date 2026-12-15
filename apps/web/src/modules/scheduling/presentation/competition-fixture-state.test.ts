@@ -5,6 +5,17 @@ import { competitionFixturePageState } from "./competition-fixture-state.ts";
 const retry = () => undefined;
 
 describe("competitionFixturePageState", () => {
+  it("removes a cached calendar and all its encounter links on a refusal", () => {
+    expect(
+      competitionFixturePageState({
+        data: groupsKnockoutFixture,
+        failed: true,
+        refused: true,
+        retry,
+      }).kind,
+    ).toBe("not_found");
+  });
+
   it("lists the fixture grouped once a read succeeds", () => {
     const state = competitionFixturePageState({
       data: groupsKnockoutFixture,

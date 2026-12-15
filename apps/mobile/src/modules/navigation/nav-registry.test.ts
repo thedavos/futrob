@@ -49,15 +49,20 @@ describe("contextLinks", () => {
   const context = { kind: "competition", organizationId: "org-1", competitionId: "cup-1" } as const;
 
   it("lists competition destinations only once EffectiveAccess allows them", () => {
+    expect(contextLinks(context, new Set([MOBILE_PERMISSION.encountersRead]))).toEqual([
+      { id: "bracket", href: "/orgs/org-1/competitions/cup-1/bracket" },
+    ]);
     expect(contextLinks(context, undefined)).toEqual([]);
     expect(contextLinks(context, new Set([MOBILE_PERMISSION.competitionsRead]))).toEqual([
-      { id: "bracket", href: "/orgs/org-1/competitions/cup-1/bracket" },
       { id: "rankings", href: "/orgs/org-1/competitions/cup-1/rankings" },
       { id: "rules", href: "/orgs/org-1/competitions/cup-1/rules" },
     ]);
     expect(
       contextLinks(context, new Set([MOBILE_PERMISSION.teamsRead])).map((link) => link.id),
     ).toEqual(["teams"]);
+    expect(contextLinks(context, new Set([MOBILE_PERMISSION.competitionsSanctionsRead]))).toEqual([
+      { id: "sanctions", href: "/orgs/org-1/competitions/cup-1/sanctions" },
+    ]);
     expect(contextLinks(context, new Set([MOBILE_PERMISSION.encountersResultsApprove]))).toEqual([
       { id: "disputes", href: "/orgs/org-1/competitions/cup-1/disputes" },
     ]);

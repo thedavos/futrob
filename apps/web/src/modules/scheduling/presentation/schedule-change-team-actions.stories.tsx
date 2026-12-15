@@ -30,6 +30,7 @@ const styles = stylex.create({
 
 type Scenario =
   | "captainCreate"
+  | "consentAfterRefresh"
   | "noticeError"
   | "rivalOpen"
   | "requesterWaiting"
@@ -80,6 +81,7 @@ const setups: Record<
       ),
     }),
   }),
+  consentAfterRefresh: () => ({ requests: [], creation: captainCreation() }),
   noticeError: () => ({ requests: [], creation: captainCreation() }),
   rivalOpen: () => ({ requests: [openScheduleChange()], creation: noCreation }),
   staleReview: () => ({ requests: [openScheduleChange()], creation: noCreation }),
@@ -157,10 +159,12 @@ function TeamActionsStory({ scenario, locale, narrow }: Args) {
       if (scenario === "noticeError") {
         throw fail(409, "scheduling.reschedule_notice_not_met", "proposed");
       }
+      const request = openScheduleChange({ scope: body.scope, ...ownProposal });
       setServer({
-        requests: [openScheduleChange({ scope: body.scope, ...ownProposal })],
+        requests: [request],
         creation: captainCreation({ scopes: blockedScopes }),
       });
+      return request;
     },
     accept: async () => {
       if (scenario === "staleReview") {
@@ -194,7 +198,20 @@ function TeamActionsStory({ scenario, locale, narrow }: Args) {
     ...server,
     refreshing: false,
     refreshFailed: false,
-    refresh: () => undefined,
+    refresh: () => {
+      if (scenario === "consentAfterRefresh" && server.requests.length > 0) {
+        setServer({
+          requests: setups.appliedHistory().requests,
+          creation: captainCreation({
+            scopes: captainCreation().scopes.map((option) =>
+              option.scope.type === "official_match" && option.scope.officialSlot === 2
+                ? { ...option, currentStartAt: "2026-10-11T20:00:00.000Z" }
+                : option,
+            ),
+          }),
+        });
+      }
+    },
     commands,
   };
   return (
@@ -202,7 +219,7 @@ function TeamActionsStory({ scenario, locale, narrow }: Args) {
       <div {...applyStyles(styles.frame, narrow && styles.narrow)}>
         <ScheduleChangesSection
           state={state}
-          view={scenario === "appliedHistory" ? appliedView : view}
+          view={server.requests.some((request) => request.application) ? appliedView : view}
         />
       </div>
     </I18nProvider>
@@ -222,9 +239,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<Args>;
 
-const fillRequest = async (canvasElement: HTMLElement, date: string) => {
+const fillRequest = async (canvasElement: HTMLElement, date: string, slot?: 1 | 2) => {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole("button", { name: "Solicitar reprogramación" }));
+  if (slot) await userEvent.click(canvas.getByRole("radio", { name: `Partido ${slot}` }));
   await userEvent.type(canvas.getByLabelText("Nueva fecha y hora"), date);
   await userEvent.type(canvas.getByRole("textbox", { name: "Motivo para el rival" }), "Viaje");
   await userEvent.click(canvas.getByRole("button", { name: "Enviar solicitud" }));
@@ -244,6 +262,17 @@ export const CaptainCreate: Story = {
       "aria-disabled",
       "true",
     );
+  },
+};
+export const ConsentAfterRefresh: Story = {
+  args: { scenario: "consentAfterRefresh", narrow: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await fillRequest(canvasElement, "2026-10-11T15:00", 2);
+    await expect(await canvas.findByText(/^Solicitud enviada/)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    await expect(await canvas.findByText("Horario aplicado por consentimiento")).toBeVisible();
+    await expect(canvas.queryByText(/^Solicitud enviada/)).toBeNull();
+    await expect(canvas.getByRole("button", { name: "Solicitar reprogramación" })).toBeEnabled();
   },
 };
 export const NoticeError: Story = {

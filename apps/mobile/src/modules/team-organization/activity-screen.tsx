@@ -1,4 +1,6 @@
 import { View } from "react-native";
+import { usePreloadMatchCenter, type MatchScope } from "@/modules/match-center/match-center-query";
+import { competitionHref } from "@/modules/competition/competition-read-frame";
 import { useRouter } from "expo-router";
 import {
   activityRow,
@@ -15,11 +17,6 @@ import { teamOrganizationCopy } from "./team-organization-copy";
 import { isForbidden, isUnauthorized, useActivityFeed } from "./team-organization-data";
 import { LoginRedirect } from "./team-organization-states";
 
-/**
- * Native route a row leads to: only a screen that shows or answers the fact. Selections,
- * reschedules, disputes and entry reviews are answered in screens mobile does not have yet
- * (match center, competition operations), so those rows stay facts without a link.
- */
 function destinationHref(row: ActivityRow): string | null {
   const { destination } = row;
   if (!destination) return null;
@@ -55,6 +52,7 @@ export function ActivityScreen({ organizationId }: { organizationId?: string }) 
   const router = useRouter();
   const { language } = useMobileCopy();
   const copy = teamOrganizationCopy(language);
+  const preload = usePreloadMatchCenter();
   const feed = useActivityFeed({ organizationId });
   const personal = organizationId === undefined;
   const now = new Date();
@@ -84,9 +82,7 @@ export function ActivityScreen({ organizationId }: { organizationId?: string }) 
       }
       return <LoadingState label={copy.activity.loading} rows={6} />;
     }
-    const rows = feed.data.pages.flatMap((page) =>
-      page.activities.map((entry) => activityRow(entry, now)),
-    );
+    const rows = feed.data.pages.flatMap((page) => page.activities);
     if (rows.length === 0) {
       return (
         <EmptyState
@@ -98,14 +94,34 @@ export function ActivityScreen({ organizationId }: { organizationId?: string }) 
     return (
       <>
         <List label={copy.activity.title}>
-          {rows.map((row) => {
-            const href = destinationHref(row);
+          {rows.map((entry) => {
+            const row = activityRow(entry, now);
+            const match: MatchScope | null =
+              entry.resourceType === "encounter" &&
+              entry.resourceId &&
+              entry.organizationId &&
+              entry.competitionId
+                ? {
+                    organizationId: entry.organizationId,
+                    competitionId: entry.competitionId,
+                    encounterId: entry.resourceId,
+                  }
+                : null;
+            const href = match
+              ? competitionHref(match, `/encounters/${encodeURIComponent(match.encounterId)}`)
+              : destinationHref(row);
+            const title = copy.activity.titles[row.title];
             const time = formatActivityTime(row.at, language, now);
             return (
               <ListItem
                 key={row.id}
-                title={copy.activity.titles[row.title]}
+                title={title}
+                accessibilityLabel={
+                  match && row.subtitle ? `${title} · ${row.subtitle}` : undefined
+                }
+                accessibilityHint={match ? time : undefined}
                 description={[row.subtitle, time].filter(Boolean).join(" · ")}
+                onIntent={match ? () => preload(match) : undefined}
                 onPress={href ? () => router.push(nativeRoute(href)) : undefined}
               />
             );

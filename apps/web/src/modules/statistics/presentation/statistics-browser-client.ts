@@ -1,4 +1,4 @@
-import type { GetMyRecentMatchInput } from "@futrob/sdk";
+import type { GetMyRecentMatchInput, RequestOptions } from "@futrob/sdk";
 import type {
   GetCompetitionTeamStatisticsResponse,
   GetMyGameProfileQueryInput,
@@ -23,27 +23,44 @@ export const statisticsBrowserClient = {
   getCompetitionTeamStatistics(
     organizationId: string,
     competitionId: string,
+    options?: RequestOptions,
   ): Promise<GetCompetitionTeamStatisticsResponse> {
-    return browserSdkClient().statistics.getCompetitionTeamStatistics({
-      organizationId,
-      competitionId,
-    });
+    return browserSdkClient().statistics.getCompetitionTeamStatistics(
+      {
+        organizationId,
+        competitionId,
+      },
+      options,
+    );
   },
-  getMyStatistics(filters: GetMyStatisticsQuery = {}): Promise<GetMyStatisticsResponse> {
-    return browserSdkClient().statistics.getMyStatistics(filters);
+  getMyStatistics(
+    filters: GetMyStatisticsQuery = {},
+    options?: RequestOptions,
+  ): Promise<GetMyStatisticsResponse> {
+    return browserSdkClient().statistics.getMyStatistics(filters, options);
   },
-  getMyMatches(filters: Partial<GetMyMatchesQuery> = {}): Promise<GetMyMatchesResponse> {
-    return browserSdkClient().statistics.getMyMatches(filters);
+  getMyMatches(
+    filters: Partial<GetMyMatchesQuery> = {},
+    options?: RequestOptions,
+  ): Promise<GetMyMatchesResponse> {
+    return browserSdkClient().statistics.getMyMatches(filters, options);
   },
   getMyRecentMatches(
     filters: GetMyRecentMatchesQueryInput = {},
+    options?: RequestOptions,
   ): Promise<GetMyRecentMatchesResponse> {
-    return browserSdkClient().statistics.getMyRecentMatches(filters);
+    return browserSdkClient().statistics.getMyRecentMatches(filters, options);
   },
-  getMyGameProfile(filters: GetMyGameProfileQueryInput = {}): Promise<GetMyGameProfileResponse> {
-    return browserSdkClient().statistics.getMyGameProfile(filters);
+  getMyGameProfile(
+    filters: GetMyGameProfileQueryInput = {},
+    options?: RequestOptions,
+  ): Promise<GetMyGameProfileResponse> {
+    return browserSdkClient().statistics.getMyGameProfile(filters, options);
   },
-  getMyRecentMatch(input: GetMyRecentMatchBrowserInput): Promise<GetMyRecentMatchResponse> {
-    return browserSdkClient().statistics.getMyRecentMatch(input);
+  getMyRecentMatch(
+    input: GetMyRecentMatchBrowserInput,
+    options?: RequestOptions,
+  ): Promise<GetMyRecentMatchResponse> {
+    return browserSdkClient().statistics.getMyRecentMatch(input, options);
   },
 };

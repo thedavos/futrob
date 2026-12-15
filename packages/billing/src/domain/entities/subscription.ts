@@ -21,6 +21,7 @@ interface SubscriptionBase {
 }
 
 export interface OrganizationSubscription extends SubscriptionBase {
+  readonly paidUntil?: Date | null;
   readonly subject: Extract<SubscriptionSubject, { type: "organization" }>;
   readonly planKey: OrganizationPlanKey;
 }
@@ -36,7 +37,7 @@ export type Subscription = OrganizationSubscription | ActorSubscription;
 export interface PlanChangeAuditEntry {
   readonly id: string;
   readonly subject: SubscriptionSubject;
-  readonly changedByActorId: ActorId;
+  readonly changedByActorId: ActorId | null;
   readonly before: PlanChangeSnapshot | null;
   readonly after: PlanChangeSnapshot;
   readonly reason: string;

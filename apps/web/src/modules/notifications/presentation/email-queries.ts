@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EmailPreferencesDto, UnsubscribeEmailResponse } from "@futrob/api-contracts";
+import { beginOptimisticQueryPatch } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 
@@ -18,11 +19,30 @@ export const EMAIL_PREFERENCES_WRITE_KEY = [
 
 export function useSaveEmailPreferencesMutation() {
   const queryClient = useQueryClient();
+  const emailKey = queryKeys.notifications.emailPreferences();
   return useMutation({
     mutationKey: EMAIL_PREFERENCES_WRITE_KEY,
     mutationFn: (input: EmailPreferencesDto) => browserSdkClient().email.savePreferences(input),
-    onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.notifications.emailPreferences(), data);
+    onMutate: (input) => {
+      const snapshot = queryClient.getQueryData<EmailPreferencesDto>(emailKey);
+      const changedLocale = !snapshot || input.locale !== snapshot.locale;
+      const changedNotices = !snapshot || input.nonCriticalEmail !== snapshot.nonCriticalEmail;
+      return beginOptimisticQueryPatch<EmailPreferencesDto>(queryClient, emailKey, (current) => {
+        const next: EmailPreferencesDto = { ...current };
+        if (changedLocale) next.locale = input.locale;
+        if (changedNotices) next.nonCriticalEmail = input.nonCriticalEmail;
+        return next;
+      });
+    },
+    onError: (_error, _input, context) => {
+      context?.rollback();
+    },
+    onSuccess: (data, _input, context) => {
+      if (context) {
+        context.commit(data);
+      } else {
+        queryClient.setQueryData(emailKey, data);
+      }
     },
   });
 }

@@ -10,7 +10,6 @@ import {
   lastFormGames,
   listedClubId,
   matchesForView,
-  matchMvpDisplayName,
   matchOutcome,
   opponentClubName,
   playerMatchSide,
@@ -131,9 +130,12 @@ describe("summarizeMatchRecord", () => {
       draws: 1,
       losses: 1,
       goals: 3,
+      goalsSampleCount: 3,
       assists: 0,
+      assistsSampleCount: 3,
       goalsPlusAssists: 3,
       averageRating: 7,
+      ratingSampleCount: 2,
       contributions: {
         playedAppearances: 3,
         contributed: { kind: "ready", contributed: 3, known: 3 },
@@ -225,9 +227,12 @@ describe("summarizeMatchRecord", () => {
       draws: 0,
       losses: 0,
       goals: 1,
+      goalsSampleCount: 1,
       assists: 1,
+      assistsSampleCount: 1,
       goalsPlusAssists: 2,
       averageRating: 8,
+      ratingSampleCount: 1,
       contributions: {
         playedAppearances: 1,
         contributed: { kind: "ready", contributed: 1, known: 1 },
@@ -553,36 +558,5 @@ describe("isDnfMatch", () => {
     expect(isDnfMatch(recentProviderMatchFixture({ metadata: { wasDisconnected: true } }))).toBe(
       true,
     );
-  });
-});
-
-describe("matchMvpDisplayName", () => {
-  it("uses the listed MVP name when the player is the MVP", () => {
-    expect(matchMvpDisplayName(recentProviderMatchFixture({ appearance: { isMvp: true } }))).toBe(
-      "davos282",
-    );
-  });
-
-  it("does not name the player as MVP on a not_played row", () => {
-    expect(
-      matchMvpDisplayName(
-        recentProviderMatchFixture({
-          kind: "not_played",
-          listedExternalClubId: "10754",
-          listedMvpDisplayName: null,
-        }),
-      ),
-    ).toBeNull();
-  });
-
-  it("uses the listed MVP summary for another player", () => {
-    expect(
-      matchMvpDisplayName(
-        recentProviderMatchFixture({
-          appearance: { isMvp: false },
-          listedMvpDisplayName: "Rival Cap",
-        }),
-      ),
-    ).toBe("Rival Cap");
   });
 });

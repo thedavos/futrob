@@ -163,8 +163,8 @@ export function setTestScreenFocused(focused: boolean) {
   for (const listener of [...focusListeners]) listener();
 }
 
-export function useFocusEffect(effect: () => void | (() => void)) {
-  const focused = useSyncExternalStore(
+export function useIsFocused() {
+  return useSyncExternalStore(
     (listener) => {
       focusListeners.add(listener);
       return () => {
@@ -173,6 +173,10 @@ export function useFocusEffect(effect: () => void | (() => void)) {
     },
     () => screenFocused,
   );
+}
+
+export function useFocusEffect(effect: () => void | (() => void)) {
+  const focused = useIsFocused();
   useExternalSync(() => (focused ? effect() : undefined), [effect, focused]);
 }
 

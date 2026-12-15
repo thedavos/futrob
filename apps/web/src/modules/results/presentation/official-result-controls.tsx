@@ -17,6 +17,7 @@ import {
 import { applyStyles, Button, Text } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { administrativePrefillFor, type AdministrativeEntry } from "./administrative-entry.ts";
+import { SanctionEntryCheck } from "./sanction-entry-check.tsx";
 import { AdministrativeResultDialog } from "./administrative-result-dialog.tsx";
 import { CommandDialog, ReasonField } from "./selection-command-dialog.tsx";
 import { readVersionOf, type SelectionRead, type Submission } from "./selection-draft.ts";
@@ -45,20 +46,7 @@ export function officialResultActionsOf(
   };
 }
 
-/**
- * Administrative result and void for an operator (#356). The administrative draft opens on
- * its own when an entry point (a reschedule closed as walkover, a sanction) linked here.
- */
-export function OfficialResultControls({
-  candidates,
-  encounter,
-  entry,
-  heading,
-  onInteract,
-  read,
-  t,
-  voidResult,
-}: {
+type ControlsProps = {
   readonly candidates: readonly EncounterCandidateDto[];
   readonly encounter: EncounterViewDto;
   readonly entry: AdministrativeEntry | null;
@@ -67,15 +55,48 @@ export function OfficialResultControls({
   readonly read: ReadyRead<AdministrativeIntent>;
   readonly t: Translator;
   readonly voidResult?: VoidOfficialResult;
-}) {
+};
+
+/** The parent keys this component by entry. A later annulment must not replay the URL. */
+export function OfficialResultControls(props: ControlsProps) {
+  const { entry, encounter, read, t } = props;
+  const recordable =
+    canRecordAdministrativeResult(read.view) &&
+    !read.view.approvedResultId &&
+    !encounter.approvedResultId;
+  const [requested] = useState(() => (recordable ? entry : null));
+  if (requested?.kind === "administrative_defeat" || requested?.origin?.type === "sanction") {
+    return (
+      <SanctionEntryCheck encounter={encounter} entry={requested} t={t}>
+        {(validated) => <ResultControls {...props} entry={recordable ? validated : null} />}
+      </SanctionEntryCheck>
+    );
+  }
+  return <ResultControls {...props} entry={requested} />;
+}
+
+function ResultControls({
+  candidates,
+  encounter,
+  entry,
+  heading,
+  onInteract,
+  read,
+  t,
+  voidResult,
+}: ControlsProps) {
   const teams: AdministrativeEncounter = {
     homeTeamId: encounter.home.teamId,
     awayTeamId: encounter.away.teamId,
     officialMatchCount: encounter.officialMatchCount,
   };
   const actions = officialResultActionsOf(read.view, voidResult);
+  // A completed sanction is consumed. A later correction starts with a clean draft.
   const [reducer] = useState(() =>
-    administrativeDraftReducer(teams, administrativePrefillFor(entry, teams)),
+    administrativeDraftReducer(
+      teams,
+      entry?.origin?.type === "sanction" ? null : administrativePrefillFor(entry, teams),
+    ),
   );
   const [draft, dispatch] = useReducer(reducer, null, (): AdministrativeDraft => {
     const prefill = administrativePrefillFor(entry, teams);
@@ -85,15 +106,23 @@ export function OfficialResultControls({
   const send = useCommandAttempt<AdministrativeCommand, AdministrativeIntent>(dispatch);
   const trigger = useRef<HTMLButtonElement>(null);
   const [voiding, setVoiding] = useState(false);
-  const [voided, setVoided] = useState(false);
+  const [notice, setNotice] = useState<{
+    readonly command: "administrative" | "void";
+    readonly fromVersion: number;
+  } | null>(null);
   const voidTrigger = useRef<HTMLButtonElement>(null);
   const readVersion = readVersionOf(read.view);
+  // A confirmed command advances the selection once. Its readback may arrive
+  // before or after the response, but a later decision supersedes the notice.
+  const currentNotice =
+    notice && (readVersion === notice.fromVersion || readVersion === notice.fromVersion + 1)
+      ? notice.command
+      : null;
 
   return (
     <>
       <Text aria-live="polite" as="p" role="status" tone="default" weight="medium">
-        {draft.accepted ? t("encounter.administrative.success") : ""}
-        {voided ? t("encounter.void.success") : ""}
+        {currentNotice ? t(`encounter.${currentNotice}.success`) : ""}
       </Text>
       {actions.record || actions.void ? (
         <div {...applyStyles(styles.actions)}>
@@ -103,7 +132,7 @@ export function OfficialResultControls({
               variant="outline"
               onClick={() => {
                 onInteract?.();
-                setVoided(false);
+                setNotice(null);
                 dispatch({ type: "open", command: ADMINISTRATIVE_COMMAND });
               }}
             >
@@ -116,7 +145,7 @@ export function OfficialResultControls({
               variant="destructive"
               onClick={() => {
                 onInteract?.();
-                setVoided(false);
+                setNotice(null);
                 setVoiding(true);
               }}
             >
@@ -128,15 +157,22 @@ export function OfficialResultControls({
       <AdministrativeResultDialog
         available={actions.record}
         candidates={candidates}
+        checked={buildAdministrativeIntent(draft.input, teams, draft.submission)}
         dispatch={dispatch}
         draft={draft}
         encounter={encounter}
         finalFocus={() => (trigger.current?.isConnected ? trigger.current : heading.current)}
-        onSubmit={() => {
-          const checked = buildAdministrativeIntent(draft.input, teams, draft.submission);
-          if (!checked.ok) return checked.missing;
-          if (actions.record) send(draft.submission, checked.intent, readVersion, read.submit);
-          return null;
+        onSubmit={(intent) => {
+          if (actions.record) {
+            onInteract?.();
+            send(draft.submission, intent, readVersion, async (attempt) => {
+              const outcome = await read.submit(attempt);
+              if (outcome.ok) {
+                setNotice({ command: "administrative", fromVersion: attempt.expectedVersion });
+              }
+              return outcome;
+            });
+          }
         }}
         readVersion={readVersion}
         t={t}
@@ -151,7 +187,7 @@ export function OfficialResultControls({
           onClose={() => setVoiding(false)}
           onVoided={() => {
             setVoiding(false);
-            setVoided(true);
+            setNotice({ command: "void", fromVersion: readVersion });
             read.refresh();
           }}
           open={voiding}
@@ -240,7 +276,7 @@ function VoidResultDialog({
           disabled={submission.status === "pending"}
           help={t("encounter.void.reasonHelp")}
           inputRef={reasonInput}
-          invalid={missingReason}
+          invalid={missingReason && !reason.trim()}
           onChange={setReason}
           t={t}
           value={reason}

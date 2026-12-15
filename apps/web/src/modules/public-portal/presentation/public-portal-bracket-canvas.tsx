@@ -1,12 +1,23 @@
+import type { Ref } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import {
+  ArrowsOutSimpleIcon,
+  BookmarkSimpleIcon,
   CalendarBlankIcon,
   ClockIcon,
   HourglassIcon,
   MinusCircleIcon,
   SealCheckIcon,
-  TrophyIcon,
 } from "@phosphor-icons/react";
-import { applyStyles, Caption, Heading, Text, typography, type Icon } from "@futrob/ui";
+import {
+  AdaptiveDialogTrigger,
+  applyStyles,
+  Caption,
+  Heading,
+  Text,
+  typography,
+  type Icon,
+} from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   PUBLIC_BRACKET_GEOMETRY,
@@ -21,7 +32,13 @@ import {
   type PublicBracketWire,
 } from "./public-portal-bracket-model.ts";
 import { bracketSideLabel, kickoffTimeOnly } from "./public-portal-model.ts";
-import { bracketStyles, PUBLIC_BRACKET_HEADINGS_HEIGHT } from "./public-portal-bracket.styles.ts";
+import { BracketChampion } from "./public-portal-bracket-champion.tsx";
+import {
+  bracketRem,
+  bracketPercent,
+  bracketStyles,
+  PUBLIC_BRACKET_HEADINGS_HEIGHT,
+} from "./public-portal-bracket.styles.ts";
 
 export const BRACKET_STATUS_ICON = {
   bye: MinusCircleIcon,
@@ -50,7 +67,28 @@ export function publicBracketStatusLabel(status: PublicBracketNodeStatus, t: Tra
   }
 }
 
-const px = (value: number) => `${value}px`;
+export function bracketTieTriggerProps(
+  node: PublicBracketNode,
+  stage: PublicBracketStageLayout["kind"],
+  t: Translator,
+  view: "canvas" | "list" = "canvas",
+) {
+  const { round, encounter } = node;
+  const home = bracketSideLabel(encounter.home, t);
+  const away = bracketSideLabel(encounter.away, t);
+  return {
+    payload: { stage, id: node.id },
+    "aria-label":
+      view === "list"
+        ? [
+            t("portal.bracket.round", { round: round.number }),
+            t("portal.bracket.encounter", { order: encounter.order }),
+            home,
+            away,
+          ].join(" · ")
+        : t("portal.bracket.openTie", { round: round.number, order: encounter.order, home, away }),
+  };
+}
 
 function wireStyles(
   wire: PublicBracketWire,
@@ -84,17 +122,27 @@ function PublicBracketSideRow({
   readonly winner: PublicBracketSideKey | null;
 }) {
   const slot = node.encounter[side];
+  if (slot.kind === "bye") return null;
   const label = bracketSideLabel(slot, t);
-  const score = publicBracketSideScore(node.encounter, side);
+  const score =
+    node.encounter.status === "official" ? publicBracketSideScore(node.encounter, side) : null;
   const known = slot.kind === "team";
-  const followed = slot.kind === "team" && slot.name === teamName;
+  const followed = known && slot.name === teamName;
   const out = winner !== null && winner !== side;
 
   return (
     <span {...applyStyles(bracketStyles.sideRow, followed && bracketStyles.sideRowFollowed)}>
+      {followed ? (
+        <BookmarkSimpleIcon
+          aria-hidden="true"
+          size={16}
+          weight="fill"
+          {...applyStyles(bracketStyles.followIcon)}
+        />
+      ) : null}
       <Text
         as="span"
-        tone={out ? "tertiary" : known ? "default" : "muted"}
+        tone={out && !followed ? "tertiary" : known ? "default" : "muted"}
         truncate
         weight={followed || winner === side ? "bold" : known ? "semibold" : "medium"}
       >
@@ -104,8 +152,11 @@ function PublicBracketSideRow({
         <span {...applyStyles(bracketStyles.scoreCell, out && bracketStyles.scoreOut)}>
           {score.legs ? (
             <span {...applyStyles(bracketStyles.scoreLegs)}>({score.legs})</span>
-          ) : null}
-          <span {...applyStyles(winner === side && bracketStyles.scoreLeader)}>{score.goals}</span>
+          ) : (
+            <span {...applyStyles(winner === side && bracketStyles.scoreLeader)}>
+              {score.goals}
+            </span>
+          )}
         </span>
       ) : null}
     </span>
@@ -115,6 +166,7 @@ function PublicBracketSideRow({
 export function PublicBracketCanvas({
   championName,
   dayFormat,
+  featured,
   locale,
   stage,
   t,
@@ -123,13 +175,15 @@ export function PublicBracketCanvas({
 }: {
   readonly championName: string | null;
   readonly dayFormat: Intl.DateTimeFormat;
+  readonly featured?: { readonly node: PublicBracketNode; readonly ref: Ref<HTMLButtonElement> };
   readonly locale: string;
   readonly stage: PublicBracketStageLayout;
   readonly t: Translator;
   readonly teamName: string | null;
   readonly timeZone: string;
 }) {
-  const { nodeWidth, championWidth } = PUBLIC_BRACKET_GEOMETRY;
+  const hydrated = useHydrated();
+  const { nodeWidth } = PUBLIC_BRACKET_GEOMETRY;
   const nodesById = new Map(stage.nodes.map((node) => [node.id, node]));
 
   return (
@@ -137,19 +191,20 @@ export function PublicBracketCanvas({
       {...applyStyles(
         bracketStyles.canvas,
         bracketStyles.canvasSize(
-          px(stage.width),
-          px(stage.height + PUBLIC_BRACKET_HEADINGS_HEIGHT),
+          `calc(min(${bracketRem(nodeWidth)}, 100cqi) * ${stage.width / nodeWidth})`,
+          bracketRem(stage.height + PUBLIC_BRACKET_HEADINGS_HEIGHT),
         ),
       )}
     >
       <svg
         aria-hidden="true"
-        height={stage.height}
+        height={bracketRem(stage.height)}
+        preserveAspectRatio="none"
         viewBox={`0 0 ${stage.width} ${stage.height}`}
-        width={stage.width}
+        width="100%"
         {...applyStyles(
           bracketStyles.wires,
-          bracketStyles.at("0px", px(PUBLIC_BRACKET_HEADINGS_HEIGHT)),
+          bracketStyles.at("0px", bracketRem(PUBLIC_BRACKET_HEADINGS_HEIGHT)),
         )}
       >
         {stage.wires.map((wire) => (
@@ -179,8 +234,8 @@ export function PublicBracketCanvas({
             <div
               {...applyStyles(
                 bracketStyles.columnHeading,
-                bracketStyles.nodeWidth(px(nodeWidth)),
-                bracketStyles.at(px(column.x), "0px"),
+                bracketStyles.nodeWidth(bracketPercent(nodeWidth, stage.width)),
+                bracketStyles.at(bracketPercent(column.x, stage.width), "0px"),
               )}
             >
               <Heading as="h3" id={headingId}>
@@ -203,24 +258,51 @@ export function PublicBracketCanvas({
                     key={node.id}
                     {...applyStyles(
                       bracketStyles.node,
-                      bracketStyles.nodeWidth(px(nodeWidth)),
-                      bracketStyles.at(px(node.x), px(node.y + PUBLIC_BRACKET_HEADINGS_HEIGHT)),
+                      bracketStyles.nodeWidth(bracketPercent(nodeWidth, stage.width)),
+                      bracketStyles.at(
+                        bracketPercent(node.x, stage.width),
+                        bracketRem(node.y + PUBLIC_BRACKET_HEADINGS_HEIGHT),
+                      ),
                     )}
                   >
                     <article
-                      {...applyStyles(bracketStyles.card, dimmed && bracketStyles.cardDimmed)}
+                      {...applyStyles(
+                        bracketStyles.card,
+                        hydrated && bracketStyles.interactiveCard,
+                        status === "bye" && bracketStyles.byeCard,
+                        dimmed && bracketStyles.cardDimmed,
+                      )}
                     >
                       <span {...applyStyles(bracketStyles.cardMeta)}>
                         <Caption as="span">
-                          {node.encounter.officialMatchCount === 2
-                            ? `${t("portal.bracket.encounter", { order: node.encounter.order })} · ${t("bracket.twoLegs")}`
-                            : t("portal.bracket.encounter", { order: node.encounter.order })}
+                          {t("portal.bracket.encounter", { order: node.encounter.order })}
+                          {node.encounter.officialMatchCount === 2 ? (
+                            <span {...applyStyles(bracketStyles.legCount)}>
+                              {" "}
+                              · {t("bracket.twoLegs")}
+                            </span>
+                          ) : null}
                         </Caption>
-                        <Caption as="span">
-                          <time dateTime={node.encounter.scheduledStartAt}>
-                            {dayFormat.format(new Date(node.encounter.scheduledStartAt))}
-                          </time>
-                        </Caption>
+                        <span {...applyStyles(hydrated && bracketStyles.cardDate)}>
+                          {status !== "bye" ? (
+                            <Caption as="span">
+                              <time dateTime={node.encounter.scheduledStartAt}>
+                                {dayFormat.format(new Date(node.encounter.scheduledStartAt))}
+                              </time>
+                            </Caption>
+                          ) : null}
+                          {hydrated ? (
+                            <AdaptiveDialogTrigger
+                              ref={featured?.node === node ? featured.ref : undefined}
+                              data-round={column.round.number}
+                              data-followed={teamName && !dimmed ? true : undefined}
+                              {...bracketTieTriggerProps(node, stage.kind, t)}
+                              {...applyStyles(bracketStyles.openTie)}
+                            >
+                              <ArrowsOutSimpleIcon size={15} aria-hidden="true" />
+                            </AdaptiveDialogTrigger>
+                          ) : null}
+                        </span>
                       </span>
                       <PublicBracketSideRow
                         node={node}
@@ -253,11 +335,13 @@ export function PublicBracketCanvas({
                             {publicBracketStatusLabel(status, t)}
                           </span>
                         </span>
-                        <Caption as="span" className={bracketStyles.kickoff}>
-                          <time dateTime={node.encounter.scheduledStartAt}>
-                            {kickoffTimeOnly(node.encounter.scheduledStartAt, timeZone, locale)}
-                          </time>
-                        </Caption>
+                        {status !== "bye" ? (
+                          <Caption as="span" className={bracketStyles.kickoff}>
+                            <time dateTime={node.encounter.scheduledStartAt}>
+                              {kickoffTimeOnly(node.encounter.scheduledStartAt, timeZone, locale)}
+                            </time>
+                          </Caption>
+                        ) : null}
                       </span>
                     </article>
                   </li>
@@ -268,37 +352,7 @@ export function PublicBracketCanvas({
         );
       })}
 
-      {stage.champion ? (
-        <div
-          {...applyStyles(
-            bracketStyles.champion,
-            championName !== null && bracketStyles.championWon,
-            bracketStyles.nodeWidth(px(championWidth)),
-            bracketStyles.at(
-              px(stage.champion.x),
-              px(stage.champion.y + PUBLIC_BRACKET_HEADINGS_HEIGHT),
-            ),
-          )}
-        >
-          <TrophyIcon
-            aria-hidden="true"
-            weight={championName ? "fill" : "regular"}
-            {...applyStyles(
-              bracketStyles.championIcon,
-              championName !== null && bracketStyles.championIconWon,
-            )}
-          />
-          <Caption as="p">{t("bracket.champion.title")}</Caption>
-          <Text
-            as="p"
-            className={bracketStyles.championName}
-            tone={championName ? "default" : "muted"}
-            weight={championName ? "semibold" : "medium"}
-          >
-            {championName ?? t("bracket.champion.pending")}
-          </Text>
-        </div>
-      ) : null}
+      <BracketChampion stage={stage} championName={championName} view="canvas" />
     </div>
   );
 }

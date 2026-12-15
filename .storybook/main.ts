@@ -25,6 +25,11 @@ function webPresentation(file: string): string {
 
 const browserClientMocks: readonly BrowserClientMock[] = [
   {
+    file: resolve(configDir, "mocks/public-portal.ts"),
+    skip: "mocks/public-portal",
+    names: ["public-portal.functions"],
+  },
+  {
     file: webPresentation("modules/statistics/presentation/player-matches-story-client.ts"),
     skip: "player-matches-story-client",
     names: ["statistics-browser-client"],
@@ -228,6 +233,9 @@ const config: StorybookConfig = {
     options: {},
   },
   async viteFinal(viteConfig) {
+    // StyleX emits one shared sheet. Keep it in the preview entry even when the first
+    // story opened in a static build doesn't import the chunk that collected the CSS.
+    viteConfig.build = { ...viteConfig.build, cssCodeSplit: false };
     const statisticsStoryClient = mockFileFor("statistics-browser-client");
     const teamsStoryClient = mockFileFor("teams-browser-client");
     const gameDataStoryClient = mockFileFor("game-data-browser-client");

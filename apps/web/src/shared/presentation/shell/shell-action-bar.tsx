@@ -14,7 +14,7 @@ import {
   Button,
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { splitShellBarActions, type ShellBarAction } from "./shell-bar-actions.ts";
@@ -146,7 +146,7 @@ export function ShellActionOverflow({ actions }: { readonly actions: readonly Sh
         aria-label={t("shell.actions.more")}
         render={<Button size="icon" type="button" variant="outline" />}
       >
-        <DotsThreeIcon aria-hidden="true" size={20} weight="bold" />
+        <DotsThreeIcon aria-hidden="true" size={20} />
       </AdaptiveDialogTrigger>
       <AdaptiveDialogContent closeLabel={t("common.close")}>
         <AdaptiveDialogHeader>
@@ -202,4 +202,23 @@ export function ShellActionBarPortal({
       {start && startSlot ? createPortal(start, startSlot) : null}
     </>
   );
+}
+
+const BELOW_MD = "(width < 48rem)";
+function subscribeToBarWidth(notify: () => void) {
+  const mediaQuery = window.matchMedia?.(BELOW_MD);
+  if (!mediaQuery) return () => {};
+  mediaQuery.addEventListener("change", notify);
+  return () => mediaQuery.removeEventListener("change", notify);
+}
+
+/** One focusable command, inline on desktop or when there is no shell host. */
+export function MobileShellAction({ children }: { readonly children: ReactNode }) {
+  const context = useContext(ShellActionBarContext);
+  const narrow = useSyncExternalStore(
+    subscribeToBarWidth,
+    () => window.matchMedia?.(BELOW_MD).matches ?? false,
+    () => false,
+  );
+  return narrow && context?.slots.end ? <ShellActionBarPortal end={children} /> : children;
 }

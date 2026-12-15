@@ -58,6 +58,7 @@ export function competitionFixturePageState(input: {
   readonly canManageSwiss?: boolean;
   readonly canEdit?: boolean;
 }): CompetitionFixturePageState {
+  if (input.refused) return { kind: "not_found" };
   if (input.data) {
     const view = competitionFixtureView(input.data);
     // The next version replaces the current calendar; the first is version 1.
@@ -77,7 +78,7 @@ export function competitionFixturePageState(input: {
     };
   }
   if (input.failed) {
-    return input.refused ? { kind: "not_found" } : { kind: "error", retry: input.retry };
+    return { kind: "error", retry: input.retry };
   }
   return { kind: "loading" };
 }

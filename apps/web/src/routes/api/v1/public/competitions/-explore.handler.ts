@@ -43,6 +43,7 @@ export async function handlePublicCompetitionExploreRequest(
   const enforceRateLimit = deps.enforceRateLimit ?? enforceBffRateLimit;
 
   return servePublicRead({
+    request,
     cache: deps.cache,
     cacheKey: publicReadCacheKey(request, parsed.data),
     load: async () => {

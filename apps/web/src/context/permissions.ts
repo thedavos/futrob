@@ -117,6 +117,7 @@ export function allowedFromCapabilityState(state: CapabilityState): ReadonlySet<
 export async function getEffectiveAccess(
   scope: AuthorizationScopeDto,
   permissions: readonly PermissionDto[] = SHELL_PERMISSIONS,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<EffectiveAccessDto> {
   const query = new URLSearchParams();
   if (scope.organizationId) query.set("organizationId", scope.organizationId);
@@ -126,6 +127,7 @@ export async function getEffectiveAccess(
   if (permissions.length) query.set("permissions", permissions.join(","));
   const response = await fetch(`/api/v1/authorization/effective-access?${query.toString()}`, {
     headers: { Accept: "application/json" },
+    signal: options?.signal,
   });
   if (!response.ok) throw new EffectiveAccessHttpError(response.status);
   return effectiveAccessSchema.parse(await response.json());
@@ -133,6 +135,7 @@ export async function getEffectiveAccess(
 
 export async function getEffectiveAccessBatch(
   requests: readonly EffectiveAccessBatchItemDto[],
+  options?: { readonly signal?: AbortSignal },
 ): Promise<EffectiveAccessBatchResponse> {
   const response = await fetch("/api/v1/authorization/effective-access/batch", {
     method: "POST",
@@ -141,6 +144,7 @@ export async function getEffectiveAccessBatch(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ requests }),
+    signal: options?.signal,
   });
   if (!response.ok) throw new EffectiveAccessHttpError(response.status);
   return effectiveAccessBatchResponseSchema.parse(await response.json());

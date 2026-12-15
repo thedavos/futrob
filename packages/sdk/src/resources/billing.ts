@@ -1,5 +1,18 @@
 import {
+  playerPlanSchema,
+  playerOptInSchema,
+  playerPlusQuerySchema,
+  playerPlusDetailsSchema,
+  assignPlayerPlusSchema,
+  playerAssignmentResultSchema,
+  type AssignPlayerPlus,
   assignOrganizationPlanRequestSchema,
+  paymentCommandSchema,
+  disputeCommandSchema,
+  disputeResultSchema,
+  type DisputeCommand,
+  paymentResultSchema,
+  type PaymentCommandInput,
   assignOrganizationPlanResponseSchema,
   getOrganizationEntitlementsResponseSchema,
   getOrganizationPlanResponseSchema,
@@ -39,6 +52,63 @@ export function isPlanGatedErrorCode(code: string): code is PlanGatedErrorCode {
 
 export function createBillingResource(http: HttpClient) {
   return {
+    async dispute(input: DisputeCommand, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("billing", "disputes"),
+        method: "POST",
+        body: disputeCommandSchema.parse(input),
+        options,
+        parse: (data) => disputeResultSchema.parse(data),
+      });
+    },
+    async payment(
+      organizationId: string,
+      input: PaymentCommandInput,
+      options: RequestOptions = {},
+    ) {
+      return http.request({
+        path: apiPath("organizations", organizationId, "billing", "payments"),
+        method: "POST",
+        body: paymentCommandSchema.parse(input),
+        options,
+        parse: (data) => paymentResultSchema.parse(data),
+      });
+    },
+    async getPlayerPlan(options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("players", "me", "plan"),
+        method: "GET",
+        options,
+        parse: (data) => playerPlanSchema.parse(data),
+      });
+    },
+    async setPlayerOptIn(enabled: boolean, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("players", "me", "plan"),
+        method: "PUT",
+        body: playerOptInSchema.parse({ enabled }),
+        options,
+        parse: (data) => playerPlanSchema.parse(data),
+      });
+    },
+    async getPlayerPlus(actorId: string, options: RequestOptions = {}) {
+      const parameters = new URLSearchParams(playerPlusQuerySchema.parse({ actorId }));
+      return http.request({
+        path: `${apiPath("billing", "player-plus")}?${parameters}`,
+        method: "GET",
+        options,
+        parse: (data) => playerPlusDetailsSchema.parse(data),
+      });
+    },
+    async assignPlayerPlus(input: AssignPlayerPlus, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("billing", "player-plus"),
+        method: "PUT",
+        body: assignPlayerPlusSchema.parse(input),
+        options,
+        parse: (data) => playerAssignmentResultSchema.parse(data),
+      });
+    },
     /** Anonymous pricing catalog; works on a client without `getAccessToken`. */
     async listPublicPlans(options: RequestOptions = {}): Promise<ListPublicPlansResponse> {
       return http.request({

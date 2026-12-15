@@ -1,5 +1,13 @@
+import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { evidencePdf } from "@/adapters/billing/payments/report-pdf.ts";
+import { PostgresCases } from "@/adapters/billing/payments/cases.ts";
+import { billingActivity } from "@/adapters/notifications/billing-activity.ts";
 import { RequirePremiumAnalyticsUseCase } from "@futrob/analytics";
 import {
+  ManageDisputes,
+  PaymentsUseCase,
+  type PaymentSettings,
+  PlayerPlus,
   AssignOrganizationPlanUseCase,
   CancelOrganizationPlanRequestUseCase,
   CheckOrganizationFeatureUseCase,
@@ -20,7 +28,11 @@ import type {
   TransactionPort,
 } from "@futrob/shared-kernel";
 import type { ActiveCompetitionCount } from "@/adapters/competitions/active-competition-count.query.ts";
-import type { OrganizationRepository, StaffSeatHoldersPort } from "@futrob/organizations";
+import type {
+  MembershipRepository,
+  OrganizationRepository,
+  StaffSeatHoldersPort,
+} from "@futrob/organizations";
 import type { Pool } from "pg";
 import { PendingPlanRequestsQuery } from "@/application/billing/pending-plan-requests.query.ts";
 import { OrganizationPlanUsageQuery } from "@/application/billing/organization-plan-usage.query.ts";
@@ -49,6 +61,7 @@ import {
   PostgresSubscriptionRepository,
 } from "@/adapters/billing/subscriptions.ts";
 
+import { PostgresPaymentStore } from "@/adapters/billing/payments/store.ts";
 export function createBillingModule(
   pool: Pool | undefined,
   authorization: AuthorizationPort,
@@ -57,6 +70,7 @@ export function createBillingModule(
     readonly clock: ClockPort;
     readonly ids: IdGeneratorPort;
     /** Without it the catalog is read on every call. */
+    readonly payments?: PaymentSettings;
     readonly cachePlanCatalog?: boolean;
   },
 ) {
@@ -93,7 +107,38 @@ export function createBillingModule(
   const releaseQuota = new ReleaseOrganizationQuotaUseCase(ledger);
   const premiumAnalyticsAccess = new BillingPremiumAnalyticsAccess(resolve);
 
+  const store = pool
+    ? new PostgresPaymentStore(pool, (actor) => verifiedBillingContact(pool, actor))
+    : undefined;
   return {
+    disputes: pool
+      ? new ManageDisputes({
+          evidencePdf,
+          authorization,
+          clock: shared.clock,
+          settings: shared.payments,
+          cases: new PostgresCases(pool, (...args) => billingActivity(pool, ...args)),
+        })
+      : null,
+    payments:
+      store && shared.payments
+        ? new PaymentsUseCase({
+            ...deps,
+            settings: shared.payments,
+            store,
+            subscriptions,
+            audit,
+            requests,
+          })
+        : null,
+    playerDeps: {
+      subscriptions,
+      audit,
+      clock: deps.clock,
+      ids: deps.ids,
+      transaction: deps.transaction,
+      authorization,
+    },
     audit,
     useCases: {
       resolveOrganizationEntitlements: resolve,
@@ -119,6 +164,7 @@ export function createBillingModule(
         resolve,
       }),
       assignOrganizationPlan: new AssignOrganizationPlanUseCase({
+        payments: store,
         authorization: deps.authorization,
         catalog,
         subscriptions,
@@ -175,14 +221,30 @@ export function withPlanUsage(
   activeCompetitions: ActiveCompetitionCount,
   {
     staffSeatHolders,
+    memberships,
     organizations,
   }: {
+    readonly memberships: Pick<MembershipRepository, "findByActor">;
     readonly staffSeatHolders: Pick<StaffSeatHoldersPort, "listHolders">;
     readonly organizations: Pick<OrganizationRepository, "getByIds">;
   },
 ) {
   return {
     ...billing,
+    playerPlus: new PlayerPlus({
+      ...billing.playerDeps,
+      personal: billing.useCases.resolveActorEntitlements,
+      organizations: billing.useCases.resolveOrganizationEntitlements,
+      async createdAndOrganized(actorId) {
+        const ids = (await memberships.findByActor(actorId))
+          .filter((m) => m.role === "organizer")
+          .map((m) => m.organizationId);
+        if (!ids.length) return [];
+        return (await organizations.getByIds(ids))
+          .filter((o) => o.createdByActorId === actorId)
+          .map((o) => o.id);
+      },
+    }),
     planUsage: new OrganizationPlanUsageQuery({
       plan: billing.useCases.getOrganizationPlan,
       activeCompetitions,

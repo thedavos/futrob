@@ -1,3 +1,4 @@
+import { usePreloadMatchCenter } from "@/modules/match-center/match-center-query";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type {
@@ -106,6 +107,7 @@ export function Hero({
   onOpenEncounter: (encounter: NextEncounterDto) => void;
 }) {
   const { copy, language } = slot;
+  const preload = usePreloadMatchCenter();
   const hero = model.hero;
   switch (hero.kind) {
     case "next-encounter": {
@@ -138,7 +140,20 @@ export function Hero({
           <Text role="caption" color="muted-foreground" style={{ textAlign: "center" }}>
             {copy.pending}
           </Text>
-          <Button label={copy.viewEncounter} onPress={() => onOpenEncounter(encounter)} />
+          <Button
+            label={copy.viewEncounter}
+            onIntent={() =>
+              preload(
+                {
+                  organizationId: encounter.competition.organizationId,
+                  competitionId: encounter.competition.id,
+                  encounterId: encounter.encounterId,
+                },
+                { home: encounter.home.name, away: encounter.away.name },
+              )
+            }
+            onPress={() => onOpenEncounter(encounter)}
+          />
           <Button
             variant="outline"
             label={copy.viewCompetition}

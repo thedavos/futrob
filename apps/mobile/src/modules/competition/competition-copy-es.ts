@@ -76,6 +76,29 @@ export const es: CompetitionCopy = {
         return `${spanishOrdinal(side.rank)} de ${esStage[side.stage]}`;
     }
   },
+  sanctions: {
+    title: "Sanciones",
+    loading: "Consultando sanciones…",
+    error: "No pudimos consultar las sanciones.",
+    refreshError: "No pudimos actualizar las sanciones.",
+    emptyTitle: "Sin sanciones",
+    emptyDescription: "Esta competición todavía no tiene sanciones.",
+    types: {
+      warning: "Advertencia",
+      points_deduction: "Puntos descontados",
+      match_suspension: "Partidos de suspensión",
+      administrative_defeat: "Derrota administrativa",
+    },
+    team: "Equipo sin nombre",
+    player: "Jugador sin nombre",
+    active: "Activa",
+    revoked: "Revocada",
+    defeatHint: "La derrota solo cuenta en la tabla cuando se aprueba el resultado.",
+    officialize: "Oficializar derrota",
+    unavailable:
+      "Esta sanción no respalda la derrota en este encuentro. Vuelve a Sanciones para revisarla.",
+    origin: (team) => `Equipo sancionado: ${team}. La sanción fija el ganador.`,
+  },
   fixture: {
     title: "Calendario",
     loading: "Cargando el calendario",
@@ -84,6 +107,14 @@ export const es: CompetitionCopy = {
     emptyTitle: "Aún no hay calendario",
     emptyDescription: "Cuando se genere el fixture, verás aquí cada etapa y sus rondas.",
     timeZone: (zone) => `Horarios en ${zone}`,
+    teamSchedule: "Mis enfrentamientos",
+    noMatches: "Aún no tienes enfrentamientos",
+    noMatchesDescription: "Aquí aparecerán los enfrentamientos de tu equipo en esta competición.",
+    matchStatus: {
+      scheduled: "Programado",
+      awaiting_result: "Pendiente de resultado",
+      official: "Resultado oficial",
+    },
     bye: (team) => `${team} descansa`,
     closed: "No disputado",
     withdrawn: "Retirado",

@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createPostgresPool,
-  createRateLimitPostgresPool,
-  DEFAULT_PRODUCT_POOL_LIMITS,
-  RATE_LIMIT_POOL_LIMITS,
-} from "./postgres.ts";
+import { createPostgresPool, createRateLimitPostgresPool } from "./postgres.ts";
 
 // pg opens no connection until a query, so these pools never reach a server.
 const DATABASE_URL = "postgres://futrob:unused@127.0.0.1:1/futrob";
@@ -35,29 +30,32 @@ describe("Postgres pools", () => {
     },
   );
 
-  it("opens product connections that end a transaction left idle and keep dead peers detectable", async () => {
-    const pool = createPostgresPool(DATABASE_URL, () => undefined);
-
-    expect(pool?.options).toMatchObject({
-      keepAlive: true,
-      statement_timeout: DEFAULT_PRODUCT_POOL_LIMITS.statementTimeoutMillis,
-      idle_in_transaction_session_timeout:
-        DEFAULT_PRODUCT_POOL_LIMITS.idleInTransactionTimeoutMillis,
-    });
-    await pool?.end();
-  });
-
-  it("opens rate-limit connections that keep dead peers detectable", async () => {
-    const pool = createRateLimitPostgresPool({
+  it("applies defensive default timeouts and keepAlive to product and rate-limit pools without overrides", async () => {
+    const product = createPostgresPool(DATABASE_URL, () => undefined);
+    const rateLimit = createRateLimitPostgresPool({
       databaseUrl: DATABASE_URL,
       onConnectionError: () => undefined,
     });
-
-    expect(pool?.options).toMatchObject({
-      keepAlive: true,
-      statement_timeout: RATE_LIMIT_POOL_LIMITS.statementTimeoutMillis,
-    });
-    await pool?.end();
+    try {
+      expect(product?.options).toMatchObject({
+        keepAlive: true,
+        max: 15,
+        connectionTimeoutMillis: 3_000,
+        idleTimeoutMillis: 60_000,
+        statement_timeout: 15_000,
+        idle_in_transaction_session_timeout: 30_000,
+      });
+      expect(rateLimit?.options).toMatchObject({
+        keepAlive: true,
+        max: 5,
+        connectionTimeoutMillis: 1_000,
+        idleTimeoutMillis: 60_000,
+        statement_timeout: 1_000,
+      });
+    } finally {
+      await product?.end();
+      await rateLimit?.end();
+    }
   });
 
   it("returns no pool without DATABASE_URL", () => {

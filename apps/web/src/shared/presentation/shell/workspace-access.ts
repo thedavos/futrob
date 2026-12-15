@@ -34,13 +34,16 @@ export function workspaceAuthorizationScope(
   return {};
 }
 
+/** Freshness window shared by per-scope shell access queries and palette batch warming. */
+export const WORKSPACE_ACCESS_STALE_TIME_MS = 30_000;
+
 /** Shared by the shell query and the selector prefetch so both hit the same cache entry. */
 export function workspaceAccessQueryOptions(scope: WorkspaceAuthorizationScope) {
   const normalizedScope = normalizeAuthorizationScope(scope);
   return queryOptions({
     queryKey: queryKeys.authorization.effectiveAccess(normalizedScope, SHELL_PERMISSIONS),
-    queryFn: () => getEffectiveAccess(normalizedScope),
-    staleTime: 30_000,
+    queryFn: ({ signal }) => getEffectiveAccess(normalizedScope, SHELL_PERMISSIONS, { signal }),
+    staleTime: WORKSPACE_ACCESS_STALE_TIME_MS,
   });
 }
 

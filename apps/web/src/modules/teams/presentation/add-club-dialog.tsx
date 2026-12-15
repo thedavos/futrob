@@ -98,8 +98,8 @@ export function AddClubDialog({
             busy={associate.isPending}
             onClear={() => setSelected(null)}
             onSelect={setSelected}
-            searchExternalClubs={async (input) => {
-              const result = await gameDataBrowserClient.searchClubs(input);
+            searchExternalClubs={async (input, options) => {
+              const result = await gameDataBrowserClient.searchClubs(input, options);
               if (!result.isOk()) throw result.error;
               return result.value.clubs;
             }}

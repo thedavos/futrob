@@ -299,11 +299,12 @@ export const Ready: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "Mis partidos" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Rendimiento" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Record" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Contribuciones" })).toBeVisible();
-    await expect(canvas.getByLabelText("Forma reciente")).toBeVisible();
-    await expect(canvas.getByText("Forma reciente")).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Resumen de esta vista" })).toBeVisible();
+    await expect(canvas.getByText("V–E–D")).toBeVisible();
+    await expect(canvas.getByText("1–1–1")).toBeVisible();
+    await expect(canvas.getByText("Rating promedio")).toBeVisible();
+    await expect(canvas.getByText("Goles")).toBeVisible();
+    await expect(canvas.getByText("Asistencias")).toBeVisible();
     await expect(canvas.getByText("Hoy")).toBeVisible();
     await expect(canvas.getByText("Ayer")).toBeVisible();
     await expect(canvas.getAllByText("Fera Enjaulada")[0]).toBeVisible();
@@ -362,7 +363,7 @@ export const League: Story = {
     );
     await expect(canvas.queryByText("Cuervos FC")).toBeNull();
     await expect(canvas.queryByText("Atlético Norte")).toBeNull();
-    await expect(canvas.queryByLabelText("Forma reciente")).toBeNull();
+    await expect(canvas.getByText("1–0–0")).toBeVisible();
     await expect(canvasElement.querySelector("[data-match-type]")).toBeNull();
   },
 };

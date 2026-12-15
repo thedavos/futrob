@@ -94,14 +94,16 @@ describe("auth app", () => {
       revokeSessions: vi.fn(async () => undefined),
       eraseIdentity: vi.fn(async () => undefined),
     };
-    const resolveSessionActor = vi.fn(async (token: string) =>
-      token === "live-token" ? "actor-7" : null,
+    const resolveSession = vi.fn(async (token: string) =>
+      token === "live-token"
+        ? { actorId: "actor-7", userId: "user-7", expiresAt: new Date("2027-01-01T00:00:00.000Z") }
+        : null,
     );
     const { app: server, handleAuth } = app({
       internal: {
         secret: "internal-auth-secret-of-at-least-32-chars",
         actors,
-        resolveSessionActor,
+        resolveSession,
       },
     });
 
@@ -151,9 +153,12 @@ describe("auth app", () => {
 
     // Session resolution for apps/api runs in process, never through Better Auth's per-IP
     // HTTP limiter that every direct mobile client would otherwise share.
-    for (const [token, actorId] of [
-      ["live-token", "actor-7"],
-      ["expired", null],
+    for (const [token, body] of [
+      [
+        "live-token",
+        { actorId: "actor-7", userId: "user-7", expiresAt: "2027-01-01T00:00:00.000Z" },
+      ],
+      ["expired", { actorId: null }],
     ] as const) {
       const resolved = await server.request("/internal/sessions/resolve", {
         method: "POST",
@@ -161,7 +166,7 @@ describe("auth app", () => {
         body: JSON.stringify({ token }),
       });
       expect(resolved.status).toBe(200);
-      await expect(resolved.json()).resolves.toEqual({ actorId });
+      await expect(resolved.json()).resolves.toEqual(body);
     }
     expect(handleAuth).not.toHaveBeenCalled();
     const missingToken = await server.request("/internal/sessions/resolve", {
@@ -176,6 +181,67 @@ describe("auth app", () => {
       body: JSON.stringify({ token: "live-token" }),
     });
     expect(unauthorized.status).toBe(401);
-    expect(resolveSessionActor).toHaveBeenCalledTimes(2);
+    expect(resolveSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("serves session revocations to the API secret and the web proxy secret only (#407)", async () => {
+    const readSessionRevocations = vi.fn(async (since: Date | null) => ({
+      serverTime: new Date("2026-12-15T10:00:00.000Z"),
+      revocations: since
+        ? []
+        : [{ userId: "user-7", revokedAt: new Date("2026-12-15T09:59:50.000Z") }],
+      truncated: false,
+    }));
+    const { app: server } = app({
+      clientIp: { proxySecret: "web-proxy-secret" },
+      internal: {
+        secret: "internal-auth-secret-of-at-least-32-chars",
+        actors: {
+          verifyPassword: vi.fn(),
+          revokeSessions: vi.fn(),
+          eraseIdentity: vi.fn(),
+        },
+        resolveSession: vi.fn(),
+        readSessionRevocations,
+      },
+    });
+    const path = "/internal/sessions/revocations";
+
+    expect((await server.request(path)).status).toBe(401);
+    expect(
+      (await server.request(path, { headers: { [PROXY_SECRET_HEADER]: "guess" } })).status,
+    ).toBe(401);
+    expect(
+      (await server.request(path, { headers: { authorization: "Bearer wrong" } })).status,
+    ).toBe(401);
+
+    const fromWeb = await server.request(path, {
+      headers: { [PROXY_SECRET_HEADER]: "web-proxy-secret" },
+    });
+    expect(fromWeb.status).toBe(200);
+    expect(fromWeb.headers.get("cache-control")).toBe("no-store");
+    await expect(fromWeb.json()).resolves.toEqual({
+      serverTime: "2026-12-15T10:00:00.000Z",
+      revocations: [{ userId: "user-7", revokedAt: "2026-12-15T09:59:50.000Z" }],
+      truncated: false,
+    });
+
+    const fromApi = await server.request(`${path}?since=2026-12-15T09:59:55.000Z`, {
+      headers: { authorization: "Bearer internal-auth-secret-of-at-least-32-chars" },
+    });
+    expect(fromApi.status).toBe(200);
+    expect(readSessionRevocations).toHaveBeenLastCalledWith(new Date("2026-12-15T09:59:55.000Z"));
+
+    const invalid = await server.request(`${path}?since=yesterday`, {
+      headers: { [PROXY_SECRET_HEADER]: "web-proxy-secret" },
+    });
+    expect(invalid.status).toBe(400);
+
+    // The proxy secret opens this read only, never the actor operations.
+    const actorOp = await server.request("/internal/actors/actor-1/sessions/revoke", {
+      method: "POST",
+      headers: { [PROXY_SECRET_HEADER]: "web-proxy-secret" },
+    });
+    expect(actorOp.status).toBe(401);
   });
 });

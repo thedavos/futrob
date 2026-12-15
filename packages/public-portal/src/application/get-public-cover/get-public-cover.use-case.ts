@@ -1,3 +1,4 @@
+import { publicChampion } from "../public-champion.ts";
 import { err, ok, type ClockPort, type Result, type TeamId } from "@futrob/shared-kernel";
 import type {
   PublicCover,
@@ -24,11 +25,8 @@ import { toPublicCompetition } from "../get-public-competition/get-public-compet
 import { toPublicCalendarEntries } from "../public-calendar-entries.ts";
 import {
   bracketTeamIds,
-  computePublicBracketChampionName,
   computePublicCompetitionProgress,
-  computePublicStandingsChampionName,
   hasBracketFormat,
-  projectPublicBracket,
   projectPublicStandings,
 } from "../public-competition-hero.ts";
 import { resolvePublishedCompetition } from "../resolve-published-competition.ts";
@@ -57,6 +55,7 @@ export class GetPublicCoverUseCase {
    */
   async execute(input: {
     readonly key: PublicCompetitionKey;
+    readonly graphics?: boolean;
   }): Promise<Result<PublicCover, PublicCompetitionNotFound>> {
     const resolved = await resolvePublishedCompetition(this.deps.competitions, input.key);
     if (!resolved.isOk()) return err(resolved.error);
@@ -119,18 +118,21 @@ export class GetPublicCoverUseCase {
     const standings = projectPublicStandings(standingsSource, teams);
     const calendarEntries = toPublicCalendarEntries(calendarSource, teams, now);
     const progress = computePublicCompetitionProgress(calendarEntries, base.status);
-    const championName =
-      base.status !== "finished"
-        ? null
-        : needBracket
-          ? computePublicBracketChampionName(projectPublicBracket(bracketSource, teams, now))
-          : computePublicStandingsChampionName(standings);
+    const champion = await publicChampion({
+      source: resolved.value,
+      standings: standingsSource,
+      bracket: bracketSource,
+      calendar: calendarSource,
+      teams,
+      directory: this.deps.teams,
+      graphics: !!input.graphics,
+    });
 
     return ok({
       competition: {
         ...base,
         progress,
-        championName,
+        ...champion,
       },
       standings,
       calendar: {

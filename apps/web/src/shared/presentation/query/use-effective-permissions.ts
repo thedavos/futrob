@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AuthorizationScopeDto, PermissionDto } from "@futrob/api-contracts";
 import {
   allowedFromCapabilityState,
@@ -25,6 +25,20 @@ export function effectiveAccessQueryKey(
   );
 }
 
+/** Shared by `useEffectivePermissions` and route loaders so preloads hit the exact same entry. */
+export function effectiveAccessQueryOptions(
+  scope: AuthorizationScopeDto,
+  permissions: readonly PermissionDto[],
+) {
+  const normalizedScope = normalizeAuthorizationScope(scope);
+  const probePermissions = resolvePermissionProbeSet(permissions);
+  return queryOptions({
+    queryKey: queryKeys.authorization.effectiveAccess(normalizedScope, probePermissions),
+    queryFn: ({ signal }) => getEffectiveAccess(normalizedScope, probePermissions, { signal }),
+    staleTime: 30_000,
+  });
+}
+
 export interface UseEffectivePermissionsOptions {
   readonly enabled?: boolean;
 }
@@ -34,12 +48,8 @@ export function useEffectivePermissions(
   permissions: readonly PermissionDto[],
   options?: UseEffectivePermissionsOptions,
 ) {
-  const normalizedScope = normalizeAuthorizationScope(scope);
-  const probePermissions = resolvePermissionProbeSet(permissions);
   const query = useQuery({
-    queryKey: queryKeys.authorization.effectiveAccess(normalizedScope, probePermissions),
-    queryFn: () => getEffectiveAccess(normalizedScope, probePermissions),
-    staleTime: 30_000,
+    ...effectiveAccessQueryOptions(scope, permissions),
     enabled: options?.enabled ?? true,
   });
   const capability: CapabilityState = useMemo(

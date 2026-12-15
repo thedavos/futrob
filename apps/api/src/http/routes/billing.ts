@@ -1,6 +1,11 @@
+import { BillingForbidden, CheckoutDeclined, InvalidSubscription } from "@futrob/billing";
+import { bodyLimit } from "hono/body-limit";
 import type { Hono } from "hono";
 import {
+  playerPlusDetailsSchema,
   assignOrganizationPlanResponseSchema,
+  paymentResultSchema,
+  disputeResultSchema,
   getOrganizationEntitlementsResponseSchema,
   getOrganizationPlanResponseSchema,
   listPlanRequestsResponseSchema,
@@ -8,13 +13,26 @@ import {
   requestOrganizationPlanResponseSchema,
 } from "@futrob/api-contracts";
 import type { OrganizationSubscription, RequestedSubscriptionState } from "@futrob/billing";
-import { asOrganizationId } from "@futrob/shared-kernel";
+import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { failureToHttp } from "@/http/errors.ts";
-import { organizationPlanDto, planRequestDto, subscriptionDto } from "@/http/mappers/billing.ts";
+import {
+  planChangeDto,
+  stateDto,
+  organizationPlanDto,
+  planRequestDto,
+  subscriptionDto,
+} from "@/http/mappers/billing.ts";
 import { createOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
+  getPlayerPlusRoute,
+  getPlayerPlanRoute,
+  setPlayerOptInRoute,
+  assignPlayerPlusRoute,
   assignOrganizationPlanRoute,
+  paymentCommandRoute,
+  disputeRoute,
+  paymentHookRoute,
   cancelOrganizationPlanRequestRoute,
   getOrganizationEntitlementsRoute,
   getOrganizationPlanRoute,
@@ -35,12 +53,102 @@ export function registerPublicBillingRoutes(app: Hono, deps: AppDeps): void {
       }),
     );
   });
+  anonymous.use("/billing/webhooks/:processor", bodyLimit({ maxSize: 512 * 1024 }));
+  anonymous.openapi(paymentHookRoute, async (c) => {
+    const { processor } = c.req.valid("param");
+    const payments = deps.modules.billing.payments;
+    if (!payments || !(processor === "stripe" || processor === "paddle"))
+      return failureToHttp({ code: "billing.forbidden" }, 401);
+    const signature = c.req.header(processor + "-signature");
+    if (!signature) return failureToHttp({ code: "billing.forbidden" }, 401);
+    try {
+      if (!(await payments.notify(processor, await c.req.text(), signature)))
+        return failureToHttp({ code: "billing.forbidden" }, 401);
+      return new Response(null, { status: 204 });
+    } catch {
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    }
+  });
   app.route("/", anonymous);
 }
 
 export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
   const { billing } = deps.modules;
   const secured = createServiceOpenApiRouter(deps);
+
+  secured.openapi(disputeRoute, async (c) => {
+    if (c.get("authMode") !== "bff") return failureToHttp({ code: "billing.forbidden" }, 403);
+    if (!billing.disputes)
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    try {
+      const response = await billing.disputes.execute(c.get("actorId"), c.req.valid("json"));
+      return jsonResponse(disputeResultSchema.parse(response));
+    } catch (error) {
+      if (error instanceof BillingForbidden) return failureToHttp(error, 403);
+      if (error instanceof InvalidSubscription) return failureToHttp(error, 409);
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    }
+  });
+  secured.openapi(paymentCommandRoute, async (c) => {
+    const input = c.req.valid("json");
+    if (c.get("authMode") !== "bff") return failureToHttp({ code: "billing.forbidden" }, 403);
+    if (!billing.payments) {
+      if (input.action === "status")
+        return jsonResponse({
+          enabled: false,
+          provider: null,
+          publicKey: null,
+          order: null,
+          receipts: [],
+        });
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    }
+    try {
+      const output = await billing.payments.execute(
+        c.get("actorId"),
+        asOrganizationId(c.req.valid("param").organizationId),
+        input,
+      );
+      return jsonResponse(paymentResultSchema.parse(output));
+    } catch (error) {
+      if (error instanceof BillingForbidden) return failureToHttp(error, 403);
+      if (error instanceof InvalidSubscription) return failureToHttp(error, 409);
+      if (error instanceof CheckoutDeclined) return failureToHttp(error, 400);
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    }
+  });
+  secured.openapi(getPlayerPlanRoute, async (c) =>
+    jsonResponse(await billing.playerPlus.read(c.get("actorId"))),
+  );
+  secured.openapi(setPlayerOptInRoute, async (c) => {
+    const result = await billing.playerPlus.setOptIn(c.get("actorId"), c.req.valid("json").enabled);
+    return result.isOk() ? jsonResponse(result.value) : failureToHttp(result.error);
+  });
+  secured.openapi(getPlayerPlusRoute, async (c) => {
+    const result = await billing.playerPlus.inspect(
+      c.get("actorId"),
+      asActorId(c.req.valid("query").actorId),
+    );
+    if (result.isErr()) return failureToHttp(result.error);
+    const { state, personal, recentChanges } = result.value;
+    return jsonResponse(
+      playerPlusDetailsSchema.parse({
+        state: state ? stateDto(state) : null,
+        personal,
+        recentChanges: recentChanges.map(planChangeDto),
+      }),
+    );
+  });
+  secured.openapi(assignPlayerPlusRoute, async (c) => {
+    const { actorId, state, reason } = c.req.valid("json");
+    const result = await billing.playerPlus.assign(
+      c.get("actorId"),
+      asActorId(actorId),
+      state,
+      reason,
+    );
+    return result.isOk() ? jsonResponse({ saved: true }) : failureToHttp(result.error);
+  });
 
   secured.openapi(getOrganizationPlanRoute, async (c) => {
     const result = await billing.planUsage.execute({

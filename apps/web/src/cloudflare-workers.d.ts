@@ -23,6 +23,8 @@ declare module "cloudflare:workers" {
     SENTRY_DSN?: string;
     SENTRY_ENVIRONMENT?: string;
   };
+  /** Keeps the invocation alive for `promise` after the response is returned. */
+  export function waitUntil(promise: Promise<unknown>): void;
 }
 
 /** Workers extends the Cache API with the zone's default cache. */

@@ -1,5 +1,15 @@
 @import "@futrob/ui/styles.css";
 
+/* The public portal reflows below the shared 20rem document minimum at large text sizes. */
+html:has([data-slot="public-portal"]) {
+  min-width: 0;
+}
+
+/* Keep the value and its unit readable in narrow summary tiles. */
+[data-slot="public-portal"] [data-slot="stat-value"] {
+  white-space: normal;
+}
+
 ::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) {

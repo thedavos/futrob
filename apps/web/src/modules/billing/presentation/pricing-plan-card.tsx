@@ -24,7 +24,7 @@ import { planFeatureRows, planPrice } from "./pricing-model.ts";
 
 const styles = stylex.create({
   // From `lg`, cards share the page grid's tracks through subgrid so blocks and feature rows
-  // line up across plans. 18 tracks: summary, price, action, separator and the 14 feature rows
+  // line up across plans. 19 tracks: summary, price, action, separator and the 15 feature rows
   // of `planFeatureRows`; `pricing-page.tsx` declares the same span on the list item.
   card: {
     display: {
@@ -37,7 +37,7 @@ const styles = stylex.create({
     padding: space.s6,
     gridRow: {
       default: null,
-      [media.lg]: "span 18",
+      [media.lg]: "span 19",
     },
     gridTemplateRows: {
       default: null,
@@ -91,7 +91,7 @@ const styles = stylex.create({
     gap: space.s3,
     gridRow: {
       default: null,
-      [media.lg]: "span 14",
+      [media.lg]: "span 15",
     },
     gridTemplateRows: {
       default: null,

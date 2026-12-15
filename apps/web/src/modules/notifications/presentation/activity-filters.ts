@@ -5,8 +5,15 @@ import { calendarDaysBetween } from "@futrob/shared-kernel";
 export const activityFilters = ["pending", "all", "matches", "invitations"] as const;
 export type ActivityFilter = (typeof activityFilters)[number];
 
+export const organizationActivityFilters = ["action", "all", "matches", "entries"] as const;
+export type OrganizationActivityFilter = (typeof organizationActivityFilters)[number];
+
 export const playerActivitySearchSchema = z.object({
   filter: z.enum(activityFilters).optional().catch(undefined),
+});
+
+export const organizationActivitySearchSchema = z.object({
+  filter: z.enum(organizationActivityFilters).optional().catch(undefined),
 });
 
 export function isExpired(entry: ActivityEntryDto, now: Date): boolean {
@@ -31,6 +38,29 @@ export function matchesActivityFilter(entry: ActivityEntryDto, filter: ActivityF
       return entry.resourceType === "encounter";
     case "invitations":
       return entry.kind === "roster_invitation" || entry.kind === "entry_invitation";
+  }
+}
+
+export function matchesOrganizationActivityFilter(
+  entry: ActivityEntryDto,
+  filter: OrganizationActivityFilter,
+  now: Date,
+): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "action":
+      return isActionable(entry, now);
+    case "matches":
+      return entry.resourceType === "encounter";
+    case "entries":
+      return (
+        entry.kind === "competition_entry" ||
+        entry.kind === "entry_invitation" ||
+        entry.kind === "roster_invitation" ||
+        entry.kind === "competition_published" ||
+        (entry.kind === "organizer_decision" && entry.resourceType !== "encounter")
+      );
   }
 }
 

@@ -27,7 +27,7 @@ export function getBrowserTimeZone(): string {
   }
 }
 
-function timeZoneCity(timeZone: string): string {
+export function timeZoneCity(timeZone: string): string {
   if (timeZone === "UTC") return "UTC";
   const city = timeZone.split("/").at(-1) ?? timeZone;
   return city.replaceAll("_", " ");

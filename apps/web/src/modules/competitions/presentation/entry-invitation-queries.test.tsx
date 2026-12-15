@@ -2,25 +2,42 @@
 
 import type { PropsWithChildren } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
+  EntryInvitationLinkResponse,
   ListSentEntryInvitationsResponse,
   SentEntryInvitationDto,
 } from "@futrob/api-contracts";
+import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { CompetitionsClientError } from "./competitions-browser-client.ts";
+import { useCompetitionEntryInvitations } from "./entry-invitations/use-competition-entry-invitations.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   useEntryInvitationCommands,
   useRespondToEntryInvitation,
 } from "./entry-invitation-queries.ts";
 
+const getEntryInvitationLink = vi.fn<() => Promise<EntryInvitationLinkResponse>>();
+const inviteTeamCaptain = vi.fn<() => Promise<SentEntryInvitationDto>>();
 const revokeEntryInvitation = vi.fn<() => Promise<void>>();
-const listSentEntryInvitations = vi.fn<() => Promise<ListSentEntryInvitationsResponse>>();
+const listSentEntryInvitations =
+  vi.fn<
+    (options?: { readonly signal?: AbortSignal }) => Promise<ListSentEntryInvitationsResponse>
+  >();
 
 vi.mock("./entry-invitations-browser-client.ts", () => ({
+  getEntryInvitationLink: () => getEntryInvitationLink(),
+  inviteTeamCaptain: () => inviteTeamCaptain(),
   declineEntryInvitation: async () => undefined,
   revokeEntryInvitation: () => revokeEntryInvitation(),
-  listSentEntryInvitations: () => listSentEntryInvitations(),
+  listSentEntryInvitations: (
+    _orgId: string,
+    _compId: string,
+    options?: { readonly signal?: AbortSignal },
+  ) => listSentEntryInvitations(options),
 }));
 
 const sentKey = queryKeys.competitions.entryInvitations("org-1", "competition-1");
@@ -54,32 +71,48 @@ function renderCommands() {
     queryClient
       .getQueryData<ListSentEntryInvitationsResponse>(sentKey)
       ?.invitations.map((sent) => [sent.id, sent.status]);
-  return { result, statuses };
+  return { queryClient, result, statuses };
 }
 
 afterEach(() => {
+  cleanup();
   vi.clearAllMocks();
 });
 
 describe("revoking a sent entry invitation", () => {
-  it("shows only that invitation as revoked before the server answers", async () => {
-    revokeEntryInvitation.mockReturnValue(new Promise(() => undefined));
+  it("keeps the invitation pending until the server confirms revocation", async () => {
+    let finishRevoke!: () => void;
+    revokeEntryInvitation.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishRevoke = resolve;
+      }),
+    );
+    listSentEntryInvitations.mockResolvedValue({
+      invitations: [{ ...invitation("a"), status: "revoked" }, invitation("b")],
+    });
     const { result, statuses } = renderCommands();
 
     act(() => result.current.revoke.mutate("a"));
 
-    await waitFor(() =>
-      expect(statuses()).toEqual([
-        ["a", "revoked"],
-        ["b", "pending"],
-      ]),
-    );
+    await waitFor(() => expect(result.current.revoke.isPending).toBe(true));
+    expect(statuses()).toEqual([
+      ["a", "pending"],
+      ["b", "pending"],
+    ]);
+
+    await act(async () => {
+      finishRevoke();
+    });
+    await waitFor(() => expect(result.current.revoke.isSuccess).toBe(true));
+    expect(statuses()).toEqual([
+      ["a", "revoked"],
+      ["b", "pending"],
+    ]);
   });
 
-  it("shows the invitation pending again when revoking fails", async () => {
+  it("keeps the invitation pending, marks an error, and invalidates the sent list when revoking fails", async () => {
     revokeEntryInvitation.mockRejectedValue(new Error("already decided"));
-    listSentEntryInvitations.mockReturnValue(new Promise(() => undefined));
-    const { result, statuses } = renderCommands();
+    const { queryClient, result, statuses } = renderCommands();
 
     await act(() => result.current.revoke.mutateAsync("a").catch(() => undefined));
 
@@ -87,8 +120,177 @@ describe("revoking a sent entry invitation", () => {
       ["a", "pending"],
       ["b", "pending"],
     ]);
+    expect(queryClient.getQueryState(sentKey)?.isInvalidated).toBe(true);
     await waitFor(() => expect(result.current.revoke.isError).toBe(true));
   });
+
+  it("cancels an in-flight sent-invitations read before inserting a newly created invitation", async () => {
+    let resolveStaleRead!: (value: ListSentEntryInvitationsResponse) => void;
+    let observedSignal: AbortSignal | undefined;
+    listSentEntryInvitations.mockImplementation((options) => {
+      observedSignal = options?.signal;
+      return new Promise<ListSentEntryInvitationsResponse>((resolve) => {
+        resolveStaleRead = resolve;
+      });
+    });
+    const created = invitation("c");
+    inviteTeamCaptain.mockResolvedValue(created);
+    const { queryClient, result, statuses } = renderCommands();
+
+    const staleRead = queryClient.fetchQuery({
+      queryKey: sentKey,
+      staleTime: 0,
+      queryFn: ({ signal }) => listSentEntryInvitations({ signal }),
+    });
+
+    await act(async () => {
+      await result.current.invite.mutateAsync({
+        inviteeActorId: "actor-c",
+        inviteeLabel: "Capitán c",
+        message: null,
+      });
+    });
+    expect(observedSignal?.aborted).toBe(true);
+
+    resolveStaleRead({ invitations: [invitation("a"), invitation("b")] });
+    await staleRead.catch(() => undefined);
+
+    expect(statuses()).toEqual([
+      ["c", "pending"],
+      ["a", "pending"],
+      ["b", "pending"],
+    ]);
+  });
+
+  it("refreshes the sent list when an invite confirms before the initial list load finishes", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    let listCalls = 0;
+    listSentEntryInvitations.mockImplementation(() => {
+      listCalls += 1;
+      if (listCalls === 1) {
+        return new Promise<ListSentEntryInvitationsResponse>(() => undefined);
+      }
+      return Promise.resolve({ invitations: [invitation("new"), invitation("existing")] });
+    });
+    inviteTeamCaptain.mockResolvedValue(invitation("new"));
+
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useEntryInvitationCommands("org-1", "competition-1"), {
+      wrapper,
+    });
+
+    // Initial list GET is still pending (no cached list yet)
+    void queryClient
+      .fetchQuery({
+        queryKey: sentKey,
+        queryFn: ({ signal }) => listSentEntryInvitations({ signal }),
+      })
+      .catch(() => undefined);
+
+    await act(async () => {
+      await result.current.invite.mutateAsync({
+        inviteeActorId: "actor-new",
+        inviteeLabel: "Capitán new",
+        message: null,
+      });
+    });
+
+    expect(queryClient.getQueryState(sentKey)?.isInvalidated).toBe(true);
+  });
+
+  it("shows Procesando… on the pending row while revocation waits for server confirmation", async () => {
+    const user = userEvent.setup();
+    let finishRevoke!: () => void;
+    revokeEntryInvitation.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishRevoke = resolve;
+      }),
+    );
+    listSentEntryInvitations.mockResolvedValue({ invitations: [invitation("a")] });
+    function SentListHost() {
+      const { sentInvitations } = useCompetitionEntryInvitations({
+        organizationId: "org-1",
+        competitionId: "competition-1",
+        competition: { name: "Liga", gameEdition: "FC 26", platform: "playstation" },
+        canInvite: true,
+        participantsLocked: false,
+      });
+      return <>{sentInvitations}</>;
+    }
+    render(
+      <I18nProvider initialLocale="es">
+        <QueryTestProvider>
+          <SentListHost />
+        </QueryTestProvider>
+      </I18nProvider>,
+    );
+
+    const revokeButton = await screen.findByRole("button", {
+      name: "Revocar invitación de Capitán a",
+    });
+    await user.click(revokeButton);
+
+    await waitFor(() => expect(revokeButton).toHaveTextContent("Procesando…"));
+    expect(revokeButton).toBeDisabled();
+    expect(screen.getByText("Pendiente")).toBeVisible();
+
+    listSentEntryInvitations.mockResolvedValue({
+      invitations: [{ ...invitation("a"), status: "revoked" }],
+    });
+    await act(async () => {
+      finishRevoke();
+    });
+    await waitFor(() => expect(screen.getByText("Revocada")).toBeVisible());
+  });
+});
+
+function InviteTeam() {
+  const { invite, dialog } = useCompetitionEntryInvitations({
+    organizationId: "org-1",
+    competitionId: "competition-1",
+    competition: { name: "Liga", gameEdition: "FC 26", platform: "playstation" },
+    canInvite: true,
+    participantsLocked: false,
+  });
+  return (
+    <>
+      <button type="button" onClick={invite?.onOpen}>
+        Invitar equipo
+      </button>
+      {dialog}
+    </>
+  );
+}
+
+it("retries the invitation link query after showing the competition error", async () => {
+  const user = userEvent.setup();
+  listSentEntryInvitations.mockResolvedValue({ invitations: [] });
+  getEntryInvitationLink
+    .mockRejectedValueOnce(new CompetitionsClientError(409, "competitions.not_editable"))
+    .mockResolvedValueOnce({
+      link: { id: "link-1", code: "share-1", createdAt: "2026-10-20T00:00:00.000Z" },
+    });
+  render(
+    <I18nProvider initialLocale="es">
+      <QueryTestProvider>
+        <InviteTeam />
+      </QueryTestProvider>
+    </I18nProvider>,
+  );
+
+  await user.click(screen.getByRole("button", { name: "Invitar equipo" }));
+  await user.click(await screen.findByRole("tab", { name: "Por enlace" }));
+  const alert = await screen.findByText("La competición ya no admite equipos nuevos.");
+  expect(alert).toBeVisible();
+  expect(getEntryInvitationLink).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Reintentar" }));
+
+  expect(await screen.findByRole("textbox", { name: "Enlace de invitación" })).toHaveValue(
+    `${window.location.origin}/entry-invitations/link/share-1`,
+  );
+  expect(getEntryInvitationLink).toHaveBeenCalledTimes(2);
 });
 
 it("invalidates personal pending and paged activity after an invitation response", async () => {

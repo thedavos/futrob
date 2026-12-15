@@ -1,4 +1,4 @@
-import { getScrollRestorationKey } from "@/shared/presentation/scroll-restoration.ts";
+import { appScrollRestoration } from "@/shared/presentation/scroll-restoration.ts";
 import type {} from "@tanstack/react-start";
 import { createRouter } from "@tanstack/react-router";
 import { createAppQueryClient } from "@/shared/presentation/query/create-query-client.ts";
@@ -10,8 +10,7 @@ export function getRouter() {
     routeTree,
     context: { queryClient },
     defaultPreload: "intent",
-    scrollRestoration: true,
-    getScrollRestorationKey,
+    ...appScrollRestoration,
   });
 }
 

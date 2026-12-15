@@ -6,16 +6,17 @@ import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { REQUEST_ID_HEADER } from "@futrob/api-contracts";
+import { PRIVATE_REVALIDATE_CACHE_CONTROL, REQUEST_ID_HEADER } from "@futrob/api-contracts";
 import type { DbHealthStatus } from "@/adapters/persistence/postgres.ts";
 import { AuthInternalServiceError } from "@/context/auth-internal-error.ts";
 import { authorizationRequestMemoMiddleware } from "@/context/authorization-request-memo.ts";
 import { logCorrelatedError, type CorrelationLogger } from "@/context/request-correlation.ts";
 import type { AppModules } from "@/di/create-modules.ts";
 import { apiErrorResponse, openApiHttpExceptionResponse } from "@/http/errors.ts";
+import { conditionalGet } from "@/http/middleware/conditional-get.ts";
 import { createRequestCorrelationMiddleware } from "@/http/middleware/request-correlation.ts";
 import type { DirectRateLimitOptions } from "@/http/middleware/direct-rate-limit.ts";
-import type { BearerSessionVerifier } from "@/http/middleware/service-auth.ts";
+import { ACTOR_ID_HEADER, type BearerSessionVerifier } from "@/http/middleware/service-auth.ts";
 import { captureUnexpectedError } from "@/observability/sentry.ts";
 import {
   registerGameDataClubRoutes,
@@ -78,6 +79,7 @@ export interface AppDeps {
   readonly correlationLogger: CorrelationLogger;
   /** Origin of the web app, for absolute public media URLs (`WEB_BASE_URL`). */
   readonly webBaseUrl?: string;
+  readonly resultGraphicsEnabled?: boolean;
 }
 
 const DEFAULT_CORS_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"] as const;
@@ -88,6 +90,15 @@ function resolveCorsOrigins(): string[] {
     .filter(Boolean);
   return fromEnv && fromEnv.length > 0 ? fromEnv : [...DEFAULT_CORS_ORIGINS];
 }
+
+/** Statistics reads that answer `ETag` / `304` with a private, revalidated policy (#407). */
+export const PRIVATE_STATISTICS_READ_PATHS = [
+  "/api/v1/organizations/:organizationId/competitions/:competitionId/standings",
+  "/api/v1/organizations/:organizationId/competitions/:competitionId/rankings",
+  "/api/v1/organizations/:organizationId/competitions/:competitionId/team-statistics",
+  "/api/v1/organizations/:organizationId/competitions/:competitionId/team-performance-ranking",
+  "/api/v1/players/me/statistics",
+] as const;
 
 /** Builds the Hono app. All `/api/v1` routes hang off a nested router. */
 export function createApp(deps: AppDeps): Hono {
@@ -106,14 +117,26 @@ export function createApp(deps: AppDeps): Hono {
         "Accept",
         "Authorization",
         "Content-Type",
+        "If-None-Match",
         "X-Futrob-Actor-Id",
         REQUEST_ID_HEADER,
       ],
-      exposeHeaders: [REQUEST_ID_HEADER],
+      exposeHeaders: [REQUEST_ID_HEADER, "ETag"],
     }),
   );
   app.use("/api/v1/*", createRequestCorrelationMiddleware(deps.correlationLogger));
   app.use("/api/v1/*", authorizationRequestMemoMiddleware());
+  // ETag / 304 after the publication gate or the authorization decision (#407, ADR-0036).
+  app.use("/api/v1/public/*", conditionalGet());
+  for (const path of PRIVATE_STATISTICS_READ_PATHS) {
+    app.use(
+      path,
+      conditionalGet({
+        cacheControl: PRIVATE_REVALIDATE_CACHE_CONTROL,
+        vary: ["Authorization", ACTOR_ID_HEADER],
+      }),
+    );
+  }
 
   app.onError((error) => {
     if (error instanceof HTTPException) {

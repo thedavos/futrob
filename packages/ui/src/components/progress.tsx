@@ -64,6 +64,12 @@ const styles = stylex.create({
       ":is([data-indeterminate])": "infinite",
     },
   },
+  indicatorWarning: {
+    backgroundColor: colors.warning,
+  },
+  indicatorDanger: {
+    backgroundColor: colors.danger,
+  },
   label: {
     color: colors.foreground,
   },
@@ -108,17 +114,28 @@ function ProgressTrack({
   );
 }
 
+const toneStyles = {
+  default: null,
+  warning: styles.indicatorWarning,
+  danger: styles.indicatorDanger,
+} as const;
+
+export type ProgressTone = keyof typeof toneStyles;
+
 function ProgressIndicator({
   className,
   style,
+  tone = "default",
   ...props
 }: Omit<ProgressPrimitive.Indicator.Props, "className"> & {
   className?: HostClassName | ProgressPrimitive.Indicator.Props["className"];
+  tone?: ProgressTone;
 }) {
   return (
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
-      {...applyProps(className, style, styles.indicator)}
+      data-tone={tone}
+      {...applyProps(className, style, styles.indicator, toneStyles[tone])}
       {...props}
     />
   );

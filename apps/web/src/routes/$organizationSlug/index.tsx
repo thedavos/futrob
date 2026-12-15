@@ -27,6 +27,5 @@ export const Route = createFileRoute("/$organizationSlug/")({
 });
 
 function OrganizationRoute() {
-  const { competitions, organization } = Route.useLoaderData();
-  return <PortalOrganizationView competitions={competitions} organization={organization} />;
+  return <PortalOrganizationView {...Route.useLoaderData()} />;
 }

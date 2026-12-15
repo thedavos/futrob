@@ -1,4 +1,8 @@
-import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
+import type {
+  OfficialSelectionCommandResponse,
+  OfficialSelectionViewDto,
+} from "@futrob/api-contracts";
+import type { FutrobClient } from "../client.ts";
 import {
   assignCandidate,
   clearSlot,
@@ -11,6 +15,7 @@ import {
   commandDraftReducer,
   currentProposalOf,
   emptyDraft,
+  type Attempt,
   type CommandDraft,
   type CommandEvent,
 } from "./selection-command.ts";
@@ -27,7 +32,10 @@ export type TeamCommand = (typeof TEAM_COMMANDS)[number];
 
 export type ReasonCommand = Extract<TeamCommand, "reject" | "propose_alternative" | "open_dispute">;
 
-const RESPONSES: readonly TeamCommand[] = ["confirm", "reject", "propose_alternative"];
+/** Answers to the rival's proposal. They need `official-selection.resolve`, not only representation. */
+export function isTeamResponse(action: string): boolean {
+  return action === "confirm" || action === "reject" || action === "propose_alternative";
+}
 
 export type TeamIntent =
   | { readonly kind: "propose"; readonly selections: readonly SlotSelection[] }
@@ -93,7 +101,7 @@ export function teamCommandsFor(
   return TEAM_COMMANDS.filter(
     (command) =>
       view.allowedActions.includes(command) &&
-      (!RESPONSES.includes(command) || (proposer !== null && proposer !== actingTeamId)),
+      (!isTeamResponse(command) || (proposer !== null && proposer !== actingTeamId)),
   );
 }
 
@@ -142,6 +150,50 @@ export function buildTeamIntent(
         : { ok: false, missing: "proposal" };
     default: {
       const exhaustive: never = command;
+      return exhaustive;
+    }
+  }
+}
+
+/** Sends one Team attempt; every client replays the same body for the same attempt. */
+export function sendTeamIntent(
+  results: FutrobClient["results"],
+  scope: {
+    readonly organizationId: string;
+    readonly encounterId: string;
+    readonly actingTeamId: string;
+  },
+  { intent, expectedVersion, commandKey }: Attempt<TeamIntent>,
+): Promise<OfficialSelectionCommandResponse> {
+  const { organizationId, encounterId, actingTeamId } = scope;
+  const base = { actingTeamId, expectedVersion, commandKey };
+  switch (intent.kind) {
+    case "propose":
+      return results.proposeOfficialSelection(organizationId, encounterId, {
+        ...base,
+        selections: [...intent.selections],
+      });
+    case "confirm":
+      return results.confirmOfficialSelection(organizationId, encounterId, intent.proposalId, base);
+    case "reject":
+      return results.rejectOfficialSelection(organizationId, encounterId, intent.proposalId, {
+        ...base,
+        reason: intent.reason,
+      });
+    case "propose_alternative":
+      return results.proposeAlternativeOfficialSelection(
+        organizationId,
+        encounterId,
+        intent.proposalId,
+        { ...base, selections: [...intent.selections], reason: intent.reason },
+      );
+    case "open_dispute":
+      return results.openMatchDispute(organizationId, encounterId, {
+        ...base,
+        reason: intent.reason,
+      });
+    default: {
+      const exhaustive: never = intent;
       return exhaustive;
     }
   }

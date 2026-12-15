@@ -20,7 +20,11 @@ import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { overviewCompetition } from "@/modules/competitions/presentation/overview/competition-overview.fixtures.ts";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import {
+  createTestQueryClient,
+  QueryTestProvider,
+} from "@/shared/presentation/query/query-test-utils.tsx";
 import { OrganizationInvitationsRedirect } from "./organization-invitations-redirect.tsx";
 import { OrganizationMembersPage } from "./organization-members-page.tsx";
 
@@ -60,7 +64,7 @@ function stubBff({
   writeGrant = () => new Response(null, { status: 204 }),
 }: {
   readonly allowed: readonly string[];
-  readonly members?: readonly OrganizationMemberDto[];
+  readonly members?: readonly OrganizationMemberDto[] | (() => Response);
   readonly competitions?: readonly CompetitionDto[];
   /** The member's grants at every scope, read on each request so writes can change them. */
   readonly grants?: () => readonly MemberAccessGrantDto[];
@@ -94,7 +98,7 @@ function stubBff({
           })),
         });
       if (url.pathname === `/api/v1/organizations/${ORG}/members`)
-        return Response.json({ members });
+        return typeof members === "function" ? members() : Response.json({ members });
       if (url.pathname === `/api/v1/organizations/${ORG}/competitions`)
         return Response.json({ competitions });
       if (/^\/api\/v1\/organizations\/[^/]+\/members\/[^/]+\/grants$/.test(url.pathname))
@@ -120,7 +124,7 @@ function stubBff({
   return requests;
 }
 
-function renderAt(path: string, locale: Locale = "es") {
+function renderAt(path: string, locale: Locale = "es", client = createTestQueryClient()) {
   const root = createRootRoute({ component: Outlet });
   const members = createRoute({
     getParentRoute: () => root,
@@ -143,7 +147,7 @@ function renderAt(path: string, locale: Locale = "es") {
   });
   render(
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
-      <QueryTestProvider>
+      <QueryTestProvider client={client}>
         <RouterProvider router={router} />
       </QueryTestProvider>
     </I18nProvider>,
@@ -453,6 +457,30 @@ const STAFF: OrganizationMemberDto = {
   joinedAt: "2026-09-12T12:00:00.000Z",
   access: { kind: "inherited" },
 };
+
+it("retries a failed members refresh with the previous table still visible", async () => {
+  const user = userEvent.setup();
+  const client = createTestQueryClient();
+  client.setQueryData(queryKeys.organizations.members(ORG), { kind: "data", members: [STAFF] });
+  const read = vi
+    .fn()
+    .mockReturnValueOnce(new Response(null, { status: 500 }))
+    .mockReturnValueOnce(Response.json({ members: [{ ...STAFF, displayName: "Marcos López" }] }));
+  stubBff({ allowed: [ORGANIZATION_PERMISSION.membershipsRead], members: read });
+  renderAt(`/orgs/${ORG}/settings/members`, "es", client);
+
+  const members = within(await screen.findByRole("region", { name: "Miembros" }));
+  const alert = await members.findByRole("alert");
+  expect(alert).toHaveTextContent("Se muestran los últimos datos disponibles.");
+  expect(members.getByRole("row", { name: /Marcos Díaz/ })).toBeVisible();
+  expect(read).toHaveBeenCalledOnce();
+  await user.click(within(alert).getByRole("button", { name: "Reintentar" }));
+
+  expect(await members.findByRole("row", { name: /Marcos López/ })).toBeVisible();
+  expect(members.queryByRole("alert")).toBeNull();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
 const LEAGUE: CompetitionDto = { ...overviewCompetition, id: "comp-a", name: "Liga Apertura" };
 const CUP: CompetitionDto = { ...overviewCompetition, id: "comp-b", name: "Copa Futrob" };
 const MANAGER = [ORGANIZATION_PERMISSION.membershipsRead, ORGANIZATION_PERMISSION.grantsManage];

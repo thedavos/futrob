@@ -42,6 +42,7 @@ export function competitionSource(
     scope: SCOPE,
     name: "Copa Barranco",
     status: "published",
+    exploreListing: "listed",
     format: "league",
     platform: "playstation",
     gameEdition: "fc26",
@@ -101,12 +102,21 @@ export function teamDirectory(
       state.calls += 1;
       return participants.map(identity);
     },
-    async identitiesOf(_scope, ids) {
+    async identitiesOf(_scope, ids, options) {
       state.calls += 1;
       return new Map(
         ids.flatMap((id) => {
           const name = names.get(id);
-          return name === undefined ? [] : [[id, identity(name)] as const];
+          return name === undefined
+            ? []
+            : [
+                [
+                  id,
+                  options?.crests
+                    ? { ...identity(name), crestUrl: crests.get(id) ?? null }
+                    : identity(name),
+                ] as const,
+              ];
         }),
       );
     },
@@ -147,9 +157,9 @@ export function countingCalendar(
   const calls: CompetitionId[] = [];
   return {
     calls,
-    async list(scope) {
+    async list(scope, options) {
       calls.push(scope.competitionId);
-      return list(scope);
+      return list(scope, options);
     },
   };
 }

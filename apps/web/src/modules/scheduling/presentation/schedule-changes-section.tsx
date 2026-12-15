@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type {
   AcceptScheduleChangeProposalRequest,
@@ -14,7 +14,8 @@ import type {
 } from "@futrob/api-contracts";
 import { applyStyles, Button, Caption, SectionTitle, Skeleton, Text } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { creationBlocks, ScheduleChangeCreateForm } from "./schedule-change-create-form.tsx";
+import { isPendingScheduleChange, scheduleChangeCreationBlocks } from "@futrob/sdk";
+import { ScheduleChangeCreateForm } from "./schedule-change-create-form.tsx";
 import type { WalkoverToRecord } from "./schedule-change-history.tsx";
 import { ScheduleChangeRequestItem } from "./schedule-change-request-item.tsx";
 import { styles } from "./schedule-changes.styles.ts";
@@ -32,7 +33,7 @@ export interface ProposalTarget {
 
 /** Every command rereads the Encounter, the list, competitions and the next Encounter. */
 export interface ScheduleChangeCommands {
-  readonly create: (body: CreateScheduleChangeRequestBody) => Promise<void>;
+  readonly create: (body: CreateScheduleChangeRequestBody) => Promise<ScheduleChangeRequestDto>;
   readonly accept: (
     target: ProposalTarget,
     body: AcceptScheduleChangeProposalRequest,
@@ -75,7 +76,11 @@ export function ScheduleChangesSection({
   const { locale, t } = useI18n();
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<{
+    message: string;
+    submitted?: Pick<ScheduleChangeRequestDto, "id" | "version">;
+  } | null>(null);
+  const protectionId = useId();
   const createTrigger = useRef<HTMLButtonElement>(null);
   const createHeading = useRef<HTMLHeadingElement>(null);
   const sectionTitle = useRef<HTMLHeadingElement>(null);
@@ -86,12 +91,24 @@ export function ScheduleChangesSection({
   });
   const teamName = (id: string) =>
     id === view.home.teamId ? view.home.name : id === view.away.teamId ? view.away.name : id;
-  const blocks = state.kind === "ready" ? creationBlocks(state.creation, teamName, t) : [];
+  const blocks = state.kind === "ready" ? scheduleChangeCreationBlocks(state.creation) : [];
   const canCreate = state.kind === "ready" && blocks.length === 0;
+  const protectedResult =
+    state.kind === "ready" &&
+    !state.refreshFailed &&
+    blocks.some((block) => block.reason === "result_protected");
+  const status =
+    !announcement?.submitted ||
+    (state.kind === "ready" &&
+      !state.refreshFailed &&
+      isPendingScheduleChange(state.requests, announcement.submitted))
+      ? announcement?.message
+      : undefined;
   const formOpen = creating && canCreate;
 
   function openCreate() {
     setNotice(null);
+    setAnnouncement(null);
     flushSync(() => setCreating(true));
     createHeading.current?.focus();
   }
@@ -111,11 +128,13 @@ export function ScheduleChangesSection({
         </div>
         {state.kind === "ready" ? (
           <div {...applyStyles(styles.actions)}>
-            {canCreate ? (
+            {canCreate || protectedResult ? (
               <Button
                 ref={createTrigger}
-                aria-expanded={formOpen}
-                onClick={formOpen ? cancelCreate : openCreate}
+                disabled={!canCreate}
+                aria-describedby={protectedResult ? protectionId : undefined}
+                aria-expanded={canCreate ? formOpen : undefined}
+                onClick={canCreate ? (formOpen ? cancelCreate : openCreate) : undefined}
               >
                 {t("reschedule.create.open")}
               </Button>
@@ -126,9 +145,18 @@ export function ScheduleChangesSection({
           </div>
         ) : null}
       </div>
-      <Text role="status">{announcement}</Text>
+      <Text role="status">{status}</Text>
       {state.kind === "ready" && !canCreate && !state.refreshFailed
-        ? blocks.map((reason) => <Caption key={reason}>{reason}</Caption>)
+        ? blocks.map((block) => (
+            <Caption
+              key={block.reason === "limit_reached" ? block.teamId : block.reason}
+              id={block.reason === "result_protected" ? protectionId : undefined}
+            >
+              {block.reason === "limit_reached"
+                ? t("reschedule.create.blocked.limit_reached", { team: teamName(block.teamId) })
+                : t(`reschedule.create.blocked.${block.reason}`)}
+            </Caption>
+          ))
         : null}
       {notice ? <Text role="alert">{notice}</Text> : null}
       {state.kind === "ready" && formOpen ? (
@@ -143,8 +171,8 @@ export function ScheduleChangesSection({
           onCancel={cancelCreate}
           onClosed={(message, outcome) => {
             setCreating(false);
-            if (outcome === "sent") setAnnouncement(message);
-            else setNotice(message);
+            if (outcome === "refused") setNotice(message);
+            else setAnnouncement({ message, submitted: outcome });
             sectionTitle.current?.focus();
           }}
         />
@@ -186,7 +214,7 @@ export function ScheduleChangesSection({
               teamName={teamName}
               commands={state.commands}
               refreshFailed={state.refreshFailed}
-              announce={setAnnouncement}
+              announce={(message) => setAnnouncement({ message })}
               onRecordWalkover={onRecordWalkover}
             />
           ))}

@@ -1,4 +1,5 @@
 import type {
+  DisputeRow,
   ExploreCompetitionsQuery,
   ListOrganizationAuditQuery,
   OrganizationInvitationStatusDto,
@@ -17,13 +18,20 @@ type ActivityQueryKey = {
   readonly limit?: number;
 };
 
+export type MatchCenterScope = {
+  readonly actorId: string | null;
+  readonly organizationId: string;
+  readonly competitionId: string;
+  readonly encounterId: string;
+};
+
 export const queryKeys = {
   activities: {
     all: ["activities"] as const,
     organization: (organizationId: string, query: ActivityQueryKey) =>
       [...queryKeys.activities.all, "organization", organizationId, query] as const,
-    organizationFeed: (organizationId: string) =>
-      [...queryKeys.activities.all, "organization", organizationId, "feed"] as const,
+    organizationFeed: (organizationId: string, query: ActivityQueryKey = {}) =>
+      [...queryKeys.activities.all, "organization", organizationId, "feed", query] as const,
     mineFeed: (query: ActivityQueryKey = {}) =>
       [...queryKeys.activities.all, "mine", "feed", query] as const,
     mine: (query: ActivityQueryKey) => [...queryKeys.activities.all, "mine", query] as const,
@@ -32,10 +40,12 @@ export const queryKeys = {
     all: ["encounters"] as const,
     view: (organizationId: string, encounterId: string) =>
       [...queryKeys.encounters.all, "view", organizationId, encounterId] as const,
-    matchCenter: (organizationId: string, encounterId: string) =>
-      [...queryKeys.encounters.all, "match-center", organizationId, encounterId] as const,
+    matchCenter: (scope: MatchCenterScope) =>
+      [...queryKeys.encounters.all, "match-center", scope] as const,
     competition: (organizationId: string, competitionId: string) =>
       [...queryKeys.encounters.all, "competition", organizationId, competitionId] as const,
+    competitionForActor: (organizationId: string, competitionId: string, actorId: string | null) =>
+      [...queryKeys.encounters.competition(organizationId, competitionId), actorId] as const,
     candidates: (encounterId: string) =>
       [...queryKeys.encounters.all, "candidates", encounterId] as const,
     providerSync: (encounterId: string) =>
@@ -73,10 +83,19 @@ export const queryKeys = {
     meTeams: () => [...queryKeys.players.all, "me", "teams"] as const,
     meRosterInvitations: () => [...queryKeys.players.all, "me", "roster-invitations"] as const,
     meNextEncounter: () => [...queryKeys.players.all, "me", "next-encounter"] as const,
+    nextEncounterForActor: (actorId: string | null) =>
+      actorId
+        ? ([...queryKeys.players.meNextEncounter(), actorId] as const)
+        : queryKeys.players.meNextEncounter(),
   },
   organizations: {
     audit: (organizationId: string, query: ListOrganizationAuditQuery) =>
       ["organizations", organizationId, "audit", query] as const,
+    auditForActor: (
+      organizationId: string,
+      query: ListOrganizationAuditQuery,
+      actorId: string | null,
+    ) => [...queryKeys.organizations.audit(organizationId, query), actorId] as const,
     all: ["organizations"] as const,
     mine: () => [...queryKeys.organizations.all, "mine"] as const,
     members: (organizationId: string) =>
@@ -93,7 +112,17 @@ export const queryKeys = {
   },
   billing: {
     all: ["billing"] as const,
+    playerPlus: (actorId: string) => [...queryKeys.billing.all, "player-plus", actorId] as const,
+    playerPlan: () => [...queryKeys.billing.all, "player-plan"] as const,
     plan: (organizationId: string) => [...queryKeys.billing.all, "plan", organizationId] as const,
+    payments: (organizationId: string) =>
+      [...queryKeys.billing.all, "payments", organizationId] as const,
+    paymentStatus: (organizationId: string, country: string) =>
+      [...queryKeys.billing.payments(organizationId), country] as const,
+    disputes: () => [...queryKeys.billing.all, "disputes"] as const,
+    disputeList: (offset: number) => [...queryKeys.billing.disputes(), "list", offset] as const,
+    disputeReport: ({ provider, externalId }: Pick<DisputeRow, "provider" | "externalId">) =>
+      [...queryKeys.billing.disputes(), "report", provider, externalId] as const,
     /** Anonymous plan catalog (`/public/plans`); the same for every actor. */
     publicPlans: () => [...queryKeys.billing.all, "public-plans"] as const,
     /** Superuser queue of organizations waiting for a plan. */
@@ -179,6 +208,11 @@ export const queryKeys = {
     all: ["scheduling"] as const,
     currentFixture: (organizationId: string, competitionId: string) =>
       [...queryKeys.scheduling.all, "current-fixture", organizationId, competitionId] as const,
+    currentFixtureForActor: (
+      organizationId: string,
+      competitionId: string,
+      actorId: string | null,
+    ) => [...queryKeys.scheduling.currentFixture(organizationId, competitionId), actorId] as const,
   },
   statistics: {
     all: ["statistics"] as const,

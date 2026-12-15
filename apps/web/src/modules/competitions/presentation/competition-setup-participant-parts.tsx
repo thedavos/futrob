@@ -132,6 +132,7 @@ export function ParticipantRow({
   clubsPending,
   entry,
   disabled,
+  removing = false,
   onRemove,
 }: {
   readonly name: string;
@@ -139,6 +140,7 @@ export function ParticipantRow({
   readonly clubsPending: boolean;
   readonly entry: CompetitionEntryDto;
   readonly disabled: boolean;
+  readonly removing?: boolean;
   readonly onRemove: (id: string) => Promise<void>;
 }) {
   const { t } = useI18n();
@@ -149,8 +151,13 @@ export function ParticipantRow({
       <span {...applyStyles(typography.caption, styles.club)}>{clubLabel}</span>
       <EntryStatusBadge status={entry.status} />
       {entry.status === "approved" ? (
-        <Button disabled={disabled} onClick={() => void onRemove(entry.id)} variant="ghost">
-          {t("competitions.setup.participants.remove")}
+        <Button
+          aria-busy={removing || undefined}
+          disabled={disabled}
+          onClick={() => void onRemove(entry.id)}
+          variant="ghost"
+        >
+          {removing ? t("common.processing") : t("competitions.setup.participants.remove")}
         </Button>
       ) : (
         <span />

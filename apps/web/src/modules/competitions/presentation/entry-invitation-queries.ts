@@ -5,7 +5,6 @@ import type {
   InviteTeamCaptainRequest,
   ListSentEntryInvitationsResponse,
 } from "@futrob/api-contracts";
-import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   acceptEntryInvitation,
@@ -33,7 +32,7 @@ export function useSentEntryInvitationsQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.competitions.entryInvitations(organizationId, competitionId),
-    queryFn: () => listSentEntryInvitations(organizationId, competitionId),
+    queryFn: ({ signal }) => listSentEntryInvitations(organizationId, competitionId, { signal }),
     enabled,
   });
 }
@@ -59,37 +58,50 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
   const invite = useMutation({
     mutationFn: (input: InviteTeamCaptainRequest) =>
       inviteTeamCaptain(organizationId, competitionId, input),
-    onSuccess: refreshSent,
+    onSuccess: async (created) => {
+      await queryClient.cancelQueries({ queryKey: sentKey, exact: true });
+      const hadCachedList =
+        queryClient.getQueryData<ListSentEntryInvitationsResponse>(sentKey) !== undefined;
+      queryClient.setQueryData<ListSentEntryInvitationsResponse>(sentKey, (current) => {
+        if (!current) return { invitations: [created] };
+        const exists = current.invitations.some((item) => item.id === created.id);
+        return {
+          invitations: exists
+            ? current.invitations.map((item) => (item.id === created.id ? created : item))
+            : [created, ...current.invitations],
+        };
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...sentKey, "invitee-search"] }),
+        ...(hadCachedList ? [] : [refreshSent()]),
+      ]);
+    },
   });
   const revoke = useMutation({
     mutationFn: (invitationId: string) =>
       revokeEntryInvitation(organizationId, competitionId, invitationId),
-    onMutate: async (invitationId) => {
-      const respondedAt = new Date().toISOString();
-      return {
-        rollback: await patchQueryData<ListSentEntryInvitationsResponse>(queryClient, sentKey, {
-          apply: (sent) => ({
-            invitations: sent.invitations.map((invitation) =>
-              invitation.id === invitationId
-                ? { ...invitation, status: "revoked", respondedAt }
-                : invitation,
-            ),
-          }),
-          revert: (sent, previous) => ({
-            invitations: sent.invitations.map((invitation) =>
-              invitation.id === invitationId
-                ? (previous.invitations.find((before) => before.id === invitationId) ?? invitation)
-                : invitation,
-            ),
-          }),
-        }),
-      };
-    },
-    onError: (_error, _invitationId, context) => {
-      context?.rollback();
+    onError: () => {
       void refreshSent();
     },
-    onSuccess: refreshSent,
+    onSuccess: async (_result, invitationId) => {
+      const respondedAt = new Date().toISOString();
+      await queryClient.cancelQueries({ queryKey: sentKey, exact: true });
+      queryClient.setQueryData<ListSentEntryInvitationsResponse>(sentKey, (current) =>
+        current
+          ? {
+              invitations: current.invitations.map((invitation) =>
+                invitation.id === invitationId
+                  ? { ...invitation, status: "revoked", respondedAt }
+                  : invitation,
+              ),
+            }
+          : current,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...sentKey, "invitee-search"] }),
+        refreshSent(),
+      ]);
+    },
   });
   const regenerateLink = useMutation({
     mutationFn: () => regenerateEntryInvitationLink(organizationId, competitionId),
@@ -100,7 +112,8 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
       ),
   });
   const search = useCallback(
-    (query: string) => searchEntryInvitees(organizationId, competitionId, query),
+    (query: string, options?: { readonly signal?: AbortSignal }) =>
+      searchEntryInvitees(organizationId, competitionId, query, options),
     [organizationId, competitionId],
   );
   return { invite, revoke, regenerateLink, search };
@@ -109,7 +122,7 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
 export function useEntryInvitationPreviewQuery(reference: EntryInvitationReference) {
   return useQuery({
     queryKey: queryKeys.competitions.entryInvitation(referenceKey(reference)),
-    queryFn: () => previewEntryInvitation(reference),
+    queryFn: ({ signal }) => previewEntryInvitation(reference, { signal }),
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -118,7 +131,7 @@ export function useEntryInvitationPreviewQuery(reference: EntryInvitationReferen
 export function usePublicEntryInvitationLinkQuery(code: string) {
   return useQuery({
     queryKey: queryKeys.competitions.publicEntryInvitationLink(code),
-    queryFn: () => getPublicEntryInvitationLink(code),
+    queryFn: ({ signal }) => getPublicEntryInvitationLink(code, { signal }),
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -127,7 +140,7 @@ export function usePublicEntryInvitationLinkQuery(code: string) {
 export function useMyEntryInvitationsQuery() {
   return useQuery({
     queryKey: queryKeys.competitions.myEntryInvitations(),
-    queryFn: listMyEntryInvitations,
+    queryFn: ({ signal }) => listMyEntryInvitations({ signal }),
   });
 }
 

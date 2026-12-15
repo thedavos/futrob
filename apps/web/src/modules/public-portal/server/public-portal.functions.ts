@@ -5,6 +5,13 @@ import {
   publicOrganizationSlugSchema,
   publicRankingKindSchema,
   publicTeamRefSchema,
+  publicTableRefSchema,
+  STANDINGS_GRAPHIC_PAGE_SIZE,
+  publicFixtureRefSchema,
+  publicRoundRefSchema,
+  type GetPublicFixtureResponse,
+  publicResultRefSchema,
+  type GetPublicResultResponse,
   type GetPublicBracketResponse,
   type GetPublicCalendarResponse,
   type GetPublicCompetitionResponse,
@@ -17,7 +24,10 @@ import {
   type GetPublicTeamsResponse,
 } from "@futrob/api-contracts";
 import { createFutrobClient, FutrobApiError, type PublicCompetitionRef } from "@futrob/sdk";
-import { resolveProductApiBaseUrl } from "@/context/product-api-client.ts";
+import {
+  productApiConditionalReads,
+  resolveProductApiBaseUrl,
+} from "@/context/product-api-client.ts";
 import type { PortalRead } from "../presentation/public-portal-model.ts";
 
 const refInput = z.object({
@@ -41,12 +51,27 @@ async function readPublic<T>(
   read: (client: ReturnType<typeof createFutrobClient>) => Promise<T>,
 ): Promise<PortalRead<T>> {
   try {
-    const client = createFutrobClient({ baseUrl: resolveProductApiBaseUrl() });
+    const client = createFutrobClient({
+      baseUrl: resolveProductApiBaseUrl(),
+      conditionalReads: productApiConditionalReads("anonymous"),
+    });
     return { status: "ready", data: await read(client) };
   } catch (error) {
     if (error instanceof FutrobApiError && error.status === 404) return { status: "not_found" };
+    // A page that degraded around a failed read must not be kept by the edge page cache.
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("cache-control", "no-store");
     return { status: "error" };
   }
+}
+
+/** Share reads revalidate on every open, so no browser or intermediary may replay them. */
+async function readUncached<T>(
+  read: (client: ReturnType<typeof createFutrobClient>) => Promise<T>,
+): Promise<PortalRead<T>> {
+  const { setResponseHeader } = await import("@tanstack/react-start/server");
+  setResponseHeader("cache-control", "no-store");
+  return readPublic(read);
 }
 
 const refOf = (data: z.infer<typeof refInput>): PublicCompetitionRef => ({
@@ -67,13 +92,53 @@ export const getPublicPortalCompetition = createServerFn({ method: "GET" })
 export const getPublicPortalCover = createServerFn({ method: "GET" })
   .validator(refInput)
   .handler(({ data }): Promise<PortalRead<GetPublicCoverResponse>> =>
-    readPublic((client) => client.publicPortal.getCover(refOf(data))),
+    readUncached((client) => client.publicPortal.getCover(refOf(data), { includeGraphics: true })),
   );
 
 export const getPublicPortalCalendar = createServerFn({ method: "GET" })
-  .validator(refInput)
+  .validator(refInput.extend({ roundRef: publicRoundRefSchema.optional() }))
   .handler(({ data }): Promise<PortalRead<GetPublicCalendarResponse>> =>
-    readPublic((client) => client.publicPortal.getCalendar(refOf(data))),
+    readUncached((client) =>
+      client.publicPortal.getCalendar(refOf(data), {
+        includeGraphics: true,
+        includeFixtures: true,
+        roundRef: data.roundRef,
+      }),
+    ),
+  );
+
+export const getShareablePortalStandings = createServerFn({ method: "GET" })
+  .validator(refInput)
+  .handler(({ data }): Promise<PortalRead<GetPublicStandingsResponse>> =>
+    readUncached((client) =>
+      client.publicPortal.getStandings(refOf(data), { includeGraphics: true }),
+    ),
+  );
+
+// Use the same batch of verified crests that produced the page versions.
+// A full team profile would read the roster and calendar again for every row.
+export const getPublicStandingsCrests = createServerFn({ method: "GET" })
+  .validator(refInput.extend({ tableRef: publicTableRefSchema }))
+  .handler(({ data }) =>
+    readUncached(async ({ publicPortal }) => {
+      const { standings } = await publicPortal.getStandings(refOf(data), {
+        includeGraphics: true,
+        includeCrests: true,
+      });
+      const table = standings.tables.find((item) => item.graphic?.ref === data.tableRef);
+      const urls = table?.graphic?.crestUrls;
+      if (!table?.graphic || !urls || urls.length !== table.rows.length) return null;
+      return table.graphic.versions.map((version, page) => {
+        const start = page * STANDINGS_GRAPHIC_PAGE_SIZE;
+        const badges = table.rows
+          .slice(start, start + STANDINGS_GRAPHIC_PAGE_SIZE)
+          .map(({ teamRef }, i) => ({
+            ref: teamRef ?? null,
+            crestUrl: teamRef ? (urls[start + i] ?? null) : null,
+          }));
+        return { version, badges };
+      });
+    }),
   );
 
 export const getPublicPortalStandings = createServerFn({ method: "GET" })
@@ -118,4 +183,18 @@ export const getPublicPortalOrganization = createServerFn({ method: "GET" })
   .validator(organizationInput)
   .handler(({ data }): Promise<PortalRead<GetPublicOrganizationResponse>> =>
     readPublic((client) => client.publicPortal.getOrganization(data.organizationSlug)),
+  );
+
+export const getPublicPortalResult = createServerFn({ method: "GET" })
+  .validator(refInput.extend({ resultRef: publicResultRefSchema }))
+  .handler(({ data }): Promise<PortalRead<GetPublicResultResponse>> =>
+    readUncached((client) =>
+      client.publicPortal.getResult(refOf(data), data.resultRef, { includeSocial: true }),
+    ),
+  );
+
+export const getPublicPortalFixture = createServerFn({ method: "GET" })
+  .validator(refInput.extend({ fixtureRef: publicFixtureRefSchema }))
+  .handler(({ data }): Promise<PortalRead<GetPublicFixtureResponse>> =>
+    readUncached((client) => client.publicPortal.getFixture(refOf(data), data.fixtureRef)),
   );

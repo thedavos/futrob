@@ -1,3 +1,4 @@
+import { PlayerPlusAdmin } from "./player-plus-admin.tsx";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { organizationPlanKeySchema } from "@futrob/api-contracts";
@@ -122,7 +123,14 @@ export function PlanAdminPageView({ state }: { readonly state: PlanAdminState })
       body = <RetryAlert message={t("billing.admin.error")} retry={state.retry} t={t} />;
       break;
     case "ready":
-      body = <PlanAdminContent refreshRetry={state.refreshRetry} requests={state.requests} />;
+      body = (
+        <>
+          <Button variant="outline" render={<Link to="/admin/billing/disputes" />}>
+            {t("billing.disputes.title")}
+          </Button>
+          <PlanAdminContent refreshRetry={state.refreshRetry} requests={state.requests} />
+        </>
+      );
       break;
     default: {
       const _exhaustive: never = state;
@@ -178,6 +186,7 @@ function PlanAdminContent({
         />
       ) : null}
       <AssignPlanCard assign={assign} draft={draft} onDraft={setDraft} reasonRef={reasonRef} />
+      <PlayerPlusAdmin />
       <RequestQueueCard onAssign={fillFrom} requests={requests} />
     </>
   );

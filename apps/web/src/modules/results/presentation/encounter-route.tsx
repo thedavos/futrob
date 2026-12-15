@@ -7,7 +7,10 @@ import type { EncounterListReturn } from "./encounter-list-return.ts";
 import type { CandidatesState } from "./encounter-candidates.tsx";
 import { EncounterPageView, type EncounterState } from "./encounter-page.tsx";
 import { useEncounterProviderSync } from "./encounter-provider-sync-queries.ts";
-import { isRefusal, useMatchCenterQuery } from "./encounter-queries.ts";
+import { useContext } from "react";
+import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
+import type { MatchCenterScope } from "@/shared/presentation/query/query-keys.ts";
+import { useMatchCenterQuery } from "./match-center-query.ts";
 import { useTeamSelection } from "./team-selection-queries.ts";
 
 type EncounterRouteProps = {
@@ -28,20 +31,30 @@ type EncounterRouteProps = {
  */
 export function EncounterRoute(props: EncounterRouteProps) {
   const { competitionId, encounterId, organizationId } = props;
-  return <EncounterBody key={`${organizationId}:${competitionId}:${encounterId}`} {...props} />;
+  const actorId = useContext(SessionActorContext);
+  const scope = { actorId, organizationId, competitionId, encounterId };
+  return <EncounterBody key={JSON.stringify(scope)} scope={scope} {...props} />;
 }
 
 function EncounterBody({
+  scope,
   administrativeEntry = null,
   competitionId,
   encounterId,
   listReturn,
   organizationId,
-}: EncounterRouteProps) {
-  const matchCenterQuery = useMatchCenterQuery(organizationId, encounterId);
-  const matchCenter = matchCenterQuery.data;
+}: EncounterRouteProps & { scope: MatchCenterScope }) {
+  const {
+    query: matchCenterQuery,
+    detail: matchCenter,
+    header,
+    refusal,
+  } = useMatchCenterQuery(scope);
   const view = matchCenter?.encounter;
-  const belongsHere = view?.competition.id === competitionId;
+  const belongsHere =
+    view?.competition.id === competitionId &&
+    view.competition.organizationId === organizationId &&
+    view.encounterId === encounterId;
   const refetchMatchCenter = async () => {
     await matchCenterQuery.refetch();
   };
@@ -59,8 +72,7 @@ function EncounterBody({
     matchCenter.candidates.data.status === "ready";
 
   const providerSync = useEncounterProviderSync({
-    encounterId,
-    organizationId,
+    scope,
     enabled: candidatesReady,
     preloadedStatus: belongsHere ? (matchCenter?.providerSync ?? null) : undefined,
   });
@@ -98,11 +110,11 @@ function EncounterBody({
   const encounter: EncounterState = (() => {
     // A failed refresh of a cached Encounter keeps the page (and its drafts) mounted;
     // only a refusal, or an error with nothing cached, takes the whole page down.
-    const refusal = matchCenterQuery.isError ? isRefusal(matchCenterQuery.error) : null;
-    if (matchCenterQuery.isError && (refusal || !view)) {
-      return { kind: refusal ?? "error", retry: () => void matchCenterQuery.refetch() };
+    if (refusal) return { kind: refusal, retry: () => void matchCenterQuery.refetch() };
+    if (matchCenterQuery.isError && !view) {
+      return { kind: "error", retry: () => void matchCenterQuery.refetch() };
     }
-    if (!view) return { kind: "loading" };
+    if (!view) return { kind: "loading", header };
     if (!belongsHere) return { kind: "not_found" };
     return {
       kind: "ready",

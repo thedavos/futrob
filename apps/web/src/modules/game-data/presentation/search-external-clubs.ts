@@ -9,6 +9,7 @@ export type ExternalClubSearchInput = {
 
 export type ExternalClubSearchFn = (
   input: ExternalClubSearchInput,
+  options?: { readonly signal?: AbortSignal },
 ) => Promise<readonly ExternalClubDto[]>;
 
 let searchOverride: ExternalClubSearchFn | null = null;
@@ -20,9 +21,10 @@ export function configureExternalClubSearch(search: ExternalClubSearchFn | null)
 
 export async function searchExternalClubs(
   input: ExternalClubSearchInput,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<readonly ExternalClubDto[]> {
-  if (searchOverride) return searchOverride(input);
-  const result = await gameDataBrowserClient.searchClubs(input);
+  if (searchOverride) return searchOverride(input, options);
+  const result = await gameDataBrowserClient.searchClubs(input, options);
   if (!result.isOk()) throw result.error;
   return result.value.clubs;
 }

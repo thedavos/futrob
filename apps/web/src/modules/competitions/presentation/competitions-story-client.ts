@@ -73,7 +73,9 @@ let application: CompetitionsStoryQueryState<GetMyCompetitionApplicationResponse
   application: null,
 };
 
-let organizationCompetitions: CompetitionsStoryQueryState<ListOrganizationCompetitionsResponse> = {
+let organizationCompetitions:
+  | CompetitionsStoryQueryState<ListOrganizationCompetitionsResponse>
+  | "forbidden" = {
   competitions: [],
 };
 
@@ -95,7 +97,9 @@ export function configureCompetitionsStory(next: {
     | CompetitionsStoryQueryState<GetExploreCompetitionResponse>
     | "not-found"
     | "denied";
-  readonly organizationCompetitions?: CompetitionsStoryQueryState<ListOrganizationCompetitionsResponse>;
+  readonly organizationCompetitions?:
+    | CompetitionsStoryQueryState<ListOrganizationCompetitionsResponse>
+    | "forbidden";
   readonly organizationTeams?: CompetitionsStoryQueryState<ListOrganizationTeamsResponse>;
   readonly organizationParticipants?: Record<
     string,
@@ -177,6 +181,9 @@ export async function getExploreCompetition(
 }
 
 export function listOrganizationCompetitions(): Promise<ListOrganizationCompetitionsResponse> {
+  if (organizationCompetitions === "forbidden") {
+    return Promise.reject(new CompetitionsClientError(403, "authorization.forbidden"));
+  }
   return resolveQuery(organizationCompetitions);
 }
 

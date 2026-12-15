@@ -2,6 +2,7 @@ import { useExternalSync } from "@futrob/ui";
 import type { ClockPort } from "@futrob/shared-kernel";
 import type { QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { resetOptimisticQueryPatches } from "./patch-query-data.ts";
 
 const IDENTITY_CHANNEL = "futrob:identity-changed";
 /** Changes whenever an identity change ends, in any tab of this browser profile. */
@@ -66,12 +67,30 @@ export function ensureIdentityEpoch(clock: ClockPort = systemClock): IdentityEpo
   }
 }
 
+const identityPurgeHooks = new WeakMap<QueryClient, Set<() => void>>();
+
+/**
+ * Runs `hook` each time `purgeCachedIdentity` drops this client's answers, before it drops
+ * them: the persisted copy of the cache (IndexedDB) is purged in the same task as memory.
+ */
+export function onIdentityPurge(queryClient: QueryClient, hook: () => void): () => void {
+  const hooks = identityPurgeHooks.get(queryClient) ?? new Set();
+  identityPurgeHooks.set(queryClient, hooks);
+  hooks.add(hook);
+  return () => {
+    hooks.delete(hook);
+  };
+}
+
 /**
  * Cancels the reads still in flight and drops every cached answer, so nothing read for the
  * previous session lands or renders. Active queries go back to loading and refetch under
- * the session cookie the tab now shares.
+ * the session cookie the tab now shares. Persisted answers go first, so no refetch can be
+ * written back under the previous session.
  */
 export function purgeCachedIdentity(queryClient: QueryClient): void {
+  for (const hook of identityPurgeHooks.get(queryClient) ?? []) hook();
+  resetOptimisticQueryPatches(queryClient);
   void queryClient.cancelQueries();
   void queryClient.resetQueries();
 }

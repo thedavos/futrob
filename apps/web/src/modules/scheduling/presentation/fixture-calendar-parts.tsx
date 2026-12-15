@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { fixtureReturnSearch } from "./fixture-calendar-search.ts";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { applyStyles, Badge, Caption, Text } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -150,6 +151,8 @@ export function FixtureEncounterRow({
         <Link
           aria-label={label}
           params={params}
+          from="/orgs/$orgId/competitions/$competitionId/fixture"
+          search={fixtureReturnSearch}
           to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
           {...applyStyles(styles.row, styles.rowCompact)}
         >
@@ -191,6 +194,8 @@ export function FixtureEncounterRow({
       <Link
         aria-label={label}
         params={params}
+        from="/orgs/$orgId/competitions/$competitionId/fixture"
+        search={fixtureReturnSearch}
         to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
         {...applyStyles(styles.row, showMetaColumn && styles.rowWithMeta)}
       >
@@ -257,6 +262,8 @@ export function FixtureBoardMatch({
       <Link
         aria-label={label}
         params={params}
+        from="/orgs/$orgId/competitions/$competitionId/fixture"
+        search={fixtureReturnSearch}
         to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
         {...applyStyles(roundStyles.boardMatch)}
       >

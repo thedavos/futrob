@@ -13,6 +13,7 @@ import type {
   CreateCompetitionInvitationRequest,
   CreateOrganizationInvitationRequest,
   CreateOrganizationRequest,
+  ListMemberAccessGrantsResponse,
   ListOrganizationInvitationsResponse,
   OrganizationInvitationStatusDto,
   OrganizationNameAvailabilityRequest,
@@ -124,8 +125,9 @@ export function useCreateOrganizationInvitationMutation(organizationId: string) 
     mutationFn: (input: CreateOrganizationInvitationRequest) =>
       organizationsBrowserClient.createOrganizationInvitation(organizationId, input),
     onSuccess: async () => {
+      // Only the pending invitations projection gains the newly issued link.
       await queryClient.invalidateQueries({
-        queryKey: queryKeys.organizations.invitationsAll(organizationId),
+        queryKey: queryKeys.organizations.invitations(organizationId, "pending"),
       });
     },
   });
@@ -187,6 +189,27 @@ export function useRevokeOrganizationInvitationMutation(organizationId: string) 
   return useMutation({
     mutationFn: (invitationId: string) =>
       organizationsBrowserClient.revokeInvitation(organizationId, invitationId),
+    onSuccess: async (_data, invitationId) => {
+      const pendingKey = queryKeys.organizations.invitations(organizationId, "pending");
+      await queryClient.cancelQueries({ queryKey: pendingKey, exact: true });
+      queryClient.setQueryData<InfiniteData<OrganizationInvitationsPage, string | undefined>>(
+        pendingKey,
+        (current) =>
+          current
+            ? {
+                ...current,
+                pages: current.pages.map((page) =>
+                  page.kind === "data"
+                    ? {
+                        ...page,
+                        invitations: page.invitations.filter((item) => item.id !== invitationId),
+                      }
+                    : page,
+                ),
+              }
+            : current,
+      );
+    },
     // A 409 means someone decided the invitation first; refresh either way to show its status.
     onSettled: () =>
       queryClient.invalidateQueries({
@@ -288,18 +311,45 @@ function useInvalidateMemberGrants(organizationId: string, actorId: string) {
 }
 
 export function useGrantMemberPermissionMutation(organizationId: string, actorId: string) {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateMemberGrants(organizationId, actorId);
   return useMutation({
     mutationFn: (input: UpsertAccessGrantRequest) => organizationsBrowserClient.upsertGrant(input),
-    onSuccess: invalidate,
+    onSuccess: async (grant, input) => {
+      const grantsKey = queryKeys.organizations.memberGrants(organizationId, actorId);
+      await queryClient.cancelQueries({ queryKey: grantsKey, exact: true });
+      const nextGrant: MemberAccessGrantDto = {
+        ...grant,
+        competitionId:
+          input.competitionId ?? (grant.scopeType === "competition" ? grant.scopeId : null),
+      };
+      queryClient.setQueryData<ListMemberAccessGrantsResponse>(grantsKey, (current) => {
+        if (!current) return { grants: [nextGrant] };
+        const exists = current.grants.some((item) => item.id === nextGrant.id);
+        return {
+          grants: exists
+            ? current.grants.map((item) => (item.id === nextGrant.id ? nextGrant : item))
+            : [nextGrant, ...current.grants],
+        };
+      });
+      await invalidate();
+    },
   });
 }
 
 export function useRevokeMemberGrantMutation(organizationId: string, actorId: string) {
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateMemberGrants(organizationId, actorId);
   return useMutation({
     mutationFn: (grant: MemberAccessGrantDto) =>
       organizationsBrowserClient.revokeGrant(grant.id, grantScopeQuery(grant)),
+    onSuccess: async (_data, grant) => {
+      const grantsKey = queryKeys.organizations.memberGrants(organizationId, actorId);
+      await queryClient.cancelQueries({ queryKey: grantsKey, exact: true });
+      queryClient.setQueryData<ListMemberAccessGrantsResponse>(grantsKey, (current) =>
+        current ? { grants: current.grants.filter((item) => item.id !== grant.id) } : current,
+      );
+    },
     // A 404 means the grant is already gone; refresh either way to show the current list.
     onSettled: invalidate,
   });

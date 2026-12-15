@@ -91,8 +91,8 @@ export function createResultsModule(input: {
     getById: (officialResultId) => results.findById(officialResultId),
     listByCompetition: (competitionId, organizationId) =>
       results.listByCompetition(competitionId, organizationId),
-    listScoresByCompetition: (competitionId, organizationId) =>
-      results.listScoresByCompetition(competitionId, organizationId),
+    listScoresByCompetition: (competitionId, organizationId, options) =>
+      results.listScoresByCompetition(competitionId, organizationId, options),
     listScoresByEncounters: (competitionId, encounterIds, organizationId) =>
       results.listScoresByEncounters
         ? results.listScoresByEncounters(competitionId, encounterIds, organizationId)

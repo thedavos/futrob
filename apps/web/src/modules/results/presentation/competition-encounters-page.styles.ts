@@ -77,6 +77,8 @@ export const styles = stylex.create({
     minWidth: 0,
   },
   roundSection: {
+    // Anchor hidden date and match labels here so they cannot extend the document below the shell.
+    position: "relative",
     display: "flex",
     flexDirection: "column",
     gap: "0.625rem",

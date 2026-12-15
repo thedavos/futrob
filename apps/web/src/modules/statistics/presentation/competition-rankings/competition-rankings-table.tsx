@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState, useTransition } from "react";
 import type { RankingKindDto, RankingRowDto, RankingSnapshotDto } from "@futrob/api-contracts";
 import { filterRankingRows, type RankingRowFilters } from "@futrob/sdk";
 import { CheckCircleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
@@ -140,6 +140,12 @@ export function RankingTable({
     searchPending ? { query: "", teamId: filters.teamId } : filters,
   );
   const filtered = filters.query.trim() !== "" || filters.teamId !== null;
+  // The filter controls keep their own draft; clearing from outside starts a fresh one.
+  const [draftGeneration, setDraftGeneration] = useState(0);
+  const clearFilters = () => {
+    onFiltersChange({ query: "", teamId: null });
+    setDraftGeneration((generation) => generation + 1);
+  };
   return (
     <section aria-labelledby={headingId} {...applyStyles(styles.tableSection)}>
       <h2 id={headingId} {...applyStyles(vis.srOnly)}>
@@ -148,6 +154,7 @@ export function RankingTable({
       <NamesNotice names={names} t={t} />
       <RankingFilters
         controls={filterControls}
+        key={draftGeneration}
         searchPending={searchPending}
         shown={rows.length}
         t={t}
@@ -163,11 +170,7 @@ export function RankingTable({
           </EmptyStateCopy>
           {filtered ? (
             <EmptyStateActions>
-              <Button
-                onClick={() => onFiltersChange({ query: "", teamId: null })}
-                type="button"
-                variant="outline"
-              >
+              <Button onClick={clearFilters} type="button" variant="outline">
                 {t("competition.rankings.clearFilters")}
               </Button>
             </EmptyStateActions>
@@ -251,6 +254,15 @@ function RankingFilters({
   readonly total: number;
 }) {
   const { filters, onFiltersChange, teams } = controls;
+  // Typing and picking a Team update this draft at once; the table (hundreds of rows in a big
+  // league) re-renders in a transition, so a keystroke never waits for it and a newer one
+  // interrupts it.
+  const [draft, setDraft] = useState(filters);
+  const [filtering, startFiltering] = useTransition();
+  const change = (next: RankingRowFilters) => {
+    setDraft(next);
+    startFiltering(() => onFiltersChange(next));
+  };
   const teamItems = [
     { value: ALL_TEAMS, label: t("competition.rankings.allTeams") },
     ...teams.map((team) => ({ value: team.id, label: team.name })),
@@ -258,6 +270,7 @@ function RankingFilters({
   const integer = getNumberFormat(t.locale);
   return (
     <div
+      aria-busy={filtering || undefined}
       aria-label={t("competition.rankings.filters.label")}
       role="search"
       {...applyStyles(styles.filters)}
@@ -266,11 +279,11 @@ function RankingFilters({
         <InputWithIcon
           aria-label={t("competition.rankings.search")}
           dense
-          onChange={(event) => onFiltersChange({ ...filters, query: event.target.value })}
+          onChange={(event) => change({ ...draft, query: event.target.value })}
           placeholder={t("competition.rankings.search")}
           startIcon={MagnifyingGlassIcon}
           type="search"
-          value={filters.query}
+          value={draft.query}
         />
       </Field>
       {teams.length > 1 ? (
@@ -278,13 +291,13 @@ function RankingFilters({
           <Select
             items={teamItems}
             onValueChange={(value) =>
-              onFiltersChange({
-                ...filters,
+              change({
+                ...draft,
                 // "all" or a value outside the offered Teams shows every Team.
                 teamId: teams.find((team) => team.id === value)?.id ?? null,
               })
             }
-            value={filters.teamId ?? ALL_TEAMS}
+            value={draft.teamId ?? ALL_TEAMS}
           >
             <SelectTrigger aria-label={t("competition.rankings.teamFilter")} dense>
               <SelectValue />

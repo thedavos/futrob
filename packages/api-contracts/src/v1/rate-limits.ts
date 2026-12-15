@@ -8,6 +8,7 @@ export const RATE_LIMIT_POLICY = {
   invitationPublicPreview: "invitation-public-preview",
   playerSearch: "player-search",
   publicClubSearch: "public-club-search",
+  publicResultGraphic: "public-result-graphic",
   publicCompetitionExplore: "public-competition-explore",
 } as const;
 
@@ -18,6 +19,7 @@ export const rateLimitPolicySchema = z.enum([
   RATE_LIMIT_POLICY.invitationPublicPreview,
   RATE_LIMIT_POLICY.playerSearch,
   RATE_LIMIT_POLICY.publicClubSearch,
+  RATE_LIMIT_POLICY.publicResultGraphic,
   RATE_LIMIT_POLICY.publicCompetitionExplore,
 ]);
 export type RateLimitPolicy = z.infer<typeof rateLimitPolicySchema>;

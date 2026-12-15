@@ -86,6 +86,13 @@ export function portalOrganizationPath(organizationSlug: string): string {
   return shadowedBySitePage(organizationSlug) ? `/o/${slug}` : `/${slug}`;
 }
 
+export function portalOrganizationLink(organizationSlug: string) {
+  return {
+    to: shadowedBySitePage(organizationSlug) ? "/o/$organizationSlug" : "/$organizationSlug",
+    params: { organizationSlug },
+  } as const;
+}
+
 /** True for a slug whose top-level path belongs to a site page. */
 export function shadowedBySitePage(organizationSlug: string): boolean {
   return RESERVED_ORGANIZATION_SLUGS.has(organizationSlug);
@@ -125,17 +132,17 @@ export function portalSectionFromPathname(pathname: string): PortalSection {
   }
 }
 
+/** Search contract for `/$organizationSlug/$competitionKey/calendar`, supporting team deep links. */
+export const portalCalendarSearchSchema = z.object({
+  team: z.string().min(1).max(120).optional().catch(undefined),
+});
+
 /**
  * Search contract for `/$organizationSlug/$competitionKey/rankings`. Shared by the route loader
  * and the pending frame skeleton so deep links keep their ranking kind while identity loads.
  */
-export const portalRankingSearchSchema = z.object({
+export const portalRankingSearchSchema = portalCalendarSearchSchema.extend({
   kind: publicRankingKindSchema.optional().catch(undefined),
-});
-
-/** Search contract for `/$organizationSlug/$competitionKey/calendar`, supporting team deep links. */
-export const portalCalendarSearchSchema = z.object({
-  team: z.string().min(1).max(120).optional().catch(undefined),
 });
 
 /** Validated ranking kind from a URL search string, defaulting to `scorer` when missing or invalid. */
@@ -204,17 +211,34 @@ export function zonedDateKey(iso: string, timeZone: string): string {
   return `${year}-${month}-${day}`;
 }
 
-export function calendarDayLabel(iso: string, timeZone: string, locale: string): string {
-  return getDateTimeFormat(locale, {
-    weekday: "long",
+export function calendarDayLabel(
+  iso: string,
+  timeZone: string,
+  locale: string,
+  style: "long" | "short" = "long",
+): string {
+  const label = getDateTimeFormat(locale, {
+    weekday: style,
     day: "numeric",
-    month: "long",
+    month: style,
+    year: style === "long" ? "numeric" : undefined,
     timeZone,
   }).format(new Date(iso));
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
 }
 
-export interface CalendarRound {
-  readonly roundNumber: number;
+type RoundIdentity = Pick<PublicCalendarEntryDto, "roundNumber" | "roundRef" | "stageKind">;
+
+export function calendarRoundId(round: RoundIdentity) {
+  return "round-" + (round.roundRef ?? round.roundNumber);
+}
+
+export function calendarRoundLabel(round: RoundIdentity, t: Translator) {
+  const label = t("portal.calendar.round", { round: round.roundNumber });
+  return round.stageKind ? t(`competitionRules.stage.${round.stageKind}`) + " · " + label : label;
+}
+
+export interface CalendarRound extends RoundIdentity {
   readonly entries: readonly PublicCalendarEntryDto[];
 }
 
@@ -228,18 +252,32 @@ export interface CalendarDayGroup {
 export function calendarRounds(
   entries: readonly PublicCalendarEntryDto[],
 ): readonly CalendarRound[] {
-  const byRound = new Map<number, PublicCalendarEntryDto[]>();
+  const byRound = new Map<string, PublicCalendarEntryDto[]>();
   for (const entry of entries) {
-    const round = byRound.get(entry.roundNumber) ?? [];
+    const key = calendarRoundId(entry);
+    const round = byRound.get(key) ?? [];
     round.push(entry);
-    byRound.set(entry.roundNumber, round);
+    byRound.set(key, round);
   }
-  return [...byRound.entries()]
-    .sort(([left], [right]) => left - right)
-    .map(([roundNumber, round]) => ({
-      roundNumber,
-      entries: [...round].sort(kickoffOrder(TIME_SORT_DIRECTION.asc)),
-    }));
+  return [...byRound.values()]
+    .map((round) => {
+      const { roundNumber, roundRef, stageKind } = round[0]!;
+      return {
+        roundNumber,
+        roundRef,
+        stageKind,
+        entries: round.sort(kickoffOrder(TIME_SORT_DIRECTION.asc)),
+      };
+    })
+    .sort(
+      (left, right) =>
+        Number(isElimination(left)) - Number(isElimination(right)) ||
+        left.roundNumber - right.roundNumber,
+    );
+}
+
+function isElimination(round: RoundIdentity) {
+  return round.stageKind === "playoffs" || round.stageKind === "knockout";
 }
 
 /** Encounters grouped by competition local calendar date, chronological. */
@@ -277,7 +315,7 @@ export function calendarTeamNames(
 
 export interface PortalCalendarFilters {
   readonly team: string | null;
-  readonly round: number | null;
+  readonly round: string | null;
   readonly status: PublicEncounterStatusDto | null;
 }
 
@@ -293,7 +331,7 @@ export function filterCalendarEntries(
     ) {
       return false;
     }
-    if (filters.round !== null && entry.roundNumber !== filters.round) {
+    if (filters.round !== null && calendarRoundId(entry) !== filters.round) {
       return false;
     }
     if (filters.status !== null && entry.status !== filters.status) {
@@ -370,10 +408,13 @@ export function featuredCoverEncounter(
 }
 
 export {
+  featuredStandings,
+  type FeaturedStandings,
   publicRankingSummary,
   publicStandingsCut,
   publicStandingsSummary,
   publicStandingsTables,
+  rankingComparisonLabel,
   rankingUsesPerMatchRate,
   type PublicRankingSummary,
   type PublicStandingsGoalsLeader,

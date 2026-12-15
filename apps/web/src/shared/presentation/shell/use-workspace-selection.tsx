@@ -1,7 +1,6 @@
-import { useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { hashKey, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
-import { EFFECTIVE_ACCESS_BATCH_MAX_ITEMS } from "@futrob/api-contracts";
 import { ONBOARDING_PATH } from "@futrob/identity";
 import {
   listMyAccessibleCompetitions,
@@ -13,13 +12,7 @@ import {
   useMyPlayerProfileQuery,
   useMyTeamsQuery,
 } from "@/modules/teams/presentation/player-queries.ts";
-import {
-  SHELL_PERMISSIONS,
-  allowedFromCapabilityState,
-  capabilityStateFromQuery,
-  getEffectiveAccessBatch,
-  normalizeAuthorizationScope,
-} from "@/context/permissions.ts";
+import { allowedFromCapabilityState, capabilityStateFromQuery } from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   WORKSPACE_SELECTION_KIND,
@@ -42,11 +35,13 @@ import { buildWorkspaceSelectorModel } from "./workspace-selector-model.ts";
 import { commandBarIdentity } from "./command-bar-identity.ts";
 import { WorkspaceSelectionContext } from "./workspace-selection-context.ts";
 import {
-  prefetchableWorkspaceSelections,
   revalidateWorkspaceAccess,
   workspaceAccessQueryOptions,
   workspaceAuthorizationScope,
 } from "./workspace-access.ts";
+
+/** Window during which an item hover/focus prefetch is reused on selection without refetching. */
+const WORKSPACE_INTENT_FRESH_MS = 5_000;
 
 export type WorkspaceSelectionState = ReturnType<typeof useWorkspaceSelectionState>;
 
@@ -127,13 +122,13 @@ function useWorkspaceSelectionState() {
   const organizationCompetitions = useQueries({
     queries: organizationPortfolioIds.map((organizationId) => ({
       queryKey: queryKeys.competitions.byOrganizationSelector(organizationId),
-      queryFn: () => listOrganizationCompetitions(organizationId),
+      queryFn: ({ signal }) => listOrganizationCompetitions(organizationId, { signal }),
     })),
     combine: (results) => results.flatMap((query) => query.data?.competitions ?? []),
   });
   const accessibleCompetitionsQuery = useQuery({
     queryKey: queryKeys.competitions.mine(),
-    queryFn: listMyAccessibleCompetitions,
+    queryFn: ({ signal }) => listMyAccessibleCompetitions({ signal }),
   });
 
   const accessRoleByCompetitionId = useMemo(() => {
@@ -293,39 +288,41 @@ function useWorkspaceSelectionState() {
   const navPending =
     selection.kind !== WORKSPACE_SELECTION_KIND.personal && capability.status === "loading";
 
-  const prefetchSelectableAccess = useCallback(() => {
-    const scopes = prefetchableWorkspaceSelections(selectorModel)
-      .map((option) =>
-        normalizeAuthorizationScope(workspaceAuthorizationScope(option, teamsQuery.data)),
-      )
-      .filter((scope) => {
-        const key = workspaceAccessQueryOptions(scope).queryKey;
-        const state = queryClient.getQueryState(key);
-        return !state?.data || state.isInvalidated;
-      });
-    if (scopes.length === 0) return;
-    for (let i = 0; i < scopes.length; i += EFFECTIVE_ACCESS_BATCH_MAX_ITEMS) {
-      const chunk = scopes.slice(i, i + EFFECTIVE_ACCESS_BATCH_MAX_ITEMS);
-      void getEffectiveAccessBatch(
-        chunk.map((scope) => ({ scope, permissions: [...SHELL_PERMISSIONS] })),
-      )
-        .then((response) => {
-          for (let j = 0; j < chunk.length; j += 1) {
-            const scope = chunk[j];
-            const result = response.results[j];
-            if (scope && result) {
-              queryClient.setQueryData(workspaceAccessQueryOptions(scope).queryKey, result);
-            }
-          }
-        })
-        .catch(() => undefined);
-    }
-  }, [queryClient, selectorModel, teamsQuery.data]);
+  const prefetchedIntentAtRef = useRef<Map<string, number>>(new Map());
+
+  const prefetchOptionAccess = useCallback(
+    (option: WorkspaceSelection) => {
+      if (option.kind === WORKSPACE_SELECTION_KIND.personal) return;
+      const options = workspaceAccessQueryOptions(
+        workspaceAuthorizationScope(option, teamsQuery.data),
+      );
+      prefetchedIntentAtRef.current.set(hashKey(options.queryKey), Date.now());
+      void queryClient.prefetchQuery(options);
+    },
+    [queryClient, teamsQuery.data],
+  );
 
   const select = useCallback(
     (next: WorkspaceSelection) => {
       writeStoredWorkspaceSelection(next);
-      void revalidateWorkspaceAccess(queryClient, next, teamsQuery.data);
+      if (next.kind !== WORKSPACE_SELECTION_KIND.personal) {
+        const options = workspaceAccessQueryOptions(
+          workspaceAuthorizationScope(next, teamsQuery.data),
+        );
+        const keyHash = hashKey(options.queryKey);
+        const prefetchedAt = prefetchedIntentAtRef.current.get(keyHash);
+        prefetchedIntentAtRef.current.delete(keyHash);
+        const state = queryClient.getQueryState(options.queryKey);
+        const recentlyPrefetched =
+          prefetchedAt !== undefined &&
+          Date.now() - prefetchedAt < WORKSPACE_INTENT_FRESH_MS &&
+          (state?.fetchStatus === "fetching" ||
+            (state?.data !== undefined &&
+              Date.now() - state.dataUpdatedAt < WORKSPACE_INTENT_FRESH_MS));
+        if (!recentlyPrefetched) {
+          void revalidateWorkspaceAccess(queryClient, next, teamsQuery.data);
+        }
+      }
       setOverride(next);
     },
     [queryClient, teamsQuery.data],
@@ -350,10 +347,11 @@ function useWorkspaceSelectionState() {
       playerIdentity,
       playerIdentityReady,
       playerProfile,
+      teams: teamsQuery.data,
       allowedPermissions,
       capability,
       navPending,
-      prefetchSelectableAccess,
+      prefetchOptionAccess,
       select,
       isSame,
     }),
@@ -369,10 +367,11 @@ function useWorkspaceSelectionState() {
       playerIdentity,
       playerIdentityReady,
       playerProfile,
-      prefetchSelectableAccess,
+      prefetchOptionAccess,
       select,
       selection,
       selectorModel,
+      teamsQuery.data,
     ],
   );
 }

@@ -75,6 +75,13 @@ export const styles = stylex.create({
   panel: {
     paddingTop: "1.25rem",
   },
+  /** The panel still shows the previous filters or view while the new one renders. */
+  panelPending: {
+    opacity: 0.6,
+    transitionProperty: "opacity",
+    transitionDuration: "var(--duration-fast)",
+    transitionDelay: "var(--duration-fast)",
+  },
 
   // Agenda
   agendaLayout: {
@@ -98,6 +105,10 @@ export const styles = stylex.create({
   },
   daySection: {
     scrollMarginTop: "1.5rem",
+    // Days off screen skip layout and paint but stay in the DOM, so the jump index, find in
+    // page, focus and screen readers reach every Encounter (a large league has hundreds).
+    contentVisibility: "auto",
+    containIntrinsicBlockSize: "auto 16rem",
   },
   dayHeading: {
     display: "flex",

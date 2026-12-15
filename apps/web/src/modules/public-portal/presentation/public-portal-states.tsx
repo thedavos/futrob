@@ -9,33 +9,9 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
 import notFoundUrl from "@/assets/illustration-sports-venue.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./public-portal.styles.ts";
-
-/** A section with nothing to show yet. Spectators have no next action, so there is no CTA. */
-export function PortalEmpty({
-  description,
-  illustration = emptyFixturesUrl,
-  title,
-}: {
-  readonly description: string;
-  readonly illustration?: string;
-  readonly title: string;
-}) {
-  return (
-    <EmptyState>
-      <EmptyStateIcon>
-        <img alt="" data-outline="none" decoding="async" loading="lazy" src={illustration} />
-      </EmptyStateIcon>
-      <EmptyStateCopy>
-        <EmptyStateTitle>{title}</EmptyStateTitle>
-        <EmptyStateDescription>{description}</EmptyStateDescription>
-      </EmptyStateCopy>
-    </EmptyState>
-  );
-}
 
 /** A read failed (not a 404). Retrying reruns the route loaders. */
 export function PortalError({ onRetry }: { readonly onRetry: () => void }) {
@@ -62,7 +38,7 @@ export function PortalError({ onRetry }: { readonly onRetry: () => void }) {
 export function PortalNotFound() {
   const { t } = useI18n();
   return (
-    <main {...applyStyles(styles.page, styles.container, styles.main)}>
+    <main data-slot="public-portal" {...applyStyles(styles.page, styles.container, styles.main)}>
       <EmptyState fill>
         <EmptyStateIcon>
           <img alt="" data-outline="none" decoding="async" loading="lazy" src={notFoundUrl} />

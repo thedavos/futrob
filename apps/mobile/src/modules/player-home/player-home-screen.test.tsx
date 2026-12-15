@@ -132,7 +132,9 @@ describe("player home on /player", () => {
   });
 
   it("opens the next Encounter's Match Center from the fixture", async () => {
-    playerApi();
+    const api = playerApi();
+    const pending = Promise.withResolvers<Response>();
+    api.routes["/organizations/org-1/encounters/encounter-1/match-center"] = () => pending.promise;
     const user = userEvent.setup();
     renderApp("/player?club=club-cuervos");
 
@@ -143,6 +145,14 @@ describe("player home on /player", () => {
     expect(currentLocation()?.pathname).toBe(
       "/orgs/org-1/competitions/competition-liga/encounters/encounter-1",
     );
+    expect(await screen.findByText("Cuervos FC1 VS Tigres FC")).toBeTruthy();
+    expect(screen.queryByText("Partidos EA candidatos")).toBeNull();
+    expect(api.requests.filter(({ path }) => path.endsWith("/match-center"))).toHaveLength(1);
+    pending.resolve(apiError(403));
+    await screen.findByText("Enfrentamiento no disponible");
+    expect(screen.queryByText("Cuervos FC1 VS Tigres FC")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    expect(currentLocation()).toEqual({ pathname: "/player", params: { club: "club-cuervos" } });
   });
 
   it("shows the no-fixture state while keeping the last match and other healthy sections", async () => {

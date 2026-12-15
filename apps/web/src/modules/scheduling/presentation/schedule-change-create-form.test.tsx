@@ -90,6 +90,43 @@ describe("captain reschedule request", () => {
     expect(
       screen.getByText("Ya hay una solicitud activa que incluye este horario.").textContent,
     ).toBe("Ya hay una solicitud activa que incluye este horario.");
+
+    api.setOffline(true);
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    await screen.findByText(/No pudimos actualizar el historial/);
+    expect(screen.queryByText(/Solicitud enviada/)).toBeNull();
+
+    api.setOffline(false);
+    api.state.requests = [
+      openScheduleChange({ status: "accepted", version: 2, allowedActions: [], respondAs: null }),
+      openScheduleChange({ id: "another-leg", scope: { type: "official_match", officialSlot: 2 } }),
+    ];
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    await screen.findByText("Horario aplicado por consentimiento");
+    expect(screen.queryByText(/Solicitud enviada/)).toBeNull();
+  });
+
+  it("shows a disabled request with a reason when the result protects all kickoffs", async () => {
+    const user = userEvent.setup();
+    const api = scheduleChangeServer({
+      requests: [],
+      creation: captainCreation({
+        scopes: captainCreation().scopes.map((option) => ({
+          ...option,
+          blockedReason: "result_protected",
+        })),
+      }),
+    });
+    mountSection();
+    await screen.findByText(/Hay una selección de resultados protegida/);
+    const trigger = screen.getByRole("button", {
+      name: "Solicitar reprogramación",
+      description: /Hay una selección de resultados protegida/,
+    });
+    expect(trigger.hasAttribute("disabled")).toBe(true);
+    await user.click(trigger);
+    expect(screen.queryByText("Nueva solicitud de reprogramación")).toBeNull();
+    expect(api.sent).toEqual([]);
   });
 
   it("focuses the invalid date, then returns focus to the trigger on cancel without sending", async () => {

@@ -171,7 +171,6 @@ export function AccountMenu({
                 className={caret.className}
                 data-caret="expand"
                 style={caret.style}
-                weight="bold"
               />
             </span>
           )}

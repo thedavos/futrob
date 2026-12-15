@@ -1,13 +1,11 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { media } from "@futrob/ui/styles/media.stylex";
-import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
-import { activityFilters, matchesActivityFilter, type ActivityFilter } from "./activity-filters.ts";
-import type { ActivityEntryDto } from "@futrob/api-contracts";
-import { LockSimpleIcon, PulseIcon } from "@phosphor-icons/react";
+import { PulseIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
+import type { ActivityEntryDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Button,
@@ -23,13 +21,23 @@ import {
   PageHeaderDescription,
   PageHeaderTitle,
   Tabs,
+  TabsContent,
   TabsList,
   TabsTrigger,
-  TabsContent,
 } from "@futrob/ui";
-import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { FutrobApiError } from "@futrob/sdk";
+import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { ActivityFeedList, ActivityFeedSkeleton } from "./activity-feed-list.tsx";
+import {
+  activityFilters,
+  matchesActivityFilter,
+  matchesOrganizationActivityFilter,
+  organizationActivityFilters,
+  type ActivityFilter,
+  type OrganizationActivityFilter,
+} from "./activity-filters.ts";
 import { useActivityFeedQuery } from "./activity-queries.ts";
 import type { ActivityFeedSource } from "./activity-sources.ts";
 
@@ -65,6 +73,12 @@ interface PlayerFilters {
   readonly onFilterChange: (filter: ActivityFilter) => void;
 }
 
+interface OrganizationFilters {
+  readonly organizationId?: string;
+  readonly filter: OrganizationActivityFilter;
+  readonly onFilterChange: (filter: OrganizationActivityFilter) => void;
+}
+
 export type OrganizationActivityPageState =
   | { readonly status: "pending" }
   | { readonly status: "forbidden" }
@@ -78,18 +92,24 @@ export type OrganizationActivityPageState =
       readonly loadMore: () => void;
     };
 
+type SpaceConfig =
+  | { readonly kind: "player"; readonly filters: PlayerFilters }
+  | { readonly kind: "organization"; readonly filters: OrganizationFilters };
+
 function FeedBody({
-  filter,
+  space,
   onReset,
   state,
   now = new Date(),
 }: {
-  readonly filter?: ActivityFilter;
+  readonly space: SpaceConfig;
   readonly onReset: () => void;
   readonly state: OrganizationActivityPageState;
   readonly now?: Date;
 }) {
   const { t } = useI18n();
+  const isPlayer = space.kind === "player";
+
   switch (state.status) {
     case "pending":
       return (
@@ -101,30 +121,44 @@ function FeedBody({
       );
     case "forbidden":
       return (
-        <EmptyState>
-          <EmptyStateIcon>
-            <LockSimpleIcon aria-hidden />
-          </EmptyStateIcon>
-          <EmptyStateCopy>
-            <EmptyStateTitle>{t("activity.page.forbidden.title")}</EmptyStateTitle>
-            <EmptyStateDescription>
-              {t(filter ? "activity.personal.forbidden" : "activity.page.forbidden.description")}
-            </EmptyStateDescription>
-          </EmptyStateCopy>
-          {filter ? (
-            <Button role="link" render={<Link to="/player" />}>
-              {t("notFound.visitor.action")}
-            </Button>
-          ) : null}
-        </EmptyState>
+        <AccessDeniedState
+          description={t(
+            isPlayer ? "activity.personal.forbidden" : "activity.page.forbidden.description",
+          )}
+          exit={
+            isPlayer
+              ? {
+                  label: t("notFound.visitor.action"),
+                  link: <Link to="/player" />,
+                }
+              : space.filters.organizationId
+                ? {
+                    label: t("common.backToOrganization"),
+                    link: (
+                      <Link params={{ orgId: space.filters.organizationId }} to="/orgs/$orgId" />
+                    ),
+                  }
+                : {
+                    label: t("notFound.visitor.action"),
+                    link: <Link to="/orgs" />,
+                  }
+          }
+          title={t("activity.page.forbidden.title")}
+        />
       );
     case "error":
       return <RetryAlert message={t("activity.error")} retry={state.retry} t={t} />;
     case "success": {
-      const filtered = filter && filter !== "all";
+      const filtered = space.filters.filter !== "all";
       const activities = filtered
-        ? state.activities.filter((entry) => matchesActivityFilter(entry, filter, now))
+        ? state.activities.filter((entry) =>
+            space.kind === "player"
+              ? matchesActivityFilter(entry, space.filters.filter, now)
+              : matchesOrganizationActivityFilter(entry, space.filters.filter, now),
+          )
         : state.activities;
+      const isActionEmpty = !isPlayer && space.filters.filter === "action";
+
       if (!activities.length && !state.hasMore && !state.retry) {
         return (
           <EmptyState>
@@ -133,11 +167,21 @@ function FeedBody({
             </EmptyStateIcon>
             <EmptyStateCopy>
               <EmptyStateTitle>
-                {t(filtered ? "activity.filter.empty" : "activity.page.empty.title")}
+                {t(
+                  isActionEmpty
+                    ? "activity.org.filter.emptyAction"
+                    : filtered
+                      ? "activity.filter.empty"
+                      : "activity.page.empty.title",
+                )}
               </EmptyStateTitle>
-              {!filtered ? (
+              {isActionEmpty ? (
                 <EmptyStateDescription>
-                  {t(filter ? "activity.personal.empty" : "activity.page.empty.description")}
+                  {t("activity.org.filter.emptyActionDescription")}
+                </EmptyStateDescription>
+              ) : !filtered ? (
+                <EmptyStateDescription>
+                  {t(isPlayer ? "activity.personal.empty" : "activity.page.empty.description")}
                 </EmptyStateDescription>
               ) : null}
             </EmptyStateCopy>
@@ -145,7 +189,7 @@ function FeedBody({
               <Button variant="outline" onClick={onReset}>
                 {t("activity.recent.viewAll")}
               </Button>
-            ) : filter ? (
+            ) : isPlayer ? (
               <Button role="link" render={<Link to="/player/competitions/explore" />}>
                 {t("player.home.cta.exploreCompetitions")}
               </Button>
@@ -153,6 +197,7 @@ function FeedBody({
           </EmptyState>
         );
       }
+
       return (
         <Card>
           <CardContent className={styles.content}>
@@ -160,7 +205,7 @@ function FeedBody({
               <ActivityFeedList
                 label={t("activity.page.title")}
                 activities={activities}
-                grouped={Boolean(filter)}
+                grouped
                 now={now}
               />
             ) : !state.retry ? (
@@ -194,36 +239,56 @@ function FeedBody({
 
 export function OrganizationActivityPageView({
   player,
+  organization,
   state,
   now = new Date(),
 }: {
   readonly player?: PlayerFilters;
+  readonly organization?: OrganizationFilters;
   readonly state: OrganizationActivityPageState;
   readonly now?: Date;
 }) {
   const { t } = useI18n();
+  const [localOrgFilter, setLocalOrgFilter] = useState<OrganizationActivityFilter>("all");
   const allTab = useRef<HTMLButtonElement>(null);
-  const content = (
-    <FeedBody
-      filter={player?.filter}
-      onReset={() => {
-        player?.onFilterChange("all");
-        allTab.current?.focus();
-      }}
-      now={now}
-      state={state}
-    />
-  );
+
+  const space: SpaceConfig = player
+    ? { kind: "player", filters: player }
+    : {
+        kind: "organization",
+        filters: organization ?? { filter: localOrgFilter, onFilterChange: setLocalOrgFilter },
+      };
+
+  const resetToAll = () => {
+    if (space.kind === "player") {
+      space.filters.onFilterChange("all");
+    } else {
+      space.filters.onFilterChange("all");
+    }
+    allTab.current?.focus();
+  };
+
+  const content = <FeedBody now={now} onReset={resetToAll} space={space} state={state} />;
+
   return (
     <main {...applyStyles(styles.main)}>
       <PageHeader>
         <PageHeaderTitle>{t("activity.page.title")}</PageHeaderTitle>
         <PageHeaderDescription>
-          {t(player ? "activity.personal.description" : "activity.page.description")}
+          {t(
+            space.kind === "player" ? "activity.personal.description" : "activity.page.description",
+          )}
         </PageHeaderDescription>
       </PageHeader>
-      {player ? (
-        <Tabs variant="pills" value={player.filter} onValueChange={player.onFilterChange}>
+      {space.kind === "player" ? (
+        <Tabs
+          variant="pills"
+          value={space.filters.filter}
+          onValueChange={(value) => {
+            const next = activityFilters.find((option) => option === value);
+            if (next) space.filters.onFilterChange(next);
+          }}
+        >
           <TabsList aria-label={t("activity.filter.label")} className={styles.tabs}>
             {activityFilters.map((filter) => (
               <TabsTrigger
@@ -238,12 +303,37 @@ export function OrganizationActivityPageView({
           </TabsList>
           {activityFilters.map((filter) => (
             <TabsContent key={filter} value={filter}>
-              {filter === player.filter ? content : null}
+              {filter === space.filters.filter ? content : null}
             </TabsContent>
           ))}
         </Tabs>
       ) : (
-        content
+        <Tabs
+          variant="pills"
+          value={space.filters.filter}
+          onValueChange={(value) => {
+            const next = organizationActivityFilters.find((option) => option === value);
+            if (next) space.filters.onFilterChange(next);
+          }}
+        >
+          <TabsList aria-label={t("activity.filter.label")} className={styles.tabs}>
+            {organizationActivityFilters.map((filter) => (
+              <TabsTrigger
+                ref={filter === "all" ? allTab : undefined}
+                key={filter}
+                value={filter}
+                className={styles.trigger}
+              >
+                {t(`activity.org.filter.${filter}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {organizationActivityFilters.map((filter) => (
+            <TabsContent key={filter} value={filter}>
+              {filter === space.filters.filter ? content : null}
+            </TabsContent>
+          ))}
+        </Tabs>
       )}
     </main>
   );
@@ -252,11 +342,14 @@ export function OrganizationActivityPageView({
 function ActivityPage({
   source,
   player,
+  organization,
 }: {
   readonly source: ActivityFeedSource;
   readonly player?: PlayerFilters;
+  readonly organization?: OrganizationFilters;
 }) {
-  const query = useActivityFeedQuery(source, player?.filter === "pending");
+  const onlyPending = player ? player.filter === "pending" : organization?.filter === "action";
+  const query = useActivityFeedQuery(source, onlyPending);
   let state: OrganizationActivityPageState;
   if (query.isPending) {
     state = { status: "pending" };
@@ -276,11 +369,32 @@ function ActivityPage({
       loadMore: () => void query.fetchNextPage(),
     };
   }
-  return <OrganizationActivityPageView player={player} state={state} />;
+  return <OrganizationActivityPageView organization={organization} player={player} state={state} />;
 }
 
-export function OrganizationActivityPage({ organizationId }: { readonly organizationId: string }) {
-  return <ActivityPage source={{ kind: "organization", organizationId }} />;
+export function OrganizationActivityPage({
+  organizationId,
+  filter,
+  onFilterChange,
+}: {
+  readonly organizationId: string;
+  readonly filter?: OrganizationActivityFilter;
+  readonly onFilterChange?: (filter: OrganizationActivityFilter) => void;
+}) {
+  const [localFilter, setLocalFilter] = useState<OrganizationActivityFilter>("all");
+  const activeFilter = filter ?? localFilter;
+  const handleFilterChange = onFilterChange ?? setLocalFilter;
+
+  return (
+    <ActivityPage
+      organization={{
+        organizationId,
+        filter: activeFilter,
+        onFilterChange: handleFilterChange,
+      }}
+      source={{ kind: "organization", organizationId }}
+    />
+  );
 }
 
 export function PlayerActivityPage(player: PlayerFilters) {

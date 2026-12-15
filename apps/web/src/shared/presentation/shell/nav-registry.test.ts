@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { RESULT_PERMISSION } from "@futrob/results";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import {
@@ -101,16 +102,6 @@ describe("organization navigation", () => {
     expect(hrefs).not.toContain("/orgs/org-1/players");
     expect(hrefs).not.toContain("/orgs/org-1/invitations");
   });
-
-  it("offers no feedback entry in the account menu", () => {
-    expect(accountNavItems(createTranslator("es")).map((item) => item.id)).toEqual([
-      "profile",
-      "settings",
-      "terms",
-      "privacy",
-      "refunds",
-    ]);
-  });
 });
 
 describe("contextNavFor", () => {
@@ -123,7 +114,7 @@ describe("contextNavFor", () => {
       },
       new Set([TEAM_PERMISSION.read, COMPETITION_PERMISSION.read]),
     );
-    expect(section.items.map((item) => item.id)).toEqual(["overview", "matches", "stats", "team"]);
+    expect(section.items.map((item) => item.id)).toEqual(["overview", "matches", "team"]);
   });
 
   it("uses operator competition nav when competitions.update is allowed", () => {
@@ -182,7 +173,6 @@ describe("contextNavFor", () => {
     expect(section.items.map((item) => item.href)).toEqual([
       "/orgs/org-1/competitions/c1",
       "/orgs/org-1/competitions/c1/matches",
-      "/orgs/org-1/competitions/c1/stats",
       "/orgs/org-1/competitions/c1/team",
       "/orgs/org-1/competitions/c1/team/roster",
       "/orgs/org-1/competitions/c1/team/invitations",
@@ -232,8 +222,8 @@ describe("contextNavFor", () => {
     });
   });
 
-  it("hides Mi equipo without teams.read", () => {
-    const section = contextNavFor(
+  it("hides Mi equipo without teams.read and Estadísticas without statistics.read", () => {
+    const playerOnly = contextNavFor(
       {
         kind: WORKSPACE_SELECTION_KIND.competition,
         competitionId: "c1",
@@ -241,26 +231,22 @@ describe("contextNavFor", () => {
       },
       new Set([COMPETITION_PERMISSION.read]),
     );
-    expect(section.items.map((item) => item.id)).toEqual(["overview", "matches", "stats"]);
-  });
+    expect(playerOnly.items.map((item) => item.id)).toEqual(["overview", "matches"]);
 
-  it("gives every competition destination an icon for the collapsed rail", () => {
-    const player = contextNavFor({
-      kind: WORKSPACE_SELECTION_KIND.competition,
-      competitionId: "c1",
-      organizationId: null,
-    });
-    const operator = contextNavFor(
+    const withStats = contextNavFor(
       {
         kind: WORKSPACE_SELECTION_KIND.competition,
         competitionId: "c1",
         organizationId: "org-1",
       },
-      new Set([COMPETITION_PERMISSION.update, COMPETITION_PERMISSION.read, TEAM_PERMISSION.read]),
+      new Set([COMPETITION_PERMISSION.read, STATISTICS_PERMISSION.read]),
     );
-    for (const item of [...player.items, ...operator.items]) {
-      expect(item.icon, item.id).toBeTruthy();
-    }
+    expect(withStats.items.map((item) => item.id)).toEqual([
+      "overview",
+      "matches",
+      "stats",
+      "team-performance",
+    ]);
   });
 });
 

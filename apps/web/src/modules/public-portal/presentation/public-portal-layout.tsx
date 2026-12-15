@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { PortalNavigation } from "./public-portal-navigation.tsx";
 import { Link } from "@tanstack/react-router";
-import { CaretRightIcon, CheckIcon, ShareNetworkIcon, TrophyIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CaretRightIcon, TrophyIcon } from "@phosphor-icons/react";
 import type { PublicCompetitionDto, PublicCompetitionStatusDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Badge,
-  Button,
   Caption,
   Eyebrow,
   Logo,
@@ -18,13 +19,11 @@ import {
   Skeleton,
   TextLink,
   typography,
-  useCopyToClipboard,
   vis,
 } from "@futrob/ui";
 import backgroundMatchUrl from "@/assets/background-match.webp";
 import { COMPETITION_COVER_ASSETS } from "@/modules/competitions/presentation/competition-cover-assets.ts";
 import {
-  competitionFormatLabel,
   competitionGameEditionLabel,
   competitionPlatformLabel,
   competitionRegionLabel,
@@ -33,39 +32,23 @@ import {
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
-  shadowedBySitePage,
+  portalOrganizationLink,
   organizationSlugLabel,
-  PORTAL_SECTIONS,
   portalPath,
-  portalSections,
   type PortalProgress,
   type PortalRef,
   type PortalSection,
 } from "./public-portal-model.ts";
+import { PendingCoverFacts } from "./public-portal-cover-facts.tsx";
+import { SharePortalButton } from "./public-portal-share.tsx";
 import { layoutStyles } from "./public-portal-layout.styles.ts";
+import { compactHeader } from "./public-portal-compact-header.styles.ts";
+import { boneStyles } from "./public-portal-skeleton.styles.ts";
 
-const SECTION_ROUTES = {
-  cover: "/$organizationSlug/$competitionKey",
-  calendar: "/$organizationSlug/$competitionKey/calendar",
-  standings: "/$organizationSlug/$competitionKey/standings",
-  bracket: "/$organizationSlug/$competitionKey/bracket",
-  teams: "/$organizationSlug/$competitionKey/teams",
-  rankings: "/$organizationSlug/$competitionKey/rankings",
-  rules: "/$organizationSlug/$competitionKey/rules",
-} as const satisfies Record<PortalSection, string>;
-
-const SECTION_LABELS = {
-  cover: "portal.section.cover",
-  calendar: "portal.section.calendar",
-  standings: "portal.section.standings",
-  bracket: "portal.section.bracket",
-  teams: "portal.section.teams",
-  rankings: "portal.section.rankings",
-  rules: "portal.section.rules",
-} as const satisfies Record<PortalSection, ParameterlessMessageKey>;
+export { portalSectionRoute } from "./public-portal-navigation.tsx";
 
 export const PORTAL_STATUS_LABELS = {
-  published: "portal.status.published",
+  published: "portal.header.published",
   paused: "portal.status.paused",
   finished: "portal.status.finished",
 } as const satisfies Record<PublicCompetitionStatusDto, ParameterlessMessageKey>;
@@ -76,62 +59,86 @@ export const PORTAL_STATUS_BADGES = {
   finished: "neutral",
 } as const satisfies Record<PublicCompetitionStatusDto, "primary" | "warning" | "neutral">;
 
-/** Route path of a portal section, for links that stay inside the portal. */
-export function portalSectionRoute<S extends PortalSection>(
-  section: S,
-): (typeof SECTION_ROUTES)[S] {
-  return SECTION_ROUTES[section];
-}
-
-function SharePortalButton({ portalRef }: { readonly portalRef: PortalRef }) {
-  const { t } = useI18n();
-  const { copyToClipboard, isCopied } = useCopyToClipboard();
-
-  const handleShare = () => {
-    const location = globalThis.location;
-    const url = location?.href || `${location?.origin ?? ""}${portalPath(portalRef)}`;
-    void copyToClipboard(url);
-  };
-
+export function CompetitionArtwork({
+  className,
+  competition,
+  compact = false,
+  lazy = false,
+}: {
+  readonly className?: stylex.StyleXStyles;
+  readonly competition: Pick<PublicCompetitionDto, "coverPreset" | "coverImageUrl">;
+  readonly compact?: boolean;
+  readonly lazy?: boolean;
+}) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const preset = COMPETITION_COVER_ASSETS[competition.coverPreset ?? "cup"].src;
+  const uploaded = !!competition.coverImageUrl && competition.coverImageUrl !== failedUrl;
+  const src = uploaded ? competition.coverImageUrl : preset;
+  const frame = applyStyles(
+    layoutStyles.coverFrame,
+    compact && compactHeader.artwork,
+    className,
+    uploaded && layoutStyles.coverUpload,
+  );
+  if (!src || failedUrl === preset)
+    return (
+      <div aria-hidden="true" {...frame}>
+        <Logo {...applyStyles(layoutStyles.brandLogo)} />
+      </div>
+    );
   return (
-    <Button dense onClick={handleShare} type="button" variant="outline">
-      {isCopied ? (
-        <CheckIcon aria-hidden="true" size={16} />
-      ) : (
-        <ShareNetworkIcon aria-hidden="true" size={16} />
-      )}
-      {t(isCopied ? "portal.header.copied" : "portal.header.share")}
-    </Button>
+    <div {...frame}>
+      <img
+        alt=""
+        data-outline="none"
+        height={72}
+        width={72}
+        loading={lazy ? "lazy" : "eager"}
+        src={src}
+        ref={(image) => {
+          // SSR images can fail before React attaches the error handler.
+          if (image?.complete && image.naturalWidth === 0) setFailedUrl(src);
+        }}
+        onError={() => setFailedUrl(src)}
+        {...applyStyles(layoutStyles.coverImg, uploaded && layoutStyles.coverUploadImg)}
+      />
+    </div>
   );
 }
 
-/**
- * The spectator's frame: editorial competition hero (Alternative B) and sticky section tabs
- * (Alternative A), with no admin sidebar and no operator actions (UX-PUB-001).
- */
+/** Keep the competition identity visible while prioritizing matchday content. */
 export function PublicPortalLayout({
   busyLabel,
   championName = null,
   children,
   competition,
+  coverWithoutFixtures = false,
+  origin,
   portalRef,
   progress = null,
   section,
+  sharePath,
 }: {
   readonly busyLabel?: string;
   readonly championName?: string | null;
   readonly children: ReactNode;
   readonly competition?: PublicCompetitionDto;
+  readonly coverWithoutFixtures?: boolean;
+  readonly origin?: string;
   readonly portalRef?: PortalRef;
   readonly progress?: PortalProgress | null;
   readonly section: PortalSection | null;
+  readonly sharePath?: string | null;
 }) {
   const { locale, t } = useI18n();
   const pending = competition === undefined;
-  const uploadedCover = !pending && Boolean(competition.coverImageUrl);
-  const cover = pending
-    ? null
-    : (competition.coverImageUrl ?? COMPETITION_COVER_ASSETS[competition.coverPreset ?? "cup"].src);
+  const isCover = section === "cover";
+  const isBracket = section === "bracket";
+  // Team profiles have no section of their own and share the directory's compact header.
+  const hasCompactHeader = !isCover && !isBracket;
+  const detailsId = useId();
+  const path =
+    sharePath === undefined && portalRef && section ? portalPath(portalRef, section) : sharePath;
   const orgLabel = portalRef ? organizationSlugLabel(portalRef.organizationSlug) : null;
   const schedule = pending
     ? null
@@ -140,18 +147,59 @@ export function PublicPortalLayout({
         locale,
         t,
       );
-  const facts = pending
-    ? []
-    : [
-        competitionFormatLabel(competition.format, t),
-        competitionRegionLabel(competition.region, t),
-        t("portal.header.teams", { count: competition.approvedTeamCount }),
-        schedule,
-      ].filter((part): part is string => part !== null);
+  const region = pending ? null : competitionRegionLabel(competition.region, t);
+  const showPendingFacts = isCover && coverWithoutFixtures && region !== null;
+  const facts =
+    pending || showPendingFacts
+      ? []
+      : [
+          t(`competitionRules.format.${competition.format}`),
+          region,
+          t("portal.header.teams", { count: competition.approvedTeamCount }),
+          schedule,
+        ].filter((part): part is string => part !== null);
   const editionText = pending
     ? null
     : `${competitionGameEditionLabel(competition.gameEdition)} · ${competitionPlatformLabel(competition.platform)}`;
-  const tabs = competition ? portalSections(competition.format) : PORTAL_SECTIONS;
+  // The progress primitive associates its label only after hydration.
+  const progressLabel = progress
+    ? t(progress.completed ? "portal.header.progressCompleted" : "portal.header.progress", {
+        official: progress.official,
+        total: progress.total,
+      })
+    : undefined;
+  const renderDetails = (placement: "header" | "main") => (
+    <div
+      id={hasCompactHeader ? detailsId : undefined}
+      {...applyStyles(
+        layoutStyles.details,
+        hasCompactHeader && compactHeader.details,
+        isBracket && placement === "header" && layoutStyles.bracketHeaderDetails,
+        isBracket && placement === "main" && layoutStyles.bracketMobileDetails,
+      )}
+    >
+      <div {...applyStyles(layoutStyles.facts)}>
+        {pending ? (
+          <Skeleton {...applyStyles(boneStyles.factsBone)} />
+        ) : (
+          <Caption as="p">{facts.join(" · ")}</Caption>
+        )}
+      </div>
+      {!pending && progress ? (
+        <div {...applyStyles(layoutStyles.progressWrap)}>
+          <Progress max={100} value={progress.percent} aria-label={progressLabel}>
+            <ProgressLabel>{progressLabel}</ProgressLabel>
+            <ProgressValue className={layoutStyles.progressValue}>
+              {() => `${progress.percent}%`}
+            </ProgressValue>
+            <ProgressTrack>
+              <ProgressIndicator />
+            </ProgressTrack>
+          </Progress>
+        </div>
+      ) : null}
+    </div>
+  );
 
   return (
     <>
@@ -164,30 +212,44 @@ export function PublicPortalLayout({
         aria-busy={busyLabel ? true : undefined}
         aria-label={busyLabel}
         role={busyLabel ? "group" : undefined}
+        data-slot="public-portal"
         {...applyStyles(layoutStyles.page)}
       >
         <header {...applyStyles(layoutStyles.headerBand)}>
           <div {...applyStyles(layoutStyles.topBarBorder)}>
-            <div {...applyStyles(layoutStyles.container, layoutStyles.topBar)}>
+            <div
+              {...applyStyles(layoutStyles.container, layoutStyles.topBar, stylex.defaultMarker())}
+            >
               <div {...applyStyles(layoutStyles.brandGroup)}>
                 <Link aria-label="Futrob" to="/" {...applyStyles(layoutStyles.brand)}>
                   <Logo {...applyStyles(layoutStyles.brandLogo)} />
                 </Link>
-                {orgLabel ? (
-                  <Caption as="span" className={layoutStyles.orgContext}>
-                    {`${orgLabel} · ${t("portal.header.eyebrow")}`}
-                  </Caption>
+                {portalRef && orgLabel ? (
+                  <Link
+                    aria-label={t("portal.header.organizationLink", { name: orgLabel })}
+                    {...portalOrganizationLink(portalRef.organizationSlug)}
+                    {...applyStyles(typography.label, layoutStyles.orgLink)}
+                  >
+                    <span {...applyStyles(layoutStyles.orgName)}>{orgLabel}</span>
+                  </Link>
                 ) : null}
               </div>
               <div {...applyStyles(layoutStyles.topBarRight)}>
                 {pending ? (
-                  <Skeleton {...applyStyles(layoutStyles.timeZoneBone)} />
+                  <Skeleton {...applyStyles(boneStyles.timeZoneBone)} />
                 ) : (
                   <>
                     <Caption className={layoutStyles.timeZoneLabel}>
                       {t("portal.header.timeZone", { zone: competition.timeZone })}
                     </Caption>
-                    {portalRef ? <SharePortalButton portalRef={portalRef} /> : null}
+                    {path ? (
+                      <SharePortalButton
+                        key={path}
+                        origin={origin}
+                        path={path}
+                        title={competition.name}
+                      />
+                    ) : null}
                   </>
                 )}
               </div>
@@ -195,73 +257,64 @@ export function PublicPortalLayout({
           </div>
 
           <div {...applyStyles(layoutStyles.heroSection)}>
+            {/* The hero cover is this page's largest paint: the only image fetched first. */}
             <img
               alt=""
               aria-hidden="true"
               data-outline="none"
+              fetchPriority="high"
+              height={558}
               src={backgroundMatchUrl}
+              width={1024}
               {...applyStyles(layoutStyles.heroBackdrop)}
             />
             <div aria-hidden="true" {...applyStyles(layoutStyles.heroWash)} />
-            <div {...applyStyles(layoutStyles.container, layoutStyles.hero)}>
-              <div {...applyStyles(layoutStyles.heroMain)}>
-                <div
-                  {...applyStyles(
-                    layoutStyles.coverFrame,
-                    uploadedCover && layoutStyles.coverUpload,
-                  )}
-                >
-                  {cover ? (
-                    <img
-                      alt=""
-                      data-outline="none"
-                      height={92}
-                      src={cover}
-                      width={92}
-                      {...applyStyles(
-                        layoutStyles.coverImg,
-                        uploadedCover && layoutStyles.coverUploadImg,
-                      )}
-                    />
-                  ) : (
-                    <Skeleton {...applyStyles(layoutStyles.coverImg)} />
-                  )}
-                </div>
-                <div {...applyStyles(layoutStyles.heroCopy)}>
-                  <Eyebrow>
-                    {editionText === null ? (
-                      t("portal.header.eyebrow")
-                    ) : (
-                      <>
-                        {portalRef && orgLabel ? (
-                          <Link
-                            aria-label={t("portal.header.organizationLink", { name: orgLabel })}
-                            params={{ organizationSlug: portalRef.organizationSlug }}
-                            to={
-                              shadowedBySitePage(portalRef.organizationSlug)
-                                ? "/o/$organizationSlug"
-                                : "/$organizationSlug"
-                            }
-                            {...applyStyles(layoutStyles.orgLink)}
-                          >
-                            {orgLabel}
-                          </Link>
-                        ) : (
-                          (orgLabel ?? t("portal.header.eyebrow"))
-                        )}
-                        {` · ${editionText}`}
-                      </>
+            <div
+              {...applyStyles(
+                layoutStyles.container,
+                layoutStyles.hero,
+                hasCompactHeader && stylex.defaultMarker(),
+              )}
+            >
+              <div
+                {...applyStyles(layoutStyles.heroMain, hasCompactHeader && compactHeader.identity)}
+              >
+                {pending ? (
+                  <Skeleton
+                    {...applyStyles(
+                      layoutStyles.coverFrame,
+                      hasCompactHeader && compactHeader.artwork,
                     )}
+                  />
+                ) : (
+                  <CompetitionArtwork
+                    key={competition.coverImageUrl ?? competition.coverPreset}
+                    competition={competition}
+                    compact={hasCompactHeader}
+                  />
+                )}
+                <div
+                  {...applyStyles(layoutStyles.heroCopy, hasCompactHeader && compactHeader.copy)}
+                >
+                  <Eyebrow className={hasCompactHeader && compactHeader.edition}>
+                    {editionText ?? t("portal.header.eyebrow")}
                   </Eyebrow>
-                  <div {...applyStyles(layoutStyles.titleRow)}>
+                  <div
+                    {...applyStyles(
+                      layoutStyles.titleRow,
+                      hasCompactHeader && compactHeader.titleRow,
+                    )}
+                  >
                     {pending ? (
                       <>
-                        <Skeleton {...applyStyles(layoutStyles.titleBone)} />
-                        <Skeleton {...applyStyles(layoutStyles.badgeBone)} />
+                        <Skeleton {...applyStyles(boneStyles.titleBone)} />
+                        <Skeleton {...applyStyles(boneStyles.badgeBone)} />
                       </>
                     ) : (
                       <>
-                        <PageHeaderTitle {...applyStyles(layoutStyles.title)}>
+                        <PageHeaderTitle
+                          className={[layoutStyles.title, hasCompactHeader && compactHeader.title]}
+                        >
                           {competition.name}
                         </PageHeaderTitle>
                         <Badge
@@ -271,8 +324,14 @@ export function PublicPortalLayout({
                           <span aria-hidden="true" {...applyStyles(layoutStyles.statusDot)} />
                           {t(PORTAL_STATUS_LABELS[competition.status])}
                         </Badge>
-                        {championName ? (
-                          <Badge className={layoutStyles.statusBadge} variant="emphasis">
+                        {competition.status === "finished" && championName ? (
+                          <Badge
+                            className={[
+                              layoutStyles.statusBadge,
+                              hasCompactHeader && compactHeader.champion,
+                            ]}
+                            variant="emphasis"
+                          >
                             <TrophyIcon
                               aria-hidden="true"
                               weight="fill"
@@ -284,89 +343,46 @@ export function PublicPortalLayout({
                       </>
                     )}
                   </div>
-                  <div {...applyStyles(layoutStyles.facts)}>
-                    {pending ? (
-                      <Skeleton {...applyStyles(layoutStyles.factsBone)} />
-                    ) : (
-                      <Caption as="p">{facts.join(" · ")}</Caption>
-                    )}
-                  </div>
                 </div>
+                {hasCompactHeader && !pending ? (
+                  <details {...applyStyles(compactHeader.toggle, stylex.defaultMarker())}>
+                    <summary
+                      aria-label={t("portal.header.details")}
+                      aria-controls={detailsId}
+                      {...applyStyles(compactHeader.trigger)}
+                    >
+                      <CaretDownIcon
+                        aria-hidden="true"
+                        size={16}
+                        {...applyStyles(compactHeader.caret)}
+                      />
+                    </summary>
+                  </details>
+                ) : null}
               </div>
 
-              {!pending && progress ? (
-                <div {...applyStyles(layoutStyles.progressWrap)}>
-                  <Progress max={100} value={progress.percent}>
-                    <ProgressLabel>
-                      {t(
-                        progress.completed
-                          ? "portal.header.progressCompleted"
-                          : "portal.header.progress",
-                        { official: progress.official, total: progress.total },
-                      )}
-                    </ProgressLabel>
-                    <ProgressValue className={layoutStyles.progressValue}>
-                      {() => `${progress.percent}%`}
-                    </ProgressValue>
-                    <ProgressTrack>
-                      <ProgressIndicator />
-                    </ProgressTrack>
-                  </Progress>
-                </div>
-              ) : null}
+              {!showPendingFacts ? renderDetails("header") : null}
             </div>
           </div>
         </header>
 
-        <nav aria-label={t("portal.nav.label")} {...applyStyles(layoutStyles.tabsBar)}>
-          <ul
-            aria-label={portalRef ? undefined : t("portal.nav.label")}
-            tabIndex={portalRef ? undefined : 0}
-            {...applyStyles(layoutStyles.container, layoutStyles.tabs)}
-          >
-            {tabs.map((item) => {
-              const count =
-                !pending && item === "teams" && competition.approvedTeamCount > 0
-                  ? competition.approvedTeamCount
-                  : null;
-              return (
-                <li key={item}>
-                  {portalRef ? (
-                    <Link
-                      aria-current={item === section ? "page" : undefined}
-                      params={portalRef}
-                      to={SECTION_ROUTES[item]}
-                      {...applyStyles(
-                        typography.label,
-                        layoutStyles.tab,
-                        item === section && layoutStyles.tabActive,
-                      )}
-                    >
-                      <span>{t(SECTION_LABELS[item])}</span>
-                      {count !== null ? (
-                        <span aria-hidden="true" {...applyStyles(layoutStyles.tabCount)}>
-                          {count}
-                        </span>
-                      ) : null}
-                    </Link>
-                  ) : (
-                    <span
-                      {...applyStyles(
-                        typography.label,
-                        layoutStyles.tab,
-                        item === section && layoutStyles.tabActive,
-                      )}
-                    >
-                      {t(SECTION_LABELS[item])}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <PortalNavigation competition={competition} portalRef={portalRef} section={section} />
 
-        <main {...applyStyles(layoutStyles.container, layoutStyles.main)}>{children}</main>
+        <main
+          {...applyStyles(
+            layoutStyles.container,
+            layoutStyles.main,
+            isCover && layoutStyles.coverMain,
+            showPendingFacts && layoutStyles.pendingMain,
+          )}
+        >
+          {children}
+          {showPendingFacts ? (
+            <PendingCoverFacts region={region} schedule={schedule} />
+          ) : isBracket && !pending ? (
+            renderDetails("main")
+          ) : null}
+        </main>
 
         <footer {...applyStyles(layoutStyles.footer)}>
           <div {...applyStyles(layoutStyles.container, layoutStyles.footerInner)}>

@@ -24,6 +24,7 @@ describe("Worker bindings", () => {
       AUTH_PROXY_SECRET: { type: "secret" },
       BFF_SERVICE_SECRET: { type: "secret" },
       INTERNAL_JOB_SECRET: { type: "secret" },
+      CF_VERSION_METADATA: { type: "version-metadata" },
     });
     expect(env).not.toHaveProperty("ENVIRONMENT");
   });

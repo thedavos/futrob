@@ -638,6 +638,62 @@
         "summary": "Revoke an audited platform superuser"
       }
     },
+    "/billing/disputes": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Dispute register, evidence or action result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "manageBillingDispute",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Platform superuser dispute register, evidence review and approved submission",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeCommand"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/billing/plan-requests": {
       "get": {
         "responses": {
@@ -673,6 +729,147 @@
             "$ref": "#/components/parameters/RequestId"
           }
         ]
+      }
+    },
+    "/billing/player-plus": {
+      "put": {
+        "responses": {
+          "200": {
+            "description": "Assignment saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerAssignmentResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "assignPlayerPlus",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Manage a personal subscription as platform superuser",
+        "description": "A trial lasts 14 days from server time. Repeating an ongoing trial does not extend it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignPlayerPlus"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "required": true,
+            "name": "actorId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Personal subscription and audit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerPlusDetails"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPlayerPlus",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Read a personal subscription and its ten most recent changes as platform superuser"
+      }
+    },
+    "/billing/webhooks/{processor}": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "processor",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Notification accepted",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "billingPaymentNotification",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Signed Stripe or Paddle notification (raw JSON)",
+        "security": []
       }
     },
     "/competitions/explore": {
@@ -5509,6 +5706,70 @@
           "billing"
         ],
         "summary": "Read what the organization's plan includes, for hiding what does not apply"
+      }
+    },
+    "/organizations/{organizationId}/billing/payments": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment status or session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "manageBillingPayment",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Organizer web checkout, receipts, synchronization and management",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentCommand"
+              }
+            }
+          }
+        }
       }
     },
     "/organizations/{organizationId}/billing/plan": {
@@ -13168,6 +13429,17 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "required": false,
+            "name": "includeInsights",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1
             },
             "required": false,
@@ -13361,6 +13633,88 @@
           "players"
         ],
         "summary": "Get the next scheduled encounter for a team the authenticated player belongs to",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
+    "/players/me/plan": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "My plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerPlan"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPlayerPlan",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Read personal and included Player Plus access",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      },
+      "put": {
+        "responses": {
+          "200": {
+            "description": "My plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerPlan"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "setPlayerOptIn",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Enable or disable the creator benefit for this account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerOptIn"
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -14130,9 +14484,16 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "origin"
-              ]
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": false,
+            "name": "roundRef",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(origin|share|graphics|fixtures)(,(origin|share|graphics|fixtures))*$"
             },
             "required": false,
             "name": "include",
@@ -14176,7 +14537,115 @@
           "public-portal"
         ],
         "summary": "Read the calendar and official scores of a published competition",
-        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With `include=origin`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches.",
+        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. With `include=origin`, each entry also says whether an organizer recorded its official result administratively (manual result, walkover or administrative defeat); never its reason, author or matches. Adding `share` to the comma-separated include list requires a listed competition, adds resultRef to official entries only and overrides caching with no-store. With graphics, fixtures or share, roundRef identifies a fixture round independently of its display number and stageKind names the stage. The graphics option keeps direct calendar access, uses no-store and adds resultRef only when graphics are enabled for a listed competition. The fixtures option also uses no-store and adds fixtureRef for a future, paired encounter without a result in a listed competition in play, only when graphics are enabled. An optional roundRef selects one listed round with a graphicVersions map keyed by eligible result and fixture references. This distribution read requires enabled graphics, uses no-store and omits private revisions.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/champions/{championRef}/graphic": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "championRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feed",
+                "story"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "es",
+                "en"
+              ]
+            },
+            "required": true,
+            "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1080 × 1350 feed or 1080 × 1920 story",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicChampionGraphic",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read the official champion as a PNG",
+        "description": "Anonymous and no-store. Use championGraphic.version from getPublicCover (include=graphics) as v. Stale versions, unavailable champions and disabled graphics return the same 404.",
         "security": []
       }
     },
@@ -14205,6 +14674,17 @@
             "required": true,
             "name": "competitionKey",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "graphics"
+              ]
+            },
+            "required": false,
+            "name": "include",
+            "in": "query"
           }
         ],
         "responses": {
@@ -14222,6 +14702,9 @@
                 "$ref": "#/components/headers/RequestId"
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
           },
           "404": {
             "description": "The organization or competition is unknown, the competition belongs to another organization, or it is not published",
@@ -14244,7 +14727,183 @@
           "public-portal"
         ],
         "summary": "Read the complete public cover of a published competition in one request",
-        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. Enforces the publication gate once and returns the hero summary (`coverImageUrl`, `progress`, `championName`), official standings (with tables, deductions and team refs), calendar entries with administrative origin, and bounded individual leaders (`scorer`, `assister`, `rating`).",
+        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. Enforces the publication gate once and returns the hero summary (`coverImageUrl`, `progress`, `championName`), official standings (with tables, deductions and team refs), calendar entries with administrative origin, and bounded individual leaders (`scorer`, `assister`, `rating`). Use `include=graphics` for the optional champion graphic on a finished listed competition. This opt-in read uses no-store.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/fixtures/{fixtureRef}": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "fixtureRef",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public kickoff and both named sides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPublicFixtureResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicFixture",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read an upcoming fixture for a share graphic",
+        "description": "Anonymous and no-store. Only for listed competitions in play with graphics enabled. The link opens the current calendar. Kickoff uses the competition time zone.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/fixtures/{fixtureRef}/graphic": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "fixtureRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feed",
+                "story"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "es",
+                "en"
+              ]
+            },
+            "required": true,
+            "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1080 × 1350 feed or 1080 × 1920 story",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicFixtureGraphic",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read the upcoming fixture as a PNG",
+        "description": "Anonymous and no-store. Use the version from getPublicFixture as v. Stale versions, unavailable fixtures and disabled graphics return the same 404.",
         "security": []
       }
     },
@@ -14346,6 +15005,206 @@
         "security": []
       }
     },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/results/{resultRef}": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "resultRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "social"
+              ]
+            },
+            "required": false,
+            "name": "include",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public teams and official scores in fixture order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPublicResultResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "description": "No result available for public sharing at this address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "operationId": "getPublicResult",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read a shareable official result",
+        "description": "Anonymous, no-store. Requires a listed, published, paused or finished competition and a current approved result in its active fixture. The link survives corrections. The opaque version tracks changes to the projection. With include=social, socialPreview is true only when social images are enabled.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/results/{resultRef}/graphic": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "resultRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feed",
+                "story",
+                "social"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "es",
+                "en"
+              ]
+            },
+            "required": true,
+            "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1080 × 1350 feed, 1080 × 1920 story or 1200 × 630 social card",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicResultGraphic",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read the current official result as a PNG",
+        "description": "Anonymous and no-store. Use the version from getPublicResult as v. Stale versions, unavailable results and disabled graphics return the same 404.",
+        "security": []
+      }
+    },
     "/public/organizations/{organizationSlug}/competitions/{competitionKey}/rules": {
       "get": {
         "parameters": [
@@ -14443,7 +15302,7 @@
           {
             "schema": {
               "type": "string",
-              "pattern": "^(tables|deductions|team_refs)(,(tables|deductions|team_refs))*$"
+              "pattern": "^(tables|deductions|team_refs|graphics|crests)(,(tables|deductions|team_refs|graphics|crests))*$"
             },
             "required": false,
             "name": "include",
@@ -14487,7 +15346,115 @@
           "public-portal"
         ],
         "summary": "Read the official table of a published competition",
-        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. `include` is a comma-separated list. `tables` adds one table per league, group or Swiss stage; without it the response omits `tables` and `rows` is the first table, the shape older clients accept (#359). `deductions` adds `pointsDeducted` (points active sanctions took away, already out of `points`; never the sanction) and `team_refs` adds `teamRef` to every row, `rows` included (#368).",
+        "description": "Anonymous and shareable: no session or service credentials are read. Successful responses send `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`; errors are `no-store`. `include` is a comma-separated list. `tables` adds one table per league, group or Swiss stage; without it the response omits `tables` and `rows` is the first table, the shape older clients accept (#359). `deductions` adds `pointsDeducted` (points active sanctions took away, already out of `points`; never the sanction) and `team_refs` adds `teamRef` to every row, `rows` included (#368). With tables and deductions, graphics includes a stable tableRef even when sharing is disabled and opts into versioned five-row pages of complete, listed official tables and no-store. Adding crests includes ordered public crest URLs only inside an eligible graphic.",
+        "security": []
+      }
+    },
+    "/public/organizations/{organizationSlug}/competitions/{competitionKey}/standings/{tableRef}/graphic": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "organizationSlug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "competitionKey",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "tableRef",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feed",
+                "story"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "es",
+                "en"
+              ]
+            },
+            "required": true,
+            "name": "locale",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "required": true,
+            "name": "v",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1080 × 1350 feed or 1080 × 1920 story",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPublicStandingsGraphic",
+        "tags": [
+          "public-portal"
+        ],
+        "summary": "Read an official standings page as a PNG",
+        "description": "Anonymous and no-store. Use one page version from getPublicStandings (include=tables,deductions,graphics) as v. Stale versions, unavailable tables and disabled graphics return the same 404.",
         "security": []
       }
     },
@@ -15801,6 +16768,45 @@
         ],
         "additionalProperties": false
       },
+      "AssignPlayerPlus": {
+        "type": "object",
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "trialing",
+                  "past_due",
+                  "canceled"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "actorId",
+          "state",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
       "AssociateMyPlayerExternalClubRequest": {
         "type": "object",
         "properties": {
@@ -15998,6 +17004,7 @@
               "invitation-public-preview",
               "player-search",
               "public-club-search",
+              "public-result-graphic",
               "public-competition-explore"
             ]
           },
@@ -19755,6 +20762,409 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "DisputeCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "list"
+                ]
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "report"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "pdf"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "submit"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              },
+              "approved": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId",
+              "approved",
+              "digest"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "record"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reference": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 150
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "review",
+                      "won",
+                      "lost",
+                      "closed"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "refund"
+                    ]
+                  }
+                ]
+              },
+              "deadline": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId",
+              "currency",
+              "amount",
+              "reference",
+              "reason",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "note"
+                ]
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi"
+                ]
+              },
+              "externalId": {
+                "type": "string",
+                "pattern": "^[\\w-]{1,128}$"
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "action",
+              "provider",
+              "externalId",
+              "detail"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "DisputeResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "list"
+                ]
+              },
+              "cases": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "stripe",
+                        "paddle",
+                        "culqi"
+                      ]
+                    },
+                    "externalId": {
+                      "type": "string",
+                      "pattern": "^[\\w-]{1,128}$"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "review",
+                        "won",
+                        "lost",
+                        "closed"
+                      ]
+                    },
+                    "deadline": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    },
+                    "recorded": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "externalId",
+                    "currency",
+                    "amount",
+                    "reason",
+                    "status",
+                    "deadline",
+                    "reference",
+                    "submitted",
+                    "recorded"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "more": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "cases",
+              "more"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "report"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "digest": {
+                "type": "string"
+              },
+              "canSubmit": {
+                "type": "boolean"
+              },
+              "recommendation": {
+                "type": "string",
+                "enum": [
+                  "review",
+                  "refunded",
+                  "defend",
+                  "resolved"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "digest",
+              "canSubmit",
+              "recommendation"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pdf"
+                ]
+              },
+              "base64": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "base64"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "saved"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "EditFixtureEncounterRequest": {
@@ -32009,6 +33419,162 @@
                   "byTeam",
                   "byPosition"
                 ]
+              },
+              "insights": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "partial"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "status"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "insufficient"
+                        ]
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "count"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ready"
+                        ]
+                      },
+                      "current": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "goals": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "assists": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "accuracy": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rating",
+                          "goals",
+                          "assists",
+                          "accuracy"
+                        ]
+                      },
+                      "previous": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "goals": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "assists": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "accuracy": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rating",
+                          "goals",
+                          "assists",
+                          "accuracy"
+                        ]
+                      },
+                      "roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "attack",
+                                "midfield",
+                                "defense",
+                                "goalkeeper",
+                                "unknown"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer"
+                            },
+                            "rating": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "count",
+                            "rating"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "current",
+                      "previous",
+                      "roles"
+                    ]
+                  }
+                ]
               }
             },
             "required": [
@@ -35402,6 +36968,28 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "roundRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "stageKind": {
+                      "type": "string",
+                      "enum": [
+                        "league",
+                        "groups",
+                        "knockout",
+                        "playoffs",
+                        "swiss"
+                      ]
+                    },
+                    "fixtureRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "resultRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
                     "roundNumber": {
                       "type": "integer",
                       "exclusiveMinimum": 0
@@ -35480,6 +37068,13 @@
               "entries"
             ],
             "additionalProperties": false
+          },
+          "graphicVersions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         },
         "required": [
@@ -35649,6 +37244,55 @@
       "GetPublicCoverResponse": {
         "type": "object",
         "properties": {
+          "championGraphic": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "competitionName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "champion": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "ref",
+              "url",
+              "version",
+              "competitionName",
+              "champion"
+            ],
+            "additionalProperties": false
+          },
           "competition": {
             "type": "object",
             "properties": {
@@ -35807,6 +37451,51 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "tableRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "graphic": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{22}$"
+                        },
+                        "crestUrls": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          }
+                        },
+                        "competitionName": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "versions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "minItems": 1
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "competitionName",
+                        "url",
+                        "versions"
+                      ],
+                      "additionalProperties": false
+                    },
                     "stageKind": {
                       "type": [
                         "string",
@@ -36089,6 +37778,28 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "roundRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "stageKind": {
+                      "type": "string",
+                      "enum": [
+                        "league",
+                        "groups",
+                        "knockout",
+                        "playoffs",
+                        "swiss"
+                      ]
+                    },
+                    "fixtureRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "resultRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
                     "roundNumber": {
                       "type": "integer",
                       "exclusiveMinimum": 0
@@ -36380,6 +38091,110 @@
         ],
         "additionalProperties": false
       },
+      "GetPublicFixtureResponse": {
+        "type": "object",
+        "properties": {
+          "fixture": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "competitionName": {
+                "type": "string"
+              },
+              "stageKind": {
+                "type": "string",
+                "enum": [
+                  "league",
+                  "groups",
+                  "knockout",
+                  "playoffs",
+                  "swiss"
+                ]
+              },
+              "roundNumber": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "home": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              },
+              "away": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22}$"
+              },
+              "scheduledStartAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "timeZone": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "version",
+              "url",
+              "competitionName",
+              "stageKind",
+              "roundNumber",
+              "home",
+              "away",
+              "ref",
+              "scheduledStartAt",
+              "timeZone"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "fixture"
+        ],
+        "additionalProperties": false
+      },
       "GetPublicOrganizationResponse": {
         "type": "object",
         "properties": {
@@ -36573,6 +38388,143 @@
         ],
         "additionalProperties": false
       },
+      "GetPublicResultResponse": {
+        "type": "object",
+        "properties": {
+          "socialPreview": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "competitionName": {
+                "type": "string"
+              },
+              "stageKind": {
+                "type": "string",
+                "enum": [
+                  "league",
+                  "groups",
+                  "knockout",
+                  "playoffs",
+                  "swiss"
+                ]
+              },
+              "roundNumber": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "home": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              },
+              "away": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "crestUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "name",
+                  "crestUrl"
+                ],
+                "additionalProperties": false
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22}$"
+              },
+              "score": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "homeGoals": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "awayGoals": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "homeGoals",
+                    "awayGoals"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 2
+              },
+              "resultOrigin": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "manual_result",
+                  "walkover",
+                  "administrative_defeat",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "url",
+              "competitionName",
+              "stageKind",
+              "roundNumber",
+              "home",
+              "away",
+              "ref",
+              "score",
+              "resultOrigin"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
       "GetPublicRulesResponse": {
         "type": "object",
         "properties": {
@@ -36750,6 +38702,51 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "tableRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "graphic": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{22}$"
+                        },
+                        "crestUrls": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          }
+                        },
+                        "competitionName": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "versions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "minItems": 1
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "competitionName",
+                        "url",
+                        "versions"
+                      ],
+                      "additionalProperties": false
+                    },
                     "stageKind": {
                       "type": [
                         "string",
@@ -37067,6 +39064,28 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "roundRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "stageKind": {
+                      "type": "string",
+                      "enum": [
+                        "league",
+                        "groups",
+                        "knockout",
+                        "playoffs",
+                        "swiss"
+                      ]
+                    },
+                    "fixtureRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
+                    "resultRef": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{22}$"
+                    },
                     "roundNumber": {
                       "type": "integer",
                       "exclusiveMinimum": 0
@@ -42854,6 +44873,362 @@
           "createdAt"
         ]
       },
+      "PaymentCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "status"
+                ]
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              }
+            },
+            "required": [
+              "action",
+              "country"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "checkout"
+                ]
+              },
+              "accepted": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "locale": {
+                "type": "string",
+                "enum": [
+                  "es",
+                  "en"
+                ]
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 32
+              },
+              "clientIp": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ip"
+                  },
+                  {
+                    "type": "string",
+                    "format": "ip"
+                  }
+                ]
+              },
+              "userAgent": {
+                "type": "string",
+                "maxLength": 384
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "plan": {
+                "type": "string",
+                "enum": [
+                  "pro",
+                  "league"
+                ]
+              },
+              "card": {
+                "type": "object",
+                "properties": {
+                  "accepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "token": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^tkn_(test|live)_[A-Za-z0-9]+$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "first_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "last_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 100
+                  },
+                  "address_city": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "phone_number": {
+                    "type": "string",
+                    "pattern": "^\\d{6,15}$"
+                  }
+                },
+                "required": [
+                  "accepted",
+                  "token",
+                  "email",
+                  "first_name",
+                  "last_name",
+                  "address",
+                  "address_city",
+                  "phone_number"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "action",
+              "accepted",
+              "locale",
+              "version",
+              "country",
+              "plan"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "portal"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "cancel"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "refresh"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PaymentResult": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "contactVerified": {
+                "type": "boolean"
+              },
+              "provider": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi",
+                  null
+                ]
+              },
+              "publicKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "order": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "pro",
+                      "league"
+                    ]
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "creating",
+                      "pending",
+                      "active",
+                      "past_due",
+                      "closed"
+                    ]
+                  },
+                  "ending": {
+                    "type": "boolean"
+                  },
+                  "paidUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "canManage": {
+                    "type": "boolean"
+                  },
+                  "canCancel": {
+                    "type": "boolean"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "id",
+                  "plan",
+                  "phase",
+                  "ending",
+                  "paidUntil",
+                  "canManage",
+                  "canCancel",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reference": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "paidAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "reference",
+                    "amount",
+                    "currency",
+                    "paidAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "enabled",
+              "provider",
+              "publicKey",
+              "order",
+              "receipts"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "PingResponse": {
         "type": "object",
         "properties": {
@@ -42880,6 +45255,20 @@
           "ok",
           "service",
           "apiVersion"
+        ]
+      },
+      "PlayerAssignmentResult": {
+        "type": "object",
+        "properties": {
+          "saved": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "saved"
         ]
       },
       "PlayerExternalClubAssociation": {
@@ -43249,6 +45638,18 @@
           "rating"
         ]
       },
+      "PlayerOptIn": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
       "PlayerPersonalStats": {
         "type": "object",
         "properties": {
@@ -43485,6 +45886,343 @@
           "sourceRevisionMax",
           "updatedAt"
         ]
+      },
+      "PlayerPlan": {
+        "type": "object",
+        "properties": {
+          "personal": {
+            "type": "boolean"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "optedIn": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personal",
+          "eligible",
+          "optedIn",
+          "active"
+        ],
+        "additionalProperties": false
+      },
+      "PlayerPlusDetails": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "trialing"
+                    ]
+                  },
+                  "trialEndsAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "status",
+                  "trialEndsAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "past_due"
+                    ]
+                  },
+                  "pastDueSince": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "status",
+                  "pastDueSince"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "canceled"
+                    ]
+                  },
+                  "canceledAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "status",
+                  "canceledAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "personal": {
+            "type": "boolean"
+          },
+          "recentChanges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "changedByActorId": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "planKey": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "active"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "trialing"
+                              ]
+                            },
+                            "trialEndsAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "trialEndsAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "past_due"
+                              ]
+                            },
+                            "pastDueSince": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "pastDueSince"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "canceled"
+                              ]
+                            },
+                            "canceledAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "canceledAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "planKey",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                },
+                "after": {
+                  "type": "object",
+                  "properties": {
+                    "planKey": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "active"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "trialing"
+                              ]
+                            },
+                            "trialEndsAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "trialEndsAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "past_due"
+                              ]
+                            },
+                            "pastDueSince": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "pastDueSince"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "canceled"
+                              ]
+                            },
+                            "canceledAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "canceledAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "planKey",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "changedByActorId",
+                "before",
+                "after",
+                "reason",
+                "occurredAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "state",
+          "personal",
+          "recentChanges"
+        ],
+        "additionalProperties": false
       },
       "PlayerProfile": {
         "type": "object",
@@ -47049,6 +49787,28 @@
       "PublicCalendarEntry": {
         "type": "object",
         "properties": {
+          "roundRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
+          "stageKind": {
+            "type": "string",
+            "enum": [
+              "league",
+              "groups",
+              "knockout",
+              "playoffs",
+              "swiss"
+            ]
+          },
+          "fixtureRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
+          "resultRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
           "roundNumber": {
             "type": "integer",
             "exclusiveMinimum": 0
@@ -47658,6 +50418,51 @@
       "PublicStandingTable": {
         "type": "object",
         "properties": {
+          "tableRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          },
+          "graphic": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22}$"
+              },
+              "crestUrls": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uri"
+                }
+              },
+              "competitionName": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "ref",
+              "competitionName",
+              "url",
+              "versions"
+            ],
+            "additionalProperties": false
+          },
           "stageKind": {
             "type": [
               "string",
@@ -47819,6 +50624,28 @@
             "items": {
               "type": "object",
               "properties": {
+                "roundRef": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{22}$"
+                },
+                "stageKind": {
+                  "type": "string",
+                  "enum": [
+                    "league",
+                    "groups",
+                    "knockout",
+                    "playoffs",
+                    "swiss"
+                  ]
+                },
+                "fixtureRef": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{22}$"
+                },
+                "resultRef": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{22}$"
+                },
                 "roundNumber": {
                   "type": "integer",
                   "exclusiveMinimum": 0

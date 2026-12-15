@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type {
   ActorPreferencesDto,
   GetMeBootstrapResponse,
@@ -9,6 +9,11 @@ import type {
 } from "@futrob/api-contracts";
 import { SHELL_PERMISSIONS, normalizeAuthorizationScope } from "@/context/permissions.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
+import { readIdentityEpoch } from "@/shared/presentation/query/identity-change.ts";
+import {
+  beginOptimisticQueryPatch,
+  identityCacheGeneration,
+} from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { reconcileDeletionRead } from "./account/account-queries.ts";
 import { identityBrowserClient } from "./identity-browser-client.ts";
@@ -92,13 +97,73 @@ export function useActorPreferencesQuery() {
   });
 }
 
+interface QueuedIdentitySnapshot {
+  readonly generation: number;
+  readonly epoch: string | null;
+}
+
+const actorPreferenceWriteSnapshots = new WeakMap<QueryClient, QueuedIdentitySnapshot[]>();
+
+function enqueueActorPreferenceSnapshot(queryClient: QueryClient): void {
+  const queue = actorPreferenceWriteSnapshots.get(queryClient) ?? [];
+  queue.push({
+    generation: identityCacheGeneration(queryClient),
+    epoch: readIdentityEpoch()?.epoch ?? null,
+  });
+  actorPreferenceWriteSnapshots.set(queryClient, queue);
+}
+
+function dequeueActorPreferenceSnapshot(
+  queryClient: QueryClient,
+): QueuedIdentitySnapshot | undefined {
+  return actorPreferenceWriteSnapshots.get(queryClient)?.shift();
+}
+
+function identityChangedSinceQueue(
+  queryClient: QueryClient,
+  queued: QueuedIdentitySnapshot | undefined,
+): boolean {
+  if (!queued) return false;
+  if (queued.generation !== identityCacheGeneration(queryClient)) return true;
+  const current = readIdentityEpoch();
+  if (!current) return false;
+  return current.pending || current.epoch !== queued.epoch;
+}
+
 export function useSaveActorPreferencesMutation() {
   const queryClient = useQueryClient();
+  const preferencesKey = queryKeys.identity.preferences();
 
   return useMutation({
-    mutationFn: (input: ActorPreferencesDto) => identityBrowserClient.saveActorPreferences(input),
-    onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.identity.preferences(), data);
+    scope: { id: "identity.actor-preferences" },
+    mutationKey: [...preferencesKey, "write"] as const,
+    mutationFn: (input: ActorPreferencesDto) => {
+      const queued = dequeueActorPreferenceSnapshot(queryClient);
+      if (identityChangedSinceQueue(queryClient, queued)) {
+        return Promise.reject(new Error("identity.session_changed"));
+      }
+      return identityBrowserClient.saveActorPreferences(input);
+    },
+    onMutate: (input) => {
+      enqueueActorPreferenceSnapshot(queryClient);
+      return beginOptimisticQueryPatch<ActorPreferencesDto>(
+        queryClient,
+        preferencesKey,
+        (current) => ({
+          ...current,
+          sidebarLayout: input.sidebarLayout,
+        }),
+      );
+    },
+    onError: (_error, _input, context) => {
+      context?.rollback();
+    },
+    onSuccess: (data, _input, context) => {
+      if (context) {
+        context.commit(data);
+      } else {
+        queryClient.setQueryData(preferencesKey, data);
+      }
     },
   });
 }

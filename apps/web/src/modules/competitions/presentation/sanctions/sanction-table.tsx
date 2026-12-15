@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import type { CompetitionSanctionDto } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
   Caption,
   Skeleton,
   Table,
@@ -16,6 +15,7 @@ import {
   Text,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import {
   sanctionDetail,
   sanctionPlayerName,
@@ -95,7 +95,7 @@ export function SanctionTable({
                 {sanction.revocation ? (
                   <div {...applyStyles(styles.stack)}>
                     <div {...applyStyles(styles.badges)}>
-                      <Badge variant="outline">{t("sanctions.status.revoked")}</Badge>
+                      <StatusBadge domain="sanction" status="revoked" />
                     </div>
                     <Caption as="span">
                       <time dateTime={sanction.revocation.revokedAt}>
@@ -106,7 +106,7 @@ export function SanctionTable({
                     </Caption>
                   </div>
                 ) : (
-                  <Badge variant="warning">{t("sanctions.status.active")}</Badge>
+                  <StatusBadge domain="sanction" status="active" />
                 )}
               </TableCell>
               {action ? <TableCell align="end">{action(sanction)}</TableCell> : null}

@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => ({
       AUTH_PROXY_SECRET: bindings.secret(),
       BFF_SERVICE_SECRET: bindings.secret(),
       INTERNAL_JOB_SECRET: bindings.secret(),
+      CF_VERSION_METADATA: bindings.versionMetadata(),
       MEDIA_BUCKET: bindings.r2({
         name: "futrob-media",
       }),

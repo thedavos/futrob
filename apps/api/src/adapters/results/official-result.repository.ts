@@ -82,13 +82,14 @@ export class InMemoryOfficialResultRepository implements OfficialResultRepositor
   async listScoresByCompetition(
     competitionId: CompetitionId,
     organizationId?: OrganizationId,
+    options?: { readonly includeVoided: boolean },
   ): Promise<OfficialResultScoreSummary[]> {
     return this.rows
       .filter(
         (row) =>
           row.competitionId === competitionId &&
           (organizationId === undefined || row.organizationId === organizationId) &&
-          row.status === "approved",
+          (options?.includeVoided || row.status === "approved"),
       )
       .map(projectOfficialResultScoreSummary);
   }
@@ -225,6 +226,7 @@ export class PostgresOfficialResultRepository implements OfficialResultRepositor
   async listScoresByCompetition(
     competitionId: CompetitionId,
     organizationId?: OrganizationId,
+    options?: { readonly includeVoided: boolean },
   ): Promise<OfficialResultScoreSummary[]> {
     const result = await getPgExecutor(this.pool).query(
       `SELECT
@@ -251,9 +253,9 @@ export class PostgresOfficialResultRepository implements OfficialResultRepositor
        FROM official_results AS r
        WHERE r.competition_id = $1
          AND ($2::text IS NULL OR r.organization_id = $2)
-         AND r.status = 'approved'
+         AND ($3::boolean OR r.status = 'approved')
        ORDER BY r.encounter_id, r.revision`,
-      [competitionId, organizationId ?? null],
+      [competitionId, organizationId ?? null, options?.includeVoided ?? false],
     );
     return result.rows.map((row) =>
       rehydrateOfficialResultScoreSummary(officialResultScoreRowSchema.parse(row)),

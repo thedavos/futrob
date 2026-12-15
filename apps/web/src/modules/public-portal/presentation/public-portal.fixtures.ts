@@ -2,6 +2,7 @@ import type {
   GetPublicBracketResponse,
   GetPublicOrganizationResponse,
   GetPublicRankingResponse,
+  GetPublicResultResponse,
   GetPublicRulesResponse,
   GetPublicStandingsResponse,
   GetPublicTeamResponse,
@@ -112,6 +113,24 @@ const groupRow = (position: number, teamName: string, wins: number, losses: numb
   points: wins * 3,
   form: [],
 });
+
+/** Both featured clubs are outside the top five, in reverse fixture order. */
+export const publicCoverStandingsFixture: GetPublicStandingsResponse["standings"] = {
+  ...publicStandingsFixture,
+  qualifyingSpots: 4,
+  rows: [
+    groupRow(1, "Deportivo Este", 9, 1),
+    groupRow(2, "Unión Oeste", 8, 2),
+    groupRow(3, "Sporting Lima", 7, 3),
+    groupRow(4, "FC Capital", 6, 4),
+    groupRow(5, "Costa Azul", 5, 5),
+    groupRow(6, "Club Central", 4, 6),
+    { ...groupRow(7, "Real Sur", 4, 6), points: 9, pointsDeducted: 3, teamRef: "Zk3pQ9wX1aB2" },
+    groupRow(8, "La Victoria", 3, 7),
+    groupRow(9, "Puerto FC", 2, 8),
+    groupRow(10, "Atlético Norte", 1, 9),
+  ],
+};
 
 /** Groups stage (#359): one table per group, each with its own cut. */
 export const publicGroupStandingsFixture: GetPublicStandingsResponse["standings"] = {
@@ -293,4 +312,20 @@ export const publicOrganizationFixture: GetPublicOrganizationResponse = {
         "https://futrob.app/media/public/organizations/liga-norte/competitions/cmp_copa/cover?v=1",
     },
   ],
+};
+
+export const publicResultFixture: GetPublicResultResponse["result"] = {
+  ref: "a".repeat(22),
+  version: "0".repeat(64),
+  url: "https://futrob.app/liga-norte/cmp_apertura/results/aaaaaaaaaaaaaaaaaaaaaa",
+  competitionName: publicCompetitionFixture.name,
+  stageKind: "playoffs",
+  roundNumber: 2,
+  home: { name: "Atlético Norte", crestUrl: null },
+  away: { name: "Real Sur", crestUrl: null },
+  score: [
+    { homeGoals: 2, awayGoals: 1 },
+    { homeGoals: 0, awayGoals: 3 },
+  ],
+  resultOrigin: null,
 };

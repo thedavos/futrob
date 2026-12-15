@@ -63,7 +63,10 @@ type StoryArgs = {
   readonly initiallyOpen: boolean;
   readonly initialTab: InviteTeamTab;
   readonly link: InvitationLinkState;
-  readonly searchPlayers: (query: string) => Promise<readonly EntryInviteeCandidateDto[]>;
+  readonly searchPlayers: (
+    query: string,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<readonly EntryInviteeCandidateDto[]>;
   readonly onInvite: (input: InviteTeamCaptainInput) => Promise<void>;
   readonly onRegenerateLink: () => Promise<void>;
   readonly onRetryLink: () => void;
@@ -215,7 +218,12 @@ export const FutrobSearchNeedsThreeCharacters: Story = {
     await new Promise((resolve) => setTimeout(resolve, 500));
     await expect(args.searchPlayers).not.toHaveBeenCalled();
     await userEvent.type(search, "n");
-    await waitFor(() => expect(args.searchPlayers).toHaveBeenCalledWith("con"));
+    await waitFor(() =>
+      expect(args.searchPlayers).toHaveBeenCalledWith(
+        "con",
+        expect.objectContaining({ signal: expect.objectContaining({ aborted: false }) }),
+      ),
+    );
   },
 };
 
@@ -344,6 +352,9 @@ export const LinkError: Story = {
     await expect(
       await body.findByText(/La competición ya no admite equipos nuevos\./),
     ).toBeVisible();
+    const alert = body.getByRole("button", { name: "Reintentar" }).closest('[role="alert"]');
+    await expect(alert).toHaveAttribute("data-variant", "destructive");
+    await expect(alert).toHaveTextContent("La competición ya no admite equipos nuevos.");
     await userEvent.click(body.getByRole("button", { name: "Reintentar" }));
     await expect(args.onRetryLink).toHaveBeenCalledTimes(1);
   },

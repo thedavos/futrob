@@ -187,6 +187,20 @@ function seriesOf(
   }
 }
 
+/** A live assignment requires both linked clubs. Historical previews can have only one link. */
+export function candidateOrientation(
+  view: Pick<EncounterViewDto, "home" | "away">,
+  candidate: EncounterCandidateDto,
+) {
+  const home = view.home.externalClub?.externalClubId;
+  const away = view.away.externalClub?.externalClubId;
+  if (candidate.away.externalClubId === home && candidate.home.externalClubId === away)
+    return "reversed";
+  if (candidate.home.externalClubId === home && candidate.away.externalClubId === away)
+    return "direct";
+  return null;
+}
+
 function orient(
   view: Pick<EncounterViewDto, "home" | "away">,
   candidate: EncounterCandidateDto,

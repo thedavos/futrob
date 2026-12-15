@@ -30,6 +30,7 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type { SelectionStatus } from "./encounter-approval.ts";
 import type { EncounterListReturn } from "./encounter-list-return.ts";
 import { EncounterBreadcrumb, type ListLink } from "./encounter-page-skeleton.tsx";
+import { EncounterNextStep, type NextStepProps } from "./encounter-next-step.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 export function EncounterUnavailable({
@@ -72,7 +73,7 @@ export function EncounterUnavailable({
     </main>
   );
 }
-import type { EncounterPreview, ScoreOutcome, TeamScore } from "./encounter-preview.ts";
+import type { EncounterPreview, ScoreOutcome, TeamScore } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 import type { Formats } from "./encounter-parts.tsx";
 
@@ -91,6 +92,19 @@ export function listLink({
     label: t("pages.competitionPlayer.matches.title"),
     back: t("encounter.backToMatches"),
   };
+  if (listReturn?.from === "fixture") {
+    return {
+      label: t("pages.competition.fixture.title"),
+      back: t("encounter.backToFixture"),
+      element: (
+        <Link
+          params={{ orgId: organizationId, competitionId }}
+          search={listReturn.search}
+          to="/orgs/$orgId/competitions/$competitionId/fixture"
+        />
+      ),
+    };
+  }
   const search = listReturn?.search ?? {};
   const from = listReturn?.from ?? "encounters";
   switch (from) {
@@ -190,6 +204,7 @@ function heroStatusOf(status: SelectionStatus | null, t: Translator): HeroStatus
 function seriesLabelOf(view: EncounterViewDto, t: Translator): string {
   const count = view.officialMatches.length;
   if (count <= 1) return t("encounter.hero.seriesSingle");
+  if (view.resolutionMode === null) return t("encounter.hero.seriesUnknown", { count });
   if (view.resolutionMode === "aggregate_score") {
     return t("encounter.hero.seriesAggregate", { count });
   }
@@ -203,6 +218,10 @@ function outcomeLabelOf(outcome: ScoreOutcome, view: EncounterViewDto, t: Transl
 }
 
 export function EncounterHero({
+  team,
+  canReview,
+  preview,
+  candidates,
   approvedPreview,
   formats,
   selectionView,
@@ -210,6 +229,10 @@ export function EncounterHero({
   t,
   view,
 }: {
+  readonly team: NextStepProps["team"];
+  readonly canReview: boolean;
+  readonly candidates: NextStepProps["candidates"];
+  readonly preview: EncounterPreview;
   readonly approvedPreview: EncounterPreview | null;
   readonly formats: Formats;
   readonly selectionView: OfficialSelectionViewDto | null;
@@ -320,18 +343,20 @@ export function EncounterHero({
             </Caption>
             <Caption as="span">·</Caption>
             <Caption as="span">{seriesLabelOf(view, t)}</Caption>
-            {selectionView?.selection ? (
-              <>
-                <Caption as="span">·</Caption>
-                <Caption as="span">
-                  {t("encounter.selection.version", { version: selectionView.selection.version })} ·{" "}
-                  {t("encounter.selection.round", { round: selectionView.selection.round })}
-                </Caption>
-              </>
-            ) : null}
           </div>
         </div>
       </MatchPitchSurface>
+      <EncounterNextStep
+        view={view}
+        selection={selectionView}
+        status={encounterStatus}
+        team={team}
+        canReview={canReview}
+        candidates={candidates}
+        preview={preview}
+        t={t}
+        formats={formats}
+      />
     </Card>
   );
 }

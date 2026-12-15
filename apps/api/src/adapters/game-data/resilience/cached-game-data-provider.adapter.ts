@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { err, ok, type ClockPort, type IdGeneratorPort, type Result } from "@futrob/shared-kernel";
-import { externalClubSchema as externalClubWireSchema } from "@futrob/api-contracts";
+import {
+  externalClubSchema as externalClubWireSchema,
+  providerMatchSchema,
+} from "@futrob/api-contracts";
 import { z } from "zod";
 import {
   ProviderRefreshInProgress,
@@ -20,6 +23,12 @@ import { logCorrelatedInfo } from "@/context/request-correlation.ts";
 
 const REFRESH_LEASE_MS = 45_000;
 const FOLLOWER_POLL_MS = 50;
+// Up to 5.25 seconds for a concurrent profile refresh, with fewer reads as the wait grows.
+const PROFILE_POLL_DELAYS_MS = [50, 100, 200, 400, 500, 500, 500, 500, 500, 500, 500, 500, 500];
+const PROFILE_MATCH_TTL_MS = 30_000;
+const profileMatchesSchema: z.ZodType<ProviderMatch[]> = z.array(
+  providerMatchSchema.extend({ occurredAt: z.coerce.date() }),
+);
 
 /**
  * Cached club metadata: the wire fields plus the provider crest id, which never goes on the wire.
@@ -84,7 +93,24 @@ export class CachedGameDataProviderAdapter
   }
 
   getRecentMatches(input: GetRecentMatchesInput): Promise<Result<ProviderMatch[], ProviderError>> {
-    return this.provider.getRecentMatches(input);
+    if (input.purpose !== "player-profile") return this.provider.getRecentMatches(input);
+    // Share only the club observations. Account matching, filtering and Plus access run per read.
+    return this.loadCached(
+      "profile-matches",
+      {
+        window: JSON.stringify([
+          input.gameEdition,
+          input.platform,
+          input.externalClubId,
+          input.matchType,
+          input.maxResultCount,
+        ]),
+      },
+      PROFILE_MATCH_TTL_MS,
+      profileMatchesSchema,
+      () => this.provider.getRecentMatches(input),
+      0,
+    );
   }
 
   ingestRecentMatches(
@@ -99,6 +125,7 @@ export class CachedGameDataProviderAdapter
     ttlMs: number,
     schema: z.ZodType<T>,
     load: () => Promise<Result<T, ProviderError>>,
+    staleMs = this.deps.staleMs,
   ): Promise<Result<T, ProviderError>> {
     const key = cacheKey(this.key, operation, normalizedInput);
     const now = this.deps.clock.now();
@@ -123,11 +150,14 @@ export class CachedGameDataProviderAdapter
         this.logCache(operation, "cache_stale");
         return ok(schema.parse(cached.value));
       }
-      await this.deps.sleep(FOLLOWER_POLL_MS);
-      cached = await this.deps.cache.read(key);
-      if (cached && cached.freshUntil > this.deps.clock.now()) {
-        this.logCache(operation, "cache_hit");
-        return ok(schema.parse(cached.value));
+      const waits = operation === "profile-matches" ? PROFILE_POLL_DELAYS_MS : [FOLLOWER_POLL_MS];
+      for (const delay of waits) {
+        await this.deps.sleep(delay);
+        cached = await this.deps.cache.read(key);
+        if (cached && cached.freshUntil > this.deps.clock.now()) {
+          this.logCache(operation, "cache_hit");
+          return ok(schema.parse(cached.value));
+        }
       }
       if (cached && cached.staleUntil > this.deps.clock.now()) {
         this.logCache(operation, "cache_stale");
@@ -158,7 +188,7 @@ export class CachedGameDataProviderAdapter
         operation,
         value: result.value,
         freshUntil: new Date(refreshedAt.getTime() + ttlMs),
-        staleUntil: new Date(refreshedAt.getTime() + ttlMs + this.deps.staleMs),
+        staleUntil: new Date(refreshedAt.getTime() + ttlMs + staleMs),
         token,
         now: refreshedAt,
       });

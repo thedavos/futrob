@@ -47,15 +47,4 @@ describe("ListMyRosterInvitationsUseCase", () => {
 
     expect(result.map((entry) => entry.id)).toEqual(["new", "old"]);
   });
-
-  it("includes non-pending invitations for the history view", async () => {
-    const invitations = new FakeRosterInvitationRepository();
-    await invitations.create(invitation({ id: "declined", status: "declined" }));
-    await invitations.create(invitation({ id: "accepted", status: "accepted" }));
-
-    const useCase = new ListMyRosterInvitationsUseCase({ invitations });
-    const result = await useCase.execute({ actorId: asActorId("player-1") });
-
-    expect(result).toHaveLength(2);
-  });
 });

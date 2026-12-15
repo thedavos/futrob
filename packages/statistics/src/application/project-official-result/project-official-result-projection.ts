@@ -3,6 +3,7 @@ import {
   type EncounterReaderPort,
   type EncounterScheduleSnapshot,
   type OfficialResult,
+  type ProviderOfficialResultSlot,
 } from "@futrob/results";
 import { assertNever, Panic, type TeamId } from "@futrob/shared-kernel";
 import type { PlayerMatchContribution } from "../../domain/entities/player-match-contribution.ts";
@@ -58,15 +59,16 @@ export async function projectOfficialResultContributions(
   }
 }
 
-export function mapExternalClubToTeam(input: {
-  readonly externalClubId: string;
-  readonly homeExternalClubId: string;
-  readonly awayExternalClubId: string;
-  readonly homeTeamId: TeamId | null;
-  readonly awayTeamId: TeamId | null;
-}): TeamId | null {
-  if (input.externalClubId === input.homeExternalClubId) return input.homeTeamId;
-  if (input.externalClubId === input.awayExternalClubId) return input.awayTeamId;
+function mapExternalClubToTeam(
+  externalClubId: string,
+  slot: ProviderOfficialResultSlot,
+  encounter: EncounterScheduleSnapshot | null,
+): TeamId | null {
+  // Provider sides can reverse between legs. Only legacy slots lack both frozen team IDs.
+  // An explicit null means the club was unmatched at approval, even if it was linked later.
+  const teams = slot.homeTeamId === undefined && slot.awayTeamId === undefined ? encounter : slot;
+  if (externalClubId === slot.homeExternalClubId) return teams?.homeTeamId ?? null;
+  if (externalClubId === slot.awayExternalClubId) return teams?.awayTeamId ?? null;
   return null;
 }
 
@@ -194,13 +196,7 @@ async function buildPlayerContributions(
       : slot.players.map((player) => ({
           slot,
           player,
-          teamId: mapExternalClubToTeam({
-            externalClubId: player.externalClubId,
-            homeExternalClubId: slot.homeExternalClubId,
-            awayExternalClubId: slot.awayExternalClubId,
-            homeTeamId: encounter?.homeTeamId ?? null,
-            awayTeamId: encounter?.awayTeamId ?? null,
-          }),
+          teamId: mapExternalClubToTeam(player.externalClubId, slot, encounter),
         })),
   );
   // Every player of every slot in one call: the resolver batches its reads (#403).
@@ -302,15 +298,7 @@ function buildTeamContributions(
         continue;
       }
       const externalClubId = side === "home" ? slot.homeExternalClubId : slot.awayExternalClubId;
-      // Slot home/away clubs map to encounter team IDs (same as player contributions).
-      // Do not use live ExternalClubConnection IDs — re-links must not blank standings.
-      const teamId = mapExternalClubToTeam({
-        externalClubId,
-        homeExternalClubId: slot.homeExternalClubId,
-        awayExternalClubId: slot.awayExternalClubId,
-        homeTeamId: encounter?.homeTeamId ?? null,
-        awayTeamId: encounter?.awayTeamId ?? null,
-      });
+      const teamId = mapExternalClubToTeam(externalClubId, slot, encounter);
       const rolled = rollUpSlotPlayers(
         slot.players.filter((player) => player.externalClubId === externalClubId),
       );

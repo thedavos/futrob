@@ -7,7 +7,9 @@ import {
   administrativeAcknowledgementRequired,
   type AdministrativeDraft,
   type AdministrativeDraftEvent,
+  type AdministrativeIntent,
   type AdministrativeIntentCheck,
+  type AdministrativeMissing,
   type AdministrativeSlotDraft,
 } from "@futrob/sdk";
 import {
@@ -25,8 +27,6 @@ import {
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { CommandDialog, ReasonField } from "./selection-command-dialog.tsx";
 import { styles } from "./selection.styles.ts";
-
-export type AdministrativeMissing = Extract<AdministrativeIntentCheck, { ok: false }>["missing"];
 
 const MISSING_COPY = {
   kind: "encounter.administrative.kindRequired",
@@ -46,6 +46,7 @@ const MISSING_COPY = {
 export function AdministrativeResultDialog({
   available,
   candidates,
+  checked,
   dispatch,
   draft,
   encounter,
@@ -56,19 +57,20 @@ export function AdministrativeResultDialog({
 }: {
   readonly available: boolean;
   readonly candidates: readonly EncounterCandidateDto[];
+  readonly checked: AdministrativeIntentCheck;
   readonly dispatch: Dispatch<AdministrativeDraftEvent>;
   readonly draft: AdministrativeDraft;
   readonly encounter: EncounterViewDto;
   readonly finalFocus: () => HTMLElement | null;
-  /** Starts the command; returns the first missing input instead when it cannot. */
-  readonly onSubmit: () => AdministrativeMissing | null;
+  readonly onSubmit: (intent: AdministrativeIntent) => void;
   readonly readVersion: number;
   readonly t: Translator;
 }) {
   const id = useId();
   const reasonInput = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLDivElement>(null);
-  const [missing, setMissing] = useState<AdministrativeMissing | null>(null);
+  const [reported, setReported] = useState<AdministrativeMissing | null>(null);
+  const missing = !checked.ok && checked.missing === reported ? reported : null;
   const { input, submission } = draft;
   const pending = submission.status === "pending";
   const decisive = input.kind !== null && input.kind !== "manual_result";
@@ -89,16 +91,22 @@ export function AdministrativeResultDialog({
       description={t("encounter.administrative.description")}
       finalFocus={finalFocus}
       onClose={() => {
-        setMissing(null);
+        setReported(null);
         dispatch({ type: "close" });
       }}
       onSubmit={() => {
-        const result = onSubmit();
-        setMissing(result);
-        if (result === "reason") reasonInput.current?.focus();
-        else if (result)
+        if (checked.ok) {
+          setReported(null);
+          onSubmit(checked.intent);
+          return;
+        }
+        setReported(checked.missing);
+        if (checked.missing === "reason") reasonInput.current?.focus();
+        else
           form.current
-            ?.querySelector<HTMLElement>(`[data-missing~="${result}"] :is(input, [role=radio])`)
+            ?.querySelector<HTMLElement>(
+              `[data-missing~="${checked.missing}"] :is(input, [role=radio])`,
+            )
             ?.focus();
       }}
       open={draft.open === "record_administrative_result"}

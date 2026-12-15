@@ -1,4 +1,5 @@
 import { DEFAULT_QUERY_STALE_TIME_MS } from "./create-query-client.ts";
+import { readIdentityEpoch } from "./identity-change.ts";
 /**
  * Statuses the product API uses as a final answer: missing session, missing permission,
  * or a resource that is not there.
@@ -14,6 +15,24 @@ export function authoritativeStatus(status: number): AuthoritativeStatus | undef
   return undefined;
 }
 
+/** Called with the identity epoch the refused read started in, `null` when there was none. */
+export type UnauthorizedReadListener = (startedInEpoch: string | null) => void;
+
+const unauthorizedListeners = new Set<UnauthorizedReadListener>();
+
+/**
+ * Calls `listener` whenever a read stores a `401` as its value. The query cache sees that read
+ * as a success, so session-bound caches (IndexedDB persistence) subscribe here to purge. A read
+ * may outlive its session (not every reader takes the abort signal), so listeners compare the
+ * epoch it started in with their own before purging.
+ */
+export function onUnauthorizedRead(listener: UnauthorizedReadListener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
 /**
  * Stores a 401, 403, or 404 as the query value. TanStack Query keeps the last successful
  * `data` across later errors, so a thrown refusal would let a cached success return after
@@ -23,11 +42,13 @@ export async function readKeepingRefusal<T>(
   read: () => Promise<T>,
   statusOf: (error: Error) => number | undefined,
 ): Promise<StoredRead<T>> {
+  const startedInEpoch = readIdentityEpoch()?.epoch ?? null;
   try {
     return { outcome: "value", value: await read() };
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     const status = authoritativeStatus(statusOf(error) ?? 0);
+    if (status === 401) for (const listener of unauthorizedListeners) listener(startedInEpoch);
     if (status !== undefined) return { outcome: "refused", status };
     throw error;
   }

@@ -119,7 +119,7 @@ beforeEach(() => {
 let savedLayout = "navigation";
 afterEach(() => {
   cleanup();
-  // Better Auth proxies the atoms map, so Object.values misses the session store.
+  // Better Auth exposes atoms through a non-enumerable proxy. Dispose the session before jsdom closes.
   cleanStores(auth.$store.atoms.session);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

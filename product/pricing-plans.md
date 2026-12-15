@@ -1,6 +1,6 @@
 # Futrob — Planes y entitlements
 
-**Estado:** Fase 0 (sin proveedor de pagos). **Decisión:** [ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md).
+**Estado:** Facturación manual por defecto y [suscripciones web opcionales](../docs/payments.md). **Decisión:** [ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md).
 **Reemplaza:** DEC-050 en [open-decisions](/product/open-decisions.md). **Cubre:** FR-17, AC-ANA-001.
 
 ## Planes de organización
@@ -18,8 +18,7 @@
 | Portal público                    | Marca Futrob              | Logo y colores _(v1.1 · Próximamente)_    | Branding avanzado _(v1.1 · Próximamente)_   |
 | Notificaciones                    | Web                       | Web + email                               | Web + email + anuncios _(anuncios en v1.1)_ |
 
-**Precios de lista (hipótesis):** Gratis 0 USD, Pro 9 USD y Liga 29 USD al mes. Solo se muestran en
-`/pricing`, viven en `pricing-model.ts` y no están en el catálogo porque no hay cobro automático.
+**Precios de lista (hipótesis):** Gratis 0 USD, Pro 9 USD y Liga 29 USD al mes. La web y la validación de Culqi comparten `MONTHLY_PRICE_USD`. Los identificadores de precios externos se configuran en la API.
 
 **Qué promete `/pricing` y el resumen de plan (BILL-01b + recorte MVP 2026-12-01):** solo lo que el
 producto entrega hoy. Los entitlements del catálogo sin consumidor o diferidos a **v1.1**
@@ -39,11 +38,25 @@ desde el catálogo, igual que los demás formatos.
 Los números de la tabla son **datos del catálogo** (`billing_plans` en Postgres), no constantes de código.
 Los cupos de sync son hipótesis de coste: cambiarlos es una actualización de datos auditable.
 
-## Add-on personal _(diferido a v1.1)_
+## Player Plus · beta v1.1
 
-**Jugador Premium** (`player_premium`) pertenece a un Actor, no a una organización. Queda diferido
-formalmente a **v1.1** (recorte MVP 2026-12-01): en la Fase 0 solo existe el registro del catálogo y
-su entitlement (`playerPremiumInsights`), sin superficie de compra ni features construidas.
+El complemento `player_premium` utiliza el permiso personal `playerPremiumInsights`.
+El superusuario gestiona altas, pruebas de 14 días y cancelaciones en `/admin/billing`.
+Antes de modificar una cuenta, consulta su estado personal y los últimos diez cambios
+con fecha, operador y motivo. El servidor calcula los 14 días desde el alta y repetir
+la solicitud durante la prueba no extiende el plazo. No hay checkout ni cobro automático.
+
+Pro y Liga incluyen la opción de activar Player Plus para el creador original de la
+organización mientras mantenga el rol `organizer`. En `/player/statistics` puede activar o
+desactivar la opción. Está desactivada por defecto. Se guarda una preferencia por cuenta.
+El acceso se recalcula al leer el plan o solicitar la comparativa. Si deja de cumplir los
+requisitos, el beneficio queda suspendido hasta que vuelva a cumplirlos o lo desactive.
+Una sola organización elegible basta. El acceso personal se conserva independientemente
+de los cambios de rol, plan o preferencia. El beneficio no modifica los planes de organización.
+
+La beta compara dos bloques de cinco apariciones en la ventana reciente de EA y desglosa
+el rating por posición. Se conservan gratis los gráficos de evolución, forma y atributos.
+La comparación no oficializa partidos ni genera trabajos de sincronización adicionales.
 
 ## Reglas
 

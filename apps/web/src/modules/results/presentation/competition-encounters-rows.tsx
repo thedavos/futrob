@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, type ComponentProps } from "react";
+import { useId } from "react";
 import { Link } from "@tanstack/react-router";
-import { CalendarBlankIcon, CaretRightIcon, ClockIcon, SealCheckIcon } from "@phosphor-icons/react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import type { CompetitionEncounterDto, CompetitionEncounterStatusDto } from "@futrob/api-contracts";
-import { applyStyles, Badge, Caption, Heading, Text, typography, vis, type Icon } from "@futrob/ui";
+import { applyStyles, Badge, Caption, Heading, Text, typography, vis } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 
 import { encounterRoundLabel } from "./competition-encounters-labels.ts";
 import {
@@ -15,15 +16,6 @@ import {
 } from "./competition-encounters-model.ts";
 import { styles } from "./competition-encounters-page.styles.ts";
 import { encounterLink, type EncounterDetailSearch } from "./encounter-list-return.ts";
-
-const STATUS = {
-  scheduled: { variant: "neutral", icon: CalendarBlankIcon },
-  awaiting_result: { variant: "warning", icon: ClockIcon },
-  official: { variant: "approved", icon: SealCheckIcon },
-} as const satisfies Record<
-  CompetitionEncounterStatusDto,
-  { readonly variant: ComponentProps<typeof Badge>["variant"]; readonly icon: Icon }
->;
 
 type Scope = { readonly organizationId: string; readonly competitionId: string };
 
@@ -141,7 +133,6 @@ function EncounterRow({
     readonly t: Translator;
     readonly timeFormat: Intl.DateTimeFormat;
   }) {
-  const { variant, icon: StatusIcon } = STATUS[encounter.status];
   const detailsId = useId();
   const score = encounterScoreView(encounter);
   const kickoffDate = new Date(encounter.scheduledStartAt);
@@ -215,10 +206,7 @@ function EncounterRow({
       </div>
 
       <div id={`${detailsId}-status`} {...applyStyles(styles.statusWrap)}>
-        <Badge variant={variant}>
-          <StatusIcon aria-hidden="true" />
-          {t(`encounters.list.status.${encounter.status}`)}
-        </Badge>
+        <StatusBadge domain="encounter" status={encounter.status} />
         {encounter.administrativeKind ? (
           <Badge variant="outline">
             {t(`encounter.administrative.kind.${encounter.administrativeKind}`)}

@@ -77,6 +77,11 @@ export const styles = stylex.create({
   table: {
     minWidth: "46rem",
   },
+  dimmed: {
+    opacity: 0.55,
+    transitionProperty: "opacity",
+    transitionDuration: "var(--duration-fast)",
+  },
   clickableRow: {
     cursor: "pointer",
   },

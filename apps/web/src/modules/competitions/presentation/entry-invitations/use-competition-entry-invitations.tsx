@@ -57,7 +57,8 @@ export function useCompetitionEntryInvitations(input: {
     open && tab === INVITE_TEAM_TAB.link && !input.participantsLocked,
   );
   const searchPlayers = useCallback(
-    async (query: string) => (await commands.search(query)).players,
+    async (query: string, options?: { readonly signal?: AbortSignal }) =>
+      (await commands.search(query, options)).players,
     [commands.search],
   );
 
@@ -110,6 +111,7 @@ export function useCompetitionEntryInvitations(input: {
         disabled={commands.revoke.isPending}
         invitations={sent.data?.invitations ?? []}
         now={new Date()}
+        pendingInvitationId={commands.revoke.isPending ? commands.revoke.variables : null}
         revokeFailed={commands.revoke.isError}
         onRevoke={(invitationId) => commands.revoke.mutate(invitationId)}
       />

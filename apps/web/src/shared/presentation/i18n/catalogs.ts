@@ -109,6 +109,8 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
 
   readonly "billing.plan.status.trialing": { readonly date: string };
   readonly "billing.plan.status.lapsed": { readonly plan: string };
+  readonly "billing.pay.via": { readonly provider: string };
+  readonly "billing.pay.buy": { readonly plan: string; readonly price: number };
   readonly "billing.request.action": { readonly plan: string };
   readonly "billing.request.pending": {
     readonly current: string;
@@ -345,6 +347,15 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "encounter.sync.cooldown": { readonly time: string };
   readonly "encounter.sync.retrying": { readonly time: string };
   readonly "encounter.candidates.notConnected.side": { readonly team: string };
+  readonly "encounter.next.pick": { readonly slot: number };
+  readonly "encounter.next.wait": { readonly team: string };
+  readonly "encounter.next.respond": { readonly team: string };
+  readonly "encounter.next.expires": { readonly date: string };
+  readonly "encounter.candidate.before": { readonly minutes: number };
+  readonly "encounter.candidate.after": { readonly minutes: number };
+  readonly "encounter.candidate.proposed": { readonly slot: number };
+  readonly "encounter.candidate.reference": { readonly match: string };
+  readonly "encounter.selection.changed": { readonly slot: number };
   readonly "encounter.candidate.label": {
     readonly home: string;
     readonly away: string;
@@ -396,6 +407,8 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "organizations.profile.logo.alt": { readonly name: string };
   readonly "competitions.setup.step": { readonly step: number; readonly total: number };
   readonly "support.retryAfter": { readonly seconds: number };
+  readonly "shell.commandPalette.resultsCount": { readonly count: number };
+  readonly "shell.commandPalette.noMatchesDescription": { readonly query: string };
   readonly "onboarding.shell.stepSummary": {
     readonly current: number;
     readonly label: string;
@@ -474,6 +487,23 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "player.matches.feat.scorer": { readonly name: string };
   readonly "player.matches.appearance.goalsUnit": { readonly count: number };
   readonly "player.matches.appearance.assistsUnit": { readonly count: number };
+  readonly "player.matches.record.balanceHint": {
+    readonly percent: string;
+    readonly total: number;
+  };
+  readonly "player.matches.record.playedHint": { readonly count: number };
+  readonly "player.matches.record.goalsWithShareHint": {
+    readonly average: string;
+    readonly percent: string;
+  };
+  readonly "player.matches.record.assistsWithGaHint": {
+    readonly average: string;
+    readonly ga: string;
+  };
+  readonly "player.matches.record.ratingTrendHint": {
+    readonly delta: string;
+    readonly count: number;
+  };
   readonly "player.matches.performance.vsLast": { readonly count: number };
   readonly "player.matches.performance.trendAria": {
     readonly status: string;
@@ -617,6 +647,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "encounter.hero.officialMeta": { readonly outcome: string };
   readonly "encounter.hero.officialAggregate": { readonly outcome: string };
   readonly "encounter.hero.seriesAggregate": { readonly count: number };
+  readonly "encounter.hero.seriesUnknown": { readonly count: number };
   readonly "encounter.hero.seriesIndependent": { readonly count: number };
   readonly "encounter.overview.officialSubtitle": {
     readonly proposal: string;
@@ -648,24 +679,78 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly draws: number;
     readonly losses: number;
   };
+  readonly "portal.rankings.teamLeader": { readonly position: number };
+  readonly "portal.rankings.ahead": { readonly value: string; readonly player: string };
+  readonly "portal.rankings.sameValue": { readonly player: string };
+  readonly "portal.cover.viewRound": { readonly round: number };
   readonly "portal.cover.matchesPlayed": { readonly count: number };
+  readonly "portal.cover.tournamentTime": { readonly city: string };
+  readonly "portal.cover.viewerTime": { readonly city: string };
+  readonly "portal.cover.standingsGap": { readonly count: number };
+  readonly "portal.calendar.empty.teams": { readonly count: number };
+  readonly "portal.calendar.jump": { readonly round: string; readonly match: string };
+  readonly "portal.calendar.roundRange": { readonly first: number; readonly last: number };
   readonly "portal.calendar.round": { readonly round: number };
+  readonly "portal.calendar.roundShort": { readonly round: number };
+  readonly "portal.calendar.filteredEmpty.teamTitle": {
+    readonly round: number | "";
+    readonly status: string;
+  };
+  readonly "portal.calendar.filteredEmpty.teamDescription": {
+    readonly team: string;
+    readonly count: number;
+  };
+  readonly "portal.calendar.filteredEmpty.teamAction": {
+    readonly team: string;
+    readonly count: number;
+  };
   readonly "portal.calendar.summary": { readonly shown: number; readonly total: number };
   readonly "portal.calendar.roundSummary": { readonly official: number; readonly total: number };
+  readonly "portal.calendar.groupOfficial": { readonly official: number; readonly total: number };
   readonly "portal.encounter.label": { readonly home: string; readonly away: string };
+  readonly "portal.encounter.matchShort": { readonly number: number };
   readonly "portal.encounter.score": { readonly score: string };
+  readonly "portal.bracket.openTie": {
+    readonly round: number;
+    readonly order: number;
+    readonly home: string;
+    readonly away: string;
+  };
+  readonly "portal.bracket.jump": { readonly round: number };
+  readonly "portal.bracket.locate": { readonly label: string };
+  readonly "portal.bracket.back": { readonly team: string };
+  readonly "portal.bracket.follow": { readonly team: string };
+  readonly "portal.bracket.returnToTie": { readonly round: number; readonly order: number };
+  readonly "portal.bracket.homeWon": { readonly home: string; readonly away: string };
+  readonly "portal.bracket.awayWon": { readonly home: string; readonly away: string };
+  readonly "portal.bracket.kickoff": { readonly date: string; readonly city: string };
   readonly "portal.bracket.round": { readonly round: number };
   readonly "portal.bracket.encounter": { readonly order: number };
   readonly "portal.bracket.side.winner": { readonly round: number; readonly order: number };
+  readonly "portal.bracket.side.winnerShort": { readonly order: number };
   readonly "portal.bracket.side.groupRank": { readonly group: string; readonly rank: number };
   readonly "portal.bracket.side.stageRank": { readonly rank: number };
+  readonly "portal.team.position": { readonly position: number; readonly table: string };
   readonly "portal.teams.position": { readonly position: number };
+  readonly "portal.resultShare.limited": { readonly seconds: number | undefined };
+  readonly "portal.roundShare.zipWaiting": { readonly seconds: number };
+  readonly "portal.standingsShare.zipLimited": { readonly seconds: number | undefined };
+  readonly "portal.standingsShare.zipDetails": { readonly count: number; readonly format: string };
+  readonly "portal.standingsShare.page": { readonly page: number; readonly total: number };
+  readonly "portal.standings.shareGroup": { readonly group: string };
   readonly "portal.standings.deducted": { readonly count: number };
   readonly "portal.standings.deducted.label": { readonly count: number };
   readonly "portal.header.organizationLink": { readonly name: string };
   readonly "portal.organization.meta.description": { readonly name: string };
+  readonly "portal.organization.calendar": { readonly name: string };
+  readonly "portal.organization.otherStatuses": { readonly count: number };
   readonly "portal.organization.competitionCount": { readonly count: number };
+  readonly "portal.organization.showAll": { readonly count: number };
+  readonly "portal.team.calendar": { readonly team: string };
   readonly "portal.team.meta.description": { readonly team: string; readonly competition: string };
+  readonly "portal.confirmedTeams": { readonly count: number };
+  readonly "portal.rules.pointValue": { readonly points: string; readonly count: number };
+  readonly "portal.rules.matchesPerTie": { readonly count: number };
   readonly "portal.rules.teams.range": { readonly min: number; readonly max: number };
   readonly "portal.rules.teams.min": { readonly min: number };
   readonly "portal.rules.roster.value": { readonly count: number };
@@ -700,6 +785,11 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly reference: string;
   };
   readonly "organizations.members.invitations.revokeLink": { readonly reference: string };
+  readonly "org.competitions.capacity.ratio": {
+    readonly approved: string;
+    readonly max: string;
+  };
+  readonly "billing.usage.remaining": { readonly count: number };
 }
 
 export type ParameterizedMessageKey = keyof MessageParamsByKey;

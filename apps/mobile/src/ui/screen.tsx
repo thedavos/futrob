@@ -17,11 +17,13 @@ const ALL_EDGES: readonly ScreenEdge[] = ["top", "bottom", "left", "right"];
  */
 export function Screen({
   children,
+  footer,
   scroll = false,
   edges = ALL_EDGES,
   centered = true,
 }: {
   children: React.ReactNode;
+  footer?: React.ReactNode;
   scroll?: boolean;
   edges?: readonly ScreenEdge[];
   centered?: boolean;
@@ -54,6 +56,7 @@ export function Screen({
           >
             {children}
           </ScrollView>
+          {footer}
         </KeyboardAvoidingView>
       </View>
     );

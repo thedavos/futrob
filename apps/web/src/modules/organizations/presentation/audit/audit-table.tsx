@@ -24,6 +24,7 @@ import {
   vis,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { ResponsiveDataView } from "@/shared/presentation/data-view/responsive-data-view.tsx";
 import { auditActionBadgeMeta, auditActionLabel, auditObjectMeta } from "./audit-labels.ts";
 import {
   auditActorInitials,
@@ -133,8 +134,45 @@ export function AuditTable({
   const { t } = useI18n();
 
   return (
-    <>
-      <div {...applyStyles(styles.desktopOnly)}>
+    <ResponsiveDataView
+      getKey={(entry) => entry.id}
+      items={entries}
+      listLabel={t("audit.table.label")}
+      renderMobileItem={(entry) => {
+        const actionLabel = auditActionLabel(entry.action, t);
+        return (
+          <>
+            <div {...applyStyles(styles.mobileRowTop)}>
+              <AuditActionBadge action={entry.action} />
+              <Caption as="span">
+                <AuditTime now={now} occurredAt={entry.occurredAt} />
+              </Caption>
+            </div>
+            <div {...applyStyles(styles.mobileRowMeta)}>
+              <AuditActor entry={entry} />
+              <AuditObjectLink entry={entry} />
+            </div>
+            {entry.reason ? (
+              <Caption as="p" className={styles.mobileReason}>
+                {entry.reason}
+              </Caption>
+            ) : null}
+            <div {...applyStyles(styles.mobileFooter)}>
+              <Button
+                aria-label={t("audit.detail.openFor", { action: actionLabel })}
+                {...{ [AUDIT_DETAIL_TRIGGER]: entry.id }}
+                onClick={() => onSelect(entry)}
+                type="button"
+                variant="ghost"
+              >
+                {t("audit.detail.open")}
+                <CaretRightIcon aria-hidden="true" size={14} />
+              </Button>
+            </div>
+          </>
+        );
+      }}
+      renderTable={(rows) => (
         <Table aria-label={t("audit.table.label")} className={styles.table} dense>
           <TableHeader>
             <TableRow>
@@ -149,7 +187,7 @@ export function AuditTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {entries.map((entry) => {
+            {rows.map((entry) => {
               const actionLabel = auditActionLabel(entry.action, t);
               return (
                 <TableRow
@@ -202,47 +240,7 @@ export function AuditTable({
             })}
           </TableBody>
         </Table>
-      </div>
-
-      <div {...applyStyles(styles.mobileOnly)}>
-        <ul aria-label={t("audit.table.label")} {...applyStyles(styles.mobileList)}>
-          {entries.map((entry) => {
-            const actionLabel = auditActionLabel(entry.action, t);
-            return (
-              <li key={entry.id} {...applyStyles(styles.mobileItem)}>
-                <div {...applyStyles(styles.mobileRowTop)}>
-                  <AuditActionBadge action={entry.action} />
-                  <Caption as="span">
-                    <AuditTime now={now} occurredAt={entry.occurredAt} />
-                  </Caption>
-                </div>
-                <div {...applyStyles(styles.mobileRowMeta)}>
-                  <AuditActor entry={entry} />
-                  <AuditObjectLink entry={entry} />
-                </div>
-                {entry.reason ? (
-                  <Caption as="p" className={styles.mobileReason}>
-                    {entry.reason}
-                  </Caption>
-                ) : null}
-                <div {...applyStyles(styles.mobileFooter)}>
-                  <Button
-                    aria-label={t("audit.detail.openFor", { action: actionLabel })}
-                    dense
-                    {...{ [AUDIT_DETAIL_TRIGGER]: entry.id }}
-                    onClick={() => onSelect(entry)}
-                    type="button"
-                    variant="ghost"
-                  >
-                    {t("audit.detail.open")}
-                    <CaretRightIcon aria-hidden="true" size={14} />
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </>
+      )}
+    />
   );
 }
