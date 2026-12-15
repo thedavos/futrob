@@ -8,9 +8,18 @@ import { futrobStylex } from "../../tools/stylex/vite-plugin.ts";
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const isVitest = process.env.VITEST != null;
 
-async function createAppPlugins(isServe: boolean) {
+async function createAppPlugins(isServe: boolean, isPreview = false) {
   if (isVitest) {
     return [viteReact()];
+  }
+
+  // Cloudflare preview reads the built origins but supplies local secrets at runtime.
+  if (isPreview) {
+    const { readBuildOutput } = await import("@cloudflare/build-output-utils");
+    const { rootConfig } = await readBuildOutput(rootDir);
+    if (rootConfig.buildContext.mode !== "preview") {
+      throw new Error("Run npm run preview to build with local Worker bindings.");
+    }
   }
 
   const [{ cloudflare }, { tanstackStart }] = await Promise.all([
@@ -38,7 +47,7 @@ async function createAppPlugins(isServe: boolean) {
  * Quality (fmt/lint/check, including anti-slop) is owned by the repo-root
  * vite.config.ts. `vp lint` from this package still uses that root config.
  */
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, isPreview }) => ({
   root: rootDir,
   staged: {
     "*": "vp check --fix",
@@ -84,7 +93,7 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
-  plugins: [futrobStylex(), createAppPlugins(command === "serve")],
+  plugins: [futrobStylex(), createAppPlugins(command === "serve", isPreview)],
   test: {
     name: "web",
     environment: "node",

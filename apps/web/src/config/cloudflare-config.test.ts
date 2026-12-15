@@ -4,9 +4,9 @@ import { describe, expect, it } from "vite-plus/test";
 import config from "../../cloudflare.config.ts";
 
 describe("Worker bindings", () => {
-  it("lets the Vite plugin resolve every local setting from .dev.vars", () => {
+  it.each(["development", "preview"])("loads .dev.vars in %s mode", (mode) => {
     const example = readFileSync(new URL("../../.dev.vars.example", import.meta.url), "utf8");
-    const { env } = config({ mode: "development", isPreview: false }).worker;
+    const { env } = config({ mode, isPreview: false }).worker;
 
     for (const name of Object.keys(parseEnv(example))) {
       expect(env).toHaveProperty([name, "type"], "secret");

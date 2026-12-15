@@ -155,6 +155,7 @@ Los valores y ajustes opcionales de rate limits están documentados en `apps/api
 | `npm run test`                                                        | Tests con Vitest.                                                |
 | `npm run test:coverage`                                               | Tests con cobertura.                                             |
 | `npm run build`                                                       | Build de web.                                                    |
+| `npm run preview`                                                     | Recompila y sirve la web con `apps/web/.dev.vars` local.         |
 | `npm run bundle:budget`                                               | Comprobar presupuestos del bundle tras el build.                 |
 | `npm run storybook`                                                   | Catálogo de componentes en `:6006`.                              |
 | `npm run storybook:build`                                             | Build estático de Storybook.                                     |

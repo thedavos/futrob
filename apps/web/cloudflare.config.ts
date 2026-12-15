@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
     ],
     env: {
       // Vite 2 resolves only secret bindings from .dev.vars, including local URL overrides.
-      ...(mode === "development"
+      ...(mode === "development" || mode === "preview"
         ? {
             APP_BASE_URL: bindings.secret(),
             ENVIRONMENT: bindings.secret(),
