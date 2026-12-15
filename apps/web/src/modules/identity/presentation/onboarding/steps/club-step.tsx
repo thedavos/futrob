@@ -37,7 +37,7 @@ export function ClubStep() {
           initialPlatform={flow.draft.platform}
           onClear={() => flow.clearExternalClub()}
           onSelect={(club) => flow.updateDraft({ selectedExternalClub: club })}
-          searchExternalClubs={(input) => flow.searchExternalClubs(input)}
+          searchExternalClubs={(input, options) => flow.searchExternalClubs(input, options)}
           searchGameEdition={providerGameEditionFromDraft(flow.draft.gameEdition)}
           selected={selected}
         />

@@ -30,7 +30,10 @@ export interface OnboardingGateway {
   completePlayer(
     input: CompletePlayerOnboardingRequest,
   ): Promise<Pick<CompletePlayerOnboardingResponse, "externalClubAssociation">>;
-  searchExternalClubs(input: SearchClubsQueryInput): Promise<readonly ExternalClubDto[]>;
+  searchExternalClubs(
+    input: SearchClubsQueryInput,
+    options?: { readonly signal?: AbortSignal },
+  ): Promise<readonly ExternalClubDto[]>;
 }
 
 export const browserOnboardingGateway: OnboardingGateway = {
@@ -41,8 +44,8 @@ export const browserOnboardingGateway: OnboardingGateway = {
   inspectCompetitionInvitation: (input) =>
     identityBrowserClient.inspectCompetitionInvitation(input),
   completePlayer: (input) => identityBrowserClient.completePlayerOnboarding(input),
-  async searchExternalClubs(input) {
-    const result = await gameDataBrowserClient.searchClubs(input);
+  async searchExternalClubs(input, options) {
+    const result = await gameDataBrowserClient.searchClubs(input, options);
     if (!result.isOk()) {
       throw result.error;
     }

@@ -311,28 +311,36 @@ export function useDecideTeamEntryMutation(
     mutationFn: (input: { readonly entryId: string; readonly decision: "approve" | "reject" }) =>
       teamsBrowserClient.decideEntry(organizationId, competitionId, input.entryId, input.decision),
     onSuccess: async (entry) => {
-      // Update caches that the server's confirmed entry lets us reconstruct directly.
-      queryClient.setQueryData<ListCompetitionParticipantsResponse>(
-        queryKeys.competitions.participants(organizationId, competitionId),
-        (current) =>
-          current
-            ? {
-                ...current,
-                participants: current.participants.map((item) =>
-                  item.id === entry.id ? entry : item,
-                ),
-              }
-            : current,
+      const participantsKey = queryKeys.competitions.participants(organizationId, competitionId);
+      const detailKey = queryKeys.teams.competitionManagementDetail(
+        organizationId,
+        competitionId,
+        entry.teamId,
       );
-      queryClient.setQueryData<CompetitionTeamManagementDetailResponse>(
-        queryKeys.teams.competitionManagementDetail(organizationId, competitionId, entry.teamId),
-        (current) =>
-          current && current.entry.id === entry.id
-            ? { ...current, entry: { ...current.entry, status: entry.status } }
-            : current,
+      const managementKey = queryKeys.teams.competitionManagement(organizationId, competitionId);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: participantsKey, exact: true }),
+        queryClient.cancelQueries({ queryKey: detailKey, exact: true }),
+        queryClient.cancelQueries({ queryKey: managementKey, exact: true }),
+      ]);
+      // Update caches that the server's confirmed entry lets us reconstruct directly.
+      queryClient.setQueryData<ListCompetitionParticipantsResponse>(participantsKey, (current) =>
+        current
+          ? {
+              ...current,
+              participants: current.participants.map((item) =>
+                item.id === entry.id ? entry : item,
+              ),
+            }
+          : current,
+      );
+      queryClient.setQueryData<CompetitionTeamManagementDetailResponse>(detailKey, (current) =>
+        current && current.entry.id === entry.id
+          ? { ...current, entry: { ...current.entry, status: entry.status } }
+          : current,
       );
       queryClient.setQueryData<InfiniteData<CompetitionTeamManagementListResponse>>(
-        queryKeys.teams.competitionManagement(organizationId, competitionId),
+        managementKey,
         (current) =>
           current
             ? {

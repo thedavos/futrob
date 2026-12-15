@@ -51,6 +51,10 @@ export function useOrganizationAuditQuery(
             ["organizations", organizationId, "audit"],
             hashKey(queryKey),
           );
+          queryClient
+            .getQueryCache()
+            .find({ queryKey, exact: true })
+            ?.setState({ data: undefined, dataUpdatedAt: 0 });
         }
         throw error;
       }

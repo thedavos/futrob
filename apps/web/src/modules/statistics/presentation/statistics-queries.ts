@@ -53,6 +53,10 @@ export function useMyStatisticsQuery(filters: GetMyStatisticsQuery = {}) {
             [...queryKeys.statistics.all, "me", "summary"],
             hashKey(queryKey),
           );
+          queryClient
+            .getQueryCache()
+            .find({ queryKey, exact: true })
+            ?.setState({ data: undefined, dataUpdatedAt: 0 });
         }
         throw error;
       }
@@ -100,6 +104,10 @@ export function useMyMatchesQuery(filters: Partial<GetMyMatchesQuery> = {}) {
             [...queryKeys.statistics.all, "me", "matches"],
             hashKey(queryKey),
           );
+          queryClient
+            .getQueryCache()
+            .find({ queryKey, exact: true })
+            ?.setState({ data: undefined, dataUpdatedAt: 0 });
         }
         throw error;
       }
@@ -204,6 +212,10 @@ export function useMyGameProfileQuery(
             [...queryKeys.gameData.all, "me", "game-profile"],
             hashKey(queryKey),
           );
+          queryClient
+            .getQueryCache()
+            .find({ queryKey, exact: true })
+            ?.setState({ data: undefined, dataUpdatedAt: 0 });
         }
         throw error;
       }

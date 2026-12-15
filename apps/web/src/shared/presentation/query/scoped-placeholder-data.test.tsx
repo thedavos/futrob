@@ -216,6 +216,64 @@ describe("scopedPlaceholderData on audit queries", () => {
     expect(result.current.isPlaceholderData).toBe(false);
     expect(result.current.data).toBeUndefined();
   });
+
+  it("drops cached audit rows on 403 and keeps them hidden if a subsequent retry fails with 503", async () => {
+    let call = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        call += 1;
+        if (call === 1) {
+          return Response.json({ entries: [auditEntry("row-1")], nextCursor: "cursor-2" });
+        }
+        if (call === 2) {
+          return Response.json(
+            {
+              code: "organizations.authorization_forbidden",
+              messageKey: "errors.organizations.authorization_forbidden",
+            },
+            { status: 403 },
+          );
+        }
+        return Response.json(
+          { code: "api.unavailable", messageKey: "errors.api.unavailable" },
+          { status: 503 },
+        );
+      }),
+    );
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+    });
+    const { result } = renderHook(
+      () => useOrganizationAuditQuery("org-1", { competitionId: "comp-1", limit: 25 }, true),
+      {
+        wrapper: ({ children }: PropsWithChildren) => (
+          <QueryClientProvider client={client}>
+            <SessionActorContext value="actor-1">{children}</SessionActorContext>
+          </QueryClientProvider>
+        ),
+      },
+    );
+
+    await waitFor(() => expect(result.current.data?.entries[0]?.id).toBe("row-1"));
+
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toMatchObject({ status: 403 });
+    expect(result.current.data).toBeUndefined();
+
+    // Retry fails with 503 -> pre-403 rows must stay purged.
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(call).toBeGreaterThanOrEqual(3);
+    expect(result.current.error).toMatchObject({ status: 503 });
+    expect(result.current.data).toBeUndefined();
+  });
 });
 
 describe("scopedPlaceholderData on personal matches query", () => {

@@ -31,6 +31,8 @@ import {
 } from "@/modules/organizations/presentation/organization-queries.ts";
 import { organizationsBrowserClient } from "@/modules/organizations/presentation/organizations-browser-client.ts";
 import { invalidateEncounterResultProjections } from "@/modules/results/presentation/official-selection-queries.ts";
+import { useDecideTeamEntryMutation } from "@/modules/teams/presentation/competition-team-queries.ts";
+import { teamsBrowserClient } from "@/modules/teams/presentation/teams-browser-client.ts";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -302,6 +304,42 @@ describe("optimistic UI rollback under overlapping preference writes", () => {
     expect(saveSpy).toHaveBeenCalledTimes(1);
     expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("pending-queue");
   });
+
+  it("drops a queued sidebarLayout PUT when another tab starts an identity transition before purge runs", async () => {
+    window.localStorage.setItem("futrob:identity-epoch", "epoch-a");
+    const first = deferred<ActorPreferencesDto>();
+    const saveSpy = vi
+      .spyOn(identityBrowserClient, "saveActorPreferences")
+      .mockReturnValueOnce(first.promise);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity }, mutations: { retry: false } },
+    });
+    const key = queryKeys.identity.preferences();
+    queryClient.setQueryData<ActorPreferencesDto>(key, { sidebarLayout: "navigation" });
+
+    const mountA = renderHook(() => useSaveActorPreferencesMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+    const mountB = renderHook(() => useSaveActorPreferencesMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    act(() => mountA.result.current.mutate({ sidebarLayout: "pending-queue" }));
+    act(() => mountB.result.current.mutate({ sidebarLayout: "navigation" }));
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+
+    // Another tab writes the shared identity-pending marker before this tab processes purgeCachedIdentity.
+    window.localStorage.setItem("futrob:identity-pending:tab-2", "1700000000000");
+
+    await act(async () => {
+      first.resolve({ sidebarLayout: "pending-queue" });
+    });
+    await waitFor(() => expect(mountB.result.current.isError).toBe(true));
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    window.localStorage.removeItem("futrob:identity-pending:tab-2");
+    window.localStorage.removeItem("futrob:identity-epoch");
+  });
 });
 
 describe("optimistic UI rollback under overlapping competition draft metadata writes", () => {
@@ -386,6 +424,61 @@ describe("optimistic UI rollback under overlapping competition draft metadata wr
 });
 
 describe("server-confirmed setQueryData and targeted invalidation for server-invariant mutations", () => {
+  it("cancels an in-flight team detail GET before writing a confirmed entry approval", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity }, mutations: { retry: false } },
+    });
+    const detailKey = queryKeys.teams.competitionManagementDetail(
+      "org-1",
+      "competition-1",
+      "team-1",
+    );
+    const pendingDetail = {
+      team: { id: "team-1", name: "Cóndor FC" },
+      entry: { id: "entry-1", status: "pending" },
+    };
+    queryClient.setQueryData(detailKey, pendingDetail);
+
+    let resolveStaleDetail!: (value: typeof pendingDetail) => void;
+    let detailSignal: AbortSignal | undefined;
+    const staleDetailRead = queryClient.fetchQuery({
+      queryKey: detailKey,
+      staleTime: 0,
+      queryFn: ({ signal }) => {
+        detailSignal = signal;
+        return new Promise<typeof pendingDetail>((resolve) => {
+          resolveStaleDetail = resolve;
+        });
+      },
+    });
+
+    vi.spyOn(teamsBrowserClient, "decideEntry").mockResolvedValueOnce({
+      id: "entry-1",
+      organizationId: "org-1",
+      competitionId: "competition-1",
+      teamId: "team-1",
+      status: "approved",
+      createdAt: "2026-10-20T00:00:00.000Z",
+    });
+
+    const { result } = renderHook(
+      () => useDecideTeamEntryMutation("org-1", "competition-1", "team-1"),
+      { wrapper: createWrapper(queryClient) },
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync({ entryId: "entry-1", decision: "approve" });
+    });
+    expect(detailSignal?.aborted).toBe(true);
+
+    resolveStaleDetail(pendingDetail);
+    await staleDetailRead.catch(() => undefined);
+
+    expect(queryClient.getQueryData<typeof pendingDetail>(detailKey)?.entry.status).toBe(
+      "approved",
+    );
+  });
+
   it("waits for server confirmation before writing an added participant into cache", async () => {
     const serverEntry = {
       id: "entry-new",
