@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState } from "react";
 import {
   AdaptiveDialog,
   AdaptiveDialogBody,
@@ -37,15 +37,7 @@ import type {
 } from "./command-palette-model.ts";
 import { styles } from "./command-palette.styles.ts";
 
-const subscribeNever = () => () => undefined;
-
-function useShortcutLabel(): string {
-  return useSyncExternalStore(
-    subscribeNever,
-    () => (/Mac|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent ?? "") ? "⌘K" : "Ctrl K"),
-    () => "Ctrl K",
-  );
-}
+export { CommandPaletteTrigger } from "./command-palette-trigger.tsx";
 
 function CommandPaletteIcon({
   active,
@@ -75,52 +67,10 @@ function CommandPaletteIcon({
   }
 }
 
-export function CommandPaletteTrigger({
-  onOpen,
-  variant = "bar",
-}: {
-  readonly onOpen: (trigger?: HTMLElement | null) => void;
-  readonly variant?: "bar" | "icon";
-}) {
-  const { t } = useI18n();
-  const shortcut = useShortcutLabel();
-
-  if (variant === "icon") {
-    return (
-      <Button
-        aria-haspopup="dialog"
-        aria-label={t("shell.commandPalette.trigger")}
-        className={styles.mobileTrigger}
-        onClick={(event) => onOpen(event.currentTarget)}
-        size="icon"
-        type="button"
-        variant="ghost"
-      >
-        <MagnifyingGlassIcon aria-hidden="true" size={20} weight="regular" />
-      </Button>
-    );
-  }
-
-  return (
-    <Button
-      aria-haspopup="dialog"
-      aria-label={`${t("shell.commandPalette.trigger")} (${shortcut})`}
-      className={styles.triggerBar}
-      dense
-      onClick={(event) => onOpen(event.currentTarget)}
-      type="button"
-      variant="outline"
-    >
-      <span {...applyStyles(styles.triggerBarLeft)}>
-        <MagnifyingGlassIcon aria-hidden="true" size={16} weight="regular" />
-        <span>{t("shell.commandPalette.triggerShort")}</span>
-      </span>
-      <kbd aria-hidden="true" {...applyStyles(styles.shortcutKbd)}>
-        {shortcut}
-      </kbd>
-    </Button>
-  );
-}
+type ActiveSelection =
+  | { readonly kind: "auto" }
+  | { readonly kind: "selected"; readonly id: string }
+  | { readonly kind: "cleared" };
 
 /**
  * Pure presentation & keyboard dialog for Command Palette built on `AdaptiveDialog`
@@ -149,16 +99,31 @@ export function CommandPaletteDialog({
   const listboxId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<ActiveSelection>({ kind: "auto" });
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevQuery, setPrevQuery] = useState(query);
 
   const flatItems = result.flatItems;
-  const resolvedIndex =
-    flatItems.length === 0
-      ? -1
-      : activeItemId !== null
-        ? flatItems.findIndex((item) => item.id === activeItemId)
-        : 0;
-  const effectiveIndex = flatItems.length === 0 ? -1 : resolvedIndex >= 0 ? resolvedIndex : 0;
+
+  // Reset active selection when the dialog opens/closes or the search query changes;
+  // lock onto the first rendered option on initial/query match, and clear active selection
+  // (without falling back to another option) if a selected option disappears on refresh.
+  if (prevOpen !== open || prevQuery !== query) {
+    setPrevOpen(open);
+    setPrevQuery(query);
+    setSelection(flatItems[0] ? { kind: "selected", id: flatItems[0].id } : { kind: "auto" });
+  } else if (selection.kind === "auto" && flatItems[0]) {
+    setSelection({ kind: "selected", id: flatItems[0].id });
+  } else if (selection.kind === "selected" && !flatItems.some((item) => item.id === selection.id)) {
+    setSelection({ kind: "cleared" });
+  }
+
+  const effectiveIndex =
+    selection.kind === "selected"
+      ? flatItems.findIndex((item) => item.id === selection.id)
+      : selection.kind === "auto" && flatItems.length > 0
+        ? 0
+        : -1;
   const activeItem = effectiveIndex >= 0 ? flatItems[effectiveIndex] : undefined;
   const activeOptionId = activeItem ? `${listboxId}-${activeItem.id}` : undefined;
 
@@ -182,7 +147,7 @@ export function CommandPaletteDialog({
         : t("shell.commandPalette.resultsCount", { count: flatItems.length });
 
   function handleQueryChange(next: string) {
-    setActiveItemId(null);
+    setSelection({ kind: "auto" });
     onQueryChange(next);
   }
 
@@ -191,26 +156,31 @@ export function CommandPaletteDialog({
     switch (event.key) {
       case "ArrowDown": {
         event.preventDefault();
-        const nextItem = flatItems[(effectiveIndex + 1) % flatItems.length];
-        if (nextItem) setActiveItemId(nextItem.id);
+        const nextIndex = effectiveIndex < 0 ? 0 : (effectiveIndex + 1) % flatItems.length;
+        const nextItem = flatItems[nextIndex];
+        if (nextItem) setSelection({ kind: "selected", id: nextItem.id });
         return;
       }
       case "ArrowUp": {
         event.preventDefault();
-        const nextItem = flatItems[(effectiveIndex - 1 + flatItems.length) % flatItems.length];
-        if (nextItem) setActiveItemId(nextItem.id);
+        const nextIndex =
+          effectiveIndex < 0
+            ? flatItems.length - 1
+            : (effectiveIndex - 1 + flatItems.length) % flatItems.length;
+        const nextItem = flatItems[nextIndex];
+        if (nextItem) setSelection({ kind: "selected", id: nextItem.id });
         return;
       }
       case "Home": {
         event.preventDefault();
         const firstItem = flatItems[0];
-        if (firstItem) setActiveItemId(firstItem.id);
+        if (firstItem) setSelection({ kind: "selected", id: firstItem.id });
         return;
       }
       case "End": {
         event.preventDefault();
         const lastItem = flatItems[flatItems.length - 1];
-        if (lastItem) setActiveItemId(lastItem.id);
+        if (lastItem) setSelection({ kind: "selected", id: lastItem.id });
         return;
       }
       case "Enter": {
@@ -358,7 +328,7 @@ export function CommandPaletteDialog({
                           key={item.id}
                           onClick={() => onSelectItem(item)}
                           onMouseEnter={() => {
-                            setActiveItemId(item.id);
+                            setSelection({ kind: "selected", id: item.id });
                           }}
                           ref={(node) => {
                             if (node) optionRefs.current.set(item.id, node);

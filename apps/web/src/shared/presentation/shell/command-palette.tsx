@@ -23,6 +23,7 @@ import {
 import { useWorkspaceSelection } from "./use-workspace-selection.tsx";
 import { useWorkspaceActions, WorkspaceHostDialogs } from "./use-workspace-actions.tsx";
 import {
+  WORKSPACE_ACCESS_STALE_TIME_MS,
   prefetchableWorkspaceSelections,
   workspaceAccessQueryOptions,
   workspaceAuthorizationScope,
@@ -36,8 +37,20 @@ export type SelectableScopeEntry = {
   readonly scope: WorkspaceAuthorizationScope;
 };
 
+function isScopeAccessFresh(
+  queryClient: QueryClient,
+  scope: WorkspaceAuthorizationScope,
+  now: number,
+): boolean {
+  const state = queryClient.getQueryState<EffectiveAccessDto>(
+    workspaceAccessQueryOptions(scope).queryKey,
+  );
+  if (!state?.data || state.isInvalidated) return false;
+  return now - state.dataUpdatedAt < WORKSPACE_ACCESS_STALE_TIME_MS;
+}
+
 /**
- * Warms missing or invalidated per-scope `EffectiveAccess` cache entries in batches,
+ * Warms missing, invalidated, or stale per-scope `EffectiveAccess` cache entries in batches,
  * respecting cancellation so a response completing after `purgeCachedIdentity` never
  * re-populates the cache for a previous session.
  */
@@ -48,18 +61,16 @@ export async function warmSelectableScopeAccess(
 ): Promise<boolean> {
   if (signal.aborted) return false;
 
-  const missing = entries.filter((entry) => {
-    const state = queryClient.getQueryState<EffectiveAccessDto>(
-      workspaceAccessQueryOptions(entry.scope).queryKey,
-    );
-    return !state?.data || state.isInvalidated;
-  });
+  const now = Date.now();
+  const staleOrMissing = entries.filter(
+    (entry) => !isScopeAccessFresh(queryClient, entry.scope, now),
+  );
 
-  if (missing.length === 0) return true;
+  if (staleOrMissing.length === 0) return true;
 
-  for (let i = 0; i < missing.length; i += EFFECTIVE_ACCESS_BATCH_MAX_ITEMS) {
+  for (let i = 0; i < staleOrMissing.length; i += EFFECTIVE_ACCESS_BATCH_MAX_ITEMS) {
     if (signal.aborted) return false;
-    const chunk = missing.slice(i, i + EFFECTIVE_ACCESS_BATCH_MAX_ITEMS);
+    const chunk = staleOrMissing.slice(i, i + EFFECTIVE_ACCESS_BATCH_MAX_ITEMS);
     const response = await getEffectiveAccessBatch(
       chunk.map((entry) => ({
         scope: entry.scope,
@@ -82,7 +93,8 @@ export async function warmSelectableScopeAccess(
 
 /**
  * Subscribes to each selectable workspace's canonical per-scope `EffectiveAccess` cache
- * entry and warms missing/invalidated scopes in a single cancellable batch while `open`.
+ * entry while `open`, releasing subscriptions when closed so inactive entries can be GC'd,
+ * and warms missing/invalidated/stale scopes in a single cancellable batch on open.
  */
 export function useSelectableScopeAccess(
   entries: readonly SelectableScopeEntry[],
@@ -102,12 +114,14 @@ export function useSelectableScopeAccess(
   );
 
   // Per-scope canonical queries are the sole source of truth for permissions.
-  // `enabled: false` prevents N+1 per-scope requests while keeping reactive cache subscriptions.
+  // Only mount observers while `open` so closing the palette does not pin inactive entries.
   const scopeQueries = useQueries({
-    queries: entries.map((entry) => ({
-      ...workspaceAccessQueryOptions(entry.scope),
-      enabled: false,
-    })),
+    queries: open
+      ? entries.map((entry) => ({
+          ...workspaceAccessQueryOptions(entry.scope),
+          enabled: false,
+        }))
+      : [],
   });
 
   const batchWarmQuery = useQuery({
@@ -121,6 +135,8 @@ export function useSelectableScopeAccess(
 
   return useMemo(() => {
     const map = new Map<string, CapabilityState>();
+    if (!open) return map;
+    const now = Date.now();
     for (let i = 0; i < entries.length; i += 1) {
       const entry = entries[i];
       const scopeQuery = scopeQueries[i];
@@ -131,21 +147,18 @@ export function useSelectableScopeAccess(
         continue;
       }
 
-      const state = queryClient.getQueryState<EffectiveAccessDto>(
-        workspaceAccessQueryOptions(entry.scope).queryKey,
-      );
-      const needsRefresh = !scopeQuery.data || state?.isInvalidated === true;
+      const fresh = isScopeAccessFresh(queryClient, entry.scope, now);
 
-      if (!needsRefresh && scopeQuery.data) {
+      if (fresh && scopeQuery.data) {
         map.set(entry.key, { status: "ready", allowed: allowedPermissionSet(scopeQuery.data) });
-      } else if (open && batchWarmQuery.isFetching) {
+      } else if (batchWarmQuery.isFetching) {
         map.set(entry.key, { status: "loading" });
       } else if (batchWarmQuery.isError) {
         map.set(entry.key, { status: "unavailable" });
       } else if (scopeQuery.data) {
         map.set(entry.key, { status: "ready", allowed: allowedPermissionSet(scopeQuery.data) });
       } else {
-        map.set(entry.key, { status: open ? "loading" : "unavailable" });
+        map.set(entry.key, { status: "loading" });
       }
     }
     return map;

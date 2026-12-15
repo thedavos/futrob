@@ -448,6 +448,80 @@ describe("CommandPaletteDialog interactions", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onSelect).toHaveBeenCalledWith("action:add-club");
   });
+
+  it("clears selection and waits on Enter when the active option disappears after a permission refresh", async () => {
+    const onSelect = vi.fn();
+    const model = sampleModel();
+
+    function RevokedOptionHarness({
+      canCreateCompetition,
+    }: {
+      readonly canCreateCompetition: boolean;
+    }) {
+      const scopeAccess: ScopeAccessMap = new Map<string, CapabilityState>([
+        [
+          organizationScopeKey("org-1"),
+          {
+            status: "ready",
+            allowed: canCreateCompetition
+              ? new Set([ORGANIZATION_PERMISSION.read, COMPETITION_PERMISSION.update])
+              : new Set([ORGANIZATION_PERMISSION.read]),
+          },
+        ],
+      ]);
+
+      const result = buildCommandPaletteResult({
+        selection: { kind: WORKSPACE_SELECTION_KIND.personal, externalClubId: "10754" },
+        pathname: "/player",
+        model,
+        activeCapability: { status: "ready", allowed: new Set() },
+        scopeAccess,
+        query: "crear",
+        t: tEs,
+      });
+
+      return (
+        <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+          <CommandPaletteDialog
+            onOpenChange={() => undefined}
+            onQueryChange={() => undefined}
+            onSelectItem={(item) => onSelect(item.id)}
+            open={true}
+            query="crear"
+            result={result}
+          />
+        </I18nProvider>
+      );
+    }
+
+    const { rerender } = render(<RevokedOptionHarness canCreateCompetition={true} />);
+    const input = await screen.findByRole("combobox");
+
+    const beforeOptions = within(screen.getByRole("listbox")).getAllByRole("option");
+    expect(beforeOptions.map((option) => option.textContent)).toEqual([
+      expect.stringContaining("Crear competición"),
+      expect.stringContaining("Crear organización"),
+    ]);
+    expect(beforeOptions[0]?.getAttribute("aria-selected")).toBe("true");
+
+    // Permissions refresh removes "Crear competición"; selection must clear instead of falling back.
+    rerender(<RevokedOptionHarness canCreateCompetition={false} />);
+    const afterOptions = within(screen.getByRole("listbox")).getAllByRole("option");
+    expect(afterOptions).toHaveLength(1);
+    expect(afterOptions[0]?.textContent).toContain("Crear organización");
+    expect(afterOptions[0]?.getAttribute("aria-selected")).toBe("false");
+    expect(input.getAttribute("aria-activedescendant")).toBeNull();
+
+    // Enter must wait until the user explicitly chooses another option.
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).not.toHaveBeenCalled();
+
+    // Selecting with ArrowDown and pressing Enter now executes "Crear organización".
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(afterOptions[0]?.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith("action:create-organization");
+  });
 });
 
 function accessDto(
@@ -573,6 +647,65 @@ describe("useSelectableScopeAccess cache freshness and cancellation", () => {
     await waitFor(() => {
       expect(screen.getByTestId("org-status").textContent).toBe("denied");
     });
+  });
+
+  it("unsubscribes when closed and refreshes expired grants with server denials on reopen", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const grantedOrg = accessDto(orgScope.scope, [ORGANIZATION_PERMISSION.read]);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ results: [grantedOrg] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ results: [accessDto(orgScope.scope, [])] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const entries = [orgScope] as const;
+    const orgKey = workspaceAccessQueryOptions(orgScope.scope).queryKey;
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <ScopeReader entries={entries} open={true} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("org-status").textContent).toBe("allowed");
+    });
+    expect(
+      queryClient.getQueryCache().find({ queryKey: orgKey, exact: true })?.getObserversCount(),
+    ).toBe(1);
+
+    // Closing releases observers so inactive entries are not pinned in cache.
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ScopeReader entries={entries} open={false} />
+      </QueryClientProvider>,
+    );
+    expect(
+      queryClient.getQueryCache().find({ queryKey: orgKey, exact: true })?.getObserversCount(),
+    ).toBe(0);
+
+    // Mark the entry expired past staleTime without explicit invalidation (as if changed in another tab).
+    queryClient.setQueryData(orgKey, grantedOrg, { updatedAt: 1 });
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ScopeReader entries={entries} open={true} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("org-status").textContent).toBe("denied");
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("discards an in-flight batch response that resolves after purgeCachedIdentity", async () => {
