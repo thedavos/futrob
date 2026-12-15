@@ -21,6 +21,7 @@ import {
 } from "../../domain/errors/billing.errors.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
 import type { PlanCatalogPort } from "../../domain/ports/plan-catalog.port.ts";
+import type { PaymentStore } from "../../domain/ports/payment-provider.port.ts";
 import type { PlanRequestRepository } from "../../domain/ports/plan-request.repository.ts";
 import type {
   PlanChangeAuditRepository,
@@ -53,6 +54,7 @@ export class AssignOrganizationPlanUseCase {
       readonly catalog: PlanCatalogPort;
       readonly subscriptions: SubscriptionRepository;
       readonly audit: PlanChangeAuditRepository;
+      readonly payments?: Pick<PaymentStore, "current">;
       readonly requests: PlanRequestRepository;
       readonly transaction: TransactionPort;
       readonly clock: ClockPort;
@@ -107,6 +109,13 @@ export class AssignOrganizationPlanUseCase {
 
     return this.deps.subscriptions.withOrganizationLock(input.organizationId, () =>
       this.deps.transaction.runInTransaction(async () => {
+        if (await this.deps.payments?.current(input.organizationId))
+          return err(
+            new InvalidSubscription({
+              code: "billing.invalid_subscription",
+              message: "Close the provider subscription before manual assignment",
+            }),
+          );
         const before = await this.deps.subscriptions.findForOrganization(input.organizationId);
         const subscription: OrganizationSubscription = {
           id: before?.id ?? this.deps.ids.generate(),

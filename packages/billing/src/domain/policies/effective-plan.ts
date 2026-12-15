@@ -1,10 +1,14 @@
+import { addDays } from "@futrob/shared-kernel";
 import type { Subscription } from "../entities/subscription.ts";
 
-/**
- * Whether a subscription still grants its plan at `now`. `past_due` keeps the plan in
- * Phase 0; grace periods arrive with the payment provider (ADR-0025).
- */
 export function subscriptionGrantsPlan(subscription: Subscription, now: Date): boolean {
+  // Cap automated access even during an outage. Manual grants have no provider period.
+  if (
+    "paidUntil" in subscription &&
+    subscription.paidUntil &&
+    now >= addDays(subscription.paidUntil, 7)
+  )
+    return false;
   switch (subscription.state.status) {
     case "active":
     case "past_due":

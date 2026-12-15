@@ -39,6 +39,7 @@ function serve(input: {
   readonly allowed: boolean;
   /** The organizer bundle carries the request capability; staff do not. */
   readonly canRequest?: boolean;
+  readonly payments?: (body: unknown) => Response;
   readonly plan?: () => Response;
   readonly publicPlans?: () => Response | Promise<Response>;
   readonly planRequest?: (method: string, body: unknown) => Response;
@@ -53,6 +54,18 @@ function serve(input: {
     }
     if (url.pathname === "/api/v1/organizations/org-1/billing/plan" && input.plan) {
       return input.plan();
+    }
+    if (url.pathname === "/api/v1/organizations/org-1/billing/payments") {
+      return (
+        input.payments?.(JSON.parse(String(init?.body))) ??
+        Response.json({
+          enabled: false,
+          provider: null,
+          publicKey: null,
+          order: null,
+          receipts: [],
+        })
+      );
     }
     if (url.pathname === "/api/v1/organizations/org-1/billing/plan-request" && input.planRequest) {
       return input.planRequest(
@@ -86,6 +99,112 @@ afterEach(() => {
 });
 
 describe("organization plan page", () => {
+  it.each(["active", "past_due", "pending"])(
+    "explains Paddle cancellation timing for %s before sending the command",
+    async (phase) => {
+      const user = userEvent.setup();
+      const calls: unknown[] = [];
+      serve({
+        allowed: true,
+        canRequest: true,
+        plan: () => Response.json(proPlanFixture),
+        payments: (body) => {
+          calls.push(body);
+          return Response.json({
+            enabled: true,
+            provider: "paddle",
+            publicKey: null,
+            receipts: [],
+            order: {
+              id: "ord_paid",
+              plan: "pro",
+              phase,
+              ending: false,
+              paidUntil: phase === "pending" ? null : "2026-11-01T00:00:00Z",
+              canManage: false,
+              canCancel: true,
+              url: null,
+            },
+          });
+        },
+      });
+      renderRoute();
+      await screen.findByText("Pago mensual con Paddle");
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(
+        screen.getByText(
+          /compra pendiente.*renovación impaga.*de inmediato.*final del periodo pagado/,
+        ),
+      ).toBeTruthy();
+      expect(calls).not.toContainEqual({ action: "cancel", orderId: "ord_paid" });
+      await user.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
+      await waitFor(() => expect(calls).toContainEqual({ action: "cancel", orderId: "ord_paid" }));
+    },
+  );
+  it("keeps the catalog read-only when payment status fails and restores manual requests after retry", async () => {
+    const user = userEvent.setup();
+    let available = false;
+    serve({
+      allowed: true,
+      canRequest: true,
+      plan: () => Response.json(freePlanFixture),
+      payments: () =>
+        available
+          ? Response.json({
+              enabled: false,
+              provider: null,
+              publicKey: null,
+              order: null,
+              receipts: [],
+            })
+          : Response.json({ code: "billing.payment_provider_unavailable" }, { status: 503 }),
+    });
+    renderRoute();
+    expect(await screen.findByText(/No se pudo confirmar la operación/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Comparar planes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Comparar planes" });
+    expect(await within(dialog).findByText("$9")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /Solicitar/ })).toBeNull();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    available = true;
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("button", { name: "Comparar y solicitar plan" })).toBeTruthy();
+  });
+  it("offers checkout or manual requests according to the server country route", async () => {
+    const user = userEvent.setup();
+    serve({
+      allowed: true,
+      canRequest: true,
+      plan: () => Response.json(freePlanFixture),
+      payments: (body) =>
+        Response.json({
+          enabled: true,
+          provider: JSON.stringify(body).includes('"PE"') ? "stripe" : null,
+          publicKey: null,
+          order: null,
+          receipts: [],
+        }),
+    });
+    renderRoute();
+    const buy = await screen.findByRole("button", { name: /Contratar Pro/ });
+    expect(buy.hasAttribute("disabled")).toBe(true);
+    await user.click(screen.getByRole("checkbox", { name: /Acepto los términos/ }));
+    expect(buy.hasAttribute("disabled")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Solicitar Pro" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Comparar planes" }));
+    const comparison = await screen.findByRole("dialog", { name: "Comparar planes" });
+    expect(await within(comparison).findByText("$9")).toBeTruthy();
+    expect(within(comparison).queryByRole("button", { name: /Solicitar/ })).toBeNull();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const country = screen.getByLabelText(/País de facturación/);
+    await user.clear(country);
+    await user.type(country, "br");
+    await user.click(await screen.findByRole("button", { name: "Comparar y solicitar plan" }));
+    const manual = await screen.findByRole("dialog", { name: "Comparar planes" });
+    expect(await within(manual).findByRole("button", { name: "Solicitar Pro" })).toBeTruthy();
+  });
   it("reserves the plan layout while loading, keeps status outside aria-busy, and hides the provisional table", async () => {
     render(
       <I18nProvider initialLocale="es">

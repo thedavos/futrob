@@ -25,6 +25,14 @@ function senderAnswering(response: Response) {
 }
 
 describe("ResendEmailSender", () => {
+  it("associates a delivery observation only with the requested message", async () => {
+    const { sender } = senderAnswering(Response.json({ id: "re_1", last_event: "delivered" }));
+    expect(await sender.lastEvent("re_1")).toBe("delivered");
+    expect(await sender.lastEvent("re_2")).toBeNull();
+    expect(
+      await senderAnswering(new Response(null, { status: 403 })).sender.lastEvent("re_1"),
+    ).toBeNull();
+  });
   it("retries a 409 for a concurrent request with the key, and ends one for another body", async () => {
     const concurrent = senderAnswering(
       Response.json({ name: "concurrent_idempotent_requests" }, { status: 409 }),

@@ -1,4 +1,5 @@
 import type {
+  DisputeRow,
   ExploreCompetitionsQuery,
   ListOrganizationAuditQuery,
   OrganizationInvitationStatusDto,
@@ -109,6 +110,14 @@ export const queryKeys = {
     playerPlus: (actorId: string) => [...queryKeys.billing.all, "player-plus", actorId] as const,
     playerPlan: () => [...queryKeys.billing.all, "player-plan"] as const,
     plan: (organizationId: string) => [...queryKeys.billing.all, "plan", organizationId] as const,
+    payments: (organizationId: string) =>
+      [...queryKeys.billing.all, "payments", organizationId] as const,
+    paymentStatus: (organizationId: string, country: string) =>
+      [...queryKeys.billing.payments(organizationId), country] as const,
+    disputes: () => [...queryKeys.billing.all, "disputes"] as const,
+    disputeList: (offset: number) => [...queryKeys.billing.disputes(), "list", offset] as const,
+    disputeReport: ({ provider, externalId }: Pick<DisputeRow, "provider" | "externalId">) =>
+      [...queryKeys.billing.disputes(), "report", provider, externalId] as const,
     /** Anonymous plan catalog (`/public/plans`); the same for every actor. */
     publicPlans: () => [...queryKeys.billing.all, "public-plans"] as const,
     /** Superuser queue of organizations waiting for a plan. */

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { WarningIcon } from "@phosphor-icons/react";
 import type { GetOrganizationPlanResponse, RequestablePlanKey } from "@futrob/api-contracts";
@@ -72,7 +72,9 @@ export function PlanSummaryCard({
   plan,
   catalog,
   request,
+  payments,
 }: {
+  readonly payments?: (manual: ReactNode, comparison: ReactNode) => ReactNode;
   readonly plan: Plan;
   readonly catalog?: PublicPlanCatalogState;
   readonly request?: PlanRequestControls;
@@ -98,6 +100,52 @@ export function PlanSummaryCard({
     }
   })();
 
+  const actions = (allowManual: boolean) => (
+    <>
+      <div {...applyStyles(styles.actions)}>
+        {pending && request?.canRequest ? (
+          <Button
+            disabled={request.busy}
+            onClick={() => request.onCancel()}
+            type="button"
+            variant="outline"
+          >
+            {t("billing.request.cancel")}
+          </Button>
+        ) : null}
+        {allowManual && !pending && options.length > 0 && request?.canRequest ? (
+          <Button disabled={request.busy} onClick={() => setCompareOpen(true)} type="button">
+            {t("billing.compare.open")}
+          </Button>
+        ) : (
+          <Button onClick={() => setCompareOpen(true)} type="button" variant="outline">
+            {t("billing.compare.viewPlans")}
+          </Button>
+        )}
+      </div>
+      {!request?.canRequest && (pending || options.length > 0) ? (
+        <Caption>{t("billing.request.staffOnly")}</Caption>
+      ) : null}
+      {!allowManual ? null : options.length === 0 ? (
+        <Caption>
+          {t("billing.plan.topPlan")}{" "}
+          <TextLink render={<Link to="/pricing" />}>{t("billing.plan.compare")}</TextLink>
+        </Caption>
+      ) : (
+        <Caption>
+          {t("billing.request.hint")}{" "}
+          <TextLink render={<Link to="/pricing" />}>{t("billing.plan.compare")}</TextLink>
+        </Caption>
+      )}
+      <PlanCompareDialog
+        catalog={catalog}
+        onOpenChange={setCompareOpen}
+        open={compareOpen}
+        plan={plan}
+        request={allowManual ? request : undefined}
+      />
+    </>
+  );
   return (
     <Card aria-labelledby={headingId} {...applyStyles(styles.panel)}>
       <CardHeader className={styles.header}>
@@ -133,48 +181,10 @@ export function PlanSummaryCard({
             </AlertDescription>
           </Alert>
         ) : null}
-        <div {...applyStyles(styles.actions)}>
-          {pending && request?.canRequest ? (
-            <Button
-              disabled={request.busy}
-              onClick={() => request.onCancel()}
-              type="button"
-              variant="outline"
-            >
-              {t("billing.request.cancel")}
-            </Button>
-          ) : null}
-          {!pending && options.length > 0 && request?.canRequest ? (
-            <Button disabled={request.busy} onClick={() => setCompareOpen(true)} type="button">
-              {t("billing.compare.open")}
-            </Button>
-          ) : (
-            <Button onClick={() => setCompareOpen(true)} type="button" variant="outline">
-              {t("billing.compare.viewPlans")}
-            </Button>
-          )}
-        </div>
-        {!request?.canRequest && (pending || options.length > 0) ? (
-          <Caption>{t("billing.request.staffOnly")}</Caption>
-        ) : null}
-        {options.length === 0 ? (
-          <Caption>
-            {t("billing.plan.topPlan")}{" "}
-            <TextLink render={<Link to="/pricing" />}>{t("billing.plan.compare")}</TextLink>
-          </Caption>
-        ) : (
-          <Caption>
-            {t("billing.request.hint")}{" "}
-            <TextLink render={<Link to="/pricing" />}>{t("billing.plan.compare")}</TextLink>
-          </Caption>
-        )}
-        <PlanCompareDialog
-          catalog={catalog}
-          onOpenChange={setCompareOpen}
-          open={compareOpen}
-          plan={plan}
-          request={request}
-        />
+        {payments
+          ? payments(pending ? null : actions(true), pending ? null : actions(false))
+          : null}
+        {!payments || pending ? actions(true) : null}
       </CardContent>
     </Card>
   );

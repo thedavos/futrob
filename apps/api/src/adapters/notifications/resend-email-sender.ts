@@ -29,6 +29,22 @@ export class ResendEmailSender implements EmailSenderPort {
     },
   ) {}
 
+  async lastEvent(id: string): Promise<string | null> {
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) return null;
+    const response = await this.deps
+      .fetcher(RESEND_EMAILS_URL + "/" + id, {
+        headers: { Authorization: "Bearer " + this.deps.apiKey },
+        redirect: "error",
+        signal: AbortSignal.timeout(this.deps.timeoutMs),
+      })
+      .catch(() => null);
+    if (!response?.ok) return null;
+    const result = z
+      .object({ id: z.literal(id), last_event: z.string().regex(/^[a-z_]{1,40}$/) })
+      .safeParse(await response.json().catch(() => null));
+    return result.success ? result.data.last_event : null;
+  }
+
   async send(message: EmailMessage) {
     let response: Response;
     try {

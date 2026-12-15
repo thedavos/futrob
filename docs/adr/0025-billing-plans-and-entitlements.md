@@ -177,7 +177,7 @@ ninguna organización. Si su coste lo requiere, se limitará con el entitlement 
 
 ## Estado de implementación y evidencia
 
-Implementado en el checkout (Fase 0). Sin despliegue ni proveedor de pagos.
+La Fase 0 se mantiene como opción predeterminada. La [integración de pagos de la Fase 1](../payments.md) se activa por configuración y aplica siete días de gracia a partir del vencimiento del periodo pagado.
 
 - Dominio y casos de uso: [`packages/billing`](/packages/billing/src/index.ts); gates en
   [competitions](/packages/competitions/src/domain/ports/competition-plan-limits.port.ts),

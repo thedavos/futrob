@@ -18,3 +18,4 @@ export function isOrganizationPlanKey(value: string): value is OrganizationPlanK
 export function isActorAddOnKey(value: string): value is ActorAddOnKey {
   return ACTOR_ADD_ON_KEYS.some((key) => key === value);
 }
+export const MONTHLY_PRICE_USD = { free: 0, pro: 9, league: 29 } as const;

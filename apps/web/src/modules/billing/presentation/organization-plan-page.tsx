@@ -26,6 +26,7 @@ import {
   type PlanRequestControls,
   type PublicPlanCatalogState,
 } from "./organization-plan-sections.tsx";
+import { PaymentControls } from "./payment-controls.tsx";
 import { OrganizationPlanSkeleton } from "./organization-plan-skeleton.tsx";
 import { styles } from "./organization-plan.styles.ts";
 
@@ -38,6 +39,7 @@ export type OrganizationPlanState =
       readonly plan: GetOrganizationPlanResponse;
       readonly catalog?: PublicPlanCatalogState;
       readonly request?: PlanRequestControls;
+      readonly showPayments?: boolean;
       /** A background refresh failed; the last plan stays on screen. */
       readonly refreshRetry?: () => void;
     };
@@ -101,6 +103,7 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
         kind: "ready",
         plan: read.value,
         catalog,
+        showPayments: caps.request,
         request,
         refreshRetry: query.isRefetchError ? () => void query.refetch() : undefined,
       };
@@ -165,6 +168,18 @@ export function OrganizationPlanPageView({
                     catalog={state.catalog}
                     plan={state.plan}
                     request={state.request}
+                    payments={
+                      state.showPayments
+                        ? (manual, comparison) => (
+                            <PaymentControls
+                              key={organizationId}
+                              organizationId={organizationId}
+                              manual={manual}
+                              comparison={comparison}
+                            />
+                          )
+                        : undefined
+                    }
                   />
                   <PlanFeaturesCard plan={state.plan} />
                   {state.plan.plan.key !== "free" ? (

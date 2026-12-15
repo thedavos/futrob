@@ -28,7 +28,11 @@ export const LEGAL_DOCUMENTS = {
     sections: [
       {
         titleKey: "legal.terms.service.title",
-        bodyKeys: ["legal.terms.service.body"],
+        bodyKeys: [
+          "legal.terms.service.body",
+          "legal.refunds.current.body",
+          "legal.refunds.charges.body",
+        ],
       },
       {
         titleKey: "legal.terms.accounts.title",

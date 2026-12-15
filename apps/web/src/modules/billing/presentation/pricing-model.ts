@@ -1,3 +1,4 @@
+import { MONTHLY_PRICE_USD } from "@futrob/billing";
 import type { OrganizationPlan } from "@futrob/api-contracts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PLAN_FORMAT_LABEL } from "./plan-copy.ts";
@@ -12,15 +13,6 @@ export interface PlanFeatureRow {
   readonly label: string;
   readonly status: PlanFeatureStatus;
 }
-
-/**
- * List prices in USD. They are display-only and live here, not in the catalog: billing has no
- * payment provider yet (ADR-0025), and `product/pricing-plans.md` records them as a hypothesis.
- */
-const MONTHLY_PRICE_USD = { free: 0, pro: 9, league: 29 } as const satisfies Record<
-  OrganizationPlan["key"],
-  number
->;
 
 export function planPrice(plan: OrganizationPlan): string {
   return `$${MONTHLY_PRICE_USD[plan.key]}`;

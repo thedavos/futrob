@@ -68,7 +68,16 @@ export type {
   QuotaConsumptionRequest,
   QuotaLedgerPort,
 } from "./domain/ports/quota-ledger.port.ts";
-export type { PaymentProviderPort } from "./domain/ports/payment-provider.port.ts";
+export type {
+  PaymentProviderPort,
+  PaymentStore,
+  PaymentOrder,
+  Processor,
+  PaidPlan,
+  PaymentSnapshot,
+  Receipt,
+  CardRegistration,
+} from "./domain/ports/payment-provider.port.ts";
 
 export {
   CheckOrganizationFeatureUseCase,
@@ -102,4 +111,15 @@ export {
 } from "./application/request-organization-plan/request-organization-plan.use-case.ts";
 export { CancelOrganizationPlanRequestUseCase } from "./application/cancel-organization-plan-request/cancel-organization-plan-request.use-case.ts";
 export { ListPendingPlanRequestsUseCase } from "./application/list-pending-plan-requests/list-pending-plan-requests.use-case.ts";
+export { CheckoutDeclined } from "./domain/errors/billing.errors.ts";
+export * from "./application/payments/payments.use-case.ts";
+export { MONTHLY_PRICE_USD } from "./domain/value-objects/plan-key.ts";
+export * from "./domain/policies/checkout-consent.ts";
+export { disputeReview, STRIPE_RESPONSE_STATUS } from "./domain/policies/dispute-review.ts";
+export type * from "./domain/ports/dispute-register.port.ts";
+export {
+  ManageDisputes,
+  type ManageDisputesInput,
+  type ManageDisputesResult,
+} from "./application/manage-disputes/manage-disputes.use-case.ts";
 export { PlayerPlus, type PlayerPlusStore } from "./application/player-plus/player-plus.ts";
