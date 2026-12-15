@@ -17,6 +17,8 @@ export {
   ETAG_HEADER,
   IF_NONE_MATCH_HEADER,
   NOT_MODIFIED_HEADERS,
+  notModifiedHeaders,
+  type ReadableHeaders,
   PRIVATE_REVALIDATE_CACHE_CONTROL,
   forbidsStorage,
   ifNoneMatchSatisfied,

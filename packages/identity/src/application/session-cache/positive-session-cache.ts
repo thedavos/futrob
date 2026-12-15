@@ -75,7 +75,10 @@ export class PositiveSessionCache<T extends CachedSession> {
   /** Local time of the last local invalidation per key. */
   private readonly invalidatedAt = new Map<string, number>();
   private cursor: number | null = null;
+  /** Local time the last successful feed read was requested (not answered). */
   private syncedAt: number | null = null;
+  /** Local time of the last failed feed read; the feed is not retried for a sync interval. */
+  private failedAt: number | null = null;
   private epoch = 0;
   private inFlightSync: Promise<boolean> | null = null;
 
@@ -95,8 +98,14 @@ export class PositiveSessionCache<T extends CachedSession> {
     const entry = this.entries.get(key);
     if (entry) {
       const fresh = this.isLive(entry) && (await this.ensureSynced());
-      // The sync may have forgotten the entry (truncated feed) or recorded its revocation.
-      if (fresh && this.entries.get(key) === entry && !this.isRevoked(entry)) {
+      // The sync may have forgotten the entry (truncated feed) or recorded its revocation, and a
+      // slow feed must not stretch the entry past its TTL or the session's expiry.
+      if (
+        fresh &&
+        this.entries.get(key) === entry &&
+        !this.isRevoked(entry) &&
+        this.isLive(entry)
+      ) {
         return entry.value;
       }
       if (this.entries.get(key) === entry) this.entries.delete(key);
@@ -116,6 +125,8 @@ export class PositiveSessionCache<T extends CachedSession> {
   invalidate(key: string): void {
     const now = this.now();
     this.entries.delete(key);
+    // Re-insert so the map stays in time order and the pruning below can stop early.
+    this.invalidatedAt.delete(key);
     this.invalidatedAt.set(key, now);
     for (const [stale, at] of this.invalidatedAt) {
       if (now - at <= this.ttlMs * 2) break;
@@ -168,24 +179,36 @@ export class PositiveSessionCache<T extends CachedSession> {
     }
   }
 
+  private isSyncFresh(): boolean {
+    return this.syncedAt !== null && this.now() - this.syncedAt < this.syncIntervalMs;
+  }
+
   private async ensureSynced(): Promise<boolean> {
-    if (this.syncedAt !== null && this.now() - this.syncedAt < this.syncIntervalMs) return true;
-    if (!this.shareSync) return this.sync();
+    if (this.isSyncFresh()) return true;
+    // A failing feed costs one lookup per request, not a feed read plus a lookup: until the
+    // interval passes the cache answers nothing and every request asks `apps/auth`.
+    if (this.failedAt !== null && this.now() - this.failedAt < this.syncIntervalMs) return false;
+    if (!this.shareSync) return (await this.sync()) && this.isSyncFresh();
     this.inFlightSync ??= this.sync().finally(() => {
       this.inFlightSync = null;
     });
-    return this.inFlightSync;
+    return (await this.inFlightSync) && this.isSyncFresh();
   }
 
   private async sync(): Promise<boolean> {
+    // The read reflects the database as of (about) when it was sent, so its age counts from
+    // here: a slow answer must not open a fresh window for revocations it could not see.
+    const requestedAt = this.now();
     let batch;
     try {
       batch = await this.feed.read(this.cursor === null ? null : new Date(this.cursor));
     } catch {
       // Invalidation cannot be confirmed: serve nothing until a sync succeeds.
       this.syncedAt = null;
+      this.failedAt = this.now();
       return false;
     }
+    this.failedAt = null;
     const serverTime = batch.serverTime.getTime();
     if (batch.truncated) {
       this.entries.clear();
@@ -202,7 +225,7 @@ export class PositiveSessionCache<T extends CachedSession> {
       if (at < serverTime - REVOCATION_MEMORY_MS) this.revokedAt.delete(userId);
     }
     this.cursor = Math.max(this.cursor ?? Number.NEGATIVE_INFINITY, serverTime);
-    this.syncedAt = this.now();
+    this.syncedAt = Math.max(this.syncedAt ?? Number.NEGATIVE_INFINITY, requestedAt);
     return true;
   }
 }

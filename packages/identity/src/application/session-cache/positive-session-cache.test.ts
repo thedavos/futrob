@@ -192,11 +192,66 @@ describe("PositiveSessionCache (#407)", () => {
     await cache.resolve("fp-1", lookup);
     await cache.resolve("fp-1", lookup);
     expect(lookup).toHaveBeenCalledTimes(3);
+    // A failing feed is not retried on every request: one failed read, then straight to auth.
+    expect(db.reads).toHaveBeenCalledTimes(1);
 
     db.setDown(false);
     db.advance(1_000);
     await cache.resolve("fp-1", lookup);
-    expect(lookup).toHaveBeenCalledTimes(3);
+    expect(lookup).toHaveBeenCalledTimes(4);
+    expect(db.reads).toHaveBeenCalledTimes(1);
+
+    db.advance(SESSION_CACHE_SYNC_INTERVAL_MS);
+    await cache.resolve("fp-1", lookup);
+    expect(lookup).toHaveBeenCalledTimes(4);
+    expect(db.reads).toHaveBeenCalledTimes(2);
+  });
+
+  it("never lets a slow feed answer stretch a session's expiry or the sync window", async () => {
+    const db = authDatabase();
+    let release: () => void = () => undefined;
+    let gate = Promise.resolve();
+    const hold = () => {
+      gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    };
+    const cache = new PositiveSessionCache<Session>({
+      clock: db.clock,
+      feed: {
+        async read(since) {
+          await gate;
+          return db.feed.read(since);
+        },
+      },
+    });
+
+    // The session expires at 8 s; the hit starts at 1 s and the feed answers at 9 s.
+    const expiring = vi.fn(async () => session("actor-1", 8_000));
+    await cache.resolve("fp-1", expiring);
+    db.advance(1_000);
+    hold();
+    const late = cache.resolve("fp-1", expiring);
+    db.advance(8_000);
+    release();
+    await late;
+    expect(expiring).toHaveBeenCalledTimes(2);
+
+    // A read sent at 9 s and answered past the sync interval opens no window of hits.
+    const lookup = vi.fn(async () => session("actor-2"));
+    await cache.resolve("fp-2", lookup);
+    db.advance(SESSION_CACHE_SYNC_INTERVAL_MS);
+    hold();
+    const slow = cache.resolve("fp-2", lookup);
+    db.advance(SESSION_CACHE_SYNC_INTERVAL_MS);
+    release();
+    await slow;
+    expect(lookup).toHaveBeenCalledTimes(2);
+    const readsBefore = db.reads.mock.calls.length;
+    db.advance(1);
+    await cache.resolve("fp-2", lookup);
+    expect(db.reads.mock.calls.length).toBe(readsBefore + 1);
+    expect(lookup).toHaveBeenCalledTimes(2);
   });
 
   it("shares one feed read between concurrent hits and forgets everything on a truncated feed", async () => {

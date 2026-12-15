@@ -842,6 +842,18 @@ describe("public portal reads", () => {
     expect(revalidated.headers.get("cache-control")).toBe(PUBLIC_READ_CACHE_CONTROL);
     expect(revalidated.headers.get("content-type")).toBeNull();
 
+    // A browser on an allowed origin revalidates too: the 304 keeps the CORS grant of the 200.
+    const origin = { Origin: "http://localhost:3000" };
+    const crossOrigin = await app.request(path, { headers: origin });
+    expect(crossOrigin.headers.get("access-control-allow-origin")).toBe(origin.Origin);
+    const crossRevalidated = await app.request(path, {
+      headers: { ...origin, "If-None-Match": crossOrigin.headers.get("etag") ?? "" },
+    });
+    expect(crossRevalidated.status).toBe(304);
+    expect(await crossRevalidated.text()).toBe("");
+    expect(crossRevalidated.headers.get("access-control-allow-origin")).toBe(origin.Origin);
+    expect(crossRevalidated.headers.get("access-control-expose-headers")).toContain("ETag");
+
     // A visible change (paused) is a new representation, whatever the stored revisions say.
     expect((await privateRequest(`${base}/pause`, { method: "POST" })).status).toBe(200);
     const changed = await app.request(path, { headers: { "If-None-Match": etag ?? "" } });

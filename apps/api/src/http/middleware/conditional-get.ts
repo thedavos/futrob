@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import {
   ETAG_HEADER,
   IF_NONE_MATCH_HEADER,
-  NOT_MODIFIED_HEADERS,
+  notModifiedHeaders,
   REQUEST_ID_HEADER,
   forbidsStorage,
   ifNoneMatchSatisfied,
@@ -67,11 +67,8 @@ export function conditionalGet(options: ConditionalGetOptions = {}) {
     appendVary(response.headers, options.vary ?? []);
 
     if (!ifNoneMatchSatisfied(c.req.header(IF_NONE_MATCH_HEADER), etag)) return;
-    const headers = new Headers();
-    for (const name of [...NOT_MODIFIED_HEADERS, REQUEST_ID_HEADER]) {
-      const value = response.headers.get(name);
-      if (value !== null) headers.set(name, value);
-    }
+    // CORS headers granted before `next()` ride along: a cross-origin 304 needs them.
+    const headers = notModifiedHeaders(response.headers, [REQUEST_ID_HEADER]);
     // Not awaited: cancelling one branch of a cloned (teed) body can wait for the other branch.
     void response.body?.cancel().catch(() => undefined);
     // Hono copies the previous response's headers into a replacement (Content-Length included),

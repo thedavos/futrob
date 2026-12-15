@@ -1,5 +1,6 @@
 import { PositiveSessionCache, type SessionRevocationFeedPort } from "@futrob/identity";
 import { z } from "zod";
+import { AuthServiceUnavailableError } from "./auth-errors.ts";
 
 /** A `get-session` answer the Worker may reuse for a few seconds (#407, ADR-0036). */
 export interface WebCachedSession {
@@ -29,9 +30,20 @@ export function createAuthRevocationFeed(
   return {
     async read(since) {
       const query = since ? `?since=${encodeURIComponent(since.toISOString())}` : "";
-      const response = await get(`${SESSION_REVOCATIONS_PATH}${query}`);
-      if (!response.ok) throw new Error(`session revocations returned HTTP ${response.status}`);
-      const parsed = revocationFeedSchema.parse(await response.json());
+      const unavailable = (message: string) =>
+        new AuthServiceUnavailableError({ code: "auth.unavailable", message });
+      let response: Response;
+      try {
+        response = await get(`${SESSION_REVOCATIONS_PATH}${query}`);
+      } catch {
+        throw unavailable("Session revocation feed request failed");
+      }
+      if (!response.ok) {
+        throw unavailable(`Session revocation feed returned HTTP ${response.status}`);
+      }
+      const feed = revocationFeedSchema.safeParse(await response.json().catch(() => null));
+      if (!feed.success) throw unavailable("Session revocation feed answered an unexpected body");
+      const parsed = feed.data;
       return {
         serverTime: new Date(parsed.serverTime),
         revocations: parsed.revocations.map(({ userId, revokedAt }) => ({

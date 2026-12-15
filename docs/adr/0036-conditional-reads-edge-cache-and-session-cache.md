@@ -46,15 +46,19 @@ Restricciones:
   estadísticas (`standings`, `rankings`, `team-statistics`, `team-performance-ranking` y
   `/players/me/statistics`), que pasan a `private, no-cache` con
   `Vary: Authorization, x-futrob-actor-id`.
-- El `304` copia solo `Cache-Control`, `Content-Location`, `Date`, `ETag`, `Expires`, `Vary`
-  y `X-Request-ID`, sin cuerpo.
+- El `304` copia solo `Cache-Control`, `Content-Location`, `Date`, `ETag`, `Expires`, `Vary`,
+  `X-Request-ID` y las cabeceras CORS ya concedidas al origen (`notModifiedHeaders`), sin
+  cuerpo: sin `Access-Control-Allow-Origin` el navegador rechaza el `304` como error de red.
 - El BFF web repite el patrón para el navegador (`privateConditionalRead`,
   `withConditionalGet`): calcula el `ETag` sobre la respuesta ya autorizada, con
   `Vary: Cookie` en las privadas.
 - `@futrob/sdk` acepta `conditionalReads: { store, partition }` (opt-in). Guarda pares
   `ETag`/cuerpo por partición (actor, servicio o anónimo) y URL, envía `If-None-Match` y ante
-  un `304` vuelve a validar el cuerpo guardado con el schema. Un `304` sin entrada enviada es
-  un error; 401/403/404/410 borran la entrada. El BFF lo usa con un almacén LRU en memoria
+  un `304` vuelve a validar el cuerpo guardado con el schema; si el schema ya no lo acepta,
+  borra la entrada y repite la lectura una vez sin validador. Un `304` sin entrada enviada es
+  un error, y un `If-None-Match` propio del llamador (opciones o `getExtraHeaders`) nunca se
+  combina con el del SDK ni se responde con un cuerpo guardado; 401/403/404/410 borran la
+  entrada. El BFF lo usa con un almacén LRU en memoria
   (256 entradas, 4 MiB); móvil y CLI no lo activan.
 
 ### 2. Caché de páginas públicas en `caches.default`, antes de los loaders
@@ -68,7 +72,8 @@ Restricciones:
   cookie que no sea neutral (`futrob_locale` y cookies de bot de Cloudflare) o una
   `Authorization` hacen que la petición vaya directa al render, sin consultar la caché.
 - Clave: `origin` (host) + id de despliegue (`CF_VERSION_METADATA`) + idioma efectivo + ruta +
-  consulta ordenada. Un despliegue nuevo no sirve HTML viejo con assets que ya no existen.
+  consulta ordenada. El idioma se resuelve de `futrob_locale` decodificado igual que lo lee el
+  render (`getCookie`), así que dos codificaciones del mismo valor comparten la copia. Un despliegue nuevo no sirve HTML viejo con assets que ya no existen.
 - Se guarda solo un `200 text/html` sin `Set-Cookie` y sin `no-store`/`private`/`no-cache`,
   con `public, max-age=0, s-maxage=30` y su `ETag`. Un error degradado del loader marca la
   respuesta `no-store`. El hit responde `x-futrob-edge-cache: hit` y `304` si el validador
@@ -82,7 +87,8 @@ Restricciones:
   navegador y la CDN revalidan en cada uso; la ruta aplica la puerta de publicación y la
   versión **antes** de responder `304` o de leer bytes.
 - Los bytes se guardan en `caches.default` con clave `ruta + ?v=versión`, que solo se consulta
-  después de la puerta. Retirar la publicación o reemplazar la imagen deja de servirla en
+  después de la puerta. En un miss los bytes salen al visitante a la vez que se escribe la copia
+  (`tee` + `waitUntil`). Retirar la publicación o reemplazar la imagen deja de servirla en
   todos los PoP en la siguiente petición, sin purgas: la copia vieja queda inaccesible y
   caduca sola (24 h).
 
@@ -97,17 +103,21 @@ Restricciones:
 - **Revocación entre réplicas e isolates.** Un trigger de Postgres sobre `auth_sessions`
   (migración `0081`) inserta en `auth_session_revocations` en la misma transacción cada sesión
   borrada (cierre de sesión, `revokeSessions`, cascada de borrado de identidad), con token o
-  usuario cambiados o con expiración acortada. `apps/auth` lo expone en
+  usuario cambiados o con expiración acortada. Otro trigger sobre `auth_users` registra también
+  los cambios de nombre, porque la caché web guarda el nombre visible. `apps/auth` lo expone en
   `GET /internal/sessions/revocations?since=` (secreto interno o de proxy, `no-store`), con
   cursor en hora de la base y un margen de 30 s para transacciones lentas.
-- Un hit exige haber leído el feed en los últimos 5 s y que no haya revocación del usuario
-  posterior al inicio de la consulta. Si el feed falla, la caché no responde nada y cada
-  petición va a `apps/auth` (fallback). Un feed truncado vacía la caché. Una consulta en
+- Un hit exige una lectura del feed **enviada** en los últimos 5 s (una respuesta lenta no abre
+  una ventana nueva), que no haya revocación del usuario posterior al inicio de la consulta y
+  que la entrada siga vigente después de esperar al feed. Si el feed falla, la caché no
+  responde nada y cada petición va a `apps/auth` (fallback); el feed no se reintenta hasta
+  pasado el intervalo, así que un feed caído cuesta una consulta por petición, no dos. Un feed truncado vacía la caché. Una consulta en
   vuelo durante una revocación o invalidación local no se guarda.
 - Las acciones locales invalidan al instante: el proxy web borra la huella antes y después de
   cada `POST` a `/api/auth/*`, y `apps/api` olvida las sesiones del actor antes y después de
   `revokeAll`/`eraseIdentity`.
-- Peor caso para que una revocación se vea en otra réplica: unos 5 s tras el commit.
+- Peor caso para que una revocación se vea en otra réplica: unos 5 s tras el commit. Los errores
+  del feed son `TaggedError` (`auth.internal_unavailable` en el API, `auth.unavailable` en web).
 
 ## Consecuencias
 

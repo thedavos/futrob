@@ -5,3 +5,9 @@ export async function getWorkerBindings(): Promise<WorkerBindings> {
   const { getWorkerEnv } = await import("../adapters/auth/worker-env.ts");
   return getWorkerEnv();
 }
+
+/** Workers `waitUntil`, for work that must not hold the response back. */
+export async function getWorkerWaitUntil(): Promise<(task: Promise<unknown>) => void> {
+  const { workerWaitUntil } = await import("../adapters/auth/worker-env.ts");
+  return workerWaitUntil;
+}

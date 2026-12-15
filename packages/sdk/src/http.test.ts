@@ -291,6 +291,54 @@ describe("HttpClient conditional reads (#407)", () => {
     await expect(failure).rejects.toMatchObject({ status: 304 });
   });
 
+  it("leaves a caller's own validator alone and never answers its 304 with a stored body", async () => {
+    const store = createMemoryConditionalReadStore();
+    const server = recordingServer([
+      () => ok({ standings: 1 }, 'W/"sdk"'),
+      () => notModified('W/"caller"'),
+    ]);
+    let extra: Record<string, string> = {};
+    const client = new HttpClient({
+      baseUrl: base,
+      fetchImpl: server.fetchImpl,
+      getExtraHeaders: () => extra,
+      conditionalReads: { store, partition: () => "actor-1" },
+    });
+
+    await client.request({ path: "/stats", method: "GET", parse });
+    extra = { "if-none-match": 'W/"caller"' };
+    const failure = client.request({ path: "/stats", method: "GET", parse });
+    await expect(failure).rejects.toMatchObject({ status: 304 });
+    expect(server.sent).toEqual([null, 'W/"caller"']);
+  });
+
+  it("forgets a stored body the schema rejects and reads the full answer once", async () => {
+    const store = createMemoryConditionalReadStore();
+    const server = recordingServer([
+      () => ok({ version: 1 }, 'W/"a"'),
+      () => notModified('W/"a"'),
+      () => ok({ version: 2 }, 'W/"b"'),
+    ]);
+    let schema = 1;
+    const strict = (data: HttpResponseBody) => {
+      if ((data as { version: number }).version < schema) throw new Error("outdated shape");
+      return data;
+    };
+    const client = new HttpClient({
+      baseUrl: base,
+      fetchImpl: server.fetchImpl,
+      conditionalReads: { store, partition: () => "actor-1" },
+    });
+
+    await client.request({ path: "/stats", method: "GET", parse: strict });
+    schema = 2;
+    expect(await client.request({ path: "/stats", method: "GET", parse: strict })).toEqual({
+      version: 2,
+    });
+    expect(server.sent).toEqual([null, 'W/"a"', null]);
+    expect(store.get("actor-1\nhttps://api.futrob.test/stats")?.etag).toBe('W/"b"');
+  });
+
   it("evicts the least recently used entry beyond its bounds", async () => {
     const store = createMemoryConditionalReadStore({ maxEntries: 2 });
     store.set("a", { etag: 'W/"a"', body: "{}" });

@@ -1,7 +1,7 @@
 import {
   ETAG_HEADER,
   IF_NONE_MATCH_HEADER,
-  NOT_MODIFIED_HEADERS,
+  notModifiedHeaders,
   PRIVATE_REVALIDATE_CACHE_CONTROL,
   REQUEST_ID_HEADER,
   forbidsStorage,
@@ -23,12 +23,10 @@ export async function representationEtag(body: string): Promise<string> {
 
 /** A bodiless `304` that repeats the validator headers RFC 9110 asks for. */
 export function notModifiedResponse(from: Response): Response {
-  const headers = new Headers();
-  for (const name of [...NOT_MODIFIED_HEADERS, REQUEST_ID_HEADER]) {
-    const value = from.headers.get(name);
-    if (value !== null) headers.set(name, value);
-  }
-  return new Response(null, { status: 304, headers });
+  return new Response(null, {
+    status: 304,
+    headers: notModifiedHeaders(from.headers, [REQUEST_ID_HEADER]),
+  });
 }
 
 function isRevalidatable(request: Request, response: Response): boolean {

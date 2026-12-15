@@ -177,6 +177,35 @@ describe("servePublicMedia", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it("streams the first bytes without waiting for the edge copy to be written (#407)", async () => {
+    const { cache, entries } = memoryEdgeCache();
+    let finishPut: () => void = () => undefined;
+    const slowCache: EdgeCache = {
+      match: cache.match,
+      put: async (request, response) => {
+        await new Promise<void>((resolve) => {
+          finishPut = resolve;
+        });
+        await cache.put(request, response);
+      },
+    };
+    const tasks: Promise<unknown>[] = [];
+    const response = await servePublicMedia({
+      bucket: bucketWith({ [KEY]: "png-bytes" }),
+      cache: slowCache,
+      request: new Request(MEDIA_URL),
+      version: VERSION,
+      resolve: resolvesTo(KEY),
+      waitUntil: (task) => tasks.push(task),
+    });
+
+    expect(await response.text()).toBe("png-bytes");
+    expect(entries.size).toBe(0);
+    finishPut();
+    await Promise.all(tasks);
+    expect(entries.size).toBe(1);
+  });
+
   it("answers 503 without asking the API when the media bucket is not bound", async () => {
     let asked = false;
     const response = await servePublicMedia({

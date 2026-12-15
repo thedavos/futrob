@@ -66,7 +66,8 @@ export function edgePageCacheKey(request: Request, deployment: string): string |
     const value = url.searchParams.get(name);
     if (value !== null) search.set(name, value);
   }
-  const locale = resolveLocale(cookies.find(({ name }) => name === LOCALE_COOKIE)?.value);
+  const localeCookie = cookies.find(({ name }) => name === LOCALE_COOKIE)?.value;
+  const locale = resolveLocale(localeCookie === undefined ? undefined : decodeCookie(localeCookie));
   const query = search.toString();
   return `${url.origin}/__edge-page/${encodeURIComponent(deployment)}/${locale}${url.pathname}${query ? `?${query}` : ""}`;
 }
@@ -99,6 +100,19 @@ function parseCookieNames(header: string | null): { name: string; value: string 
         ? { name: pair, value: "" }
         : { name: pair.slice(0, separator).trim(), value: pair.slice(separator + 1).trim() };
     });
+}
+
+/**
+ * A cookie value as `getCookie` (cookie-es) hands it to the root loader: percent-decoded when it
+ * decodes, raw otherwise. The key must resolve the locale exactly as the render will.
+ */
+function decodeCookie(value: string): string {
+  if (!value.includes("%")) return value;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 function isStorablePage(response: Response): boolean {

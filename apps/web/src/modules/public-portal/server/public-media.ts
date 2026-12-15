@@ -40,6 +40,8 @@ export async function servePublicMedia(input: {
   readonly version: string | null;
   readonly request?: Request;
   readonly cache?: EdgeCache;
+  /** Stores the edge copy after the response; without it the copy is stored before answering. */
+  readonly waitUntil?: (task: Promise<unknown>) => void;
 }): Promise<Response> {
   if (!input.bucket) return empty(503);
   let resolved: ResolvePublicMediaResponse;
@@ -69,12 +71,15 @@ export async function servePublicMedia(input: {
 
   const response = await readMedia(input.bucket, resolved.key);
   if (!response.ok) return empty(response.status);
-  if (key && cache) {
-    const copy = response.clone();
-    copy.headers.set("cache-control", STORED_BYTES_CACHE_CONTROL);
-    await cache.put(key, copy).catch(() => undefined);
-  }
-  return answer(response);
+  if (!key || !cache || !response.body) return answer(response);
+  // The visitor's bytes stream at once; the edge copy is written from the other branch.
+  const [toVisitor, toCache] = response.body.tee();
+  const copy = new Response(toCache, response);
+  copy.headers.set("cache-control", STORED_BYTES_CACHE_CONTROL);
+  const store = cache.put(key, copy).catch(() => undefined);
+  if (input.waitUntil) input.waitUntil(store);
+  else await store;
+  return answer(new Response(toVisitor, response));
 }
 
 function storedBytesKey(request: Request, version: string): string {

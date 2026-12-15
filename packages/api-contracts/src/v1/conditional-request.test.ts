@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { forbidsStorage, ifNoneMatchSatisfied, weakEtag } from "./conditional-request.ts";
+import {
+  forbidsStorage,
+  ifNoneMatchSatisfied,
+  notModifiedHeaders,
+  type ReadableHeaders,
+  weakEtag,
+} from "./conditional-request.ts";
 
 describe("conditional requests", () => {
   const etag = weakEtag("abc123");
@@ -29,5 +35,32 @@ describe("conditional requests", () => {
     expect(forbidsStorage("private, no-store")).toBe(true);
     expect(forbidsStorage("private, no-cache")).toBe(false);
     expect(forbidsStorage(null)).toBe(false);
+  });
+
+  it("keeps the validator, caching and CORS headers of the 200 in its 304, never the body's", () => {
+    const entries = new Map(
+      Object.entries({
+        "Access-Control-Allow-Origin": "https://app.futrob.test",
+        "Access-Control-Expose-Headers": "ETag",
+        "Cache-Control": "private, no-cache",
+        "Content-Length": "42",
+        "Content-Type": "application/json",
+        ETag: etag,
+        Vary: "Cookie",
+        "X-Request-ID": "req-1",
+      }).map(([name, value]) => [name.toLowerCase(), value]),
+    );
+    const from: ReadableHeaders = {
+      get: (name) => entries.get(name.toLowerCase()) ?? null,
+      [Symbol.iterator]: () => entries[Symbol.iterator](),
+    };
+    expect(Object.fromEntries(notModifiedHeaders(from, ["x-request-id"]))).toEqual({
+      "access-control-allow-origin": "https://app.futrob.test",
+      "access-control-expose-headers": "ETag",
+      "cache-control": "private, no-cache",
+      etag,
+      vary: "Cookie",
+      "x-request-id": "req-1",
+    });
   });
 });

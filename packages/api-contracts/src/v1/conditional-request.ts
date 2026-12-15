@@ -23,6 +23,31 @@ export const NOT_MODIFIED_HEADERS = [
   "vary",
 ] as const;
 
+/** The part of a `Headers` the helpers below read (the contracts package has no DOM types). */
+export interface ReadableHeaders extends Iterable<[string, string]> {
+  get(name: string): string | null;
+}
+
+/**
+ * The headers of a `304` standing for `from`: the RFC 9110 set, any `extra` (e.g. a request id)
+ * and the CORS headers already granted to this origin. A browser rejects a cross-origin `304`
+ * without them as a network error, so the client could never reuse its stored body.
+ */
+export function notModifiedHeaders(
+  from: ReadableHeaders,
+  extra: readonly string[] = [],
+): [string, string][] {
+  const headers = new Map<string, string>();
+  for (const name of [...NOT_MODIFIED_HEADERS, ...extra]) {
+    const value = from.get(name);
+    if (value !== null) headers.set(name.toLowerCase(), value);
+  }
+  for (const [name, value] of from) {
+    if (name.toLowerCase().startsWith("access-control-")) headers.set(name.toLowerCase(), value);
+  }
+  return [...headers];
+}
+
 const OPAQUE_TAG = /^[\x21\x23-\x7e\x80-\xff]*$/;
 
 /** `W/"token"`; the token must be an RFC 9110 opaque tag (no quotes, no spaces). */

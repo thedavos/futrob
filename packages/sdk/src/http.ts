@@ -145,6 +145,8 @@ export class HttpClient {
     const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
     const maxAttempts = this.resolveMaxAttempts(input.method, options);
     const conditional = await this.conditionalRead(input, url, options);
+    // Cleared once a stored body fails to parse, so the read is retried without a validator.
+    let stored = conditional?.sent;
 
     for (let attempt = 1; ; attempt += 1) {
       const attemptSignals = composeAttemptSignals(signal, timeoutMs);
@@ -152,34 +154,41 @@ export class HttpClient {
       let response: Response;
       let raw: HttpResponseBody;
       let text = "";
+      let replay: ConditionalReadEntry | undefined;
       try {
         try {
           const headers = await this.buildHeaders(input, options);
-          if (conditional?.sent) headers[IF_NONE_MATCH_HEADER] = conditional.sent.etag;
+          // A validator from `getExtraHeaders` is the caller's: a 304 would answer it, not ours.
+          const callerValidator = Object.keys(headers).some(
+            (name) => name.toLowerCase() === IF_NONE_MATCH_HEADER,
+          );
+          const sent = callerValidator ? undefined : stored;
+          if (sent) headers[IF_NONE_MATCH_HEADER] = sent.etag;
           response = await this.fetchImpl(url, {
             method: input.method,
             headers,
             body: input.body === undefined ? undefined : JSON.stringify(input.body),
             signal: attemptSignals.signal,
           });
-          // The server checked access before answering; the stored body is the current one.
-          if (response.status === 304 && conditional?.sent && "parse" in input) {
+          if (response.status === 304 && sent) {
             void response.body?.cancel().catch(() => undefined);
-            return input.parse(parseResponseBody(conditional.sent.body));
-          }
-          try {
-            if (response.ok && "readBinary" in input) {
-              // Keep the attempt timeout and cancellation attached until all bytes are read.
-              return await input.readBinary(response);
-            }
-            text = response.status === 204 ? "" : await response.text();
-            raw = response.status === 204 ? null : parseResponseBody(text);
-          } catch (bodyError) {
-            // A refusal must stay a refusal when its body is cut off: callers drop cached data
-            // on 401/403/404 and would keep showing it for a status-less network error.
-            // Cancellation and timeouts still surface through the outer handler.
-            if (response.ok || attemptSignals.signal?.aborted) throw bodyError;
+            replay = sent;
             raw = null;
+          } else {
+            try {
+              if (response.ok && "readBinary" in input) {
+                // Keep the attempt timeout and cancellation attached until all bytes are read.
+                return await input.readBinary(response);
+              }
+              text = response.status === 204 ? "" : await response.text();
+              raw = response.status === 204 ? null : parseResponseBody(text);
+            } catch (bodyError) {
+              // A refusal must stay a refusal when its body is cut off: callers drop cached data
+              // on 401/403/404 and would keep showing it for a status-less network error.
+              // Cancellation and timeouts still surface through the outer handler.
+              if (response.ok || attemptSignals.signal?.aborted) throw bodyError;
+              raw = null;
+            }
           }
         } finally {
           attemptSignals.dispose();
@@ -194,6 +203,18 @@ export class HttpClient {
           continue;
         }
         throw error;
+      }
+
+      if (replay && conditional && "parse" in input) {
+        // The server checked access before answering; the stored body is the current one.
+        try {
+          return input.parse(parseResponseBody(replay.body));
+        } catch {
+          // A stored body the schema no longer accepts: forget it and read the full body.
+          this.conditionalReads?.store.delete(conditional.key);
+          stored = undefined;
+          continue;
+        }
       }
 
       if (response.status === 304) {

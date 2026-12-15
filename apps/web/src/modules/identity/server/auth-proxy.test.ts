@@ -610,4 +610,16 @@ describe("get-session through the positive session cache (#407)", () => {
     expect(await fetchAuthSessionActorId(visit(COOKIE_A), worker)).toBe("actor-a");
     expect(auth.calls.getSession).toBe(2);
   });
+
+  it("reports an unreadable revocation feed as auth.unavailable", async () => {
+    for (const answer of [
+      async () => new Response(null, { status: 404 }),
+      async () => Response.json({ unexpected: true }),
+      async () => Promise.reject(new TypeError("network down")),
+    ]) {
+      const read = createAuthRevocationFeed(answer).read(null);
+      await expect(read).rejects.toBeInstanceOf(AuthServiceUnavailableError);
+      await expect(read).rejects.toMatchObject({ code: "auth.unavailable" });
+    }
+  });
 });

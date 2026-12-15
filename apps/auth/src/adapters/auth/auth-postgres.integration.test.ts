@@ -138,6 +138,18 @@ suite("auth on product Postgres (migration 0043)", () => {
       const first = await read(null);
       expect(first).toMatchObject({ revocations: [], truncated: false });
 
+      // A rename changes what the caches hold (the display name) without touching a session.
+      const rename = await auth.handler(
+        new Request("http://localhost:3000/api/auth/update-user", {
+          method: "POST",
+          headers: { ...json, cookie: web },
+          body: JSON.stringify({ name: "Captain Renamed" }),
+        }),
+      );
+      expect(rename.status).toBe(200);
+      const afterRename = await read(first.serverTime);
+      expect(afterRename.revocations.map(({ userId }) => userId)).toEqual([session.user.id]);
+
       const signOut = await auth.handler(
         new Request("http://localhost:3000/api/auth/sign-out", {
           method: "POST",
@@ -145,10 +157,13 @@ suite("auth on product Postgres (migration 0043)", () => {
         }),
       );
       expect(signOut.status).toBe(200);
-      const afterSignOut = await read(first.serverTime);
-      expect(afterSignOut.revocations.map(({ userId }) => userId)).toEqual([session.user.id]);
+      const afterSignOut = await read(afterRename.serverTime);
+      const signOutRows = afterSignOut.revocations.filter(
+        ({ revokedAt }) => revokedAt > afterRename.serverTime,
+      );
+      expect(signOutRows.map(({ userId }) => userId)).toEqual([session.user.id]);
       expect(afterSignOut.serverTime.getTime()).toBeGreaterThanOrEqual(
-        afterSignOut.revocations[0]!.revokedAt.getTime(),
+        signOutRows[0]!.revokedAt.getTime(),
       );
 
       // apps/api's revoke-all and account erasure (user cascade) leave rows too.

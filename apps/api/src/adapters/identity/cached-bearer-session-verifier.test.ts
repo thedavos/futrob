@@ -3,6 +3,10 @@ import { SESSION_CACHE_SYNC_INTERVAL_MS, SESSION_CACHE_TTL_MS } from "@futrob/id
 import { describe, expect, it } from "vite-plus/test";
 import { createAuthIntegrationFromEnv } from "@/di/auth-internal.composition.ts";
 import { bearerTokenFingerprint } from "./cached-bearer-session-verifier.ts";
+import {
+  AuthInternalServiceError,
+  createHttpSessionRevocationFeed,
+} from "./http-auth-internal.client.ts";
 
 const START = Date.parse("2026-12-15T10:00:00.000Z");
 const SECRET = "shared-auth-internal-secret-32-chars";
@@ -160,6 +164,20 @@ describe("cached Bearer session verification (#407)", () => {
     await api.verify("token-a");
     await api.verify("token-a");
     expect(auth.calls.resolve).toBe(3);
+    // One failed feed read, then straight to auth until the sync interval passes.
+    expect(auth.calls.revocations).toBe(1);
+  });
+
+  it("reports an unreadable revocation feed as auth.internal_unavailable", async () => {
+    const auth = fakeAuth();
+    auth.setFeedDown(true);
+    const feed = createHttpSessionRevocationFeed({
+      baseUrl: "http://auth.internal:8788",
+      internalSecret: SECRET,
+      fetcher: auth.fetcher,
+    });
+    await expect(feed.read(null)).rejects.toBeInstanceOf(AuthInternalServiceError);
+    await expect(feed.read(null)).rejects.toMatchObject({ code: "auth.internal_unavailable" });
   });
 
   it("does not cache an answer from an auth that predates userId and expiresAt", async () => {

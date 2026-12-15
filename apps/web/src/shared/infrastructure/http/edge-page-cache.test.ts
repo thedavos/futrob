@@ -149,6 +149,19 @@ describe("serveEdgeCachedPage (#407)", () => {
       async () => page("<html>en</html>"),
     );
     expect(await english.text()).toBe("<html>en</html>");
+
+    // The locale resolves as the render reads the cookie (percent-decoded): an encoded `en`
+    // reaches the English copy, and Spanish keeps its own.
+    const unexpected = async () => page("<html>rendered again</html>");
+    const encoded = await serve(
+      new Request(TEAMS, { headers: { cookie: "futrob_locale=%65n" } }),
+      cache,
+      unexpected,
+    );
+    expect(await encoded.text()).toBe("<html>en</html>");
+    expect(encoded.headers.get(EDGE_CACHE_STATUS_HEADER)).toBe("hit");
+    const spanish = await serve(new Request(TEAMS), cache, unexpected);
+    expect(await spanish.text()).toBe("<html>es</html>");
   });
 
   it.each([

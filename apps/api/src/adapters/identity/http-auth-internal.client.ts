@@ -213,14 +213,25 @@ export function createHttpSessionRevocationFeed(input: {
     async read(since) {
       const target = new URL("/internal/sessions/revocations", input.baseUrl);
       if (since) target.searchParams.set("since", since.toISOString());
-      const response = await fetcher(target, {
-        method: "GET",
-        headers: { Accept: "application/json", Authorization: `Bearer ${input.internalSecret}` },
-        redirect: "manual",
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (!response.ok) throw new Error(`session revocations returned HTTP ${response.status}`);
-      const parsed = revocationFeedResponseSchema.parse(await response.json());
+      const unavailable = (message: string) =>
+        new AuthInternalServiceError({ code: "auth.internal_unavailable", message });
+      let response: Response;
+      try {
+        response = await fetcher(target, {
+          method: "GET",
+          headers: { Accept: "application/json", Authorization: `Bearer ${input.internalSecret}` },
+          redirect: "manual",
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch {
+        throw unavailable("Session revocation feed request failed");
+      }
+      if (!response.ok) {
+        throw unavailable(`Session revocation feed returned HTTP ${response.status}`);
+      }
+      const feed = revocationFeedResponseSchema.safeParse(await response.json().catch(() => null));
+      if (!feed.success) throw unavailable("Session revocation feed answered an unexpected body");
+      const parsed = feed.data;
       return {
         serverTime: new Date(parsed.serverTime),
         revocations: parsed.revocations.map(({ userId, revokedAt }) => ({

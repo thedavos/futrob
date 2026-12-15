@@ -42,3 +42,18 @@ CREATE TRIGGER auth_sessions_record_revocation_on_update
     OR NEW.expires_at < OLD.expires_at
   )
   EXECUTE FUNCTION record_auth_session_revocation();
+
+-- A cached session also carries the user's display name; a rename must reach every cache too.
+CREATE OR REPLACE FUNCTION record_auth_user_session_change() RETURNS trigger AS $$
+BEGIN
+  INSERT INTO auth_session_revocations (user_id) VALUES (NEW.id);
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS auth_users_record_session_change_on_rename ON auth_users;
+CREATE TRIGGER auth_users_record_session_change_on_rename
+  AFTER UPDATE OF name ON auth_users
+  FOR EACH ROW
+  WHEN (NEW.name IS DISTINCT FROM OLD.name)
+  EXECUTE FUNCTION record_auth_user_session_change();
