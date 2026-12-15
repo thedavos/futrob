@@ -5,7 +5,6 @@ import type {
   InviteTeamCaptainRequest,
   ListSentEntryInvitationsResponse,
 } from "@futrob/api-contracts";
-import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   acceptEntryInvitation,
@@ -60,6 +59,7 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
     mutationFn: (input: InviteTeamCaptainRequest) =>
       inviteTeamCaptain(organizationId, competitionId, input),
     onSuccess: async (created) => {
+      await queryClient.cancelQueries({ queryKey: sentKey, exact: true });
       queryClient.setQueryData<ListSentEntryInvitationsResponse>(sentKey, (current) => {
         if (!current) return { invitations: [created] };
         const exists = current.invitations.some((item) => item.id === created.id);
@@ -77,32 +77,25 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
   const revoke = useMutation({
     mutationFn: (invitationId: string) =>
       revokeEntryInvitation(organizationId, competitionId, invitationId),
-    onMutate: async (invitationId) => {
+    onSuccess: async (_result, invitationId) => {
       const respondedAt = new Date().toISOString();
-      return {
-        rollback: await patchQueryData<ListSentEntryInvitationsResponse>(queryClient, sentKey, {
-          apply: (sent) => ({
-            invitations: sent.invitations.map((invitation) =>
-              invitation.id === invitationId
-                ? { ...invitation, status: "revoked", respondedAt }
-                : invitation,
-            ),
-          }),
-          revert: (sent, previous) => ({
-            invitations: sent.invitations.map((invitation) =>
-              invitation.id === invitationId
-                ? (previous.invitations.find((before) => before.id === invitationId) ?? invitation)
-                : invitation,
-            ),
-          }),
-        }),
-      };
+      await queryClient.cancelQueries({ queryKey: sentKey, exact: true });
+      queryClient.setQueryData<ListSentEntryInvitationsResponse>(sentKey, (current) =>
+        current
+          ? {
+              invitations: current.invitations.map((invitation) =>
+                invitation.id === invitationId
+                  ? { ...invitation, status: "revoked", respondedAt }
+                  : invitation,
+              ),
+            }
+          : current,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...sentKey, "invitee-search"] }),
+        refreshSent(),
+      ]);
     },
-    onError: (_error, _invitationId, context) => {
-      context?.rollback();
-      void refreshSent();
-    },
-    onSuccess: refreshSent,
   });
   const regenerateLink = useMutation({
     mutationFn: () => regenerateEntryInvitationLink(organizationId, competitionId),

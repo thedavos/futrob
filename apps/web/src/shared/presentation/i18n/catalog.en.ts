@@ -5074,6 +5074,7 @@ export const en: Catalog = {
   "portal.confirmedTeams": ({ count }) => `${count} confirmed`,
   "competition.overview.viewPortal": "View public portal",
   "common.breadcrumb": "Breadcrumb",
+  "common.processing": "Processing…",
   "auth.tunnel.headlinePrefix": "Take your tournament",
   "auth.tunnel.headlineHighlight": "seriously",
   "auth.tunnel.headlineSuffix": ".",

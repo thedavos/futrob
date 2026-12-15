@@ -1,13 +1,34 @@
 // @vitest-environment jsdom
 
-import type { PropsWithChildren } from "react";
+import type { PropsWithChildren, ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ListOrganizationAuditQuery } from "@futrob/api-contracts";
+import { ToastProvider } from "@futrob/ui";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PlayerCompetitionsExplorePage } from "@/modules/competitions/presentation/explore/explore-competitions-page.tsx";
+import { exploreCompetitionFixture } from "@/modules/competitions/presentation/explore/explore-competitions.fixtures.ts";
 import { SessionActorContext } from "./session-actor.ts";
 import { useOrganizationAuditQuery } from "@/modules/organizations/presentation/audit/audit-queries.ts";
 import { useMyMatchesQuery } from "@/modules/statistics/presentation/statistics-queries.ts";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+  useNavigate: () => vi.fn(),
+}));
 
 const auditEntry = (
   id: string,
@@ -234,5 +255,72 @@ describe("scopedPlaceholderData on personal matches query", () => {
     rerender({ filters: { competitionId: "comp-2", position: "midfielder" } });
     expect(result.current.isPlaceholderData).toBe(false);
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+describe("Explore competitions refusal handling on paginated active query", () => {
+  it("hides previously loaded cards and cursor when loading the next page is refused with 403", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), "https://web.test");
+        if (url.pathname.endsWith("/competitions/explore")) {
+          if (url.searchParams.get("cursor") === "cursor-2") {
+            return Response.json(
+              { code: "authorization.forbidden", messageKey: "errors.authorization.forbidden" },
+              { status: 403 },
+            );
+          }
+          return Response.json({
+            total: 2,
+            nextCursor: "cursor-2",
+            items: [
+              exploreCompetitionFixture({
+                competition: { id: "comp-1", name: "Liga Refusal Test" },
+              }),
+            ],
+          });
+        }
+        if (url.pathname.endsWith("/organizations/mine")) {
+          return Response.json({ memberships: [] });
+        }
+        if (url.pathname.endsWith("/competitions/mine")) {
+          return Response.json({ competitions: [] });
+        }
+        return Response.json({}, { status: 404 });
+      }),
+    );
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SessionActorContext value="actor-1">
+          <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+            <ToastProvider closeLabel="Cerrar" label="Notificaciones">
+              <PlayerCompetitionsExplorePage
+                onSearchChange={() => undefined}
+                search={{
+                  q: "",
+                  format: undefined,
+                  status: undefined,
+                  region: undefined,
+                  platform: undefined,
+                  sort: "updated-desc",
+                }}
+              />
+            </ToastProvider>
+          </I18nProvider>
+        </SessionActorContext>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Liga Refusal Test")).toBeTruthy();
+    const loadMore = screen.getByRole("button", { name: "Mostrar más" });
+
+    fireEvent.click(loadMore);
+
+    await waitFor(() => expect(screen.queryByText("Liga Refusal Test")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
+    expect(await screen.findByRole("alert")).toBeTruthy();
   });
 });

@@ -111,6 +111,7 @@ export function useCompetitionEntryInvitations(input: {
         disabled={commands.revoke.isPending}
         invitations={sent.data?.invitations ?? []}
         now={new Date()}
+        pendingInvitationId={commands.revoke.isPending ? commands.revoke.variables : null}
         revokeFailed={commands.revoke.isError}
         onRevoke={(invitationId) => commands.revoke.mutate(invitationId)}
       />

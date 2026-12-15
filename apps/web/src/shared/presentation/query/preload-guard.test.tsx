@@ -305,5 +305,57 @@ describe("private competition route loader preloads", () => {
     preloadCompetitionRankings(deletionBlocked, params);
     preloadMatchCenter(deletionBlocked, { ...params, encounterId: "encounter-1" });
     expect(fetchSpy).not.toHaveBeenCalled();
+
+    // 7. Competition-scoped denial overrides an organization-level allow even when competition is cached
+    const compDenied = createAppQueryClient();
+    seedAuthorizedCompetitionAccess(compDenied, { allowed: [] });
+    compDenied.setQueryData(
+      queryKeys.authorization.effectiveAccess({ organizationId: ORG_ID }, SHELL_PERMISSIONS),
+      {
+        actorId: ACTOR_ID,
+        scope: { organizationId: ORG_ID },
+        roles: [],
+        permissions: SHELL_PERMISSIONS.map((permission) => ({
+          permission,
+          allowed: true,
+          decidedAt: "organization" as const,
+        })),
+      },
+    );
+    compDenied.setQueryData(queryKeys.competitions.byOrganizationSelector(ORG_ID), {
+      competitions: [{ id: COMP_ID, organizationId: ORG_ID }],
+    });
+    preloadCompetitionFixture(compDenied, params);
+    preloadCompetitionRankings(compDenied, params);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // 8. Team-scoped grant alone never authorizes competition-wide Fixture or Rankings preload
+    const teamOnlyClient = createAppQueryClient();
+    teamOnlyClient.setQueryData(
+      queryKeys.authorization.effectiveAccess(
+        { organizationId: ORG_ID, competitionId: COMP_ID, teamId: "team-1" },
+        SHELL_PERMISSIONS,
+      ),
+      {
+        actorId: ACTOR_ID,
+        scope: { organizationId: ORG_ID, competitionId: COMP_ID, teamId: "team-1" },
+        roles: [],
+        permissions: SHELL_PERMISSIONS.map((permission) => ({
+          permission,
+          allowed: true,
+          decidedAt: "team" as const,
+        })),
+      },
+    );
+    teamOnlyClient.setQueryData(queryKeys.identity.onboardingStatus(), {
+      completed: true,
+      completedAt: "2026-09-01T00:00:00.000Z",
+      version: 1,
+      path: "organization",
+      currentStep: null,
+    });
+    preloadCompetitionFixture(teamOnlyClient, params);
+    preloadCompetitionRankings(teamOnlyClient, params);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

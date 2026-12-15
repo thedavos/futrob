@@ -40,15 +40,32 @@ export interface OptimisticQueryPatchHandle<T> {
 
 interface PatchStackEntry<T> {
   readonly id: symbol;
+  readonly seq: number;
   readonly apply: (current: T) => T;
 }
 
 interface LayeredPatchStack<T> {
   base: T;
+  confirmedSeq: number;
+  nextSeq: number;
   readonly entries: PatchStackEntry<T>[];
 }
 
 const activeStacks = new WeakMap<QueryClient, Map<string, object>>();
+const identityGenerations = new WeakMap<QueryClient, number>();
+
+function currentIdentityGeneration(queryClient: QueryClient): number {
+  return identityGenerations.get(queryClient) ?? 0;
+}
+
+/**
+ * Drops all pending optimistic patch stacks for `queryClient` and bumps its session generation so
+ * late rollbacks or commits from the previous account cannot write into the next account's cache.
+ */
+export function resetOptimisticQueryPatches(queryClient: QueryClient): void {
+  identityGenerations.set(queryClient, currentIdentityGeneration(queryClient) + 1);
+  activeStacks.delete(queryClient);
+}
 
 function clientStacks(queryClient: QueryClient): Map<string, object> {
   let map = activeStacks.get(queryClient);
@@ -79,6 +96,7 @@ function setStack<T>(
 function replayStack<T>(queryClient: QueryClient, queryKey: QueryKey, stack: LayeredPatchStack<T>) {
   let next = stack.base;
   for (const entry of stack.entries) {
+    if (entry.seq <= stack.confirmedSeq) continue;
     next = entry.apply(next);
   }
   queryClient.setQueryData<T>(queryKey, next);
@@ -87,12 +105,15 @@ function replayStack<T>(queryClient: QueryClient, queryKey: QueryKey, stack: Lay
 /**
  * Layered optimistic patch for low-risk mutations (preferences, draft metadata) that may overlap.
  *
- * Tracks the last confirmed base value plus an ordered stack of in-flight patches for `queryKey`:
+ * Tracks the last confirmed base value plus an ordered stack of in-flight patches for `queryKey`,
+ * scoped to the current identity generation:
  * - When an earlier write fails while a later write is still pending, only the failed write is
  *   removed and the remaining patches replay on the confirmed base (surviving intact).
+ * - When a newer write confirms before an older overlapping write settles, `confirmedSeq` advances
+ *   so the older pending patch (or its late response/failure) cannot overwrite the newer choice.
  * - If every overlapping write fails in any order, the cache returns cleanly to the confirmed base.
- * - When an earlier write succeeds while a later write is still pending, the confirmed base
- *   advances without flickering over the later optimistic write.
+ * - If `resetOptimisticQueryPatches` runs (e.g. account change via `purgeCachedIdentity`), stale
+ *   handles from the previous identity become no-ops.
  */
 export function beginOptimisticQueryPatch<T>(
   queryClient: QueryClient,
@@ -102,6 +123,7 @@ export function beginOptimisticQueryPatch<T>(
   // Cancels any in-flight fetch synchronously (aborting its signal) so a late read cannot
   // overwrite the optimistic patch while keeping `onMutate` synchronous (zero extra tick).
   void queryClient.cancelQueries({ queryKey, exact: true });
+  const generation = currentIdentityGeneration(queryClient);
   const stacks = clientStacks(queryClient);
   const keyHash = hashKey(queryKey);
   const existing = getStack<T>(stacks, keyHash);
@@ -111,6 +133,7 @@ export function beginOptimisticQueryPatch<T>(
     return {
       rollback: () => {},
       commit: (confirmed) => {
+        if (currentIdentityGeneration(queryClient) !== generation) return;
         if (confirmed !== undefined) {
           queryClient.setQueryData<T>(queryKey, confirmed);
         }
@@ -119,17 +142,24 @@ export function beginOptimisticQueryPatch<T>(
   }
 
   // SAFETY: Guarded above — either `existing` is defined or `cached` is defined.
-  const stack: LayeredPatchStack<T> = existing ?? { base: cached as T, entries: [] };
+  const stack: LayeredPatchStack<T> = existing ?? {
+    base: cached as T,
+    confirmedSeq: 0,
+    nextSeq: 0,
+    entries: [],
+  };
   if (!existing) setStack(stacks, keyHash, stack);
 
   const id = Symbol("optimistic-patch");
-  stack.entries.push({ id, apply });
+  stack.nextSeq += 1;
+  const seq = stack.nextSeq;
+  stack.entries.push({ id, seq, apply });
   replayStack(queryClient, queryKey, stack);
 
   let settled = false;
 
   const removeSelf = (): LayeredPatchStack<T> | undefined => {
-    if (settled) return undefined;
+    if (settled || currentIdentityGeneration(queryClient) !== generation) return undefined;
     settled = true;
     const currentStack = getStack<T>(stacks, keyHash);
     if (!currentStack) return undefined;
@@ -146,13 +176,17 @@ export function beginOptimisticQueryPatch<T>(
       if (currentStack.entries.length === 0) stacks.delete(keyHash);
     },
     commit: (confirmed) => {
+      if (currentIdentityGeneration(queryClient) !== generation) return;
       const currentStack = removeSelf();
       if (!currentStack) {
         if (confirmed !== undefined) queryClient.setQueryData<T>(queryKey, confirmed);
         return;
       }
-      if (confirmed !== undefined) {
-        currentStack.base = confirmed;
+      if (seq > currentStack.confirmedSeq) {
+        currentStack.confirmedSeq = seq;
+        if (confirmed !== undefined) {
+          currentStack.base = confirmed;
+        }
       }
       replayStack(queryClient, queryKey, currentStack);
       if (currentStack.entries.length === 0) stacks.delete(keyHash);

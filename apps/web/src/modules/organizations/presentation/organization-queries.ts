@@ -189,9 +189,11 @@ export function useRevokeOrganizationInvitationMutation(organizationId: string) 
   return useMutation({
     mutationFn: (invitationId: string) =>
       organizationsBrowserClient.revokeInvitation(organizationId, invitationId),
-    onSuccess: (_data, invitationId) => {
+    onSuccess: async (_data, invitationId) => {
+      const pendingKey = queryKeys.organizations.invitations(organizationId, "pending");
+      await queryClient.cancelQueries({ queryKey: pendingKey, exact: true });
       queryClient.setQueryData<InfiniteData<OrganizationInvitationsPage, string | undefined>>(
-        queryKeys.organizations.invitations(organizationId, "pending"),
+        pendingKey,
         (current) =>
           current
             ? {
@@ -314,23 +316,22 @@ export function useGrantMemberPermissionMutation(organizationId: string, actorId
   return useMutation({
     mutationFn: (input: UpsertAccessGrantRequest) => organizationsBrowserClient.upsertGrant(input),
     onSuccess: async (grant, input) => {
+      const grantsKey = queryKeys.organizations.memberGrants(organizationId, actorId);
+      await queryClient.cancelQueries({ queryKey: grantsKey, exact: true });
       const nextGrant: MemberAccessGrantDto = {
         ...grant,
         competitionId:
           input.competitionId ?? (grant.scopeType === "competition" ? grant.scopeId : null),
       };
-      queryClient.setQueryData<ListMemberAccessGrantsResponse>(
-        queryKeys.organizations.memberGrants(organizationId, actorId),
-        (current) => {
-          if (!current) return { grants: [nextGrant] };
-          const exists = current.grants.some((item) => item.id === nextGrant.id);
-          return {
-            grants: exists
-              ? current.grants.map((item) => (item.id === nextGrant.id ? nextGrant : item))
-              : [nextGrant, ...current.grants],
-          };
-        },
-      );
+      queryClient.setQueryData<ListMemberAccessGrantsResponse>(grantsKey, (current) => {
+        if (!current) return { grants: [nextGrant] };
+        const exists = current.grants.some((item) => item.id === nextGrant.id);
+        return {
+          grants: exists
+            ? current.grants.map((item) => (item.id === nextGrant.id ? nextGrant : item))
+            : [nextGrant, ...current.grants],
+        };
+      });
       await invalidate();
     },
   });
@@ -342,11 +343,11 @@ export function useRevokeMemberGrantMutation(organizationId: string, actorId: st
   return useMutation({
     mutationFn: (grant: MemberAccessGrantDto) =>
       organizationsBrowserClient.revokeGrant(grant.id, grantScopeQuery(grant)),
-    onSuccess: (_data, grant) => {
-      queryClient.setQueryData<ListMemberAccessGrantsResponse>(
-        queryKeys.organizations.memberGrants(organizationId, actorId),
-        (current) =>
-          current ? { grants: current.grants.filter((item) => item.id !== grant.id) } : current,
+    onSuccess: async (_data, grant) => {
+      const grantsKey = queryKeys.organizations.memberGrants(organizationId, actorId);
+      await queryClient.cancelQueries({ queryKey: grantsKey, exact: true });
+      queryClient.setQueryData<ListMemberAccessGrantsResponse>(grantsKey, (current) =>
+        current ? { grants: current.grants.filter((item) => item.id !== grant.id) } : current,
       );
     },
     // A 404 means the grant is already gone; refresh either way to show the current list.

@@ -304,6 +304,7 @@ export function CompetitionSetupPage({
               onRemove={(id: string) => remove.mutateAsync(id)}
               participants={participantsQuery.data?.participants ?? []}
               platformLabel={competitionPlatformLabel(draft.competition.platform)}
+              removingEntryId={remove.isPending ? remove.variables : null}
               sentInvitations={invitations.sentInvitations}
               teams={teamsQuery.data?.teams ?? []}
             />

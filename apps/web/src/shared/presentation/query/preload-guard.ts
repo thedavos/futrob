@@ -10,7 +10,6 @@ import {
 import { accountDeletionGate } from "@futrob/sdk";
 import { hasBrowserWindow } from "@futrob/ui";
 import { z } from "zod";
-import { allowedPermissionSet } from "@/context/permissions.ts";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { DEFAULT_QUERY_STALE_TIME_MS } from "./create-query-client.ts";
 import { readIdentityEpoch } from "./identity-change.ts";
@@ -96,10 +95,22 @@ function competitionKnownInFreshCache(
   return false;
 }
 
+const competitionScopeKeySchema = z.object({
+  organizationId: z.string().optional(),
+  competitionId: z.string().optional(),
+  teamId: z.string().optional(),
+  encounterId: z.string().optional(),
+});
+
 /**
  * Verifies from already-cached, fresh `effective-access` reads that `actorId` is authorized for
  * `permission` within `(organizationId, competitionId)` before a route loader prefetches private
  * competition data.
+ *
+ * Precedence mirrors backend contextual resolution:
+ * - Team-only and encounter-only scopes never authorize competition-wide route preloads.
+ * - Any fresh competition-scoped denial (or error on the competition scope) overrides an
+ *   organization-level grant.
  */
 export function hasAuthorizedCompetitionPreloadScope(
   client: QueryClient,
@@ -114,8 +125,24 @@ export function hasAuthorizedCompetitionPreloadScope(
     queryKey: [...queryKeys.authorization.all, "effective-access"],
   });
 
-  let hasOrgLevelPermission = false;
+  let competitionAllowed = false;
+  let orgAllowed = false;
+  let orgDenied = false;
+
   for (const query of accessQueries) {
+    if (query.state.status === "error") {
+      const scopeEntry = competitionScopeKeySchema.safeParse(query.queryKey[2]);
+      if (
+        scopeEntry.success &&
+        scopeEntry.data.organizationId === input.organizationId &&
+        scopeEntry.data.competitionId === input.competitionId &&
+        !scopeEntry.data.teamId &&
+        !scopeEntry.data.encounterId
+      ) {
+        return false;
+      }
+      continue;
+    }
     if (query.state.status !== "success") continue;
     if (query.isStaleByTime(DEFAULT_QUERY_STALE_TIME_MS)) continue;
     const parsed = effectiveAccessSchema.safeParse(query.state.data);
@@ -123,19 +150,27 @@ export function hasAuthorizedCompetitionPreloadScope(
     const data = parsed.data;
     if (data.actorId !== input.actorId) continue;
     if (data.scope.organizationId !== input.organizationId) continue;
-    if (data.scope.encounterId) continue;
-    if (!allowedPermissionSet(data).has(input.permission)) continue;
+    if (data.scope.teamId || data.scope.encounterId) continue;
+
+    const decision = data.permissions.find((item) => item.permission === input.permission);
+    if (!decision) continue;
 
     if (data.scope.competitionId === input.competitionId) {
-      return true;
-    }
-    if (!data.scope.competitionId && !data.scope.teamId) {
-      hasOrgLevelPermission = true;
+      if (!decision.allowed) return false;
+      competitionAllowed = true;
+    } else if (!data.scope.competitionId) {
+      if (!decision.allowed) {
+        orgDenied = true;
+      } else {
+        orgAllowed = true;
+      }
     }
   }
 
+  if (competitionAllowed) return true;
+  if (orgDenied) return false;
+
   return (
-    hasOrgLevelPermission &&
-    competitionKnownInFreshCache(client, input.organizationId, input.competitionId)
+    orgAllowed && competitionKnownInFreshCache(client, input.organizationId, input.competitionId)
   );
 }

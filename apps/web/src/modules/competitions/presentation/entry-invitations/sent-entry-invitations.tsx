@@ -76,12 +76,14 @@ export function SentEntryInvitations({
   invitations,
   now,
   disabled,
+  pendingInvitationId = null,
   revokeFailed,
   onRevoke,
 }: {
   readonly invitations: readonly SentEntryInvitationDto[];
   readonly now: Date;
   readonly disabled: boolean;
+  readonly pendingInvitationId?: string | null;
   readonly revokeFailed: boolean;
   readonly onRevoke: (invitationId: string) => void;
 }) {
@@ -125,13 +127,16 @@ export function SentEntryInvitations({
               </Badge>
               {status === "pending" ? (
                 <Button
+                  aria-busy={pendingInvitationId === invitation.id || undefined}
                   aria-label={t("competitions.entryInvitation.sent.revokeLabel", { name: label })}
                   disabled={disabled}
                   onClick={() => onRevoke(invitation.id)}
                   type="button"
                   variant="ghost"
                 >
-                  {t("competitions.entryInvitation.sent.revoke")}
+                  {pendingInvitationId === invitation.id
+                    ? t("common.processing")
+                    : t("competitions.entryInvitation.sent.revoke")}
                 </Button>
               ) : (
                 <span />

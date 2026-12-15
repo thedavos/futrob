@@ -9,10 +9,7 @@ import type {
 } from "@futrob/api-contracts";
 import type { CoverSelection } from "@/modules/competitions/presentation/competition-profile-fields-value.ts";
 import { invalidateOrganizationCompetitions } from "@/modules/competitions/presentation/organization-competitions-cache.ts";
-import {
-  beginOptimisticQueryPatch,
-  patchQueryData,
-} from "@/shared/presentation/query/patch-query-data.ts";
+import { beginOptimisticQueryPatch } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
 import { applyDraftMetadataPatch } from "./competition-draft-patch.ts";
@@ -148,6 +145,7 @@ export function useAddCompetitionParticipantMutation(
       addCompetitionParticipant(organizationId, competitionId, input),
     onSuccess: async (entry) => {
       const participantsKey = queryKeys.competitions.participants(organizationId, competitionId);
+      await queryClient.cancelQueries({ queryKey: participantsKey, exact: true });
       queryClient.setQueryData<ListCompetitionParticipantsResponse>(participantsKey, (current) => {
         if (!current) return { participants: [entry] };
         const exists = current.participants.some((item) => item.id === entry.id);
@@ -174,49 +172,27 @@ export function useRemoveCompetitionParticipantMutation(
   competitionId: string,
 ) {
   const queryClient = useQueryClient();
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.competitions.participants(organizationId, competitionId),
-      }),
-      invalidateOrganizationCompetitions(queryClient, organizationId),
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
-      }),
-    ]);
+  const participantsKey = queryKeys.competitions.participants(organizationId, competitionId);
   return useMutation({
     mutationFn: (entryId: string) =>
       removeCompetitionParticipant(organizationId, competitionId, entryId),
-    onMutate: async (entryId) => ({
-      rollback: await patchQueryData<ListCompetitionParticipantsResponse>(
-        queryClient,
-        queryKeys.competitions.participants(organizationId, competitionId),
-        {
-          apply: (list) => ({
-            ...list,
-            participants: list.participants.filter((entry) => entry.id !== entryId),
-          }),
-          revert: (list, previous) => {
-            const index = previous.participants.findIndex((entry) => entry.id === entryId);
-            const removed = previous.participants[index];
-            if (!removed || list.participants.some((entry) => entry.id === entryId)) return list;
-            return {
-              ...list,
-              participants: [
-                ...list.participants.slice(0, index),
-                removed,
-                ...list.participants.slice(index),
-              ],
-            };
-          },
-        },
-      ),
-    }),
-    onError: (_error, _entryId, context) => {
-      context?.rollback();
-      void refresh();
+    onSuccess: async (_result, entryId) => {
+      await queryClient.cancelQueries({ queryKey: participantsKey, exact: true });
+      queryClient.setQueryData<ListCompetitionParticipantsResponse>(participantsKey, (current) =>
+        current
+          ? {
+              ...current,
+              participants: current.participants.filter((entry) => entry.id !== entryId),
+            }
+          : current,
+      );
+      await Promise.all([
+        invalidateOrganizationCompetitions(queryClient, organizationId),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
+        }),
+      ]);
     },
-    onSuccess: refresh,
   });
 }
 

@@ -12,6 +12,7 @@ import type {
   ListMemberAccessGrantsResponse,
   MemberAccessGrantDto,
 } from "@futrob/api-contracts";
+import { purgeCachedIdentity } from "./identity-change.ts";
 import { queryKeys } from "./query-keys.ts";
 import { useSaveActorPreferencesMutation } from "@/modules/identity/presentation/identity-queries.ts";
 import { identityBrowserClient } from "@/modules/identity/presentation/identity-browser-client.ts";
@@ -162,6 +163,78 @@ describe("optimistic UI rollback under overlapping preference writes", () => {
       locale: "es",
       nonCriticalEmail: false,
     });
+  });
+
+  it("preserves a newer confirmed write when an older overlapping write settles later", async () => {
+    const first = deferred<ActorPreferencesDto>();
+    const second = deferred<ActorPreferencesDto>();
+    vi.spyOn(identityBrowserClient, "saveActorPreferences")
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity }, mutations: { retry: false } },
+    });
+    const key = queryKeys.identity.preferences();
+    queryClient.setQueryData<ActorPreferencesDto>(key, { sidebarLayout: "navigation" });
+
+    const { result } = renderHook(
+      () => ({
+        first: useSaveActorPreferencesMutation(),
+        second: useSaveActorPreferencesMutation(),
+      }),
+      { wrapper: createWrapper(queryClient) },
+    );
+
+    // 1. Older write starts ("pending-queue"), then newer write starts ("navigation")
+    act(() => result.current.first.mutate({ sidebarLayout: "pending-queue" }));
+    act(() => result.current.second.mutate({ sidebarLayout: "navigation" }));
+    expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("navigation");
+
+    // 2. Newer write confirms FIRST -> must NOT replay older pending write ("pending-queue")
+    await act(async () => {
+      second.resolve({ sidebarLayout: "navigation" });
+    });
+    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+    expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("navigation");
+
+    // 3. Older write later fails (or settles late) -> newer confirmed choice stays intact
+    await act(async () => {
+      first.reject(new Error("late failure"));
+    });
+    await waitFor(() => expect(result.current.first.isError).toBe(true));
+    expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("navigation");
+  });
+
+  it("ignores a late rollback from a previous account after purgeCachedIdentity", async () => {
+    const accountAWrite = deferred<ActorPreferencesDto>();
+    vi.spyOn(identityBrowserClient, "saveActorPreferences").mockReturnValueOnce(
+      accountAWrite.promise,
+    );
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity }, mutations: { retry: false } },
+    });
+    const key = queryKeys.identity.preferences();
+    queryClient.setQueryData<ActorPreferencesDto>(key, { sidebarLayout: "navigation" });
+
+    const { result } = renderHook(() => useSaveActorPreferencesMutation(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    act(() => result.current.mutate({ sidebarLayout: "pending-queue" }));
+    expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("pending-queue");
+
+    // Account switches to B: cache resets and B's preferences load
+    act(() => purgeCachedIdentity(queryClient));
+    queryClient.setQueryData<ActorPreferencesDto>(key, { sidebarLayout: "pending-queue" });
+
+    // Account A's deferred write now fails -> must NOT overwrite B's cache with A's base ("navigation")
+    await act(async () => {
+      accountAWrite.reject(new Error("account A rejected"));
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(queryClient.getQueryData<ActorPreferencesDto>(key)?.sidebarLayout).toBe("pending-queue");
   });
 });
 

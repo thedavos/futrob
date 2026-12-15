@@ -7,7 +7,7 @@ import { useExternalSync } from "@futrob/ui";
 export const DEFAULT_SEARCH_DEBOUNCE_MS = 250;
 
 /**
- * Delays updates to `value` by `delayMs` using `useExternalSync` (raw `useEffect` is banned).
+ * Delays updates to `value` by `delayMs` via `useExternalSync`.
  * Cancels pending timers on value changes and unmount.
  */
 export function useDebouncedValue<T>(value: T, delayMs = DEFAULT_SEARCH_DEBOUNCE_MS): T {
