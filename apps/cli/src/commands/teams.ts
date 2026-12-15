@@ -163,7 +163,7 @@ export function clubLink(raw: string[]): Effect.Effect<number, CliError> {
       externalClubId,
       externalClubName,
       platform: flagString(common.flags, "platform") ?? "playstation",
-      gameEdition: DEFAULT_GAME_EDITION,
+      gameEdition: flagString(common.flags, "edition") ?? DEFAULT_GAME_EDITION,
     };
     const result = yield* apiCall(configOf(common), (client) =>
       client.teams.connectExternalClub(organizationId, competitionId, teamId, input),

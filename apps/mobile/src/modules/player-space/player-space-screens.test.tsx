@@ -472,26 +472,42 @@ describe("Cuentas de juego y Clubes EA", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("keeps the original edition when editing a historical account", async () => {
-    const api = playerApi();
-    let saved: unknown;
-    api.routes["/players/me/game-accounts/account-1"] = (_url, init) => {
-      saved = JSON.parse(String(init?.body));
-      return Response.json({ profile: profile.profile, gameAccount: profile.gameAccounts[0] });
-    };
-    const user = userEvent.setup();
-    renderApp("/player/game-accounts");
-    await user.click(await screen.findByRole("button", { name: /davos282/ }));
-    const dialog = within(await screen.findByRole("dialog"));
-    await user.type(dialog.getByLabelText("Identificador de juego"), "a");
-    await user.click(dialog.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(saved).toEqual({
-      identifier: "davos282a",
-      platform: "playstation",
-      gameEdition: "fc26",
-    });
-  });
+  it.each([
+    { label: "Anterior", id: "account-1", edition: "fc26" },
+    { label: "Actual", id: "account-2", edition: "fc27" },
+  ])(
+    "distinguishes and edits the $label account with the same platform and identifier",
+    async ({ label, id, edition }) => {
+      const api = playerApi();
+      const historical = profile.gameAccounts[0]!;
+      const current = { ...historical, id: "account-2", gameEdition: "fc27" };
+      api.routes["/players/me"] = json({ ...profile, gameAccounts: [historical, current] });
+      let saved: unknown;
+      api.routes[`/players/me/game-accounts/${id}`] = (_url, init) => {
+        saved = JSON.parse(String(init?.body));
+        return Response.json({
+          profile: profile.profile,
+          gameAccount: id === current.id ? current : historical,
+        });
+      };
+      const user = userEvent.setup();
+      renderApp("/player/game-accounts");
+      const row = await screen.findByRole("button", {
+        name: new RegExp(`davos282.*PlayStation.*${label}`),
+      });
+      expect(row).toHaveTextContent(label);
+      await user.click(row);
+      const dialog = within(await screen.findByRole("dialog"));
+      await user.type(dialog.getByLabelText("Identificador de juego"), "a");
+      await user.click(dialog.getByRole("button", { name: "Guardar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(saved).toEqual({
+        identifier: "davos282a",
+        platform: "playstation",
+        gameEdition: edition,
+      });
+    },
+  );
 
   it("switches the personal club and associates a club found in EA", async () => {
     const api = playerApi();

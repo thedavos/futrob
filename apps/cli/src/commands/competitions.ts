@@ -49,7 +49,7 @@ export function compCreate(raw: string[]): Effect.Effect<number, CliError> {
     const [organizationId, name] = yield* requirePositionals(common.positionals, 2, USAGE);
     const input = {
       name,
-      gameEdition: DEFAULT_GAME_EDITION,
+      gameEdition: flagString(common.flags, "edition") ?? DEFAULT_GAME_EDITION,
       platform: competitionPlatformSchema.parse(
         flagString(common.flags, "platform") ?? "playstation",
       ),

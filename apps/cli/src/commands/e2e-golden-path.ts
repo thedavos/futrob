@@ -55,7 +55,7 @@ export function run(raw: string[]): Effect.Effect<number, CliError> {
     const comp = yield* apiCall(config, (client) =>
       client.competitions.createDraft(org.organizationId, {
         name: `${format === "swiss" ? "Suizo" : "Liga"} CLI${suffix}`,
-        gameEdition: DEFAULT_GAME_EDITION,
+        gameEdition: flagString(common.flags, "edition") ?? DEFAULT_GAME_EDITION,
         platform,
         region: competitionRegionSchema.parse("america"),
         timeZone: "UTC",

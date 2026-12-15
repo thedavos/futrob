@@ -32,6 +32,29 @@ const PLATFORMS = [
   "nintendo-switch-2",
 ] as const satisfies readonly GamePlatformDto[];
 
+function accountDescription(
+  account: PlayerGameAccountDto,
+  accounts: readonly PlayerGameAccountDto[],
+  copy: Copy,
+) {
+  const platform = copy.platforms[account.platform];
+  const duplicate = accounts.some(
+    (other) =>
+      other.id !== account.id &&
+      other.platform === account.platform &&
+      other.identifier === account.identifier,
+  );
+  if (!duplicate) return platform;
+  const status =
+    account.gameEdition === DEFAULT_GAME_EDITION
+      ? copy.gameAccounts.current
+      : copy.gameAccounts.previous;
+  const date = new Intl.DateTimeFormat(copy.locale, { dateStyle: "medium" }).format(
+    new Date(account.createdAt),
+  );
+  return `${platform} · ${status} · ${date}`;
+}
+
 /** `null`: closed; `{ account: undefined }`: adding; otherwise editing that account. */
 type Editing = { readonly account: PlayerGameAccountDto | undefined } | null;
 
@@ -80,15 +103,19 @@ export function GameAccountsScreen() {
     return (
       <>
         <List>
-          {accounts.map((account) => (
-            <ListItem
-              key={account.id}
-              title={account.identifier}
-              description={copy.platforms[account.platform]}
-              accessibilityHint={copy.gameAccounts.edit(account.identifier)}
-              onPress={() => setEditing({ account })}
-            />
-          ))}
+          {accounts.map((account) => {
+            const description = accountDescription(account, accounts, copy);
+            return (
+              <ListItem
+                key={account.id}
+                title={account.identifier}
+                description={description}
+                accessibilityLabel={`${account.identifier}, ${description}`}
+                accessibilityHint={copy.gameAccounts.edit(account.identifier)}
+                onPress={() => setEditing({ account })}
+              />
+            );
+          })}
         </List>
         <View style={{ alignItems: "flex-start" }}>{add}</View>
       </>

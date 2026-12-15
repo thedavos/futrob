@@ -213,7 +213,7 @@ export class NativeOnboardingFlow {
               providerKey: this.draft.club.providerKey,
               externalClubId: this.draft.club.externalClubId,
               platform: this.draft.club.platform,
-              gameEdition: DEFAULT_GAME_EDITION,
+              gameEdition: this.draft.club.gameEdition,
             }
           : null,
       });

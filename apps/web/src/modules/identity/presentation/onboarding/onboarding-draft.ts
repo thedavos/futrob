@@ -63,6 +63,6 @@ export function externalClubLocatorFromDraft(
     providerKey: selected.providerKey,
     externalClubId: selected.externalClubId,
     platform: selected.platform,
-    gameEdition: DEFAULT_GAME_EDITION,
+    gameEdition: selected.gameEdition,
   };
 }

@@ -169,7 +169,7 @@ describe("native onboarding flow", () => {
     });
   });
 
-  it("submits an optional player account and selected club to the composed endpoint", async () => {
+  it("preserves the selected club edition when resuming a saved draft", async () => {
     const api = gateway();
     const flow = await NativeOnboardingFlow.load("ana", status("player", "review"), api.client);
     await flow.update({
@@ -179,17 +179,18 @@ describe("native onboarding flow", () => {
         name: "Atlético",
         imageUrl: null,
         platform: "playstation",
-        gameEdition: "fc27",
+        gameEdition: "fc26",
       },
     });
-    await expect(flow.finish()).resolves.toEqual({ route: "/player" });
+    const resumed = await NativeOnboardingFlow.load("ana", status("player", "review"), api.client);
+    await expect(resumed.finish()).resolves.toEqual({ route: "/player" });
     expect(api.completePlayerOnboarding).toHaveBeenCalledWith({
       gameAccount: null,
       externalClub: {
         providerKey: "ea-clubs",
         externalClubId: "club-7",
         platform: "playstation",
-        gameEdition: "fc27",
+        gameEdition: "fc26",
       },
     });
     expect((await loadOnboardingDraft("ana")).path).toBeNull();

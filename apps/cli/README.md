@@ -17,6 +17,12 @@ CLI local para **probar dominio, use cases y la API** mientras construyes Futrob
 - No importa adapters de Cloudflare (Queues, R2, EA HTTP real) salvo comandos explícitos de integración vía `@futrob/sdk`.
 - No mueve el dominio: ya vive en `@futrob/<bc>`; el CLI solo lo consume.
 
+## Compatibilidad con scripts históricos
+
+Las altas y sincronizaciones usan FC 27 por defecto. Los scripts que trabajan con datos históricos
+pueden seguir indicando `--edition` o `--game-edition` en `club-search`. Las consultas personales
+sin filtro incluyen todas las ediciones. La salida `--json` conserva los datos de la API.
+
 ## Effect TS
 
 El CLI usa [`effect`](https://effect.website) como runtime de errores tipados:

@@ -48,6 +48,7 @@ export const onboardingHandoffSearchSchema = z.object({
   competition: searchText(80),
   club: searchText(80),
   platform: searchText(40),
+  edition: searchText(40),
 });
 
 export type OnboardingHandoffSearch = z.output<typeof onboardingHandoffSearchSchema>;
@@ -64,7 +65,7 @@ export function onboardingHandoffFromSearch(
           providerKey: "ea-clubs",
           externalClubId: club,
           platform,
-          gameEdition: DEFAULT_GAME_EDITION,
+          gameEdition: search.edition ?? DEFAULT_GAME_EDITION,
         } as const)
       : null;
   if (competition) return { kind: "competition", competitionId: competition, club: locator };

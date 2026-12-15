@@ -68,7 +68,7 @@ export function syncJobEnqueue(raw: string[]): Effect.Effect<number, CliError> {
       providerKey: "ea-clubs" as const,
       externalClubId,
       platform: flagString(common.flags, "platform") ?? "playstation",
-      gameEdition: DEFAULT_GAME_EDITION,
+      gameEdition: flagString(common.flags, "edition") ?? DEFAULT_GAME_EDITION,
       matchType: flagString(common.flags, "match-type") ?? "club_match",
       maxResultCount: Number(flagString(common.flags, "max") ?? 10),
     };

@@ -156,6 +156,8 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
     emptyTitle: "Register your identifier",
     emptyDescription: "Matches and statistics appear once you register your identifier.",
     add: "Add account",
+    current: "Current",
+    previous: "Previous",
     edit: (identifier: string) => `Edit ${identifier}`,
     addTitle: "New game account",
     editTitle: "Edit identifier",

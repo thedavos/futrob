@@ -24,8 +24,8 @@ Si código y documento difieren, resolver la discrepancia explícitamente sin cr
    el CSS generado está sincronizado y las comprobaciones requeridas pasan.
 
 La edición del juego es interna. Web y móvil usan FC 27 para los registros nuevos sin mostrar
-un selector, una etiqueta ni un parámetro de edición en los enlaces. Al editar datos existentes,
-se conserva su edición original. La plataforma se elige y se muestra por separado.
+un selector, una etiqueta ni un parámetro de edición en los enlaces nuevos. Los enlaces antiguos,
+los borradores con un club seleccionado y los registros existentes conservan su edición original. La plataforma se elige y se muestra por separado.
 
 ## Identidad y dirección
 

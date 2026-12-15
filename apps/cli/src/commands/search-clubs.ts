@@ -18,6 +18,7 @@ type Args = {
   readonly query: string;
   readonly providerKey?: "ea-clubs" | "manual" | "screenshot-ocr";
   readonly platform?: string;
+  readonly gameEdition?: string;
 };
 
 const PROVIDER_KEYS = ["ea-clubs", "manual", "screenshot-ocr"] as const;
@@ -45,6 +46,7 @@ function parseArgs(raw: string[]): Effect.Effect<Args, UsageError> {
       query,
       providerKey: parseProviderKey(providerKeyRaw),
       platform: flagString(common.flags, "platform"),
+      gameEdition: flagString(common.flags, "game-edition"),
     };
   });
 }
@@ -53,6 +55,7 @@ function buildSearchInput(args: Args): SearchClubsQueryInput {
   const input: SearchClubsQueryInput = { query: args.query };
   if (args.providerKey !== undefined) input.providerKey = args.providerKey;
   if (args.platform !== undefined) input.platform = args.platform;
+  if (args.gameEdition !== undefined) input.gameEdition = args.gameEdition;
   return input;
 }
 

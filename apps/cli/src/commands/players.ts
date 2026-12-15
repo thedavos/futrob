@@ -23,6 +23,7 @@ function filtersOf(raw: string[]) {
     query: {
       competitionId: flagString(flags, "competition"),
       teamId: flagString(flags, "team"),
+      gameEdition: flagString(flags, "edition"),
       platform: flagString(flags, "platform"),
     },
   };

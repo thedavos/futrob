@@ -192,6 +192,8 @@ const es = {
     emptyTitle: "Registra tu identificador",
     emptyDescription: "Los partidos y las estadísticas aparecen cuando registres tu identificador.",
     add: "Añadir cuenta",
+    current: "Actual",
+    previous: "Anterior",
     edit: (identifier: string) => `Editar ${identifier}`,
     addTitle: "Nueva cuenta de juego",
     editTitle: "Editar identificador",
