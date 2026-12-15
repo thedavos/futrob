@@ -22,19 +22,9 @@ export const boneStyles = stylex.create({
     maxWidth: "100%",
     height: "1rem",
   },
-  kpiGrid: {
-    display: "grid",
-    width: "100%",
-    gap: space.s4,
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-      [media.lg]: "repeat(4, minmax(0, 1fr))",
-    },
-  },
   kpiCard: {
     width: "100%",
-    height: "5.5rem",
+    height: "7rem",
     borderRadius: "var(--corner-lg)",
   },
   coverSummaryBone: {

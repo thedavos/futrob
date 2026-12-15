@@ -26,7 +26,7 @@ const TABLE_ROWS = [0, 1, 2, 3, 4, 5] as const;
 
 function KpiBones() {
   return (
-    <div aria-hidden="true" {...applyStyles(boneStyles.kpiGrid)}>
+    <div aria-hidden="true" {...applyStyles(standingsStyles.kpiGrid)}>
       {KPI_CARDS.map((index) => (
         <Skeleton key={index} {...applyStyles(boneStyles.kpiCard)} />
       ))}
@@ -46,7 +46,10 @@ export function StandingsBones() {
   const { t } = useI18n();
   const headingId = useId();
   return (
-    <div {...applyStyles(styles.rounds)}>
+    <div {...applyStyles(standingsStyles.stack)}>
+      <div {...applyStyles(standingsStyles.kpiSection)}>
+        <KpiBones />
+      </div>
       <section aria-labelledby={headingId} {...applyStyles(styles.section)}>
         <h2 id={headingId} {...applyStyles(vis.srOnly)}>
           {t("standings.table.label")}
@@ -81,7 +84,6 @@ export function StandingsBones() {
         </Table>
         <Caption as="p">{t("portal.standings.caption")}</Caption>
       </section>
-      <KpiBones />
     </div>
   );
 }

@@ -162,7 +162,10 @@ export function CoverFeaturedMatchCard({
   const StatusIcon = score ? SealCheckIcon : scheduled ? CalendarBlankIcon : ClockIcon;
   return (
     <Card className={[heroStyles.pitchCard, allowRows && heroStyles.adaptiveResult]}>
-      <article aria-label={t("portal.cover.featured.label")}>
+      <article
+        aria-label={t("portal.cover.featured.label")}
+        {...applyStyles(heroStyles.pitchArticle)}
+      >
         <MatchPitchSurface
           away={{ imageUrl: null, name: entry.awayTeamName }}
           home={{ imageUrl: null, name: entry.homeTeamName }}

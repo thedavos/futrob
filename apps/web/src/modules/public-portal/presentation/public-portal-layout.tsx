@@ -357,7 +357,7 @@ export function PublicPortalLayout({
                 ) : null}
               </div>
 
-              {!isCover ? renderDetails("header") : null}
+              {!showPendingFacts ? renderDetails("header") : null}
             </div>
           </div>
         </header>
@@ -375,7 +375,7 @@ export function PublicPortalLayout({
           {children}
           {showPendingFacts ? (
             <PendingCoverFacts region={region} schedule={schedule} />
-          ) : (isCover || isBracket) && !pending ? (
+          ) : isBracket && !pending ? (
             renderDetails("main")
           ) : null}
         </main>

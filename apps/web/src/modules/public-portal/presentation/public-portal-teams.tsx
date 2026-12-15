@@ -129,6 +129,7 @@ export function PortalTeamsView({
   return (
     <section aria-labelledby={headingId} {...applyStyles(styles.section)}>
       <PortalDirectoryToolbar
+        compact={groups.size <= 1}
         onClear={filtered.length > 0 && (activeGroup || normalizedQuery) ? clearFilters : undefined}
         heading={
           <Heading as="h2" id={headingId} aria-live="polite">
