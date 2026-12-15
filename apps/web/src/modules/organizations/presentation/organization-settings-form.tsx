@@ -76,7 +76,7 @@ export function OrganizationSettingsForm({
 }: Readonly<{
   profile: OrganizationProfileDto;
   canEdit: boolean;
-  onDraftChange?: (draft: OrganizationSettingsDraftSnapshot) => void;
+  onDraftChange?: (draft: OrganizationSettingsDraftSnapshot | null) => void;
   onSaved?: (saved: OrganizationProfileDto) => void;
 }>) {
   const { t } = useI18n();
@@ -191,7 +191,6 @@ export function OrganizationSettingsForm({
         setStored(current);
         setValue({ ...initialValue(current), logo: value.logo });
         onSaved?.(current);
-        onDraftChange?.({ name: current.name, slug: current.slug });
         setAlert(supportError(clientError, t("organizations.settings.logoFailed")));
         return;
       }
@@ -200,7 +199,6 @@ export function OrganizationSettingsForm({
     setStored(current);
     setValue(initialValue(current));
     onSaved?.(current);
-    onDraftChange?.({ name: current.name, slug: current.slug });
     toast.show({
       id: "organization-settings-saved",
       title: t("organizations.settings.saved"),
@@ -210,7 +208,7 @@ export function OrganizationSettingsForm({
 
   function discard() {
     setValue(initialValue(stored));
-    onDraftChange?.({ name: stored.name, slug: stored.slug });
+    onDraftChange?.(null);
     setErrors({});
     setSlugSuggestion(null);
     setAlert(null);

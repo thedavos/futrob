@@ -44,11 +44,13 @@ const organizerRequest: PlanRequestControls = {
   onCancel: noop,
 };
 
+const readyCatalog = { kind: "ready", plans: publicPlansFixture } as const;
+
 const STATES = {
   free: {
     kind: "ready",
     plan: freePlanFixture,
-    catalog: publicPlansFixture,
+    catalog: readyCatalog,
     request: organizerRequest,
   },
   freeNearLimit: {
@@ -58,7 +60,7 @@ const STATES = {
       usage: { activeCompetitions: 0, staffMembers: 1 },
       quotas: [{ ...freePlanFixture.quotas[0]!, used: 50 }],
     },
-    catalog: publicPlansFixture,
+    catalog: readyCatalog,
     request: organizerRequest,
   },
   freePending: {
@@ -67,19 +69,19 @@ const STATES = {
       ...freePlanFixture,
       pendingRequest: { planKey: "pro", requestedAt: "2026-11-09T10:00:00.000Z" },
     },
-    catalog: publicPlansFixture,
+    catalog: readyCatalog,
     request: organizerRequest,
   },
   freeRequestError: {
     kind: "ready",
     plan: freePlanFixture,
-    catalog: publicPlansFixture,
+    catalog: readyCatalog,
     request: { ...organizerRequest, failure: "request" },
   },
   freeStaff: {
     kind: "ready",
     plan: freePlanFixture,
-    catalog: publicPlansFixture,
+    catalog: readyCatalog,
     request: { ...organizerRequest, canRequest: false },
   },
   freeAtLimit: {
@@ -89,13 +91,13 @@ const STATES = {
       usage: { activeCompetitions: 1, staffMembers: 2 },
       quotas: [{ ...freePlanFixture.quotas[0]!, used: 60 }],
     },
-    catalog: publicPlansFixture,
+    catalog: readyCatalog,
     request: organizerRequest,
   },
   pro: {
     kind: "ready",
     plan: proPlanFixture,
-    catalog: publicPlansFixture,
+    catalog: readyCatalog,
     request: organizerRequest,
   },
   loading: { kind: "loading" },
@@ -104,7 +106,7 @@ const STATES = {
   refreshError: {
     kind: "ready",
     plan: freePlanFixture,
-    catalog: publicPlansFixture,
+    catalog: readyCatalog,
     refreshRetry: noop,
   },
 } satisfies Record<string, OrganizationPlanState>;

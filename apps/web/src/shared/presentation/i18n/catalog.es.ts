@@ -5221,8 +5221,9 @@ export const es = {
   "billing.compare.perMonth": "/ mes",
   "billing.compare.referenceNote":
     "Los precios son de referencia. El cambio se activa manualmente cuando el equipo aprueba tu solicitud.",
+  "billing.compare.loading": "Cargando planes y cupos…",
   "billing.compare.catalogUnavailable":
-    "No pudimos cargar el catálogo completo. Puedes revisar los detalles en la página de precios o enviar tu solicitud igualmente.",
+    "No pudimos cargar la comparativa de planes. Reintenta para ver los cupos y precios antes de solicitar un cambio.",
   "billing.compare.close": "Cerrar",
   "billing.compare.quota.competitions": "Competiciones activas",
   "billing.compare.quota.teams": "Equipos por competición",
@@ -5244,6 +5245,13 @@ export const es = {
   "organizations.settings.preview.openPortal": "Abrir portal público",
   "organizations.settings.preview.savedSlugHint":
     "El enlace abre la dirección guardada actualmente hasta que guardes los cambios.",
+  "organizations.settings.preview.statusPublished": "Publicado",
+  "organizations.settings.preview.statusUnpublished": "No publicado",
+  "organizations.settings.preview.unpublishedHint":
+    "El portal público se activa en cuanto publiques al menos una competición.",
+  "organizations.settings.preview.checkingStatus": "Comprobando estado del portal público…",
+  "organizations.settings.preview.statusUnavailable":
+    "No pudimos comprobar si el portal público ya está activo.",
   "organizations.settings.admin.title": "Administración",
   "organizations.settings.admin.description": "Accesos de gestión según tus permisos actuales.",
   "organizations.settings.readOnly.logo": "Escudo",

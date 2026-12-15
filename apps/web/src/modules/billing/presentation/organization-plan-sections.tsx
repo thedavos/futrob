@@ -1,11 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { WarningIcon } from "@phosphor-icons/react";
-import type {
-  GetOrganizationPlanResponse,
-  OrganizationPlan,
-  RequestablePlanKey,
-} from "@futrob/api-contracts";
+import type { GetOrganizationPlanResponse, RequestablePlanKey } from "@futrob/api-contracts";
 import {
   Alert,
   AlertDescription,
@@ -26,7 +22,10 @@ import {
 } from "@futrob/ui";
 import type { ParameterlessMessageKey as MessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { PlanCompareDialog } from "./organization-plan-compare-dialog.tsx";
+import {
+  PlanCompareDialog,
+  type PublicPlanCatalogState,
+} from "./organization-plan-compare-dialog.tsx";
 import {
   planStatus,
   requestablePlans,
@@ -37,6 +36,7 @@ import { styles } from "./organization-plan.styles.ts";
 import { formatPlanDate, planNameKey } from "./plan-copy.ts";
 
 export { PlanChangesCard, PlanFeaturesCard } from "./organization-plan-details-cards.tsx";
+export type { PublicPlanCatalogState } from "./organization-plan-compare-dialog.tsx";
 
 type Plan = GetOrganizationPlanResponse;
 
@@ -73,7 +73,7 @@ export function PlanSummaryCard({
   request,
 }: {
   readonly plan: Plan;
-  readonly catalog?: readonly OrganizationPlan[] | null;
+  readonly catalog?: PublicPlanCatalogState;
   readonly request?: PlanRequestControls;
 }) {
   const { t, locale } = useI18n();

@@ -29,13 +29,17 @@ export function useOrganizationPlanQuery(organizationId: string, enabled: boolea
 }
 
 /**
- * The public plan catalog. `load` resolves `null` when the catalog is unavailable; callers
- * then show every option and rely on the API's 402.
+ * The public plan catalog. Errors propagate to TanStack Query so callers distinguish
+ * loading from failed loads and can retry without caching a synthetic null.
  */
-export function usePublicPlansQuery(load: () => Promise<readonly OrganizationPlan[] | null>) {
+export function usePublicPlansQuery(
+  load: () => Promise<readonly OrganizationPlan[]>,
+  enabled = true,
+) {
   return useQuery({
     queryKey: queryKeys.billing.publicPlans(),
     queryFn: load,
+    enabled,
     staleTime: 5 * 60_000,
   });
 }

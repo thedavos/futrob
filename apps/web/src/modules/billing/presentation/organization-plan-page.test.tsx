@@ -40,7 +40,7 @@ function serve(input: {
   /** The organizer bundle carries the request capability; staff do not. */
   readonly canRequest?: boolean;
   readonly plan?: () => Response;
-  readonly publicPlans?: () => Response;
+  readonly publicPlans?: () => Response | Promise<Response>;
   readonly planRequest?: (method: string, body: unknown) => Response;
 }) {
   const fetch = vi.fn(async (request: RequestInfo | URL, init?: RequestInit) => {
@@ -131,7 +131,11 @@ describe("organization plan page", () => {
         <LiveStatusRegion />
         <OrganizationPlanPageView
           organizationId="org-1"
-          state={{ kind: "ready", plan: proPlanFixture, catalog: publicPlansFixture }}
+          state={{
+            kind: "ready",
+            plan: proPlanFixture,
+            catalog: { kind: "ready", plans: publicPlansFixture },
+          }}
         />
       </I18nProvider>,
     );
@@ -311,6 +315,102 @@ describe("organization plan page", () => {
     expect(screen.getByText("Tienes el plan más completo.")).toBeTruthy();
   });
 
+  it("waits for the public plan catalog before enabling plan requests inside the compare dialog", async () => {
+    let resolveCatalog!: (response: Response) => void;
+    let pending: unknown = null;
+    const planRequest = vi.fn((_method: string, body: unknown) => {
+      pending = {
+        planKey: (body as { planKey: string }).planKey,
+        requestedAt: "2026-10-29T12:00:00.000Z",
+      };
+      return Response.json({ organizationId: "org-1", request: pending });
+    });
+    serve({
+      allowed: true,
+      canRequest: true,
+      plan: () => Response.json({ ...freePlanFixture, pendingRequest: pending }),
+      publicPlans: () =>
+        new Promise<Response>((resolve) => {
+          resolveCatalog = resolve;
+        }),
+      planRequest,
+    });
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole("button", { name: "Comparar y solicitar plan" }));
+    const dialog = await screen.findByRole("dialog", { name: "Comparar planes" });
+
+    expect(within(dialog).getByText("Cargando planes y cupos…")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /Solicitar/ })).toBeNull();
+    expect(planRequest).not.toHaveBeenCalled();
+
+    resolveCatalog(Response.json({ plans: publicPlansFixture }));
+
+    const requestPro = await within(dialog).findByRole("button", { name: "Solicitar Pro" });
+    expect(within(dialog).getByText("$0")).toBeTruthy();
+    expect(within(dialog).getByText("$9")).toBeTruthy();
+    expect(within(dialog).getByText("$29")).toBeTruthy();
+
+    await user.click(requestPro);
+    expect(planRequest).toHaveBeenCalledWith("PUT", { planKey: "pro" });
+  });
+
+  it("shows a retry alert when the catalog fails without enabling requests, and retries cleanly", async () => {
+    let catalogAttempts = 0;
+    serve({
+      allowed: true,
+      canRequest: true,
+      plan: () => Response.json(freePlanFixture),
+      publicPlans: () => {
+        catalogAttempts += 1;
+        return catalogAttempts === 1
+          ? Response.json({ code: "api.unavailable" }, { status: 503 })
+          : Response.json({ plans: publicPlansFixture });
+      },
+    });
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole("button", { name: "Comparar y solicitar plan" }));
+    const dialog = await screen.findByRole("dialog", { name: "Comparar planes" });
+
+    expect(
+      await within(dialog).findByText(/No pudimos cargar la comparativa de planes/),
+    ).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /Solicitar/ })).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: "Reintentar" }));
+    expect(await within(dialog).findByRole("button", { name: "Solicitar Pro" })).toBeTruthy();
+    expect(within(dialog).getByText("$9")).toBeTruthy();
+  });
+
+  it("keeps withdrawing an open request available even when the public catalog fails", async () => {
+    let pending: unknown = { planKey: "pro", requestedAt: "2026-10-29T12:00:00.000Z" };
+    const planRequest = vi.fn(() => {
+      pending = null;
+      return new Response(null, { status: 204 });
+    });
+    serve({
+      allowed: true,
+      canRequest: true,
+      plan: () => Response.json({ ...freePlanFixture, pendingRequest: pending }),
+      publicPlans: () => Response.json({ code: "api.unavailable" }, { status: 503 }),
+      planRequest,
+    });
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(await screen.findByRole("button", { name: "Comparar planes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Comparar planes" });
+    expect(
+      await within(dialog).findByText(/No pudimos cargar la comparativa de planes/),
+    ).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar solicitud" }));
+
+    expect(planRequest).toHaveBeenCalledWith("DELETE", null);
+  });
+
   it("groups delivered features separately from coming soon and omits announcements", () => {
     render(
       <I18nProvider initialLocale="es">
@@ -322,7 +422,7 @@ describe("organization plan page", () => {
               ...proPlanFixture,
               plan: { key: "league", version: 1, entitlements: leagueEntitlementsFixture },
             },
-            catalog: publicPlansFixture,
+            catalog: { kind: "ready", plans: publicPlansFixture },
           }}
         />
       </I18nProvider>,

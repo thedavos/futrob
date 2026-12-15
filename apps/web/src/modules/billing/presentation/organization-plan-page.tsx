@@ -24,6 +24,7 @@ import {
   PlanSummaryCard,
   PlanUsageCard,
   type PlanRequestControls,
+  type PublicPlanCatalogState,
 } from "./organization-plan-sections.tsx";
 import { OrganizationPlanSkeleton } from "./organization-plan-skeleton.tsx";
 import { styles } from "./organization-plan.styles.ts";
@@ -35,7 +36,7 @@ export type OrganizationPlanState =
   | {
       readonly kind: "ready";
       readonly plan: GetOrganizationPlanResponse;
-      readonly catalog?: readonly OrganizationPlan[] | null;
+      readonly catalog?: PublicPlanCatalogState;
       readonly request?: PlanRequestControls;
       /** A background refresh failed; the last plan stays on screen. */
       readonly refreshRetry?: () => void;
@@ -46,20 +47,16 @@ const PLAN_CAPABILITIES = {
   request: BILLING_PERMISSION.plansRequest,
 } as const;
 
-async function fetchPublicPlanCatalog(): Promise<readonly OrganizationPlan[] | null> {
-  try {
-    const response = await browserSdkClient().billing.listPublicPlans();
-    return response.plans;
-  } catch {
-    return null;
-  }
+async function fetchPublicPlanCatalog(): Promise<readonly OrganizationPlan[]> {
+  const response = await browserSdkClient().billing.listPublicPlans();
+  return response.plans;
 }
 
 export function OrganizationPlanRoute({ organizationId }: { readonly organizationId: string }) {
   const queryClient = useQueryClient();
   const caps = useCapabilities({ organizationId }, PLAN_CAPABILITIES);
   const query = useOrganizationPlanQuery(organizationId, caps.read);
-  const publicPlans = usePublicPlansQuery(fetchPublicPlanCatalog);
+  const publicPlans = usePublicPlansQuery(fetchPublicPlanCatalog, caps.read);
   const requestPlan = useRequestPlanMutation(organizationId);
   const cancelRequest = useCancelPlanRequestMutation(organizationId);
   const request: PlanRequestControls = {
@@ -75,6 +72,12 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
       cancelRequest.mutate(undefined, { onSuccess: () => callbacks?.onSuccess?.() });
     },
   };
+
+  const catalog: PublicPlanCatalogState = (() => {
+    if (publicPlans.data) return { kind: "ready", plans: publicPlans.data };
+    if (publicPlans.isError) return { kind: "error", retry: () => void publicPlans.refetch() };
+    return { kind: "loading" };
+  })();
 
   const state: OrganizationPlanState = (() => {
     // Access is decided first, so a revoked role never sees a cached plan.
@@ -97,7 +100,7 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
       return {
         kind: "ready",
         plan: read.value,
-        catalog: publicPlans.data ?? null,
+        catalog,
         request,
         refreshRetry: query.isRefetchError ? () => void query.refetch() : undefined,
       };

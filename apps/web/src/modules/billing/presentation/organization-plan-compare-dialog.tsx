@@ -2,7 +2,6 @@
 
 import { Link } from "@tanstack/react-router";
 import { CheckCircleIcon } from "@phosphor-icons/react";
-import * as stylex from "@stylexjs/stylex";
 import type {
   GetOrganizationPlanResponse,
   OrganizationPlan,
@@ -31,123 +30,24 @@ import {
   MetaTerm,
   MetaValue,
   Separator,
+  Skeleton,
   TextLink,
   typography,
 } from "@futrob/ui";
-import { media } from "@futrob/ui/styles/media.stylex";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { styles } from "./organization-plan-compare-dialog.styles.ts";
 import { requestablePlans } from "./organization-plan-model.ts";
 import type { PlanRequestControls } from "./organization-plan-sections.tsx";
 import { formatPlanDate, planNameKey } from "./plan-copy.ts";
 import { planPrice } from "./pricing-model.ts";
 
-const styles = stylex.create({
-  dialog: {
-    maxWidth: { default: "none", [media.md]: "54rem" },
-  },
-  body: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1rem",
-  },
-  grid: {
-    display: "grid",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.md]: "repeat(3, minmax(0, 1fr))",
-    },
-    gap: "1rem",
-    alignItems: "stretch",
-  },
-  planColumn: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.875rem",
-    padding: "1rem",
-    borderRadius: "var(--corner-lg)",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    minWidth: 0,
-  },
-  currentColumn: {
-    borderColor: colors.primary,
-  },
-  columnHeader: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.375rem",
-  },
-  titleRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.5rem",
-  },
-  priceRow: {
-    display: "flex",
-    alignItems: "baseline",
-    gap: "0.375rem",
-    fontVariantNumeric: "tabular-nums",
-  },
-  priceAmount: {
-    fontSize: "var(--text-2xl)",
-    lineHeight: "var(--leading-tight)",
-    fontWeight: 700,
-    color: colors.foreground,
-  },
-  highlights: {
-    listStyle: "none",
-    margin: 0,
-    padding: 0,
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.375rem",
-  },
-  highlightItem: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "0.375rem",
-  },
-  highlightIcon: {
-    width: "1rem",
-    height: "1rem",
-    flexShrink: 0,
-    marginTop: "0.125rem",
-    color: colors.primary,
-  },
-  columnFooter: {
-    marginTop: "auto",
-    paddingTop: "0.25rem",
-  },
-  fullWidthAction: {
-    width: "100%",
-  },
-  fallbackActions: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "0.75rem",
-  },
-  footer: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.75rem",
-    width: "100%",
-  },
-  footerLinks: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.75rem",
-  },
-});
+export type PublicPlanCatalogState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "error"; readonly retry: () => void }
+  | { readonly kind: "ready"; readonly plans: readonly OrganizationPlan[] };
 
 const PLAN_ORDER: readonly OrganizationPlanKey[] = ["free", "pro", "league"];
 
@@ -181,24 +81,25 @@ export function PlanCompareDialog({
   open,
   onOpenChange,
   plan,
-  catalog,
+  catalog = { kind: "loading" },
   request,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly plan: GetOrganizationPlanResponse;
-  readonly catalog?: readonly OrganizationPlan[] | null;
+  readonly catalog?: PublicPlanCatalogState;
   readonly request?: PlanRequestControls;
 }) {
   const { locale, t } = useI18n();
   const numberFormat = getNumberFormat(locale);
   const options = requestablePlans(plan.plan.key);
   const pending = plan.pendingRequest;
-  const orderedPlans = catalog
-    ? PLAN_ORDER.map((key) => catalog.find((entry) => entry.key === key)).filter(
-        (entry): entry is OrganizationPlan => entry !== undefined,
-      )
-    : [];
+  const orderedPlans =
+    catalog.kind === "ready"
+      ? PLAN_ORDER.map((key) => catalog.plans.find((entry) => entry.key === key)).filter(
+          (entry): entry is OrganizationPlan => entry !== undefined,
+        )
+      : [];
 
   return (
     <AdaptiveDialog onOpenChange={onOpenChange} open={open}>
@@ -234,7 +135,34 @@ export function PlanCompareDialog({
               </Alert>
             ) : null}
 
-            {orderedPlans.length > 0 ? (
+            {catalog.kind === "loading" ? (
+              <div {...applyStyles(styles.body)}>
+                <Body role="status" tone="muted">
+                  {t("billing.compare.loading")}
+                </Body>
+                <div aria-busy="true" aria-hidden="true" {...applyStyles(styles.grid)}>
+                  {PLAN_ORDER.map((planKey) => (
+                    <div key={planKey} {...applyStyles(styles.planColumn)}>
+                      <Skeleton className={styles.skeletonTitle} />
+                      <Skeleton className={styles.skeletonPrice} />
+                      <Separator />
+                      <Skeleton className={styles.skeletonRow} />
+                      <Skeleton className={styles.skeletonRow} />
+                      <Skeleton className={styles.skeletonRow} />
+                      <div {...applyStyles(styles.columnFooter)}>
+                        <Skeleton className={styles.skeletonAction} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : catalog.kind === "error" || orderedPlans.length === 0 ? (
+              <RetryAlert
+                message={t("billing.compare.catalogUnavailable")}
+                retry={catalog.kind === "error" ? catalog.retry : () => onOpenChange(false)}
+                t={t}
+              />
+            ) : (
               <div {...applyStyles(styles.grid)}>
                 {orderedPlans.map((item) => {
                   const isCurrent = item.key === plan.plan.key;
@@ -343,29 +271,6 @@ export function PlanCompareDialog({
                   );
                 })}
               </div>
-            ) : (
-              <>
-                <Body tone="muted">{t("billing.compare.catalogUnavailable")}</Body>
-                {!pending && request?.canRequest && options.length > 0 ? (
-                  <div {...applyStyles(styles.fallbackActions)}>
-                    {options.map((planKey, index) => (
-                      <Button
-                        disabled={request.busy}
-                        key={planKey}
-                        onClick={() =>
-                          request.onRequest(planKey, {
-                            onSuccess: () => onOpenChange(false),
-                          })
-                        }
-                        type="button"
-                        variant={index === 0 ? "default" : "outline"}
-                      >
-                        {t("billing.request.action", { plan: t(planNameKey(planKey)) })}
-                      </Button>
-                    ))}
-                  </div>
-                ) : null}
-              </>
             )}
 
             <Caption>{t("billing.compare.referenceNote")}</Caption>

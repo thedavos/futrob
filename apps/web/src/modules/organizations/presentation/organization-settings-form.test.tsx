@@ -13,6 +13,8 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
+  CompetitionDto,
+  ListOrganizationCompetitionsResponse,
   OrganizationProfileDto,
   OrganizationSlugAvailabilityRequest,
   OrganizationSlugAvailabilityResponse,
@@ -25,7 +27,7 @@ import { futrobApiError } from "@futrob/sdk/testing";
 import { AppToastProvider } from "@/shared/presentation/app-toast-provider.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
-import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { OrganizationSettingsForm } from "./organization-settings-form.tsx";
@@ -33,6 +35,8 @@ import { OrganizationSettingsPage } from "./organization-settings-page.tsx";
 
 const mocks = vi.hoisted(() => ({
   getProfile: vi.fn<(organizationId: string) => Promise<OrganizationProfileDto>>(),
+  listCompetitions:
+    vi.fn<(organizationId: string) => Promise<ListOrganizationCompetitionsResponse>>(),
   checkSlug:
     vi.fn<
       (input: OrganizationSlugAvailabilityRequest) => Promise<OrganizationSlugAvailabilityResponse>
@@ -70,6 +74,21 @@ vi.mock("./organizations-browser-client.ts", async (importOriginal) => {
   };
 });
 
+vi.mock(
+  "@/modules/competitions/presentation/competitions-browser-client.ts",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("@/modules/competitions/presentation/competitions-browser-client.ts")
+      >();
+    return {
+      ...actual,
+      listOrganizationCompetitions: (organizationId: string) =>
+        mocks.listCompetitions(organizationId),
+    };
+  },
+);
+
 const profile: OrganizationProfileDto = {
   organizationId: "org-1",
   name: "Liga Norte",
@@ -83,10 +102,36 @@ const withCrest: OrganizationProfileDto = {
   logo: { kind: "upload", key: "organization-logos/org-1/crest-1.png" },
 };
 
+function competitionFixture(
+  overrides: Pick<CompetitionDto, "id" | "status"> & Partial<CompetitionDto>,
+): CompetitionDto {
+  return {
+    organizationId: "org-1",
+    name: "Copa Norte",
+    modality: "fc-clubs",
+    exploreListing: "listed",
+    gameEdition: "FC 26",
+    platform: "playstation",
+    region: "south-america",
+    timeZone: "America/Lima",
+    format: "league",
+    teams: { min: 2, max: 16 },
+    schedule: { startsOn: "2026-10-10", endsOn: null },
+    cover: { kind: "preset", preset: "league" },
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-08-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+const publishedCompetition = competitionFixture({ id: "comp-pub", status: "published" });
+const draftCompetition = competitionFixture({ id: "comp-draft", status: "draft" });
+
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:preview");
   URL.revokeObjectURL = vi.fn();
   mocks.checkSlug.mockResolvedValue({ available: true });
+  mocks.listCompetitions.mockResolvedValue({ competitions: [publishedCompetition] });
 });
 
 afterEach(() => {
@@ -506,6 +551,7 @@ describe("OrganizationSettingsPage", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("");
 
+    seedPageCapabilities(client, "org-2", { canEdit: true, canAudit: true });
     await router.navigate({ to: "/orgs/$orgId/settings", params: { orgId: "org-2" } });
 
     await waitFor(() => expect(status).toHaveTextContent("Loading profile…"));
@@ -636,13 +682,19 @@ describe("OrganizationSettingsPage", () => {
     expect(await screen.findByRole("heading", { name: "Historial de auditoría" })).toBeVisible();
   });
 
-  it("previews the edited slug live while keeping the portal link on the saved slug until saved", async () => {
-    mocks.getProfile.mockResolvedValue(profile);
+  it("previews the edited slug live while keeping the portal link on the saved slug until saved, and updates after a refetch", async () => {
+    mocks.getProfile.mockResolvedValueOnce(profile);
     mocks.updateProfile.mockResolvedValueOnce({ ...profile, slug: "norte-fc" });
-    renderSettingsPage(settingsRouter());
+    const client = createPageQueryClient(profile.organizationId, {
+      canEdit: true,
+      canAudit: true,
+      canMembers: true,
+      canPlan: true,
+    });
+    renderSettingsPage(settingsRouter(), client);
 
     const slug = await screen.findByRole("textbox", { name: "Slug" });
-    const portalLink = screen.getByRole("link", { name: "Abrir portal público" });
+    const portalLink = await screen.findByRole("link", { name: "Abrir portal público" });
     expect(portalLink).toHaveAttribute("href", "/liga-norte");
 
     fireEvent.change(slug, { target: { value: "norte-fc" } });
@@ -662,6 +714,124 @@ describe("OrganizationSettingsPage", () => {
         "href",
         "/norte-fc",
       ),
+    );
+
+    // A later refetch (e.g. saved from another session) must update the portal link href.
+    mocks.getProfile.mockResolvedValueOnce({ ...profile, slug: "norte-remoto" });
+    await client.refetchQueries({
+      queryKey: queryKeys.organizations.profile(profile.organizationId),
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+        "href",
+        "/norte-remoto",
+      ),
+    );
+  });
+
+  it("hides the public portal link until at least one competition is public (ADR-0024)", async () => {
+    mocks.getProfile.mockResolvedValue(profile);
+    mocks.listCompetitions.mockResolvedValueOnce({ competitions: [draftCompetition] });
+    renderSettingsPage(settingsRouter());
+
+    expect(await screen.findByText("No publicado")).toBeVisible();
+    expect(
+      screen.getByText("El portal público se activa en cuanto publiques al menos una competición."),
+    ).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Abrir portal público" })).toBeNull();
+
+    cleanup();
+    mocks.listCompetitions.mockResolvedValueOnce({
+      competitions: [draftCompetition, publishedCompetition],
+    });
+    renderSettingsPage(settingsRouter());
+
+    expect(await screen.findByText("Publicado")).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+      "href",
+      "/liga-norte",
+    );
+  });
+
+  it("scopes the preview draft to its organization when navigating between organizations", async () => {
+    const orgB: OrganizationProfileDto = {
+      organizationId: "org-2",
+      name: "Liga Sur",
+      slug: "liga-sur",
+      timeZone: "America/Bogota",
+      logo: { kind: "monogram" },
+    };
+    mocks.getProfile.mockImplementation(async (id) => (id === "org-2" ? orgB : profile));
+    mocks.updateProfile.mockResolvedValueOnce({
+      ...profile,
+      name: "Liga Norte Editada",
+      slug: "norte-editada",
+    });
+
+    const client = createPageQueryClient(profile.organizationId, {
+      canEdit: true,
+      canAudit: true,
+    });
+
+    const root = createRootRoute({ component: Outlet });
+    const settingsRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/orgs/$orgId/settings",
+      component: function DynamicSettingsRoute() {
+        const { orgId } = settingsRoute.useParams();
+        return <OrganizationSettingsPage organizationId={orgId} />;
+      },
+    });
+    const portalRoute = createRoute({
+      getParentRoute: () => root,
+      path: "/$organizationSlug",
+      component: () => <h1>Portal público</h1>,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([settingsRoute, portalRoute]),
+      history: createMemoryHistory({
+        initialEntries: [`/orgs/${profile.organizationId}/settings`],
+      }),
+    });
+
+    render(
+      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <AppToastProvider>
+          <QueryTestProvider client={client}>
+            <RouterProvider router={router} />
+          </QueryTestProvider>
+        </AppToastProvider>
+      </I18nProvider>,
+    );
+
+    const nameInput = await screen.findByRole("textbox", { name: "Nombre de la organización" });
+    fireEvent.change(nameInput, { target: { value: "Liga Norte Editada" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Slug" }), {
+      target: { value: "norte-editada" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+        "href",
+        "/norte-editada",
+      ),
+    );
+
+    seedPageCapabilities(client, "org-2", { canEdit: true, canAudit: true });
+    await router.navigate({ to: "/orgs/$orgId/settings", params: { orgId: "org-2" } });
+
+    expect(await screen.findByRole("textbox", { name: "Nombre de la organización" })).toHaveValue(
+      "Liga Sur",
+    );
+    const previewCard = screen
+      .getByRole("heading", { name: "Vista previa pública" })
+      .closest("div")!.parentElement!.parentElement!;
+    expect(within(previewCard).getByText("Liga Sur")).toBeVisible();
+    expect(within(previewCard).getByText("/liga-sur")).toBeVisible();
+    expect(within(previewCard).queryByText("Liga Norte Editada")).toBeNull();
+    expect(within(previewCard).getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+      "href",
+      "/liga-sur",
     );
   });
 

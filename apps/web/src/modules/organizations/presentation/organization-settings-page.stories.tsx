@@ -14,8 +14,10 @@ import * as stylex from "@stylexjs/stylex";
 import { applyStyles } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
+import type { CompetitionDto } from "@futrob/api-contracts";
 import { BILLING_PERMISSION } from "@futrob/billing";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
@@ -52,12 +54,34 @@ const mobileViewport = {
 
 const ORG = "org-story";
 
+function storyCompetition(status: CompetitionDto["status"]): CompetitionDto {
+  return {
+    id: `comp-${status}`,
+    organizationId: ORG,
+    name: status === "published" ? "Liga Story" : "Borrador Story",
+    modality: "fc-clubs",
+    exploreListing: "listed",
+    gameEdition: "FC 26",
+    platform: "playstation",
+    region: "south-america",
+    timeZone: "America/Lima",
+    format: "league",
+    teams: { min: 2, max: 16 },
+    schedule: { startsOn: "2026-10-12", endsOn: null },
+    cover: { kind: "preset", preset: "league" },
+    status,
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-10-05T12:00:00.000Z",
+  };
+}
+
 type StoryArgs = {
   readonly locale: Locale;
   readonly canEdit: boolean;
   readonly canMembers?: boolean;
   readonly canPlan?: boolean;
   readonly canAudit?: boolean;
+  readonly portalPublished?: boolean;
   readonly profileLoad: "success" | "pending" | "error";
   readonly profileSave: OrganizationsProfileStoryState;
   readonly slugCheck: OrganizationsSlugStoryState;
@@ -67,6 +91,11 @@ type StoryArgs = {
 
 function SettingsStoryShell(args: StoryArgs) {
   const client = useMemo(() => {
+    configureCompetitionsStory({
+      organizationCompetitions: {
+        competitions: [storyCompetition(args.portalPublished === false ? "draft" : "published")],
+      },
+    });
     configureOrganizationsStory({
       profile: args.storedLogo
         ? {
@@ -130,6 +159,7 @@ function SettingsStoryShell(args: StoryArgs) {
     args.canMembers,
     args.canPlan,
     args.logo,
+    args.portalPublished,
     args.profileLoad,
     args.profileSave,
     args.slugCheck,
@@ -358,7 +388,7 @@ export const ReadOnly: Story = {
     ).toBeVisible();
     await expect(canvas.queryByRole("textbox")).toBeNull();
     await expect(canvasElement.querySelector("[data-slot='meta-list']")).not.toBeNull();
-    await expect(canvas.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+    await expect(await canvas.findByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
       "href",
       "/liga-story",
     );
@@ -387,10 +417,24 @@ export const SlugLivePreviewVsSavedPortal: Story = {
     await expect(
       canvasElement.querySelector("[data-slot='organization-slug-preview']"),
     ).toHaveTextContent("/nueva-liga");
-    await expect(canvas.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+    await expect(await canvas.findByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
       "href",
       "/liga-story",
     );
+  },
+};
+
+export const UnpublishedPortalDraftOnly: Story = {
+  name: "Portal sin publicar (solo borradores)",
+  args: { portalPublished: false },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("No publicado")).toBeVisible();
+    await expect(
+      canvas.getByText("El portal público se activa en cuanto publiques al menos una competición."),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Abrir portal público" })).toBeNull();
   },
 };
 

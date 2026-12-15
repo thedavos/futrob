@@ -5130,8 +5130,9 @@ export const en: Catalog = {
   "billing.compare.perMonth": "/ month",
   "billing.compare.referenceNote":
     "Prices are reference rates. Plan changes are activated manually once our team approves your request.",
+  "billing.compare.loading": "Loading plans and quotas…",
   "billing.compare.catalogUnavailable":
-    "We couldn't load the full plan catalog. You can check details on the pricing page or send your request anyway.",
+    "We couldn't load the plan comparison. Retry to review limits and prices before requesting a change.",
   "billing.compare.close": "Close",
   "billing.compare.quota.competitions": "Active competitions",
   "billing.compare.quota.teams": "Teams per competition",
@@ -5153,6 +5154,13 @@ export const en: Catalog = {
   "organizations.settings.preview.openPortal": "Open public portal",
   "organizations.settings.preview.savedSlugHint":
     "This link opens the currently saved address until you save your changes.",
+  "organizations.settings.preview.statusPublished": "Published",
+  "organizations.settings.preview.statusUnpublished": "Not published",
+  "organizations.settings.preview.unpublishedHint":
+    "The public portal becomes available as soon as you publish at least one competition.",
+  "organizations.settings.preview.checkingStatus": "Checking public portal status…",
+  "organizations.settings.preview.statusUnavailable":
+    "We couldn't check whether the public portal is live yet.",
   "organizations.settings.admin.title": "Administration",
   "organizations.settings.admin.description":
     "Management shortcuts available with your current permissions.",
