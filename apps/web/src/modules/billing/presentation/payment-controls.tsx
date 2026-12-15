@@ -17,6 +17,7 @@ import {
 } from "@futrob/ui";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { formatPlanDate, planNameKey } from "./plan-copy.ts";
 import { styles } from "./organization-plan.styles.ts";
@@ -71,7 +72,8 @@ export function PaymentControls({
       return result;
     },
   });
-  const data = status.data;
+  // A failed refresh cannot confirm whether manual requests or checkout are available.
+  const data = status.isError ? undefined : status.data;
   const order = data?.order;
   const action = useMutation({
     retry: false,
@@ -139,7 +141,14 @@ export function PaymentControls({
           />
         </Field>
       ) : null}
-      {status.isError || failed || action.isError ? (
+      {status.isError ? (
+        <RetryAlert
+          message={t("billing.pay.error")}
+          retry={() => void status.refetch()}
+          t={t}
+          variant="warning"
+        />
+      ) : failed || action.isError ? (
         <Alert variant="warning">
           <AlertDescription>{t("billing.pay.error")}</AlertDescription>
         </Alert>
@@ -286,7 +295,7 @@ export function PaymentControls({
           </div>
         </form>
       ) : null}
-      {data ? (data.provider ? comparison : manual) : null}
+      {data && !data.provider ? manual : comparison}
       {data?.receipts.map((r) => (
         <Caption key={r.reference}>
           {formatPlanDate(r.paidAt, locale)} · {r.currency} {(r.amount / 100).toFixed(2)} ·{" "}

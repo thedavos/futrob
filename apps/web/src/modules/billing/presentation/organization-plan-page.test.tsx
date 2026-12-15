@@ -129,7 +129,8 @@ describe("organization plan page", () => {
         },
       });
       renderRoute();
-      await user.click(await screen.findByRole("button", { name: "Cancelar" }));
+      await screen.findByText("Pago mensual con Paddle");
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
       expect(
         screen.getByText(
           /compra pendiente.*renovación impaga.*de inmediato.*final del periodo pagado/,
@@ -140,6 +141,36 @@ describe("organization plan page", () => {
       await waitFor(() => expect(calls).toContainEqual({ action: "cancel", orderId: "ord_paid" }));
     },
   );
+  it("keeps the catalog read-only when payment status fails and restores manual requests after retry", async () => {
+    const user = userEvent.setup();
+    let available = false;
+    serve({
+      allowed: true,
+      canRequest: true,
+      plan: () => Response.json(freePlanFixture),
+      payments: () =>
+        available
+          ? Response.json({
+              enabled: false,
+              provider: null,
+              publicKey: null,
+              order: null,
+              receipts: [],
+            })
+          : Response.json({ code: "billing.payment_provider_unavailable" }, { status: 503 }),
+    });
+    renderRoute();
+    expect(await screen.findByText(/No se pudo confirmar la operación/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Comparar planes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Comparar planes" });
+    expect(await within(dialog).findByText("$9")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /Solicitar/ })).toBeNull();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    available = true;
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("button", { name: "Comparar y solicitar plan" })).toBeTruthy();
+  });
   it("offers checkout or manual requests according to the server country route", async () => {
     const user = userEvent.setup();
     serve({
