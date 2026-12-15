@@ -356,7 +356,7 @@ describe("query persistence", () => {
     await settle();
 
     expect(memory.records.size).toBe(0);
-    expect(post).toHaveBeenCalledWith({ type: "purge" });
+    expect(post).toHaveBeenCalledWith({ type: "purge", epoch: readIdentityEpoch()?.epoch });
     expect(queryClient.getQueryData(statsKey(ACTOR_A))).toBeUndefined();
     // Reads after the 401 are not written back.
     await serve(queryClient, statsKey(ACTOR_A), statistics("profile-a"));
@@ -392,7 +392,7 @@ describe("query persistence", () => {
 
     expect(rankings).toEqual({ kind: "refused", reason: "forbidden" });
     expect(memory.records.size).toBe(0);
-    expect(post).toHaveBeenCalledWith({ type: "purge" });
+    expect(post).toHaveBeenCalledWith({ type: "purge", epoch: readIdentityEpoch()?.epoch });
     expect(queryClient.getQueryData(statsKey(ACTOR_A))).toBeUndefined();
     channel.close();
   });
@@ -546,6 +546,49 @@ describe("query persistence", () => {
     expect(memory.records.size).toBe(0);
   });
 
+  it("ignores another tab's 401 notice that arrives after the account changed to B", async () => {
+    ensureIdentityEpoch(clock);
+    const outbox = new BroadcastChannel("test-late-notice-out");
+    const post = vi.spyOn(outbox, "postMessage");
+    const tabA = new QueryClient();
+    persistenceFor(tabA, outbox).start(ACTOR_A);
+    await tabA
+      .fetchQuery({
+        queryKey: statsKey(ACTOR_A),
+        queryFn: async () => {
+          throw apiError(401);
+        },
+        retry: false,
+      })
+      .catch(() => undefined);
+    await settle();
+    const notice = post.mock.calls[0]?.[0];
+    expect(notice).toEqual({ type: "purge", epoch: expect.any(String) });
+
+    // B signs in and stores an answer before A's notice is delivered.
+    const inbox = new BroadcastChannel("test-late-notice-in");
+    const tabB = new QueryClient();
+    beginIdentityChange(tabB, clock).finish();
+    const persistenceB = persistenceFor(tabB, inbox);
+    const disconnect = persistenceB.connect();
+    persistenceB.start(ACTOR_B);
+    await serve(tabB, statsKey(ACTOR_B), statistics("profile-b"));
+    await settle();
+    expect(memory.records.size).toBe(1);
+
+    inbox.onmessage?.(new MessageEvent("message", { data: notice }));
+    await settle();
+    expect(memory.records.size).toBe(1);
+    expect(tabB.getQueryData(statsKey(ACTOR_B))).toEqual(statistics("profile-b"));
+    // B keeps writing.
+    const other: QueryKey = [...queryKeys.statistics.me({ competitionId: "c-2" }), ACTOR_B];
+    await serve(tabB, other, statistics("profile-b-2"));
+    await settle();
+    expect(memory.records.size).toBe(2);
+    disconnect();
+    outbox.close();
+  });
+
   it("purges when another tab announces a 401", async () => {
     ensureIdentityEpoch(clock);
     const name = "test-cross-tab";
@@ -569,7 +612,7 @@ describe("query persistence", () => {
     expect(memory.records.size).toBe(1);
 
     const otherTab = new BroadcastChannel(name);
-    otherTab.postMessage({ type: "purge" });
+    otherTab.postMessage({ type: "purge", epoch: readIdentityEpoch()?.epoch });
     otherTab.close();
     await purged;
 

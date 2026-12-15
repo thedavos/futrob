@@ -29,7 +29,8 @@ import type { PersistedQueryRecord, PersistedQueryStore } from "./persisted-quer
 /** Tabs tell each other to purge after a `401`; identity changes travel on their own channel. */
 export const QUERY_PERSISTENCE_CHANNEL = "futrob:query-persistence";
 
-const purgeNotice = z.object({ type: z.literal("purge") });
+/** `epoch` is the identity epoch of the session that met the `401`. */
+const purgeNotice = z.object({ type: z.literal("purge"), epoch: z.string() });
 
 /** Performance entries a restore leaves, for DevTools and RUM. */
 export const RESTORE_MEASURE = "futrob:persisted-queries:restore";
@@ -176,7 +177,7 @@ export function createQueryPersistence({
   function onUnauthorizedSession(owner: Session, keep?: string) {
     if (!trusted(owner) || owner.unauthorizedHandled) return;
     owner.unauthorizedHandled = true;
-    const purged = purgeEverywhere();
+    const purged = purgeEverywhere(owner.epoch);
     dropPersistableAnswers(keep);
     void purged;
   }
@@ -281,11 +282,11 @@ export function createQueryPersistence({
   }
 
   /** Blocks in this task, then tells the other tabs. */
-  function purgeEverywhere(): Promise<void> {
+  function purgeEverywhere(epoch: string): Promise<void> {
     const purged = purge();
     try {
       const channel = openChannel();
-      channel.postMessage({ type: "purge" });
+      channel.postMessage({ type: "purge", epoch } satisfies z.infer<typeof purgeNotice>);
       channel.close();
     } catch {
       // Without BroadcastChannel other tabs still check the identity epoch before restoring.
@@ -329,7 +330,10 @@ export function createQueryPersistence({
       try {
         channel = openChannel();
         channel.onmessage = (event) => {
-          if (!purgeNotice.safeParse(event.data).success) return;
+          const notice = purgeNotice.safeParse(event.data);
+          // A notice that arrives after the account changed speaks for the old session, which
+          // the identity change already purged; applying it would wipe the new one.
+          if (!notice.success || readEpoch()?.epoch !== notice.data.epoch) return;
           const purged = purge();
           dropPersistableAnswers();
           void purged;

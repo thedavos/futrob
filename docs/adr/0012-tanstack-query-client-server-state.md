@@ -147,7 +147,8 @@ pintarlas al volver a abrir la app, sin convertir IndexedDB en fuente de verdad:
    abre la transacción, que su sesión sigue vigente y que la época compartida no cambió ni hay
    un cambio pendiente: una respuesta tardía no se escribe. Un `401` en cualquier consulta
    vacía IndexedDB, reinicia en memoria las consultas persistibles y avisa al resto de pestañas
-   por `BroadcastChannel`. Incluye los `401` que `readKeepingRefusal` guarda como dato (la
+   por `BroadcastChannel` con la época de su sesión; una pestaña lo ignora si la época compartida
+   ya cambió (el cambio de identidad ya purgó esa sesión). Incluye los `401` que `readKeepingRefusal` guarda como dato (la
    caché los ve como éxito), que avisan por `onUnauthorizedRead` con la época en que empezó la
    lectura: un `401` de una sesión anterior no purga la vigente, ni en esta pestaña ni en otra
    que aún no recibió el aviso de cambio de identidad (la época compartida debe seguir siendo la
