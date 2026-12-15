@@ -1,4 +1,7 @@
-import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
+import type {
+  OfficialSelectionCommandResponse,
+  OfficialSelectionViewDto,
+} from "@futrob/api-contracts";
 import { FutrobApiError } from "../errors.ts";
 
 /*
@@ -19,9 +22,26 @@ export type Attempt<Intent> = {
 
 export type Failure = "unknown" | "conflict" | "invalid" | "refused";
 
+/** Keep only the decision version and whether a replay returned an existing case. */
+type SelectionReceipt = {
+  readonly version: number;
+  readonly existingCase: boolean;
+};
+
 export type CommandOutcome =
-  | { readonly ok: true }
+  | { readonly ok: true; readonly receipt?: SelectionReceipt }
   | { readonly ok: false; readonly failure: Failure; readonly code: string | null };
+
+export function selectionSuccess(response: OfficialSelectionCommandResponse): CommandOutcome {
+  return {
+    ok: true,
+    receipt: {
+      version: response.selection.version,
+      // A retry of our own command returns its original audit actions.
+      existingCase: response.replayed && response.actions.length === 0,
+    },
+  };
+}
 
 export type Submission<Intent> =
   | { readonly status: "idle" }
@@ -44,6 +64,7 @@ export type CommandDraft<
   readonly submission: Submission<Intent>;
   /** Last command the server accepted, announced once the dialog closes. */
   readonly accepted: Command | null;
+  readonly receipt?: SelectionReceipt;
 };
 
 export type LifecycleEvent<Command extends string, Intent> =
@@ -85,12 +106,17 @@ export function commandDraftReducer<
 >(empty: Input, edit: (input: Input, event: Edit) => Input) {
   type Draft = CommandDraft<Command, Intent, Input>;
   return function reduce(draft: Draft, event: CommandEvent<Command, Intent, Edit>): Draft {
-    if (!isLifecycle(event)) return { ...draft, input: edit(draft.input, event) };
+    if (!isLifecycle(event)) return { ...draft, input: edit(draft.input, event), accepted: null };
     const pending = draft.submission.status === "pending";
     switch (event.type) {
       case "open":
         if (pending || draft.submission.status === "refused") return draft;
-        return { ...draft, open: event.command, submission: settledOnClose(draft.submission) };
+        return {
+          ...draft,
+          accepted: null,
+          open: event.command,
+          submission: settledOnClose(draft.submission),
+        };
       case "close":
         if (pending) return draft;
         return { ...draft, open: null, submission: settledOnClose(draft.submission) };
@@ -104,7 +130,9 @@ export function commandDraftReducer<
         if (draft.submission.status !== "pending") return draft;
         const { attempt } = draft.submission;
         const { outcome } = event;
-        if (outcome.ok) return { ...emptyDraft(empty), accepted: attempt.intent.kind };
+        if (outcome.ok) {
+          return { ...emptyDraft(empty), accepted: attempt.intent.kind, receipt: outcome.receipt };
+        }
         switch (outcome.failure) {
           case "unknown":
             return { ...draft, submission: { status: "unknown", attempt } };
@@ -177,6 +205,17 @@ export type SelectionRead<Intent> =
 /** Version a command must name: the one read, or `0` before the first proposal. */
 export function readVersionOf(view: OfficialSelectionViewDto): number {
   return view.selection?.version ?? 0;
+}
+
+/** Announce only a command that still describes the authorized selection on screen. */
+export function currentSelectionCommand<
+  Command extends string,
+  Intent extends { readonly kind: Command },
+  Input,
+>(draft: CommandDraft<Command, Intent, Input>, read: SelectionRead<Intent>): Command | null {
+  if (read.kind !== "ready" || draft.open || !draft.accepted) return null;
+  if (draft.receipt && draft.receipt.version !== readVersionOf(read.view)) return null;
+  return draft.accepted;
 }
 
 export function currentProposalOf(view: OfficialSelectionViewDto) {

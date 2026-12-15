@@ -15,6 +15,7 @@ import {
   WORKSPACE_SELECTION_KIND,
   workspaceSelectionFromPathname,
 } from "@/shared/presentation/shell/workspace-selection.ts";
+import { SessionActorContext, sessionActorId } from "@/shared/presentation/query/session-actor.ts";
 import { PendingScreen } from "@/shared/presentation/status-screen.tsx";
 
 export const Route = createFileRoute("/_app")({
@@ -47,9 +48,11 @@ function AppLayout() {
         <LoginRedirect />
       ) : (
         <PrivateContentGate>
-          <SignedInAppGates>
-            <Outlet />
-          </SignedInAppGates>
+          <SessionActorContext value={sessionActorId.parse(session.data)}>
+            <SignedInAppGates>
+              <Outlet />
+            </SignedInAppGates>
+          </SessionActorContext>
         </PrivateContentGate>
       )}
     </>

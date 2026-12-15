@@ -10,6 +10,7 @@ afterEach(() => {
   cleanup();
   cleanSessionStores?.();
   cleanSessionStores = undefined;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -28,14 +29,17 @@ describe("authClient session resource", () => {
       import("./auth-client.ts"),
       import("nanostores"),
     ]);
-    cleanSessionStores = () => cleanStores(...Object.values(authClient.$store.atoms));
+    // The Better Auth atoms proxy only exposes stores by name.
+    cleanSessionStores = () => cleanStores(authClient.$store.atoms.session);
 
     function SessionProbe() {
       const session = authClient.useSession();
       return <p>{session.isPending ? "Comprobando" : session.data?.user.id}</p>;
     }
 
-    render(
+    const subscribe = vi.spyOn(window, "addEventListener");
+    const unsubscribe = vi.spyOn(window, "removeEventListener");
+    const { unmount } = render(
       <StrictMode>
         <SessionProbe />
       </StrictMode>,
@@ -43,5 +47,11 @@ describe("authClient session resource", () => {
 
     expect(await screen.findByText("actor-1")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    const channel = subscribe.mock.calls.find(([event]) => event === "storage");
+    expect(channel).toBeDefined();
+    unmount();
+    cleanSessionStores();
+    cleanSessionStores = undefined;
+    expect(unsubscribe).toHaveBeenCalledWith("storage", channel![1]);
   });
 });

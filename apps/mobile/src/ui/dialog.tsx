@@ -1,5 +1,15 @@
-import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { useRef, type ReactNode } from "react";
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Modal,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+} from "react-native";
+import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "@/theme/theme";
 import { Icon } from "./icon";
@@ -32,6 +42,24 @@ export function Dialog({
   actions,
 }: DialogProps) {
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ScrollView>(null);
+  const body = useRef<View>(null);
+  // Wait for the keyboard animation to finish before measuring the space above the footer.
+  useExternalSync(() => {
+    if (!open || Platform.OS !== "ios") return;
+    const subscription = Keyboard.addListener("keyboardDidShow", () => {
+      const field = TextInput.State.currentlyFocusedInput();
+      const content = body.current;
+      if (!field || !content) return;
+      scroll.current?.getNativeScrollRef()?.measure((_x, _y, _width, height) => {
+        field.measureLayout(content, (_, top, _w, fieldHeight) => {
+          const bottom = top + fieldHeight + theme.spacing[3];
+          if (bottom > height) scroll.current?.scrollTo({ y: bottom - height });
+        });
+      });
+    });
+    return () => subscription.remove();
+  }, [open]);
   return (
     <Modal
       visible={open}
@@ -40,7 +68,10 @@ export function Dialog({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1, justifyContent: "flex-end" }}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={closeLabel}
@@ -99,16 +130,19 @@ export function Dialog({
           </View>
           {children ? (
             <ScrollView
+              ref={scroll}
               style={{ flexGrow: 0 }}
-              contentContainerStyle={{ gap: theme.spacing[4] }}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
             >
-              {children}
+              <View ref={body} collapsable={false} style={{ gap: theme.spacing[4] }}>
+                {children}
+              </View>
             </ScrollView>
           ) : null}
           {actions ? <View style={{ gap: theme.spacing[2] }}>{actions}</View> : null}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -1,9 +1,25 @@
 import { describe, expect, it } from "vite-plus/test";
 import { FutrobApiError } from "../errors.ts";
-import { commandOutcomeOf, isSelectionRefusal, selectionFailureOf } from "./selection-command.ts";
+import { commandResponse, disputedSelection } from "./match-center.fixtures.ts";
+import {
+  commandOutcomeOf,
+  isSelectionRefusal,
+  selectionFailureOf,
+  selectionSuccess,
+} from "./selection-command.ts";
 
 const apiError = (status: number, code = "api.error") =>
   new FutrobApiError({ status, body: { code, messageKey: `errors.${code}` } });
+
+it("distinguishes a replay of our dispute from a case that was already open", () => {
+  const replay = { ...commandResponse(disputedSelection()), replayed: true };
+  const version = replay.selection.version;
+  expect(selectionSuccess(replay)).toEqual({ ok: true, receipt: { version, existingCase: false } });
+  expect(selectionSuccess({ ...replay, actions: [] })).toEqual({
+    ok: true,
+    receipt: { version, existingCase: true },
+  });
+});
 
 describe("selection command failures", () => {
   it("reconciles version conflicts and explains 409s a reload cannot fix", () => {

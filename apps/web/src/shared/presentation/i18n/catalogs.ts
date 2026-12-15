@@ -345,6 +345,15 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "encounter.sync.cooldown": { readonly time: string };
   readonly "encounter.sync.retrying": { readonly time: string };
   readonly "encounter.candidates.notConnected.side": { readonly team: string };
+  readonly "encounter.next.pick": { readonly slot: number };
+  readonly "encounter.next.wait": { readonly team: string };
+  readonly "encounter.next.respond": { readonly team: string };
+  readonly "encounter.next.expires": { readonly date: string };
+  readonly "encounter.candidate.before": { readonly minutes: number };
+  readonly "encounter.candidate.after": { readonly minutes: number };
+  readonly "encounter.candidate.proposed": { readonly slot: number };
+  readonly "encounter.candidate.reference": { readonly match: string };
+  readonly "encounter.selection.changed": { readonly slot: number };
   readonly "encounter.candidate.label": {
     readonly home: string;
     readonly away: string;
@@ -617,6 +626,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "encounter.hero.officialMeta": { readonly outcome: string };
   readonly "encounter.hero.officialAggregate": { readonly outcome: string };
   readonly "encounter.hero.seriesAggregate": { readonly count: number };
+  readonly "encounter.hero.seriesUnknown": { readonly count: number };
   readonly "encounter.hero.seriesIndependent": { readonly count: number };
   readonly "encounter.overview.officialSubtitle": {
     readonly proposal: string;

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
+import { createFutrobClient } from "../client.ts";
+import { mockFetch, parseMockJsonBody, requestUrl } from "../testing/mock-fetch.ts";
 import type { SlotSelection } from "./encounter-preview.ts";
+import { commandResponse, pendingSelection } from "./match-center.fixtures.ts";
 import { beginAttempt, type Attempt } from "./selection-command.ts";
 import {
   buildTeamIntent,
   EMPTY_TEAM_DRAFT,
+  isTeamResponse,
+  sendTeamIntent,
   teamCommandsFor,
   teamDraftReducer,
   type TeamDraft,
@@ -176,5 +181,56 @@ describe("team commands", () => {
 
   it("offers nothing the server did not allow", () => {
     expect(teamCommandsFor(pending("team-home", []), "team-away")).toEqual([]);
+  });
+});
+
+describe("sendTeamIntent", () => {
+  it("sends the attempt's version, key and acting Team on the command's route", async () => {
+    const calls: { route: string; body: unknown }[] = [];
+    const client = createFutrobClient({
+      baseUrl: "https://app.test/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        calls.push({
+          route: `${init?.method} ${requestUrl(input)}`,
+          body: parseMockJsonBody(init),
+        });
+        return Response.json(commandResponse(pendingSelection(["confirm"], 2)));
+      }),
+    });
+    const selections: SlotSelection[] = [
+      { officialSlot: 1, providerMatchRef: { providerKey: "ea-clubs", externalId: "m-1" } },
+    ];
+
+    const response = await sendTeamIntent(
+      client.results,
+      { organizationId: "org-1", encounterId: "enc-1", actingTeamId: "team-away" },
+      {
+        intent: { kind: "propose_alternative", proposalId: "proposal-1", selections, reason: "R" },
+        expectedVersion: 1,
+        commandKey: "key-a",
+      },
+    );
+
+    expect(response.selection.version).toBe(2);
+    expect(calls).toEqual([
+      {
+        route:
+          "POST https://app.test/api/v1/organizations/org-1/encounters/enc-1/official-selection/proposals/proposal-1/alternative",
+        body: {
+          actingTeamId: "team-away",
+          expectedVersion: 1,
+          commandKey: "key-a",
+          selections,
+          reason: "R",
+        },
+      },
+    ]);
+  });
+});
+
+describe("isTeamResponse", () => {
+  it("names only answers to the rival's proposal", () => {
+    expect(["confirm", "reject", "propose_alternative"].every(isTeamResponse)).toBe(true);
+    expect(["propose", "open_dispute", "review_dispute"].some(isTeamResponse)).toBe(false);
   });
 });

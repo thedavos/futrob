@@ -1,5 +1,6 @@
 "use client";
 
+import type { EncounterHeader } from "./match-center-query.ts";
 import type { ReactElement } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -15,6 +16,7 @@ import {
   Heading,
   SectionTitle,
   Skeleton,
+  Text,
   vis,
 } from "@futrob/ui";
 import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx";
@@ -104,19 +106,26 @@ const CANDIDATE_ROWS = [0, 1, 2] as const;
  * the encounter is known.
  */
 export function EncounterPageSkeleton({
+  header,
   link,
   t,
 }: {
   readonly link: ListLink;
   readonly t: Translator;
+  readonly header?: EncounterHeader;
 }) {
   const label = t("encounter.loading");
   return (
     <main aria-busy="true" aria-label={label} {...applyStyles(styles.main)}>
       <h1 {...applyStyles(vis.srOnly)}>{label}</h1>
       <header {...applyStyles(styles.header)}>
-        <EncounterBreadcrumb pending link={link} t={t} />
-        <EncounterHeroSkeleton />
+        <EncounterBreadcrumb
+          current={header ? t("encounter.title", header) : undefined}
+          pending
+          link={link}
+          t={t}
+        />
+        <EncounterHeroSkeleton header={header} />
       </header>
       <div {...applyStyles(styles.workspace)}>
         <EncounterSlotsSkeleton t={t} />
@@ -154,7 +163,7 @@ export function EncounterCandidateRowsSkeleton() {
   );
 }
 
-function EncounterHeroSkeleton() {
+function EncounterHeroSkeleton({ header }: { header?: EncounterHeader }) {
   return (
     <Card className={styles.hero}>
       <MatchPitchSurface away={EMPTY_CREST} home={EMPTY_CREST}>
@@ -165,9 +174,9 @@ function EncounterHeroSkeleton() {
             <Skeleton {...applyStyles(skeleton.badge)} />
           </div>
           <div {...applyStyles(styles.matchup)}>
-            <TeamIdentitySkeleton />
+            <TeamIdentitySkeleton name={header?.home} />
             <Skeleton {...applyStyles(skeleton.vs)} />
-            <TeamIdentitySkeleton />
+            <TeamIdentitySkeleton name={header?.away} />
           </div>
           <div {...applyStyles(styles.heroMeta)}>
             <Skeleton {...applyStyles(skeleton.kickoff)} />
@@ -179,11 +188,17 @@ function EncounterHeroSkeleton() {
   );
 }
 
-function TeamIdentitySkeleton() {
+function TeamIdentitySkeleton({ name }: { name?: string }) {
   return (
     <div {...applyStyles(styles.team)}>
       <Skeleton {...applyStyles(styles.crest, skeleton.crest)} />
-      <Skeleton {...applyStyles(skeleton.teamName)} />
+      {name ? (
+        <Text weight="semibold" className={styles.teamName}>
+          {name}
+        </Text>
+      ) : (
+        <Skeleton {...applyStyles(skeleton.teamName)} />
+      )}
       <Skeleton {...applyStyles(skeleton.sideLabel)} />
     </div>
   );

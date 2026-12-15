@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -117,10 +117,65 @@ function renderRoute(locale: "es" | "en" = "es", client?: QueryClient) {
 
 afterEach(() => {
   cleanup();
+  focusManager.setFocused(undefined);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe("Competition standings page", () => {
+  it("updates the open table after another device confirms, and stops polling on refusal", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const standings = vi.fn(
+      sequence(
+        () => Response.json({ standings: snapshot }),
+        () =>
+          Response.json({
+            standings: { ...snapshot, rows: [row(1, "t1", 5, -1), row(2, "t2", 4, 2)] },
+          }),
+        fail(403, "statistics.read_forbidden"),
+      ),
+    );
+    serve({ standings });
+    renderRoute();
+    expect(await screen.findByText("4 pts")).toBeTruthy();
+
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(standings).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText("5 pts")).toBeTruthy();
+    const leader = within(screen.getByRole("table")).getAllByRole("row")[1]!;
+    expect(within(leader).getByText("Cuervos FC")).toBeTruthy();
+
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(await screen.findByText("No tienes acceso a la clasificación")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(standings).toHaveBeenCalledTimes(3);
+  });
+
+  it("pauses when hidden and checks for the first approval on return, even inside the cache lifetime", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const standings = vi.fn(
+      sequence(
+        () => Response.json({ standings: null }),
+        () => Response.json({ standings: snapshot }),
+      ),
+    );
+    serve({ standings });
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+    const route = renderRoute("es", client);
+    expect(await screen.findByText("Aún no hay clasificación oficial")).toBeTruthy();
+    focusManager.setFocused(false);
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(standings).toHaveBeenCalledTimes(1);
+    await act(async () => focusManager.setFocused(true));
+    expect(standings).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+
+    route.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(standings).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the official table in server order with resolved team names, full stats and KPIs", async () => {
     serve({});
     renderRoute();

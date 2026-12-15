@@ -71,14 +71,15 @@ export function CompetitionSanctionsRoute(scope: Scope) {
     enabled: refusal === "not_found",
   });
   const state: CompetitionSanctionsState = (() => {
+    if (!query.isFetchedAfterMount) return { kind: "loading" };
     if (refusal === "not_found") {
       return { kind: refusal, canOpenOrganization: home.profile && home.competitions };
     }
     if (refusal) return { kind: refusal };
-    if (query.data) return { kind: "ready", data: query.data };
     if (query.isError) {
       return { kind: "error", retry: () => void query.refetch() };
     }
+    if (query.data) return { kind: "ready", data: query.data };
     return { kind: "loading" };
   })();
   const commands: SanctionCommands | null = manage.allowed

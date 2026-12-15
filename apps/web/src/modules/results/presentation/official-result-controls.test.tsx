@@ -1,19 +1,57 @@
 // @vitest-environment jsdom
 
 import { createRef } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
+import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { OfficialSelectionViewDto } from "@futrob/api-contracts";
+import type { CompetitionSanctionDto, OfficialSelectionViewDto } from "@futrob/api-contracts";
 import type { AdministrativeIntent } from "@futrob/sdk";
 import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { encounterView } from "./encounter-page.fixtures.ts";
 import { OfficialResultControls, type VoidOfficialResult } from "./official-result-controls.tsx";
-import { administrativeApproval, disputeCase } from "./official-selection.fixtures.ts";
+import { administrativeApproval, disputeCase, reviewCase } from "./official-selection.fixtures.ts";
 import type { Attempt, CommandOutcome } from "./selection-draft.ts";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const entryFromSanction: AdministrativeEntry = {
+  kind: "administrative_defeat",
+  winnerTeamId: null,
+  loserTeamId: "team-home",
+  origin: { type: "sanction", id: "sanction-1" },
+};
+
+const sanction: CompetitionSanctionDto = {
+  id: "sanction-1",
+  competitionId: "competition-1",
+  targetType: "team",
+  teamId: "team-home",
+  teamName: "Cuervos FC",
+  playerProfileId: null,
+  playerName: null,
+  type: "administrative_defeat",
+  pointsDeducted: null,
+  suspensionMatches: null,
+  encounterId: "encounter-1",
+  reason: "Motivo privado de la sanción",
+  imposedByActorId: "organizer",
+  imposedAt: "2026-09-17T03:10:00.000Z",
+  requestId: "request-1",
+  revocation: null,
+};
+
+function serveSanction(read: () => Response | Promise<Response>) {
+  const fetch = vi.fn(read);
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
 
 type Submit = (attempt: Attempt<AdministrativeIntent>) => Promise<CommandOutcome>;
 
@@ -61,9 +99,17 @@ function renderControls({
   readonly voidResult?: VoidOfficialResult;
 } = {}) {
   render(
-    <I18nProvider initialLocale="es">
-      <Controls entry={entry} submit={submit} view={view} voidResult={voidResult} />
-    </I18nProvider>,
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <SessionActorContext.Provider value="actor-1">
+        <I18nProvider initialLocale="es">
+          <StubRouterProvider>
+            <Controls entry={entry} submit={submit} view={view} voidResult={voidResult} />
+          </StubRouterProvider>
+        </I18nProvider>
+      </SessionActorContext.Provider>
+    </QueryClientProvider>,
   );
   return submit;
 }
@@ -87,16 +133,22 @@ describe("Official result controls (#356)", () => {
     expect(within(dialog).getByRole("alert").textContent).toBe("Elige el tipo de decisión.");
 
     await user.click(within(dialog).getByRole("radio", { name: /^Walkover/ }));
+    expect(within(dialog).queryByRole("alert")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Oficializar resultado" }));
     expect(within(dialog).getByRole("alert").textContent).toBe("Elige el equipo ganador.");
 
     await user.click(within(dialog).getByRole("radio", { name: "Maderas FC" }));
+    expect(within(dialog).queryByRole("alert")).toBeNull();
     expect(goals(dialog, "Cuervos FC")).toEqual(["0", "0"]);
     expect(goals(dialog, "Maderas FC")).toEqual(["3", "3"]);
 
     await user.click(within(dialog).getByRole("button", { name: "Oficializar resultado" }));
     expect(within(dialog).getByText("Escribe un motivo para continuar.")).toBeTruthy();
-    await user.type(within(dialog).getByLabelText("Motivo"), "Cuervos no se presentó");
+    const reason = within(dialog).getByLabelText("Motivo");
+    await user.type(reason, "  ");
+    expect(within(dialog).getByText("Escribe un motivo para continuar.")).toBeTruthy();
+    await user.type(reason, "Cuervos no se presentó");
+    expect(within(dialog).queryByText("Escribe un motivo para continuar.")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Oficializar resultado" }));
     expect(within(dialog).getByRole("alert").textContent).toBe(
       "Confirma la decisión para continuar.",
@@ -104,6 +156,8 @@ describe("Official result controls (#356)", () => {
     expect(submit).not.toHaveBeenCalled();
 
     await user.click(within(dialog).getByRole("checkbox", { name: /^Entiendo que se aplica/ }));
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "Oficializar resultado" }));
 
     expect(submit).toHaveBeenCalledTimes(1);
@@ -134,15 +188,20 @@ describe("Official result controls (#356)", () => {
       failure: "invalid",
       code: "results.administrative_origin_mismatch",
     }));
-    renderControls({
-      entry: {
-        kind: "administrative_defeat",
-        winnerTeamId: null,
-        loserTeamId: "team-home",
-        origin: { type: "sanction", id: "sanction-1" },
-      },
-      submit,
+    let resolveCheck!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      resolveCheck = resolve;
     });
+    const fetch = serveSanction(() => pending);
+    renderControls({ entry: entryFromSanction, submit });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByText("Comprobando la sanción…")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/v1/organizations/org-1/competitions/competition-1/sanctions",
+      expect.objectContaining({ method: "GET" }),
+    );
+    resolveCheck(Response.json({ sanctions: [sanction] }));
 
     const dialog = await screen.findByRole("dialog", {
       name: "Oficializar sin acuerdo de los equipos",
@@ -173,6 +232,79 @@ describe("Official result controls (#356)", () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    {
+      revocation: {
+        actorId: "organizer",
+        revokedAt: sanction.imposedAt,
+        reason: "Revocada",
+        requestId: "revoke-1",
+      },
+    },
+    { id: "another-sanction" },
+    { teamId: "team-away" },
+    { encounterId: "another-encounter" },
+    { competitionId: "another-competition" },
+    { type: "warning" },
+    { targetType: "player" },
+  ])("rejects an inactive or mismatched sanction before opening the draft (%#)", async (change) => {
+    serveSanction(() => Response.json({ sanctions: [{ ...sanction, ...change }] }));
+    const submit = renderControls({ entry: entryFromSanction });
+    expect(await screen.findByText(/Esta sanción no respalda/)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(sanction.reason)).toBeNull();
+    expect(screen.getByRole("alert")).toBe(document.activeElement);
+    expect(screen.getByRole("link", { name: "Ver sanciones" }).getAttribute("href")).toBe(
+      "/orgs/org-1/competitions/competition-1/sanctions",
+    );
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, "api.forbidden", "No tienes permiso para ver las sanciones de esta competición."],
+    [404, "competitions.not_found", "No encontramos esta competición en la organización."],
+  ] as const)(
+    "explains a %i without exposing the linked sanction or draft",
+    async (status, code, message) => {
+      serveSanction(() => Response.json({ code, messageKey: `errors.${code}` }, { status }));
+      const submit = renderControls({ entry: entryFromSanction });
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.getByRole("alert")).toBe(document.activeElement);
+      expect(screen.queryByRole("link", { name: "Ver sanciones" })).toBeNull();
+      expect(screen.queryByText(sanction.reason)).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(submit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("allows retry after a failed check and opens only after validation", async () => {
+    const fetch = serveSanction(() => Response.json({ sanctions: [sanction] }));
+    fetch.mockResolvedValueOnce(
+      Response.json(
+        { code: "api.unavailable", messageKey: "errors.api.unavailable" },
+        { status: 503 },
+      ),
+    );
+    renderControls({ entry: entryFromSanction });
+    expect(await screen.findByText("No pudimos cargar las sanciones.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read sanctions or open a draft when recording is unavailable", () => {
+    const fetch = serveSanction(() => Response.json({ sanctions: [sanction] }));
+    renderControls({
+      entry: entryFromSanction,
+      view: administrativeApproval(),
+      voidResult: vi.fn(),
+    });
+    expect(screen.getByRole("button", { name: "Anular resultado" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("offers neither action where the server allows neither, as on a confirmed selection", () => {
     renderControls({ view: disputeCase(["review_dispute"]) });
     expect(screen.queryByRole("button", { name: "Registrar resultado administrativo" })).toBeNull();
@@ -192,12 +324,82 @@ describe("Official result controls (#356)", () => {
     expect(voidResult).not.toHaveBeenCalled();
 
     await user.type(within(dialog).getByLabelText("Motivo"), "Se aplicó al equipo equivocado");
+    expect(within(dialog).queryByText("Escribe un motivo para continuar.")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Anular resultado" }));
 
     expect(voidResult).toHaveBeenCalledWith("result-1", "Se aplicó al equipo equivocado");
     expect(
       await screen.findByText("Resultado anulado. Puedes registrar otro resultado."),
     ).toBeTruthy();
+  });
+
+  it("announces only the current decision across corrections, annulments and external updates", async () => {
+    const user = userEvent.setup();
+    const submit = vi.fn<Submit>(async () => ({ ok: true }));
+    const voidResult = vi.fn<VoidOfficialResult>(async () => undefined);
+    const controls = (view: OfficialSelectionViewDto) => (
+      <I18nProvider initialLocale="es">
+        <Controls entry={null} submit={submit} view={view} voidResult={voidResult} />
+      </I18nProvider>
+    );
+    const { rerender } = render(
+      controls(reviewCase({ allowedActions: ["record_administrative_result"] })),
+    );
+    const approved = administrativeApproval();
+    const voided: OfficialSelectionViewDto = {
+      ...approved,
+      selection: { ...approved.selection!, version: 6, status: "voided" },
+      approvedResultId: null,
+      allowedActions: ["record_administrative_result"],
+    };
+    const recorded = "Resultado administrativo oficializado.";
+    const annulled = "Resultado anulado. Puedes registrar otro resultado.";
+
+    async function record(winner: string) {
+      await user.click(screen.getByRole("button", { name: "Registrar resultado administrativo" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      await user.click(dialog.getByRole("radio", { name: /^Walkover/ }));
+      await user.click(dialog.getByRole("radio", { name: winner }));
+      await user.type(dialog.getByLabelText("Motivo"), "Incomparecencia");
+      await user.click(dialog.getByRole("checkbox", { name: /^Entiendo que se aplica/ }));
+      await user.click(dialog.getByRole("button", { name: "Oficializar resultado" }));
+    }
+
+    await record("Maderas FC");
+    rerender(controls(approved));
+    expect(screen.getByRole("status").textContent).toBe(recorded);
+    await user.click(screen.getByRole("button", { name: "Anular resultado" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByLabelText("Motivo"), "Equipo equivocado");
+    await user.click(dialog.getByRole("button", { name: "Anular resultado" }));
+    rerender(controls(voided));
+    expect(screen.getByRole("status").textContent).toBe(annulled);
+
+    const corrected = {
+      ...approved,
+      selection: { ...approved.selection!, version: 7 },
+      approvedResultId: "result-2",
+    };
+    rerender(controls(corrected));
+    expect(screen.getByRole("status").textContent).toBe("");
+    rerender(controls({ ...voided, selection: { ...voided.selection!, version: 8 } }));
+    await record("Cuervos FC");
+    rerender(
+      controls({
+        ...corrected,
+        selection: { ...corrected.selection, version: 9 },
+        approvedResultId: "result-3",
+      }),
+    );
+    expect(screen.getByRole("status").textContent).toBe(recorded);
+    rerender(
+      controls({
+        ...corrected,
+        selection: { ...corrected.selection, version: 11 },
+        approvedResultId: "result-4",
+      }),
+    );
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("does not offer voiding without a way to send it", () => {

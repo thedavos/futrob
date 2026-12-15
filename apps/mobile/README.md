@@ -12,6 +12,64 @@ Cliente móvil nativo Must del MVP de Futrob (React Native + Expo SDK 57, Expo R
 
 La implementación actual incluye auth, gate de `actor_onboarding`, los tres caminos de onboarding por SDK, borrador reanudable en este dispositivo y destinos nativos mínimos. El resto de la operación por rol y el wizard completo de configuración de competición siguen siendo trabajo del MVP.
 
+## Match Center en Expo
+
+Con `encounters.read` en la competición, Calendario muestra el fixture completo y Más ofrece
+el cuadro. Con solo `competitions.read`, Calendario muestra Mis enfrentamientos mediante
+`encounters.listByCompetition`. La API decide qué cruces puede ver la persona. En Actividad
+personal y de organización, una fila con referencia completa a un enfrentamiento abre su
+Match Center. Volver recupera la lista de origen.
+
+Desde el próximo enfrentamiento del jugador, Actividad, el calendario, el cuadro o la cola de disputas,
+el foco o inicio del toque anticipa la lectura de un solo enfrentamiento. La caché distingue
+sesión, organización, competición y enfrentamiento. La pantalla puede reutilizar esa lectura
+durante cinco segundos en la primera apertura. Antes de mostrar el detalle, comprueba
+`encounters.read` para ese enfrentamiento después de recibir los datos. Mientras espera,
+solo puede mostrar los nombres de los equipos de la fila. Al volver a primer plano o
+recuperar el foco, oculta el expediente y los diálogos hasta renovar el acceso. Si se pierde
+el permiso para responder, descarta el borrador del equipo. Volver conserva la pantalla de origen. Sin historial, un enlace de
+sanción vuelve a Sanciones. Para los demás enlaces directos, Volver lleva al calendario solo
+si se confirmó `encounters.read` para toda la competición. Si solo hay acceso al encuentro
+o no se pudo comprobar el permiso, lleva a Mis competiciones.
+
+El borrador permite cambiar partidos antes de enviar. La revisión identifica cada partido EA
+por hora y referencia. Responder al rival requiere el permiso de resolución para ese equipo.
+La tabla y las estadísticas cuentan únicamente el resultado aprobado vigente. Actualizar
+candidatos vuelve a consultar el estado y los datos disponibles sin iniciar trabajos de EA.
+
+**Sincronizar con EA** usa el cupo de la organización. Aparece si el expediente permite
+sincronizar, ambos clubes están conectados y el resultado aún no está aprobado.
+Mientras la pantalla está activa, consulta el estado cada tres segundos durante el trabajo.
+Al terminar, vuelve a leer el expediente y conserva los candidatos guardados si falla EA.
+La API marca cuándo se puede volver a sincronizar. Si no se conoce el estado, usa
+**Actualizar candidatos** antes de reintentar. Si se agota el cupo, incluso tras un inicio
+parcial, **Ver plan y uso** abre la web de la organización en el navegador. Para ese enlace,
+configura `EXPO_PUBLIC_FUTROB_API_BASE_URL` con el origen de la web que sirve el proxy.
+
+En **Revisión de la organización**, quien tenga permiso puede anular el resultado vigente
+con un motivo. Para corregirlo, espera a que el expediente muestre la anulación y usa
+**Registrar resultado administrativo**. Elige resultado manual, victoria por incomparecencia
+o derrota administrativa. Revisa los marcadores y las referencias EA antes de confirmar.
+Los marcadores administrativos cuentan para la tabla y el cuadro, sin sumar estadísticas
+de jugadores ni de equipo. El historial conserva las decisiones y respeta las restricciones
+de acceso del servidor.
+
+Si una reprogramación se resolvió con intención de walkover, abre **Ver historial de
+propuestas y decisiones**. Quien pueda registrar resultados administrativos verá
+**Oficializar walkover**. La resolución fija el ganador y el formulario propone un 3–0
+por partido a su favor. Revisa los marcadores, escribe el motivo del resultado y confirma.
+La intención por sí sola no suma puntos. Tras la aprobación, el historial indica que el
+walkover ya cuenta para la clasificación.
+
+En **Más → Sanciones**, quienes tengan `competitions.sanctions.read` pueden consultar
+las sanciones de la competición. Para una derrota administrativa activa vinculada a un
+encuentro, **Oficializar derrota** requiere además `encounters.results.approve`.
+El centro de partido comprueba la sanción y el expediente, fija como ganador al rival
+del equipo sancionado y propone un 3–0 por partido. Revisa el marcador, escribe un
+motivo y confirma. Cancelar y volver conserva la sanción sin registrar el resultado.
+Solo el resultado aprobado cuenta en la tabla. Revocar la sanción no anula el resultado.
+La imposición y la revocación siguen disponibles en la web.
+
 ## Arquitectura
 
 - **Lógica de negocio:** ninguna local. Toda la lógica vive en

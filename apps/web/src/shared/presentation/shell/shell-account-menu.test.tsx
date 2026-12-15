@@ -119,8 +119,8 @@ beforeEach(() => {
 let savedLayout = "navigation";
 afterEach(() => {
   cleanup();
-  // Dispose Better Auth listeners before jsdom tears down the window.
-  cleanStores(...Object.values(auth.$store.atoms));
+  // Better Auth exposes atoms through a non-enumerable proxy. Dispose the session before jsdom closes.
+  cleanStores(auth.$store.atoms.session);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

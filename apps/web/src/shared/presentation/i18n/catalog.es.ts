@@ -3501,6 +3501,7 @@ export const es = {
   "encounter.forbidden.description":
     "Tu cuenta no tiene permiso para ver este enfrentamiento. Pide acceso a la organización.",
   "encounter.backToEncounters": "Volver a enfrentamientos",
+  "encounter.backToFixture": "Volver al calendario",
   "encounter.backToMatches": "Volver a partidos",
   "encounter.refresh": "Actualizar",
   "encounter.refreshFailed":
@@ -3510,6 +3511,7 @@ export const es = {
   "encounter.hero.officialAggregate": ({ outcome }) => `Global oficial · ${outcome}`,
   "encounter.hero.seriesSingle": "Serie a 1 partido oficial",
   "encounter.hero.seriesAggregate": ({ count }) => `Serie a ${count} partidos · Global`,
+  "encounter.hero.seriesUnknown": ({ count }) => `${count} partidos · Formato por definir`,
   "encounter.hero.seriesIndependent": ({ count }) => `${count} partidos independientes`,
   "encounter.tabs.label": "Secciones del enfrentamiento",
   "encounter.tabs.overview": "Resumen",
@@ -3610,8 +3612,7 @@ export const es = {
   "encounter.slot.unmatched": "Los clubes de este partido EA no son los de ambos equipos.",
   "encounter.slot.clear": ({ slot }) => `Quitar partido EA del partido ${slot}`,
   "encounter.preview.title": "Vista previa",
-  "encounter.preview.note":
-    "Solo en esta pantalla: no se guarda ni oficializa. El resultado cuenta cuando el rival confirma la propuesta.",
+  "encounter.preview.note": "Vista previa local. No se envía nada hasta que confirmes el envío.",
   "encounter.preview.incomplete": "Asigna un partido EA a cada partido oficial para ver la serie.",
   "encounter.preview.aggregate": "Global",
   "encounter.preview.result": "Resultado",
@@ -3623,10 +3624,10 @@ export const es = {
   "encounter.outcome.draw": "Empate",
   "encounter.candidates.title": "Partidos EA candidatos",
   "encounter.candidates.description":
-    "Partidos EA entre los clubes de ambos equipos cerca del horario de cada partido. Elegir uno no envía nada.",
+    "Compara hora, marcador y referencia de EA. Los marcadores siguen el orden del encuentro.",
   "encounter.candidates.window": ({ ranges }) => `Buscados ${ranges}`,
   "encounter.candidates.windowRange": ({ from, to }) => `entre ${from} y ${to}`,
-  "encounter.candidates.updated": ({ time }) => `Actualizado a las ${time}`,
+  "encounter.candidates.updated": ({ time }) => `Lista consultada a las ${time}`,
   "encounter.candidates.refresh": "Actualizar candidatos",
   "encounter.candidates.refreshing": "Actualizando candidatos",
   "encounter.candidates.refreshFailed":
@@ -3664,6 +3665,44 @@ export const es = {
     "Ambos equipos necesitan un club de EA Clubs para sincronizar.",
   "errors.game_data.sync_queue_unavailable":
     "La sincronización con EA no está disponible ahora. Inténtalo en unos minutos.",
+  "encounter.next.pick": ({ slot }) => `Partido ${slot} · Elige el registro de EA`,
+  "encounter.next.alternative": "Revisa tu alternativa antes de enviarla",
+  "encounter.next.review": "Revisa tu selección antes de enviarla",
+  "encounter.next.draft": "Borrador local · Aún no suma en la tabla.",
+  "encounter.next.wait": ({ team }) => `Le toca responder a ${team}`,
+  "encounter.next.respond": ({ team }) => `Revisa la propuesta de ${team}`,
+  "encounter.next.expires": ({ date }) =>
+    `Hasta ${date}. Si vence el plazo, revisará la organización. Aún no suma.`,
+  "encounter.next.pending":
+    "Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.",
+  "encounter.next.organizer": "La organización debe resolver el caso",
+  "encounter.next.take": "Toma el caso para revisar las propuestas",
+  "encounter.next.resolve": "Aprueba una propuesta o devuelve el caso a los equipos",
+  "encounter.next.official": "Resultado oficial · Ya cuenta para la clasificación.",
+  "encounter.next.voided": "El resultado anulado ya no cuenta para la clasificación.",
+  "encounter.next.empty": "Sin partidos EA en los horarios consultados",
+  "encounter.next.recover": "Si elegiste mal, abre una disputa antes de que venza el plazo.",
+  "encounter.next.responseDenied": "No tienes permiso para responder por este equipo.",
+  "encounter.next.responseError":
+    "No pudimos comprobar si puedes responder. Actualiza la selección para intentarlo de nuevo.",
+  "encounter.candidate.reversed": "Localía invertida en EA",
+  "encounter.candidate.before": ({ minutes }) => `${minutes} min antes`,
+  "encounter.candidate.after": ({ minutes }) => `${minutes} min después`,
+  "encounter.candidate.onTime": "A la hora prevista",
+  "encounter.candidate.proposed": ({ slot }) => `Propuesta · Partido ${slot}`,
+  "encounter.candidate.reference": ({ match }) => `Partido EA ${match}`,
+  "encounter.selection.proposedAggregate": "Global propuesto",
+  "encounter.selection.alternativeDraft": "Borrador de alternativa",
+  "encounter.selection.same":
+    "Elegiste los mismos partidos. Enviar esta alternativa equivale a confirmar.",
+  "encounter.selection.changed": ({ slot }) =>
+    `Cambiaste el partido ${slot}. La organización revisará la diferencia.`,
+  "encounter.selection.check":
+    "Comprueba los partidos y el marcador. El rival tendrá 24 h para responder.",
+  "encounter.selection.incomplete":
+    "No podemos verificar todos los partidos de la propuesta. Actualiza los candidatos antes de confirmar.",
+  "encounter.selection.correct":
+    "Para corregir un resultado aprobado, la organización debe anularlo y registrar uno nuevo.",
   "encounter.candidate.label": ({ home, away, time }) => `${home} contra ${away}, ${time}`,
   "encounter.candidate.duration": ({ minutes }) => `${minutes} min`,
   "encounter.candidate.durationUnknown": "Duración desconocida",
@@ -3675,10 +3714,9 @@ export const es = {
     count === 1 ? "1 jugador registrado" : `${count} jugadores registrados`,
   "encounter.candidate.useIn": ({ slot }) => `Usar en partido ${slot}`,
   "encounter.candidate.usedIn": ({ slot }) => `En partido ${slot}`,
-  "encounter.candidate.unused": "Sin usar",
+  "encounter.candidate.unused": "Sin asignar aquí",
   "encounter.selection.title": "Selección oficial",
-  "encounter.selection.description":
-    "Propón los partidos EA que cuentan, responde a la propuesta del rival o abre una disputa. Nada es oficial hasta que el rival confirma.",
+  "encounter.selection.description": "Solo la aprobación oficial actualiza la tabla.",
   "encounter.selection.actingAs": "Actúas por",
   "encounter.selection.loading": "Cargando la selección oficial…",
   "encounter.selection.error": "No pudimos cargar la selección oficial.",
@@ -3702,7 +3740,7 @@ export const es = {
   "encounter.selection.status.voided": "Anulada",
   "encounter.selection.version": ({ version }) => `Versión ${version}`,
   "encounter.selection.round": ({ round }) => `Ronda ${round}`,
-  "encounter.selection.deadline": ({ date }) => `El rival puede responder hasta ${date}`,
+  "encounter.selection.deadline": ({ date }) => `Plazo de respuesta hasta ${date}`,
   "encounter.selection.approved": "Resultado oficial aprobado",
   "encounter.selection.notOfficial": "Todavía no es un resultado oficial y no genera estadísticas.",
   "encounter.selection.noCommands": "No hay acciones disponibles para tu equipo en este estado.",
@@ -3760,7 +3798,7 @@ export const es = {
   "encounter.selection.command.confirm.trigger": "Confirmar propuesta",
   "encounter.selection.command.confirm.title": "Confirmar la propuesta del rival",
   "encounter.selection.command.confirm.description":
-    "Si no hay avisos de integridad, la selección queda aprobada como resultado oficial.",
+    "Si no hay alertas de integridad, el resultado será oficial y contará en la tabla. Si las hay, decidirá la organización.",
   "encounter.selection.command.confirm.submit": "Confirmar",
   "encounter.selection.command.confirm.success": "Propuesta confirmada.",
   "encounter.selection.command.reject.trigger": "Rechazar",
@@ -3782,6 +3820,7 @@ export const es = {
   "encounter.selection.command.open_dispute.description":
     "La organización revisará el caso. Mientras tanto, nada se vuelve oficial.",
   "encounter.selection.command.open_dispute.submit": "Abrir disputa",
+  "encounter.selection.existingDispute": "La disputa ya estaba abierta. No se añadió tu motivo.",
   "encounter.selection.command.open_dispute.success": "Disputa abierta.",
   "encounter.selection.dialog.submitting": "Enviando…",
   "encounter.selection.dialog.cancel": "Cancelar",
@@ -3861,6 +3900,10 @@ export const es = {
     "Los marcadores administrativos cuentan para tablas y cuadro, pero no suman estadísticas de jugadores ni del equipo.",
   "encounter.administrative.origin.schedule_change_request":
     "Origen: reprogramación resuelta como walkover",
+  "encounter.administrative.checkSanction": "Comprobando la sanción…",
+  "encounter.administrative.invalidSanction":
+    "Esta sanción no respalda la derrota en este enfrentamiento.",
+  "encounter.administrative.reviewSanctions": "Ver sanciones",
   "encounter.administrative.origin.sanction": "Origen: sanción de derrota administrativa",
   "encounter.administrative.reasonHelp":
     "Explica la decisión. Solo la ven quienes aprueban resultados.",

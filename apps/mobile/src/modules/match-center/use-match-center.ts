@@ -1,16 +1,21 @@
 import { useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type {
   EncounterViewDto,
-  GetMatchCenterResponse,
+  EncounterProviderSyncDto,
   ListEncounterCandidatesResponse,
   MatchCenterSelectionSectionDto,
   OfficialSelectionCommandResponse,
+  VoidOfficialResultResponse,
 } from "@futrob/api-contracts";
 import {
+  type AdministrativeIntent,
   beginAttempt,
   commandOutcomeOf,
+  selectionSuccess,
   isSelectionRefusal,
+  sendOperatorIntent,
+  sendTeamIntent,
   type Attempt,
   type CommandOutcome,
   type LifecycleEvent,
@@ -21,13 +26,23 @@ import {
 } from "@futrob/sdk";
 import { randomUUID } from "expo-crypto";
 import { getFutrobClient } from "@/modules/api/futrob-client";
+import {
+  useEncounterScheduleChanges,
+  type ScheduleChangesState,
+} from "@/modules/scheduling/use-schedule-changes";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
+import {
+  useMatchDetail,
+  useRefreshEncounterReads,
+  useResolvePermission,
+  type MatchScope,
+} from "./match-center-query";
 
 export type TeamSide = "home" | "away";
 
 export type EncounterState =
-  | { readonly kind: "loading" }
+  | { readonly kind: "loading"; readonly header?: { home: string; away: string } }
   | { readonly kind: "not_found" }
   | { readonly kind: "error"; readonly retry: () => void; readonly retrying: boolean }
   | { readonly kind: "ready"; readonly view: EncounterViewDto };
@@ -39,6 +54,7 @@ export type CandidatesState =
   | {
       readonly kind: "ready";
       readonly data: ListEncounterCandidatesResponse;
+      readonly sync: EncounterProviderSyncDto | null;
       readonly updatedAt: number;
       readonly refreshing: boolean;
       readonly refreshFailed: boolean;
@@ -50,6 +66,7 @@ export type TeamPanelState =
   | { readonly kind: "hidden" }
   | {
       readonly kind: "visible";
+      readonly resolve: "checking" | "denied" | "failed" | "ready";
       readonly side: TeamSide;
       /** Sides the actor's server capabilities say it speaks for. */
       readonly sides: readonly TeamSide[];
@@ -57,11 +74,21 @@ export type TeamPanelState =
       readonly read: SelectionRead<TeamIntent>;
     };
 
+export type VoidIntent = {
+  readonly kind: "void";
+  readonly officialResultId: string;
+  readonly reason: string;
+};
+
+export type ReviewIntent = OperatorIntent | AdministrativeIntent | VoidIntent;
+
 export type ReviewPanelState =
   | { readonly kind: "hidden" }
-  | { readonly kind: "visible"; readonly read: SelectionRead<OperatorIntent> };
+  | { readonly kind: "visible"; readonly read: SelectionRead<ReviewIntent> };
 
 export interface MatchCenter {
+  readonly cover: EncounterState | null;
+  readonly changes: ScheduleChangesState;
   readonly encounter: EncounterState;
   readonly candidates: CandidatesState;
   readonly team: TeamPanelState;
@@ -78,58 +105,18 @@ const retryUnlessRefused = (attempt: number, error: Error) =>
   !isSelectionRefusal(error) && attempt < 2;
 
 /**
- * A confirmed access refusal (401/403/404) is stored as the query's resolved value (ADR-0012),
- * overwriting any prior cached dossier so a subsequent transient 503 can never resurrect it.
- */
-export type MatchCenterQueryValue =
-  | { readonly kind: "ok"; readonly data: GetMatchCenterResponse }
-  | { readonly kind: "refused" };
-
-export async function fetchMatchCenterQueryValue(
-  organizationId: string,
-  encounterId: string,
-  signal: AbortSignal | undefined,
-): Promise<MatchCenterQueryValue> {
-  try {
-    const data = await getFutrobClient().encounters.getMatchCenter(organizationId, encounterId, {
-      signal,
-    });
-    return { kind: "ok", data };
-  } catch (error) {
-    if (error instanceof Error && isSelectionRefusal(error)) {
-      return { kind: "refused" };
-    }
-    throw error;
-  }
-}
-
-/**
  * The Match Center of one Encounter loaded in one composite request (`GET /match-center`, #406):
  * encounter view, candidates, batched section/team/operator capabilities and official selection
  * dossiers return together while every mutation still re-authorizes on the server.
  */
-export function useMatchCenter({
-  organizationId,
-  competitionId,
-  encounterId,
-}: {
-  readonly organizationId: string;
-  readonly competitionId: string;
-  readonly encounterId: string;
-}): MatchCenter {
-  const generation = useSessionGeneration();
-  const queryClient = useQueryClient();
+export function useMatchCenter(scope: MatchScope): MatchCenter {
+  const { organizationId, competitionId, encounterId } = scope;
+  const refresh = useRefreshEncounterReads(scope);
   const [chosenSide, setChosenSide] = useState<TeamSide | null>(null);
 
-  const matchCenterKey = mobileQueryKeys.matchCenter(generation, organizationId, encounterId);
-  const matchCenterQuery = useQuery<MatchCenterQueryValue>({
-    queryKey: matchCenterKey,
-    queryFn: ({ signal }) => fetchMatchCenterQueryValue(organizationId, encounterId, signal),
-    retry: retryUnlessRefused,
-  });
-
-  const refused = matchCenterQuery.data?.kind === "refused";
-  const matchCenter = matchCenterQuery.data?.kind === "ok" ? matchCenterQuery.data.data : undefined;
+  const detail = useMatchDetail(scope);
+  const changes = useEncounterScheduleChanges(scope, detail);
+  const { query: matchCenterQuery, refused, matchCenter, header, active } = detail;
   const view = matchCenter?.encounter;
   const belongsHere = view?.competition.id === competitionId;
 
@@ -143,97 +130,39 @@ export function useMatchCenter({
   const actingTeamId = belongsHere && view && side ? view[side].teamId : "";
   const operates = belongsHere && matchCenter?.access.canApproveResults === true;
 
-  const reread = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: mobileQueryKeys.encounters(generation) }),
-      queryClient.invalidateQueries({ queryKey: mobileQueryKeys.playerHomeAll(generation) }),
-    ]);
-  };
+  const reread = () => refresh("result");
   const reloadMatchCenter = async () => {
     await matchCenterQuery.refetch();
   };
   const results = () => getFutrobClient().results;
 
   const teamSection = belongsHere && matchCenter && side ? matchCenter.teamSelections[side] : null;
+  const resolve = useResolvePermission(
+    scope,
+    actingTeamId,
+    teamSection,
+    matchCenterQuery.dataUpdatedAt,
+  );
   const teamRead = buildSelectionRead<TeamIntent>({
-    section: teamSection,
+    section: resolve.section,
     refreshing: matchCenterQuery.isFetching,
     refreshFailed: matchCenterQuery.isRefetchError,
     reload: reloadMatchCenter,
     reread,
-    send: ({ intent, expectedVersion, commandKey }) => {
-      const base = { actingTeamId, expectedVersion, commandKey };
-      switch (intent.kind) {
-        case "propose":
-          return results().proposeOfficialSelection(organizationId, encounterId, {
-            ...base,
-            selections: [...intent.selections],
-          });
-        case "confirm":
-          return results().confirmOfficialSelection(
-            organizationId,
-            encounterId,
-            intent.proposalId,
-            base,
-          );
-        case "reject":
-          return results().rejectOfficialSelection(organizationId, encounterId, intent.proposalId, {
-            ...base,
-            reason: intent.reason,
-          });
-        case "propose_alternative":
-          return results().proposeAlternativeOfficialSelection(
-            organizationId,
-            encounterId,
-            intent.proposalId,
-            { ...base, selections: [...intent.selections], reason: intent.reason },
-          );
-        case "open_dispute":
-          return results().openMatchDispute(organizationId, encounterId, {
-            ...base,
-            reason: intent.reason,
-          });
-        default: {
-          const exhaustive: never = intent;
-          return exhaustive;
-        }
-      }
-    },
+    send: (attempt) =>
+      sendTeamIntent(results(), { organizationId, encounterId, actingTeamId }, attempt),
   });
 
-  const reviewRead = buildSelectionRead<OperatorIntent>({
+  const reviewRead = buildSelectionRead<ReviewIntent>({
     section: belongsHere && matchCenter ? matchCenter.operatorSelection : null,
     refreshing: matchCenterQuery.isFetching,
     refreshFailed: matchCenterQuery.isRefetchError,
     reload: reloadMatchCenter,
     reread,
-    send: ({ intent, expectedVersion, commandKey }) => {
-      const base = { expectedVersion, commandKey, reason: intent.reason };
-      switch (intent.kind) {
-        case "review_dispute":
-          return results().reviewMatchDispute(organizationId, encounterId, base);
-        case "approve_proposal":
-          return results().resolveMatchDispute(organizationId, encounterId, {
-            ...base,
-            decision: intent.acknowledgeIntegrityFlags
-              ? {
-                  type: "approve_proposal",
-                  proposalId: intent.proposalId,
-                  acknowledgeIntegrityFlags: true,
-                }
-              : { type: "approve_proposal", proposalId: intent.proposalId },
-          });
-        case "return_to_selection":
-          return results().resolveMatchDispute(organizationId, encounterId, {
-            ...base,
-            decision: { type: "return_to_selection" },
-          });
-        default: {
-          const exhaustive: never = intent;
-          return exhaustive;
-        }
-      }
-    },
+    send: ({ intent, ...attempt }) =>
+      intent.kind === "void"
+        ? results().voidOfficialResult(intent.officialResultId, { reason: intent.reason })
+        : sendOperatorIntent(results(), { organizationId, encounterId }, { ...attempt, intent }),
   });
 
   const encounter: EncounterState = (() => {
@@ -245,7 +174,7 @@ export function useMatchCenter({
         retrying: matchCenterQuery.isFetching,
       };
     }
-    if (!view) return { kind: "loading" };
+    if (!view) return { kind: "loading", header };
     if (!belongsHere) return { kind: "not_found" };
     return { kind: "ready", view };
   })();
@@ -275,6 +204,7 @@ export function useMatchCenter({
     return {
       kind: "ready",
       data: matchCenter.candidates.data,
+      sync: matchCenter.providerSync,
       updatedAt: matchCenterQuery.dataUpdatedAt,
       refreshing: matchCenterQuery.isFetching,
       refreshFailed: matchCenterQuery.isRefetchError,
@@ -284,13 +214,38 @@ export function useMatchCenter({
 
   const team: TeamPanelState =
     side && actingTeamId
-      ? { kind: "visible", side, sides, choose: setChosenSide, read: teamRead }
+      ? {
+          kind: "visible",
+          resolve: resolve.status,
+          side,
+          sides,
+          choose: setChosenSide,
+          read: teamRead,
+        }
       : { kind: "hidden" };
   const review: ReviewPanelState = operates
     ? { kind: "visible", read: reviewRead }
     : { kind: "hidden" };
 
-  return { encounter, candidates, team, review };
+  // Keep the permission-scoped draft owner mounted, but take the evidence
+  // and dialogs off screen until the foreground read has been authorized.
+  const [suspended, setSuspended] = useState<typeof matchCenter>();
+  if (!active && suspended !== matchCenter) setSuspended(matchCenter);
+  if (active && suspended && suspended !== matchCenter && resolve.status !== "checking") {
+    setSuspended(undefined);
+  }
+  const rechecking = !active || suspended !== undefined;
+  const cover: EncounterState | null =
+    !rechecking || !view
+      ? null
+      : matchCenterQuery.isError
+        ? {
+            kind: "error",
+            retry: () => void matchCenterQuery.refetch(),
+            retrying: matchCenterQuery.isFetching,
+          }
+        : { kind: "loading" };
+  return { encounter, candidates, team, review, cover, changes };
 }
 
 function buildSelectionRead<Intent>({
@@ -305,7 +260,9 @@ function buildSelectionRead<Intent>({
   readonly refreshing: boolean;
   readonly refreshFailed: boolean;
   readonly reload: () => Promise<void>;
-  readonly send: (attempt: Attempt<Intent>) => Promise<OfficialSelectionCommandResponse>;
+  readonly send: (
+    attempt: Attempt<Intent>,
+  ) => Promise<OfficialSelectionCommandResponse | VoidOfficialResultResponse>;
   readonly reread: () => Promise<void>;
 }): SelectionRead<Intent> {
   if (!section) return { kind: "loading" };
@@ -321,18 +278,20 @@ function buildSelectionRead<Intent>({
       void reload();
     },
     submit: async (attempt): Promise<CommandOutcome> => {
+      let response: OfficialSelectionCommandResponse | VoidOfficialResultResponse;
       try {
-        await send(attempt);
+        response = await send(attempt);
       } catch (error) {
         const outcome =
           error instanceof Error
             ? commandOutcomeOf(error)
             : ({ ok: false, failure: "unknown", code: null } as const);
-        if (!outcome.ok && outcome.failure === "conflict") await reload();
+        if (!outcome.ok && (outcome.failure === "conflict" || outcome.failure === "refused"))
+          await reload();
         return outcome;
       }
       await reread();
-      return { ok: true };
+      return "selection" in response ? selectionSuccess(response) : { ok: true };
     },
   };
 }

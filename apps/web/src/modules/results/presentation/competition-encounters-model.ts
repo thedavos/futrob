@@ -11,6 +11,7 @@ export type EncounterStatusFilter = "all" | CompetitionEncounterStatusDto;
 
 /** Query choices survive opening a Match Center, browser Back, reload and a shared link. */
 export const competitionEncountersSearchSchema = z.object({
+  cursor: z.string().min(1).optional().catch(undefined),
   status: z.enum(["scheduled", "awaiting_result", "official"]).optional().catch(undefined),
   /** Round key (see `encounterRoundKey`): round numbers repeat across stages, ids do not. */
   round: z.string().min(1).optional().catch(undefined),
@@ -20,6 +21,7 @@ export const competitionEncountersSearchSchema = z.object({
 export type CompetitionEncountersSearch = z.infer<typeof competitionEncountersSearchSchema>;
 
 export interface CompetitionEncountersFilters {
+  readonly cursor?: string;
   readonly status: EncounterStatusFilter;
   readonly roundKey: string | null;
   readonly teamId: string | null;
@@ -35,6 +37,7 @@ export function filtersFromSearch(
   search: CompetitionEncountersSearch,
 ): CompetitionEncountersFilters {
   return {
+    cursor: search.cursor,
     status: search.status ?? "all",
     roundKey: search.round ?? null,
     teamId: search.team ?? null,
@@ -45,6 +48,7 @@ export function searchFromFilters(
   filters: CompetitionEncountersFilters,
 ): CompetitionEncountersSearch {
   return {
+    cursor: filters.cursor,
     status: filters.status === "all" ? undefined : filters.status,
     round: filters.roundKey ?? undefined,
     team: filters.teamId ?? undefined,
@@ -144,6 +148,7 @@ export function validEncounterFilters(
 ): CompetitionEncountersFilters {
   const teamValid = filters.teamId !== null && teams.some((team) => team.teamId === filters.teamId);
   return {
+    cursor: filters.cursor,
     status: filters.status,
     roundKey: resolveRoundKey(filters.roundKey, rounds),
     teamId: teamValid ? filters.teamId : null,

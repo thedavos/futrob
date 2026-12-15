@@ -11,6 +11,11 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import {
+  encounterDetailSearchSchema,
+  encounterListReturn,
+} from "@/modules/results/presentation/encounter-list-return.ts";
+import { EncounterPageView } from "@/modules/results/presentation/encounter-page.tsx";
 import { CompetitionFixturePageView } from "./competition-fixture-page.tsx";
 import { competitionFixturePageState } from "./competition-fixture-state.ts";
 import { FIXTURE_CALENDAR_NOW, leagueFixture } from "./fixture-calendar.fixtures.ts";
@@ -53,7 +58,18 @@ function mount(query: string, wide = true) {
   const encounter = createRoute({
     getParentRoute: () => root,
     path: "/orgs/$orgId/competitions/$competitionId/encounters/$encounterId",
-    component: () => <p>Encounter detail</p>,
+    validateSearch: encounterDetailSearchSchema,
+    component: function Detail() {
+      return (
+        <EncounterPageView
+          organizationId="org-1"
+          competitionId="competition-1"
+          listReturn={encounterListReturn(encounter.useSearch())}
+          encounter={{ kind: "loading" }}
+          candidates={{ kind: "loading" }}
+        />
+      );
+    },
   });
   const history = createMemoryHistory({
     initialEntries: ["/orgs/org-1/competitions/competition-1/fixture?" + query],
@@ -68,6 +84,18 @@ function mount(query: string, wide = true) {
 }
 
 describe("calendar return navigation", () => {
+  it("returns through the loading breadcrumb to the calendar and its open day", async () => {
+    const user = userEvent.setup();
+    const { router } = mount("view=month&month=2026-11&day=2026-11-16&team=team-atlas");
+    const dialog = await screen.findByRole("dialog", { name: "lunes, 16 de noviembre" });
+    const before = router.state.location.search;
+    await user.click(within(dialog).getByRole("link", { name: /Abrir Atlas FC vs Eclipse Club/ }));
+    const nav = await screen.findByRole("navigation", { name: "Ruta del enfrentamiento" });
+    await user.click(within(nav).getByRole("link", { name: "Calendario" }));
+    await screen.findByRole("dialog", { name: "lunes, 16 de noviembre" });
+    expect(router.state.location.search).toEqual(before);
+  });
+
   it("restores team, round, view, month and the open day after opening an Encounter and going Back", async () => {
     const { history, router } = mount("");
     const user = userEvent.setup();
@@ -98,7 +126,7 @@ describe("calendar return navigation", () => {
         name: "Abrir Atlas FC vs Eclipse Club, lunes, 16 de noviembre, 20:30",
       }),
     );
-    await screen.findByText("Encounter detail");
+    await screen.findByRole("navigation", { name: "Ruta del enfrentamiento" });
     history.back();
     // Back reopens the day the reader left from.
     const reopened = await screen.findByRole("dialog", { name: "lunes, 16 de noviembre" });
@@ -132,7 +160,7 @@ describe("calendar return navigation", () => {
     const first = screen.getAllByRole("link", { name: /^Abrir / })[0];
     if (!first) throw new Error("Encounter expected");
     fireEvent.click(first);
-    await screen.findByText("Encounter detail");
+    await screen.findByRole("navigation", { name: "Ruta del enfrentamiento" });
     history.back();
     await screen.findByRole("tab", { name: "Jornadas", selected: true });
     expect(screen.getAllByRole("link", { name: /^Abrir / })).toHaveLength(3);

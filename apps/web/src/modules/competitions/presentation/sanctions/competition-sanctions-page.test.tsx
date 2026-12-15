@@ -146,8 +146,10 @@ function organizationPermissions(profile: boolean, competitions: boolean) {
   });
 }
 
-function renderRoute(view: "competition" | "team" = "competition") {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderRoute(
+  view: "competition" | "team" = "competition",
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale="es">
@@ -203,6 +205,26 @@ afterEach(() => {
 });
 
 describe("Competition sanctions page", () => {
+  it("rechecks the list before showing cached active sanctions on return from Match Center", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(queryKeys.competitions.sanctions("org-1", "competition-1"), {
+      sanctions: [
+        {
+          ...active,
+          type: "administrative_defeat",
+          encounterId: "encounter-1",
+          pointsDeducted: null,
+          reason: "Derrota revocada en otra pestaña",
+        },
+      ],
+    });
+    serve({ canManage: true, list: () => Response.json({}) });
+    renderRoute("competition", client);
+
+    expect(screen.queryByText("Derrota revocada en otra pestaña")).toBeNull();
+    expect(await screen.findByText(active.reason)).toBeTruthy();
+  });
+
   it("reserves the sanctions table while the list loads and skips the empty state", () => {
     const commands = {
       impose: async () => undefined,

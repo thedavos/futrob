@@ -3447,6 +3447,7 @@ export const en: Catalog = {
   "encounter.forbidden.description":
     "Your account isn't allowed to view this encounter. Ask the organization for access.",
   "encounter.backToEncounters": "Back to encounters",
+  "encounter.backToFixture": "Back to fixture",
   "encounter.backToMatches": "Back to matches",
   "encounters.list.label": "Competition encounters",
   "encounters.list.loading": "Loading encounters",
@@ -3516,8 +3517,7 @@ export const en: Catalog = {
   "encounter.slot.unmatched": "This EA match wasn't played by both teams' clubs.",
   "encounter.slot.clear": ({ slot }) => `Remove EA match from match ${slot}`,
   "encounter.preview.title": "Preview",
-  "encounter.preview.note":
-    "Only on this screen: nothing is saved or made official. The result counts once the opponent confirms the proposal.",
+  "encounter.preview.note": "Local preview. Nothing is sent until you submit.",
   "encounter.preview.incomplete": "Assign an EA match to every official match to see the series.",
   "encounter.preview.aggregate": "Aggregate",
   "encounter.preview.result": "Result",
@@ -3529,10 +3529,10 @@ export const en: Catalog = {
   "encounter.outcome.draw": "Draw",
   "encounter.candidates.title": "Candidate EA matches",
   "encounter.candidates.description":
-    "EA matches between both teams' clubs around each match's kickoff. Choosing one sends nothing.",
+    "Compare time, score and EA reference. Scores follow the fixture order.",
   "encounter.candidates.window": ({ ranges }) => `Searched ${ranges}`,
   "encounter.candidates.windowRange": ({ from, to }) => `between ${from} and ${to}`,
-  "encounter.candidates.updated": ({ time }) => `Updated at ${time}`,
+  "encounter.candidates.updated": ({ time }) => `List checked at ${time}`,
   "encounter.candidates.refresh": "Refresh candidates",
   "encounter.candidates.refreshing": "Refreshing candidates",
   "encounter.candidates.refreshFailed":
@@ -3567,6 +3567,44 @@ export const en: Catalog = {
   "errors.game_data.encounter_clubs_provider_mismatch": "Both teams need an EA Clubs club to sync.",
   "errors.game_data.sync_queue_unavailable":
     "Syncing with EA isn't available right now. Try again in a few minutes.",
+  "encounter.next.pick": ({ slot }) => `Choose the EA game for match ${slot}`,
+  "encounter.next.alternative": "Review your alternative before sending",
+  "encounter.next.review": "Review your selection before sending",
+  "encounter.next.draft": "Local draft · Standings unchanged.",
+  "encounter.next.wait": ({ team }) => `${team} must respond next`,
+  "encounter.next.respond": ({ team }) => `Review the proposal from ${team}`,
+  "encounter.next.expires": ({ date }) =>
+    `Due ${date}. If time runs out, the organizer will review it. Standings unchanged.`,
+  "encounter.next.pending":
+    "Only an approved result counts toward standings and official statistics.",
+  "encounter.next.organizer": "The organizer must resolve the case",
+  "encounter.next.take": "Take the case to review the proposals",
+  "encounter.next.resolve": "Approve a proposal or return the case to the teams",
+  "encounter.next.official": "Official result · Counts toward the standings.",
+  "encounter.next.voided": "The voided result no longer counts toward the standings.",
+  "encounter.next.empty": "No EA games found in the searched time windows",
+  "encounter.next.recover": "Picked the wrong game? Open a dispute before the deadline.",
+  "encounter.next.responseDenied": "You do not have permission to respond for this team.",
+  "encounter.next.responseError":
+    "Could not check your permission to respond. Refresh the selection to try again.",
+  "encounter.candidate.reversed": "Home and away reversed in EA",
+  "encounter.candidate.before": ({ minutes }) => `${minutes} min early`,
+  "encounter.candidate.after": ({ minutes }) => `${minutes} min late`,
+  "encounter.candidate.onTime": "At kickoff",
+  "encounter.candidate.proposed": ({ slot }) => `Proposed · Match ${slot}`,
+  "encounter.candidate.reference": ({ match }) => `EA match ${match}`,
+  "encounter.selection.proposedAggregate": "Proposed aggregate",
+  "encounter.selection.alternativeDraft": "Alternative draft",
+  "encounter.selection.same":
+    "You chose the same matches. Sending this alternative counts as confirmation.",
+  "encounter.selection.changed": ({ slot }) =>
+    `You changed match ${slot}. The organizer will review the difference.`,
+  "encounter.selection.check":
+    "Check the matches and scores. Your opponent will have 24 hours to respond.",
+  "encounter.selection.incomplete":
+    "Some proposed matches could not be verified. Refresh candidates before confirming.",
+  "encounter.selection.correct":
+    "To correct an approved result, the organizer must void it and record a new one.",
   "encounter.candidate.label": ({ home, away, time }) => `${home} against ${away}, ${time}`,
   "encounter.candidate.duration": ({ minutes }) => `${minutes} min`,
   "encounter.candidate.durationUnknown": "Duration unknown",
@@ -3578,7 +3616,7 @@ export const en: Catalog = {
     count === 1 ? "1 player recorded" : `${count} players recorded`,
   "encounter.candidate.useIn": ({ slot }) => `Use in match ${slot}`,
   "encounter.candidate.usedIn": ({ slot }) => `In match ${slot}`,
-  "encounter.candidate.unused": "Unused",
+  "encounter.candidate.unused": "Unassigned here",
   "encounter.candidate.officialIn": ({ slot }) => `Official · Match ${slot}`,
   "encounter.candidate.selectionClosed": "Selection closed",
   "encounter.refresh": "Refresh",
@@ -3589,6 +3627,7 @@ export const en: Catalog = {
   "encounter.hero.officialAggregate": ({ outcome }) => `Official aggregate · ${outcome}`,
   "encounter.hero.seriesSingle": "Single official match",
   "encounter.hero.seriesAggregate": ({ count }) => `${count}-match series · Aggregate`,
+  "encounter.hero.seriesUnknown": ({ count }) => `${count} matches · Format unknown`,
   "encounter.hero.seriesIndependent": ({ count }) => `${count} independent matches`,
   "encounter.tabs.label": "Encounter sections",
   "encounter.tabs.overview": "Overview",
@@ -3618,8 +3657,7 @@ export const en: Catalog = {
   "encounter.selection.lockedNotice":
     "The official selection has been approved. Assigned matches are now read-only.",
   "encounter.selection.title": "Official selection",
-  "encounter.selection.description":
-    "Propose the EA matches that count, answer the opponent's proposal, or open a dispute. Nothing is official until the opponent confirms.",
+  "encounter.selection.description": "Standings change only on official approval.",
   "encounter.selection.actingAs": "Acting for",
   "encounter.selection.loading": "Loading the official selection…",
   "encounter.selection.error": "We couldn't load the official selection.",
@@ -3643,7 +3681,7 @@ export const en: Catalog = {
   "encounter.selection.status.voided": "Voided",
   "encounter.selection.version": ({ version }) => `Version ${version}`,
   "encounter.selection.round": ({ round }) => `Round ${round}`,
-  "encounter.selection.deadline": ({ date }) => `The opponent can answer until ${date}`,
+  "encounter.selection.deadline": ({ date }) => `Response deadline ${date}`,
   "encounter.selection.approved": "Official result approved",
   "encounter.selection.notOfficial": "Not an official result yet, and it produces no statistics.",
   "encounter.selection.noCommands": "Your team has no actions available in this state.",
@@ -3698,7 +3736,7 @@ export const en: Catalog = {
   "encounter.selection.command.confirm.trigger": "Confirm proposal",
   "encounter.selection.command.confirm.title": "Confirm the opponent's proposal",
   "encounter.selection.command.confirm.description":
-    "Without integrity warnings, the selection is approved as the official result.",
+    "Without integrity flags, this result becomes official and counts toward the standings. Otherwise, the organizer reviews it.",
   "encounter.selection.command.confirm.submit": "Confirm",
   "encounter.selection.command.confirm.success": "Proposal confirmed.",
   "encounter.selection.command.reject.trigger": "Reject",
@@ -3719,6 +3757,7 @@ export const en: Catalog = {
   "encounter.selection.command.open_dispute.description":
     "The organization reviews the case. Meanwhile nothing becomes official.",
   "encounter.selection.command.open_dispute.submit": "Open dispute",
+  "encounter.selection.existingDispute": "The dispute was already open. Your reason was not added.",
   "encounter.selection.command.open_dispute.success": "Dispute opened.",
   "encounter.selection.dialog.submitting": "Sending…",
   "encounter.selection.dialog.cancel": "Cancel",
@@ -3796,6 +3835,10 @@ export const en: Catalog = {
     "Administrative scores count for tables and the bracket, but add no player or team statistics.",
   "encounter.administrative.origin.schedule_change_request":
     "Origin: reschedule resolved as a walkover",
+  "encounter.administrative.checkSanction": "Checking the sanction…",
+  "encounter.administrative.invalidSanction":
+    "This sanction does not support a defeat in this encounter.",
+  "encounter.administrative.reviewSanctions": "View sanctions",
   "encounter.administrative.origin.sanction": "Origin: administrative defeat sanction",
   "encounter.administrative.reasonHelp":
     "Explain the decision. Only people who approve results see it.",

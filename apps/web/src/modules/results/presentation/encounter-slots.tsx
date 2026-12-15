@@ -3,7 +3,7 @@ import type { EncounterViewDto } from "@futrob/api-contracts";
 import { applyStyles, Badge, Button, Caption, Heading, Text } from "@futrob/ui";
 import { InfoIcon, SealCheckIcon, SoccerBallIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import type { ScoreOutcome, SeriesPreview, SlotPreview } from "./encounter-preview.ts";
+import type { ScoreOutcome, SeriesPreview, SlotPreview } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 import { TeamScoreLine, type Formats } from "./encounter-parts.tsx";
 
@@ -72,7 +72,14 @@ export function OfficialSlotRow({
       ) : (
         <>
           <TeamScoreLine score={preview.score} view={view} />
-          <OutcomeText outcome={preview.outcome} t={t} view={view} />
+          {preview.candidate ? (
+            <Caption className={styles.teamName}>
+              {t("encounter.selection.slot.played", {
+                match: preview.candidate.reference.externalId,
+                time: formats.kickoff.format(new Date(preview.candidate.occurredAt)),
+              })}
+            </Caption>
+          ) : null}
         </>
       )}
     </li>
@@ -80,10 +87,12 @@ export function OfficialSlotRow({
 }
 
 export function SeriesPreviewPanel({
+  saved = false,
   series,
   t,
   view,
 }: {
+  readonly saved?: boolean;
   readonly series: SeriesPreview;
   readonly t: Translator;
   readonly view: EncounterViewDto;
@@ -97,7 +106,7 @@ export function SeriesPreviewPanel({
       <SeriesPreviewBody series={series} t={t} view={view} />
       <Caption className={styles.status}>
         <InfoIcon aria-hidden="true" />
-        {t("encounter.preview.note")}
+        {t(saved ? "encounter.next.pending" : "encounter.preview.note")}
       </Caption>
     </div>
   );

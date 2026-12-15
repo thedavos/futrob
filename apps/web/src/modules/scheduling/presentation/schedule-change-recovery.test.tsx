@@ -134,11 +134,8 @@ describe("reschedule command recovery", () => {
       expect((await screen.findByRole("alert")).textContent).toBe(
         "No pudimos enviar la acción. Vuelve a intentarlo; no se aplicará dos veces.",
       );
-      // The list query retries a dropped read twice (1 s, then 2 s) before it reports the failure.
       await screen.findByText(
         "Actualiza las reprogramaciones para enviar. Tu borrador se conserva.",
-        {},
-        { timeout: 6000 },
       );
       expect(screen.getByRole("button", { name: submit }).hasAttribute("disabled")).toBe(true);
       expect((screen.getByLabelText("Nueva fecha y hora") as HTMLInputElement).value).toBe(

@@ -59,6 +59,8 @@ async function refusedAsValue<T>(read: () => Promise<T>): Promise<T | Refusal> {
 const standingsKey = (organizationId: string, competitionId: string) =>
   [...queryKeys.statistics.all, "competition", organizationId, competitionId, "standings"] as const;
 
+const STANDINGS_REFRESH_MS = 15_000;
+
 /**
  * Whether a Swiss competition has settled every round. Unknown reads as false: the server still
  * refuses a command on a round that is over, so a failed read only costs an explained refusal.
@@ -91,6 +93,11 @@ export function useCompetitionStandings(organizationId: string, competitionId: s
     queryKey: standingsKey(organizationId, competitionId),
     queryFn: () => refusedAsValue(() => getCompetitionStandings(organizationId, competitionId)),
     enabled: allowed,
+    // Approvals on other devices cannot invalidate this tab. Recheck on return and keep
+    // visible tables (including an empty first table) current until the server refuses access.
+    staleTime: 0,
+    refetchInterval: ({ state }) =>
+      state.data && !isRefusal(state.data) ? STANDINGS_REFRESH_MS : false,
     retry: shouldRetryQuery,
   });
   return { access, allowed, canViewEncounters, standings };

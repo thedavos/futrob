@@ -158,12 +158,14 @@ export function RefreshNotice({ message, onRetry }: { message: string; onRetry: 
 export function AccessGate({
   scope,
   permission,
+  alternative,
   loadingLabel,
   forbidden,
   children,
 }: {
   scope: CompetitionScope;
   permission: string;
+  alternative?: { permission: string; content: ReactNode };
   loadingLabel: string;
   forbidden: { readonly title: string; readonly description: string };
   children: ReactNode;
@@ -184,6 +186,7 @@ export function AccessGate({
     return <LoadingState label={loadingLabel} />;
   }
   if (!access.data.has(permission)) {
+    if (alternative && access.data.has(alternative.permission)) return <>{alternative.content}</>;
     return <EmptyState title={forbidden.title} description={forbidden.description} />;
   }
   return <>{children}</>;

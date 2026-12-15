@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  fixtureCalendarSearchFields,
+  fixtureCalendarSearchSchema,
+  type FixtureCalendarSearch,
+} from "@/modules/scheduling/presentation/fixture-calendar-search.ts";
 import { administrativeEntrySearchFields } from "./administrative-entry.ts";
 import {
   competitionEncountersSearchSchema,
@@ -15,8 +20,12 @@ export type EncounterListOrigin = (typeof encounterListOrigins)[number];
 
 /** Match Center search: the list it was opened from and that list's filters. */
 export const encounterDetailSearchSchema = competitionEncountersSearchSchema
+  .extend(fixtureCalendarSearchFields)
   .extend({
-    from: z.enum(encounterListOrigins).optional().catch(undefined),
+    from: z
+      .enum([...encounterListOrigins, "fixture"])
+      .optional()
+      .catch(undefined),
   })
   .extend(administrativeEntrySearchFields);
 
@@ -33,21 +42,15 @@ export function encounterLink(
   } as const;
 }
 
-export interface EncounterListReturn {
-  readonly from: EncounterListOrigin;
-  readonly search: CompetitionEncountersSearch;
-}
+export type EncounterListReturn =
+  | { readonly from: EncounterListOrigin; readonly search: CompetitionEncountersSearch }
+  | { readonly from: "fixture"; readonly search: FixtureCalendarSearch };
 
-/** Null for a direct visit, which goes back to the staff list without filters. */
+/** Each origin keeps only its own filters. A direct visit falls back to the staff list. */
 export function encounterListReturn(search: EncounterDetailSearch): EncounterListReturn | null {
-  const {
-    from,
-    administrative: _administrative,
-    winner: _winner,
-    loser: _loser,
-    originType: _originType,
-    originId: _originId,
-    ...filters
-  } = search;
-  return from ? { from, search: filters } : null;
+  const { from } = search;
+  if (!from) return null;
+  return from === "fixture"
+    ? { from, search: fixtureCalendarSearchSchema.parse(search) }
+    : { from, search: competitionEncountersSearchSchema.parse(search) };
 }

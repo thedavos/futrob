@@ -1,10 +1,18 @@
 import { View } from "react-native";
 import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contracts";
-import { candidateKey, slotOf, type OfficialSlot, type SlotAssignments } from "@futrob/sdk";
+import {
+  candidateOrientation,
+  candidateKey,
+  slotOf,
+  type OfficialSlot,
+  type SlotAssignments,
+} from "@futrob/sdk";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import { theme } from "@/theme/theme";
 import { Button, Card, EmptyState, ErrorState, LoadingState, Text } from "@/ui";
 import { formatClock, type MatchCenterCopy } from "./match-center-copy";
+import { EvidenceWarnings } from "./selection-record";
+import { ProviderSyncControls } from "./provider-sync-controls";
 import { SectionHeading } from "./match-center-parts";
 import type { CandidatesState } from "./use-match-center";
 
@@ -14,19 +22,27 @@ import type { CandidatesState } from "./use-match-center";
  */
 export function CandidatesSection({
   state,
+  approvedResult,
   view,
   copy,
   language,
   at,
   assignments,
+  proposed,
+  approved,
+  canAssign,
   onAssign,
 }: {
   readonly state: CandidatesState;
+  readonly approvedResult: boolean;
   readonly view: EncounterViewDto;
   readonly copy: MatchCenterCopy;
   readonly language: MobileLanguage;
   readonly at: (iso: string) => string;
   readonly assignments: SlotAssignments;
+  readonly proposed: SlotAssignments;
+  readonly approved: SlotAssignments;
+  readonly canAssign: boolean;
   readonly onAssign: (slot: OfficialSlot, key: string) => void;
 }) {
   return (
@@ -35,8 +51,27 @@ export function CandidatesSection({
       {state.kind === "ready" ? (
         <>
           <Text role="caption" color="muted-foreground">
-            {copy.candidatesUpdated(formatClock(state.updatedAt, language))}
+            {copy.candidatesUpdated(
+              formatClock(state.updatedAt, language, view.competition.timeZone),
+            )}
           </Text>
+          {state.sync && state.data.status === "ready" && !approvedResult ? (
+            <ProviderSyncControls
+              view={view}
+              copy={copy}
+              at={at}
+              initial={state.sync}
+              readAt={state.updatedAt}
+              disabled={state.refreshing || state.refreshFailed}
+            />
+          ) : null}
+          {state.data.status === "ready" ? (
+            <Text role="caption" color="muted-foreground">
+              {copy.candidatesWindow(
+                state.data.windows.map((window) => ({ from: at(window.from), to: at(window.to) })),
+              )}
+            </Text>
+          ) : null}
           <Button
             variant="outline"
             label={copy.candidatesRefresh}
@@ -90,18 +125,16 @@ export function CandidatesSection({
           />
         ) : (
           <>
-            <Text role="caption" color="muted-foreground">
-              {copy.candidatesWindow(
-                state.data.windows.map((window) => ({ from: at(window.from), to: at(window.to) })),
-              )}
-            </Text>
             {state.data.candidates.map((candidate) => (
               <CandidateCard
                 key={candidateKey(candidate)}
                 candidate={candidate}
                 copy={copy}
                 at={at}
-                slots={view.officialMatches.map((match) => match.officialSlot)}
+                view={view}
+                canAssign={canAssign}
+                proposed={slotOf(proposed, candidateKey(candidate))}
+                approved={slotOf(approved, candidateKey(candidate))}
                 assignedSlot={slotOf(assignments, candidateKey(candidate))}
                 onAssign={(slot) => onAssign(slot, candidateKey(candidate))}
               />
@@ -117,43 +150,59 @@ function CandidateCard({
   candidate,
   copy,
   at,
-  slots,
+  view,
+  canAssign,
+  proposed,
+  approved,
   assignedSlot,
   onAssign,
 }: {
   readonly candidate: EncounterCandidateDto;
   readonly copy: MatchCenterCopy;
   readonly at: (iso: string) => string;
-  readonly slots: readonly OfficialSlot[];
+  readonly view: EncounterViewDto;
+  readonly canAssign: boolean;
+  readonly proposed: OfficialSlot | null;
+  readonly approved: OfficialSlot | null;
   readonly assignedSlot: OfficialSlot | null;
   readonly onAssign: (slot: OfficialSlot) => void;
 }) {
   const playedAt = at(candidate.occurredAt);
   const { metadata } = candidate;
-  const badges = [
-    metadata.wasDisconnected ? copy.candidateDisconnected : null,
-    metadata.winnerByForfeit ? copy.candidateForfeit : null,
-    metadata.completeness === "partial" ? copy.candidatePartial : null,
-    metadata.completeness === "unknown" ? copy.candidateUnverified : null,
-  ].filter((badge): badge is string => badge !== null);
+  const orientation = candidateOrientation(view, candidate);
+  const reversed = orientation === "reversed";
+  const raw = `${candidate.home.name} ${candidate.home.goals}–${candidate.away.goals} ${candidate.away.name}`;
+  const label = approved
+    ? copy.candidateOfficial(approved)
+    : proposed
+      ? copy.candidateProposed(proposed)
+      : null;
   return (
     <Card
-      accessibilityLabel={copy.candidateLabel(candidate.home.name, candidate.away.name, playedAt)}
+      accessibilityLabel={`${copy.candidateLabel(candidate.home.name, candidate.away.name, playedAt)} · EA ${candidate.reference.externalId}`}
       style={assignedSlot === null ? undefined : { borderColor: theme.colors.primary }}
     >
-      <View
-        style={{ flexDirection: "row", justifyContent: "space-between", gap: theme.spacing[2] }}
-      >
-        <Text role="caption" color="muted-foreground">
-          {playedAt}
+      <Text role="label">{playedAt}</Text>
+      <Text
+        role="caption"
+        color="muted-foreground"
+      >{`EA · ${candidate.reference.externalId}`}</Text>
+      {orientation ? (
+        <Text role="score">
+          {`${view.home.name} ${reversed ? candidate.away.goals : candidate.home.goals}–${reversed ? candidate.home.goals : candidate.away.goals} ${view.away.name}`}
         </Text>
-        <Text role="caption" color={assignedSlot === null ? "muted-foreground" : "primary"}>
-          {assignedSlot === null ? copy.candidateUnused : copy.candidateUsedIn(assignedSlot)}
+      ) : (
+        <Text color="warning">{copy.slotUnmatched}</Text>
+      )}
+      <Text
+        role="caption"
+        color="muted-foreground"
+      >{`EA · ${reversed ? copy.reversed + " · " : ""}${raw}`}</Text>
+      {label ? (
+        <Text role="label" color="primary">
+          {label}
         </Text>
-      </View>
-      <Text role="score">
-        {`${candidate.home.name} ${candidate.home.goals}–${candidate.away.goals} ${candidate.away.name}`}
-      </Text>
+      ) : null}
       <Text role="caption" color="muted-foreground">
         {[
           metadata.durationSeconds === null
@@ -162,26 +211,25 @@ function CandidateCard({
           copy.candidatePlayers(candidate.playerObservationCount),
         ].join(" · ")}
       </Text>
-      {badges.map((badge) => (
-        <Text key={badge} role="caption" color="warning">
-          {badge}
-        </Text>
-      ))}
-      <View style={{ gap: theme.spacing[2] }}>
-        {slots.map((slot) => {
-          const pressed = assignedSlot === slot;
-          return (
-            <Button
-              key={slot}
-              variant={pressed ? "secondary" : "outline"}
-              label={pressed ? copy.candidateUsedIn(slot) : copy.candidateUseIn(slot)}
-              accessibilityLabel={copy.candidateUseIn(slot)}
-              accessibilityState={{ selected: pressed }}
-              onPress={() => onAssign(slot)}
-            />
-          );
-        })}
-      </View>
+      <EvidenceWarnings candidate={candidate} copy={copy} />
+      {canAssign && orientation ? (
+        <View style={{ gap: theme.spacing[2] }}>
+          {view.officialMatches.map(({ officialSlot: slot, scheduledStartAt }) => {
+            const pressed = assignedSlot === slot;
+            return (
+              <Button
+                key={slot}
+                accessibilityHint={`${candidate.reference.externalId} · ${playedAt} · ${at(scheduledStartAt)}`}
+                variant={pressed ? "secondary" : "outline"}
+                label={`${pressed ? copy.candidateUsedIn(slot) : copy.candidateUseIn(slot)} · ${at(scheduledStartAt)}`}
+                accessibilityLabel={copy.candidateUseIn(slot)}
+                accessibilityState={{ selected: pressed }}
+                onPress={() => onAssign(slot)}
+              />
+            );
+          })}
+        </View>
+      ) : null}
     </Card>
   );
 }

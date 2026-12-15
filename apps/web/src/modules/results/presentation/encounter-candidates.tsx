@@ -24,12 +24,7 @@ import {
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type { ProviderSyncState } from "./encounter-provider-sync-queries.ts";
 import { CandidateRow } from "./encounter-candidate-row.tsx";
-import {
-  candidateKey,
-  slotOf,
-  type OfficialSlot,
-  type SlotAssignments,
-} from "./encounter-preview.ts";
+import { candidateKey, slotOf, type OfficialSlot, type SlotAssignments } from "@futrob/sdk";
 import { EncounterCandidateRowsSkeleton } from "./encounter-page-skeleton.tsx";
 import { styles } from "./encounter-page.styles.ts";
 import { type Formats } from "./encounter-parts.tsx";
@@ -53,6 +48,8 @@ export type CandidatesState =
 
 export function CandidatesSection({
   approvedAssignments,
+  proposedAssignments,
+  canAssign,
   assignments,
   formats,
   onAssign,
@@ -62,6 +59,8 @@ export function CandidatesSection({
   view,
 }: {
   readonly approvedAssignments?: SlotAssignments | null;
+  readonly proposedAssignments: SlotAssignments | null;
+  readonly canAssign: boolean;
   readonly assignments: SlotAssignments;
   readonly formats: Formats;
   readonly onAssign: (slot: OfficialSlot, key: string) => void;
@@ -109,6 +108,8 @@ export function CandidatesSection({
         </Alert>
       ) : null}
       <CandidatesBody
+        proposedAssignments={proposedAssignments}
+        canAssign={canAssign}
         approvedAssignments={approvedAssignments ?? null}
         assignments={assignments}
         formats={formats}
@@ -124,6 +125,8 @@ export function CandidatesSection({
 
 function CandidatesBody({
   approvedAssignments,
+  proposedAssignments,
+  canAssign,
   assignments,
   formats,
   onAssign,
@@ -133,6 +136,8 @@ function CandidatesBody({
   view,
 }: {
   readonly approvedAssignments: SlotAssignments | null;
+  readonly proposedAssignments: SlotAssignments | null;
+  readonly canAssign: boolean;
   readonly assignments: SlotAssignments;
   readonly formats: Formats;
   readonly onAssign: (slot: OfficialSlot, key: string) => void;
@@ -197,7 +202,9 @@ function CandidatesBody({
             description={t("encounter.candidates.empty.description")}
             icon={<SoccerBallIcon aria-hidden="true" size={24} />}
             title={t("encounter.candidates.empty.title")}
-          />
+          >
+            <Caption>{searchedWindowsLabel(data.windows, formats, t)}</Caption>
+          </Notice>
         );
       }
       return (
@@ -217,7 +224,9 @@ function CandidatesBody({
                   key={key}
                   onAssign={(slot) => onAssign(slot, key)}
                   selectionLocked={selectionLocked}
-                  slots={view.officialMatches.map((match) => match.officialSlot)}
+                  view={view}
+                  proposedSlot={proposedAssignments ? slotOf(proposedAssignments, key) : null}
+                  canAssign={canAssign}
                   t={t}
                 />
               );

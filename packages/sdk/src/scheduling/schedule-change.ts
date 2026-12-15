@@ -102,6 +102,17 @@ export function scheduleChangeCreationBlocks(
   return [];
 }
 
+/** A receipt only describes the open version that the captain submitted. */
+export function isPendingScheduleChange(
+  requests: readonly ScheduleChangeRequestDto[],
+  sent: Pick<ScheduleChangeRequestDto, "id" | "version">,
+): boolean {
+  return requests.some(
+    (request) =>
+      request.id === sent.id && request.version === sent.version && request.status === "open",
+  );
+}
+
 /** Response actions the reading actor may take now, in display order. */
 export function offeredScheduleChangeResponses(
   request: ScheduleChangeRequestDto,
