@@ -1,4 +1,4 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
 
 export interface QueryDataPatch<T> {
   readonly apply: (current: T) => T;
@@ -26,4 +26,136 @@ export async function patchQueryData<T>(
     queryClient.setQueryData<T>(queryKey, (current) =>
       current === undefined ? current : patch.revert(current, previous),
     );
+}
+
+export interface OptimisticQueryPatchHandle<T> {
+  /** Reverts only this patch, replaying any still-pending overlapping patches on top of `base`. */
+  readonly rollback: () => void;
+  /**
+   * Confirms this patch with the server response (updating the shared base) while preserving
+   * any newer in-flight overlapping patches layered above it.
+   */
+  readonly commit: (confirmed?: T) => void;
+}
+
+interface PatchStackEntry<T> {
+  readonly id: symbol;
+  readonly apply: (current: T) => T;
+}
+
+interface LayeredPatchStack<T> {
+  base: T;
+  readonly entries: PatchStackEntry<T>[];
+}
+
+const activeStacks = new WeakMap<QueryClient, Map<string, object>>();
+
+function clientStacks(queryClient: QueryClient): Map<string, object> {
+  let map = activeStacks.get(queryClient);
+  if (!map) {
+    map = new Map();
+    activeStacks.set(queryClient, map);
+  }
+  return map;
+}
+
+function getStack<T>(
+  stacks: Map<string, object>,
+  keyHash: string,
+): LayeredPatchStack<T> | undefined {
+  // SAFETY: Each `keyHash` corresponds to a single TanStack Query cache entry whose callers share
+  // the same cached payload type `T`.
+  return stacks.get(keyHash) as LayeredPatchStack<T> | undefined;
+}
+
+function setStack<T>(
+  stacks: Map<string, object>,
+  keyHash: string,
+  stack: LayeredPatchStack<T>,
+): void {
+  stacks.set(keyHash, stack);
+}
+
+function replayStack<T>(queryClient: QueryClient, queryKey: QueryKey, stack: LayeredPatchStack<T>) {
+  let next = stack.base;
+  for (const entry of stack.entries) {
+    next = entry.apply(next);
+  }
+  queryClient.setQueryData<T>(queryKey, next);
+}
+
+/**
+ * Layered optimistic patch for low-risk mutations (preferences, draft metadata) that may overlap.
+ *
+ * Tracks the last confirmed base value plus an ordered stack of in-flight patches for `queryKey`:
+ * - When an earlier write fails while a later write is still pending, only the failed write is
+ *   removed and the remaining patches replay on the confirmed base (surviving intact).
+ * - If every overlapping write fails in any order, the cache returns cleanly to the confirmed base.
+ * - When an earlier write succeeds while a later write is still pending, the confirmed base
+ *   advances without flickering over the later optimistic write.
+ */
+export function beginOptimisticQueryPatch<T>(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  apply: (current: T) => T,
+): OptimisticQueryPatchHandle<T> {
+  // Cancels any in-flight fetch synchronously (aborting its signal) so a late read cannot
+  // overwrite the optimistic patch while keeping `onMutate` synchronous (zero extra tick).
+  void queryClient.cancelQueries({ queryKey, exact: true });
+  const stacks = clientStacks(queryClient);
+  const keyHash = hashKey(queryKey);
+  const existing = getStack<T>(stacks, keyHash);
+  const cached = queryClient.getQueryData<T>(queryKey);
+
+  if (!existing && cached === undefined) {
+    return {
+      rollback: () => {},
+      commit: (confirmed) => {
+        if (confirmed !== undefined) {
+          queryClient.setQueryData<T>(queryKey, confirmed);
+        }
+      },
+    };
+  }
+
+  // SAFETY: Guarded above — either `existing` is defined or `cached` is defined.
+  const stack: LayeredPatchStack<T> = existing ?? { base: cached as T, entries: [] };
+  if (!existing) setStack(stacks, keyHash, stack);
+
+  const id = Symbol("optimistic-patch");
+  stack.entries.push({ id, apply });
+  replayStack(queryClient, queryKey, stack);
+
+  let settled = false;
+
+  const removeSelf = (): LayeredPatchStack<T> | undefined => {
+    if (settled) return undefined;
+    settled = true;
+    const currentStack = getStack<T>(stacks, keyHash);
+    if (!currentStack) return undefined;
+    const index = currentStack.entries.findIndex((item) => item.id === id);
+    if (index >= 0) currentStack.entries.splice(index, 1);
+    return currentStack;
+  };
+
+  return {
+    rollback: () => {
+      const currentStack = removeSelf();
+      if (!currentStack) return;
+      replayStack(queryClient, queryKey, currentStack);
+      if (currentStack.entries.length === 0) stacks.delete(keyHash);
+    },
+    commit: (confirmed) => {
+      const currentStack = removeSelf();
+      if (!currentStack) {
+        if (confirmed !== undefined) queryClient.setQueryData<T>(queryKey, confirmed);
+        return;
+      }
+      if (confirmed !== undefined) {
+        currentStack.base = confirmed;
+      }
+      replayStack(queryClient, queryKey, currentStack);
+      if (currentStack.entries.length === 0) stacks.delete(keyHash);
+    },
+  };
 }

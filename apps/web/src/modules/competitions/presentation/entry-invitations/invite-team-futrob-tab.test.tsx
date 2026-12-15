@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { EntryInviteeCandidateDto } from "@futrob/api-contracts";
@@ -84,5 +84,50 @@ describe("InviteTeamFutrobTab", () => {
 
     expect(await screen.findByText("Halcones FC")).toBeTruthy();
     expect(searchB).toHaveBeenCalledTimes(1);
+  });
+
+  it("debounces interactive typing and forwards TanStack Query AbortSignal to searchPlayers", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 0 } },
+    });
+    const receivedSignals: Array<{ query: string; signal?: AbortSignal }> = [];
+    const searchPlayers = vi.fn((query: string, options?: { readonly signal?: AbortSignal }) => {
+      receivedSignals.push({ query, signal: options?.signal });
+      return new Promise<readonly EntryInviteeCandidateDto[]>((resolve) => {
+        if (query === "condor") resolve([candidateA]);
+      });
+    });
+
+    render(
+      <I18nProvider initialLocale="es">
+        <QueryClientProvider client={queryClient}>
+          <Dialog open>
+            <DialogContent>
+              <InviteTeamFutrobTab
+                competitionId="cmp-1"
+                onInvite={vi.fn(async () => {})}
+                organizationId="org-1"
+                platformLabel={() => "PlayStation"}
+                searchPlayers={searchPlayers}
+              />
+            </DialogContent>
+          </Dialog>
+        </QueryClientProvider>
+      </I18nProvider>,
+    );
+
+    const input = screen.getByRole("searchbox", { name: "Buscar capitán" });
+    await user.type(input, "con");
+    await waitFor(() => expect(receivedSignals).toHaveLength(1));
+    expect(receivedSignals[0]?.query).toBe("con");
+    expect(receivedSignals[0]?.signal).toBeInstanceOf(AbortSignal);
+    expect(receivedSignals[0]?.signal?.aborted).toBe(false);
+
+    await user.type(input, "dor");
+    expect(await screen.findByText("Cóndor FC")).toBeTruthy();
+    expect(receivedSignals[0]?.signal?.aborted).toBe(true);
+    expect(receivedSignals.at(-1)?.query).toBe("condor");
+    expect(receivedSignals.at(-1)?.signal).toBeInstanceOf(AbortSignal);
   });
 });

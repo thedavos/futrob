@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ExternalClubDto, RosterMembershipRoleDto } from "@futrob/api-contracts";
 import { rosterMembershipRoleSchema } from "@futrob/api-contracts";
 import {
@@ -36,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
   Textarea,
+  useExternalSync,
 } from "@futrob/ui";
 import { LinkIcon, MagnifyingGlassIcon, PlusIcon } from "@phosphor-icons/react";
 import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
@@ -202,7 +203,10 @@ export function ExternalClubDialog({
   variant = "outline",
 }: Readonly<{
   dense?: boolean;
-  onSearchClubs: (query: string) => Promise<readonly ExternalClubDto[]>;
+  onSearchClubs: (
+    query: string,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<readonly ExternalClubDto[]>;
   onConnectClub: (club: ExternalClubDto) => Promise<void>;
   triggerLabel?: string;
   variant?: ButtonProps["variant"];
@@ -212,17 +216,35 @@ export function ExternalClubDialog({
   const [results, setResults] = useState<readonly ExternalClubDto[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useExternalSync(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
   async function search() {
     if (!query.trim() || searching) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSearching(true);
     setSearchFailed(false);
     try {
-      setResults(await onSearchClubs(query.trim()));
-    } catch {
+      const found = await onSearchClubs(query.trim(), { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setResults(found);
+    } catch (cause) {
+      if (controller.signal.aborted || (cause instanceof Error && cause.name === "AbortError")) {
+        return;
+      }
       setResults([]);
       setSearchFailed(true);
     } finally {
-      setSearching(false);
+      if (abortRef.current === controller) {
+        setSearching(false);
+      }
     }
   }
   return (

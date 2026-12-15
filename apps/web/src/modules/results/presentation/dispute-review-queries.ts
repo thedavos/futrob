@@ -7,7 +7,10 @@ import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { AdministrativeEntry } from "./administrative-entry.ts";
 import type { DisputeReviewState, ReviewIntent } from "./dispute-review-section.tsx";
 import { officialSelectionBrowserClient } from "./official-selection-browser-client.ts";
-import { useSelectionRead } from "./official-selection-queries.ts";
+import {
+  invalidateEncounterResultProjections,
+  useSelectionRead,
+} from "./official-selection-queries.ts";
 
 const APPROVES_RESULTS = [RESULT_PERMISSION.resultApprove];
 
@@ -54,8 +57,14 @@ export function useDisputeReview({
     : preloaded.canApproveResults;
 
   const queryClient = useQueryClient();
+  const encounterScope = {
+    organizationId,
+    competitionId: encounter?.competition.id,
+    encounterId,
+  };
   const read = useSelectionRead<ReviewIntent>({
     enabled: operates,
+    encounterScope,
     preloaded: !useStandalone ? preloaded.selection : undefined,
     preloadedRefreshing,
     preloadedRefreshFailed,
@@ -75,7 +84,9 @@ export function useDisputeReview({
 
   async function voidResult(officialResultId: string, reason: string) {
     await officialSelectionBrowserClient().voidOfficialResult(officialResultId, { reason });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.encounters.all });
+    await invalidateEncounterResultProjections(queryClient, encounterScope, {
+      officialResultChanged: true,
+    });
   }
 
   return operates ? { kind: "visible", read, administrativeEntry, voidResult } : { kind: "hidden" };

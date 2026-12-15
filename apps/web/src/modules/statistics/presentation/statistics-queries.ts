@@ -1,18 +1,34 @@
-import { queryOptions, useInfiniteQuery, useQuery, type InfiniteData } from "@tanstack/react-query";
+import { useContext } from "react";
+import {
+  hashKey,
+  queryOptions,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query";
 import {
   getMyGameProfileQuerySchema,
   getMyMatchesQuerySchema,
   getMyStatisticsQuerySchema,
+  type GetMyGameProfileResponse,
   type GetMyMatchesQuery,
   type GetMyRecentMatchesResponse,
   type GetMyPlayerProfileResponse,
   type GameDataProviderKeyQuery,
   type GetMyGameProfileQueryInput,
   type GetMyStatisticsQuery,
+  type GetMyStatisticsResponse,
   type PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
 import { clientHttpErrorSchema } from "@/shared/infrastructure/http/client-http-error.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import {
+  isHttpRefusalError,
+  purgeSiblingScopeOnRefusal,
+  scopedPlaceholderData,
+} from "@/shared/presentation/query/scoped-placeholder-data.ts";
+import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import {
   statisticsBrowserClient,
   type GetMyRecentMatchBrowserInput,
@@ -21,31 +37,90 @@ import {
 const RECENT_MATCH_DETAIL_STALE_TIME_MS = 30_000;
 
 export function useMyStatisticsQuery(filters: GetMyStatisticsQuery = {}) {
+  const actorId = useContext(SessionActorContext);
+  const queryClient = useQueryClient();
   const query = getMyStatisticsQuerySchema.parse(filters);
+  const queryKey = [...queryKeys.statistics.me(query), actorId] as const;
   return useQuery({
-    queryKey: queryKeys.statistics.me(query),
-    queryFn: () => statisticsBrowserClient.getMyStatistics(query),
+    queryKey,
+    queryFn: async ({ signal }) => {
+      try {
+        return await statisticsBrowserClient.getMyStatistics(query, { signal });
+      } catch (error) {
+        if (error instanceof Error && isHttpRefusalError(error)) {
+          purgeSiblingScopeOnRefusal(
+            queryClient,
+            [...queryKeys.statistics.all, "me", "summary"],
+            hashKey(queryKey),
+          );
+        }
+        throw error;
+      }
+    },
+    placeholderData: scopedPlaceholderData<GetMyStatisticsResponse, typeof queryKey>({
+      queryClient,
+      isSameScope: (previousKey) => {
+        if (
+          previousKey[0] !== "statistics" ||
+          previousKey[1] !== "me" ||
+          previousKey[2] !== "summary"
+        ) {
+          return false;
+        }
+        if (previousKey[4] !== actorId) return false;
+        const parsed = getMyStatisticsQuerySchema.safeParse(previousKey[3]);
+        return parsed.success && parsed.data.competitionId === query.competitionId;
+      },
+    }),
   });
 }
 
 export function useMyMatchesQuery(filters: Partial<GetMyMatchesQuery> = {}) {
+  const actorId = useContext(SessionActorContext);
+  const queryClient = useQueryClient();
   const query = getMyMatchesQuerySchema.parse(filters);
+  const queryKey = [...queryKeys.statistics.meMatches(query), actorId] as const;
   type Page = Awaited<ReturnType<typeof statisticsBrowserClient.getMyMatches>>;
-  return useInfiniteQuery<
-    Page,
-    Error,
-    InfiniteData<Page>,
-    ReturnType<typeof queryKeys.statistics.meMatches>,
-    string | undefined
-  >({
-    queryKey: queryKeys.statistics.meMatches(query),
-    queryFn: ({ pageParam }) =>
-      statisticsBrowserClient.getMyMatches({
-        ...query,
-        cursor: pageParam,
-      }),
+  type Pages = InfiniteData<Page, string | undefined>;
+  return useInfiniteQuery<Page, Error, Pages, typeof queryKey, string | undefined>({
+    queryKey,
+    queryFn: async ({ pageParam, signal }) => {
+      try {
+        return await statisticsBrowserClient.getMyMatches(
+          {
+            ...query,
+            cursor: pageParam,
+          },
+          { signal },
+        );
+      } catch (error) {
+        if (error instanceof Error && isHttpRefusalError(error)) {
+          purgeSiblingScopeOnRefusal(
+            queryClient,
+            [...queryKeys.statistics.all, "me", "matches"],
+            hashKey(queryKey),
+          );
+        }
+        throw error;
+      }
+    },
     initialPageParam: undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+    placeholderData: scopedPlaceholderData<Pages, typeof queryKey>({
+      queryClient,
+      isSameScope: (previousKey) => {
+        if (
+          previousKey[0] !== "statistics" ||
+          previousKey[1] !== "me" ||
+          previousKey[2] !== "matches"
+        ) {
+          return false;
+        }
+        if (previousKey[4] !== actorId) return false;
+        const parsed = getMyMatchesQuerySchema.safeParse(previousKey[3]);
+        return parsed.success && parsed.data.competitionId === query.competitionId;
+      },
+    }),
   });
 }
 
@@ -76,8 +151,10 @@ export function recentMatchesKey(externalClubId?: string, scope?: string) {
 export function useMyRecentMatchesQuery(externalClubId?: string, enabled = true, scope?: string) {
   return useQuery({
     queryKey: recentMatchesKey(externalClubId, scope),
-    queryFn: () =>
-      statisticsBrowserClient.getMyRecentMatches(externalClubId ? { externalClubId } : {}),
+    queryFn: ({ signal }) =>
+      statisticsBrowserClient.getMyRecentMatches(externalClubId ? { externalClubId } : {}, {
+        signal,
+      }),
     enabled,
     retry: false,
   });
@@ -88,17 +165,49 @@ export function useMyGameProfileQuery(
   enabled = true,
   scope?: string,
 ) {
+  const actorId = useContext(SessionActorContext);
+  const queryClient = useQueryClient();
   const query = getMyGameProfileQuerySchema.parse(filters);
+  const baseKey = scopedKey(queryKeys.gameData.meGameProfile(query), scope);
+  const queryKey = scope ? ([...baseKey, actorId] as const) : baseKey;
   return useQuery({
-    queryKey: scopedKey(queryKeys.gameData.meGameProfile(query), scope),
-    // The observer in My Stats is keyed by player, accounts and club. Only
-    // period changes can reuse the previous non-empty sample.
-    placeholderData:
-      scope && enabled && query.externalClubId && query.from
-        ? (previous) =>
-            previous?.status === "ready" && previous.profile.sampleSize > 0 ? previous : undefined
-        : undefined,
-    queryFn: () => statisticsBrowserClient.getMyGameProfile(query),
+    queryKey,
+    // Keep the previous non-empty sample only for period changes within the same session,
+    // player account set, and EA club.
+    placeholderData: scopedPlaceholderData<GetMyGameProfileResponse, typeof queryKey>({
+      enabled: Boolean(scope && enabled && query.externalClubId && query.from),
+      queryClient,
+      isSameScope: (previousKey) => {
+        if (
+          previousKey[0] !== "game-data" ||
+          previousKey[1] !== "me" ||
+          previousKey[2] !== "game-profile"
+        ) {
+          return false;
+        }
+        if (previousKey.length < 6) return false;
+        const prevScope = previousKey[4];
+        const prevActorId = previousKey[5];
+        if (prevActorId !== actorId || prevScope !== scope) return false;
+        const parsed = getMyGameProfileQuerySchema.safeParse(previousKey[3]);
+        return parsed.success && parsed.data.externalClubId === query.externalClubId;
+      },
+      allow: (previous) => previous.status === "ready" && previous.profile.sampleSize > 0,
+    }),
+    queryFn: async ({ signal }) => {
+      try {
+        return await statisticsBrowserClient.getMyGameProfile(query, { signal });
+      } catch (error) {
+        if (error instanceof Error && isHttpRefusalError(error)) {
+          purgeSiblingScopeOnRefusal(
+            queryClient,
+            [...queryKeys.gameData.all, "me", "game-profile"],
+            hashKey(queryKey),
+          );
+        }
+        throw error;
+      }
+    },
     enabled,
     retry: false,
   });
@@ -160,7 +269,7 @@ export function recentMatchListSummary(
 export function myRecentMatchQueryOptions(input: GetMyRecentMatchBrowserInput, scope?: string) {
   return queryOptions({
     queryKey: scopedKey(queryKeys.gameData.meRecentMatch(input), scope),
-    queryFn: () => statisticsBrowserClient.getMyRecentMatch(input),
+    queryFn: ({ signal }) => statisticsBrowserClient.getMyRecentMatch(input, { signal }),
     staleTime: RECENT_MATCH_DETAIL_STALE_TIME_MS,
     retry: false,
   });

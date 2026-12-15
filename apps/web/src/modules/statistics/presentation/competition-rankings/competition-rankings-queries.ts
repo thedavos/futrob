@@ -1,12 +1,21 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useContext } from "react";
+import { queryOptions, useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
 import type {
   CompetitionTeamManagementDetailResponse,
   GetCompetitionRankingsResponse,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
+import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
+import { DEFAULT_QUERY_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
+import {
+  hasAuthorizedCompetitionPreloadScope,
+  settledPreloadActorId,
+} from "@/shared/presentation/query/preload-guard.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
+import { effectiveAccessQueryOptions } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { teamsBrowserClient } from "@/modules/teams/presentation/teams-browser-client.ts";
 import {
   rankingNamesFromTeams,
@@ -16,6 +25,12 @@ import {
 
 export const competitionRankingsQueryKey = (organizationId: string, competitionId: string) =>
   [...queryKeys.statistics.all, "competition-rankings", organizationId, competitionId] as const;
+
+export const competitionRankingsQueryKeyForActor = (
+  organizationId: string,
+  competitionId: string,
+  actorId: string | null,
+) => [...competitionRankingsQueryKey(organizationId, competitionId), actorId] as const;
 
 const rankingRosterQueryKey = (organizationId: string, competitionId: string, teamId: string) =>
   [...competitionRankingsQueryKey(organizationId, competitionId), "roster", teamId] as const;
@@ -32,9 +47,14 @@ export type RankingsRead =
 export async function readCompetitionRankings(
   organizationId: string,
   competitionId: string,
+  signal?: AbortSignal,
 ): Promise<RankingsRead> {
   const readResult = await readKeepingRefusal(
-    () => browserSdkClient().statistics.getCompetitionRankings({ organizationId, competitionId }),
+    () =>
+      browserSdkClient().statistics.getCompetitionRankings(
+        { organizationId, competitionId },
+        { signal },
+      ),
     (error) => (error instanceof FutrobApiError ? error.status : undefined),
   );
   if (readResult.outcome === "refused") {
@@ -43,14 +63,57 @@ export async function readCompetitionRankings(
   return { kind: "loaded", data: readResult.value };
 }
 
+/** Shared by `CompetitionRankingsRoute` and the route loader so preloads hit the same entry. */
+export function competitionRankingsQueryOptions(
+  organizationId: string,
+  competitionId: string,
+  actorId: string | null,
+) {
+  return queryOptions({
+    queryKey: competitionRankingsQueryKeyForActor(organizationId, competitionId, actorId),
+    queryFn: ({ signal }) => readCompetitionRankings(organizationId, competitionId, signal),
+    staleTime: (query) => (query.state.data?.kind === "refused" ? 0 : DEFAULT_QUERY_STALE_TIME_MS),
+  });
+}
+
+const RANKINGS_PRELOAD_PERMISSIONS = [STATISTICS_PERMISSION.read] as const;
+
+/** Non-blocking route preload guarded by settled session, `_app` gates, and cached scope access. */
+export function preloadCompetitionRankings(
+  client: QueryClient,
+  params: { readonly orgId: string; readonly competitionId: string },
+): void {
+  const actorId = settledPreloadActorId(client);
+  if (!actorId) return;
+  if (
+    !hasAuthorizedCompetitionPreloadScope(client, {
+      actorId,
+      organizationId: params.orgId,
+      competitionId: params.competitionId,
+      permission: STATISTICS_PERMISSION.read,
+    })
+  ) {
+    return;
+  }
+  void client.prefetchQuery(
+    effectiveAccessQueryOptions(
+      { organizationId: params.orgId, competitionId: params.competitionId },
+      RANKINGS_PRELOAD_PERMISSIONS,
+    ),
+  );
+  void client.prefetchQuery(
+    competitionRankingsQueryOptions(params.orgId, params.competitionId, actorId),
+  );
+}
+
 export function useCompetitionRankingsQuery(
   organizationId: string,
   competitionId: string,
   enabled: boolean,
 ) {
+  const actorId = useContext(SessionActorContext);
   return useQuery({
-    queryKey: competitionRankingsQueryKey(organizationId, competitionId),
-    queryFn: () => readCompetitionRankings(organizationId, competitionId),
+    ...competitionRankingsQueryOptions(organizationId, competitionId, actorId),
     enabled,
   });
 }

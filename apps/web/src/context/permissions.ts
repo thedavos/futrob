@@ -117,6 +117,7 @@ export function allowedFromCapabilityState(state: CapabilityState): ReadonlySet<
 export async function getEffectiveAccess(
   scope: AuthorizationScopeDto,
   permissions: readonly PermissionDto[] = SHELL_PERMISSIONS,
+  options?: { readonly signal?: AbortSignal },
 ): Promise<EffectiveAccessDto> {
   const query = new URLSearchParams();
   if (scope.organizationId) query.set("organizationId", scope.organizationId);
@@ -126,6 +127,7 @@ export async function getEffectiveAccess(
   if (permissions.length) query.set("permissions", permissions.join(","));
   const response = await fetch(`/api/v1/authorization/effective-access?${query.toString()}`, {
     headers: { Accept: "application/json" },
+    signal: options?.signal,
   });
   if (!response.ok) throw new EffectiveAccessHttpError(response.status);
   return effectiveAccessSchema.parse(await response.json());

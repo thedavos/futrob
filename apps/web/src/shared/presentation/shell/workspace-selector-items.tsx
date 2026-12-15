@@ -132,6 +132,7 @@ export function RoleAwareMenuItem({
   role,
   EntityIcon,
   leading,
+  onPrefetch,
   onSelect,
 }: {
   readonly name: string;
@@ -139,6 +140,7 @@ export function RoleAwareMenuItem({
   readonly EntityIcon: ComponentType<SVGProps<SVGSVGElement> & { className?: string }>;
   /** Replaces the generic icon, e.g. an organization's logo. */
   readonly leading?: ReactNode;
+  readonly onPrefetch?: () => void;
   readonly onSelect: () => void;
 }) {
   const { t } = useI18n();
@@ -150,6 +152,8 @@ export function RoleAwareMenuItem({
       aria-label={`${name}, ${roleLabel}`}
       className={item.className}
       onClick={onSelect}
+      onFocus={onPrefetch}
+      onMouseEnter={onPrefetch}
       style={item.style}
     >
       <span {...applyStyles(styles.identity)}>

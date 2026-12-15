@@ -68,6 +68,11 @@ export function useTeamSelection({
 
   const read = useSelectionRead<TeamIntent>({
     enabled: actingTeamId !== "",
+    encounterScope: {
+      organizationId,
+      competitionId: encounter?.competition.id,
+      encounterId,
+    },
     preloaded: !useStandalone && side ? preloaded.selections[side] : undefined,
     preloadedRefreshing,
     preloadedRefreshFailed,

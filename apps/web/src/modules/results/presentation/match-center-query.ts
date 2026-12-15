@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { readAuthorizedMatchCenter } from "@futrob/sdk";
-import { z } from "zod";
-import { hasBrowserWindow } from "@futrob/ui";
 import {
   queryOptions,
   useQuery,
@@ -14,14 +12,12 @@ import type {
   GetMyNextEncounterResponse,
   ListCompetitionEncountersResponse,
 } from "@futrob/api-contracts";
-import { authClient } from "@/modules/identity/auth-client.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import {
   shouldRetryQuery,
   DEFAULT_QUERY_STALE_TIME_MS,
 } from "@/shared/presentation/query/create-query-client.ts";
-import { readIdentityEpoch } from "@/shared/presentation/query/identity-change.ts";
-import { sessionActorId } from "@/shared/presentation/query/session-actor.ts";
+import { settledPreloadActorId } from "@/shared/presentation/query/preload-guard.ts";
 import { queryKeys, type MatchCenterScope } from "@/shared/presentation/query/query-keys.ts";
 import { isRefusal } from "./encounter-queries.ts";
 
@@ -108,7 +104,7 @@ export function cachedEncounterHeader(
 
 // Raw intent data is short-lived and never observed by the page. Only the
 // consuming visit can authorize it, whether it is ready or still in flight.
-function intentOptions(scope: MatchCenterScope) {
+export function matchCenterIntentQueryOptions(scope: MatchCenterScope) {
   return queryOptions({
     queryKey: [...queryKeys.encounters.matchCenter(scope), "intent"] as const,
     queryFn: ({ signal }) =>
@@ -123,7 +119,7 @@ function intentOptions(scope: MatchCenterScope) {
 
 async function readDetail(client: QueryClient, scope: MatchCenterScope, signal: AbortSignal) {
   const sdk = browserSdkClient();
-  const intent = intentOptions(scope);
+  const intent = matchCenterIntentQueryOptions(scope);
   try {
     const preload = client.getQueryState(intent.queryKey)
       ? await client
@@ -139,26 +135,13 @@ async function readDetail(client: QueryClient, scope: MatchCenterScope, signal: 
   }
 }
 
-const settledSession = z
-  .object({
-    data: sessionActorId,
-    isPending: z.literal(false),
-    isRefetching: z.literal(false),
-    error: z.null().optional(),
-  })
-  .transform(({ data }) => data)
-  .catch(null);
-
 /** Route loaders also run outside the private gate. Require a live, actor-scoped
  * list containing this encounter. Never start a session request from the loader. */
 export function preloadMatchCenter(
   client: QueryClient,
   params: { orgId: string; competitionId: string; encounterId: string },
 ) {
-  if (!hasBrowserWindow() || document.visibilityState !== "visible") return;
-  const identity = readIdentityEpoch();
-  if (!identity || identity.pending) return;
-  const actorId = settledSession.parse(authClient.$store.atoms.session?.get());
+  const actorId = settledPreloadActorId(client);
   if (!actorId) return;
   const scope = {
     actorId,
@@ -167,7 +150,7 @@ export function preloadMatchCenter(
     encounterId: params.encounterId,
   };
   if (!cachedEncounterHeader(client, scope, true)) return;
-  void client.prefetchQuery(intentOptions(scope));
+  void client.prefetchQuery(matchCenterIntentQueryOptions(scope));
 }
 
 export function useMatchCenterQuery(scope: MatchCenterScope) {

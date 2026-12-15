@@ -57,7 +57,8 @@ export function useCompetitionEntryInvitations(input: {
     open && tab === INVITE_TEAM_TAB.link && !input.participantsLocked,
   );
   const searchPlayers = useCallback(
-    async (query: string) => (await commands.search(query)).players,
+    async (query: string, options?: { readonly signal?: AbortSignal }) =>
+      (await commands.search(query, options)).players,
     [commands.search],
   );
 

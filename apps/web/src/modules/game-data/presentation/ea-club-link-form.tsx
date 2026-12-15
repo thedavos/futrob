@@ -16,6 +16,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
   typography,
+  useExternalSync,
 } from "@futrob/ui";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import {
@@ -80,11 +81,14 @@ export type EaClubLinkFormProps = {
   readonly busy?: boolean;
   readonly onSelect: (club: EaClubLinkSelection) => void;
   readonly onClear: () => void;
-  readonly searchExternalClubs: (input: {
-    readonly query: string;
-    readonly platform: EaSearchPlatform;
-    readonly gameEdition: string;
-  }) => Promise<readonly ExternalClubDto[]>;
+  readonly searchExternalClubs: (
+    input: {
+      readonly query: string;
+      readonly platform: EaSearchPlatform;
+      readonly gameEdition: string;
+    },
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<readonly ExternalClubDto[]>;
 };
 
 export function EaClubLinkForm({
@@ -101,6 +105,7 @@ export function EaClubLinkForm({
   const statusId = useId();
   const queryRef = useRef<HTMLInputElement>(null);
   const searchRevision = useRef(0);
+  const searchAbortRef = useRef<AbortController | null>(null);
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState<EaSearchPlatform>(() =>
     eaSearchPlatformFromGamePlatform(initialPlatform),
@@ -108,27 +113,45 @@ export function EaClubLinkForm({
   const [search, setSearch] = useState<ClubSearchState>({ status: "idle" });
   const retry = useRetryAfterCountdown();
 
+  useExternalSync(() => {
+    return () => {
+      searchAbortRef.current?.abort();
+    };
+  }, []);
+
   async function searchClubs() {
     const trimmed = query.trim();
     if (!trimmed || search.status === "loading" || busy || retry.blocked) return;
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
     const revision = ++searchRevision.current;
     setSearch({ status: "loading", query: trimmed });
     try {
       const clubs = (
-        await searchExternalClubs({
-          query: trimmed,
-          platform,
-          gameEdition: searchGameEdition,
-        })
+        await searchExternalClubs(
+          {
+            query: trimmed,
+            platform,
+            gameEdition: searchGameEdition,
+          },
+          { signal: controller.signal },
+        )
       ).slice(0, MAX_EXTERNAL_CLUB_SEARCH_RESULTS);
-      if (revision !== searchRevision.current) return;
+      if (revision !== searchRevision.current || controller.signal.aborted) return;
       setSearch(
         clubs.length > 0
           ? { status: "success", query: trimmed, clubs }
           : { status: "empty", query: trimmed },
       );
     } catch (cause) {
-      if (revision !== searchRevision.current) return;
+      if (
+        revision !== searchRevision.current ||
+        controller.signal.aborted ||
+        (cause instanceof Error && cause.name === "AbortError")
+      ) {
+        return;
+      }
       const retryAfterSeconds = GameDataClientError.is(cause) ? cause.retryAfterSeconds : undefined;
       retry.start(retryAfterSeconds);
       setSearch({
@@ -144,6 +167,8 @@ export function EaClubLinkForm({
   }
 
   function invalidateClubSearch() {
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
     searchRevision.current += 1;
     setSearch({ status: "idle" });
   }

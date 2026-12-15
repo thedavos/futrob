@@ -73,4 +73,20 @@ describe("gameDataBrowserClient", () => {
       status: 429,
     });
   });
+
+  it("forwards AbortSignal to fetch and rethrows aborted club searches instead of mapping them to network errors", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      expect(init?.signal).toBe(controller.signal);
+      const abortError = new Error("Aborted");
+      abortError.name = "AbortError";
+      throw abortError;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    controller.abort();
+
+    await expect(
+      gameDataBrowserClient.searchClubs({ query: "Fera" }, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
 });

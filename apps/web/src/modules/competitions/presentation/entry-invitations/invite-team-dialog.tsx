@@ -81,7 +81,10 @@ export interface InviteTeamDialogProps {
   readonly gameEdition: string;
   readonly platform: GamePlatformDto;
   readonly platformLabel: (platform: GamePlatformDto) => string;
-  readonly searchPlayers: (query: string) => Promise<readonly EntryInviteeCandidateDto[]>;
+  readonly searchPlayers: (
+    query: string,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<readonly EntryInviteeCandidateDto[]>;
   readonly onInvite: (input: InviteTeamCaptainInput) => Promise<void>;
   readonly link: InvitationLinkState;
   readonly onRetryLink: () => void;

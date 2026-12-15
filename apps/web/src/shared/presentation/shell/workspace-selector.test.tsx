@@ -6,8 +6,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { WorkspaceSelector } from "./workspace-selector.tsx";
+import { WorkspaceSelectionProvider, useWorkspaceSelection } from "./use-workspace-selection.tsx";
 import { WORKSPACE_SELECTION_KIND, type WorkspaceSelection } from "./workspace-selection.ts";
 import { buildWorkspaceSelectorModel } from "./workspace-selector-model.ts";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { createAppQueryClient } from "@/shared/presentation/query/create-query-client.ts";
 
 const routerMocks = vi.hoisted(() => ({
   navigate:
@@ -56,6 +59,7 @@ function renderSelector(
   }),
   options: {
     readonly onSelect?: (selection: WorkspaceSelection) => void;
+    readonly onPrefetchOption?: (selection: WorkspaceSelection) => void;
     readonly selection?: WorkspaceSelection;
     /** Renders an unsaved form next to the selector. */
     readonly dirtyForm?: { readonly onDiscard: () => void };
@@ -70,6 +74,7 @@ function renderSelector(
       <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
         <WorkspaceSelector
           model={model}
+          onPrefetchOption={options.onPrefetchOption}
           onRequestAddClub={vi.fn<() => void>()}
           onSelect={options.onSelect ?? vi.fn<() => void>()}
           selection={options.selection ?? { kind: WORKSPACE_SELECTION_KIND.personal }}
@@ -331,6 +336,145 @@ describe("WorkspaceSelector", () => {
         ignoreBlocker: true,
       });
       expect(onSelect).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("hover and focus prefetch", () => {
+    it("prefetches only the hovered or focused workspace option instead of firing on menu open", async () => {
+      const onPrefetchOption = vi.fn<(selection: WorkspaceSelection) => void>();
+      renderSelector(undefined, { onPrefetchOption });
+
+      screen.getByRole("button").click();
+      const competition = await screen.findByLabelText("Liga Norte, Organizador");
+      const org = screen.getByLabelText("Acme, Organizador");
+      expect(onPrefetchOption).not.toHaveBeenCalled();
+
+      fireEvent.mouseEnter(competition);
+      expect(onPrefetchOption).toHaveBeenCalled();
+      expect(
+        onPrefetchOption.mock.calls.every(
+          ([arg]) =>
+            arg.kind === WORKSPACE_SELECTION_KIND.competition && arg.competitionId === "cmp-1",
+        ),
+      ).toBe(true);
+
+      onPrefetchOption.mockClear();
+      fireEvent.focus(org);
+      expect(onPrefetchOption).toHaveBeenCalled();
+      expect(
+        onPrefetchOption.mock.calls.every(
+          ([arg]) =>
+            arg.kind === WORKSPACE_SELECTION_KIND.organization && arg.organizationId === "org-1",
+        ),
+      ).toBe(true);
+    });
+
+    it("warms only the hovered option via WorkspaceSelectionProvider and reuses it on select without duplicating", async () => {
+      const accessRequests: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = new URL(String(input), "https://web.test");
+          if (url.pathname === "/api/v1/authorization/effective-access") {
+            accessRequests.push(url.search);
+            return Response.json({
+              actorId: "actor-1",
+              scope: {
+                organizationId: url.searchParams.get("organizationId") ?? undefined,
+                competitionId: url.searchParams.get("competitionId") ?? undefined,
+              },
+              roles: [],
+              permissions: [],
+            });
+          }
+          return Response.json({ code: "api.not_found" }, { status: 404 });
+        }),
+      );
+
+      const client = createAppQueryClient();
+      client.setQueryData(queryKeys.identity.onboardingStatus(), {
+        completed: true,
+        completedAt: "2026-09-01T00:00:00.000Z",
+        version: 1,
+        path: "player",
+        currentStep: null,
+      });
+      client.setQueryData(queryKeys.organizations.mine(), {
+        memberships: [
+          {
+            organizationId: "org-1",
+            organizationName: "Acme",
+            organizationLogo: null,
+            role: "organizer",
+            joinedAt: "2026-09-01T00:00:00.000Z",
+          },
+          {
+            organizationId: "org-2",
+            organizationName: "Beta",
+            organizationLogo: null,
+            role: "staff",
+            joinedAt: "2026-09-01T00:00:00.000Z",
+          },
+        ],
+      });
+      client.setQueryData(queryKeys.competitions.mine(), { competitions: [] });
+      client.setQueryData(queryKeys.competitions.byOrganizationSelector("org-1"), {
+        competitions: [],
+      });
+      client.setQueryData(queryKeys.competitions.byOrganizationSelector("org-2"), {
+        competitions: [],
+      });
+      client.setQueryData(queryKeys.players.me(), {
+        profile: null,
+        gameAccounts: [],
+        externalClubs: [],
+      });
+      client.setQueryData(queryKeys.players.meTeams(), {
+        activeRosterMembershipId: null,
+        teams: [],
+      });
+
+      function ConnectedSelector() {
+        const state = useWorkspaceSelection();
+        return (
+          <WorkspaceSelector
+            model={state.selectorModel}
+            onPrefetchOption={state.prefetchOptionAccess}
+            onRequestAddClub={() => undefined}
+            onSelect={state.select}
+            selection={state.selection}
+          />
+        );
+      }
+
+      render(
+        <QueryClientProvider client={client}>
+          <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+            <WorkspaceSelectionProvider>
+              <ConnectedSelector />
+            </WorkspaceSelectionProvider>
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+
+      screen.getByRole("button").click();
+      const acme = await screen.findByLabelText("Acme, Organizador");
+      expect(accessRequests).toHaveLength(0);
+
+      fireEvent.mouseEnter(acme);
+      await waitFor(() => expect(accessRequests).toHaveLength(1));
+      expect(accessRequests[0]).toContain("organizationId=org-1");
+      expect(accessRequests[0]).not.toContain("organizationId=org-2");
+
+      fireEvent.click(acme);
+      await waitFor(() =>
+        expect(routerMocks.navigate).toHaveBeenCalledWith({
+          to: "/orgs/org-1",
+          ignoreBlocker: true,
+        }),
+      );
+      expect(accessRequests).toHaveLength(1);
+      vi.unstubAllGlobals();
     });
   });
 });

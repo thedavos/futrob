@@ -103,7 +103,11 @@ export function PlayerCompetitionsExplorePage({
         ) : null}
         {items.length > 0 ? (
           <>
-            <div {...applyStyles(styles.grid)}>
+            <div
+              aria-busy={query.isPlaceholderData || undefined}
+              data-placeholder={query.isPlaceholderData ? "true" : undefined}
+              {...applyStyles(styles.grid, query.isPlaceholderData && styles.gridDimmed)}
+            >
               {items.map((item) => (
                 <ExploreCompetitionCard
                   item={item}
@@ -120,7 +124,7 @@ export function PlayerCompetitionsExplorePage({
             {nextCursor ? (
               <Button
                 className={styles.more}
-                disabled={query.isFetchingNextPage}
+                disabled={query.isFetchingNextPage || query.isPlaceholderData}
                 onClick={() => void query.fetchNextPage()}
                 variant="outline"
               >

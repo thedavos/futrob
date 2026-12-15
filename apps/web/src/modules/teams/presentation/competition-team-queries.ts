@@ -14,6 +14,7 @@ import type {
   CompetitionTeamManagementRosterDto,
   ConnectTeamExternalClubRequest,
   CreateRosterInvitationRequestInput,
+  ListCompetitionParticipantsResponse,
   RosterMembershipRoleDto,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
@@ -309,11 +310,49 @@ export function useDecideTeamEntryMutation(
   return useMutation({
     mutationFn: (input: { readonly entryId: string; readonly decision: "approve" | "reject" }) =>
       teamsBrowserClient.decideEntry(organizationId, competitionId, input.entryId, input.decision),
-    onSuccess: async () => {
+    onSuccess: async (entry) => {
+      // Update caches that the server's confirmed entry lets us reconstruct directly.
+      queryClient.setQueryData<ListCompetitionParticipantsResponse>(
+        queryKeys.competitions.participants(organizationId, competitionId),
+        (current) =>
+          current
+            ? {
+                ...current,
+                participants: current.participants.map((item) =>
+                  item.id === entry.id ? entry : item,
+                ),
+              }
+            : current,
+      );
+      queryClient.setQueryData<CompetitionTeamManagementDetailResponse>(
+        queryKeys.teams.competitionManagementDetail(organizationId, competitionId, entry.teamId),
+        (current) =>
+          current && current.entry.id === entry.id
+            ? { ...current, entry: { ...current.entry, status: entry.status } }
+            : current,
+      );
+      queryClient.setQueryData<InfiniteData<CompetitionTeamManagementListResponse>>(
+        queryKeys.teams.competitionManagement(organizationId, competitionId),
+        (current) =>
+          current
+            ? {
+                ...current,
+                pages: current.pages.map((page) => ({
+                  ...page,
+                  items: page.items.map((item) =>
+                    item.entry.id === entry.id
+                      ? { ...item, entry: { ...item.entry, status: entry.status } }
+                      : item,
+                  ),
+                })),
+              }
+            : current,
+      );
+      // Invalidate derived projections (counts, full club-name map, and effective permissions).
       await Promise.all([
-        invalidateTeamManagement(queryClient, { organizationId, competitionId }),
         queryClient.invalidateQueries({
-          queryKey: queryKeys.competitions.participants(organizationId, competitionId),
+          queryKey: queryKeys.teams.competitionManagementAll(organizationId, competitionId),
+          exact: true,
         }),
         invalidateOrganizationCompetitions(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),

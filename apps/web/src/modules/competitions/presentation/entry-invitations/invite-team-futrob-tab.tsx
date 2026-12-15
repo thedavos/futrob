@@ -35,6 +35,7 @@ import {
 } from "./invite-team-candidate.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { useDebouncedValue } from "@/shared/presentation/use-debounced-value.ts";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import {
   entryInvitationErrorText,
@@ -110,7 +111,10 @@ export function InviteTeamFutrobTab({
   readonly organizationId: string;
   readonly competitionId: string;
   readonly platformLabel: (platform: GamePlatformDto) => string;
-  readonly searchPlayers: (query: string) => Promise<readonly EntryInviteeCandidateDto[]>;
+  readonly searchPlayers: (
+    query: string,
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<readonly EntryInviteeCandidateDto[]>;
   readonly onInvite: (input: InviteTeamCaptainInput) => Promise<void>;
 }) {
   const { t } = useI18n();
@@ -122,8 +126,9 @@ export function InviteTeamFutrobTab({
     results: useId(),
   };
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const trimmed = query.trim();
+  const debouncedTrimmed = useDebouncedValue(trimmed, 300);
+  const debouncedQuery = trimmed.length < ENTRY_INVITEE_SEARCH_MIN_LENGTH ? "" : debouncedTrimmed;
   const messageField = useRef<HTMLTextAreaElement>(null);
   const [selected, setSelected] = useState<EntryInviteeCandidateDto | null>(null);
   const [message, setMessage] = useState("");
@@ -137,7 +142,7 @@ export function InviteTeamFutrobTab({
       competitionId,
       debouncedQuery,
     ),
-    queryFn: () => searchPlayers(debouncedQuery),
+    queryFn: ({ signal }) => searchPlayers(debouncedQuery, { signal }),
     enabled: canSearch,
   });
   const search: InviteeSearchState = !canSearch
@@ -151,15 +156,6 @@ export function InviteTeamFutrobTab({
   function changeQuery(value: string) {
     setQuery(value);
     setSentTo(null);
-    if (searchTimer.current !== null) clearTimeout(searchTimer.current);
-    const trimmed = value.trim();
-    if (trimmed.length < ENTRY_INVITEE_SEARCH_MIN_LENGTH) {
-      setDebouncedQuery("");
-      return;
-    }
-    searchTimer.current = setTimeout(() => {
-      setDebouncedQuery(trimmed);
-    }, 300);
   }
 
   async function send() {
@@ -176,8 +172,6 @@ export function InviteTeamFutrobTab({
       setSelected(null);
       setMessage("");
       setQuery("");
-      setDebouncedQuery("");
-      if (searchTimer.current !== null) clearTimeout(searchTimer.current);
     } catch (caught) {
       setError({
         kind: "request",

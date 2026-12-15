@@ -1,32 +1,24 @@
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type InfiniteData,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  ApplyToCompetitionRequest,
   CompetitionDraftDto,
   CompetitionExploreListingDto,
   CompetitionParticipantInput,
   CreateCompetitionDraftRequest,
-  ExploreCompetitionsQueryInput,
   ListCompetitionParticipantsResponse,
   UpdateCompetitionDraftRequest,
 } from "@futrob/api-contracts";
-import { exploreCompetitionsQuerySchema } from "@futrob/api-contracts";
 import type { CoverSelection } from "@/modules/competitions/presentation/competition-profile-fields-value.ts";
 import { invalidateOrganizationCompetitions } from "@/modules/competitions/presentation/organization-competitions-cache.ts";
-import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
+import {
+  beginOptimisticQueryPatch,
+  patchQueryData,
+} from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
+import { applyDraftMetadataPatch } from "./competition-draft-patch.ts";
 import {
   createCompetitionDraft,
-  exploreCompetitions,
   getCompetitionDraft,
-  getExploreCompetition,
   listMyAccessibleCompetitions,
   listOrganizationCompetitions,
   updateCompetitionDraft,
@@ -41,70 +33,21 @@ import {
   uploadCompetitionCover,
   updateCompetitionCover,
   updateCompetitionExploreListing,
-  listOpenCompetitions,
-  getMyCompetitionApplication,
-  applyToCompetition,
   CompetitionsClientError,
-  type OpenCompetitionsFilters,
 } from "./competitions-browser-client.ts";
 
-export function useExploreCompetitionsInfiniteQuery(query: ExploreCompetitionsQueryInput = {}) {
-  const parsed = exploreCompetitionsQuerySchema.parse(query);
-  type Page = Awaited<ReturnType<typeof exploreCompetitions>>;
-  return useInfiniteQuery<
-    Page,
-    Error,
-    InfiniteData<Page>,
-    ReturnType<typeof queryKeys.competitions.explore>,
-    string | undefined
-  >({
-    queryKey: queryKeys.competitions.explore(parsed),
-    queryFn: ({ pageParam }) =>
-      exploreCompetitions({
-        ...parsed,
-        cursor: pageParam,
-      }),
-    initialPageParam: undefined,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    placeholderData: keepPreviousData,
-  });
-}
-
-export function useExploreCompetitionQuery(competitionId: string) {
-  return useQuery({
-    queryKey: queryKeys.competitions.exploreDetail(competitionId),
-    queryFn: () => getExploreCompetition(competitionId),
-    enabled: competitionId.length > 0,
-  });
-}
-
-export function useMyCompetitionApplicationQuery(competitionId: string, enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.competitions.exploreApplication(competitionId),
-    queryFn: () => getMyCompetitionApplication(competitionId),
-    enabled: enabled && competitionId.length > 0,
-  });
-}
-
-export function useApplyToCompetitionMutation(competitionId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: ApplyToCompetitionRequest) => applyToCompetition(competitionId, input),
-    onSuccess: async (application) => {
-      queryClient.setQueryData(queryKeys.competitions.exploreApplication(competitionId), {
-        application,
-      });
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.competitions.exploreDetail(competitionId),
-      });
-    },
-  });
-}
+export {
+  useApplyToCompetitionMutation,
+  useExploreCompetitionQuery,
+  useExploreCompetitionsInfiniteQuery,
+  useMyCompetitionApplicationQuery,
+  useOpenCompetitionsQuery,
+} from "./competition-explore-queries.ts";
 
 export function useMyAccessibleCompetitionsQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.competitions.mine(),
-    queryFn: listMyAccessibleCompetitions,
+    queryFn: ({ signal }) => listMyAccessibleCompetitions({ signal }),
     enabled,
   });
 }
@@ -121,7 +64,7 @@ export function useOrganizationCompetitionsQuery(
     queryFn: async ({ signal }) => {
       const selectorKey = queryKeys.competitions.byOrganizationSelector(organizationId);
       const selectorUpdatedAt = queryClient.getQueryState(selectorKey)?.dataUpdatedAt;
-      const data = await listOrganizationCompetitions(organizationId, options);
+      const data = await listOrganizationCompetitions(organizationId, { ...options, signal });
       // The enriched list is a superset of the shell selector's portfolio: refresh it too so
       // the selector does not repeat the same request (see `invalidateOrganizationCompetitions`),
       // unless this read was cancelled or the selector got newer data while it was in flight.
@@ -145,7 +88,7 @@ export function useCompetitionParticipantsQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.competitions.participants(organizationId, competitionId),
-    queryFn: () => listCompetitionParticipants(organizationId, competitionId),
+    queryFn: ({ signal }) => listCompetitionParticipants(organizationId, competitionId, { signal }),
     enabled,
   });
 }
@@ -153,7 +96,7 @@ export function useCompetitionParticipantsQuery(
 export function useOrganizationTeamsQuery(organizationId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.competitions.teams(organizationId),
-    queryFn: () => listOrganizationTeams(organizationId),
+    queryFn: ({ signal }) => listOrganizationTeams(organizationId, { signal }),
     enabled: enabled && organizationId.length > 0,
   });
 }
@@ -168,16 +111,29 @@ function draftScope(organizationId: string, competitionId: string) {
 
 export function useUpdateCompetitionDraftMutation(organizationId: string, competitionId: string) {
   const queryClient = useQueryClient();
+  const queryKey = queryKeys.competitions.draft(organizationId, competitionId);
   return useMutation({
     scope: draftScope(organizationId, competitionId),
     mutationFn: (input: UpdateCompetitionDraftRequest) =>
       updateCompetitionDraft(organizationId, competitionId, input),
-    onSuccess: async (draft) => {
-      const queryKey = queryKeys.competitions.draft(organizationId, competitionId);
+    onMutate: (input) => {
+      const snapshot = queryClient.getQueryData<CompetitionDraftDto>(queryKey);
+      return beginOptimisticQueryPatch<CompetitionDraftDto>(queryClient, queryKey, (current) =>
+        applyDraftMetadataPatch(current, snapshot, input),
+      );
+    },
+    onError: (_error, _input, context) => {
+      context?.rollback();
+    },
+    onSuccess: async (draft, _input, context) => {
       // A read that started before this save would land later with the older draft. Only this
       // key: the rules view nests under it and keeps its own read.
       await queryClient.cancelQueries({ queryKey, exact: true });
-      queryClient.setQueryData(queryKey, draft);
+      if (context) {
+        context.commit(draft);
+      } else {
+        queryClient.setQueryData(queryKey, draft);
+      }
     },
   });
 }
@@ -190,11 +146,19 @@ export function useAddCompetitionParticipantMutation(
   return useMutation({
     mutationFn: (input: CompetitionParticipantInput) =>
       addCompetitionParticipant(organizationId, competitionId, input),
-    onSuccess: async () => {
+    onSuccess: async (entry) => {
+      const participantsKey = queryKeys.competitions.participants(organizationId, competitionId);
+      queryClient.setQueryData<ListCompetitionParticipantsResponse>(participantsKey, (current) => {
+        if (!current) return { participants: [entry] };
+        const exists = current.participants.some((item) => item.id === entry.id);
+        return {
+          ...current,
+          participants: exists
+            ? current.participants.map((item) => (item.id === entry.id ? entry : item))
+            : [...current.participants, entry],
+        };
+      });
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.competitions.participants(organizationId, competitionId),
-        }),
         invalidateOrganizationCompetitions(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: queryKeys.competitions.teams(organizationId) }),
         queryClient.invalidateQueries({
@@ -316,6 +280,7 @@ export function useCompetitionLifecycleMutation(organizationId: string, competit
 
 export function useUpdateCompetitionCoverMutation(organizationId: string, competitionId: string) {
   const queryClient = useQueryClient();
+  const draftQueryKey = queryKeys.competitions.draft(organizationId, competitionId);
   return useMutation({
     scope: draftScope(organizationId, competitionId),
     mutationFn: async (cover: CoverSelection) => {
@@ -334,23 +299,28 @@ export function useUpdateCompetitionCoverMutation(organizationId: string, compet
           : cover;
       return updateCompetitionCover(organizationId, competitionId, { cover: resolved });
     },
-    onSuccess: async (draft) => {
-      queryClient.setQueryData(queryKeys.competitions.draft(organizationId, competitionId), draft);
+    onMutate: (cover) => {
+      if (cover.kind !== "preset") return undefined;
+      return beginOptimisticQueryPatch<CompetitionDraftDto>(
+        queryClient,
+        draftQueryKey,
+        (current) => ({
+          ...current,
+          competition: { ...current.competition, cover },
+        }),
+      );
+    },
+    onError: (_error, _cover, context) => {
+      context?.rollback();
+    },
+    onSuccess: async (draft, _cover, context) => {
+      if (context) {
+        context.commit(draft);
+      } else {
+        queryClient.setQueryData(draftQueryKey, draft);
+      }
       await invalidateOrganizationCompetitions(queryClient, organizationId);
     },
-  });
-}
-
-/** Open, listed competitions for the signed-out landing, optionally on one platform. */
-export function useOpenCompetitionsQuery(
-  filters: OpenCompetitionsFilters,
-  options?: { readonly enabled?: boolean },
-) {
-  const q = filters.q.trim();
-  return useQuery({
-    queryKey: queryKeys.competitions.exploreOpen(q, filters.platform),
-    queryFn: () => listOpenCompetitions({ q, platform: filters.platform }),
-    enabled: options?.enabled ?? true,
   });
 }
 
@@ -359,12 +329,25 @@ export function useUpdateCompetitionExploreListingMutation(
   competitionId: string,
 ) {
   const queryClient = useQueryClient();
+  const draftQueryKey = queryKeys.competitions.draft(organizationId, competitionId);
   return useMutation({
     scope: draftScope(organizationId, competitionId),
     mutationFn: (exploreListing: CompetitionExploreListingDto) =>
       updateCompetitionExploreListing(organizationId, competitionId, exploreListing),
-    onSuccess: async (draft) => {
-      queryClient.setQueryData(queryKeys.competitions.draft(organizationId, competitionId), draft);
+    onMutate: (exploreListing) =>
+      beginOptimisticQueryPatch<CompetitionDraftDto>(queryClient, draftQueryKey, (current) => ({
+        ...current,
+        competition: { ...current.competition, exploreListing },
+      })),
+    onError: (_error, _listing, context) => {
+      context?.rollback();
+    },
+    onSuccess: async (draft, _listing, context) => {
+      if (context) {
+        context.commit(draft);
+      } else {
+        queryClient.setQueryData(draftQueryKey, draft);
+      }
       await Promise.all([
         invalidateOrganizationCompetitions(queryClient, organizationId),
         queryClient.invalidateQueries({
@@ -382,7 +365,7 @@ export function useCompetitionDraftQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.competitions.draft(organizationId, competitionId),
-    queryFn: () => getCompetitionDraft(organizationId, competitionId),
+    queryFn: ({ signal }) => getCompetitionDraft(organizationId, competitionId, { signal }),
     enabled,
   });
 }
@@ -399,9 +382,9 @@ export type CompetitionRulesRead =
 export function useCompetitionRulesQuery(organizationId: string, competitionId: string) {
   return useQuery({
     queryKey: queryKeys.competitions.rules(organizationId, competitionId),
-    queryFn: async (): Promise<CompetitionRulesRead> => {
+    queryFn: async ({ signal }): Promise<CompetitionRulesRead> => {
       const readResult = await readKeepingRefusal(
-        () => getCompetitionDraft(organizationId, competitionId),
+        () => getCompetitionDraft(organizationId, competitionId, { signal }),
         (error) => (error instanceof CompetitionsClientError ? error.status : undefined),
       );
       if (readResult.outcome === "refused") {

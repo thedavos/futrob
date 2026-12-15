@@ -9,6 +9,7 @@ import type {
 } from "@futrob/api-contracts";
 import { SHELL_PERMISSIONS, normalizeAuthorizationScope } from "@/context/permissions.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
+import { beginOptimisticQueryPatch } from "@/shared/presentation/query/patch-query-data.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { reconcileDeletionRead } from "./account/account-queries.ts";
 import { identityBrowserClient } from "./identity-browser-client.ts";
@@ -94,11 +95,25 @@ export function useActorPreferencesQuery() {
 
 export function useSaveActorPreferencesMutation() {
   const queryClient = useQueryClient();
+  const preferencesKey = queryKeys.identity.preferences();
 
   return useMutation({
+    mutationKey: [...preferencesKey, "write"] as const,
     mutationFn: (input: ActorPreferencesDto) => identityBrowserClient.saveActorPreferences(input),
-    onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.identity.preferences(), data);
+    onMutate: (input) =>
+      beginOptimisticQueryPatch<ActorPreferencesDto>(queryClient, preferencesKey, (current) => ({
+        ...current,
+        sidebarLayout: input.sidebarLayout,
+      })),
+    onError: (_error, _input, context) => {
+      context?.rollback();
+    },
+    onSuccess: (data, _input, context) => {
+      if (context) {
+        context.commit(data);
+      } else {
+        queryClient.setQueryData(preferencesKey, data);
+      }
     },
   });
 }

@@ -78,9 +78,13 @@ export function CaptainRosterPage({
         clearActionErrors();
         void detail.refetch();
       }}
-      onSearchClubs={async (query) => {
+      onSearchClubs={async (query, options) => {
         clearActionErrors();
-        const result = await searchClubs.mutateAsync({ query, providerKey: "ea-clubs" });
+        const result = await searchClubs.mutateAsync({
+          query,
+          providerKey: "ea-clubs",
+          signal: options?.signal,
+        });
         return result.clubs;
       }}
       onSetRosterOpen={async (open) => {

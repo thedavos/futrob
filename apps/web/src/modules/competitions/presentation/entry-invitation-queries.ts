@@ -33,7 +33,7 @@ export function useSentEntryInvitationsQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.competitions.entryInvitations(organizationId, competitionId),
-    queryFn: () => listSentEntryInvitations(organizationId, competitionId),
+    queryFn: ({ signal }) => listSentEntryInvitations(organizationId, competitionId, { signal }),
     enabled,
   });
 }
@@ -59,7 +59,20 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
   const invite = useMutation({
     mutationFn: (input: InviteTeamCaptainRequest) =>
       inviteTeamCaptain(organizationId, competitionId, input),
-    onSuccess: refreshSent,
+    onSuccess: async (created) => {
+      queryClient.setQueryData<ListSentEntryInvitationsResponse>(sentKey, (current) => {
+        if (!current) return { invitations: [created] };
+        const exists = current.invitations.some((item) => item.id === created.id);
+        return {
+          invitations: exists
+            ? current.invitations.map((item) => (item.id === created.id ? created : item))
+            : [created, ...current.invitations],
+        };
+      });
+      await queryClient.invalidateQueries({
+        queryKey: [...sentKey, "invitee-search"],
+      });
+    },
   });
   const revoke = useMutation({
     mutationFn: (invitationId: string) =>
@@ -100,7 +113,8 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
       ),
   });
   const search = useCallback(
-    (query: string) => searchEntryInvitees(organizationId, competitionId, query),
+    (query: string, options?: { readonly signal?: AbortSignal }) =>
+      searchEntryInvitees(organizationId, competitionId, query, options),
     [organizationId, competitionId],
   );
   return { invite, revoke, regenerateLink, search };
@@ -109,7 +123,7 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
 export function useEntryInvitationPreviewQuery(reference: EntryInvitationReference) {
   return useQuery({
     queryKey: queryKeys.competitions.entryInvitation(referenceKey(reference)),
-    queryFn: () => previewEntryInvitation(reference),
+    queryFn: ({ signal }) => previewEntryInvitation(reference, { signal }),
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -118,7 +132,7 @@ export function useEntryInvitationPreviewQuery(reference: EntryInvitationReferen
 export function usePublicEntryInvitationLinkQuery(code: string) {
   return useQuery({
     queryKey: queryKeys.competitions.publicEntryInvitationLink(code),
-    queryFn: () => getPublicEntryInvitationLink(code),
+    queryFn: ({ signal }) => getPublicEntryInvitationLink(code, { signal }),
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -127,7 +141,7 @@ export function usePublicEntryInvitationLinkQuery(code: string) {
 export function useMyEntryInvitationsQuery() {
   return useQuery({
     queryKey: queryKeys.competitions.myEntryInvitations(),
-    queryFn: listMyEntryInvitations,
+    queryFn: ({ signal }) => listMyEntryInvitations({ signal }),
   });
 }
 

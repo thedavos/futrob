@@ -118,10 +118,11 @@ export function CompetitionTeamsConsole({
         if (!detail.data) return;
         await decideEntry.mutateAsync({ entryId: detail.data.entry.id, decision });
       }}
-      onSearchClubs={async (query) => {
+      onSearchClubs={async (query, options) => {
         const result = await searchClubs.mutateAsync({
           query,
           providerKey: "ea-clubs",
+          signal: options?.signal,
         });
         return result.clubs;
       }}
