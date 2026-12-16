@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "node ../../scripts/fetch-satoshi-fonts.mjs && vp dev",
     "build": "node ../../scripts/fetch-satoshi-fonts.mjs && cross-env NODE_ENV=production vp build",
-    "preview": "vp preview",
-    "deploy": "npm run build && wrangler deploy",
-    "cf-typegen": "wrangler types",
+    "preview": "cross-env CLOUDFLARE_PREVIEW_BUILD=true npm run build -- --mode preview && vp preview",
+    "deploy": "npm run build && cf deploy --prebuilt",
+    "cf-typegen": "cf workers types",
     "format": "vp fmt",
     "lint": "vp lint",
     "check": "vp check",
@@ -51,7 +51,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.70.2",
+    "@cloudflare/build-output-utils": "^1.0.2",
+    "@cloudflare/vite-plugin": "^2.0.1",
     "@tanstack/devtools-vite": "^0.8.7",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -60,10 +61,10 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "cf": "^1.1.0",
     "nanostores": "^1.5.5",
     "sharp": "^0.35.6",
     "typescript": "6.0.2",
-    "vite-plus": "1.6.0",
-    "wrangler": "^4.172.1"
+    "vite-plus": "1.6.0"
   }
 }

@@ -44,7 +44,7 @@ apps/api/                   # API de producto (Node)
 apps/auth/                  # Better Auth sobre Hono/Node (escribe auth/actores en Postgres)
 apps/mobile/                # React Native + Expo; cliente nativo MVP vía SDK
 apps/web/
-├── wrangler.jsonc
+├── cloudflare.config.ts
 ├── vite.config.ts
 └── src/
     ├── bootstrap/

@@ -789,12 +789,12 @@ export const LoadingFrameNarrow: Story = {
 export const LoadingStandingsNarrow: Story = {
   name: "Cargando tabla · 390",
   args: { scenario: "loadingStandings" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
 };
 export const ReadError: Story = { name: "Error de lectura", args: { scenario: "error" } };
 export const NotFound: Story = { name: "No disponible", args: { scenario: "notFound" } };
 export const CoverEnglishNarrow: Story = {
   name: "Portada (EN, estrecho)",
   args: { scenario: "cover", locale: "en" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
 };

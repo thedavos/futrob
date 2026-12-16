@@ -225,6 +225,6 @@ export const ErrorState: Story = {
 export const Mobile: Story = {
   name: "Mobile",
   args: { scenario: "success" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
   render: (args) => <InvitationStoryShell key={args.scenario} {...args} />,
 };

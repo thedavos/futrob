@@ -411,6 +411,7 @@ export const DetailPhoneOrganization360: Story = {
   ...phone(360),
   play: async ({ canvasElement }) => {
     const dialog = await openDetail(canvasElement, "Sanción revocada");
+    await expectSheetSide(dialog);
     const competition = within(dialog).getByRole("link", { name: "Torneo Verano 25" });
     await expect(competition.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     const [object] = within(dialog)

@@ -489,6 +489,6 @@ export const ErrorState: Story = {
 export const Mobile: Story = {
   name: "Mobile",
   args: { scenario: "ready" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
 };

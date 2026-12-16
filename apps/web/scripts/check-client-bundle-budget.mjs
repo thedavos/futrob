@@ -1,3 +1,4 @@
+import { getWorkerAssetsDir } from "@cloudflare/build-output-utils";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
@@ -5,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "../../..");
-const clientOutputDirectory = path.join(repositoryRoot, "apps/web/dist/client");
+const clientOutputDirectory = getWorkerAssetsDir(path.join(repositoryRoot, "apps/web"));
 const clientAssetsDirectory = path.join(clientOutputDirectory, "assets");
 const clientManifestPath = path.join(clientOutputDirectory, ".vite/manifest.json");
 

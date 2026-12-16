@@ -9,7 +9,7 @@ import {
 
 /**
  * Sentry is production-only for the web Worker: `withWorkerSentry` initializes
- * exclusively when SENTRY_DSN is configured AND NODE_ENV=production (wrangler
+ * exclusively when SENTRY_DSN is configured AND NODE_ENV=production (Worker
  * vars). In development, nothing leaves the machine — console logs are the
  * observability surface.
  *

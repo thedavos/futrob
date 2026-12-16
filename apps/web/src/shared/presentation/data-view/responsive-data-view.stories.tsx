@@ -212,9 +212,6 @@ export const CardSurface: Story = {
 export const Mobile360px: Story = {
   name: "Mobile 360px",
   args: { surface: "card" },
-  parameters: {
-    viewport: { defaultViewport: "mobile1" },
-  },
   globals: {
     viewport: { value: "mobile1", isRotated: false },
   },

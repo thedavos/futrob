@@ -81,7 +81,7 @@ This changes the BC graph: update `docs/architecture/dependency-graph.md` and
 - `tools/stylex/guard-unplugin-css.cjs` patches `node_modules/@stylexjs/unplugin` on every
   Vite start, and `tools/stylex/vite-plugin.ts` monkey-patches `globalThis.setInterval`.
   Replace with an upstream fix or a pinned patch (`patch-package`-style) once one exists.
-- The Worker cron (`wrangler.jsonc`, `* * * * *`) runs seven internal jobs every minute
+- The Worker cron (`cloudflare.config.ts`, `* * * * *`) runs seven internal jobs every minute
   with the same cadence. Split by job once their expected frequency is agreed.
 - `vite.config.ts` keeps `chunkSizeWarningLimit: 860` and a coverage gate scoped to
   `packages/*/src/{domain,application}`. Both are deliberate (see the comments there);

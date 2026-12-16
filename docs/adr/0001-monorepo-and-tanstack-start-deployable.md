@@ -66,7 +66,7 @@ Vercel/Supabase como plataforma obligatoria; crear otro worker sin necesidad med
 La topología y el protocolo de jobs están cableados en el repositorio. La salud de
 servicios desplegados requiere comprobación independiente.
 
-- [Bindings web](/apps/web/wrangler.jsonc) y [arranque de auth](/apps/auth/src/main.ts).
+- [Bindings web](/apps/web/cloudflare.config.ts) y [arranque de auth](/apps/auth/src/main.ts).
 - [Productor de jobs](/apps/web/src/workers/provider-sync-job.producer.ts) y
   [consumer/recuperación](/apps/web/src/workers/game-data-sync.worker.ts).
 - [Ledger Postgres](/apps/api/src/adapters/game-data/jobs/postgres-provider-sync-job.repository.ts).

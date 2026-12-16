@@ -205,7 +205,7 @@ export const English: Story = {
 };
 
 export const Mobile: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
 };
 
 export const MyTeamPlayer: Story = {

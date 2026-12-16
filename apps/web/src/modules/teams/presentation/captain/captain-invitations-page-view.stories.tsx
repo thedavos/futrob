@@ -188,5 +188,5 @@ export const English: Story = {
 
 export const Mobile: Story = {
   args: { invitationUrl: INVITATION_URL },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
 };

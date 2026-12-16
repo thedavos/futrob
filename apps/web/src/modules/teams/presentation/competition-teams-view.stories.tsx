@@ -180,7 +180,7 @@ export const RejectedEntryWithRoster: Story = {
 };
 
 export const Mobile: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
 };
 
 export const EmptyTeams: Story = {
