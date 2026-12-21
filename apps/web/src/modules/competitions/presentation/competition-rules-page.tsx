@@ -1,42 +1,44 @@
 "use client";
 
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { PencilSimpleIcon } from "@phosphor-icons/react";
+import {
+  PencilSimpleIcon,
+  LockSimpleIcon,
+  ArrowsLeftRightIcon,
+  ArrowLeftIcon,
+  RowsIcon,
+  GitBranchIcon,
+} from "@phosphor-icons/react";
 import type { CompetitionDraftDto } from "@futrob/api-contracts";
 import {
-  Alert,
-  AlertDescription,
+  Caption,
+  typography,
   applyStyles,
   Badge,
   Button,
-  Card,
-  CardContent,
+  PageHeaderTitle,
+  Tabs,
+  TabsList,
+  TabsContent,
+  TabsTrigger,
   EmptyState,
   EmptyStateCopy,
   EmptyStateDescription,
   EmptyStateIcon,
   EmptyStateTitle,
-  Heading,
-  MetaList,
-  Separator,
 } from "@futrob/ui";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
-import { DEFAULT_MAX_ROSTER_SIZE } from "@futrob/teams";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import rulesUrl from "@/assets/illustration-rules.webp";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { useCan } from "@/shared/presentation/permissions/index.ts";
 import { useCompetitionRulesQuery } from "./competition-queries.ts";
-import {
-  rulesAreEditable,
-  rulesStages,
-  showsResolution,
-  type RulesStage,
-} from "./competition-rules-model.ts";
-import { PlatformRules, Section, Fact } from "./competition-rules-parts.tsx";
+import { rulesAreEditable, rulesStages, type RulesStageKey } from "./competition-rules-model.ts";
+import { StageRules, RulesComparison } from "./competition-rules-stages.tsx";
+import { PlatformRules, FormatHero } from "./competition-rules-parts.tsx";
 import { styles } from "./competition-rules-page.styles.ts";
 import { CompetitionRulesSkeleton } from "./competition-rules-skeleton.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
@@ -94,17 +96,39 @@ export function CompetitionRulesPageView({
             to="/orgs/$orgId/competitions/$competitionId/setup"
           />
         }
-        variant="secondary"
+        dense
       >
-        <PencilSimpleIcon aria-hidden size={18} />
+        <PencilSimpleIcon aria-hidden size={16} />
         {t("competitionRules.edit")}
       </Button>
     ) : undefined;
   return (
-    <PageScaffold actions={edit} page="competition.rules">
+    <main {...applyStyles(styles.page)}>
+      <header {...applyStyles(styles.toolbar)}>
+        <div {...applyStyles(styles.identity)}>
+          <div {...applyStyles(styles.inline)}>
+            <PageHeaderTitle>{t("pages.competition.rules.title")}</PageHeaderTitle>
+            {state.kind === "ready" && (
+              <Badge variant={state.draft.competition.status === "draft" ? "neutral" : "info"}>
+                {t(`competitionRules.status.${state.draft.competition.status}`)}
+              </Badge>
+            )}
+          </div>
+          {state.kind === "ready" && (
+            <Caption {...applyStyles(styles.muted)}>{state.draft.competition.name}</Caption>
+          )}
+        </div>
+        {state.kind === "ready" &&
+          (edit ?? (
+            <span {...applyStyles(typography.caption, styles.inline, styles.muted)}>
+              <LockSimpleIcon aria-hidden size={15} />
+              {t("competitionRules.notice.locked")}
+            </span>
+          ))}
+      </header>
       <LoadingStatus message={state.kind === "loading" ? t("competitionRules.loading") : ""} />
       <RulesBody state={state} t={t} />
-    </PageScaffold>
+    </main>
   );
 }
 
@@ -137,7 +161,14 @@ function RulesBody({
         />
       );
     case "ready":
-      return <ReadyRules draft={state.draft} refreshFailed={state.refreshFailed} t={t} />;
+      return (
+        <ReadyRules
+          key={state.draft.competition.id}
+          draft={state.draft}
+          refreshFailed={state.refreshFailed}
+          t={t}
+        />
+      );
     default: {
       const exhaustive: never = state;
       return exhaustive;
@@ -176,132 +207,91 @@ function ReadyRules({
   readonly refreshFailed?: (() => void) | undefined;
   readonly t: Translator;
 }) {
-  const { competition, rules } = draft;
+  const [selected, setSelected] = useState<RulesStageKey>("regularStage");
+  const [comparing, setComparing] = useState(false);
   const stages = rulesStages(draft);
-  const isDraft = competition.status === "draft";
-  const teams = competition.teams;
-  return (
-    <div {...applyStyles(styles.page)}>
-      <div {...applyStyles(styles.statusRow)}>
-        <Badge variant={isDraft ? "neutral" : "info"}>
-          {t(`competitionRules.status.${competition.status}`)}
-        </Badge>
-      </div>
-      {refreshFailed ? (
-        <RetryAlert message={t("competitionRules.refreshError")} retry={refreshFailed} t={t} />
-      ) : null}
-      <Alert>
-        <AlertDescription>
-          {t(isDraft ? "competitionRules.notice.draft" : "competitionRules.notice.locked")}
-        </AlertDescription>
-      </Alert>
-      <div {...applyStyles(styles.columns)}>
-        <Card>
-          <CardContent className={styles.cardBody}>
-            <Section title={t("competitionRules.format.title")}>
-              <MetaList columns={2}>
-                <Fact label={t("competitionRules.format.label")}>
-                  {t(`competitionRules.format.${competition.format}`)}
-                </Fact>
-                <Fact label={t("competitionRules.format.teams")}>
-                  {teams.max === null
-                    ? t("competitionRules.format.teamsAtLeast", { min: teams.min })
-                    : t("competitionRules.format.teamsRange", { min: teams.min, max: teams.max })}
-                </Fact>
-              </MetaList>
-            </Section>
-            {stages.map((stage) => (
-              <StageRules key={stage.key} stage={stage} t={t} />
-            ))}
-            <Separator />
-            <Section title={t("competitionRules.roster.title")}>
-              <MetaList columns={2}>
-                <Fact label={t("competitionRules.roster.max")}>
-                  {rules.maxRosterSize === null
-                    ? t("competitionRules.roster.default", { count: DEFAULT_MAX_ROSTER_SIZE })
-                    : t("competitionRules.value.players", { count: rules.maxRosterSize })}
-                </Fact>
-              </MetaList>
-            </Section>
-          </CardContent>
-        </Card>
-        <PlatformRules format={competition.format} t={t} />
-      </div>
-    </div>
-  );
-}
-
-function StageRules({ stage, t }: { readonly stage: RulesStage; readonly t: Translator }) {
-  const { rules } = stage;
+  const [first, second] = stages;
+  const platform = <PlatformRules format={draft.competition.format} t={t} />;
   return (
     <>
-      <Separator />
-      <Section
-        description={t("competitionRules.stage.description")}
-        title={t(`competitionRules.stage.${stage.label}`)}
-      >
-        <Heading as="h3" {...applyStyles(styles.heading)}>
-          {t("competitionRules.scoring.title")}
-        </Heading>
-        <MetaList columns={2}>
-          <Fact label={t("competitionRules.scoring.win")}>{rules.winPoints}</Fact>
-          <Fact label={t("competitionRules.scoring.draw")}>{rules.drawPoints}</Fact>
-          <Fact label={t("competitionRules.scoring.loss")}>{rules.lossPoints}</Fact>
-        </MetaList>
-        <Heading as="h3" {...applyStyles(styles.heading)}>
-          {t("competitionRules.encounter.title")}
-        </Heading>
-        <MetaList columns={2}>
-          <Fact label={t("competitionRules.encounter.matches")}>
-            {t("competitionRules.value.matches", { count: rules.officialMatchesPerEncounter })}
-          </Fact>
-          {showsResolution(rules) ? (
-            <Fact label={t("competitionRules.encounter.resolution")}>
-              {t(
-                rules.resolutionMode === "aggregate_score"
-                  ? "competitionRules.encounter.aggregate"
-                  : "competitionRules.encounter.independent",
+      {refreshFailed && (
+        <RetryAlert message={t("competitionRules.refreshError")} retry={refreshFailed} t={t} />
+      )}
+      <FormatHero draft={draft} t={t} />
+      {first && second ? (
+        <Tabs
+          className={comparing ? styles.comparing : undefined}
+          variant="pills"
+          value={selected}
+          onValueChange={(key) => {
+            if (key === "regularStage" || key === "knockoutStage") setSelected(key);
+          }}
+        >
+          <div {...applyStyles(styles.toolbar)}>
+            {comparing ? (
+              <h2 {...applyStyles(typography.body, styles.heading, styles.comparisonTitle)}>
+                {t("competitionRules.comparison")}
+              </h2>
+            ) : (
+              <TabsList aria-label={t("competitionRules.stages")}>
+                {stages.map((stage) => {
+                  const Icon = stage.key === "regularStage" ? RowsIcon : GitBranchIcon;
+                  return (
+                    <TabsTrigger key={stage.key} value={stage.key} className={styles.tab}>
+                      <Icon aria-hidden size={15} {...applyStyles(styles.tabIcon)} />
+                      {t(`competitionRules.stage.${stage.label}`)}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            )}
+            <Button
+              dense
+              variant="link"
+              className={styles.compare}
+              onClick={() => setComparing(!comparing)}
+            >
+              {comparing ? (
+                <>
+                  <ArrowLeftIcon aria-hidden size={16} />
+                  {t("competitionRules.back")}
+                </>
+              ) : (
+                <>
+                  {t("competitionRules.compare")}
+                  <ArrowsLeftRightIcon aria-hidden size={16} />
+                </>
               )}
-            </Fact>
-          ) : null}
-        </MetaList>
-        <Heading as="h3" {...applyStyles(styles.heading)}>
-          {t("competitionRules.reschedule.title")}
-        </Heading>
-        {rules.allowRescheduling ? (
-          <MetaList columns={2}>
-            <Fact label={t("competitionRules.reschedule.max")}>
-              {rules.maxReschedulesPerTeam === null
-                ? t("competitionRules.reschedule.unlimited")
-                : rules.maxReschedulesPerTeam}
-            </Fact>
-            <Fact label={t("competitionRules.reschedule.notice")}>
-              {t("competitionRules.value.hours", { count: rules.minimumRescheduleNoticeHours })}
-            </Fact>
-            <Fact label={t("competitionRules.reschedule.expiry")}>
-              {t("competitionRules.value.hours", { count: rules.rescheduleProposalExpiryHours })}
-            </Fact>
-            <Fact label={t("competitionRules.reschedule.opponent")}>
-              {approval(rules.rescheduleRequiresOpponentApproval, t)}
-            </Fact>
-            <Fact label={t("competitionRules.reschedule.organizer")}>
-              {approval(rules.rescheduleRequiresOrganizerApproval, t)}
-            </Fact>
-          </MetaList>
-        ) : (
-          <MetaList columns={1}>
-            <Fact label={t("competitionRules.reschedule.allowed")}>
-              {t("competitionRules.reschedule.allowedNo")}
-            </Fact>
-          </MetaList>
-        )}
-      </Section>
+            </Button>
+          </div>
+          {comparing ? (
+            <RulesComparison
+              first={first}
+              second={second}
+              t={t}
+              format={draft.competition.format}
+            />
+          ) : (
+            <div {...applyStyles(styles.columns, styles.tabColumns)}>
+              {stages.map((stage) => (
+                <TabsContent key={stage.key} value={stage.key} className={styles.panel}>
+                  <StageRules stage={stage} t={t} />
+                </TabsContent>
+              ))}
+              {platform}
+            </div>
+          )}
+        </Tabs>
+      ) : (
+        <div {...applyStyles(styles.columns)}>
+          {first ? (
+            <StageRules stage={first} t={t} />
+          ) : (
+            <Caption>{t("competitionRules.noStages")}</Caption>
+          )}
+          {platform}
+        </div>
+      )}
     </>
-  );
-}
-
-function approval(required: boolean, t: Translator): string {
-  return t(
-    required ? "competitionRules.reschedule.required" : "competitionRules.reschedule.notRequired",
   );
 }

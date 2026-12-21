@@ -7,7 +7,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CompetitionDraftDto } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { leagueDraft, leaguePlayoffsDraft, publishedDraft } from "./competition-rules-fixtures.ts";
+import {
+  regularRules,
+  leagueDraft,
+  leaguePlayoffsDraft,
+  publishedDraft,
+} from "./competition-rules-fixtures.ts";
 import { CompetitionRulesRoute } from "./competition-rules-page.tsx";
 
 const permission = vi.hoisted(() => ({ allowed: true }));
@@ -90,12 +95,9 @@ describe("Competition rules page", () => {
     await waitFor(() => expect(status.textContent).toBe("Cargando el reglamento…"));
     expect(status.closest("[aria-busy='true']")).toBeNull();
     expect(document.querySelector("[aria-busy='true']")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Formato" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Reglas de la plataforma" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Plantilla" })).toBeTruthy();
-    expect(screen.getAllByRole("heading", { name: "Puntuación" })).toHaveLength(2);
-    expect(screen.getByText("Tipo de competición")).toBeTruthy();
-    expect(screen.getByText("Gol de visitante")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Formato de competición" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Reglas de Futrob" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Puntos por resultado" })).toBeTruthy();
     expect(screen.queryByText("Aviso mínimo")).toBeNull();
     expect(screen.queryByText("Liga + playoffs")).toBeNull();
     expect(screen.queryByText("Borrador")).toBeNull();
@@ -116,22 +118,90 @@ describe("Competition rules page", () => {
 
     expect(await screen.findByText("Liga + playoffs")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Reglamento" })).toBeTruthy();
-    expect(screen.getByText("De 4 a 16")).toBeTruthy();
-    const playoffs = screen.getByRole("heading", { name: "Playoffs" }).closest("section")!;
+    expect(screen.getByText("De 4 a 16 equipos")).toBeTruthy();
+    const league = screen.getByRole("tabpanel", { name: "Liga" });
+    expect(within(league).getByText("1 partido")).toBeTruthy();
+    expect(within(league).getByText("24 horas")).toBeTruthy();
+    expect(screen.queryByText("Marcador agregado")).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "Playoffs" }));
+    const playoffs = screen.getByRole("tabpanel", { name: "Playoffs" });
     expect(within(playoffs).getByText("2 partidos")).toBeTruthy();
     expect(within(playoffs).getByText("Marcador agregado")).toBeTruthy();
     expect(within(playoffs).getByText("Sin límite")).toBeTruthy();
     expect(within(playoffs).getByText("6 horas")).toBeTruthy();
-    const league = screen.getByRole("heading", { name: "Liga" }).closest("section")!;
-    expect(within(league).getByText("1 partido")).toBeTruthy();
-    expect(within(league).getByText("24 horas")).toBeTruthy();
-    expect(screen.getByText("11 jugadores")).toBeTruthy();
+    expect(screen.getByText("Máx. 11 jugadores por equipo")).toBeTruthy();
     const edit = screen.getByRole("button", {
       name: "Editar reglas",
     });
     expect(edit.getAttribute("href")).toBe(
       "/orgs/org-1/competitions/competition-1/setup?step=rules",
     );
+  });
+
+  it("compares the effective rules and returns to the selected stage", async () => {
+    serve(draft(publishedDraft));
+    renderRoute();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Playoffs" }));
+    await user.click(screen.getByRole("button", { name: "Comparar etapas" }));
+    const table = within(screen.getByRole("table", { name: "Reglas por etapa" }));
+    expect(table.getByRole("row", { name: "Victoria 3 puntos 3 puntos" })).toBeTruthy();
+    expect(table.getByRole("row", { name: "Resolución — Marcador agregado" })).toBeTruthy();
+    await user.click(screen.getByRole("switch", { name: "Solo diferencias (5)" }));
+    expect(table.queryByText("Victoria")).toBeNull();
+    expect(table.queryByText("Aviso mínimo")).toBeNull();
+    expect(table.getByRole("row", { name: "Máximo por equipo 2 Sin límite" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Volver a etapas" }));
+    expect(screen.getByRole("tab", { name: "Playoffs", selected: true })).toBeTruthy();
+    expect(screen.getByText("6 horas")).toBeTruthy();
+  });
+
+  it("shows a disabled stage without inventing limits or approval requirements", async () => {
+    serve(
+      draft({
+        ...publishedDraft,
+        rules: {
+          ...publishedDraft.rules,
+          knockoutStage: { ...regularRules, allowRescheduling: false },
+        },
+      }),
+    );
+    renderRoute();
+    await userEvent.click(await screen.findByRole("button", { name: "Comparar etapas" }));
+    expect(screen.getByRole("row", { name: "¿Se permite? Sí No" })).toBeTruthy();
+    expect(screen.getByRole("row", { name: "Máximo por equipo 2 —" })).toBeTruthy();
+    expect(screen.getByRole("row", { name: "Aprobación del rival Obligatoria —" })).toBeTruthy();
+  });
+  it("ignores inactive rules and can restore an identical comparison", async () => {
+    const disabled = { ...regularRules, allowRescheduling: false };
+    serve(
+      draft({
+        ...publishedDraft,
+        rules: {
+          ...publishedDraft.rules,
+          regularStage: disabled,
+          knockoutStage: { ...disabled, minimumRescheduleNoticeHours: 48 },
+        },
+      }),
+    );
+    renderRoute();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Comparar etapas" }));
+    expect(screen.queryByText("Resolución")).toBeNull();
+    expect(screen.queryByText("Aviso mínimo")).toBeNull();
+    const filter = screen.getByRole("switch", { name: "Solo diferencias (0)" });
+    await user.click(filter);
+    expect(screen.getByText("Las dos etapas tienen las mismas reglas.")).toBeTruthy();
+    await user.click(filter);
+    expect(screen.getByRole("table")).toBeTruthy();
+  });
+
+  it("keeps Swiss tiebreaks and skips stage navigation for a single stage", async () => {
+    serve(draft({ ...leagueDraft, competition: { ...leagueDraft.competition, format: "swiss" } }));
+    renderRoute();
+    expect(await screen.findByText("Buchholz")).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Comparar etapas" })).toBeNull();
   });
 
   it("offers no edit link without update access", async () => {
@@ -147,7 +217,7 @@ describe("Competition rules page", () => {
     serve(draft(publishedDraft));
     renderRoute();
 
-    expect(await screen.findByText(/solo lectura/)).toBeTruthy();
+    expect(await screen.findByText(/solo lectura/i)).toBeTruthy();
     expect(screen.getByText("Publicada")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Editar reglas" })).toBeNull();
   });
@@ -158,17 +228,17 @@ describe("Competition rules page", () => {
 
     expect(await screen.findByText("No se permiten reprogramaciones")).toBeTruthy();
     expect(screen.queryByText("Aviso mínimo")).toBeNull();
-    expect(screen.getByText("11 (tope por defecto)")).toBeTruthy();
-    expect(screen.getByText("Desde 4")).toBeTruthy();
+    expect(screen.getByText("Máx. 11 jugadores por equipo (por defecto)")).toBeTruthy();
+    expect(screen.getByText("Desde 4 equipos")).toBeTruthy();
   });
 
   it("speaks English when the session locale is English", async () => {
     serve(draft(leaguePlayoffsDraft));
     renderRoute("en");
 
-    expect(await screen.findByText("4 to 16")).toBeTruthy();
+    expect(await screen.findByText("4 to 16 teams")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Rules" })).toBeTruthy();
-    expect(screen.getByText("4 to 16")).toBeTruthy();
+    expect(screen.getByText("4 to 16 teams")).toBeTruthy();
     expect(screen.getByText("Goal difference")).toBeTruthy();
   });
 
@@ -177,7 +247,7 @@ describe("Competition rules page", () => {
     renderRoute();
 
     expect(await screen.findByText("No tienes acceso al reglamento")).toBeTruthy();
-    expect(screen.queryByText("Puntuación")).toBeNull();
+    expect(screen.queryByText("Puntos por resultado")).toBeNull();
   });
 
   it("reports a missing competition as not found", async () => {
@@ -205,7 +275,7 @@ describe("Competition rules page", () => {
       expect(await screen.findByText("Liga + playoffs")).toBeTruthy();
       await queryClient.refetchQueries();
       await waitFor(() => expect(screen.queryByText("Liga + playoffs")).toBeNull());
-      expect(screen.queryByText("Puntuación")).toBeNull();
+      expect(screen.queryByText("Puntos por resultado")).toBeNull();
       expect(screen.queryByRole("button", { name: "Editar reglas" })).toBeNull();
     }
   });
@@ -220,7 +290,7 @@ describe("Competition rules page", () => {
     expect(screen.getByText("Liga + playoffs")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(screen.queryByText(/No pudimos actualizar/)).toBeNull());
-    expect(screen.getByText("Desde 4")).toBeTruthy();
+    expect(screen.getByText("Desde 4 equipos")).toBeTruthy();
   });
 
   it("keeps a refusal authoritative through later transient errors until a fresh success", async () => {
@@ -241,11 +311,11 @@ describe("Competition rules page", () => {
         await queryClient.refetchQueries();
         await waitFor(() => expect(queryClient.isFetching()).toBe(0));
         expect(screen.queryByText("Liga + playoffs")).toBeNull();
-        expect(screen.queryByText("Puntuación")).toBeNull();
+        expect(screen.queryByText("Puntos por resultado")).toBeNull();
         expect(screen.queryByRole("button", { name: "Editar reglas" })).toBeNull();
       }
       await queryClient.refetchQueries();
-      expect(await screen.findByText("Desde 4")).toBeTruthy();
+      expect(await screen.findByText("Desde 4 equipos")).toBeTruthy();
       expect(screen.queryByText(/No pudimos actualizar/)).toBeNull();
     }
   });
@@ -282,7 +352,7 @@ describe("Competition rules page", () => {
       await waitFor(() => expect(queryClient.isFetching()).toBe(0));
       expect(screen.getByText(title)).toBeTruthy();
       expect(screen.queryByText("Liga + playoffs")).toBeNull();
-      expect(screen.queryByText("Puntuación")).toBeNull();
+      expect(screen.queryByText("Puntos por resultado")).toBeNull();
       expect(screen.queryByText(/No pudimos actualizar/)).toBeNull();
       expect(screen.queryByRole("button", { name: "Editar reglas" })).toBeNull();
     }
@@ -309,7 +379,7 @@ describe("Competition rules page", () => {
     const { rerender } = render(view("org-2"));
     expect(await screen.findByText("No tienes acceso al reglamento")).toBeTruthy();
     rerender(view("org-1"));
-    expect(await screen.findByText("Desde 4")).toBeTruthy();
+    expect(await screen.findByText("Desde 4 equipos")).toBeTruthy();
     expect(screen.queryByText("No tienes acceso al reglamento")).toBeNull();
   });
 
@@ -333,7 +403,7 @@ describe("Competition rules page", () => {
     const { rerender } = render(view("competition-2"));
     expect(await screen.findByText("No tienes acceso al reglamento")).toBeTruthy();
     rerender(view("competition-1"));
-    expect(await screen.findByText("Desde 4")).toBeTruthy();
+    expect(await screen.findByText("Desde 4 equipos")).toBeTruthy();
     expect(screen.queryByText("No tienes acceso al reglamento")).toBeNull();
   });
 
@@ -349,7 +419,7 @@ describe("Competition rules page", () => {
   it("gates editing after a transient refresh error on cached published rules", async () => {
     serve(draft(publishedDraft), () => failure(500, "api.unexpected"));
     const queryClient = renderRoute();
-    expect(await screen.findByText(/solo lectura/)).toBeTruthy();
+    expect(await screen.findByText(/solo lectura/i)).toBeTruthy();
     await queryClient.refetchQueries();
 
     expect(await screen.findByText(/No pudimos actualizar el reglamento/)).toBeTruthy();

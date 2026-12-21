@@ -193,7 +193,12 @@ export const Ready: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("button", { name: "Editar reglas" })).toBeVisible();
-    await expect(canvas.getByText("Marcador agregado")).toBeVisible();
+    await userEvent.click(canvas.getByRole("tab", { name: "Playoffs" }));
+    await waitFor(() => expect(canvas.getByText("Marcador agregado")).toBeVisible());
+    await userEvent.click(canvas.getByRole("button", { name: "Comparar etapas" }));
+    await userEvent.click(canvas.getByRole("switch", { name: "Solo diferencias (5)" }));
+    await expect(canvas.queryByText("Victoria")).toBeNull();
+    await expect(canvas.getByText("Sin límite")).toBeVisible();
   },
 };
 
@@ -218,7 +223,7 @@ export const PublishedLocked: Story = {
   args: { scenario: "published" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(/solo lectura/)).toBeVisible();
+    await expect(await canvas.findByText(/solo lectura/i)).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Editar reglas" })).toBeNull();
   },
 };
@@ -237,10 +242,9 @@ export const Loading: Story = {
     await waitFor(() => expect(status).toHaveTextContent("Cargando el reglamento…"));
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     await expect(canvasElement.querySelector("[aria-busy='true']")).toBeTruthy();
-    await expect(canvas.getByRole("heading", { name: "Formato" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Reglas de la plataforma" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Plantilla" })).toBeVisible();
-    await expect(canvas.getAllByRole("heading", { name: "Puntuación" })).toHaveLength(2);
+    await expect(canvas.getByRole("heading", { name: "Formato de competición" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Reglas de Futrob" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Puntos por resultado" })).toBeTruthy();
     await expect(canvas.queryByText("Aviso mínimo")).toBeNull();
     await expect(canvas.queryByText("Liga + playoffs")).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Editar reglas" })).toBeNull();
@@ -253,7 +257,7 @@ export const Loading: Story = {
 export const LoadingNarrow: Story = {
   name: "Cargando · 360",
   args: { scenario: "loading" },
-  // A real 360 px viewport so StyleX breakpoints stack the two columns and MetaList items.
+  // A real 360 px viewport so StyleX breakpoints stack the rules and platform panels.
   globals: { viewport: { value: "phone360", isRotated: false } },
   parameters: { viewport: phone360Viewport },
   play: async ({ canvasElement }) => {
@@ -262,8 +266,8 @@ export const LoadingNarrow: Story = {
     const status = canvas.getByRole("status");
     await waitFor(() => expect(status).toHaveTextContent("Cargando el reglamento…"));
     await expect(status.closest("[aria-busy='true']")).toBeNull();
-    const formatHeading = canvas.getByRole("heading", { name: "Formato" });
-    const platformHeading = canvas.getByRole("heading", { name: "Reglas de la plataforma" });
+    const formatHeading = canvas.getByRole("heading", { name: "Formato de competición" });
+    const platformHeading = canvas.getByRole("heading", { name: "Reglas de Futrob" });
     await expect(formatHeading).toBeVisible();
     await expect(platformHeading).toBeVisible();
     await expect(platformHeading.getBoundingClientRect().top).toBeGreaterThan(
@@ -290,8 +294,8 @@ export const LoadingTransitionNarrow: Story = {
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     await expect(canvasElement.querySelector("[aria-busy='true']")).toBeTruthy();
 
-    const loadingFormatHeading = canvas.getByRole("heading", { name: "Formato" });
-    const loadingPlatformHeading = canvas.getByRole("heading", { name: "Reglas de la plataforma" });
+    const loadingFormatHeading = canvas.getByRole("heading", { name: "Formato de competición" });
+    const loadingPlatformHeading = canvas.getByRole("heading", { name: "Reglas de Futrob" });
     const loadingPlatformTop = loadingPlatformHeading.getBoundingClientRect().top;
     await expect(loadingPlatformTop).toBeGreaterThan(
       loadingFormatHeading.getBoundingClientRect().bottom,
@@ -300,15 +304,16 @@ export const LoadingTransitionNarrow: Story = {
     narrowTransitionGate.resolve();
 
     await expect(await canvas.findByText("Liga + playoffs")).toBeVisible();
-    await expect(canvas.getByText("No se permiten reprogramaciones")).toBeVisible();
     await expect(canvas.getByRole("status")).toBe(status);
     await expect(status).toHaveTextContent("");
     await expect(canvasElement.querySelector("[aria-busy='true']")).toBeNull();
 
     const readyPlatformTop = canvas
-      .getByRole("heading", { name: "Reglas de la plataforma" })
+      .getByRole("heading", { name: "Reglas de Futrob" })
       .getBoundingClientRect().top;
     await expect(Math.abs(readyPlatformTop - loadingPlatformTop)).toBeLessThan(160);
+    await userEvent.click(canvas.getByRole("tab", { name: "Playoffs" }));
+    await waitFor(() => expect(canvas.getByText("No se permiten reprogramaciones")).toBeVisible());
   },
 };
 export const Forbidden: Story = { name: "Sin acceso", args: { scenario: "forbidden" } };
