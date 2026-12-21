@@ -1,3 +1,4 @@
+import { CHECKOUT_VERSION } from "@futrob/billing";
 import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
 import { asActorId } from "@futrob/shared-kernel";
 import { observeBillingMail, dispatchBillingMail, purgeOldEvidence } from "./communications.ts";
@@ -171,12 +172,12 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       action: "checkout",
       accepted: true,
       locale: "es",
-      version: "2026-12-12",
+      version: CHECKOUT_VERSION,
       country: "PE",
       plan: "pro",
     };
     expect((await post({ ...checkout, accepted: false })).status).toBe(400);
-    expect((await post({ ...checkout, version: "expired" })).status).toBe(409);
+    expect((await post({ ...checkout, version: "2026-12-15" })).status).toBe(409);
     expect((await post(checkout, "outsider")).status).toBe(403);
     expect((await post({ ...checkout, price: 1 })).status).toBe(400);
     expect((await post({ ...checkout, country: "US" })).status).toBe(503);

@@ -764,7 +764,6 @@
           "billing"
         ],
         "summary": "Manage a personal subscription as platform superuser",
-        "description": "A trial lasts 14 days from server time. Repeating an ongoing trial does not extend it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13673,6 +13672,60 @@
           }
         ]
       },
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Personal billing status or checkout result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerPaymentResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "managePlayerPayment",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Manage my monthly Player Plus checkout and receipts on web",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerPaymentCommand"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      },
       "put": {
         "responses": {
           "200": {
@@ -16221,6 +16274,20 @@
                     "kind": {
                       "type": "string",
                       "enum": [
+                        "player-subscription"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
                         "sole-organizer"
                       ]
                     },
@@ -16493,6 +16560,20 @@
                 "type": "array",
                 "items": {
                   "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "player-subscription"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
                     {
                       "type": "object",
                       "properties": {
@@ -16783,7 +16864,6 @@
                 "type": "string",
                 "enum": [
                   "active",
-                  "trialing",
                   "past_due",
                   "canceled"
                 ]
@@ -31258,6 +31338,20 @@
                         "kind": {
                           "type": "string",
                           "enum": [
+                            "player-subscription"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
                             "sole-organizer"
                           ]
                         },
@@ -45649,6 +45743,360 @@
           "enabled"
         ],
         "additionalProperties": false
+      },
+      "PlayerPaymentCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "status"
+                ]
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              }
+            },
+            "required": [
+              "action",
+              "country"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "checkout"
+                ]
+              },
+              "accepted": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "locale": {
+                "type": "string",
+                "enum": [
+                  "es",
+                  "en"
+                ]
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 32
+              },
+              "clientIp": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ip"
+                  },
+                  {
+                    "type": "string",
+                    "format": "ip"
+                  }
+                ]
+              },
+              "userAgent": {
+                "type": "string",
+                "maxLength": 384
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "plan": {
+                "type": "string",
+                "enum": [
+                  "player_premium"
+                ]
+              },
+              "card": {
+                "type": "object",
+                "properties": {
+                  "accepted": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "token": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^tkn_(test|live)_[A-Za-z0-9]+$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "first_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "last_name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 100
+                  },
+                  "address_city": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 50
+                  },
+                  "phone_number": {
+                    "type": "string",
+                    "pattern": "^\\d{6,15}$"
+                  }
+                },
+                "required": [
+                  "accepted",
+                  "token",
+                  "email",
+                  "first_name",
+                  "last_name",
+                  "address",
+                  "address_city",
+                  "phone_number"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "action",
+              "accepted",
+              "locale",
+              "version",
+              "country",
+              "plan"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "portal"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "cancel"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "refresh"
+                ]
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "action",
+              "orderId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PlayerPaymentResult": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "contactVerified": {
+                "type": "boolean"
+              },
+              "provider": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "stripe",
+                  "paddle",
+                  "culqi",
+                  null
+                ]
+              },
+              "publicKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "order": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "player_premium"
+                    ]
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "creating",
+                      "pending",
+                      "active",
+                      "past_due",
+                      "closed"
+                    ]
+                  },
+                  "ending": {
+                    "type": "boolean"
+                  },
+                  "paidUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "canManage": {
+                    "type": "boolean"
+                  },
+                  "canCancel": {
+                    "type": "boolean"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "id",
+                  "plan",
+                  "phase",
+                  "ending",
+                  "paidUntil",
+                  "canManage",
+                  "canCancel",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reference": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "paidAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "reference",
+                    "amount",
+                    "currency",
+                    "paidAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "enabled",
+              "provider",
+              "publicKey",
+              "order",
+              "receipts"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "PlayerPersonalStats": {
         "type": "object",

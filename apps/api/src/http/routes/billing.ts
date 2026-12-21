@@ -5,6 +5,7 @@ import {
   playerPlusDetailsSchema,
   assignOrganizationPlanResponseSchema,
   paymentResultSchema,
+  playerPaymentResultSchema,
   disputeResultSchema,
   getOrganizationEntitlementsResponseSchema,
   getOrganizationPlanResponseSchema,
@@ -31,6 +32,7 @@ import {
   assignPlayerPlusRoute,
   assignOrganizationPlanRoute,
   paymentCommandRoute,
+  playerPaymentRoute,
   disputeRoute,
   paymentHookRoute,
   cancelOrganizationPlanRequestRoute,
@@ -112,6 +114,32 @@ export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
       return jsonResponse(paymentResultSchema.parse(output));
     } catch (error) {
       if (error instanceof BillingForbidden) return failureToHttp(error, 403);
+      if (error instanceof InvalidSubscription) return failureToHttp(error, 409);
+      if (error instanceof CheckoutDeclined) return failureToHttp(error, 400);
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    }
+  });
+  secured.openapi(playerPaymentRoute, async (c) => {
+    if (c.get("authMode") !== "bff") return failureToHttp({ code: "billing.forbidden" }, 403);
+    const actorId = c.get("actorId");
+    const input = c.req.valid("json");
+    try {
+      if (!billing.payments) {
+        if (input.action === "status")
+          return jsonResponse(
+            playerPaymentResultSchema.parse({
+              enabled: false,
+              provider: null,
+              publicKey: null,
+              order: null,
+              receipts: [],
+            }),
+          );
+        return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+      }
+      const result = await billing.payments.executePersonal(actorId, input);
+      return jsonResponse(playerPaymentResultSchema.parse(result));
+    } catch (error) {
       if (error instanceof InvalidSubscription) return failureToHttp(error, 409);
       if (error instanceof CheckoutDeclined) return failureToHttp(error, 400);
       return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);

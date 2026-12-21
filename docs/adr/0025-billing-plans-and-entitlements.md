@@ -2,6 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-10-29
+- Actualización: 2026-12-15
 - Relacionado: [ADR-0002](/docs/adr/0002-hexagonal-feature-modules.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md) · [ADR-0013](/docs/adr/0013-ea-egress-api-only.md) · [ADR-0017](/docs/adr/0017-contextual-capability-authorization.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)
 - Reemplaza: DEC-050 de [open-decisions](/product/open-decisions.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
@@ -139,6 +140,15 @@ no aplica y no muestra CTA de compra ni enlaces a precios, para no infringir las
 compras dentro de la app de App Store y Google Play.
 
 ### Espacio personal del jugador
+
+[Player Plus](/product/pricing-plans.md) usa la suscripción del actor. Los registros de prueba
+personales se conservan solo para auditoría. El beneficio opcional del creador
+Pro o Liga se resuelve por separado. Un pedido corresponde a un actor o a una organización,
+según el plan. La [migración 0083](/apps/api/migrations/0083_player_plus_orders.sql)
+impide mezclar los dos sujetos y permite un solo pedido personal abierto por cuenta.
+El BFF deriva el titular de la sesión en `POST /api/v1/players/me/plan`.
+La conciliación del pago aplica el permiso al mismo titular. El checkout y la baja
+se gestionan en web. Ver [bloqueos al eliminar la cuenta](0030-account-deletion-by-anonymization.md#bloqueos).
 
 «Mis partidos» lee `ListPlayerRecentProviderMatchesUseCase`, que consulta el proveedor por
 el registry con alcance de actor, sin `organizationId` ni jobs de sync. No consume cupo de

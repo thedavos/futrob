@@ -28,7 +28,7 @@ const fullCase = caseSchema.extend({
   payment_intent: z.string().nullable(),
 });
 const proof = z.object({
-  organization_id: z.string(),
+  organization_id: z.string().nullable(),
   subscription_id: z.string().nullable(),
   customer_id: z.string().nullable(),
   country: z.string(),
@@ -167,7 +167,9 @@ export class PostgresCases implements DisputeRegister {
       lines.push(
         "",
         "ORDER AND CONSENT",
-        "Organization " + p.organization_id + " / Order " + item.order_id,
+        (p.organization_id ? "Organization " + p.organization_id : "Personal Player Plus") +
+          " / Order " +
+          item.order_id,
         "Checkout initiator account " + p.actor_id + " / Verified email " + p.verified_email,
         "Checkout country " +
           p.country +
@@ -197,34 +199,38 @@ export class PostgresCases implements DisputeRegister {
         "",
         "SERVICE ACTIVITY DURING THE PAID PERIOD",
       );
-      const usage = await this.db.query(
-        `SELECT count(*)::int AS units FROM billing_service_usage_evidence u
+      if (!p.organization_id) {
+        lines.push("Personal subscription. No organization usage applies.");
+      } else {
+        const usage = await this.db.query(
+          `SELECT count(*)::int AS units FROM billing_service_usage_evidence u
  JOIN billing_quota_consumptions q ON q.organization_id=$3 AND q.quota_key=u.kind AND q.usage_key=u.fact_id AND q.consumed_at=u.happened_at
  WHERE u.order_id=$1 AND u.reference=$2`,
-        [item.order_id, ref, p.organization_id],
-      );
-      const units = z.number().parse(usage.rows[0].units);
-      lines.push("Organization sync quota units consumed (including automatic jobs) " + units);
-      const activity = await this.activity(
-        p.organization_id,
-        p.actor_id,
-        p.paid_at,
-        item.paid_until,
-      );
-      for (const a of activity)
-        lines.push(
-          a.kind +
-            " / organization " +
-            a.total +
-            " / checkout initiator " +
-            a.buyer +
-            " / " +
-            a.first.toISOString() +
-            " - " +
-            a.last.toISOString(),
+          [item.order_id, ref, p.organization_id],
         );
-      used = activity.some((a) => a.buyer > 0);
-      if (!activity.length) lines.push("No activity feed entries found.");
+        const units = z.number().parse(usage.rows[0].units);
+        lines.push("Organization sync quota units consumed (including automatic jobs) " + units);
+        const activity = await this.activity(
+          p.organization_id,
+          p.actor_id,
+          p.paid_at,
+          item.paid_until,
+        );
+        for (const a of activity)
+          lines.push(
+            a.kind +
+              " / organization " +
+              a.total +
+              " / checkout initiator " +
+              a.buyer +
+              " / " +
+              a.first.toISOString() +
+              " - " +
+              a.last.toISOString(),
+          );
+        used = activity.some((a) => a.buyer > 0);
+        if (!activity.length) lines.push("No activity feed entries found.");
+      }
       const changes = await this.db.query(
         `SELECT recorded_at,detail FROM billing_dispute_evidence WHERE order_id=$1 AND kind='subscription' ORDER BY recorded_at,id`,
         [item.order_id],

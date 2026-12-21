@@ -1,3 +1,4 @@
+import { CHECKOUT_VERSION } from "@futrob/billing";
 import {
   createOrganizationResponseSchema,
   listPublicPlansResponseSchema,
@@ -226,6 +227,43 @@ describe("billing HTTP contract", () => {
 });
 
 describe("Player Plus", () => {
+  it("rejects trial commands and only exposes personal payment status", async () => {
+    const { app } = await setup();
+    const path = "/api/v1/players/me/plan";
+    const send = (body: unknown) =>
+      app.request(path, {
+        method: "POST",
+        headers: serviceHeaders(OUTSIDER),
+        body: JSON.stringify(body),
+      });
+    for (const action of ["startTrial", "endTrial"])
+      expect((await send({ action })).status).toBe(400);
+    expect((await send({ action: "status", country: "PE", actorId: ORGANIZER })).status).toBe(400);
+    expect(
+      (
+        await send({
+          action: "checkout",
+          plan: "pro",
+          country: "PE",
+          accepted: true,
+          locale: "es",
+          version: CHECKOUT_VERSION,
+        })
+      ).status,
+    ).toBe(400);
+    const response = await send({ action: "status", country: "PE" });
+    await expectMatchesOpenApi(response.clone(), "post", "/players/me/plan");
+    expect(await response.json()).toEqual({
+      enabled: false,
+      order: null,
+      receipts: [],
+      provider: null,
+      publicKey: null,
+    });
+    expect(
+      await (await app.request(path, { headers: serviceHeaders(OUTSIDER) })).json(),
+    ).toMatchObject({ personal: false, active: false });
+  });
   it("requires the creator, current organizer role, effective plan and personal consent", async () => {
     const { app, modules, organizationId, planPath } = await setup();
     const api = "/api/v1/players/me/plan";
@@ -285,7 +323,7 @@ describe("Player Plus", () => {
     expect(await read()).toMatchObject({ active: false });
   });
 
-  it("times personal trials on the server, denies unauthorized inspection and reports cancellation history", async () => {
+  it("rejects administrator trial grants, denies unauthorized inspection and reports cancellation history", async () => {
     let now = new Date("2026-10-22T12:00:00Z");
     const { app } = await setup({ now: () => now });
     const path = "/api/v1/billing/player-plus";
@@ -303,13 +341,12 @@ describe("Player Plus", () => {
     expect((await change({ status: "trialing", trialEndsAt: "2099-01-01T00:00:00Z" })).status).toBe(
       400,
     );
-    expect((await change({ status: "trialing" })).status).toBe(200);
+    expect((await change({ status: "trialing" })).status).toBe(400);
+    const active = { status: "active" };
+    expect((await change(active)).status).toBe(200);
+    expect((await change(active)).status).toBe(200);
+    expect(await (await inspect()).json()).toMatchObject({ state: active, personal: true });
     now = new Date("2026-10-23T12:00:00Z");
-    expect((await change({ status: "trialing" })).status).toBe(200);
-    const trial = { status: "trialing", trialEndsAt: "2026-11-05T12:00:00.000Z" };
-    expect(await (await inspect()).json()).toMatchObject({ state: trial, personal: true });
-    now = new Date(trial.trialEndsAt);
-    expect(await (await inspect()).json()).toMatchObject({ state: trial, personal: false });
     expect((await change({ status: "canceled" })).status).toBe(200);
     const response = await inspect();
     await expectMatchesOpenApi(response.clone(), "get", "/billing/player-plus");
@@ -318,12 +355,12 @@ describe("Player Plus", () => {
       personal: false,
       recentChanges: [
         {
-          before: { state: trial },
+          before: { state: active },
           after: { state: { status: "canceled" } },
           changedByActorId: SUPERUSER,
           reason: "beta",
         },
-        { before: null, after: { state: trial } },
+        { before: null, after: { state: active } },
       ],
     });
   });

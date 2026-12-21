@@ -1,5 +1,8 @@
 import {
   playerPlanSchema,
+  playerPaymentCommandSchema,
+  playerPaymentResultSchema,
+  type PlayerPaymentCommandInput,
   playerOptInSchema,
   playerPlusQuerySchema,
   playerPlusDetailsSchema,
@@ -72,6 +75,15 @@ export function createBillingResource(http: HttpClient) {
         body: paymentCommandSchema.parse(input),
         options,
         parse: (data) => paymentResultSchema.parse(data),
+      });
+    },
+    async playerPayment(input: PlayerPaymentCommandInput, options: RequestOptions = {}) {
+      return http.request({
+        path: apiPath("players", "me", "plan"),
+        method: "POST",
+        body: playerPaymentCommandSchema.parse(input),
+        options,
+        parse: (data) => playerPaymentResultSchema.parse(data),
       });
     },
     async getPlayerPlan(options: RequestOptions = {}) {

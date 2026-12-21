@@ -15,12 +15,11 @@ import type {
   Processor,
   PaymentSnapshot,
 } from "../../domain/ports/payment-provider.port.ts";
-import type {
-  PlanChangeAuditRepository,
-  SubscriptionRepository,
-} from "../../domain/ports/subscription.repository.ts";
+import type { PlanChangeAuditRepository } from "../../domain/ports/subscription.repository.ts";
 import type { PlanRequestRepository } from "../../domain/ports/plan-request.repository.ts";
-import type { SubscriptionState } from "../../domain/entities/subscription.ts";
+import type { PlayerPlusStore } from "../player-plus/player-plus.ts";
+import { subscriptionGrantsPlan } from "../../domain/policies/effective-plan.ts";
+import type { SubscriptionSubject, SubscriptionState } from "../../domain/entities/subscription.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
 import {
   BillingForbidden,
@@ -77,7 +76,7 @@ export class PaymentsUseCase {
       authorization: AuthorizationPort;
       clock: ClockPort;
       ids: IdGeneratorPort;
-      subscriptions: SubscriptionRepository;
+      subscriptions: PlayerPlusStore;
       audit: PlanChangeAuditRepository;
       requests: PlanRequestRepository;
     },
@@ -86,7 +85,7 @@ export class PaymentsUseCase {
     return this.deps.settings.providers[key] ?? unavailable();
   }
   async execute(actorId: ActorId, organizationId: OrganizationId, input: PaymentCommand) {
-    const { authorization, settings, store, subscriptions } = this.deps;
+    const { authorization } = this.deps;
     const permission = BILLING_PERMISSION.plansRequest;
     if (!(await authorization.decide({ actorId, permission, scope: { organizationId } })).allowed)
       throw new BillingForbidden({
@@ -94,9 +93,27 @@ export class PaymentsUseCase {
         message: "Organizer required",
         permission,
       });
+    return this.manage(actorId, { type: "organization", organizationId }, input);
+  }
+  executePersonal(actorId: ActorId, input: PaymentCommand) {
+    return this.manage(actorId, { type: "actor", actorId }, input);
+  }
+  private withLock<T>(subject: SubscriptionSubject, fn: () => Promise<T>) {
+    const { subscriptions } = this.deps;
+    return subject.type === "actor"
+      ? subscriptions.withActorLock(subject.actorId, fn)
+      : subscriptions.withOrganizationLock(subject.organizationId, fn);
+  }
+  private async manage(actorId: ActorId, subject: SubscriptionSubject, input: PaymentCommand) {
+    const { settings, store, subscriptions } = this.deps;
     if (input.action === "status") {
-      const order = await store.current(organizationId);
-      const key = order?.provider ?? settings.routes[input.country] ?? settings.routes["*"];
+      const order = await store.current(subject);
+      const route = settings.routes[input.country] ?? settings.routes["*"];
+      const key =
+        order?.provider ??
+        (subject.type === "actor" && route && !this.provider(route).prices.player_premium
+          ? null
+          : route);
       const provider = key ? this.provider(key) : null;
       return {
         enabled: true,
@@ -115,7 +132,7 @@ export class PaymentsUseCase {
               url: order.url,
             }
           : null,
-        receipts: (await store.receipts(organizationId)).map((r) => ({
+        receipts: (await store.receipts(subject)).map((r) => ({
           ...r,
           paidAt: r.paidAt.toISOString(),
         })),
@@ -127,12 +144,13 @@ export class PaymentsUseCase {
       );
       if (!input.accepted || input.version !== CHECKOUT_VERSION) conflict();
       if ((provider.key === "culqi") !== !!input.card) conflict();
+      if ((subject.type === "actor") !== (input.plan === "player_premium")) conflict();
       const order: PaymentOrder = {
         id: this.deps.ids.generate(),
-        organizationId,
+        subject,
         provider: provider.key,
         plan: input.plan,
-        price: provider.prices[input.plan],
+        price: provider.prices[input.plan] ?? unavailable(),
         country: input.country,
         phase: "creating",
         checkout: null,
@@ -143,8 +161,12 @@ export class PaymentsUseCase {
         ending: false,
       };
       // Durable reservation protects non-idempotent provider calls, even across a process crash.
-      await subscriptions.withOrganizationLock(organizationId, async () => {
-        if (await store.current(organizationId)) conflict();
+      await this.withLock(subject, async () => {
+        if (await store.current(subject)) conflict();
+        if (subject.type === "actor") {
+          const previous = await subscriptions.findForActor(subject.actorId);
+          if (previous && subscriptionGrantsPlan(previous, this.deps.clock.now())) conflict();
+        }
         await store.reserve(order, {
           actorId,
           acceptedAt: this.deps.clock.now(),
@@ -163,10 +185,10 @@ export class PaymentsUseCase {
       }
     }
     if (input.action === "refresh") {
-      await this.sync(organizationId, input.orderId);
+      await this.sync(subject, input.orderId);
       return { url: null };
     }
-    const order = await store.current(organizationId);
+    const order = await store.current(subject);
     if (!order || order.id !== input.orderId) conflict();
     const provider = this.provider(order.provider);
     if (input.action === "portal" && order.customer && provider.createCustomerPortalSession)
@@ -175,15 +197,15 @@ export class PaymentsUseCase {
       await provider.cancel(order);
       // Culqi returns a definitive deletion result and the resource may no longer exist.
       if (order.provider === "culqi") {
-        await subscriptions.withOrganizationLock(organizationId, async () => {
-          const current = await store.current(organizationId);
+        await this.withLock(subject, async () => {
+          const current = await store.current(subject);
           if (current?.id === order.id) await this.apply(current, { phase: "closed" });
         });
       } else {
-        await this.sync(organizationId, order.id);
+        await this.sync(subject, order.id);
         if (order.provider === "paddle") {
           // A successful POST alone does not confirm that retries have stopped.
-          const updated = await store.current(organizationId);
+          const updated = await store.current(subject);
           if (updated?.id === order.id && !(updated.phase === "active" && updated.ending))
             unavailable();
         }
@@ -212,13 +234,13 @@ export class PaymentsUseCase {
       }
     }
   }
-  async sync(id: OrganizationId, expected?: string) {
-    const { store, subscriptions } = this.deps;
+  async sync(id: SubscriptionSubject, expected?: string) {
+    const { store } = this.deps;
     const order = await store.current(id);
     if (!order || order.phase === "creating" || (expected && expected !== order.id)) return;
     const snapshot = await this.provider(order.provider).inspect(order);
     // Compare-and-set after network I/O so a delayed response cannot overwrite newer state.
-    await subscriptions.withOrganizationLock(id, async () => {
+    await this.withLock(id, async () => {
       const current = await store.current(id);
       if (
         !current ||
@@ -252,13 +274,16 @@ export class PaymentsUseCase {
           !s.receipt.settledByCredit ||
           !order.paidUntil ||
           !order.subscription ||
-          (s.price !== prices.pro && s.price !== prices.league)
+          (order.subject.type === "actor"
+            ? s.price !== order.price
+            : s.price !== prices.pro && s.price !== prices.league)
         )
           conflict();
       }
       if (order.paidUntil && s.paidUntil < order.paidUntil) conflict();
       if (!order.paidUntil && s.price !== order.price) conflict();
       if (s.price !== order.price) {
+        if (order.subject.type === "actor") conflict();
         const prices = this.provider(order.provider).prices;
         next.plan =
           prices.pro === s.price ? "pro" : prices.league === s.price ? "league" : conflict();
@@ -268,8 +293,12 @@ export class PaymentsUseCase {
     await store.save(next, s.receipt);
     if (next.phase === "pending" || (!order.paidUntil && next.phase === "closed")) return;
     const now = clock.now();
-    const id = order.organizationId;
-    const before = await subscriptions.findForOrganization(id);
+    const subject = order.subject;
+    if (subject.type === "actor" && !(await subscriptions.actorExists(subject.actorId))) return;
+    const before =
+      subject.type === "actor"
+        ? await subscriptions.findForActor(subject.actorId)
+        : await subscriptions.findForOrganization(subject.organizationId);
     const state: SubscriptionState =
       next.phase === "closed"
         ? { status: "canceled", canceledAt: now }
@@ -285,16 +314,18 @@ export class PaymentsUseCase {
       before.paidUntil?.getTime() === next.paidUntil?.getTime()
     )
       return;
-    const subject = { type: "organization" as const, organizationId: id };
-    await subscriptions.save({
+    const subscription = {
       id: before?.id ?? ids.generate(),
-      subject,
-      planKey: next.plan,
       state,
       createdAt: before?.createdAt ?? now,
       updatedAt: now,
       paidUntil: next.paidUntil,
-    });
+    };
+    if (subject.type === "actor" && next.plan === "player_premium") {
+      await subscriptions.save({ ...subscription, subject, planKey: next.plan });
+    } else if (subject.type === "organization" && next.plan !== "player_premium") {
+      await subscriptions.save({ ...subscription, subject, planKey: next.plan });
+    } else conflict();
     await audit.append({
       id: ids.generate(),
       subject,
@@ -304,8 +335,8 @@ export class PaymentsUseCase {
       reason: order.provider + " / " + state.status,
       occurredAt: now,
     });
-    if (state.status === "active") {
-      const pending = await requests.findPendingForOrganization(id);
+    if (state.status === "active" && subject.type === "organization") {
+      const pending = await requests.findPendingForOrganization(subject.organizationId);
       if (pending)
         await requests.save({
           ...pending,

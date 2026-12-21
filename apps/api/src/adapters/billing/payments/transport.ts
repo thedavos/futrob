@@ -14,7 +14,9 @@ export function url(value: string) {
   return parsed.protocol === "https:" ? value : unavailable();
 }
 export function planUrl(origin: string, o: PaymentOrder) {
-  return new URL("/orgs/" + encodeURIComponent(o.organizationId) + "/settings/plan", origin).href;
+  if (o.subject.type === "actor") return new URL("/player/statistics?plus=manage", origin).href;
+  return new URL("/orgs/" + encodeURIComponent(o.subject.organizationId) + "/settings/plan", origin)
+    .href;
 }
 export function transport(
   fetcher: typeof fetch,

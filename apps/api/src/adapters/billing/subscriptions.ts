@@ -143,6 +143,7 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
     const subscription: ActorSubscription = {
       id: row.id,
       subject: { type: "actor", actorId: asActorId(row.actor_id) },
+      paidUntil: row.paid_until ?? undefined,
       planKey: row.plan_key,
       state: stateFromRow(row),
       createdAt: row.created_at,
@@ -363,6 +364,15 @@ export class InMemoryPlanChangeAuditRepository implements PlanChangeAuditReposit
       .sort((a, b) => compareTime(b.occurredAt, a.occurredAt) || b.id.localeCompare(a.id))
       .slice(0, limit);
   }
+}
+
+/** Keep management available until checkout is closed or renewal has been stopped. */
+export async function hasPlayerRenewal(pool: Pool, actorId: ActorId) {
+  const orders = await getPgExecutor(pool).query(
+    "SELECT 1 FROM billing_orders WHERE actor_id=$1 AND phase <> 'closed' AND NOT (phase='active' AND ending)",
+    [actorId],
+  );
+  return !!orders.rowCount;
 }
 
 /** ADR-0030 keeps actor tombstones and historical audit entries, but no personal settings. */

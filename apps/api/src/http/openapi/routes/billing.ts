@@ -2,6 +2,8 @@ import {
   playerPlusQuerySchema,
   playerPlusDetailsSchema,
   playerPlanSchema,
+  playerPaymentCommandSchema,
+  playerPaymentResultSchema,
   playerOptInSchema,
   assignPlayerPlusSchema,
   playerAssignmentResultSchema,
@@ -159,8 +161,6 @@ export const assignPlayerPlusRoute = defineRoute({
   operationId: "assignPlayerPlus",
   tags: ["billing"],
   summary: "Manage a personal subscription as platform superuser",
-  description:
-    "A trial lasts 14 days from server time. Repeating an ongoing trial does not extend it.",
   body: namedSchema("AssignPlayerPlus", assignPlayerPlusSchema),
   success: {
     status: 200,
@@ -170,6 +170,20 @@ export const assignPlayerPlusRoute = defineRoute({
   errors: [400, 401, 403],
 });
 
+export const playerPaymentRoute = defineRoute({
+  method: "post",
+  path: "/players/me/plan",
+  operationId: "managePlayerPayment",
+  tags: ["billing"],
+  summary: "Manage my monthly Player Plus checkout and receipts on web",
+  body: namedSchema("PlayerPaymentCommand", playerPaymentCommandSchema),
+  success: {
+    status: 200,
+    description: "Personal billing status or checkout result",
+    schema: namedSchema("PlayerPaymentResult", playerPaymentResultSchema),
+  },
+  errors: [400, 401, 403, 409, 503],
+});
 export const paymentCommandRoute = defineRoute({
   method: "post",
   path: "/organizations/{organizationId}/billing/payments",

@@ -20,7 +20,28 @@ const entitlements = {
 };
 
 describe("billing SDK resource", () => {
-  it("encodes the target account and leaves personal trial expiry to the server", async () => {
+  it("reads personal billing status for the signed-in account without specifying an actor", async () => {
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        expect(new URL(requestUrl(input)).pathname).toBe("/api/v1/players/me/plan");
+        expect(init?.method).toBe("POST");
+        expect(JSON.parse(String(init?.body))).toEqual({ action: "status", country: "PE" });
+        return Response.json({
+          enabled: false,
+          provider: null,
+          publicKey: null,
+          order: null,
+          receipts: [],
+        });
+      }),
+    });
+    expect(await client.billing.playerPayment({ action: "status", country: "PE" })).toMatchObject({
+      enabled: false,
+      order: null,
+    });
+  });
+  it("encodes the target account for a manual personal subscription", async () => {
     const actorId = "player+1&team=2";
     const client = createFutrobClient({
       baseUrl: "https://app.example.com/api/v1",
@@ -30,8 +51,8 @@ describe("billing SDK resource", () => {
         if (init?.method === "PUT") {
           expect(JSON.parse(String(init.body))).toEqual({
             actorId,
-            state: { status: "trialing" },
-            reason: "beta",
+            state: { status: "active" },
+            reason: "manual",
           });
           return Response.json({ saved: true });
         }
@@ -44,8 +65,8 @@ describe("billing SDK resource", () => {
       (
         await client.billing.assignPlayerPlus({
           actorId,
-          state: { status: "trialing" },
-          reason: "beta",
+          state: { status: "active" },
+          reason: "manual",
         })
       ).saved,
     ).toBe(true);

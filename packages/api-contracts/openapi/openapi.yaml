@@ -471,8 +471,6 @@ paths:
       tags:
         - billing
       summary: Manage a personal subscription as platform superuser
-      description: A trial lasts 14 days from server time. Repeating an ongoing trial
-        does not extend it.
       requestBody:
         required: true
         content:
@@ -8827,6 +8825,35 @@ paths:
       summary: Read personal and included Player Plus access
       parameters:
         - $ref: "#/components/parameters/RequestId"
+    post:
+      responses:
+        "200":
+          description: Personal billing status or checkout result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerPaymentResult"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a154
+          $ref: "#/components/responses/ApiError"
+        "401": *a154
+        "403": *a154
+        "409": *a154
+        "503": *a154
+      operationId: managePlayerPayment
+      tags:
+        - billing
+      summary: Manage my monthly Player Plus checkout and receipts on web
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerPaymentCommand"
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
     put:
       responses:
         "200":
@@ -8838,10 +8865,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a154
+        "400": &a155
           $ref: "#/components/responses/ApiError"
-        "401": *a154
-        "403": *a154
+        "401": *a155
+        "403": *a155
       operationId: setPlayerOptIn
       tags:
         - billing
@@ -8876,11 +8903,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a155
+        "400": &a156
           $ref: "#/components/responses/ApiError"
-        "401": *a155
-        "403": *a155
-        "502": *a155
+        "401": *a156
+        "403": *a156
+        "502": *a156
       operationId: getMyRecentMatches
       tags:
         - players
@@ -8922,12 +8949,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a156
+        "400": &a157
           $ref: "#/components/responses/ApiError"
-        "401": *a156
-        "403": *a156
-        "502": *a156
-        "503": *a156
+        "401": *a157
+        "403": *a157
+        "502": *a157
+        "503": *a157
       operationId: getMyRecentMatch
       tags:
         - players
@@ -9105,9 +9132,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a157
+        "401": &a158
           $ref: "#/components/responses/ApiError"
-        "403": *a157
+        "403": *a158
       operationId: getMyStatistics
       tags:
         - players
@@ -9484,12 +9511,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a158
+        "400": &a159
           $ref: "#/components/responses/ApiError"
-        "404": *a158
+        "404": *a159
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a158
+        "503": *a159
       operationId: getPublicChampionGraphic
       tags:
         - public-portal
@@ -9593,9 +9620,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a159
+        "400": &a160
           $ref: "#/components/responses/ApiError"
-        "404": *a159
+        "404": *a160
       operationId: getPublicFixture
       tags:
         - public-portal
@@ -9661,12 +9688,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a160
+        "400": &a161
           $ref: "#/components/responses/ApiError"
-        "404": *a160
+        "404": *a161
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a160
+        "503": *a161
       operationId: getPublicFixtureGraphic
       tags:
         - public-portal
@@ -9862,12 +9889,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a161
+        "400": &a162
           $ref: "#/components/responses/ApiError"
-        "404": *a161
+        "404": *a162
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a161
+        "503": *a162
       operationId: getPublicResultGraphic
       tags:
         - public-portal
@@ -10042,12 +10069,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a162
+        "400": &a163
           $ref: "#/components/responses/ApiError"
-        "404": *a162
+        "404": *a163
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a162
+        "503": *a163
       operationId: getPublicStandingsGraphic
       tags:
         - public-portal
@@ -10272,12 +10299,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a163
+        "400": &a164
           $ref: "#/components/responses/ApiError"
-        "401": *a163
-        "403": *a163
-        "404": *a163
-        "409": *a163
+        "401": *a164
+        "403": *a164
+        "404": *a164
+        "409": *a164
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: respondToRosterInvitation
@@ -10311,11 +10338,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a164
+        "400": &a165
           $ref: "#/components/responses/ApiError"
-        "401": *a164
-        "404": *a164
-        "409": *a164
+        "401": *a165
+        "404": *a165
+        "409": *a165
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptRosterInvitation
@@ -10584,6 +10611,14 @@ components:
                   kind:
                     type: string
                     enum:
+                      - player-subscription
+                required:
+                  - kind
+              - type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
                       - sole-organizer
                   organizationId:
                     type: string
@@ -10782,6 +10817,14 @@ components:
                       kind:
                         type: string
                         enum:
+                          - player-subscription
+                    required:
+                      - kind
+                  - type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
                           - sole-organizer
                       organizationId:
                         type: string
@@ -10968,7 +11011,6 @@ components:
               type: string
               enum:
                 - active
-                - trialing
                 - past_due
                 - canceled
           required:
@@ -21261,6 +21303,14 @@ components:
               type: array
               items:
                 oneOf:
+                  - type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
+                          - player-subscription
+                    required:
+                      - kind
                   - type: object
                     properties:
                       kind:
@@ -31607,6 +31657,254 @@ components:
       required:
         - enabled
       additionalProperties: false
+    PlayerPaymentCommand:
+      oneOf:
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - status
+            country:
+              type: string
+              pattern: ^[A-Z]{2}$
+          required:
+            - action
+            - country
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - checkout
+            accepted:
+              type: boolean
+              enum:
+                - true
+            locale:
+              type: string
+              enum:
+                - es
+                - en
+            version:
+              type: string
+              maxLength: 32
+            clientIp:
+              anyOf:
+                - type: string
+                  format: ip
+                - type: string
+                  format: ip
+            userAgent:
+              type: string
+              maxLength: 384
+            country:
+              type: string
+              pattern: ^[A-Z]{2}$
+            plan:
+              type: string
+              enum:
+                - player_premium
+            card:
+              type: object
+              properties:
+                accepted:
+                  type: boolean
+                  enum:
+                    - true
+                token:
+                  type: string
+                  maxLength: 128
+                  pattern: ^tkn_(test|live)_[A-Za-z0-9]+$
+                email:
+                  type: string
+                  maxLength: 254
+                  format: email
+                first_name:
+                  type: string
+                  minLength: 2
+                  maxLength: 50
+                last_name:
+                  type: string
+                  minLength: 2
+                  maxLength: 50
+                address:
+                  type: string
+                  minLength: 5
+                  maxLength: 100
+                address_city:
+                  type: string
+                  minLength: 2
+                  maxLength: 50
+                phone_number:
+                  type: string
+                  pattern: ^\d{6,15}$
+              required:
+                - accepted
+                - token
+                - email
+                - first_name
+                - last_name
+                - address
+                - address_city
+                - phone_number
+              additionalProperties: false
+          required:
+            - action
+            - accepted
+            - locale
+            - version
+            - country
+            - plan
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - portal
+            orderId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - action
+            - orderId
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - cancel
+            orderId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - action
+            - orderId
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - refresh
+            orderId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - action
+            - orderId
+          additionalProperties: false
+    PlayerPaymentResult:
+      anyOf:
+        - type: object
+          properties:
+            enabled:
+              type: boolean
+            contactVerified:
+              type: boolean
+            provider:
+              type:
+                - string
+                - "null"
+              enum:
+                - stripe
+                - paddle
+                - culqi
+                - null
+            publicKey:
+              type:
+                - string
+                - "null"
+            order:
+              type:
+                - object
+                - "null"
+              properties:
+                id:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                plan:
+                  type: string
+                  enum:
+                    - player_premium
+                phase:
+                  type: string
+                  enum:
+                    - creating
+                    - pending
+                    - active
+                    - past_due
+                    - closed
+                ending:
+                  type: boolean
+                paidUntil:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+                canManage:
+                  type: boolean
+                canCancel:
+                  type: boolean
+                url:
+                  type:
+                    - string
+                    - "null"
+                  format: uri
+              required:
+                - id
+                - plan
+                - phase
+                - ending
+                - paidUntil
+                - canManage
+                - canCancel
+                - url
+              additionalProperties: false
+            receipts:
+              type: array
+              items:
+                type: object
+                properties:
+                  reference:
+                    type: string
+                  amount:
+                    type: integer
+                  currency:
+                    type: string
+                  paidAt:
+                    type: string
+                    format: date-time
+                required:
+                  - reference
+                  - amount
+                  - currency
+                  - paidAt
+                additionalProperties: false
+          required:
+            - enabled
+            - provider
+            - publicKey
+            - order
+            - receipts
+          additionalProperties: false
+        - type: object
+          properties:
+            url:
+              type:
+                - string
+                - "null"
+              format: uri
+          required:
+            - url
+          additionalProperties: false
     PlayerPersonalStats:
       type: object
       properties:
@@ -38360,7 +38658,7 @@ components:
     ApiError:
       description: API error
       headers:
-        X-Request-ID: &a165
+        X-Request-ID: &a166
           $ref: "#/components/headers/RequestId"
       content:
         application/json:
@@ -38369,7 +38667,7 @@ components:
     RateLimited:
       description: Rate limit exceeded
       headers:
-        X-Request-ID: *a165
+        X-Request-ID: *a166
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
       content:

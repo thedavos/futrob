@@ -38,13 +38,18 @@ desde el catálogo, igual que los demás formatos.
 Los números de la tabla son **datos del catálogo** (`billing_plans` en Postgres), no constantes de código.
 Los cupos de sync son hipótesis de coste: cambiarlos es una actualización de datos auditable.
 
-## Player Plus · beta v1.1
+## Player Plus · USD 3 al mes
 
-El complemento `player_premium` utiliza el permiso personal `playerPremiumInsights`.
-El superusuario gestiona altas, pruebas de 14 días y cancelaciones en `/admin/billing`.
-Antes de modificar una cuenta, consulta su estado personal y los últimos diez cambios
-con fecha, operador y motivo. El servidor calcula los 14 días desde el alta y repetir
-la solicitud durante la prueba no extiende el plazo. No hay checkout ni cobro automático.
+El complemento `player_premium` otorga el permiso personal `playerPremiumInsights`.
+Cualquier jugador puede registrarse desde los precios públicos. En `/player/statistics`,
+el jugador puede contratar Player Plus por USD 3 al mes sin periodo de prueba. El alta
+de pago requiere aceptar la renovación mensual y confirmar el pago en el checkout.
+El registro y la navegación no generan cargos. La compra requiere correo verificado
+y una pasarela configurada para su país. El jugador gestiona la baja en la misma pantalla.
+
+El superusuario conserva el alta y la baja manuales en `/admin/billing`, salvo si hay
+un pedido abierto. Puede consultar el estado y los últimos diez cambios con fecha,
+operador y motivo.
 
 Pro y Liga incluyen la opción de activar Player Plus para el creador original de la
 organización mientras mantenga el rol `organizer`. En `/player/statistics` puede activar o
@@ -54,7 +59,7 @@ requisitos, el beneficio queda suspendido hasta que vuelva a cumplirlos o lo des
 Una sola organización elegible basta. El acceso personal se conserva independientemente
 de los cambios de rol, plan o preferencia. El beneficio no modifica los planes de organización.
 
-La beta compara dos bloques de cinco apariciones en la ventana reciente de EA y desglosa
+Player Plus compara dos bloques de cinco apariciones en la ventana reciente de EA y desglosa
 el rating por posición. Se conservan gratis los gráficos de evolución, forma y atributos.
 La comparación no oficializa partidos ni genera trabajos de sincronización adicionales.
 

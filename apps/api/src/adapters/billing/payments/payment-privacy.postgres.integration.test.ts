@@ -1,3 +1,4 @@
+import { CHECKOUT_VERSION } from "@futrob/billing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createOrganizationResponseSchema, paymentStatusSchema } from "@futrob/api-contracts";
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
@@ -27,6 +28,143 @@ describe.skipIf(!db)("billing privacy", () => {
     await isolated?.drop();
   });
 
+  it("isolates Player Plus checkout, renewal, receipts and cancellation by account", async ({
+    onTestFinished,
+  }) => {
+    const personal = await createIsolatedSchema(db!, "personal_payments");
+    onTestFinished(() => personal.drop());
+    const { pool } = personal;
+    await migrateIsolatedSchema(pool);
+    await seedActors(pool, "plus-buyer", "other-player");
+    await pool.query(
+      "INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES('plus-buyer','Test','plus@example.org',true,now())",
+    );
+    let now = new Date("2026-12-01");
+    let closed = false;
+    let price = "plus";
+    let period = new Date("2027-01-01");
+    const { app, modules } = buildAppWithModules(stubFetch, [], {
+      pool,
+      clock: { now: () => now },
+      payments: {
+        routes: { PE: "culqi" },
+        providers: {
+          culqi: {
+            key: "culqi",
+            prices: { pro: "pro", league: "league", player_premium: "plus" },
+            async createCheckoutSession(o) {
+              expect(o.subject).toEqual({ type: "actor", actorId: "plus-buyer" });
+              expect(o.price).toBe("plus");
+              return {
+                url: null,
+                checkout: null,
+                subscription: "sub_personal",
+                customer: "customer",
+              };
+            },
+            async inspect() {
+              return {
+                phase: "active",
+                subscription: "sub_personal",
+                price,
+                paidUntil: period,
+                receipt: {
+                  amount: 300,
+                  currency: "USD",
+                  paidAt: now,
+                  reference: period.toISOString(),
+                },
+              };
+            },
+            async cancel() {
+              closed = true;
+            },
+          },
+        },
+      },
+    });
+    const path = "/api/v1/players/me/plan";
+    const post = (body: unknown, actor = "plus-buyer") =>
+      app.request(path, {
+        method: "POST",
+        headers: serviceHeaders(actor),
+        body: JSON.stringify(body),
+      });
+    const read = async (actor = "plus-buyer") =>
+      (await post({ action: "status", country: "PE" }, actor)).json();
+    const active = async () =>
+      (await (await app.request(path, { headers: serviceHeaders("plus-buyer") })).json()).active;
+    const blockers = async () =>
+      (
+        await (
+          await app.request("/api/v1/identity/account/deletion", {
+            headers: serviceHeaders("plus-buyer"),
+          })
+        ).json()
+      ).blockers;
+    const checkout = {
+      action: "checkout",
+      country: "PE",
+      plan: "player_premium",
+      accepted: true,
+      locale: "en",
+      version: CHECKOUT_VERSION,
+      card: {
+        token: "tkn_test_example",
+        accepted: true,
+        email: "plus@example.org",
+        first_name: "Alex",
+        last_name: "Test",
+        address: "Test street",
+        address_city: "Lima",
+        phone_number: "12345678",
+      },
+    };
+    expect((await post(checkout, "other-player")).status).toBe(400);
+    expect((await post({ ...checkout, accepted: false })).status).toBe(400);
+    expect((await post({ ...checkout, version: "old" })).status).toBe(409);
+    expect((await post({ action: "startTrial" })).status).toBe(400);
+    expect(await active()).toBe(false);
+    const attempts = await Promise.all([post(checkout), post(checkout)]);
+    expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
+    const orderId = (await read()).order.id;
+    expect(
+      (
+        await pool.query(
+          "SELECT amount,plan_key FROM billing_purchase_consents WHERE order_id=$1",
+          [orderId],
+        )
+      ).rows,
+    ).toEqual([{ amount: 300, plan_key: "player_premium" }]);
+    expect(await active()).toBe(false);
+    expect(await blockers()).toContainEqual({ kind: "player-subscription" });
+    expect((await post({ action: "cancel", orderId }, "other-player")).status).toBe(409);
+    expect(closed).toBe(false);
+    await pool.query("UPDATE billing_orders SET check_at=now() WHERE id=$1", [orderId]);
+    await modules.billing.payments?.reconcile(() => {
+      throw new Error("reconciliation failed");
+    });
+    expect(await active()).toBe(true);
+    expect(await read("other-player")).toMatchObject({
+      receipts: [],
+      order: null,
+    });
+    const refresh = () => post({ action: "refresh", orderId });
+    price = "pro";
+    expect((await refresh()).status).toBe(409);
+    price = "plus";
+    now = new Date("2027-01-08");
+    expect(await active()).toBe(false);
+    period = new Date("2027-02-01");
+    expect((await refresh()).status).toBe(200);
+    expect(await active()).toBe(true);
+    expect((await read()).receipts).toHaveLength(2);
+    expect((await post({ action: "cancel", orderId })).status).toBe(200);
+    expect(closed).toBe(true);
+    expect(await active()).toBe(false);
+    expect(await blockers()).toEqual([]);
+    expect(await read()).toMatchObject({ order: null });
+  });
   it("limits management to one subscription even when two organizations share a Paddle customer", async () => {
     const requests: string[] = [];
     let scheduled = false;
@@ -260,7 +398,7 @@ describe.skipIf(!db)("billing privacy", () => {
     const buyer = asActorId("buyer");
     const order = {
       id: "paid",
-      organizationId: asOrganizationId(organizationId),
+      subject: { type: "organization", organizationId: asOrganizationId(organizationId) },
       provider: "stripe",
       country: "PE",
       plan: "pro",
@@ -313,7 +451,7 @@ describe.skipIf(!db)("billing privacy", () => {
         )
       ).rows,
     ).toEqual([{ verified_email: "buyer@example.org" }]);
-    expect(await store.current(order.organizationId)).toMatchObject({
+    expect(await store.current(order.subject)).toMatchObject({
       phase: "active",
       paidUntil: new Date("2027-02-01"),
     });

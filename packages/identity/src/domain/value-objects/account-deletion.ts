@@ -14,6 +14,7 @@ export type AccountDeletionState =
 
 /** Something the account holder must resolve before the account can be deleted. */
 export type AccountDeletionBlocker =
+  | { readonly kind: "player-subscription" }
   | {
       readonly kind: "sole-organizer";
       readonly organizationId: OrganizationId;

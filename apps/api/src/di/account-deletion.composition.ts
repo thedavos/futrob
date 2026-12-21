@@ -18,7 +18,7 @@ import {
   type TransactionPort,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
-import { removeDeletedActorBilling } from "@/adapters/billing/subscriptions.ts";
+import { hasPlayerRenewal, removeDeletedActorBilling } from "@/adapters/billing/subscriptions.ts";
 import { removeDeletedActorFromCompetitions } from "@/adapters/competitions/account-deletion.cleanup.ts";
 import {
   InMemoryAccountDeletionRepository,
@@ -104,6 +104,9 @@ export function createAccountDeletion(input: {
   const blockers: AccountDeletionBlockersPort = pool
     ? {
         listBlockers: async (actorId) => [
+          ...((await hasPlayerRenewal(pool, actorId))
+            ? [{ kind: "player-subscription" as const }]
+            : []),
           ...(await listSoleOrganizerBlockers(pool, actorId)),
           ...(await listActiveCaptainBlockers(pool, actorId)),
         ],

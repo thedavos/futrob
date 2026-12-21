@@ -75,8 +75,11 @@ El recorrido operativo autenticado debe poder completarse tanto desde `apps/web`
 - **pero** si intenta abrir `/player` antes de completar el onboarding, no ve su contenido y es redirigido al onboarding.
 - **y** puede aceptar una invitación o crear una organización posteriormente sin perder su perfil personal.
 
-### AC-PLUS-001 — Player Plus, beta v1.1
+### AC-PLUS-001 — Player Plus
 
+- Desde los precios públicos se puede crear una cuenta o iniciar sesión y volver a Mis estadísticas. El registro y la navegación no inician una suscripción.
+- Player Plus no admite periodos de prueba, tampoco desde administración. Los registros históricos de prueba no dan acceso.
+- La suscripción de USD 3 al mes requiere checkout explícito y pago confirmado. Solo el titular gestiona su pedido, renovación y baja.
 - El complemento personal funciona sin membresía. Solo el superusuario modifica la suscripción manual.
 - El creador de una organización Pro o Liga que siga siendo organizador puede activar el beneficio para sí mismo. Los demás organizadores, staff y miembros no lo reciben.
 - Sin acceso vigente el servidor omite las comparativas aunque el cliente las solicite. La suscripción personal y la preferencia de organización son independientes.
