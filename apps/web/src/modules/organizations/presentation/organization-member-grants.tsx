@@ -1,9 +1,9 @@
+import { PlusIcon, ShieldSlashIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import type { MemberAccessGrantDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
 import {
-  Alert,
-  AlertDescription,
+  useToast,
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -66,11 +66,20 @@ export function OrganizationMemberGrants({
   readonly actorId: string;
 }) {
   const { t } = useI18n();
+  const toast = useToast();
   const grants = useMemberGrantsQuery(organizationId, actorId, true);
   const competitionsQuery = useOrganizationCompetitionsQuery(organizationId);
   const competitions = competitionsQuery.data?.competitions ?? [];
   const revoke = useRevokeMemberGrantMutation(organizationId, actorId);
   const titleId = useId();
+  function onRevoked() {
+    toast.show({
+      id: "member-grant",
+      variant: "success",
+      title: t("organizations.members.grants.revoke.done"),
+    });
+  }
+  const [granting, setGranting] = useState(false);
   return (
     <section {...applyStyles(styles.section)} aria-labelledby={titleId}>
       <SectionTitle as="h3" id={titleId}>
@@ -80,13 +89,8 @@ export function OrganizationMemberGrants({
         <GrantFailureAlert
           error={revoke.error}
           organizationId={organizationId}
-          retry={() => revoke.mutate(revoke.variables)}
+          retry={() => revoke.mutate(revoke.variables, { onSuccess: onRevoked })}
         />
-      ) : null}
-      {revoke.isSuccess ? (
-        <Alert variant="success">
-          <AlertDescription>{t("organizations.members.grants.revoke.done")}</AlertDescription>
-        </Alert>
       ) : null}
       {grants.isPending ? (
         <Caption>{t("organizations.members.grants.loading")}</Caption>
@@ -110,23 +114,43 @@ export function OrganizationMemberGrants({
             key={group.kind === "competition" ? group.competitionId : group.kind}
             onRevoke={async (grant) => {
               revoke.reset();
-              await revoke.mutateAsync(grant).catch(() => undefined);
+              await revoke.mutateAsync(grant, { onSuccess: onRevoked }).catch(() => undefined);
             }}
           />
         ))
       )}
-      <GrantPermissionForm
-        actorId={actorId}
-        competitions={
-          competitionsQuery.isPending
-            ? { kind: "loading" }
-            : competitionsQuery.isError
-              ? { kind: "error", retry: () => void competitionsQuery.refetch() }
-              : { kind: "data", items: competitions }
-        }
-        onChange={() => revoke.reset()}
-        organizationId={organizationId}
-      />
+      <div>
+        <Button
+          dense
+          type="button"
+          variant={granting ? "ghost" : "outline"}
+          aria-expanded={granting}
+          onClick={() => setGranting(!granting)}
+        >
+          {granting ? (
+            t("common.cancel")
+          ) : (
+            <>
+              <PlusIcon aria-hidden />
+              {t("organizations.members.grants.form.title")}
+            </>
+          )}
+        </Button>
+      </div>
+      {granting ? (
+        <GrantPermissionForm
+          actorId={actorId}
+          competitions={
+            competitionsQuery.isPending
+              ? { kind: "loading" }
+              : competitionsQuery.isError
+                ? { kind: "error", retry: () => void competitionsQuery.refetch() }
+                : { kind: "data", items: competitions }
+          }
+          onChange={() => revoke.reset()}
+          organizationId={organizationId}
+        />
+      ) : null}
     </section>
   );
 }
@@ -211,6 +235,7 @@ function RevokeGrantDialog({
       <AlertDialogTrigger
         render={
           <Button
+            dense
             aria-label={t("organizations.members.grants.revoke.label", { permission, scope })}
             variant="outline"
           />
@@ -219,17 +244,18 @@ function RevokeGrantDialog({
         {t("organizations.members.grants.revoke.trigger")}
       </AlertDialogTrigger>
       <AlertDialogContent>
-        <AlertDialogHeader>
+        <AlertDialogHeader icon={<ShieldSlashIcon size={21} />} tone="danger">
           <AlertDialogTitle>{t("organizations.members.grants.revoke.title")}</AlertDialogTitle>
           <AlertDialogDescription>
             {t("organizations.members.grants.revoke.description", { permission, scope })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending} render={<Button variant="ghost" />}>
+          <AlertDialogCancel disabled={pending} render={<Button dense variant="ghost" />}>
             {t("common.cancel")}
           </AlertDialogCancel>
           <Button
+            dense
             disabled={pending}
             onClick={async () => {
               setPending(true);

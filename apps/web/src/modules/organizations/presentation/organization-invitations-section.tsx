@@ -1,12 +1,13 @@
-import { useId, useState } from "react";
+import { LoadMore } from "@/shared/presentation/pagination/load-more.tsx";
+import { useState } from "react";
 import {
   organizationInvitationStatusSchema,
   type OrganizationInvitationDto,
   type OrganizationInvitationStatusDto,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
-import * as stylex from "@stylexjs/stylex";
+import { EnvelopeSimpleIcon, LinkSimpleIcon } from "@phosphor-icons/react";
+import { sectionStyles } from "./organization-invitations-section.styles.ts";
 import {
   Alert,
   AlertDescription,
@@ -21,19 +22,14 @@ import {
   Badge,
   Button,
   Caption,
-  Card,
-  CardContent,
-  CardHeader,
   ChoiceGroup,
   ChoiceGroupItem,
-  Heading,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-  typography,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -68,13 +64,6 @@ export type InvitationsMoreState =
   | { readonly kind: "pending" }
   | { readonly kind: "error"; readonly retry: () => void };
 
-const sectionStyles = stylex.create({
-  filters: { display: "flex", flexWrap: "wrap", gap: "0.5rem" },
-  actions: { width: "8rem", textAlign: "end" },
-  dialogBody: { display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem" },
-  more: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem" },
-});
-
 function recipientText(invitation: OrganizationInvitationDto, t: Translator): string {
   return invitation.email ?? t("organizations.members.invitations.link");
 }
@@ -95,10 +84,10 @@ export function OrganizationInvitationsSection({
   more = { kind: "none" },
 }: OrganizationInvitationsSectionProps) {
   const { t, locale } = useI18n();
-  const headingId = useId();
+
   const [revoking, setRevoking] = useState<OrganizationInvitationDto | null>(null);
   const [revoked, setRevoked] = useState(false);
-  const actionsCell = applyStyles(sectionStyles.actions);
+
   const showFilters = state.kind !== "denied" && state.kind !== "unavailable";
 
   function changeStatus(next: OrganizationInvitationStatusDto) {
@@ -107,97 +96,101 @@ export function OrganizationInvitationsSection({
   }
 
   return (
-    <Card
-      aria-labelledby={headingId}
+    <section
       id={INVITATIONS_SECTION_ID}
-      {...applyStyles(styles.panel, styles.history)}
+      aria-label={t("organizations.members.invitations.title")}
+      {...applyStyles(styles.content)}
     >
-      <CardHeader className={styles.header}>
-        <Heading className={typography.title} id={headingId}>
-          {t("organizations.members.invitations.title")}
-        </Heading>
-        <Caption>{t("organizations.members.invitations.description")}</Caption>
-      </CardHeader>
-      <CardContent className={styles.content}>
-        {showFilters ? (
-          <ChoiceGroup<OrganizationInvitationStatusDto>
-            aria-label={t("organizations.members.invitations.statusFilter")}
-            className={sectionStyles.filters}
-            onValueChange={changeStatus}
-            value={status}
-          >
-            {organizationInvitationStatusSchema.options.map((option) => (
-              <ChoiceGroupItem appearance="pill" key={option} value={option}>
-                {t(`organizations.members.invitations.status.${option}`)}
-              </ChoiceGroupItem>
-            ))}
-          </ChoiceGroup>
-        ) : null}
-        {revoked ? (
-          <Caption role="status">{t("organizations.members.invitations.revoked")}</Caption>
-        ) : null}
-        {state.kind !== "data" ? (
-          <MembersSectionFeedback area="invitations" state={state} />
-        ) : (
-          <>
-            <MembersRefreshNotice state={state} />
-            {state.items.length === 0 ? (
-              status === "pending" ? (
-                <MembersEmptyState
-                  title={t("organizations.members.invitations.emptyTitle")}
-                  description={t("organizations.members.invitations.empty")}
-                  icon={<EnvelopeSimpleIcon aria-hidden="true" {...applyStyles(styles.icon)} />}
-                />
-              ) : (
-                <MembersEmptyState
-                  title={t("organizations.members.invitations.noMatches", {
-                    status: t(`organizations.members.invitations.status.${status}`),
-                  })}
-                  description={t("organizations.members.invitations.noMatchesHint")}
-                  action={
-                    <Button onClick={() => changeStatus("pending")} type="button" variant="outline">
-                      {t("organizations.members.invitations.showPending")}
-                    </Button>
-                  }
-                />
-              )
+      {showFilters ? (
+        <ChoiceGroup<OrganizationInvitationStatusDto>
+          aria-label={t("organizations.members.invitations.statusFilter")}
+          className={sectionStyles.filters}
+          onValueChange={changeStatus}
+          value={status}
+        >
+          {organizationInvitationStatusSchema.options.map((option) => (
+            <ChoiceGroupItem
+              dense
+              className={sectionStyles.filter}
+              appearance="pill"
+              key={option}
+              value={option}
+            >
+              {t(`organizations.members.invitations.status.${option}`)}
+            </ChoiceGroupItem>
+          ))}
+        </ChoiceGroup>
+      ) : null}
+      {revoked ? (
+        <Caption role="status">{t("organizations.members.invitations.revoked")}</Caption>
+      ) : null}
+      {state.kind !== "data" ? (
+        <MembersSectionFeedback area="invitations" state={state} />
+      ) : (
+        <>
+          <MembersRefreshNotice state={state} />
+          {state.items.length === 0 ? (
+            status === "pending" ? (
+              <MembersEmptyState
+                title={t("organizations.members.invitations.emptyTitle")}
+                description={t("organizations.members.invitations.empty")}
+                visual={EnvelopeSimpleIcon}
+              />
             ) : (
-              <Table
-                aria-labelledby={headingId}
-                containerClassName={styles.tableContainer}
-                containerLabelledBy={headingId}
-                dense
-                {...applyStyles(styles.table)}
-              >
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">
-                      {t("organizations.members.invitations.recipient")}
+              <MembersEmptyState
+                visual="filtered"
+                title={t("organizations.members.invitations.noMatches", {
+                  status: t(`organizations.members.invitations.status.${status}`),
+                })}
+                description={t("organizations.members.invitations.noMatchesHint")}
+                action={
+                  <Button
+                    dense
+                    onClick={() => changeStatus("pending")}
+                    type="button"
+                    variant="outline"
+                  >
+                    {t("organizations.members.invitations.showPending")}
+                  </Button>
+                }
+              />
+            )
+          ) : (
+            <Table
+              aria-label={t("organizations.members.invitations.title")}
+              containerTabIndex={-1}
+              className={sectionStyles.table}
+            >
+              <TableHeader className={sectionStyles.head}>
+                <TableRow>
+                  <TableHead scope="col">
+                    {t("organizations.members.invitations.recipient")}
+                  </TableHead>
+                  <TableHead scope="col">{t("organizations.members.roleFilter")}</TableHead>
+                  <TableHead scope="col">
+                    {t("organizations.members.invitations.createdAt")}
+                  </TableHead>
+                  <TableHead scope="col">
+                    {t("organizations.members.invitations.expiresAt")}
+                  </TableHead>
+                  {status === "pending" ? (
+                    <TableHead className={sectionStyles.actions} scope="col">
+                      {t("organizations.members.actions")}
                     </TableHead>
-                    <TableHead scope="col">{t("organizations.members.roleFilter")}</TableHead>
-                    <TableHead scope="col">
-                      {t("organizations.members.invitations.createdAt")}
-                    </TableHead>
-                    <TableHead scope="col">
-                      {t("organizations.members.invitations.expiresAt")}
-                    </TableHead>
-                    {status === "pending" ? (
-                      <TableHead
-                        className={actionsCell.className}
-                        scope="col"
-                        style={actionsCell.style}
-                      >
-                        {t("organizations.members.actions")}
-                      </TableHead>
-                    ) : null}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {state.items.map((invitation) => {
-                    const usage = usageText(invitation, t);
-                    return (
-                      <TableRow key={invitation.id}>
-                        <TableCell>
+                  ) : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody className={sectionStyles.body}>
+                {state.items.map((invitation) => {
+                  const Icon = invitation.email ? EnvelopeSimpleIcon : LinkSimpleIcon;
+                  const usage = usageText(invitation, t);
+                  return (
+                    <TableRow key={invitation.id} className={sectionStyles.row}>
+                      <TableCell className={sectionStyles.cell}>
+                        <div {...applyStyles(styles.identity)}>
+                          <span {...applyStyles(sectionStyles.icon)}>
+                            <Icon aria-hidden size={16} />
+                          </span>
                           <div {...applyStyles(styles.copy)}>
                             <span {...applyStyles(styles.name)}>
                               {recipientText(invitation, t)}
@@ -211,50 +204,59 @@ export function OrganizationInvitationsSection({
                               <Caption {...applyStyles(styles.secondary)}>{usage}</Caption>
                             ) : null}
                           </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className={sectionStyles.meta}>
+                        <Badge>{t(`shell.workspace.role.${invitation.role}`)}</Badge>
+                      </TableCell>
+                      <TableCell className={sectionStyles.meta}>
+                        <span {...applyStyles(sectionStyles.label)}>
+                          {t("organizations.members.invitations.createdAt")}{" "}
+                        </span>
+                        <time dateTime={invitation.createdAt}>
+                          {formatMemberDate(invitation.createdAt, locale, true)}
+                        </time>
+                      </TableCell>
+                      <TableCell className={sectionStyles.meta}>
+                        <span {...applyStyles(sectionStyles.label)}>
+                          {t("organizations.members.invitations.expiresAt")}{" "}
+                        </span>
+                        <time dateTime={invitation.expiresAt}>
+                          {formatMemberDate(invitation.expiresAt, locale)}
+                        </time>
+                      </TableCell>
+                      {status === "pending" ? (
+                        <TableCell className={sectionStyles.actions}>
+                          {invitation.status === "pending" ? (
+                            <Button
+                              dense
+                              aria-label={t("organizations.members.invitations.revokeFor", {
+                                recipient: recipientText(invitation, t),
+                                reference: invitationReference(invitation.id),
+                              })}
+                              onClick={() => {
+                                setRevoked(false);
+                                setRevoking(invitation);
+                              }}
+                              type="button"
+                              variant="ghost"
+                              className={sectionStyles.revoke}
+                            >
+                              {t("organizations.members.invitations.revoke")}
+                            </Button>
+                          ) : null}
                         </TableCell>
-                        <TableCell>
-                          <Badge>{t(`shell.workspace.role.${invitation.role}`)}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <time dateTime={invitation.createdAt} {...applyStyles(styles.date)}>
-                            {formatMemberDate(invitation.createdAt, locale, true)}
-                          </time>
-                        </TableCell>
-                        <TableCell>
-                          <time dateTime={invitation.expiresAt} {...applyStyles(styles.date)}>
-                            {formatMemberDate(invitation.expiresAt, locale)}
-                          </time>
-                        </TableCell>
-                        {status === "pending" ? (
-                          <TableCell className={actionsCell.className} style={actionsCell.style}>
-                            {invitation.status === "pending" ? (
-                              <Button
-                                aria-label={t("organizations.members.invitations.revokeFor", {
-                                  recipient: recipientText(invitation, t),
-                                  reference: invitationReference(invitation.id),
-                                })}
-                                onClick={() => {
-                                  setRevoked(false);
-                                  setRevoking(invitation);
-                                }}
-                                type="button"
-                                variant="outline"
-                              >
-                                {t("organizations.members.invitations.revoke")}
-                              </Button>
-                            ) : null}
-                          </TableCell>
-                        ) : null}
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            )}
-            <InvitationsMore more={more} />
-          </>
-        )}
-      </CardContent>
+                      ) : null}
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+          <InvitationsMore more={more} count={state.items.length} />
+        </>
+      )}
+
       <AlertDialog
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
@@ -276,11 +278,17 @@ export function OrganizationInvitationsSection({
           ) : null}
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </section>
   );
 }
 
-function InvitationsMore({ more }: { readonly more: InvitationsMoreState }) {
+function InvitationsMore({
+  more,
+  count,
+}: {
+  readonly more: InvitationsMoreState;
+  readonly count: number;
+}) {
   const { t } = useI18n();
   switch (more.kind) {
     case "none":
@@ -289,7 +297,7 @@ function InvitationsMore({ more }: { readonly more: InvitationsMoreState }) {
       return (
         <div role="alert" {...applyStyles(sectionStyles.more)}>
           <Caption>{t("organizations.members.invitations.moreFailed")}</Caption>
-          <Button onClick={more.retry} type="button" variant="outline">
+          <Button dense onClick={more.retry} type="button" variant="outline">
             {t("organizations.members.invitations.retryMore")}
           </Button>
         </div>
@@ -297,19 +305,15 @@ function InvitationsMore({ more }: { readonly more: InvitationsMoreState }) {
     case "available":
     case "pending":
       return (
-        <div {...applyStyles(sectionStyles.more)}>
-          <Button
-            aria-busy={more.kind === "pending" || undefined}
-            disabled={more.kind === "pending"}
-            onClick={more.kind === "available" ? more.load : undefined}
-            type="button"
-            variant="outline"
-          >
-            {more.kind === "pending"
-              ? t("organizations.members.invitations.loadingMore")
-              : t("organizations.members.invitations.showMore")}
-          </Button>
-        </div>
+        <LoadMore
+          label={t("organizations.members.invitations.showMore")}
+          loadingLabel={t("organizations.members.invitations.loadingMore")}
+          summary={t("pagination.invitations", { count })}
+          loading={more.kind === "pending"}
+          onLoad={() => {
+            if (more.kind === "available") more.load();
+          }}
+        />
       );
     default: {
       const exhaustive: never = more;
@@ -354,7 +358,7 @@ function RevokeInvitationForm({
         void submit();
       }}
     >
-      <AlertDialogHeader>
+      <AlertDialogHeader icon={<EnvelopeSimpleIcon size={21} />} tone="danger">
         <AlertDialogTitle>{t("organizations.members.invitations.revokeTitle")}</AlertDialogTitle>
         <AlertDialogDescription>
           {invitation.email
@@ -375,10 +379,10 @@ function RevokeInvitationForm({
         </div>
       ) : null}
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={pending} render={<Button variant="ghost" />}>
+        <AlertDialogCancel disabled={pending} render={<Button dense variant="ghost" />}>
           {t("common.cancel")}
         </AlertDialogCancel>
-        <Button disabled={pending} type="submit" variant="destructive">
+        <Button dense disabled={pending} type="submit" variant="destructive">
           {pending
             ? t("organizations.members.invitations.revoking")
             : t("organizations.members.invitations.revokeConfirm")}

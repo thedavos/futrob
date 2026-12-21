@@ -1,29 +1,21 @@
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  Alert,
-  AlertDescription,
+  useToast,
   applyStyles,
   Button,
   Field,
   FieldDescription,
   FieldLabel,
   Heading,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { GrantFailureAlert } from "./member-grant-failure-alert.tsx";
 import { grantRequest } from "./member-grants-model.ts";
 import { useGrantMemberPermissionMutation } from "./organization-queries.ts";
-import { styles as memberStyles } from "./organization-members-sections.styles.ts";
+
 import {
   DELEGABLE_PERMISSION_GROUPS,
   permissionCopy,
@@ -56,6 +48,7 @@ export function GrantPermissionForm({
   readonly onChange: () => void;
 }) {
   const { t } = useI18n();
+  const toast = useToast();
   const grant = useGrantMemberPermissionMutation(organizationId, actorId);
   const [scopeDraft, setScopeDraft] = useState<string | null>(null);
   const [permission, setPermission] = useState<DelegablePermission | null>(null);
@@ -72,7 +65,11 @@ export function GrantPermissionForm({
     ? (scopeDraft ?? ORGANIZATION_SCOPE)
     : (scopeItems[0]?.value ?? ORGANIZATION_SCOPE);
   const permissionItems = DELEGABLE_PERMISSION_GROUPS.flatMap((group) =>
-    group.permissions.map((value) => ({ value, label: t(permissionCopy(value).label) })),
+    group.permissions.map((value) => ({
+      value,
+      label: t(permissionCopy(value).label),
+      group: t(group.label),
+    })),
   );
   const busy = grant.isPending || competitions.kind === "loading";
   const submit = () => {
@@ -87,9 +84,18 @@ export function GrantPermissionForm({
             ? { kind: "organization" }
             : { kind: "competition", competitionId: scope },
       }),
+      {
+        onSuccess: () => {
+          toast.show({
+            id: "member-grant",
+            variant: "success",
+            title: t("organizations.members.grants.form.done"),
+          });
+        },
+      },
     );
   };
-  const medium = applyStyles(memberStyles.mediumText);
+
   return (
     <form
       {...applyStyles(styles.form)}
@@ -109,7 +115,7 @@ export function GrantPermissionForm({
       ) : null}
       <Field name="organization-member-grant-scope">
         <FieldLabel>{t("organizations.members.grants.form.scope")}</FieldLabel>
-        <Select
+        <OptionSelect
           disabled={busy}
           items={scopeItems}
           onValueChange={(value) => {
@@ -119,52 +125,26 @@ export function GrantPermissionForm({
             onChange();
           }}
           value={scope}
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className={medium.className} style={medium.style}>
-            {scopeItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          dense
+        />
         <FieldDescription>{t("organizations.members.grants.form.scopeHint")}</FieldDescription>
       </Field>
       <Field name="organization-member-grant-permission">
         <FieldLabel>{t("organizations.members.grants.form.permission")}</FieldLabel>
-        <Select
+        <OptionSelect
+          dense
           disabled={grant.isPending}
           items={permissionItems}
           onValueChange={(value) => {
-            if (value === null) return;
-            setPermission(value);
+            const next = permissionItems.find((item) => item.value === value);
+            if (!next) return;
+            setPermission(next.value);
             grant.reset();
             onChange();
           }}
           value={permission}
-        >
-          <SelectTrigger>
-            <SelectValue
-              placeholder={t("organizations.members.grants.form.permissionPlaceholder")}
-            />
-          </SelectTrigger>
-          <SelectContent className={medium.className} style={medium.style}>
-            {DELEGABLE_PERMISSION_GROUPS.map((group, index) => (
-              <SelectGroup key={group.label}>
-                {index > 0 ? <SelectSeparator /> : null}
-                <SelectLabel>{t(group.label)}</SelectLabel>
-                {group.permissions.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {t(permissionCopy(value).label)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
+          placeholder={t("organizations.members.grants.form.permissionPlaceholder")}
+        />
         {permission === null ? null : (
           <FieldDescription>{t(permissionCopy(permission).description)}</FieldDescription>
         )}
@@ -172,13 +152,8 @@ export function GrantPermissionForm({
       {grant.isError ? (
         <GrantFailureAlert error={grant.error} organizationId={organizationId} retry={submit} />
       ) : null}
-      {grant.isSuccess ? (
-        <Alert variant="success">
-          <AlertDescription>{t("organizations.members.grants.form.done")}</AlertDescription>
-        </Alert>
-      ) : null}
       <div {...applyStyles(styles.actions)}>
-        <Button disabled={busy || permission === null || grant.isSuccess} type="submit">
+        <Button dense disabled={busy || permission === null || grant.isSuccess} type="submit">
           {t(
             grant.isPending
               ? "organizations.members.grants.form.pending"

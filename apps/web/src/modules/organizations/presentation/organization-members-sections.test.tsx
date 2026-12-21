@@ -26,34 +26,49 @@ function sections(
 const ready = { kind: "data" as const, items: MEMBERS_FIXTURE, refresh: { kind: "idle" as const } };
 
 describe("member selection", () => {
+  it("closes the selected member with its group and reopens matching groups on search", () => {
+    render(sections(ready));
+    const group = screen.getByRole("button", { name: /^Miembros\s*2$/ });
+    fireEvent.click(screen.getByRole("button", { name: /Lucía Pérez/ }));
+    fireEvent.click(group);
+    expect(group).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "Detalle del miembro" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Lucía Pérez/ })).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar miembros" }), {
+      target: { value: "lucia@" },
+    });
+    expect(screen.getByRole("button", { name: /Lucía Pérez/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
   it("clears filtered detail immediately and does not restore it when the filter clears", () => {
     render(sections(ready));
-    fireEvent.click(screen.getByRole("row", { name: /Lucía Pérez/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Lucía Pérez/ }));
     const detail = within(screen.getByRole("region", { name: "Detalle del miembro" }));
-    expect(detail.getByRole("heading", { name: "Lucía Pérez" })).toBeVisible();
-    const search = screen.getByRole("textbox", { name: "Buscar miembros" });
+    expect(detail.getByRole("heading", { name: "Accesos a competiciones" })).toBeVisible();
+    const search = screen.getByRole("searchbox", { name: "Buscar miembros" });
     fireEvent.change(search, { target: { value: "Ana" } });
-    expect(detail.queryByRole("heading", { name: "Lucía Pérez" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Detalle del miembro" })).toBeNull();
     fireEvent.change(search, { target: { value: "" } });
-    expect(detail.getByRole("heading", { name: "Selecciona un miembro" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Detalle del miembro" })).toBeNull();
   });
 
   it("clears detail when authorization is lost and keeps it cleared after data returns", () => {
     const view = render(sections(ready));
-    fireEvent.keyDown(screen.getByRole("row", { name: /Lucía Pérez/ }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /Lucía Pérez/ }));
     view.rerender(sections({ kind: "denied" }));
     expect(screen.queryByText("lucia@example.com")).toBeNull();
     view.rerender(sections(ready));
-    expect(screen.getByRole("heading", { name: "Selecciona un miembro" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Detalle del miembro" })).toBeNull();
   });
   it("renders restrictions, denied read bits, null roles and vice captain honestly", () => {
     render(sections({ ...ready, items: MEMBERS_ACCESS_FIXTURE }));
     expect(
-      within(screen.getByRole("row", { name: /Marcos Díaz/ })).getByText(
-        /^Acceso heredado con restricciones: Copa restringida \(Sin permiso de lectura\)/,
-      ),
+      within(screen.getByRole("button", { name: /Marcos Díaz/ })).getByText("Con restricciones"),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("row", { name: /Marcos Díaz/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Marcos Díaz/ }));
     const detail = within(screen.getByRole("region", { name: "Detalle del miembro" }));
     expect(detail.getByText("Acceso heredado con restricciones")).toBeVisible();
     expect(detail.getByText("Sin permiso de lectura")).toBeVisible();
@@ -68,7 +83,7 @@ describe("member selection", () => {
       access: { kind: "inherited-with-restriction" as const, competitions: [] },
     };
     render(sections({ ...ready, items: [restricted] }));
-    fireEvent.click(screen.getByRole("row", { name: /Ana Torres/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ana Torres/ }));
     const detail = within(screen.getByRole("region", { name: "Detalle del miembro" }));
     expect(detail.getByText("Acceso heredado con restricciones")).toBeVisible();
     expect(detail.getByText("No hay competiciones visibles para mostrar")).toBeVisible();
@@ -92,6 +107,7 @@ describe("invitations section", () => {
         more,
       }),
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Invitaciones" }));
     return {
       onStatusChange,
       section: within(screen.getByRole("region", { name: "Invitaciones" })),

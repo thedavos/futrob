@@ -1,4 +1,10 @@
 // @vitest-environment jsdom
+import {
+  createRootRoute,
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -9,7 +15,7 @@ import type {
   OrganizationRoleAssignmentDto,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { OrganizationMembersPage } from "./organization-members-page.tsx";
 import { OrganizationMembersSections } from "./organization-members-sections.tsx";
@@ -68,16 +74,16 @@ const ready = { kind: "data" as const, items: MEMBERS_FIXTURE, refresh: { kind: 
 
 function renderSections(manage: MemberAccessManagement) {
   render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+    <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
         <OrganizationMembersSections manage={manage} members={ready} />
       </QueryTestProvider>
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
 }
 
 async function selectLucia(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("row", { name: /Lucía Pérez/ }));
+  await user.click(screen.getByRole("button", { name: /Lucía Pérez/ }));
   return within(screen.getByRole("region", { name: "Detalle del miembro" }));
 }
 
@@ -87,6 +93,7 @@ describe("member role management", () => {
     renderSections({ organizationId: "org-1", roles: false, grants: false });
     const detail = await selectLucia(user);
 
+    expect(detail.queryByRole("button", { name: "Cambiar rol" })).toBeNull();
     expect(detail.queryByRole("combobox", { name: "Cambiar rol" })).toBeNull();
     expect(detail.queryByText("Permisos específicos")).toBeNull();
     expect(mocks.listMemberGrants).not.toHaveBeenCalled();
@@ -102,6 +109,7 @@ describe("member role management", () => {
     });
     renderSections({ organizationId: "org-1", roles: true, grants: false });
     const detail = await selectLucia(user);
+    await user.click(detail.getByRole("button", { name: "Cambiar rol" }));
     const save = detail.getByRole("button", { name: "Guardar rol" });
     expect(save).toBeDisabled();
 
@@ -109,7 +117,7 @@ describe("member role management", () => {
     await user.click(await screen.findByRole("option", { name: "Staff" }));
     await user.click(save);
 
-    expect(await detail.findByText("Rol actualizado")).toBeVisible();
+    expect(await screen.findByText("Rol actualizado")).toBeVisible();
     expect(mocks.changeMemberRole).toHaveBeenCalledWith("org-1", "member-lucia", {
       role: "staff",
     });
@@ -119,9 +127,10 @@ describe("member role management", () => {
     const user = userEvent.setup();
     mocks.changeMemberRole.mockRejectedValue(futrobApiError(409, "authorization.last_organizer"));
     renderSections({ organizationId: "org-1", roles: true, grants: false });
-    await user.click(screen.getByRole("row", { name: /Ana Torres/ }));
+    await user.click(screen.getByRole("button", { name: /Ana Torres/ }));
     const detail = within(screen.getByRole("region", { name: "Detalle del miembro" }));
 
+    await user.click(detail.getByRole("button", { name: "Cambiar rol" }));
     await user.click(detail.getByRole("combobox", { name: "Cambiar rol" }));
     await user.click(await screen.findByRole("option", { name: "Miembro" }));
     await user.click(detail.getByRole("button", { name: "Guardar rol" }));
@@ -137,6 +146,7 @@ describe("member role management", () => {
     renderSections({ organizationId: "org-1", roles: true, grants: false });
     const detail = await selectLucia(user);
 
+    await user.click(detail.getByRole("button", { name: "Cambiar rol" }));
     await user.click(detail.getByRole("combobox", { name: "Cambiar rol" }));
     await user.click(await screen.findByRole("option", { name: "Organizador" }));
     await user.click(detail.getByRole("button", { name: "Guardar rol" }));
@@ -169,21 +179,29 @@ describe("member role management", () => {
       createdAt: "2026-09-18T12:00:00.000Z",
     }));
     render(
-      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
         <QueryTestProvider>
-          <OrganizationMembersPage organizationId="org-1" />
+          <RouterProvider
+            router={createRouter({
+              routeTree: createRootRoute({
+                component: () => <OrganizationMembersPage organizationId="org-1" />,
+              }),
+              history: createMemoryHistory(),
+            })}
+          />
         </QueryTestProvider>
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
-    await user.click(await screen.findByRole("row", { name: /Lucía Pérez/ }));
+    await user.click(await screen.findByRole("button", { name: /Lucía Pérez/ }));
     const detail = within(screen.getByRole("region", { name: "Detalle del miembro" }));
+    await user.click(detail.getByRole("button", { name: "Cambiar rol" }));
     const role = detail.getByRole("combobox", { name: "Cambiar rol" });
 
     await user.click(role);
     await user.click(await screen.findByRole("option", { name: "Staff" }));
     await user.click(detail.getByRole("button", { name: "Guardar rol" }));
 
-    expect(await detail.findByText("Rol actualizado")).toBeVisible();
+    expect(await screen.findByText("Rol actualizado")).toBeVisible();
     await waitFor(() => expect(mocks.listMembers).toHaveBeenCalledTimes(2));
     expect(role).toHaveTextContent("Staff");
 

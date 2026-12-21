@@ -10,6 +10,7 @@ import {
   Button,
   Dialog,
   DialogClose,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -25,9 +26,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  useCopyToClipboard,
 } from "@futrob/ui";
 import { FutrobApiError } from "@futrob/sdk";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { buildInvitationShareUrl } from "./invitation-share-url.ts";
 import { invitationReference } from "./organization-members-model.ts";
@@ -41,7 +42,6 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: "1rem",
     minWidth: 0,
-    marginTop: "1rem",
   },
 });
 
@@ -55,11 +55,17 @@ export function OrganizationMemberInvitationDialog({
   const { t } = useI18n();
   return (
     <Dialog>
-      <DialogTrigger disabled={disabled} render={<Button />}>
+      <DialogTrigger
+        disabled={disabled}
+        render={<Button dense aria-label={t("organizations.members.invite")} />}
+      >
         <UserPlusIcon aria-hidden="true" />
-        {t("organizations.members.invite")}
+        <span {...applyStyles(memberStyles.fullLabel)}>{t("organizations.members.invite")}</span>
+        <span {...applyStyles(memberStyles.shortLabel)}>
+          {t("organizations.members.inviteShort")}
+        </span>
       </DialogTrigger>
-      <DialogContent className={memberStyles.mediumText}>
+      <DialogContent closeLabel={t("common.close")} className={memberStyles.mediumText}>
         <OrganizationMemberInvitationForm organizationId={organizationId} />
       </DialogContent>
     </Dialog>
@@ -70,7 +76,7 @@ function OrganizationMemberInvitationForm({ organizationId }: { readonly organiz
   const { t } = useI18n();
   const [role, setRole] = useState<CreateOrganizationInvitationRequest["role"]>("member");
   const invitation = useCreateOrganizationInvitationMutation(organizationId);
-  const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const { copyToClipboard, isCopied } = useCopyFeedback({ failure: "inline" });
   const [copyFailed, setCopyFailed] = useState(false);
   const roleItems = [
     { value: "member", label: t("shell.workspace.role.member") },
@@ -94,76 +100,79 @@ function OrganizationMemberInvitationForm({ organizationId }: { readonly organiz
         <DialogTitle>{t("organizations.members.invite")}</DialogTitle>
         <DialogDescription>{t("organizations.members.inviteDescription")}</DialogDescription>
       </DialogHeader>
-      <div {...applyStyles(styles.fields)}>
-        {invitation.error instanceof FutrobApiError && invitation.error.status === 402 ? (
-          <PlanUpsellAlert code={invitation.error.code} organizationId={organizationId} />
-        ) : invitation.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{t("organizations.members.inviteFailed")}</AlertDescription>
-          </Alert>
-        ) : null}
-        {created ? (
-          <>
-            <Alert variant="success">
-              <AlertDescription>
-                {t("organizations.members.inviteCreated", { reference: created.reference })}
-              </AlertDescription>
+      <DialogBody>
+        <div {...applyStyles(styles.fields)}>
+          {invitation.error instanceof FutrobApiError && invitation.error.status === 402 ? (
+            <PlanUpsellAlert code={invitation.error.code} organizationId={organizationId} />
+          ) : invitation.isError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{t("organizations.members.inviteFailed")}</AlertDescription>
             </Alert>
-            <Field name="organization-invitation-link">
-              <FieldLabel>{t("organizations.members.inviteLink")}</FieldLabel>
-              <Input readOnly value={created.url} />
-              <FieldDescription>{t("organizations.members.inviteLinkHint")}</FieldDescription>
-            </Field>
-            {copyFailed ? (
-              <Alert variant="destructive">
-                <AlertDescription>{t("organizations.members.copyFailed")}</AlertDescription>
+          ) : null}
+          {created ? (
+            <>
+              <Alert variant="success">
+                <AlertDescription>
+                  {t("organizations.members.inviteCreated", { reference: created.reference })}
+                </AlertDescription>
               </Alert>
-            ) : null}
-          </>
-        ) : (
-          <Field name="organization-invitation-role">
-            <FieldLabel>{t("organizations.members.role")}</FieldLabel>
-            <Select
-              disabled={invitation.isPending}
-              items={roleItems}
-              onValueChange={(value) => {
-                const parsed = organizationInviteRoleSchema.safeParse(value);
-                if (parsed.success) setRole(parsed.data);
-              }}
-              value={role}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className={medium.className} style={medium.style}>
-                {roleItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldDescription>
-              {t(
-                role === "member"
-                  ? "organizations.members.memberHint"
-                  : "organizations.members.staffHint",
-              )}
-            </FieldDescription>
-          </Field>
-        )}
-      </div>
+              <Field name="organization-invitation-link">
+                <FieldLabel>{t("organizations.members.inviteLink")}</FieldLabel>
+                <Input readOnly value={created.url} />
+                <FieldDescription>{t("organizations.members.inviteLinkHint")}</FieldDescription>
+              </Field>
+              {copyFailed ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{t("organizations.members.copyFailed")}</AlertDescription>
+                </Alert>
+              ) : null}
+            </>
+          ) : (
+            <Field name="organization-invitation-role">
+              <FieldLabel>{t("organizations.members.role")}</FieldLabel>
+              <Select
+                disabled={invitation.isPending}
+                items={roleItems}
+                onValueChange={(value) => {
+                  const parsed = organizationInviteRoleSchema.safeParse(value);
+                  if (parsed.success) setRole(parsed.data);
+                }}
+                value={role}
+              >
+                <SelectTrigger dense>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className={medium.className} style={medium.style}>
+                  {roleItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription>
+                {t(
+                  role === "member"
+                    ? "organizations.members.memberHint"
+                    : "organizations.members.staffHint",
+                )}
+              </FieldDescription>
+            </Field>
+          )}
+        </div>
+      </DialogBody>
       <DialogFooter>
-        <DialogClose render={<Button variant="ghost" />}>
+        <DialogClose render={<Button dense variant="ghost" />}>
           {created ? t("organizations.members.done") : t("common.cancel")}
         </DialogClose>
         {created ? (
-          <Button onClick={() => void copyInvitation()} type="button">
+          <Button dense onClick={() => void copyInvitation()} type="button">
             {isCopied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-            {isCopied ? t("organizations.members.copied") : t("organizations.members.copy")}
+            {t("organizations.members.copy")}
           </Button>
         ) : (
           <Button
+            dense
             disabled={invitation.isPending}
             onClick={() => invitation.mutate({ role, redeemPolicy: "single" })}
             type="button"

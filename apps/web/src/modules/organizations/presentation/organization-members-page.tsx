@@ -1,19 +1,12 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import type {
   OrganizationInvitationDto,
   OrganizationInvitationStatusDto,
 } from "@futrob/api-contracts";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
-import {
-  applyStyles,
-  Button,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderDescription,
-  PageHeaderTitle,
-} from "@futrob/ui";
+import { applyStyles, Button, Caption, PageHeaderTitle } from "@futrob/ui";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
@@ -35,7 +28,10 @@ import {
   useRevokeOrganizationInvitationMutation,
 } from "./organization-queries.ts";
 import { organizationMemberView } from "./organization-members-model.ts";
-import { OrganizationMembersSections } from "./organization-members-sections.tsx";
+import {
+  OrganizationMembersSections,
+  type MembersNavigation,
+} from "./organization-members-sections.tsx";
 import { styles as memberStyles } from "./organization-members-sections.styles.ts";
 
 const CAPABILITIES = {
@@ -48,12 +44,23 @@ const CAPABILITIES = {
 
 const styles = stylex.create({
   main: { width: "100%", minWidth: 0, containerType: "inline-size" },
-  header: { marginBottom: "1rem" },
+  header: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: "0.5rem",
+    marginBottom: "1rem",
+  },
   actions: {
-    gridColumnStart: { default: 1, "@container (min-width: 40rem)": 2 },
-    gridRowStart: { default: "auto", "@container (min-width: 40rem)": 1 },
-    gridRowEnd: { default: "auto", "@container (min-width: 40rem)": "span 3" },
-    justifyContent: { default: "flex-start", "@container (min-width: 40rem)": "flex-end" },
+    display: "flex",
+    alignItems: "center",
+    gap: { default: "0.375rem", "@container (min-width: 40rem)": "0.75rem" },
+  },
+  heading: { minWidth: 0, overflowWrap: "anywhere" },
+  audit: {
+    paddingInline: { default: 0, "@container (min-width: 40rem)": "0.875rem" },
+    minWidth: "2.75rem",
   },
 });
 
@@ -124,18 +131,33 @@ function invitationsMore(
   return { kind: "none" };
 }
 
-export function OrganizationMembersPage({ organizationId }: { readonly organizationId: string }) {
+export function OrganizationMembersPage({
+  organizationId,
+  organizationName,
+}: {
+  readonly organizationId: string;
+  readonly organizationName?: string;
+}) {
+  const invitationsOpen = useLocation({ select: (location) => location.hash === "invitations" });
+  const navigate = useNavigate();
   const { t } = useI18n();
   const access = useCapabilities({ organizationId }, CAPABILITIES);
   const ready = !access.loading && !access.unavailable;
   const [invitationStatus, setInvitationStatus] =
     useState<OrganizationInvitationStatusDto>("pending");
   const membersQuery = useOrganizationMembersQuery(organizationId, ready && access.members);
-  const invitationsQuery = useOrganizationInvitationsQuery(
+  const history = useOrganizationInvitationsQuery(
     organizationId,
     invitationStatus,
+    ready && access.invite && invitationStatus !== "pending",
+  );
+  const pending = useOrganizationInvitationsQuery(
+    organizationId,
+    "pending",
     ready && access.invite,
   );
+  const invitationsQuery = invitationStatus === "pending" ? pending : history;
+  const pendingData = invitationSectionData(pending.data?.pages);
   const revoke = useRevokeOrganizationInvitationMutation(organizationId);
   const members = sectionState(
     access,
@@ -152,9 +174,28 @@ export function OrganizationMembersPage({ organizationId }: { readonly organizat
   );
   return (
     <OrganizationMembersView
+      organizationName={organizationName}
+      navigation={{
+        invitationsOpen,
+        change: (show) => {
+          void navigate({
+            to: "/orgs/$orgId/settings/members",
+            params: { orgId: organizationId },
+            hash: show ? "invitations" : "",
+            resetScroll: false,
+            hashScrollIntoView: false,
+            replace: true,
+          });
+        },
+      }}
+      pendingCount={
+        ready && access.invite && pendingData?.kind === "data" && pendingData.items.length
+          ? String(pendingData.items.length) + (pending.hasNextPage ? "+" : "")
+          : undefined
+      }
       auditAllowed={ready && access.audit}
       invitations={
-        access.loading || access.unavailable || access.invite
+        ready && access.invite
           ? {
               state: sectionState(
                 access,
@@ -196,6 +237,9 @@ export function OrganizationMembersPage({ organizationId }: { readonly organizat
 
 export function OrganizationMembersView({
   organizationId,
+  organizationName,
+  navigation,
+  pendingCount,
   invite,
   auditAllowed = false,
   members = { kind: "unavailable" },
@@ -203,6 +247,9 @@ export function OrganizationMembersView({
   manage,
 }: {
   readonly organizationId: string;
+  readonly organizationName?: string;
+  readonly navigation?: MembersNavigation;
+  readonly pendingCount?: string;
   readonly invite: CanQuery;
   readonly auditAllowed?: boolean;
   readonly manage?: MemberAccessManagement;
@@ -213,13 +260,18 @@ export function OrganizationMembersView({
   const showInvite = invite.loading || invite.allowed;
   return (
     <main {...applyStyles(styles.main, memberStyles.mediumText)}>
-      <PageHeader className={styles.header}>
-        <PageHeaderTitle>{t("pages.organization.members.title")}</PageHeaderTitle>
-        <PageHeaderDescription>{t("pages.organization.members.subtitle")}</PageHeaderDescription>
+      <header {...applyStyles(styles.header)}>
+        <div {...applyStyles(styles.heading)}>
+          <PageHeaderTitle>{t("pages.organization.members.title")}</PageHeaderTitle>
+          {organizationName ? <Caption>{organizationName}</Caption> : null}
+        </div>
         {showInvite || auditAllowed ? (
-          <PageHeaderActions className={styles.actions}>
+          <div {...applyStyles(styles.actions)}>
             {auditAllowed ? (
               <Button
+                dense
+                className={styles.audit}
+                aria-label={t("organizations.members.auditLink")}
                 nativeButton={false}
                 render={
                   <Link params={{ orgId: organizationId }} to="/orgs/$orgId/settings/audit" />
@@ -228,7 +280,9 @@ export function OrganizationMembersView({
                 variant="outline"
               >
                 <ClockCounterClockwiseIcon aria-hidden="true" />
-                {t("organizations.members.auditLink")}
+                <span {...applyStyles(memberStyles.fullLabel)}>
+                  {t("organizations.members.auditLink")}
+                </span>
               </Button>
             ) : null}
             {showInvite ? (
@@ -237,11 +291,13 @@ export function OrganizationMembersView({
                 organizationId={organizationId}
               />
             ) : null}
-          </PageHeaderActions>
+          </div>
         ) : null}
-      </PageHeader>
+      </header>
       <OrganizationMembersSections
         key={organizationId}
+        navigation={navigation}
+        pendingCount={pendingCount}
         invitations={invitations}
         manage={manage}
         members={members}

@@ -14,7 +14,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { OrganizationMembersView } from "./organization-members-page.tsx";
 import { futrobApiError } from "@futrob/sdk/testing";
@@ -125,11 +125,14 @@ function MembersStoryView(args: StoryArgs) {
   const [invitationsRecovered, setInvitationsRecovered] = useState(false);
   const [status, setStatus] = useState<OrganizationInvitationStatusDto>("pending");
   const [revokedIds, setRevokedIds] = useState<readonly string[]>([]);
-  const invitationItems = INVITATIONS_FIXTURE.map((invitation) =>
+  const invitations = INVITATIONS_FIXTURE.map((invitation) =>
     revokedIds.includes(invitation.id) ? { ...invitation, status: "revoked" as const } : invitation,
-  ).filter((invitation) => invitation.status === status);
+  );
+  const invitationItems = invitations.filter((invitation) => invitation.status === status);
+  const pending = invitations.filter((invitation) => invitation.status === "pending").length;
   return (
     <OrganizationMembersView
+      pendingCount={pending && args.invitationsState !== "empty" ? String(pending) : undefined}
       auditAllowed={args.canReadAudit}
       invitations={
         args.invitationsState === "hidden"
@@ -159,6 +162,7 @@ function MembersStoryView(args: StoryArgs) {
         roles: args.canManageRoles,
         grants: args.canManageGrants,
       }}
+      organizationName="Liga Andina"
       organizationId={ORG}
       members={sectionState(
         membersRecovered ? "data" : args.membersState,
@@ -219,11 +223,11 @@ function MembersStoryShell(args: StoryArgs) {
   }, [args]);
   return (
     <QueryClientProvider client={client}>
-      <I18nProvider initialLocale={args.locale} persistLocale={async () => undefined}>
+      <PresentationTestProvider initialLocale={args.locale} persistLocale={async () => undefined}>
         <div {...applyStyles(styles.frame, args.narrow && styles.narrow)}>
           <RouterProvider router={router} />
         </div>
-      </I18nProvider>
+      </PresentationTestProvider>
     </QueryClientProvider>
   );
 }
@@ -262,9 +266,7 @@ export const Ready: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "Miembros y roles", level: 1 }),
     ).toBeVisible();
-    await expect(
-      canvas.getByText("Administra los miembros y sus accesos autorizados"),
-    ).toBeVisible();
+    await expect(canvas.getByText("Liga Andina")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Invitar miembro" })).toBeEnabled();
   },
 };
@@ -282,11 +284,7 @@ export const Narrow: Story = {
   args: { narrow: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const members = await canvas.findByRole("region", { name: "Miembros" });
-    const detail = await canvas.findByRole("region", { name: "Detalle del miembro" });
-    await expect(detail.getBoundingClientRect().top).toBeGreaterThan(
-      members.getBoundingClientRect().bottom,
-    );
+    await selectMember(canvasElement, /Lucía Pérez/);
     const main = canvas.getByRole("main");
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
   },
@@ -295,7 +293,8 @@ export const Narrow: Story = {
 async function selectMember(canvasElement: HTMLElement, name: RegExp) {
   const canvas = within(canvasElement);
   const members = within(await canvas.findByRole("region", { name: "Miembros" }));
-  await userEvent.click(await members.findByRole("row", { name }));
+  const trigger = await members.findByRole("button", { name });
+  if (trigger.getAttribute("aria-expanded") !== "true") await userEvent.click(trigger);
   return within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
 }
 
@@ -305,12 +304,15 @@ export const ManageRoles: Story = {
     const detail = await selectMember(canvasElement, /Lucía Pérez/);
     await expect(await detail.findByText("Editar la organización")).toBeVisible();
     await expect(detail.queryByText("organizations.update")).toBeNull();
+    await userEvent.click(detail.getByRole("button", { name: "Cambiar rol" }));
     await userEvent.click(detail.getByRole("combobox", { name: "Cambiar rol" }));
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole("option", { name: "Staff" }),
     );
     await userEvent.click(detail.getByRole("button", { name: "Guardar rol" }));
-    await expect(await detail.findByText("Rol actualizado")).toBeVisible();
+    await waitFor(() =>
+      expect(within(canvasElement.ownerDocument.body).getByText("Rol actualizado")).toBeVisible(),
+    );
   },
 };
 
@@ -321,6 +323,7 @@ async function openGrants(canvasElement: HTMLElement) {
 
 async function grantDisputeResolution(canvasElement: HTMLElement) {
   const grants = await openGrants(canvasElement);
+  await userEvent.click(grants.getByRole("button", { name: "Otorgar permiso" }));
   await userEvent.click(await grants.findByRole("combobox", { name: "Permiso" }));
   await userEvent.click(
     await within(canvasElement.ownerDocument.body).findByRole("option", {
@@ -338,6 +341,7 @@ export const GrantsByScope: Story = {
     await expect(await grants.findByRole("heading", { name: "Liga Apertura" })).toBeVisible();
     await expect(grants.getByRole("heading", { name: "Organización" })).toBeVisible();
     await expect(grants.getByText("Aprobar resultados y resolver disputas")).toBeVisible();
+    await userEvent.click(grants.getByRole("button", { name: "Otorgar permiso" }));
     await expect(grants.getByRole("combobox", { name: "Ámbito" })).toHaveTextContent(
       "Liga Apertura",
     );
@@ -349,7 +353,7 @@ export const GrantsByScopeEnglish: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const members = within(await canvas.findByRole("region", { name: "Members" }));
-    await userEvent.click(await members.findByRole("row", { name: /Lucía Pérez/ }));
+    await userEvent.click(await members.findByRole("button", { name: /Lucía Pérez/ }));
     await expect(await canvas.findByText("Approve results and resolve disputes")).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Organization" })).toBeVisible();
   },
@@ -361,7 +365,9 @@ export const GrantPermission: Story = {
     const grants = await openGrants(canvasElement);
     await expect(await grants.findByText("Sin permisos delegados")).toBeVisible();
     await grantDisputeResolution(canvasElement);
-    await expect(await grants.findByText("Permiso otorgado")).toBeVisible();
+    await waitFor(() =>
+      expect(within(canvasElement.ownerDocument.body).getByText("Permiso otorgado")).toBeVisible(),
+    );
     await expect(
       await grants.findByRole("button", {
         name: "Revocar «Aprobar resultados y resolver disputas» en Liga Apertura",
@@ -407,7 +413,9 @@ export const RevokeGrant: Story = {
     );
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("alertdialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Revocar permiso" }));
-    await expect(await grants.findByText("Permiso revocado")).toBeVisible();
+    await waitFor(() =>
+      expect(within(canvasElement.ownerDocument.body).getByText("Permiso revocado")).toBeVisible(),
+    );
   },
 };
 
@@ -434,6 +442,7 @@ export const LastOrganizerProtected: Story = {
   args: { canManageRoles: true, roleChange: "lastOrganizer" },
   play: async ({ canvasElement }) => {
     const detail = await selectMember(canvasElement, /Ana Torres/);
+    await userEvent.click(detail.getByRole("button", { name: "Cambiar rol" }));
     await userEvent.click(detail.getByRole("combobox", { name: "Cambiar rol" }));
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole("option", { name: "Miembro" }),
@@ -510,7 +519,7 @@ export const InvitationFailed: Story = {
     const dialog = await openInvitation(canvasElement);
     await userEvent.click(dialog.getByRole("button", { name: "Generar enlace" }));
     await expect(
-      await dialog.findByText("No pudimos crear la invitación. Inténtalo nuevamente."),
+      await dialog.findByText("No pudimos crear la invitación. Inténtalo de nuevo."),
     ).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Generar enlace" })).toBeEnabled();
   },
@@ -519,18 +528,18 @@ export const InvitationFailed: Story = {
 export const SelectMember: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
-    await expect(detail.getByRole("heading", { name: "Selecciona un miembro" })).toBeVisible();
+    await expect(canvas.queryByRole("region", { name: "Detalle del miembro" })).toBeNull();
     const member = within(await canvas.findByRole("region", { name: "Miembros" })).getByRole(
-      "row",
+      "button",
       {
         name: /Lucía Pérez/,
       },
     );
     await userEvent.click(member);
-    await expect(member).toHaveAttribute("aria-selected", "true");
-    await expect(detail.getByRole("heading", { name: "Lucía Pérez" })).toBeVisible();
-    await expect(detail.getByText("lucia@example.com")).toBeVisible();
+    const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
+    await expect(member).toHaveAttribute("aria-expanded", "true");
+    await expect(detail.getByRole("heading", { name: "Accesos a competiciones" })).toBeVisible();
+    await expect(within(member).getByText("lucia@example.com")).toBeVisible();
     await expect(detail.getByText("Liga Apertura")).toBeVisible();
     await expect(detail.getByText("Capitán")).toBeVisible();
     await expect(detail.getByText("Copa Futrob")).toBeVisible();
@@ -542,12 +551,12 @@ export const SelectWithKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const members = within(await canvas.findByRole("region", { name: "Miembros" }));
-    const row = members.getByRole("row", { name: /Lucía Pérez/ });
+    const row = members.getByRole("button", { name: /Lucía Pérez/ });
     row.focus();
     await userEvent.keyboard("{Enter}");
-    await expect(row).toHaveAttribute("aria-selected", "true");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
     const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
-    await expect(detail.getByRole("heading", { name: "Lucía Pérez" })).toBeVisible();
+    await expect(detail.getByRole("heading", { name: "Accesos a competiciones" })).toBeVisible();
   },
 };
 
@@ -555,18 +564,18 @@ export const SearchAndClear: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const members = within(await canvas.findByRole("region", { name: "Miembros" }));
-    const search = members.getByRole("textbox", { name: "Buscar miembros" });
+    const search = members.getByRole("searchbox", { name: "Buscar miembros" });
     await userEvent.type(search, "lucia");
-    await expect(members.getByRole("row", { name: /Lucía Pérez/ })).toBeVisible();
-    await expect(members.queryByRole("row", { name: /Ana Torres/ })).toBeNull();
+    await expect(members.getByRole("button", { name: /Lucía Pérez/ })).toBeVisible();
+    await expect(members.queryByRole("button", { name: /Ana Torres/ })).toBeNull();
     await userEvent.clear(search);
     await userEvent.type(search, "Sin coincidencias");
     await expect(members.getByRole("heading", { name: "No hay coincidencias" })).toBeVisible();
     await expect(members.getByRole("combobox", { name: "Rol" })).toBeVisible();
     await userEvent.click(members.getByRole("button", { name: "Limpiar filtros" }));
     await expect(search).toHaveValue("");
-    await expect(members.getByRole("row", { name: /Ana Torres/ })).toBeVisible();
-    await expect(members.getAllByRole("row")).toHaveLength(5);
+    await expect(members.getByRole("button", { name: /Ana Torres/ })).toBeVisible();
+    await expect(members.getAllByRole("heading", { level: 2 })).toHaveLength(3);
   },
 };
 
@@ -580,26 +589,21 @@ export const FilterRoles: Story = {
         name: "Staff",
       }),
     );
-    await expect(members.getByRole("row", { name: /Marcos Díaz/ })).toBeVisible();
-    await expect(members.queryByRole("row", { name: /Ana Torres/ })).toBeNull();
-    await expect(members.getAllByRole("row")).toHaveLength(2);
+    await expect(members.getByRole("button", { name: /Marcos Díaz/ })).toBeVisible();
+    await expect(members.queryByRole("button", { name: /Ana Torres/ })).toBeNull();
+    await expect(members.getAllByRole("heading", { level: 2 })).toHaveLength(1);
   },
 };
 
-export const ViewDetailsFromMenu: Story = {
+export const MemberWithoutEmail: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "Acciones de Diego Rojas" }));
-    await userEvent.click(
-      await within(canvasElement.ownerDocument.body).findByRole("menuitem", {
-        name: "Ver detalle",
-      }),
-    );
-    const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
-    await expect(detail.getByRole("heading", { name: "Diego Rojas" })).toBeVisible();
+    const detail = await selectMember(canvasElement, /Diego Rojas/);
+    await expect(
+      within(canvasElement).getByRole("button", { name: /Diego Rojas/ }),
+    ).toHaveTextContent("Correo no disponible");
     await expect(detail.getByText("Sin accesos asignados")).toBeVisible();
-    await expect(detail.getByText("Correo no disponible")).toBeVisible();
-    await expect(detail.getByText("Fecha no disponible")).toBeVisible();
+
+    await expect(detail.getByText(/Fecha no disponible/)).toBeVisible();
   },
 };
 
@@ -607,8 +611,9 @@ export const LoadingSections: Story = {
   args: { membersState: "loading", invitationsState: "loading" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Cargando miembros…")).toBeVisible();
-    await expect(canvas.getByText("Cargando invitaciones…")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Cargando miembros…")).toBeVisible());
+    await userEvent.click(canvas.getByRole("tab", { name: "Invitaciones" }));
+    await waitFor(() => expect(canvas.getByText("Cargando invitaciones…")).toBeVisible());
     await expect(canvas.queryByText("No hay miembros para mostrar")).toBeNull();
   },
 };
@@ -632,22 +637,25 @@ export const MembersError: Story = {
     const canvas = within(canvasElement);
     const members = within(await canvas.findByRole("region", { name: "Miembros" }));
     await expect(members.getByText("No se pudo cargar el listado de miembros.")).toBeVisible();
-    await expect(canvas.getByRole("cell", { name: /sofia@example.com/ })).toBeVisible();
+
     await userEvent.click(members.getByRole("button", { name: "Reintentar" }));
-    await expect(members.getByRole("row", { name: /Ana Torres/ })).toBeVisible();
+    await expect(members.getByRole("button", { name: /Ana Torres/ })).toBeVisible();
+    await userEvent.click(canvas.getByRole("tab", { name: "Invitaciones" }));
+    await expect(canvas.getByRole("cell", { name: /sofia@example.com/ })).toBeVisible();
   },
 };
-
 export const InvitationsError: Story = {
   args: { invitationsState: "error" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const invitations = within(await canvas.findByRole("region", { name: "Invitaciones" }));
+
     await expect(
-      within(await canvas.findByRole("region", { name: "Miembros" })).getByRole("row", {
+      within(await canvas.findByRole("region", { name: "Miembros" })).getByRole("button", {
         name: /Ana Torres/,
       }),
     ).toBeVisible();
+    await userEvent.click(canvas.getByRole("tab", { name: "Invitaciones" }));
+    const invitations = within(await canvas.findByRole("region", { name: "Invitaciones" }));
     await userEvent.click(invitations.getByRole("button", { name: "Reintentar" }));
     await expect(invitations.getByRole("row", { name: /sofia@example.com/ })).toBeVisible();
   },
@@ -655,6 +663,7 @@ export const InvitationsError: Story = {
 
 export const InvitationsFilteredEmpty: Story = {
   play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole("tab", { name: "Invitaciones" }));
     const invitations = within(
       await within(canvasElement).findByRole("region", { name: "Invitaciones" }),
     );
@@ -669,6 +678,7 @@ export const InvitationsFilteredEmpty: Story = {
 
 export const RevokeInvitation: Story = {
   play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole("tab", { name: "Invitaciones" }));
     const invitations = within(
       await within(canvasElement).findByRole("region", { name: "Invitaciones" }),
     );
@@ -689,6 +699,7 @@ export const RevokeInvitation: Story = {
 export const RevokeAlreadyDecided: Story = {
   args: { revoke: "alreadyDecided" },
   play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole("tab", { name: "Invitaciones" }));
     const invitations = within(
       await within(canvasElement).findByRole("region", { name: "Invitaciones" }),
     );
@@ -717,7 +728,7 @@ export const RefreshErrorWithData: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const members = within(await canvas.findByRole("region", { name: "Miembros" }));
-    await expect(members.getByRole("row", { name: /Lucía Pérez/ })).toBeVisible();
+    await expect(members.getByRole("button", { name: /Lucía Pérez/ })).toBeVisible();
     const warning = members.getByRole("alert");
     await expect(warning).toHaveAttribute("data-variant", "warning");
     await expect(warning).toHaveTextContent("Se muestran los últimos datos disponibles.");
@@ -727,7 +738,7 @@ export const RefreshErrorWithData: Story = {
         "No se pudo actualizar esta sección. Se muestran los últimos datos disponibles.",
       ),
     ).toBeNull();
-    await expect(members.getByRole("row", { name: /Lucía Pérez/ })).toBeVisible();
+    await expect(members.getByRole("button", { name: /Lucía Pérez/ })).toBeVisible();
   },
 };
 
@@ -738,7 +749,7 @@ export const RestrictedAccess: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const members = within(await canvas.findByRole("region", { name: "Miembros" }));
-    await userEvent.click(members.getByRole("row", { name: /Marcos Díaz/ }));
+    await userEvent.click(members.getByRole("button", { name: /Marcos Díaz/ }));
     const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
     await expect(detail.getByText("Acceso heredado con restricciones")).toBeVisible();
     await expect(detail.getByText("Sin permiso de lectura")).toBeVisible();
