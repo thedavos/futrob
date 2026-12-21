@@ -158,11 +158,23 @@ Los valores y ajustes opcionales de rate limits están documentados en `apps/api
 | `npm run preview`                                                     | Recompila y sirve la web con `apps/web/.dev.vars` local.         |
 | `npm run bundle:budget`                                               | Comprobar presupuestos del bundle tras el build.                 |
 | `npm run storybook`                                                   | Catálogo de componentes en `:6006`.                              |
+| `npm run visual:check`                                                | Revisar el diseño adaptable con Chromium y generar capturas.     |
 | `npm run storybook:build`                                             | Build estático de Storybook.                                     |
 | `npm run start -w @futrob/mobile`                                     | Iniciar Metro para móvil.                                        |
 | `npm run ios -w @futrob/mobile` / `npm run android -w @futrob/mobile` | Ejecutar el cliente nativo.                                      |
 | `npm run cli -- help`                                                 | Explorar comandos de dominio y API.                              |
 | `npm run cli -- domain-smoke`                                         | Smoke de dominio sin integraciones externas.                     |
+
+### Regresión visual de la web
+
+Con Chromium instalado (`npx playwright install chromium`), `npm run visual:check` compila
+Storybook y revisa siete anchos sin iniciar los servicios del producto. Detecta historias
+vacías, desbordamiento horizontal y títulos fuera del área visible o superpuestos a una
+acción. Para repetir el análisis de la misma compilación, ejecuta `node scripts/check-visual.mjs`.
+
+Abre `test-results/visual/index.html` para comparar las capturas. En CI, descarga el artefacto
+`visual-review` del cambio y el de la rama base. Los resultados se conservan siete días.
+Revisa manualmente las diferencias de tipografía, color y contenido entre capturas.
 
 ## Documentación y contribuciones
 

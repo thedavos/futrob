@@ -37,6 +37,7 @@
     "test:coverage": "vp test run --coverage",
     "typecheck": "vp run -r typecheck",
     "storybook": "npm run fetch:fonts && storybook dev -p 6006",
+    "visual:check": "npm run storybook:build && node scripts/check-visual.mjs",
     "storybook:build": "npm run fetch:fonts && storybook build",
     "ui:storybook": "npm run storybook",
     "ui:storybook:build": "npm run storybook:build",

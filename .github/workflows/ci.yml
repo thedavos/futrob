@@ -84,6 +84,27 @@ jobs:
           npm run test -- --run --project api apps/api/src/adapters/notifications
           apps/api/src/di/official-selection.composition.integration
 
+  visual:
+    name: Responsive layout & visual review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run generate:routes
+      - run: npx playwright install --with-deps chromium
+      - run: npm run visual:check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-review
+          path: test-results/visual/
+          retention-days: 7
+          if-no-files-found: warn
+
   build:
     name: Build & Bundle Budget
     runs-on: ubuntu-latest
