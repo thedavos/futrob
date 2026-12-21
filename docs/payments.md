@@ -16,7 +16,13 @@ La organización tiene una suscripción mensual. El organizador la gestiona en *
 | Stripe para todos   | `{"*":"stripe"}`                            |
 | Tres proveedores    | `{"PE":"culqi","US":"stripe","*":"paddle"}` |
 
-Se busca primero el código de país en mayúsculas y luego el comodín. La pantalla propone PE y permite editarlo. Un país sin ruta conserva la solicitud manual. Omitir la variable desactiva toda la integración, incluida la conciliación. Para suspender solo ventas nuevas configura `BILLING_ROUTES={}` y lista los proveedores anteriores separados por comas en `BILLING_LEGACY_PROVIDERS`. Conserva esas claves mientras haya pedidos abiertos. No hay reintento de cobro en otra pasarela.
+Se busca primero el código de país en mayúsculas y luego el comodín. La pantalla propone PE y permite editarlo. Un país sin ruta conserva la solicitud manual. No hay reintento de cobro en otra pasarela.
+
+### Pausa de ventas
+
+Antes de vaciar las rutas, reúne todas las pasarelas de `BILLING_ROUTES` y las que ya figuran en `BILLING_LEGACY_PROVIDERS`. Guarda la lista completa, sin duplicados y separada por comas, en `BILLING_LEGACY_PROVIDERS`. Aplica ese cambio junto con `BILLING_ROUTES={}`. Por ejemplo, si vendías con Stripe y Culqi y ya mantenías Paddle, usa `BILLING_LEGACY_PROVIDERS=stripe,culqi,paddle`.
+
+Conserva las credenciales, los precios y los webhooks de esas pasarelas aunque el último pedido se haya cerrado. Todavía pueden llegar disputas y reembolsos. Si falta la pasarela, la API responde `401` al aviso y el caso queda fuera de la cola. Omitir `BILLING_ROUTES` desactiva toda la integración, incluida la conciliación.
 
 ## Configuración de las pasarelas
 
@@ -77,11 +83,14 @@ Una interrupción entre la creación remota y el guardado local conserva la rese
 
 Conserva la migración `0083` y al menos una instancia de la API que concilie tanto pedidos personales como de organización. El conciliador anterior reserva el lote durante dos minutos y luego falla al leer el `organization_id` nulo de un pedido personal. Esto retrasa también los pedidos de organización del mismo lote.
 
-1. Pausa las ventas nuevas en la API compatible con `BILLING_ROUTES={}`. Incluye en `BILLING_LEGACY_PROVIDERS` todas las pasarelas con pedidos abiertos. Conserva sus credenciales, precios y webhooks. Omitir `BILLING_ROUTES` detendría la conciliación.
+1. Aplica la [pausa de ventas](#pausa-de-ventas) en la API compatible. Comprueba que `BILLING_LEGACY_PROVIDERS` incluya tanto las pasarelas de las rutas anteriores como las que ya estaban en la lista, incluso si solo tienen pedidos cerrados.
 2. Revierte la web por separado si es necesario. Si debes revertir la API, usa una versión que conserve la facturación de Player Plus. Retira las réplicas incompatibles de la cola antes de activar pedidos personales, incluso durante un despliegue gradual. Quitarles el tráfico HTTP no detiene su conciliador.
 3. Si una réplica antigua ya reservó un lote, retírala y deja que venza la reserva. Comprueba que la API compatible procese ambos tipos de pedido y que cese `billing.reconciliation.failed`. Restablece las rutas de venta cuando la web y la API vuelvan a ser compatibles.
 
-Para verificar el conciliador de la versión candidata, apunta `TEST_DATABASE_URL` a PostgreSQL aislado y ejecuta `npm run test -- --run --project api payments.postgres.integration.test.ts -t "while sales are paused"`. Confirma que la prueba seleccionada pase. Simula dos sesiones de Stripe vencidas y comprueba que se cierren ambos pedidos en una sola pasada, uno de Player Plus y otro de Pro.
+Para verificar la versión candidata, apunta `TEST_DATABASE_URL` a PostgreSQL aislado y ejecuta `npm run test -- --run --project api payments.postgres.integration.test.ts -t "while sales are paused"`. Confirma que pasen las dos pruebas con Stripe simulado.
+
+- El conciliador cierra en una sola pasada dos sesiones vencidas, una de Player Plus y otra de Pro.
+- Un aviso firmado de disputa por un pedido cerrado de Player Plus recibe `204`. El superusuario ve el caso abierto en **Disputas y reembolsos** con la referencia del recibo original.
 
 ### Validación antes de producción
 

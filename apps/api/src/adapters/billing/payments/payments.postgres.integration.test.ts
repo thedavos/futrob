@@ -25,6 +25,24 @@ import { signedNotification } from "./transport.ts";
 import { recordNotice } from "./notices.ts";
 import { stripe } from "./stripe.ts";
 
+const pausedStripe = {
+  BILLING_MODE: "test",
+  BILLING_ROUTES: "{}",
+  BILLING_LEGACY_PROVIDERS: "stripe",
+  STRIPE_PRICE_PRO_MONTHLY: "price_pro",
+  STRIPE_PRICE_LEAGUE_MONTHLY: "price_league",
+  STRIPE_PRICE_PLAYER_PLUS_MONTHLY: "price_plus",
+  STRIPE_SECRET_KEY: "sk_test_fake",
+  STRIPE_WEBHOOK_SECRET: "whsec_fake",
+};
+
+function stripeSignature(body: string, time: number, secret: string) {
+  const mac = createHmac("sha256", secret)
+    .update(time + "." + body)
+    .digest("hex");
+  return "t=" + time + ",v1=" + mac;
+}
+
 const db = process.env.TEST_DATABASE_URL;
 describe.skipIf(!db)("subscription reconciliation", () => {
   let isolated: IsolatedSchema;
@@ -54,23 +72,10 @@ describe.skipIf(!db)("subscription reconciliation", () => {
               ('team',NULL,'league','stripe','PE','pro','price_pro','pending','cs_pro')`,
     );
     const inspected: string[] = [];
-    const payments = paymentSettings(
-      {
-        BILLING_MODE: "test",
-        BILLING_ROUTES: "{}",
-        BILLING_LEGACY_PROVIDERS: "stripe",
-        STRIPE_PRICE_PRO_MONTHLY: "price_pro",
-        STRIPE_PRICE_LEAGUE_MONTHLY: "price_league",
-        STRIPE_PRICE_PLAYER_PLUS_MONTHLY: "price_plus",
-        STRIPE_SECRET_KEY: "sk_test_fake",
-        STRIPE_WEBHOOK_SECRET: "whsec_fake",
-      },
-      "https://futrob.test",
-      async (input) => {
-        inspected.push(new URL(String(input)).pathname);
-        return Response.json({ status: "expired", subscription: null });
-      },
-    );
+    const payments = paymentSettings(pausedStripe, "https://futrob.test", async (input) => {
+      inspected.push(new URL(String(input)).pathname);
+      return Response.json({ status: "expired", subscription: null });
+    });
     const { modules } = buildAppWithModules(stubFetch, [], { pool, payments });
     await modules.billing.payments?.reconcile(() => {
       throw new Error("Mixed batch reconciliation failed");
@@ -83,6 +88,62 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       { id: "personal", phase: "closed" },
       { id: "team", phase: "closed" },
     ]);
+  });
+
+  it("queues a dispute for a closed Player Plus order while sales are paused", async ({
+    onTestFinished,
+  }) => {
+    const history = await createIsolatedSchema(db!, "paused_disputes");
+    onTestFinished(() => history.drop());
+    const { pool } = history;
+    await migrateIsolatedSchema(pool);
+    await seedActors(pool, "player", "admin");
+    await pool.query(
+      `INSERT INTO billing_orders(id,actor_id,provider,country,plan_key,price_id,phase)
+         VALUES ('past','player','stripe','PE','player_premium','price_plus','closed');
+       INSERT INTO billing_receipts(order_id,reference,amount,currency,paid_at)
+         VALUES ('past','in_plus',300,'USD','2026-11-01');
+       INSERT INTO billing_payment_evidence(order_id,reference,provider,plan_key,price_id,paid_until,charge_id)
+         VALUES ('past','in_plus','stripe','player_premium','price_plus','2026-12-01','ch_plus')`,
+    );
+    const now = new Date("2026-12-10T12:00:00Z");
+    const { app, modules } = buildAppWithModules(stubFetch, [], {
+      pool,
+      clock: { now: () => now },
+      payments: paymentSettings(pausedStripe, "https://futrob.test", stubFetch),
+    });
+    const time = now.getTime() / 1000;
+    const body = JSON.stringify({
+      type: "charge.dispute.created",
+      id: "evt_plus",
+      created: time,
+      data: {
+        object: {
+          id: "dp_plus",
+          charge: "ch_plus",
+          status: "needs_response",
+          amount: 300,
+          currency: "usd",
+        },
+      },
+    });
+    const response = await app.request("/api/v1/billing/webhooks/stripe", {
+      method: "POST",
+      body,
+      headers: {
+        "stripe-signature": stripeSignature(body, time, pausedStripe.STRIPE_WEBHOOK_SECRET),
+      },
+    });
+    expect(response.status).toBe(204);
+    await modules.authorization.bootstrapInitialSuperuser(asActorId("admin"));
+    const queue = await app.request("/api/v1/billing/disputes", {
+      method: "POST",
+      headers: serviceHeaders("admin"),
+      body: JSON.stringify({ action: "list" }),
+    });
+    expect(await parseResponse(disputeResultSchema, queue)).toMatchObject({
+      cases: [{ externalId: "dp_plus", status: "open", reference: "in_plus" }],
+    });
   });
 
   it("serializes checkout, authenticates notifications and grants only a paid period", async () => {
@@ -251,14 +312,12 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       data: { object: { metadata: { order: orderId } } },
     });
     const time = now.getTime() / 1000;
-    const signature = createHmac("sha256", "secret")
-      .update(time + "." + body)
-      .digest("hex");
+    const signature = stripeSignature(body, time, "secret");
     const hook = (value: string) =>
       app.request("/api/v1/billing/webhooks/stripe", {
         method: "POST",
         body: value,
-        headers: { "stripe-signature": "t=" + time + ",v1=" + signature },
+        headers: { "stripe-signature": signature },
       });
     expect((await hook(body + " ")).status).toBe(401);
     status = "active";
@@ -470,13 +529,10 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     const sendNotice = async (event: typeof notice) => {
       const payload = JSON.stringify(event);
       const when = now.getTime() / 1000;
-      const mac = createHmac("sha256", "secret")
-        .update(when + "." + payload)
-        .digest("hex");
       const response = await app.request("/api/v1/billing/webhooks/stripe", {
         method: "POST",
         body: payload,
-        headers: { "stripe-signature": "t=" + when + ",v1=" + mac },
+        headers: { "stripe-signature": stripeSignature(payload, when, "secret") },
       });
       expect(response.status).toBe(204);
     };
