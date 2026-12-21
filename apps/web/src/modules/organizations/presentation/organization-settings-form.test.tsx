@@ -152,8 +152,14 @@ function renderForm(stored: OrganizationProfileDto = profile, canEdit = true) {
 }
 
 const nameField = () => screen.getByRole("textbox", { name: "Nombre de la organización" });
-const slugField = () => screen.getByRole("textbox", { name: "Slug" });
-const saveButton = () => screen.getByRole("button", { name: "Guardar cambios" });
+const slugField = () => screen.getByRole("textbox", { name: "Dirección pública" });
+const reviewButton = () => screen.getByRole("button", { name: "Revisar cambios" });
+
+async function confirmChanges() {
+  fireEvent.click(reviewButton());
+  const dialog = await screen.findByRole("dialog", { name: "Revisar cambios" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
+}
 
 function pickFile(container: HTMLElement, file: File) {
   const input = container.querySelector<HTMLInputElement>('input[type="file"]');
@@ -171,13 +177,44 @@ describe("OrganizationSettingsForm", () => {
 
     expect(nameField()).toHaveValue("Liga Norte");
     expect(slugField()).toHaveValue("liga-norte");
-    expect(saveButton()).toBeDisabled();
+    expect(reviewButton()).toBeDisabled();
 
     fireEvent.change(nameField(), { target: { value: "Liga del Norte" } });
-    expect(saveButton()).toBeEnabled();
+    expect(reviewButton()).toBeEnabled();
 
     fireEvent.change(nameField(), { target: { value: "Liga Norte" } });
-    expect(saveButton()).toBeDisabled();
+    expect(reviewButton()).toBeDisabled();
+  });
+
+  it("reviews just the edits, keeps them on return and discards them without writing", async () => {
+    const { container } = renderForm();
+    fireEvent.change(nameField(), { target: { value: "Liga nueva" } });
+    fireEvent.change(slugField(), { target: { value: "nueva" } });
+    pickFile(container, new File(["png"], "escudo.png", { type: "image/png" }));
+    fireEvent.click(reviewButton());
+    const dialog = within(await screen.findByRole("dialog", { name: "Revisar cambios" }));
+    for (const text of [
+      "Liga Norte",
+      "Liga nueva",
+      "/liga-norte",
+      "/nueva",
+      "Monograma automático",
+      "escudo.png",
+    ])
+      expect(dialog.getByText(text)).toBeVisible();
+    expect(dialog.queryByText("Zona horaria")).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Volver" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(nameField()).toHaveValue("Liga nueva");
+    expect(slugField()).toHaveValue("nueva");
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(nameField()).toHaveValue(profile.name);
+    expect(slugField()).toHaveValue(profile.slug);
+    expect(screen.queryByRole("button", { name: "Quitar escudo" })).toBeNull();
+    expect(reviewButton()).toBeDisabled();
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+    expect(mocks.uploadLogo).not.toHaveBeenCalled();
+    expect(mocks.setLogo).not.toHaveBeenCalled();
   });
 
   it("sends only the fields that changed and confirms the save", async () => {
@@ -185,12 +222,12 @@ describe("OrganizationSettingsForm", () => {
     renderForm();
 
     fireEvent.change(nameField(), { target: { value: "  Liga del Norte " } });
-    fireEvent.click(saveButton());
+    await confirmChanges();
 
     expect(await screen.findByText("Cambios guardados.")).toBeVisible();
     expect(mocks.updateProfile).toHaveBeenCalledWith("org-1", { name: "Liga del Norte" });
     expect(mocks.checkSlug).not.toHaveBeenCalled();
-    expect(saveButton()).toBeDisabled();
+    expect(reviewButton()).toBeDisabled();
   });
 
   it("checks a changed slug against the organization itself and saves when it is free", async () => {
@@ -198,7 +235,7 @@ describe("OrganizationSettingsForm", () => {
     renderForm();
 
     fireEvent.change(slugField(), { target: { value: "Norte-FC" } });
-    fireEvent.click(saveButton());
+    await confirmChanges();
 
     await waitFor(() =>
       expect(mocks.updateProfile).toHaveBeenCalledWith("org-1", { slug: "norte-fc" }),
@@ -216,9 +253,9 @@ describe("OrganizationSettingsForm", () => {
 
     fireEvent.change(slugField(), { target: { value: "liga-sur" } });
     fireEvent.change(nameField(), { target: { value: "Liga del Norte" } });
-    fireEvent.click(saveButton());
+    fireEvent.click(reviewButton());
 
-    expect(await screen.findByText("Ese slug ya está en uso.")).toBeVisible();
+    expect(await screen.findByText("Esa dirección ya está en uso.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Usar «liga-sur-2»" })).toBeVisible();
     expect(mocks.updateProfile).not.toHaveBeenCalled();
     await waitFor(() => expect(slugField()).toHaveFocus());
@@ -231,9 +268,9 @@ describe("OrganizationSettingsForm", () => {
 
     fireEvent.change(slugField(), { target: { value: "liga-sur" } });
     fireEvent.change(nameField(), { target: { value: "Liga del Norte" } });
-    fireEvent.click(saveButton());
+    await confirmChanges();
 
-    expect(await screen.findByText("Ese slug ya está en uso.")).toBeVisible();
+    expect(await screen.findByText("Esa dirección ya está en uso.")).toBeVisible();
     expect(nameField()).toHaveValue("Liga del Norte");
     expect(screen.queryByText("Cambios guardados.")).toBeNull();
   });
@@ -243,7 +280,7 @@ describe("OrganizationSettingsForm", () => {
     renderForm();
 
     fireEvent.change(nameField(), { target: { value: "Liga Sur" } });
-    fireEvent.click(saveButton());
+    await confirmChanges();
 
     expect(await screen.findByText("Ese nombre ya está en uso. Elige otro.")).toBeVisible();
     await waitFor(() => expect(nameField()).toHaveFocus());
@@ -253,7 +290,7 @@ describe("OrganizationSettingsForm", () => {
     renderForm();
 
     fireEvent.change(nameField(), { target: { value: "   " } });
-    fireEvent.click(saveButton());
+    fireEvent.click(reviewButton());
 
     expect(await screen.findByText("Escribe el nombre de la organización.")).toBeVisible();
     expect(mocks.updateProfile).not.toHaveBeenCalled();
@@ -269,7 +306,7 @@ describe("OrganizationSettingsForm", () => {
     const file = new File(["png"], "crest.png", { type: "image/png" });
 
     pickFile(container, file);
-    fireEvent.click(saveButton());
+    await confirmChanges();
 
     expect(await screen.findByText("Cambios guardados.")).toBeVisible();
     expect(mocks.uploadLogo).toHaveBeenCalledWith("org-1", expect.any(String), file);
@@ -286,17 +323,23 @@ describe("OrganizationSettingsForm", () => {
 
     fireEvent.change(nameField(), { target: { value: "Liga del Norte" } });
     pickFile(container, new File(["png"], "crest.png", { type: "image/png" }));
-    fireEvent.click(saveButton());
+    await confirmChanges();
 
     expect(
       await screen.findByText(
-        "Guardamos los cambios, pero no pudimos subir el escudo. Inténtalo nuevamente.",
+        "Guardamos los cambios, pero no pudimos subir el escudo. Inténtalo de nuevo.",
       ),
     ).toBeVisible();
     expect(mocks.updateProfile).toHaveBeenCalledWith("org-1", { name: "Liga del Norte" });
     expect(mocks.setLogo).not.toHaveBeenCalled();
     expect(screen.queryByText("Cambios guardados.")).toBeNull();
-    expect(saveButton()).toBeEnabled();
+    expect(reviewButton()).toBeEnabled();
+    mocks.uploadLogo.mockResolvedValueOnce({ key: "organization-logos/org-1/up-1.png" });
+    mocks.setLogo.mockResolvedValueOnce({ ...withCrest, name: "Liga del Norte" });
+    await confirmChanges();
+    expect(await screen.findByText("Cambios guardados.")).toBeVisible();
+    expect(mocks.updateProfile).toHaveBeenCalledTimes(1);
+    expect(mocks.uploadLogo).toHaveBeenCalledTimes(2);
   });
 
   it("removes a stored logo by going back to the monogram without uploading anything", async () => {
@@ -304,7 +347,7 @@ describe("OrganizationSettingsForm", () => {
     renderForm(withCrest);
 
     fireEvent.click(screen.getByRole("button", { name: "Quitar escudo" }));
-    fireEvent.click(saveButton());
+    await confirmChanges();
 
     expect(await screen.findByText("Cambios guardados.")).toBeVisible();
     expect(mocks.setLogo).toHaveBeenCalledWith("org-1", { logo: { kind: "monogram" } });
@@ -322,7 +365,7 @@ describe("OrganizationSettingsForm", () => {
     renderForm(profile, false);
 
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Guardar cambios" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Revisar cambios" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Subir escudo" })).toBeNull();
     expect(document.querySelector("[data-slot='meta-list']")).not.toBeNull();
     expect(screen.getByText("Liga Norte")).toBeVisible();
@@ -456,6 +499,16 @@ function settingsRouter(
 }
 
 describe("OrganizationSettingsPage", () => {
+  it("offers a safe exit instead of retrying a forbidden profile or showing management links", async () => {
+    mocks.getProfile.mockRejectedValueOnce(clientError("authorization.forbidden", 403));
+    renderSettingsPage(settingsRouter());
+    expect(await screen.findByText("No tienes acceso a esta página")).toBeVisible();
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/player");
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Administración" })).toBeNull();
+  });
+
   it("announces loading once through the layout's live region, outside aria-busy, and clears it when the profile loads", async () => {
     let resolveProfile!: (value: OrganizationProfileDto) => void;
     mocks.getProfile.mockImplementationOnce(
@@ -603,7 +656,7 @@ describe("OrganizationSettingsPage", () => {
 
     const name = await screen.findByRole("textbox", { name: "Nombre de la organización" });
     fireEvent.change(name, { target: { value: "Liga del Norte" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges();
     expect(
       await within(screen.getByRole("region", { name: "Notificaciones" })).findByText(
         "Cambios guardados.",
@@ -693,8 +746,8 @@ describe("OrganizationSettingsPage", () => {
     });
     renderSettingsPage(settingsRouter(), client);
 
-    const slug = await screen.findByRole("textbox", { name: "Slug" });
-    const portalLink = await screen.findByRole("link", { name: "Abrir portal público" });
+    const slug = await screen.findByRole("textbox", { name: "Dirección pública" });
+    const portalLink = await screen.findByRole("link", { name: "Abrir portal" });
     expect(portalLink).toHaveAttribute("href", "/liga-norte");
 
     fireEvent.change(slug, { target: { value: "norte-fc" } });
@@ -703,14 +756,12 @@ describe("OrganizationSettingsPage", () => {
     // Portal CTA must keep the saved slug, not the unsaved draft.
     expect(portalLink).toHaveAttribute("href", "/liga-norte");
     expect(
-      screen.getByText(
-        "El enlace abre la dirección guardada actualmente hasta que guardes los cambios.",
-      ),
+      screen.getByText("El portal sigue mostrando la versión guardada en /liga-norte."),
     ).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges();
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Abrir portal" })).toHaveAttribute(
         "href",
         "/norte-fc",
       ),
@@ -722,7 +773,7 @@ describe("OrganizationSettingsPage", () => {
       queryKey: queryKeys.organizations.profile(profile.organizationId),
     });
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Abrir portal" })).toHaveAttribute(
         "href",
         "/norte-remoto",
       ),
@@ -738,7 +789,7 @@ describe("OrganizationSettingsPage", () => {
     expect(
       screen.getByText("El portal público se activa en cuanto publiques al menos una competición."),
     ).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Abrir portal público" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Abrir portal" })).toBeNull();
 
     cleanup();
     mocks.listCompetitions.mockResolvedValueOnce({
@@ -747,7 +798,7 @@ describe("OrganizationSettingsPage", () => {
     renderSettingsPage(settingsRouter());
 
     expect(await screen.findByText("Publicado")).toBeVisible();
-    expect(await screen.findByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Abrir portal" })).toHaveAttribute(
       "href",
       "/liga-norte",
     );
@@ -806,12 +857,12 @@ describe("OrganizationSettingsPage", () => {
 
     const nameInput = await screen.findByRole("textbox", { name: "Nombre de la organización" });
     fireEvent.change(nameInput, { target: { value: "Liga Norte Editada" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Slug" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Dirección pública" }), {
       target: { value: "norte-editada" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges();
     await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Abrir portal" })).toHaveAttribute(
         "href",
         "/norte-editada",
       ),
@@ -823,13 +874,11 @@ describe("OrganizationSettingsPage", () => {
     expect(await screen.findByRole("textbox", { name: "Nombre de la organización" })).toHaveValue(
       "Liga Sur",
     );
-    const previewCard = screen
-      .getByRole("heading", { name: "Vista previa pública" })
-      .closest("div")!.parentElement!.parentElement!;
+    const previewCard = screen.getByRole("region", { name: "Vista previa pública" });
     expect(within(previewCard).getByText("Liga Sur")).toBeVisible();
     expect(within(previewCard).getByText("/liga-sur")).toBeVisible();
     expect(within(previewCard).queryByText("Liga Norte Editada")).toBeNull();
-    expect(within(previewCard).getByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+    expect(within(previewCard).getByRole("link", { name: "Abrir portal" })).toHaveAttribute(
       "href",
       "/liga-sur",
     );

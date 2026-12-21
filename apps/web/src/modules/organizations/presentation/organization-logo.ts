@@ -10,15 +10,7 @@ export function organizationLogoUrl(logo: OrganizationLogoDto): string | null {
   return logo.kind === "upload" ? `/media/${logo.key}` : null;
 }
 
-/** Up to two initials: first letters of the first two words, or the first two letters of one word. */
-export function organizationMonogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const [first, second] = words;
-  if (first === undefined) return "?";
-  const letters = Array.from(first);
-  const initials = second === undefined ? letters.slice(0, 2) : [letters[0], Array.from(second)[0]];
-  return initials.join("").toLocaleUpperCase();
-}
+export { initialsFromName as organizationMonogram } from "@/shared/presentation/initials-from-name.ts";
 
 export type LogoFileProblem = "invalidType" | "tooLarge";
 
