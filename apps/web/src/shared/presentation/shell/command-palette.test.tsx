@@ -384,6 +384,53 @@ describe("CommandPaletteDialog interactions", () => {
     expect(document.activeElement).toBe(previousButton);
   });
 
+  it("distinguishes personal and permitted competition pages and opens the selected scope", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<InteractivePaletteHarness onSelect={onSelect} />);
+    await user.click(screen.getByRole("button", { name: /Buscar o ir a/ }));
+    const input = await screen.findByRole("combobox");
+    await user.type(input, "partidos");
+    expect(screen.queryByRole("group", { name: "Tipo de resultado" })).toBeNull();
+    const local = within(screen.getByRole("group", { name: "Mi espacio" }));
+    expect(local.getByRole("option", { name: /Mis partidos.*Fera Enjaulada/ })).toBeVisible();
+    const other = within(screen.getByRole("group", { name: "En competiciones" }));
+    expect(
+      other.getByRole("option", { name: /Apertura 2026.*Partidos.*Organizador/ }),
+    ).toBeVisible();
+    expect(screen.queryByText("Copa Revocada")).toBeNull();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onSelect).toHaveBeenCalledWith("page:comp:comp-1:matches");
+  });
+
+  it("filters visible rows, recovers without losing the query and resets on reopen", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<InteractivePaletteHarness onSelect={onSelect} />);
+    const trigger = screen.getByRole("button", { name: /Buscar o ir a/ });
+    await user.click(trigger);
+    const input = await screen.findByRole("combobox");
+    const filters = within(screen.getByRole("group", { name: "Tipo de resultado" }));
+    await user.click(filters.getByRole("button", { name: "Espacios" }));
+    expect(input).toHaveFocus();
+    expect(screen.getByRole("option", { name: /Liga Norte/ })).toBeVisible();
+    expect(screen.queryByRole("option", { name: /Añadir club/ })).toBeNull();
+    await user.keyboard("partidos{Enter}");
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByText("Sin resultados en este filtro")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Ver todos los resultados" }));
+    expect(input).toHaveValue("partidos");
+    expect(input).toHaveFocus();
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    await user.clear(input);
+    await user.click(screen.getByRole("button", { name: "Acciones" }));
+    await user.keyboard("{End}{Enter}");
+    expect(onSelect).toHaveBeenCalledWith("action:add-club");
+    await user.click(trigger);
+    expect(await screen.findByRole("button", { name: "Todo", pressed: true })).toBeVisible();
+    expect(screen.getByRole("option", { name: /Inicio/ })).toBeVisible();
+  });
+
   it("preserves the selected item by ID when async permissions insert items above it", async () => {
     const onSelect = vi.fn();
     const model = sampleModel();

@@ -37,13 +37,10 @@ describe("commandsFor", () => {
     ).toEqual([]);
   });
 
-  it("returns associate club for ea-clubs path", () => {
-    const commands = commandsFor("/player/ea-clubs", {
-      kind: WORKSPACE_SELECTION_KIND.personal,
-    });
-    expect(commands).toEqual([
-      { id: "associate-club", labelKey: "shell.workspace.addClub", disabled: false },
-    ]);
+  it("leaves club actions to Game data", () => {
+    expect(
+      commandsFor("/player/game-accounts", { kind: WORKSPACE_SELECTION_KIND.personal }),
+    ).toEqual([]);
   });
 
   it("returns a link-styled accept-invite command for player competitions", () => {

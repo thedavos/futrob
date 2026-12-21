@@ -197,7 +197,7 @@ export const Playground: Story = {
     await expect(await body.findByRole("combobox")).toBeVisible();
     await expect(body.getByText("Liga Norte")).toBeVisible();
     await expect(body.getByText("Apertura 2026")).toBeVisible();
-    await expect(body.getByText("Fera Enjaulada")).toBeVisible();
+    await expect(body.getByRole("option", { name: /Fera Enjaulada.*Actual/ })).toBeVisible();
   },
 };
 
@@ -210,6 +210,18 @@ export const KeyboardNavigation: Story = {
     await expect(await body.findByText("Auditoría")).toBeVisible();
     await userEvent.keyboard("{Enter}");
     await expect(await body.findByText("Auditoría")).toBeVisible();
+  },
+};
+
+export const ByWorkspace: Story = {
+  name: "Matches by workspace",
+  args: { initialQuery: "partidos" },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      await body.findByRole("option", { name: /Mis partidos.*Fera Enjaulada/ }),
+    ).toBeVisible();
+    await expect(body.getByRole("group", { name: "En competiciones" })).toBeVisible();
   },
 };
 
@@ -261,7 +273,7 @@ export const English: Story = {
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await expect(await body.findByRole("combobox")).toBeVisible();
-    await expect(body.getByRole("group", { name: "Competitions" })).toBeVisible();
-    await expect(body.getByRole("group", { name: "Organizations" })).toBeVisible();
+    await expect(body.getByRole("group", { name: "Switch workspace" })).toBeVisible();
+    await expect(body.getByRole("button", { name: "Workspaces" })).toBeVisible();
   },
 };

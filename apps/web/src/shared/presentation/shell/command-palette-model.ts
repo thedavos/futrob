@@ -23,9 +23,9 @@ import { workspaceRoleMessageKey } from "./workspace-role-icons.ts";
 
 export type CommandPaletteGroupId =
   | "pages"
-  | "competitions"
-  | "organizations"
-  | "clubs"
+  | "competitionPages"
+  | "organizationPages"
+  | "spaces"
   | "actions";
 
 export type CommandPaletteIconKind =
@@ -55,6 +55,7 @@ export type CommandPaletteItem = {
   readonly group: CommandPaletteGroupId;
   readonly label: string;
   readonly subtitle?: string;
+  readonly workspaceRole?: string;
   readonly keywords: readonly string[];
   /** When true, at least one search token must match `label` (not only `subtitle`). */
   readonly requireLabelMatch?: boolean;
@@ -65,6 +66,7 @@ export type CommandPaletteItem = {
 
 export type CommandPaletteGroup = {
   readonly id: CommandPaletteGroupId;
+  readonly category: "pages" | "spaces" | "actions";
   readonly label: string;
   readonly items: readonly CommandPaletteItem[];
 };
@@ -80,17 +82,17 @@ export type ScopeAccessMap = ReadonlyMap<string, CapabilityState>;
 
 const GROUP_ORDER: readonly CommandPaletteGroupId[] = [
   "pages",
-  "competitions",
-  "organizations",
-  "clubs",
+  "competitionPages",
+  "organizationPages",
+  "spaces",
   "actions",
 ];
 
 const GROUP_LABELS = {
-  pages: "shell.commandPalette.group.pages",
-  competitions: "shell.commandPalette.group.competitions",
-  organizations: "shell.commandPalette.group.organizations",
-  clubs: "shell.commandPalette.group.clubs",
+  pages: "shell.commandPalette.group.personal",
+  competitionPages: "shell.commandPalette.group.competitions",
+  organizationPages: "shell.commandPalette.group.organizations",
+  spaces: "shell.commandPalette.group.spaces",
   actions: "shell.commandPalette.group.actions",
 } as const satisfies Record<CommandPaletteGroupId, ParameterlessMessageKey>;
 
@@ -128,7 +130,7 @@ export function normalizeSearchText(value: string): string {
 function matchesQuery(item: CommandPaletteItem, tokens: readonly string[]): boolean {
   if (tokens.length === 0) return true;
   const haystack = normalizeSearchText(
-    [item.label, item.subtitle ?? "", ...item.keywords].join(" "),
+    [item.label, item.group === "pages" ? "" : (item.subtitle ?? ""), ...item.keywords].join(" "),
   );
   if (!tokens.every((token) => haystack.includes(token))) return false;
   if (item.requireLabelMatch) {
@@ -191,11 +193,17 @@ export function buildCommandPaletteResult(input: {
   const activeNav = activeWorkspaceNavItems(selection, activeCapability, t);
   if (activeNav.loading) isLoadingScopes = true;
   const activeHref = resolveActiveNavHref(pathname, activeNav.items);
+  const club =
+    selection.kind === "personal"
+      ? (model.clubs.find((item) => item.externalClubId === selection.externalClubId) ??
+        model.clubs[0])
+      : undefined;
   for (const navItem of activeNav.items) {
     allItems.push({
       id: `page:active:${navItem.id}:${navItem.href}`,
       group: "pages",
       label: navItem.label,
+      subtitle: navItem.id === "matches" || navItem.id === "statistics" ? club?.name : undefined,
       keywords: [navItem.id, navItem.href],
       icon: { kind: "nav", icon: navItem.icon ?? "home" },
       active: activeHref === navItem.href,
@@ -225,7 +233,7 @@ export function buildCommandPaletteResult(input: {
     const roleLabel = t(workspaceRoleMessageKey(competition.role));
     allItems.push({
       id: `comp:${competition.competitionId}`,
-      group: "competitions",
+      group: "spaces",
       label: competition.name,
       subtitle: roleLabel,
       keywords: [roleLabel, t("shell.workspace.competitions")],
@@ -241,12 +249,13 @@ export function buildCommandPaletteResult(input: {
         if (page.id === "overview") continue;
         allItems.push({
           id: `page:comp:${competition.competitionId}:${page.id}`,
-          group: "pages",
+          group: "competitionPages",
           label: page.label,
           subtitle: competition.name,
+          workspaceRole: roleLabel,
           keywords: [competition.name, page.id, page.href],
           requireLabelMatch: true,
-          icon: { kind: "nav", icon: page.icon ?? "overview" },
+          icon: { kind: "competition" },
           action: { kind: "navigate", href: page.href, selection: compSelection },
         });
       }
@@ -289,7 +298,7 @@ export function buildCommandPaletteResult(input: {
     const roleLabel = t(workspaceRoleMessageKey(organization.role));
     allItems.push({
       id: `org:${organization.organizationId}`,
-      group: "organizations",
+      group: "spaces",
       label: organization.name,
       subtitle: roleLabel,
       keywords: [roleLabel, t("shell.workspace.organizations")],
@@ -305,12 +314,13 @@ export function buildCommandPaletteResult(input: {
         if (page.id === "home") continue;
         allItems.push({
           id: `page:org:${organization.organizationId}:${page.id}`,
-          group: "pages",
+          group: "organizationPages",
           label: page.label,
           subtitle: organization.name,
+          workspaceRole: roleLabel,
           keywords: [organization.name, page.id, page.href],
           requireLabelMatch: true,
-          icon: { kind: "nav", icon: page.icon ?? "organization" },
+          icon: { kind: "organization" },
           action: { kind: "navigate", href: page.href, selection: orgSelection },
         });
       }
@@ -325,7 +335,7 @@ export function buildCommandPaletteResult(input: {
     const roleLabel = t(workspaceRoleMessageKey(club.role));
     allItems.push({
       id: `club:${club.externalClubId}`,
-      group: "clubs",
+      group: "spaces",
       label: club.name,
       subtitle: roleLabel,
       keywords: [roleLabel, t("shell.workspace.eaClubs"), club.externalClubId],
@@ -384,7 +394,11 @@ export function buildCommandPaletteResult(input: {
     if (items.length > 0) {
       groups.push({
         id: groupId,
-        label: t(GROUP_LABELS[groupId]),
+        category: groupId === "actions" || groupId === "spaces" ? groupId : "pages",
+        label:
+          groupId === "pages" && selection.kind !== "personal"
+            ? selection.label?.trim() || t("shell.commandPalette.group.current")
+            : t(GROUP_LABELS[groupId]),
         items,
       });
     }

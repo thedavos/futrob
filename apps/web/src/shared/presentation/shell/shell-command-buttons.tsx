@@ -10,7 +10,6 @@ import type { ShellCommand } from "@/shared/presentation/shell/shell-commands.ts
  */
 export function useShellCommandActions(
   commands: readonly ShellCommand[],
-  { onAddClub }: { readonly onAddClub: () => void },
 ): readonly ShellBarAction[] {
   const navigate = useNavigate();
   const { t } = useI18n();
@@ -24,9 +23,6 @@ export function useShellCommandActions(
       switch (command.id) {
         case "accept-invite":
           void navigate({ to: "/invitations/accept" });
-          return;
-        case "associate-club":
-          onAddClub();
           return;
       }
     },
