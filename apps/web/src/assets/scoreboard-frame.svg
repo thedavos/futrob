@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 166" fill="none">
+  <defs>
+    <pattern id="grid" width="8" height="8" x="0" y="6" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.6" fill="#22282b"/>
+    </pattern>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#41484d"/>
+      <stop offset=".25" stop-color="#262c30"/>
+      <stop offset=".96" stop-color="#191d20"/>
+      <stop offset="1" stop-color="#31373a"/>
+    </linearGradient>
+    <g id="stud">
+      <circle r="3.1" fill="#111416"/>
+      <circle cy="-.7" r="2.1" fill="#636a70"/>
+      <path d="m-1.4 0 2.8 -1.5" stroke="#181c1f"/>
+    </g>
+    <path id="slats" stroke="#62696c" stroke-width="8" stroke-dasharray="1.4 4.6" d="M0 0v68"/>
+  </defs>
+  <path fill="#0d0f11" d="M21 18L32 7H328L339 18V148L328 161H32L21 148Z"/>
+  <path fill="url(#steel)" stroke="#555e63" d="M21 18L32 7H328L339 18V144L328 155H32L21 144Z"/>
+  <rect x="39" y="22" width="282" height="120" rx="6" stroke="#07090b" stroke-width="5" fill="#0b0e0f"/>
+  <rect x="40" y="23" width="280" height="118" rx="5" stroke="#41474a" fill="url(#grid)"/>
+  <use href="#slats" x="30" y="49"/>
+  <use href="#slats" x="330" y="49"/>
+  <use href="#stud" x="31" y="19"/>
+  <use href="#stud" x="329" y="19"/>
+  <use href="#stud" x="31" y="143"/>
+  <use href="#stud" x="329" y="143"/>
+  <path d="M150 149h60m-73 0h6m74 0h6" stroke="#caff35" stroke-width="2" opacity=".75"/>
+</svg>

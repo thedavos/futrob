@@ -26,16 +26,16 @@ const styles = stylex.create({
   },
 });
 
+type Club = { readonly imageUrl: string | null; readonly name: string };
+type PitchArt = { readonly home: Club; readonly away: Club } | { readonly watermarks: ReactNode };
+
 export function MatchPitchSurface({
-  away,
   children,
   className,
-  home,
-}: {
-  readonly away: { readonly imageUrl: string | null; readonly name: string };
+  ...art
+}: PitchArt & {
   readonly children: ReactNode;
   readonly className?: StyleXStyles;
-  readonly home: { readonly imageUrl: string | null; readonly name: string };
 }) {
   return (
     <div {...applyStyles(styles.root, className)}>
@@ -47,8 +47,14 @@ export function MatchPitchSurface({
         src={backgroundMatchUrl}
         {...applyStyles(styles.backdrop)}
       />
-      <CrestWatermark imageUrl={home.imageUrl} name={home.name} side="home" />
-      <CrestWatermark imageUrl={away.imageUrl} name={away.name} side="away" />
+      {"watermarks" in art ? (
+        art.watermarks
+      ) : (
+        <>
+          <CrestWatermark imageUrl={art.home.imageUrl} name={art.home.name} side="home" />
+          <CrestWatermark imageUrl={art.away.imageUrl} name={art.away.name} side="away" />
+        </>
+      )}
       {children}
     </div>
   );
