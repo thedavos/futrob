@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { CompetitionTeamsView, type CompetitionTeamsViewProps } from "./competition-teams-view.tsx";
 import { teamManagementFixture, teamSummaryFixture } from "./competition-teams-view.fixtures.ts";
 
@@ -37,17 +37,17 @@ function buildProps(overrides: Partial<CompetitionTeamsViewProps> = {}): Competi
 function renderView(overrides: Partial<CompetitionTeamsViewProps> = {}) {
   const baseProps = buildProps(overrides);
   const view = render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+    <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
       <CompetitionTeamsView {...baseProps} />
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
   return {
     ...view,
     rerenderView(nextOverrides: Partial<CompetitionTeamsViewProps>) {
       view.rerender(
-        <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+        <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
           <CompetitionTeamsView {...baseProps} {...nextOverrides} />
-        </I18nProvider>,
+        </PresentationTestProvider>,
       );
     },
   };
@@ -64,8 +64,8 @@ describe("CompetitionTeamsView", () => {
     expect(screen.getByText("Abierta")).toBeTruthy();
     expect(screen.getByText("1 asignado")).toBeTruthy();
     expect(screen.getByText("Dani Capitán")).toBeTruthy();
-    expect(screen.getByText("PlayStation")).toBeTruthy();
-    expect(screen.getByText("Sin cuenta EA")).toBeTruthy();
+    expect(screen.getAllByText("PlayStation")[0]).toBeTruthy();
+    expect(screen.getAllByText("Sin cuenta EA")[0]).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Invitar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull();
   });
@@ -74,7 +74,7 @@ describe("CompetitionTeamsView", () => {
     renderView({ items: [], detail: null, selectedTeamId: null });
 
     expect(screen.getByText("Sin equipos todavía")).toBeTruthy();
-    expect(screen.getByText("Selecciona un equipo")).toBeTruthy();
+    expect(screen.queryByText("Selecciona un equipo")).toBeNull();
   });
 
   it("mirrors the console layout while teams load and publishes the announcement after mounting empty", async () => {
@@ -96,22 +96,19 @@ describe("CompetitionTeamsView", () => {
     expect(await screen.findByText("Cargando equipos")).toBe(status);
     expect(status?.isConnected).toBe(true);
     expect(status?.closest('[aria-busy="true"]')).toBeNull();
-    expect(screen.getByRole("table").closest('[aria-busy="true"]')).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Jugador" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Cuenta EA" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Rol" })).toBeTruthy();
-    expect(screen.getByRole("table").parentElement?.getAttribute("tabindex")).toBe("-1");
+    expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText("Selecciona un equipo")).toBeNull();
     expect(screen.queryByText("Sin equipos todavía")).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
   });
 
-  it("keeps the team list usable while a selected team's detail loads", async () => {
-    renderView({ loadingDetail: true, detail: null });
-
-    expect(screen.getByRole("button", { name: /Cuervos FC/ })).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Buscar equipo o club…" })).toBeTruthy();
+  it("allows returning to the mosaic while the requested roster loads", async () => {
+    const selections: (string | null)[] = [];
+    renderView({ loadingDetail: true, detail: null, onSelectTeam: (id) => selections.push(id) });
+    const back = screen.getByRole("button", { name: "Volver a equipos" });
+    await userEvent.setup().click(back);
+    expect(selections).toEqual([null]);
     expect(screen.queryByText("Selecciona un equipo")).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Jugador" })).toBeTruthy();
     expect(screen.getByRole("main").getAttribute("aria-busy")).toBeNull();
@@ -119,7 +116,7 @@ describe("CompetitionTeamsView", () => {
     expect(status.getAttribute("role")).toBe("status");
     expect(status.closest('[aria-busy="true"]')).toBeNull();
     expect(
-      screen.getByRole("button", { name: /Cuervos FC/ }).closest('[aria-busy="true"]'),
+      screen.getByRole("button", { name: "Volver a equipos" }).closest('[aria-busy="true"]'),
     ).toBeNull();
     expect(screen.getByRole("table").closest('[aria-busy="true"]')).toBeTruthy();
   });
@@ -150,7 +147,7 @@ describe("CompetitionTeamsView", () => {
     expect(await screen.findByText("Cargando equipos")).toBe(status);
     expect(status.closest('[aria-busy="true"]')).toBeNull();
     expect(screen.getByRole("main").getAttribute("aria-busy")).toBeNull();
-    expect(screen.getByRole("table").closest('[aria-busy="true"]')).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
 
     rerenderView({
       items: [teamSummaryFixture(detail)],
@@ -164,7 +161,7 @@ describe("CompetitionTeamsView", () => {
     expect(await screen.findByText("Cargando detalle del equipo")).toBe(status);
     expect(status.closest('[aria-busy="true"]')).toBeNull();
     expect(
-      screen.getByRole("button", { name: /Cuervos FC/ }).closest('[aria-busy="true"]'),
+      screen.getByRole("button", { name: "Volver a equipos" }).closest('[aria-busy="true"]'),
     ).toBeNull();
     expect(screen.getByRole("table").closest('[aria-busy="true"]')).toBeTruthy();
 
@@ -204,16 +201,17 @@ describe("CompetitionTeamsView", () => {
       loadingList: false,
       loadingDetail: false,
       error: {
-        message: "No pudimos cargar el equipo. Inténtalo nuevamente.",
+        message: "No pudimos cargar el equipo. Inténtalo de nuevo.",
       },
     });
 
     expect(status.isConnected).toBe(true);
     expect(status.textContent).toBe("");
     expect(screen.queryByText("Cargando detalle del equipo")).toBeNull();
-    expect(screen.getByRole("table").closest('[aria-busy="true"]')).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("button", { name: "Volver a equipos" })).toBeTruthy();
     const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain("No pudimos cargar el equipo. Inténtalo nuevamente.");
+    expect(alert.textContent).toContain("No pudimos cargar el equipo. Inténtalo de nuevo.");
   });
 
   it("exposes management controls only when effective capabilities allow them", () => {
@@ -235,7 +233,7 @@ describe("CompetitionTeamsView", () => {
     expect(screen.getByRole("button", { name: "Rechazar" })).toBeTruthy();
   });
 
-  it("summarizes KPIs and filters teams by status, missing EA club and search query", async () => {
+  it("shows active issues first and filters teams by status, missing EA club and search query", async () => {
     const user = userEvent.setup();
     const pendingTeam = teamManagementFixture();
     const noClubApproved = {
@@ -247,19 +245,22 @@ describe("CompetitionTeamsView", () => {
 
     renderView({
       items: [teamSummaryFixture(pendingTeam), teamSummaryFixture(noClubApproved)],
-      detail: pendingTeam,
-      selectedTeamId: pendingTeam.team.id,
+      detail: null,
+      selectedTeamId: null,
     });
 
-    expect(screen.getByText("Equipos inscritos")).toBeTruthy();
-    expect(screen.getByText("Pendientes de aprobar")).toBeTruthy();
+    expect(screen.getByText("1 equipo inscrito")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Por resolver/ })).toBeTruthy();
     expect(screen.getAllByText("Sin club EA").length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole("radio", { name: "Sin club 1" }));
+    await user.click(screen.getByRole("radio", { name: "Sin club EA 1" }));
     expect(screen.getByRole("button", { name: /Halcones Sin Club/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Cuervos FC/ })).toBeNull();
 
     const search = screen.getByRole("searchbox", { name: "Buscar equipo o club…" });
+    await user.type(search, "halcónes");
+    expect(screen.getByRole("button", { name: /Halcones Sin Club/ })).toBeTruthy();
+    await user.clear(search);
     await user.type(search, "inexistente");
     expect(screen.getByText("Sin coincidencias para este filtro.")).toBeTruthy();
 
@@ -297,19 +298,41 @@ describe("CompetitionTeamsView", () => {
       selectedTeamId: null,
     });
 
-    const kpis = within(
-      screen.getByRole("region", { name: "Resumen de equipos de la competición" }),
+    expect(screen.getByText("1 equipo inscrito")).toBeTruthy();
+    expect(screen.getByText("2 jugadores")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Pendientes 1" })).toBeTruthy();
+    const nav = within(screen.getByRole("navigation", { name: "Equipos inscritos" }));
+    expect(nav.getAllByRole("button")).toHaveLength(3);
+    expect(nav.getAllByRole("button")[0]?.textContent).toContain("Pendientes FC");
+    expect(nav.getByRole("button", { name: /Rechazados FC/ }).textContent).toContain(
+      "Solo lectura",
     );
-    const kpiValue = (label: string) => kpis.getByText(label).parentElement?.textContent;
-    expect(kpiValue("Equipos inscritos")).toBe("Equipos inscritos1");
-    expect(kpiValue("Pendientes de aprobar")).toBe("Pendientes de aprobar1");
-    expect(kpiValue("Sin club EA")).toBe("Sin club EA1");
     expect(screen.getByRole("radio", { name: "Todos 3" })).toBeTruthy();
 
-    await user.click(screen.getByRole("radio", { name: "Sin club 1" }));
+    await user.click(screen.getByRole("radio", { name: "Sin club EA 1" }));
     expect(screen.getByRole("button", { name: /Pendientes FC/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Rechazados FC/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Aprobados FC/ })).toBeNull();
+  });
+
+  it("keeps club search and filter when returning from a roster", async () => {
+    const user = userEvent.setup();
+    const detail = teamManagementFixture();
+    const selections: (string | null)[] = [];
+    const { rerenderView } = renderView({
+      selectedTeamId: null,
+      detail: null,
+      onSelectTeam: (id) => selections.push(id),
+    });
+    await user.click(screen.getByRole("radio", { name: "Pendientes 1" }));
+    await user.type(screen.getByRole("searchbox"), "Cuervos EA");
+    await user.click(screen.getByRole("button", { name: /Cuervos FC/ }));
+    rerenderView({ selectedTeamId: detail.team.id, detail });
+    await user.click(screen.getByRole("button", { name: "Volver a equipos" }));
+    expect(selections).toEqual([detail.team.id, null]);
+    rerenderView({ selectedTeamId: null, detail: null });
+    expect(screen.getByRole("searchbox")).toHaveProperty("value", "Cuervos EA");
+    expect(screen.getByRole("radio", { name: "Pendientes 1", checked: true })).toBeTruthy();
   });
 
   it("hides invitations once the entry is rejected", () => {
@@ -396,6 +419,8 @@ describe("CompetitionTeamsView", () => {
   it("offers an accessible control for the next Team page and notes partial KPI scope", async () => {
     let loads = 0;
     renderView({
+      selectedTeamId: null,
+      detail: null,
       hasMoreTeams: true,
       onLoadMoreTeams: async () => {
         loads += 1;
@@ -403,7 +428,7 @@ describe("CompetitionTeamsView", () => {
     });
 
     expect(
-      screen.getByText("Los contadores y filtros corresponden a los 1 equipos cargados."),
+      screen.getByText("Los contadores y filtros solo incluyen los equipos cargados (1)."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cargar más equipos" }));
 

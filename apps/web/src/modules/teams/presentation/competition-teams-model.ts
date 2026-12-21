@@ -2,12 +2,14 @@ import type {
   CompetitionTeamManagementMemberDto,
   CompetitionTeamManagementSummaryDto,
 } from "@futrob/api-contracts";
+import { normalizeSearchText } from "@/shared/presentation/shell/command-palette-model.ts";
 
 export type CompetitionTeamsFilter = "all" | "pending" | "no_club";
 
 export type CompetitionTeamsSummary = {
   /** Entries the organizer approved: the competition's registered teams (ADR-0019). */
   readonly approved: number;
+  readonly players: number;
   readonly pending: number;
   /** Active (non-rejected) entries without an EA club. */
   readonly noClub: number;
@@ -23,14 +25,18 @@ export function summarizeCompetitionTeams(
   items: readonly CompetitionTeamManagementSummaryDto[],
 ): CompetitionTeamsSummary {
   let approved = 0;
+  let players = 0;
   let pending = 0;
   let noClub = 0;
   for (const item of items) {
-    if (item.entry.status === "approved") approved += 1;
+    if (item.entry.status === "approved") {
+      approved += 1;
+      players += item.roster.memberCount;
+    }
     if (item.entry.status === "pending") pending += 1;
     if (lacksExternalClub(item)) noClub += 1;
   }
-  return { approved, pending, noClub, loaded: items.length };
+  return { approved, players, pending, noClub, loaded: items.length };
 }
 
 export function filterCompetitionTeams(
@@ -38,16 +44,27 @@ export function filterCompetitionTeams(
   query: string,
   filter: CompetitionTeamsFilter,
 ): readonly CompetitionTeamManagementSummaryDto[] {
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = normalizeSearchText(query);
   return items.filter((item) => {
     if (filter === "pending" && item.entry.status !== "pending") return false;
     if (filter === "no_club" && !lacksExternalClub(item)) return false;
     if (!normalizedQuery) return true;
-    const teamMatch = item.team.name.toLowerCase().includes(normalizedQuery);
-    const clubMatch =
-      item.externalClub?.externalClubName.toLowerCase().includes(normalizedQuery) ?? false;
+    const teamMatch = normalizeSearchText(item.team.name).includes(normalizedQuery);
+    const clubMatch = normalizeSearchText(item.externalClub?.externalClubName ?? "").includes(
+      normalizedQuery,
+    );
     return teamMatch || clubMatch;
   });
+}
+
+export function groupCompetitionTeams(items: readonly CompetitionTeamManagementSummaryDto[]) {
+  const attention: CompetitionTeamManagementSummaryDto[] = [];
+  const others: CompetitionTeamManagementSummaryDto[] = [];
+  for (const item of items) {
+    if (item.entry.status === "pending" || lacksExternalClub(item)) attention.push(item);
+    else others.push(item);
+  }
+  return { attention, others };
 }
 
 export function countTeamCaptains(members: readonly CompetitionTeamManagementMemberDto[]): number {

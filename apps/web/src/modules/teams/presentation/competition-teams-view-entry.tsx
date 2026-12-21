@@ -1,27 +1,24 @@
-import { Badge } from "@futrob/ui";
+import * as stylex from "@stylexjs/stylex";
+import { applyStyles, typography } from "@futrob/ui";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { CheckCircleIcon, ClockCountdownIcon, XCircleIcon } from "@phosphor-icons/react";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
-export function EntryBadge({ status }: Readonly<{ status: "pending" | "approved" | "rejected" }>) {
-  const icon =
-    status === "approved" ? (
-      <CheckCircleIcon aria-hidden="true" />
-    ) : status === "rejected" ? (
-      <XCircleIcon aria-hidden="true" />
-    ) : (
-      <ClockCountdownIcon aria-hidden="true" />
-    );
+const styles = stylex.create({
+  status: { display: "inline-flex", alignItems: "center", gap: "0.25rem" },
+  approved: { color: colors.success },
+  rejected: { color: colors.danger },
+  pending: { color: colors.warning },
+});
+const icons = { approved: CheckCircleIcon, pending: ClockCountdownIcon, rejected: XCircleIcon };
+
+export function EntryBadge({ status }: Readonly<{ status: keyof typeof icons }>) {
+  const { t } = useI18n();
+  const Icon = icons[status];
   return (
-    <Badge
-      variant={
-        status === "approved" ? "approved" : status === "rejected" ? "destructive" : "warning"
-      }
-    >
-      {icon}
-      {entryStatusLabel(status)}
-    </Badge>
+    <span {...applyStyles(typography.caption, styles.status, styles[status])}>
+      <Icon aria-hidden="true" size={15} />
+      {t(`competition.teams.status.${status}`)}
+    </span>
   );
-}
-
-export function entryStatusLabel(status: "pending" | "approved" | "rejected"): string {
-  return status === "approved" ? "Aprobada" : status === "rejected" ? "Rechazada" : "Pendiente";
 }

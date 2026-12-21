@@ -1,5 +1,6 @@
 "use client";
 
+import { isHttpRefusalError } from "@/shared/presentation/query/scoped-placeholder-data.ts";
 import { useState } from "react";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { TEAM_PERMISSION } from "@futrob/teams";
@@ -69,6 +70,7 @@ export function CompetitionTeamsConsole({
     connectClub.error ??
     decideEntry.error ??
     searchClubs.error;
+  const refused = isHttpRefusalError(list.error);
   const error = list.error ?? detail.error ?? mutationError;
   const busy =
     changeRole.isPending ||
@@ -93,8 +95,10 @@ export function CompetitionTeamsConsole({
       detail={detail.data ?? null}
       error={error ? teamConsoleError(error, t) : null}
       invitationUrl={invitation?.teamId === selectedTeamId ? invitation.url : null}
-      hasMoreTeams={list.hasNextPage}
-      items={list.data?.pages.flatMap((page) => page.items) ?? []}
+      hasMoreTeams={!refused && list.hasNextPage}
+      hasLoadedMoreTeams={!refused && (list.data?.pages.length ?? 0) > 1}
+      loadMoreFailed={list.isFetchNextPageError}
+      items={refused ? [] : (list.data?.pages.flatMap((page) => page.items) ?? [])}
       loadingMoreTeams={list.isFetchingNextPage}
       loadingDetail={detail.isLoading}
       loadingList={list.isLoading}

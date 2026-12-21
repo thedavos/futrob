@@ -38,7 +38,7 @@ export function TeamDetailStats({
         <UsersThreeIcon aria-hidden="true" {...applyStyles(styles.statIcon)} />
         <Stat className={styles.statStack}>
           <StatLabel>{t("competition.teams.detail.stat.spots")}</StatLabel>
-          <StatValue size="compact">
+          <StatValue className={styles.statValue} size="compact">
             {detail.roster.memberCount}/{detail.roster.maxSize}
           </StatValue>
           <Progress
@@ -69,7 +69,7 @@ export function TeamDetailStats({
         )}
         <Stat className={styles.statStack}>
           <StatLabel>{t("competition.teams.detail.stat.roster")}</StatLabel>
-          <StatValue size="compact">
+          <StatValue className={styles.statValue} size="compact">
             {rosterOpen
               ? t("competition.teams.detail.stat.rosterOpen")
               : t("competition.teams.detail.stat.rosterClosed")}
@@ -88,7 +88,11 @@ export function TeamDetailStats({
         <ShieldIcon aria-hidden="true" {...applyStyles(styles.statIcon)} />
         <Stat className={styles.statStack}>
           <StatLabel>{t("competition.teams.detail.stat.captaincy")}</StatLabel>
-          <StatValue size="compact" tone={captainsCount === 0 ? "warning" : "default"}>
+          <StatValue
+            className={styles.statValue}
+            size="compact"
+            tone={captainsCount === 0 ? "warning" : "default"}
+          >
             {captainsCount === 0
               ? t("competition.teams.detail.stat.captaincyNone")
               : captainsCount === 1
