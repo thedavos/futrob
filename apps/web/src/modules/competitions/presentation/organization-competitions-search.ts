@@ -1,3 +1,4 @@
+import { compareByTime, TIME_SORT_DIRECTION } from "@futrob/shared-kernel";
 import { z } from "zod";
 import {
   competitionStatusSchema,
@@ -5,14 +6,17 @@ import {
   type CompetitionStatusDto,
 } from "@futrob/api-contracts";
 
-/** Primary status tabs on the organization competitions index. */
-export const COMPETITION_STATUS_TABS = ["all", "active", "drafts", "finished"] as const;
+export const COMPETITION_GROUPS = ["active", "drafts", "finished"] as const;
+export type CompetitionGroup = (typeof COMPETITION_GROUPS)[number];
+export const COMPETITION_STATUS_TABS = ["all", ...COMPETITION_GROUPS] as const;
 export type CompetitionStatusTab = (typeof COMPETITION_STATUS_TABS)[number];
 
 /** The filters live in the URL, so a shared link or Back reopens the same cut. */
 export const organizationCompetitionsSearchSchema = z.object({
   tab: z.enum(COMPETITION_STATUS_TABS).optional().catch(undefined),
   status: competitionStatusSchema.optional().catch(undefined),
+  sort: z.enum(["name", "teams"]).optional().catch(undefined),
+  collapsed: z.array(z.enum(COMPETITION_GROUPS)).max(3).optional().catch(undefined),
   q: z.string().max(120).optional().catch(undefined),
 });
 
@@ -62,7 +66,9 @@ export function normalizeCompetitionsSearch(
   const trimmedQuery = search.q?.trim();
   return {
     tab: search.tab && search.tab !== "all" ? search.tab : undefined,
-    status: search.status ?? undefined,
+    status: search.status,
+    sort: search.sort,
+    collapsed: search.collapsed,
     q: trimmedQuery && trimmedQuery.length > 0 ? search.q : undefined,
   };
 }
@@ -77,4 +83,33 @@ export function competitionsSearchFromStatus(
   status: CompetitionStatusDto | null,
 ): OrganizationCompetitionsSearch {
   return { status: status ?? undefined };
+}
+
+export function groupCompetitions(
+  competitions: readonly CompetitionDto[],
+  search: OrganizationCompetitionsSearch,
+  locale: string,
+) {
+  const visible = competitions.filter(
+    (item) =>
+      (search.status
+        ? item.status === search.status
+        : matchesCompetitionTab(item.status, activeCompetitionTab(search))) &&
+      matchesCompetitionQuery(item, search.q ?? ""),
+  );
+  const recent = compareByTime<CompetitionDto>(
+    (item) => new Date(item.updatedAt),
+    TIME_SORT_DIRECTION.desc,
+  );
+  const names = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+  visible.sort((a, b) => {
+    if (search.sort === "name") return names.compare(a.name, b.name);
+    if (search.sort === "teams")
+      return (b.approvedTeamsCount ?? -1) - (a.approvedTeamsCount ?? -1) || recent(a, b);
+    return recent(a, b);
+  });
+  return COMPETITION_GROUPS.map((group) => ({
+    group,
+    items: visible.filter((item) => matchesCompetitionTab(item.status, group)),
+  })).filter((section) => section.items.length > 0);
 }

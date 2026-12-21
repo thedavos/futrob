@@ -1,240 +1,191 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { DotsThreeIcon, TrophyIcon } from "@phosphor-icons/react";
-import type {
-  CompetitionCoverDto,
-  CompetitionDto,
-  CompetitionStatusDto,
-} from "@futrob/api-contracts";
+import {
+  ArrowUpRightIcon,
+  CalendarBlankIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  TrophyIcon,
+  UsersThreeIcon,
+} from "@phosphor-icons/react";
+import type { CompetitionCoverDto, CompetitionDto } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Button,
+  Badge,
   Caption,
-  Card,
-  CardContent,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  DropdownMenuActionsTrigger,
+  typography,
+  vis,
 } from "@futrob/ui";
+import {
+  formatCompetitionStart,
+  organizationCompetitionHref,
+  organizationCompetitionStatusLabel,
+} from "@/modules/organizations/presentation/organization-home-copy.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { competitionCoverSrc } from "./competition-cover-assets.ts";
 import { competitionFormatLabel } from "./competition-labels.ts";
 import { styles } from "./organization-competitions-page.styles.ts";
-
-interface CompetitionCapacityView {
-  readonly label: string;
-  readonly missing: boolean;
-}
-
-function competitionHref(competition: CompetitionDto) {
-  const params = { orgId: competition.organizationId, competitionId: competition.id };
-  if (competition.status === "draft") {
-    return {
-      to: "/orgs/$orgId/competitions/$competitionId/setup" as const,
-      params,
-    };
-  }
-  return {
-    to: "/orgs/$orgId/competitions/$competitionId" as const,
-    params,
-  };
-}
-
-function competitionStatusCopy(status: CompetitionStatusDto, t: Translator): string {
-  switch (status) {
-    case "draft":
-      return t("org.home.status.draft");
-    case "registration":
-      return t("org.home.status.registration");
-    case "published":
-      return t("org.home.status.published");
-    case "paused":
-      return t("org.home.status.paused");
-    case "finished":
-      return t("org.home.status.finished");
-    case "archived":
-      return t("org.home.status.archived");
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
-}
-
-function formatStartDate(startsOn: string | null, locale: string): string | null {
-  if (!startsOn) return null;
-  return getDateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${startsOn}T00:00:00Z`));
-}
+import type { CompetitionGroup } from "./organization-competitions-search.ts";
 
 function formatCapacity(
   competition: CompetitionDto,
   numberFormat: Intl.NumberFormat,
   t: Translator,
-): CompetitionCapacityView {
-  if (competition.approvedTeamsCount === undefined) {
-    return { label: t("org.competitions.capacity.noData"), missing: true };
-  }
-  const approved = numberFormat.format(competition.approvedTeamsCount);
-  if (competition.teams.max !== null) {
-    return {
-      label: t("org.competitions.capacity.ratio", {
-        approved,
-        max: numberFormat.format(competition.teams.max),
-      }),
-      missing: false,
-    };
-  }
-  return { label: approved, missing: false };
+) {
+  const { approvedTeamsCount, teams } = competition;
+  if (approvedTeamsCount === undefined) return t("org.competitions.capacity.noData");
+  const approved = numberFormat.format(approvedTeamsCount);
+  return teams.max === null
+    ? approved
+    : t("org.competitions.capacity.ratio", { approved, max: numberFormat.format(teams.max) });
 }
 
-export function CompetitionsCollection({
-  competitions,
-  locale,
-  numberFormat,
-  t,
-}: {
-  readonly competitions: readonly CompetitionDto[];
+interface RowProps {
+  readonly competition: CompetitionDto;
   readonly locale: string;
   readonly numberFormat: Intl.NumberFormat;
   readonly t: Translator;
+}
+
+export function CompetitionsCollection({
+  groups,
+  collapsed,
+  onToggle,
+  ...props
+}: Omit<RowProps, "competition"> & {
+  readonly groups: readonly {
+    readonly group: CompetitionGroup;
+    readonly items: readonly CompetitionDto[];
+  }[];
+  readonly collapsed: readonly CompetitionGroup[];
+  readonly onToggle: (group: CompetitionGroup) => void;
 }) {
-  const bodyCell = applyStyles(styles.bodyCell);
-  const actionsCell = applyStyles(styles.bodyCell, styles.alignCenter);
-
+  const prefix = useId();
+  const { t, numberFormat } = props;
   return (
-    <Card className={styles.card}>
-      <CardContent className={styles.cardContent}>
-        <div {...applyStyles(styles.desktopOnly)}>
-          <Table aria-label={t("org.competitions.table.label")}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("org.home.table.name")}</TableHead>
-                <TableHead>{t("org.home.table.status")}</TableHead>
-                <TableHead align="end">{t("org.competitions.table.capacity")}</TableHead>
-                <TableHead>{t("org.home.table.start")}</TableHead>
-                <TableHead align="center">{t("org.home.table.actions")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {competitions.map((competition) => {
-                const href = competitionHref(competition);
-                const capacity = formatCapacity(competition, numberFormat, t);
-                const start = formatStartDate(competition.schedule.startsOn, locale);
-                return (
-                  <TableRow key={competition.id}>
-                    <TableCell className={bodyCell.className} style={bodyCell.style}>
-                      <div {...applyStyles(styles.identity)}>
-                        <CompetitionCover cover={competition.cover} />
-                        <span {...applyStyles(styles.copy)}>
-                          <Link params={href.params} to={href.to} {...applyStyles(styles.nameLink)}>
-                            {competition.name}
-                          </Link>
-                          <Caption {...applyStyles(styles.subtitle)}>
-                            {competitionFormatLabel(competition.format, t)}
-                          </Caption>
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className={bodyCell.className} style={bodyCell.style}>
-                      <StatusBadge
-                        className={styles.badge}
-                        domain="competition"
-                        label={competitionStatusCopy(competition.status, t)}
-                        status={competition.status}
-                      />
-                    </TableCell>
-                    <TableCell align="end" className={bodyCell.className} style={bodyCell.style}>
-                      <span
-                        {...applyStyles(styles.capacityValue, capacity.missing && styles.missing)}
-                      >
-                        {capacity.label}
-                      </span>
-                    </TableCell>
-                    <TableCell className={bodyCell.className} style={bodyCell.style}>
-                      <span {...applyStyles(start === null && styles.missing)}>{start ?? "—"}</span>
-                    </TableCell>
-                    <TableCell
-                      className={actionsCell.className}
-                      style={{ ...actionsCell.style, textAlign: "center" }}
-                    >
-                      <CompetitionActions competition={competition} />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+    <div {...applyStyles(styles.groups)}>
+      {groups.map(({ group, items }) => {
+        const isOpen = !collapsed.includes(group);
+        const Arrow = isOpen ? CaretUpIcon : CaretDownIcon;
+        const title =
+          group === "finished"
+            ? t("org.competitions.group.completed")
+            : t(`org.competitions.tabs.${group}`);
+        const id = prefix + group;
+        return (
+          <section key={group} aria-labelledby={id}>
+            <h2 {...applyStyles(styles.groupTitle)}>
+              <button
+                id={id}
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={isOpen ? id + "-items" : undefined}
+                onClick={() => onToggle(group)}
+                {...applyStyles(typography.title, styles.toggle, !isOpen && styles.muted)}
+              >
+                {title}
+                <Badge appearance="inline">{numberFormat.format(items.length)}</Badge>
+                <Arrow aria-hidden size={16} {...applyStyles(styles.chevron)} />
+              </button>
+            </h2>
+            {isOpen ? (
+              <ul id={id + "-items"} aria-label={title} {...applyStyles(styles.list)}>
+                {items.map((competition) => (
+                  <CompetitionRow key={competition.id} competition={competition} {...props} />
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
 
-        <ul
-          aria-label={t("org.competitions.table.label")}
-          {...applyStyles(styles.mobileOnly, styles.mobileList)}
-        >
-          {competitions.map((competition) => {
-            const href = competitionHref(competition);
-            const capacity = formatCapacity(competition, numberFormat, t);
-            const start = formatStartDate(competition.schedule.startsOn, locale);
-            return (
-              <li key={competition.id} {...applyStyles(styles.mobileItem)}>
-                <div {...applyStyles(styles.mobileTop)}>
-                  <div {...applyStyles(styles.identity)}>
-                    <CompetitionCover cover={competition.cover} />
-                    <span {...applyStyles(styles.copy)}>
-                      <Link params={href.params} to={href.to} {...applyStyles(styles.nameLink)}>
-                        {competition.name}
-                      </Link>
-                      <Caption {...applyStyles(styles.subtitle)}>
-                        {competitionFormatLabel(competition.format, t)}
-                      </Caption>
-                    </span>
-                  </div>
-                  <CompetitionActions competition={competition} />
-                </div>
-                <div {...applyStyles(styles.mobileMeta)}>
-                  <StatusBadge
-                    className={styles.badge}
-                    domain="competition"
-                    label={competitionStatusCopy(competition.status, t)}
-                    status={competition.status}
-                  />
-                  <Caption as="span" className={styles.mobileMetaPair}>
-                    <span>{t("org.competitions.table.capacity")}:</span>
-                    <span {...applyStyles(capacity.missing ? styles.missing : null)}>
-                      {capacity.label}
-                    </span>
-                  </Caption>
-                  {start ? <Caption as="span">{start}</Caption> : null}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
+function CompetitionRow({ competition, locale, numberFormat, t }: RowProps) {
+  const href = organizationCompetitionHref(
+    competition.organizationId,
+    competition.id,
+    competition.status,
+  );
+  const date = formatCompetitionStart(competition.schedule.startsOn, locale);
+  const shortcut =
+    competition.status === "registration"
+      ? {
+          to: "/orgs/$orgId/competitions/$competitionId/teams" as const,
+          label: t("org.home.actions.teams"),
+        }
+      : competition.status === "published"
+        ? {
+            to: "/orgs/$orgId/competitions/$competitionId/encounters" as const,
+            label: t("org.competitions.actions.encounters"),
+          }
+        : {
+            to: href.to,
+            label: t(
+              competition.status === "draft" ? "org.home.actions.configure" : "org.home.summary",
+            ),
+          };
+  return (
+    <li {...applyStyles(styles.row)}>
+      <CompetitionCover cover={competition.cover} />
+      <div {...applyStyles(styles.copy)}>
+        <Link params={href.params} to={href.to} {...applyStyles(typography.body, styles.nameLink)}>
+          {competition.name}
+        </Link>
+        <Caption as="span" className={styles.subtitle}>
+          {competitionFormatLabel(competition.format, t)}
+        </Caption>
+      </div>
+      <div {...applyStyles(styles.status)}>
+        <StatusBadge
+          domain="competition"
+          label={organizationCompetitionStatusLabel(competition.status, t)}
+          status={competition.status}
+        />
+      </div>
+      <div {...applyStyles(styles.metadata)}>
+        <span {...applyStyles(typography.caption, styles.meta, styles.teams)}>
+          <UsersThreeIcon aria-hidden size={15} />
+          <span {...applyStyles(vis.srOnly)}>{t("org.home.table.teams")} </span>
+          <span>{formatCapacity(competition, numberFormat, t)}</span>
+        </span>
+        <span {...applyStyles(typography.caption, styles.meta, styles.date)}>
+          <CalendarBlankIcon aria-hidden size={15} />
+          <span {...applyStyles(vis.srOnly)}>{t("org.home.table.start")} </span>
+          {date ?? t("org.home.table.noStart")}
+        </span>
+      </div>
+      <Link
+        params={href.params}
+        to={shortcut.to}
+        {...applyStyles(typography.caption, styles.shortcut)}
+      >
+        {shortcut.label}
+        <span {...applyStyles(vis.srOnly)}> · {competition.name}</span>
+        <ArrowUpRightIcon aria-hidden size={14} />
+      </Link>
+      <div {...applyStyles(styles.actions)}>
+        <CompetitionActions competition={competition} />
+      </div>
+    </li>
   );
 }
 
 function CompetitionCover({ cover }: { readonly cover: CompetitionCoverDto }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
-    return <TrophyIcon aria-hidden="true" size={20} {...applyStyles(styles.trophy)} />;
+    return (
+      <TrophyIcon aria-hidden="true" size={20} {...applyStyles(styles.cover, styles.trophy)} />
+    );
   }
   return (
     <img
@@ -249,25 +200,18 @@ function CompetitionCover({ cover }: { readonly cover: CompetitionCoverDto }) {
 
 function CompetitionActions({ competition }: { readonly competition: CompetitionDto }) {
   const { t } = useI18n();
-  const open = competitionHref(competition);
+  const open = organizationCompetitionHref(
+    competition.organizationId,
+    competition.id,
+    competition.status,
+  );
   const params = { orgId: competition.organizationId, competitionId: competition.id };
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            aria-label={t("org.home.actions.menu", { name: competition.name })}
-            dense
-            size="icon"
-            type="button"
-            variant="ghost"
-          />
-        }
-      >
-        <DotsThreeIcon aria-hidden="true" size={20} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuActionsTrigger label={t("org.home.actions.menu", { name: competition.name })} />
+      <DropdownMenuContent align="end" contextLabel={competition.name}>
         <DropdownMenuItem render={<Link params={open.params} to={open.to} />}>
+          <TrophyIcon aria-hidden />
           {competition.status === "draft"
             ? t("org.home.actions.configure")
             : t("org.home.actions.open")}
@@ -275,6 +219,7 @@ function CompetitionActions({ competition }: { readonly competition: Competition
         <DropdownMenuItem
           render={<Link params={params} to="/orgs/$orgId/competitions/$competitionId/teams" />}
         >
+          <UsersThreeIcon aria-hidden />
           {t("org.home.actions.teams")}
         </DropdownMenuItem>
         {competition.status !== "draft" ? (
@@ -283,6 +228,7 @@ function CompetitionActions({ competition }: { readonly competition: Competition
               <Link params={params} to="/orgs/$orgId/competitions/$competitionId/encounters" />
             }
           >
+            <CalendarBlankIcon aria-hidden />
             {t("org.competitions.actions.encounters")}
           </DropdownMenuItem>
         ) : null}
