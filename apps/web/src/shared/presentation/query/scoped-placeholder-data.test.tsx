@@ -381,12 +381,12 @@ describe("Explore competitions refusal handling on paginated active query", () =
     );
 
     expect(await screen.findByText("Liga Refusal Test")).toBeTruthy();
-    const loadMore = screen.getByRole("button", { name: "Mostrar más" });
+    const loadMore = screen.getByRole("button", { name: "Cargar más" });
 
     fireEvent.click(loadMore);
 
     await waitFor(() => expect(screen.queryByText("Liga Refusal Test")).toBeNull());
-    expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cargar más" })).toBeNull();
     expect(await screen.findByRole("alert")).toBeTruthy();
 
     // Retry fails with transient 503 -> wait for the 503 error to publish, then verify cards stay gone.
@@ -399,7 +399,7 @@ describe("Explore competitions refusal handling on paginated active query", () =
       expect(active?.state.data).toBeUndefined();
     });
     expect(screen.queryByText("Liga Refusal Test")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mostrar más" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cargar más" })).toBeNull();
     expect(screen.getByRole("alert")).toBeTruthy();
   });
 });
