@@ -159,3 +159,26 @@ export function teamNamesFrom(
 ): ReadonlyMap<string, string> {
   return new Map(teams.map((team) => [team.id, team.name]));
 }
+
+/** Explain the first two published positions without reordering teams or guessing a deeper tie. */
+export function leaderComparison(snapshot: CompetitionStandingSnapshotDto) {
+  const tables = standingsTables(snapshot);
+  const table = tables.length === 1 ? tables[0] : undefined;
+  if (!table || table.stageKind === "groups") return null;
+  const [first, second] = table.rows;
+  if (!first || !second || first.points !== second.points) return null;
+  if (snapshot.formulaVersion === "swiss-points-buchholz-gd-gf-v1") {
+    if (!first.swiss || !second.swiss) return null;
+    if (first.swiss.buchholz !== second.swiss.buchholz)
+      return {
+        field: "buchholz" as const,
+        first: first.swiss.buchholz,
+        second: second.swiss.buchholz,
+      };
+  }
+  for (const field of ["goalDifference", "goalsFor"] as const) {
+    if (first[field] !== second[field])
+      return { field, first: first[field], second: second[field] };
+  }
+  return null;
+}

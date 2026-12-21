@@ -5,10 +5,9 @@ import type {
   CompetitionStandingSnapshotDto,
   CompetitionStandingTableDto,
 } from "@futrob/api-contracts";
-import { CheckCircleIcon, FlagCheckeredIcon, TableIcon } from "@phosphor-icons/react";
+import { ClockIcon, FlagCheckeredIcon, TableIcon } from "@phosphor-icons/react";
 import {
   applyStyles,
-  Badge,
   Button,
   Caption,
   Table,
@@ -29,6 +28,8 @@ import {
   type TeamNames,
 } from "./competition-standings-model.ts";
 import {
+  FigureSeparator,
+  figureStyle,
   SECONDARY_FIGURES,
   StandingsRow,
   type PreFormFigureId,
@@ -69,7 +70,7 @@ export function CompetitionStandingsTable({
 }) {
   const headingId = useId();
   const tableId = useId();
-  // Below `md` the table prioritises identity and points; this keeps W/D/L/GF/GA one tap away.
+  // In narrow containers the table prioritises identity and points; this keeps W/D/L/GF/GA one tap away.
   const [allColumns, setAllColumns] = useState(false);
   const formats: StandingsFormats = {
     integer: getNumberFormat(t.locale),
@@ -89,43 +90,19 @@ export function CompetitionStandingsTable({
 
   return (
     <section aria-labelledby={headingId} {...applyStyles(styles.section)}>
-      <h2 id={headingId} {...applyStyles(vis.srOnly)}>
-        {t("standings.table.label")}
-      </h2>
       <div {...applyStyles(styles.metaBar)}>
-        <p {...applyStyles(styles.meta)}>
-          <Badge variant="approved">
-            <CheckCircleIcon aria-hidden="true" size={14} />
-            {t("standings.officialBadge")}
-          </Badge>
-          {progress ? <SwissProgress progress={progress} t={t} /> : null}
-          <Caption as="span">
-            <time dateTime={snapshot.updatedAt}>
-              {t("standings.table.updated", { time: updated })}
-            </time>
-          </Caption>
-          <span aria-hidden="true" {...applyStyles(typography.caption, styles.metaSep)}>
-            ·
-          </span>
-          <Caption
-            as="span"
-            title={t("standings.table.formula", { version: snapshot.formulaVersion })}
-          >
-            {tiebreakCopy}
-          </Caption>
-        </p>
-        <Button
-          aria-controls={tables.map((table) => `${tableId}-${standingsTableKey(table)}`).join(" ")}
-          aria-expanded={allColumns}
-          className={styles.columnsToggle}
-          onClick={() => setAllColumns((value) => !value)}
-          variant="outline"
-        >
-          <TableIcon aria-hidden="true" size={16} />
-          {allColumns ? t("standings.columns.showFewer") : t("standings.columns.showAll")}
-        </Button>
+        <h2 id={headingId} {...applyStyles(typography.title, styles.heading)}>
+          {t("standings.detail.title")}
+        </h2>
+        {progress && <SwissProgress progress={progress} t={t} />}
+        <Caption as="span" className={styles.formLegend}>
+          <ClockIcon size={15} aria-hidden />
+          {t("standings.detail.form")}
+        </Caption>
+        <Caption as="span" className={styles.shortForm}>
+          {t("standings.detail.shortForm")}
+        </Caption>
       </div>
-      {snapshot.swiss ? <Caption as="p">{t("standings.swiss.tiebreak")}</Caption> : null}
       {tables.map((table) => (
         <StandingsTableSection
           allColumns={allColumns}
@@ -139,6 +116,36 @@ export function CompetitionStandingsTable({
           table={table}
         />
       ))}
+
+      <div {...applyStyles(styles.metaBar)}>
+        <details>
+          <summary {...applyStyles(typography.caption, styles.rules)}>
+            {t("standings.detail.rules")}
+          </summary>
+          <Caption
+            as="p"
+            title={t("standings.table.formula", { version: snapshot.formulaVersion })}
+          >
+            {tiebreakCopy}
+          </Caption>
+          {snapshot.swiss && <Caption as="p">{t("standings.swiss.tiebreak")}</Caption>}
+        </details>
+        <Caption as="span">
+          <time dateTime={snapshot.updatedAt}>
+            {t("standings.table.updated", { time: updated })}
+          </time>
+        </Caption>
+      </div>
+      <Button
+        aria-controls={tables.map((table) => `${tableId}-${standingsTableKey(table)}`).join(" ")}
+        aria-expanded={allColumns}
+        className={styles.columnsToggle}
+        onClick={() => setAllColumns((value) => !value)}
+        variant="outline"
+      >
+        <TableIcon aria-hidden="true" size={16} />
+        {allColumns ? t("standings.columns.showFewer") : t("standings.columns.showAll")}
+      </Button>
     </section>
   );
 }
@@ -185,13 +192,13 @@ function StandingsTableSection({
         </h3>
       ) : null}
       <Table
-        className={styles.table}
+        className={[styles.table, allColumns && styles.fullTable]}
         containerClassName={styles.tableContainer}
         containerLabelledBy={title ? groupHeadingId : headingId}
         id={id}
       >
-        <TableHeader className={styles.header}>
-          <TableRow className={styles.headerRow}>
+        <TableHeader>
+          <TableRow>
             <TableHead className={[styles.headCell, styles.headPosition]} scope="col">
               <abbr title={t("standings.col.position.full")} {...applyStyles(styles.abbr)}>
                 {t("standings.col.position")}
@@ -205,12 +212,14 @@ function StandingsTableSection({
                 align="end"
                 className={[
                   styles.headCell,
+                  figureStyle(figure),
                   !allColumns && SECONDARY_FIGURES.has(figure) && styles.headSecondary,
                 ]}
                 key={figure}
                 scope="col"
               >
                 <abbr title={t(`standings.col.${figure}.full`)} {...applyStyles(styles.abbr)}>
+                  <FigureSeparator figure={figure} />
                   {t(`standings.col.${figure}`)}
                 </abbr>
               </TableHead>
@@ -224,6 +233,12 @@ function StandingsTableSection({
               <abbr title={t("standings.col.points.full")} {...applyStyles(styles.abbr)}>
                 {t("standings.col.points")}
               </abbr>
+            </TableHead>
+            <TableHead
+              className={[styles.headCell, styles.arrowCell, styles.endHeader]}
+              scope="col"
+            >
+              <span {...applyStyles(vis.srOnly)}>{t("standings.summary.label")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -240,28 +255,20 @@ function StandingsTableSection({
           ))}
         </TableBody>
       </Table>
-      <div {...applyStyles(styles.footer)}>
-        <div {...applyStyles(styles.legend)}>
-          {cutCopy === null ? (
-            <span {...applyStyles(typography.caption, styles.legendItem)}>
+      {cutCopy && (
+        <div {...applyStyles(styles.footer)}>
+          <div {...applyStyles(styles.legend)}>
+            <span {...applyStyles(typography.caption, styles.legendItem, styles.cutNote)}>
               <span aria-hidden="true" {...applyStyles(styles.legendBar)} />
-              {t("standings.legend.leader")}
+              {cutCopy}
             </span>
-          ) : (
-            <>
-              <span {...applyStyles(typography.caption, styles.legendItem, styles.cutNote)}>
-                <span aria-hidden="true" {...applyStyles(styles.legendBar)} />
-                {cutCopy}
-              </span>
-              <span {...applyStyles(typography.caption, styles.legendItem)}>
-                <span aria-hidden="true" {...applyStyles(styles.legendDash)} />
-                {t("standings.legend.cut")}
-              </span>
-            </>
-          )}
+            <span {...applyStyles(typography.caption, styles.legendItem)}>
+              <span aria-hidden="true" {...applyStyles(styles.legendDash)} />
+              {t("standings.legend.cut")}
+            </span>
+          </div>
         </div>
-        <Caption as="span">{t("standings.legend.form")}</Caption>
-      </div>
+      )}
     </div>
   );
 }
