@@ -114,12 +114,12 @@ afterEach(() => {
 });
 
 describe("Competition disputes list", () => {
-  it("links each case to the Encounter review section with both Teams and its wait", async () => {
+  it("focuses one case and opens only its Encounter review", async () => {
     serve(() => Response.json(queue));
     renderRoute();
 
     const first = await screen.findByRole("link", {
-      name: "Revisar la disputa de Pijadores FC vs Equipo sin nombre disponible",
+      name: "Abrir revisión de Pijadores FC vs Equipo sin nombre disponible",
     });
     expect(first.getAttribute("href")).toBe(
       "/orgs/org-1/competitions/competition-1/encounters/competition-1%3Aencounter%3A1#encounter-review",
@@ -131,15 +131,73 @@ describe("Competition disputes list", () => {
       .join(" ");
     expect(described).toContain("En disputa");
     expect(described).toContain("En espera desde");
-    expect(described).toContain("Partido el");
-    expect(screen.getByText("Horarios en America/Lima")).toBeTruthy();
+    expect(screen.getByText("Partido programado")).toBeTruthy();
+    expect(screen.getByText("Hora de Lima")).toBeTruthy();
 
-    const items = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(items.map((item) => within(item).getByRole("link").getAttribute("aria-label"))).toEqual([
-      "Revisar la disputa de Pijadores FC vs Equipo sin nombre disponible",
-      "Revisar la disputa de Sobrenaturales vs Pijadores FC",
-    ]);
-    expect(within(items[1]!).getByText("Revisión del organizador")).toBeTruthy();
+    const pending = within(screen.getByRole("region", { name: "Casos pendientes" }));
+    expect(
+      pending.getByRole("button", { name: /Pijadores FC.*Equipo sin nombre/, pressed: true }),
+    ).toBeTruthy();
+    expect(screen.getByText("Abierta por Equipo sin nombre disponible")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Todas 2", checked: true })).toBeTruthy();
+
+    const user = userEvent.setup();
+    await user.click(pending.getByRole("button", { name: /Sobrenaturales.*Pijadores FC/ }));
+    expect(screen.getByRole("link").getAttribute("href")).toContain(
+      "encounter%3A2#encounter-review",
+    );
+    expect(screen.getByText("Sin disputa asociada")).toBeTruthy();
+    expect(screen.queryByText("Disputa abierta")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Caso siguiente" }));
+    expect(screen.getByText("Disputa abierta")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Caso anterior" }));
+    expect(screen.getByText("Sin disputa asociada")).toBeTruthy();
+  });
+
+  it("falls back to the first visible case and reverses the order without refetching", async () => {
+    const fetch = serve(() => Response.json(queue));
+    renderRoute("es", { ...NO_DISPUTE_FILTERS, focus: "already-resolved" });
+    const user = userEvent.setup();
+    await screen.findByText("Disputa abierta");
+    await user.click(screen.getByRole("button", { name: "Más antiguos primero" }));
+    expect(screen.getByText("Sin disputa asociada")).toBeTruthy();
+    const pending = within(screen.getByRole("region", { name: "Casos pendientes" }));
+    expect(pending.getAllByRole("listitem")[0]?.textContent).toContain("Sobrenaturales");
+    await user.click(screen.getByRole("button", { name: "Más recientes primero" }));
+    expect(screen.getByText("Disputa abierta")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a team dispute in organizer review once the organizer takes it", async () => {
+    const opened = queue.disputes[0]!;
+    const review = queue.disputes[1]!;
+    serve(() =>
+      Response.json({
+        ...queue,
+        disputes: [
+          {
+            ...opened,
+            status: "organizer_review",
+            dispute: {
+              ...opened.dispute!,
+              status: "under_review",
+              openedByTeamId: opened.home.teamId,
+              reviewStartedAt: review.since,
+            },
+          },
+          review,
+        ],
+      }),
+    );
+    renderRoute();
+    const timeline = within(
+      await screen.findByRole("region", { name: "Disputas de la competición" }),
+    );
+    expect(timeline.getByText("Abierta por Pijadores FC")).toBeTruthy();
+    expect(timeline.getAllByRole("listitem")).toHaveLength(3);
+    expect(timeline.getByText(/21:00/).getAttribute("datetime")).toBe(review.since);
+    expect(timeline.queryByText("Sin disputa asociada")).toBeNull();
+    expect(screen.getByRole("radio", { name: "En revisión 2" })).toBeTruthy();
   });
 
   it("speaks English when the session locale is English", async () => {
@@ -147,13 +205,14 @@ describe("Competition disputes list", () => {
     renderRoute("en");
 
     const row = await screen.findByRole("link", {
-      name: "Review the dispute for Pijadores FC vs Team name unavailable",
+      name: "Open review for Pijadores FC vs Team name unavailable",
     });
-    expect(within(row).getByText("In dispute")).toBeTruthy();
-    expect(within(row).getByText(/Waiting since/)).toBeTruthy();
+    expect(row.textContent).toContain("Open review");
+    expect(screen.getByText("Dispute opened")).toBeTruthy();
+    expect(screen.getByText(/Waiting since/)).toBeTruthy();
   });
 
-  it("reserves the dispute card layout while the queue loads", () => {
+  it("reserves the focus layout while the queue loads", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => new Promise<Response>(() => {})),
@@ -164,7 +223,7 @@ describe("Competition disputes list", () => {
     const status = screen.getByRole("status", { name: "Cargando disputas" });
     expect(status.closest("[aria-busy='true']")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
-    expect(document.querySelectorAll("[data-slot='skeleton']").length).toBe(13);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(document.activeElement?.getAttribute("data-slot")).not.toBe("skeleton");
   });
 
@@ -198,7 +257,7 @@ describe("Competition disputes list", () => {
 
     expect(
       await screen.findByRole("link", {
-        name: "Revisar la disputa de Pijadores FC vs Equipo sin nombre disponible",
+        name: "Abrir revisión de Pijadores FC vs Equipo sin nombre disponible",
       }),
     ).toBeTruthy();
   });
@@ -208,23 +267,20 @@ describe("Competition disputes list", () => {
     serve(() => Response.json(queue));
     renderRoute();
 
-    await screen.findByRole("link", { name: /Sobrenaturales vs Pijadores FC/ });
-    await user.click(screen.getByRole("combobox", { name: "Estado" }));
-    await user.click(await screen.findByRole("option", { name: "Revisión del organizador" }));
+    await screen.findByRole("button", { name: /Sobrenaturales.*Pijadores FC/ });
+    await user.click(screen.getByRole("radio", { name: "En revisión 1" }));
 
-    expect(screen.getAllByRole("link")).toHaveLength(1);
-    expect(
-      screen.getByRole("button", { name: "Quitar filtro Estado: Revisión del organizador" }),
-    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Caso siguiente" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Sobrenaturales vs Pijadores FC/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /En revisión/, checked: true })).toBeTruthy();
 
     await user.click(screen.getByRole("combobox", { name: "Equipo" }));
     await user.click(await screen.findByRole("option", { name: "Pijadores FC" }));
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Caso siguiente" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Sobrenaturales vs Pijadores FC/ })).toBeTruthy();
 
-    await user.click(
-      screen.getByRole("button", { name: "Quitar filtro Estado: Revisión del organizador" }),
-    );
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    await user.click(screen.getByRole("radio", { name: /Todas/ }));
+    expect(screen.getByRole("button", { name: "Caso siguiente" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Quitar filtro Equipo: Pijadores FC" })).toBeTruthy();
   });
 
@@ -250,8 +306,8 @@ describe("Competition disputes list", () => {
     serve(() => Response.json(queue));
     renderRoute("es", { status: null, teamId: "team-gone" });
 
-    await screen.findByRole("link", { name: /Sobrenaturales vs Pijadores FC/ });
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    await screen.findByRole("button", { name: /Sobrenaturales.*Pijadores FC/ });
+    expect(screen.getByRole("button", { name: "Caso siguiente" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Quitar filtro/ })).toBeNull();
   });
 });

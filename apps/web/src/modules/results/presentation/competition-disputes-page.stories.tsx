@@ -160,26 +160,16 @@ const phone360 = {
   },
 } as const;
 
-/** True when every child of `row` sits on the same line. */
-function sharesOneLine(row: Element): boolean {
-  const tops = Array.from(row.children, (child) => child.getBoundingClientRect().top);
-  const centers = Array.from(row.children, (child) => {
-    const rect = child.getBoundingClientRect();
-    return rect.top + rect.height / 2;
-  });
-  return tops.length > 1 && centers.every((center) => Math.abs(center - centers[0]!) < 2);
-}
-
 export const Ready: Story = {
   name: "Con disputas",
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const row = await canvas.findByRole("link", {
-      name: "Revisar la disputa de Cuervos FC vs Maderas FC",
+      name: "Abrir revisión de Cuervos FC vs Maderas FC",
     });
-    await expect(within(row).getByText("En disputa")).toBeVisible();
-    await expect(canvas.getByText("Horarios en America/Lima")).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Cronología" })).toBeVisible();
+    await expect(canvas.getByText("Hora de Lima")).toBeVisible();
     await expect(row.getAttribute("href")).toBe(
       "/orgs/org-1/competitions/competition-1/encounters/encounter-1#encounter-review",
     );
@@ -198,28 +188,32 @@ export const ReadyPhone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const row = await canvas.findByRole("link", {
-      name: "Revisar la disputa de Cuervos FC vs Maderas FC",
+      name: "Abrir revisión de Cuervos FC vs Maderas FC",
     });
-    await expect(sharesOneLine(row.firstElementChild!)).toBe(true);
+    await expect(row).toBeVisible();
+    await expect(canvas.getByText("Abierta por Maderas FC")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Caso siguiente" }));
+    await expect(await canvas.findByText("Sin disputa asociada")).toBeVisible();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
   },
 };
 
 export const Empty: Story = { name: "Sin disputas", args: { scenario: "empty" } };
 
-/** Filters live in the URL: the chip mirrors `?status=…` and removing it widens the queue. */
+/** Filters live in the URL: the active option mirrors `?status=…` and selecting all widens the queue. */
 export const Filtered: Story = {
   name: "Filtrado por estado",
   args: { search: "?status=disputed" },
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const chip = await canvas.findByRole("button", { name: "Quitar filtro Estado: En disputa" });
+    await canvas.findByRole("radio", { name: /En disputa/, checked: true });
     await expect(
-      canvas.queryByRole("link", { name: /Club Atlético Halcones del Pacífico/ }),
+      canvas.queryByRole("button", { name: /Club Atlético Halcones del Pacífico/ }),
     ).toBeNull();
-    await userEvent.click(chip);
+    await userEvent.click(canvas.getByRole("radio", { name: /Todas/ }));
     await expect(
-      await canvas.findByRole("link", { name: /Club Atlético Halcones del Pacífico/ }),
+      await canvas.findByRole("button", { name: /Club Atlético Halcones del Pacífico/ }),
     ).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Limpiar filtros" })).toBeNull();
   },
@@ -257,7 +251,7 @@ export const Loading: Story = {
     await expect(status.closest("[aria-busy='true']")).not.toBeNull();
     await expect(canvas.getByRole("heading", { name: "Disputas" })).toBeVisible();
     await expect(canvas.queryByRole("link")).toBeNull();
-    await expect(canvasElement.querySelectorAll("[data-slot='skeleton']").length).toBe(13);
+    await expect(canvas.queryByRole("radiogroup")).toBeNull();
     await userEvent.tab();
     await expect(document.activeElement?.getAttribute("data-slot")).not.toBe("skeleton");
   },
@@ -269,9 +263,6 @@ export const LoadingNarrow: Story = {
   ...phone360,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const header = canvasElement.querySelector("[data-slot='dispute-skeleton-status']");
-    await expect(header).not.toBeNull();
-    await expect(sharesOneLine(header!)).toBe(true);
     await expect(canvas.getByRole("status", { name: "Cargando disputas" })).toBeTruthy();
     await expect(canvas.getByRole("heading", { name: "Disputas" })).toBeVisible();
     await expect(canvas.queryByRole("link")).toBeNull();

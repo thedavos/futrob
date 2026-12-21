@@ -1,10 +1,9 @@
 "use client";
 
-import { useId } from "react";
-import { Link } from "@tanstack/react-router";
-import type { CompetitionDisputeDto, ListCompetitionDisputesResponse } from "@futrob/api-contracts";
+import type { ListCompetitionDisputesResponse } from "@futrob/api-contracts";
 import {
   applyStyles,
+  LoadingIndicator,
   Button,
   Caption,
   EmptyState,
@@ -14,15 +13,15 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
   Skeleton,
-  Text,
-  vis,
+  PageHeaderTitle,
 } from "@futrob/ui";
-import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
-import disputeUrl from "@/assets/illustration-dispute.webp";
+import { ScalesIcon, ClockIcon } from "@phosphor-icons/react";
+import { DisputeFocus } from "./competition-disputes-focus.tsx";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
+
+import { timeZoneCity } from "@/shared/presentation/time-zone-options.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 import { styles } from "./competition-disputes-page.styles.ts";
@@ -34,10 +33,8 @@ import {
   validDisputeFilters,
   type CompetitionDisputesFilters,
 } from "./competition-disputes-filters.ts";
-import { DisputeFilterBar, teamName } from "./competition-disputes-filter-bar.tsx";
-import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
+import { DisputeFilterBar } from "./competition-disputes-filter-bar.tsx";
 import { isRefusal, useCompetitionDisputesQuery } from "./encounter-queries.ts";
-import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
 export type CompetitionDisputesState =
   | { readonly kind: "loading" }
@@ -53,7 +50,7 @@ type FilterProps = {
   readonly onFiltersChange: (next: CompetitionDisputesFilters) => void;
 };
 
-/** Operator queue. Each row opens the Encounter's existing review section. */
+/** Operator queue. Only the focused case links to the Encounter review. */
 export function CompetitionDisputesRoute({
   filters,
   onFiltersChange,
@@ -88,7 +85,24 @@ export function CompetitionDisputesPageView({
 }: Scope & FilterProps & { readonly state: CompetitionDisputesState }) {
   const { locale, t } = useI18n();
   return (
-    <PageScaffold page="competition.disputes">
+    <main {...applyStyles(styles.main)}>
+      <header {...applyStyles(styles.header)}>
+        <div>
+          <PageHeaderTitle>{t("pages.competition.disputes.title")}</PageHeaderTitle>
+          {state.kind === "ready" ? (
+            <Caption as="p">
+              {state.data.competition.name} ·{" "}
+              {t("disputes.list.pending", { count: state.data.disputes.length })}
+            </Caption>
+          ) : null}
+        </div>
+        {state.kind === "ready" && state.data.disputes.length ? (
+          <Caption className={styles.line} title={state.data.competition.timeZone}>
+            <ClockIcon aria-hidden size={15} />
+            {t("disputes.list.timeZone", { zone: timeZoneCity(state.data.competition.timeZone) })}
+          </Caption>
+        ) : null}
+      </header>
       {(() => {
         switch (state.kind) {
           case "loading":
@@ -111,16 +125,7 @@ export function CompetitionDisputesPageView({
             );
           case "ready":
             return state.data.disputes.length === 0 ? (
-              <EmptyState>
-                <EmptyStateIcon>
-                  <img
-                    alt=""
-                    data-outline="none"
-                    decoding="async"
-                    loading="lazy"
-                    src={disputeUrl}
-                  />
-                </EmptyStateIcon>
+              <EmptyState visual={ScalesIcon}>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("disputes.list.empty.title")}</EmptyStateTitle>
                   <EmptyStateDescription>
@@ -145,49 +150,23 @@ export function CompetitionDisputesPageView({
           }
         }
       })()}
-    </PageScaffold>
+    </main>
   );
 }
 
-const SKELETON_ROWS = [0, 1] as const;
-
 function DisputeListSkeleton({ t }: { readonly t: Translator }) {
-  const label = t("disputes.list.loading");
   return (
-    <section
-      aria-busy="true"
-      aria-labelledby="competition-disputes"
-      {...applyStyles(styles.section)}
-    >
-      <span aria-label={label} role="status" {...applyStyles(vis.srOnly)}>
-        {label}
-      </span>
-      <div {...applyStyles(styles.sectionHead)}>
-        <h2 id="competition-disputes" {...applyStyles(vis.srOnly)}>
-          {t("disputes.list.label")}
-        </h2>
-        <Skeleton {...applyStyles(styles.captionBone)} />
+    <section aria-busy="true" {...applyStyles(styles.section)}>
+      <LoadingIndicator label={t("disputes.list.loading")} />
+      <div aria-hidden="true" {...applyStyles(styles.header)}>
+        <Skeleton {...applyStyles(styles.headerBone)} />
+        <Skeleton {...applyStyles(styles.headerBone)} />
       </div>
-      <ol aria-hidden="true" {...applyStyles(styles.list)}>
-        {SKELETON_ROWS.map((index) => (
-          <li key={index}>
-            <div {...applyStyles(styles.row)}>
-              <div data-slot="dispute-skeleton-status" {...applyStyles(styles.rowMeta)}>
-                <Skeleton {...applyStyles(styles.badgeBone)} />
-                <Skeleton {...applyStyles(styles.waitBone)} />
-              </div>
-              <div {...applyStyles(styles.matchup)}>
-                <Skeleton {...applyStyles(styles.homeBone)} />
-                <Skeleton {...applyStyles(styles.vsBone)} />
-                <Skeleton {...applyStyles(styles.awayBone)} />
-              </div>
-              <div {...applyStyles(styles.rowMeta)}>
-                <Skeleton {...applyStyles(styles.kickoffBone)} />
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Skeleton {...applyStyles(styles.focusBone)} />
+      <Skeleton {...applyStyles(styles.bone)} />
+      {[0, 1, 2].map((index) => (
+        <Skeleton key={index} {...applyStyles(styles.rowBone)} />
+      ))}
     </section>
   );
 }
@@ -208,18 +187,34 @@ function DisputeQueue({
   }) {
   const teams = disputeTeams(data.disputes, locale);
   const applied = validDisputeFilters(filters, teams);
-  const shown = filterDisputes(data.disputes, applied);
-
+  const byTeam = filterDisputes(data.disputes, { ...applied, status: null });
+  const visible = applied.status ? byTeam.filter((item) => item.status === applied.status) : byTeam;
+  const disputed = byTeam.filter((item) => item.status === "disputed").length;
+  const changeFilters = (next: CompetitionDisputesFilters) =>
+    onFiltersChange({ ...next, order: filters.order });
   return (
     <div {...applyStyles(styles.section)}>
-      <DisputeFilterBar applied={applied} onFiltersChange={onFiltersChange} t={t} teams={teams} />
-      {shown.length > 0 ? (
-        <DisputeList {...scope} data={{ ...data, disputes: [...shown] }} locale={locale} t={t} />
+      <DisputeFilterBar
+        applied={applied}
+        onFiltersChange={changeFilters}
+        t={t}
+        teams={teams}
+        counts={{ disputed, organizer_review: byTeam.length - disputed }}
+      />
+      {visible.length ? (
+        <DisputeFocus
+          {...scope}
+          cases={visible}
+          timeZone={data.competition.timeZone}
+          focus={filters.focus}
+          newest={filters.order === "newest"}
+          onSelect={(focus) => onFiltersChange({ ...applied, order: filters.order, focus })}
+          onSort={() =>
+            onFiltersChange({ ...applied, order: filters.order ? undefined : "newest" })
+          }
+        />
       ) : (
-        <EmptyState>
-          <EmptyStateIcon>
-            <img alt="" data-outline="none" decoding="async" loading="lazy" src={disputeUrl} />
-          </EmptyStateIcon>
+        <EmptyState visual="filtered">
           <EmptyStateCopy>
             <EmptyStateTitle>{t("disputes.list.filteredEmpty.title")}</EmptyStateTitle>
             <EmptyStateDescription>
@@ -229,7 +224,8 @@ function DisputeQueue({
           {hasDisputeFilters(applied) ? (
             <EmptyStateActions>
               <Button
-                onClick={() => onFiltersChange(NO_DISPUTE_FILTERS)}
+                dense
+                onClick={() => changeFilters(NO_DISPUTE_FILTERS)}
                 type="button"
                 variant="outline"
               >
@@ -240,100 +236,5 @@ function DisputeQueue({
         </EmptyState>
       )}
     </div>
-  );
-}
-
-function DisputeList({
-  competitionId,
-  data,
-  locale,
-  organizationId,
-  t,
-}: Scope & {
-  readonly data: ListCompetitionDisputesResponse;
-  readonly locale: string;
-  readonly t: Translator;
-}) {
-  const when = getDateTimeFormat(locale, {
-    timeZone: data.competition.timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return (
-    <section aria-labelledby="competition-disputes" {...applyStyles(styles.section)}>
-      <div {...applyStyles(styles.sectionHead)}>
-        <h2 id="competition-disputes" {...applyStyles(vis.srOnly)}>
-          {t("disputes.list.label")}
-        </h2>
-        <Caption as="p">{t("disputes.list.timeZone", { zone: data.competition.timeZone })}</Caption>
-      </div>
-      <ol {...applyStyles(styles.list)}>
-        {data.disputes.map((dispute) => (
-          <li key={dispute.encounterId}>
-            <DisputeRow
-              competitionId={competitionId}
-              dispute={dispute}
-              organizationId={organizationId}
-              t={t}
-              when={when}
-            />
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function DisputeRow({
-  competitionId,
-  dispute,
-  organizationId,
-  t,
-  when,
-}: Scope & {
-  readonly dispute: CompetitionDisputeDto;
-  readonly t: Translator;
-  readonly when: Intl.DateTimeFormat;
-}) {
-  const detailsId = useId();
-  const home = teamName(dispute.home.name, t);
-  const away = teamName(dispute.away.name, t);
-  return (
-    <Link
-      aria-describedby={`${detailsId}-status ${detailsId}-when`}
-      aria-label={t("disputes.list.open", { home, away })}
-      hash={DISPUTE_REVIEW_ANCHOR}
-      params={{ orgId: organizationId, competitionId, encounterId: dispute.encounterId }}
-      to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-      {...applyStyles(styles.row)}
-    >
-      <div id={`${detailsId}-status`} {...applyStyles(styles.rowMeta)}>
-        <StatusBadge domain="dispute" status={dispute.status} />
-        <Caption as="span">
-          {t("disputes.list.waiting", { since: when.format(new Date(dispute.since)) })}
-        </Caption>
-      </div>
-      <div {...applyStyles(styles.matchup)}>
-        <Text tone="default" weight="semibold" className={styles.home}>
-          {home}
-        </Text>
-        <span aria-hidden="true" {...applyStyles(styles.vs)}>
-          {t("encounter.vs")}
-        </span>
-        <Text tone="default" weight="semibold" className={styles.away}>
-          {away}
-        </Text>
-      </div>
-      <div id={`${detailsId}-when`} {...applyStyles(styles.rowMeta)}>
-        <Text tone="default" weight="medium">
-          <time dateTime={dispute.scheduledStartAt}>
-            {t("disputes.list.kickoff", { when: when.format(new Date(dispute.scheduledStartAt)) })}
-          </time>
-        </Text>
-      </div>
-    </Link>
   );
 }
