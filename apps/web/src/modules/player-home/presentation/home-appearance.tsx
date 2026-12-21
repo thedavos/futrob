@@ -6,7 +6,6 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
-  player: { fontSize: "var(--text-2xl)" },
   name: {
     display: "flex",
     alignItems: "center",
@@ -35,16 +34,7 @@ const styles = stylex.create({
     borderInlineStartColor: colors.border,
   },
   rating: { flexGrow: 1.38, paddingInlineEnd: "0.5rem" },
-  value: {
-    fontWeight: 700,
-    fontSize: { default: "2rem", "@container (min-width: 28rem)": "2.625rem" },
-    lineHeight: 1.05,
-    letterSpacing: "-0.035em",
-  },
-  highlight: {
-    fontSize: { default: "2.5rem", "@container (min-width: 28rem)": "3.5rem" },
-    color: colors.primary,
-  },
+  highlight: { color: colors.primary },
 });
 
 export function HomeAppearance({
@@ -56,9 +46,7 @@ export function HomeAppearance({
   return (
     <>
       <div {...applyStyles(styles.name)}>
-        <Heading as="h3" className={[typography.heading, styles.player]}>
-          {appearance.displayName}
-        </Heading>
+        <Heading as="h3">{appearance.displayName}</Heading>
         {appearance.isMvp === true ? (
           <Badge variant="warning">{t("player.matches.mvp")}</Badge>
         ) : null}
@@ -69,7 +57,7 @@ export function HomeAppearance({
             <Caption>{t("player.home.ratingMissing")}</Caption>
           ) : (
             <>
-              <b {...applyStyles(styles.value, styles.highlight)}>
+              <b {...applyStyles(typography.score, styles.highlight)}>
                 {getNumberFormat(locale, {
                   minimumFractionDigits: 1,
                   maximumFractionDigits: 1,
@@ -81,13 +69,13 @@ export function HomeAppearance({
         </div>
         {appearance.goals !== null ? (
           <div {...applyStyles(styles.metric, styles.contribution)}>
-            <b {...applyStyles(styles.value)}>{appearance.goals}</b>
+            <b {...applyStyles(typography.score)}>{appearance.goals}</b>
             <Caption>{t("player.metric.goals")}</Caption>
           </div>
         ) : null}
         {appearance.assists !== null ? (
           <div {...applyStyles(styles.metric, styles.contribution)}>
-            <b {...applyStyles(styles.value)}>{appearance.assists}</b>
+            <b {...applyStyles(typography.score)}>{appearance.assists}</b>
             <Caption>{t("player.metric.assists")}</Caption>
           </div>
         ) : null}

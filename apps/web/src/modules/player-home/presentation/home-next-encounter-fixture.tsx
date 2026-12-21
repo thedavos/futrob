@@ -1,8 +1,15 @@
+import { MatchMarker } from "@/shared/presentation/match-score.tsx";
+import { SectionHeading, SectionLink } from "@/shared/presentation/section-heading.tsx";
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon, CaretRightIcon, TrophyIcon } from "@phosphor-icons/react";
+import {
+  ArrowRightIcon,
+  CalendarBlankIcon,
+  CaretRightIcon,
+  TrophyIcon,
+} from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import type { NextEncounterDto } from "@futrob/api-contracts";
-import { applyStyles, Button, Caption, Card, Heading, TextLink, typography } from "@futrob/ui";
+import { applyStyles, Button, Caption, Card, TextLink, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -15,7 +22,7 @@ import { homeStyles } from "./home-card.tsx";
 const styles = stylex.create({
   card: { overflow: "hidden", containerType: "inline-size" },
   stack: {
-    backgroundColor: "color-mix(in oklab, var(--surface) 63%, transparent)",
+    backgroundColor: "color-mix(in oklab, var(--surface) 32%, transparent)",
     position: "relative",
     zIndex: 1,
     display: "grid",
@@ -23,32 +30,41 @@ const styles = stylex.create({
     padding: { default: "0.875rem", "@container (min-width: 28rem)": "1.5rem" },
   },
   desktopStack: {
-    backgroundImage:
-      "linear-gradient(90deg, color-mix(in oklab, var(--surface) 82%, transparent), var(--surface) 36%, var(--surface) 64%, color-mix(in oklab, var(--surface) 82%, transparent))",
     position: "relative",
     zIndex: 1,
+    backgroundColor: "color-mix(in oklab, var(--surface) 28%, transparent)",
   },
-  priority: { borderColor: "color-mix(in oklab, var(--primary) 70%, var(--border))" },
+  smallPanel: {
+    paddingInline: "1rem",
+    paddingBlock: "0.5rem",
+    justifyContent: "space-between",
+    position: "relative",
+    zIndex: 1,
+    backgroundColor: "color-mix(in oklab, var(--surface) 52%, transparent)",
+  },
+  smallMatchup: {
+    paddingBlock: "0.25rem",
+    gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)",
+  },
+  smallCrest: { width: "2rem", height: "2rem", flexShrink: 0 },
+  smallHome: {
+    flexDirection: { default: "column", "@container (min-width: 25rem)": "row" },
+    justifyContent: "center",
+  },
+  smallAway: {
+    flexDirection: { default: "column", "@container (min-width: 25rem)": "row-reverse" },
+    justifyContent: "center",
+  },
+  calendar: { color: colors.mutedForeground, overflowWrap: "anywhere", maxWidth: "100%" },
+
   desktopMatchup: {
     paddingBlock: "0.75rem",
-    minHeight: "10.75rem",
+    minHeight: "8.5rem",
     flexGrow: 1,
     gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)",
   },
-  desktopKickoff: {
-    fontSize: { default: "1.875rem", "@container (min-width: 28rem)": "2.75rem" },
-    lineHeight: 1.1,
-  },
   competition: { minWidth: 0, flexBasis: "10rem", flexGrow: 1, overflowWrap: "anywhere" },
   trophy: { flexShrink: 0, color: colors.mutedForeground },
-  heading: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "0.375rem",
-    alignItems: "center",
-    justifyContent: "space-between",
-    overflowWrap: "anywhere",
-  },
   matchup: {
     display: "grid",
     gridTemplateColumns: "1fr auto 1fr",
@@ -57,7 +73,6 @@ const styles = stylex.create({
     textAlign: "center",
     paddingBlock: { default: "0.5rem", "@container (min-width: 28rem)": "1.5rem" },
   },
-  fallback: { fontSize: "1.125rem" },
   club: {
     display: "flex",
     flexDirection: "column",
@@ -68,8 +83,8 @@ const styles = stylex.create({
     fontWeight: 600,
   },
   crest: {
-    width: { default: "3.5rem", "@container (min-width: 28rem)": "5.5rem" },
-    height: { default: "3.5rem", "@container (min-width: 28rem)": "5.5rem" },
+    width: { default: "3.5rem", "@container (min-width: 28rem)": "4.5rem" },
+    height: { default: "3.5rem", "@container (min-width: 28rem)": "4.5rem" },
   },
   date: {
     display: "grid",
@@ -78,19 +93,13 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
     gap: "0.125rem",
   },
-  kickoff: {
-    color: colors.foreground,
-    fontWeight: 700,
-    letterSpacing: "-0.03em",
-    fontVariantNumeric: "tabular-nums",
-  },
   button: { minHeight: "var(--control-height-touch)" },
   summary: {
     display: "grid",
     gridTemplateColumns: "auto minmax(0,1fr) auto auto",
     gap: "0.625rem",
     alignItems: "center",
-    padding: "0.875rem",
+    paddingTop: "0.375rem",
   },
   day: {
     paddingInlineEnd: "0.75rem",
@@ -105,18 +114,25 @@ const styles = stylex.create({
 function Team({
   team,
   desktop,
+  side,
 }: {
   readonly team: NextEncounterDto["home"];
+  readonly side?: "home" | "away";
   readonly desktop: boolean;
 }) {
   return (
-    <div {...applyStyles(desktop ? typography.body : typography.caption, styles.club)}>
+    <div
+      {...applyStyles(
+        desktop ? typography.body : typography.caption,
+        styles.club,
+        side === "home" && styles.smallHome,
+        side === "away" && styles.smallAway,
+      )}
+    >
       <ClubCrestAvatar
         name={team.name}
         imageUrl={team.externalClub?.imageUrl ?? null}
-        className={styles.crest}
-        fallbackClassName={[homeStyles.crestFallback, styles.fallback]}
-        framed={false}
+        className={side ? styles.smallCrest : styles.crest}
       />
       {team.name}
     </div>
@@ -154,9 +170,11 @@ export function NextEncounterFixture({
   const zone = getDateTimeFormat(locale, { timeZone: competition.timeZone, timeZoneName: "short" })
     .formatToParts(date)
     .find((part) => part.type === "timeZoneName")?.value;
+  const short = compact && desktop;
   const calendar = (
     <TextLink
-      className={homeStyles.link}
+      className={[homeStyles.link, short && styles.calendar]}
+      aria-label={short ? `${t("player.home.calendar")} · ${roundLabel}` : undefined}
       text="caption"
       render={
         <Link
@@ -165,14 +183,14 @@ export function NextEncounterFixture({
         />
       }
     >
-      {t("player.home.calendar")}
-      <CaretRightIcon size={14} aria-hidden />
+      {short ? roundLabel : t("player.home.calendar")}
+      <CaretRightIcon size={16} aria-hidden />
     </TextLink>
   );
   const action = (
     <Button
       role="link"
-      variant={compact ? "outline" : "default"}
+      variant="default"
       className={desktop ? homeStyles.panelButton : styles.button}
       render={<Link {...destination} />}
     >
@@ -180,13 +198,45 @@ export function NextEncounterFixture({
       <ArrowRightIcon aria-hidden size={16} />
     </Button>
   );
-  if (compact && !desktop)
+  const teams = {
+    home: { name: home.name, imageUrl: home.externalClub?.imageUrl ?? null },
+    away: { name: away.name, imageUrl: away.externalClub?.imageUrl ?? null },
+  };
+  if (short)
     return (
-      <section>
-        <div {...applyStyles(homeStyles.sectionHeader)}>
-          <Heading className={typography.title}>{t("player.home.next")}</Heading>
-          {calendar}
-        </div>
+      <Card className={homeStyles.panel}>
+        <MatchPitchSurface {...teams}>
+          <div {...applyStyles(homeStyles.panelContent, styles.smallPanel)}>
+            <SectionHeading
+              title={t("player.home.next")}
+              icon={CalendarBlankIcon}
+              end={
+                <SectionLink render={<Link {...destination} />}>
+                  {t("player.home.cta.viewEncounter")}
+                </SectionLink>
+              }
+            />
+            <div {...applyStyles(styles.matchup, styles.smallMatchup)}>
+              <Team team={home} desktop side="home" />
+              <MatchMarker size="compact">
+                <time dateTime={scheduledStartAt}>{hour}</time>
+              </MatchMarker>
+              <Team team={away} desktop side="away" />
+            </div>
+            <div {...applyStyles(homeStyles.sectionHeader)}>
+              {calendar}
+              <Caption>
+                {format({ weekday: "short", day: "numeric", month: "short" })} · {zone}
+              </Caption>
+            </div>
+          </div>
+        </MatchPitchSurface>
+      </Card>
+    );
+  if (compact)
+    return (
+      <Card className={homeStyles.compactCard}>
+        <SectionHeading title={t("player.home.next")} icon={CalendarBlankIcon} end={calendar} />
         <Link {...destination} {...applyStyles(homeStyles.linkPanel, styles.summary)}>
           <time dateTime={scheduledStartAt} {...applyStyles(styles.date, styles.day)}>
             <Caption as="span" className={styles.month}>
@@ -199,45 +249,33 @@ export function NextEncounterFixture({
             <Caption as="span">{roundLabel}</Caption>
           </span>
           <span {...applyStyles(styles.date)}>
-            <span {...applyStyles(typography.title, styles.kickoff)}>{hour}</span>
+            <MatchMarker size="inline">{hour}</MatchMarker>
             <Caption as="span">{zone}</Caption>
           </span>
           <CaretRightIcon size={16} aria-hidden {...applyStyles(homeStyles.icon)} />
         </Link>
-      </section>
+      </Card>
     );
   return (
-    <Card className={desktop ? [homeStyles.panel, !compact && styles.priority] : styles.card}>
-      <MatchPitchSurface
-        home={{ name: home.name, imageUrl: home.externalClub?.imageUrl ?? null }}
-        away={{ name: away.name, imageUrl: away.externalClub?.imageUrl ?? null }}
-      >
+    <Card className={desktop ? homeStyles.panel : styles.card}>
+      <MatchPitchSurface {...teams}>
         <div
           {...applyStyles(desktop ? [homeStyles.panelContent, styles.desktopStack] : styles.stack)}
         >
-          <div {...applyStyles(desktop ? homeStyles.sectionHeader : styles.heading)}>
-            <Heading className={typography.title}>{t("player.home.next")}</Heading>
-            {desktop ? calendar : <span {...applyStyles(typography.caption)}>{roundLabel}</span>}
-          </div>
+          <SectionHeading
+            title={t("player.home.next")}
+            icon={CalendarBlankIcon}
+            end={
+              desktop ? calendar : <span {...applyStyles(typography.caption)}>{roundLabel}</span>
+            }
+          />
           <div {...applyStyles(styles.matchup, desktop && styles.desktopMatchup)}>
             <Team team={home} desktop={desktop} />
             <time dateTime={scheduledStartAt} {...applyStyles(styles.date)}>
-              {desktop ? (
-                <>
-                  <span {...applyStyles(styles.kickoff, styles.desktopKickoff)}>{hour}</span>
-                  <Caption as="span">
-                    {format({ weekday: "short", day: "numeric", month: "short" })} · {zone}
-                  </Caption>
-                </>
-              ) : (
-                <>
-                  <span {...applyStyles(typography.caption)}>
-                    {format({ weekday: "short", day: "numeric", month: "short" })}
-                  </span>
-                  <span {...applyStyles(typography.score, styles.kickoff)}>{hour}</span>
-                  <Caption as="span">{zone}</Caption>
-                </>
-              )}
+              <MatchMarker size="detail">{hour}</MatchMarker>
+              <Caption as="span">
+                {format({ weekday: "short", day: "numeric", month: "short" })} · {zone}
+              </Caption>
             </time>
             <Team team={away} desktop={desktop} />
           </div>
