@@ -17,14 +17,15 @@ import {
 import { SidebarProvider, TooltipProvider } from "@futrob/ui";
 import { PlayerProfilePage } from "@/modules/identity/presentation/account/player-profile-page.tsx";
 import { playerGameAccountFixture } from "@/modules/teams/presentation/player-story-fixtures.ts";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import {
   DEFAULT_SIDEBAR_LAYOUT,
   useActorPreferencesQuery,
 } from "@/modules/identity/presentation/identity-queries.ts";
 import { ShellAccountDialogsProvider } from "@/shared/presentation/shell/shell-account-dialogs.tsx";
-import { DesktopSidebar, MobileNav } from "./shell-sidebar-nav.tsx";
+import { MobileNav } from "./mobile-navigation.tsx";
+import { DesktopSidebar } from "./shell-sidebar-nav.tsx";
 import { buildWorkspaceSelectorModel } from "./workspace-selector-model.ts";
 
 const { isSuperuser } = vi.hoisted(() => ({
@@ -54,6 +55,8 @@ vi.mock("@/shared/presentation/permissions/index.ts", async (importOriginal) => 
 }));
 vi.mock("@/modules/notifications/presentation/shell-pending-queue.tsx", () => ({
   ShellPendingQueue: () => null,
+  useShellPendingQueue: () => ({ state: { status: "success", activities: [] } }),
+  PendingQueueGroup: () => null,
 }));
 
 /** jsdom lacks matchMedia: one switchable `(min-width: 48rem)` answer for every query. */
@@ -150,13 +153,12 @@ function Shell() {
         />
         <MobileNav
           allowedPermissions={new Set()}
-          model={model}
-          onRequestAddClub={() => undefined}
-          onSelect={() => undefined}
+          menuOnly
+          onSwitch={() => undefined}
+          onSearch={() => undefined}
           pathname={pathname}
           selection={{ kind: "personal" }}
           sidebarLayout={sidebarLayout}
-          title="Alex"
         />
         <Outlet />
       </ShellAccountDialogsProvider>
@@ -208,13 +210,13 @@ function renderMobileShell(initialEntry = "/player") {
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
   });
   render(
-    <I18nProvider initialLocale="es">
+    <PresentationTestProvider initialLocale="es">
       <QueryTestProvider>
         <TooltipProvider>
           <RouterProvider router={router} />
         </TooltipProvider>
       </QueryTestProvider>
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
   return router;
 }
@@ -239,7 +241,7 @@ describe("account menu in mobile navigation", () => {
     );
     expect(router.state.location.pathname).toBe("/player/matches");
     expect(router.state.location.searchStr).toBe("?tab=all");
-    expect(within(dialog).getByRole("textbox", { name: "Nombre visible" })).toHaveValue("Alex");
+    expect(within(dialog).getByRole("heading", { name: "Alex" })).toBeVisible();
     expect(within(dialog).getByText("davos282")).toBeVisible();
     // One popup for both presentations: the breakpoint is CSS, not a component swap.
     expect(dialog).toHaveAttribute("data-slot", "adaptive-dialog-content");
@@ -265,6 +267,7 @@ describe("account menu in mobile navigation", () => {
     const user = await openAccountMenu();
     await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
     const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
+    await user.click(within(dialog).getByRole("button", { name: "Editar nombre" }));
     const name = within(dialog).getByRole("textbox", { name: "Nombre visible" });
     await user.clear(name);
     await user.type(name, "Alex Ruiz");
@@ -289,24 +292,29 @@ describe("account menu in mobile navigation", () => {
     "syncs a saved name across editors (draft: $draft, session refresh fails: $offline)",
     async ({ draft, offline, expected, initials }) => {
       renderMobileShell("/player/profile");
+      fireEvent.click(await screen.findByRole("button", { name: "Editar nombre" }));
       const pageName = await screen.findByLabelText("Nombre visible");
       if (draft) fireEvent.change(pageName, { target: { value: draft } });
       const user = await openAccountMenu();
       await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
       const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
+      await user.click(within(dialog).getByRole("button", { name: "Editar nombre" }));
       const editor = within(dialog).getByLabelText("Nombre visible");
       fireEvent.change(editor, { target: { value: "Lucía Díaz" } });
       failSessionRefresh = offline;
-      const save = within(dialog).getByRole("button", { name: "Guardar perfil" });
+      const save = within(dialog).getByRole("button", { name: "Guardar" });
       await user.click(save);
-      await within(dialog).findByText(/Perfil guardado/);
+      await screen.findByText(/Perfil guardado/);
       expect(sessionName).toBe("Lucía Díaz");
-      expect(editor).toHaveValue("Lucía Díaz");
+      expect(within(dialog).getByRole("heading", { name: "Lucía Díaz" })).toBeVisible();
       const dialogIdentity = within(dialog).getByRole("region", { name: "Identidad visible" });
       expect(within(dialogIdentity).getByText("LD")).toBeInTheDocument();
-      expect(save).toBeDisabled();
+      expect(save).not.toBeInTheDocument();
       await user.keyboard("{Escape}");
       await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      // The navigation sheet still covers the underlying page after Cuenta closes.
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Navegación" })).toBeNull());
       expect(pageName).toHaveValue(expected);
       const identity = screen.getByRole("region", { name: "Identidad visible" });
       expect(within(identity).getByText(initials)).toBeInTheDocument();
@@ -319,6 +327,7 @@ describe("account menu in mobile navigation", () => {
     const sheet = screen.getByRole("dialog", { name: "Navegación", hidden: true });
     await user.click(await screen.findByRole("menuitem", { name: "Perfil" }));
     const dialog = await screen.findByRole("dialog", { name: "Cuenta" });
+    await user.click(within(dialog).getByRole("button", { name: "Editar nombre" }));
     const name = within(dialog).getByLabelText("Nombre visible");
     fireEvent.change(name, { target: { value: "Mi borrador" } });
     const link = within(dialog).getByRole("link", { name: "Gestionar datos de juego" });
@@ -357,7 +366,7 @@ describe("account menu in mobile navigation", () => {
   it("still serves /player/profile as a direct page with the same content", async () => {
     renderMobileShell("/player/profile");
     expect(await screen.findByRole("heading", { name: "Mi perfil", level: 1 })).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Nombre visible" })).toHaveValue("Alex");
+    expect(screen.getByRole("heading", { name: "Alex" })).toBeVisible();
     expect(screen.getByText("davos282")).toBeVisible();
     expect(screen.getByRole("link", { name: "Ver mis estadísticas" })).toHaveAttribute(
       "href",
@@ -384,7 +393,7 @@ describe("account menu in mobile navigation", () => {
     );
   });
 
-  it("returns focus to the moved account menu after changing the sidebar layout", async () => {
+  it("returns focus to the mobile account menu after changing the sidebar layout", async () => {
     renderMobileShell();
     const user = await openAccountMenu();
     const before = within(await screen.findByRole("dialog", { name: "Navegación" })).getByRole(
@@ -398,8 +407,8 @@ describe("account menu in mobile navigation", () => {
 
     await user.click(pending);
     expect(await within(dialog).findByText("Guardado.")).toBeVisible();
-    // The layout moved the account menu to the sheet's header; the dialog stayed put.
-    await waitFor(() => expect(before).not.toBeInTheDocument());
+    // The account menu stays in the footer for either layout.
+    expect(before).toBeInTheDocument();
     expect(pending).toBeChecked();
     expect(pending).toHaveFocus();
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -128,9 +128,9 @@ function WorkspaceSelectorStoryShell({
       path: "/player",
       component: () => null,
     });
-    const eaClubsRoute = createRoute({
+    const gameAccountsRoute = createRoute({
       getParentRoute: () => rootRoute,
-      path: "/player/ea-clubs",
+      path: "/player/game-accounts",
       component: () => null,
     });
     const orgsNewRoute = createRoute({
@@ -146,7 +146,7 @@ function WorkspaceSelectorStoryShell({
     return createRouter({
       routeTree: rootRoute.addChildren([
         playerRoute,
-        eaClubsRoute,
+        gameAccountsRoute,
         orgsNewRoute,
         competitionNewRoute,
       ]),
@@ -311,7 +311,17 @@ export const MultipleClubs: Story = {
 };
 
 export const FilledPortfolio: Story = {
-  name: "Full menu",
+  name: "Search a large portfolio",
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", { name: "La Copa del Barrio" }),
+    );
+    const body = within(canvasElement.ownerDocument.body);
+    const search = await body.findByRole("searchbox", { name: "Buscar un espacio" });
+    await userEvent.type(search, "norte");
+    await waitFor(() => expect(body.getByRole("button", { name: /Liga Norte/ })).toBeVisible());
+    await expect(body.queryByRole("button", { name: /Night Owls/ })).toBeNull();
+  },
   args: { selectionKind: "competition" },
   render: (args) => (
     <WorkspaceSelectorStoryShell model={filledPortfolioModel} selectionKind={args.selectionKind} />
@@ -359,9 +369,19 @@ export const TriggerStates: Story = {
 };
 
 export const HeaderActions: Story = {
-  name: "Header actions",
+  name: "Add or create",
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Night Owls" }));
+    const body = within(canvasElement.ownerDocument.body);
+    const add = await body.findByRole("button", { name: "Añadir o crear" });
+    await waitFor(() => expect(add).toBeVisible());
+    await userEvent.click(add);
+    await waitFor(() =>
+      expect(body.getByRole("button", { name: "Crear competición" })).toBeVisible(),
+    );
+  },
   args: { selectionKind: "personal" },
   render: (args) => (
-    <WorkspaceSelectorStoryShell model={emptyModel} selectionKind={args.selectionKind} />
+    <WorkspaceSelectorStoryShell model={multipleClubsModel} selectionKind={args.selectionKind} />
   ),
 };

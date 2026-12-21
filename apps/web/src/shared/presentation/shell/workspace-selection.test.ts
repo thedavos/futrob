@@ -175,8 +175,16 @@ describe("nav registries", () => {
   });
 
   it("marks active nav items by pathname prefix", () => {
-    expect(isNavItemActive("/player/game-accounts", "/player")).toBe(true);
+    expect(isNavItemActive("/player/matches/ea/123", "/player/matches")).toBe(true);
     expect(isNavItemActive("/player", "/player/competitions")).toBe(false);
+  });
+
+  it("only selects player home on its own route", () => {
+    const { items } = generalNavFor({ kind: WORKSPACE_SELECTION_KIND.personal });
+    expect(resolveActiveNavHref("/player/profile", items)).toBeNull();
+    expect(resolveActiveNavHref("/player/profile/", items)).toBeNull();
+    expect(resolveActiveNavHref("/player/", items)).toBe("/player");
+    expect(resolveActiveNavHref("/player/matches/ea/123", items)).toBe("/player/matches");
   });
 
   it("resolves the most specific matching nav href among siblings", () => {

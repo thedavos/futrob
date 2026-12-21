@@ -18,7 +18,16 @@ import {
   useSidebar,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
+import {
+  CaretDownIcon,
+  CaretUpIcon,
+  UserCircleIcon,
+  GearSixIcon,
+  BookOpenTextIcon,
+  HeartbeatIcon,
+  CreditCardIcon,
+  SignOutIcon,
+} from "@phosphor-icons/react";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { initialsFromName } from "@/shared/presentation/initials-from-name.ts";
 import { useIsSuperuser } from "@/shared/presentation/permissions/index.ts";
@@ -47,6 +56,7 @@ const styles = stylex.create({
   triggerFooter: {
     minWidth: 0,
     width: "fit-content",
+    minHeight: "var(--control-height-touch)",
     maxWidth: "100%",
     alignSelf: "flex-start",
     justifyContent: "flex-start",
@@ -61,14 +71,18 @@ const styles = stylex.create({
     gap: 0,
   },
   avatar: {
-    width: "1.5rem",
-    height: "1.5rem",
+    width: "1.875rem",
+    height: "1.875rem",
     flexShrink: 0,
   },
-  fallback: {
-    fontSize: "0.75rem",
-    lineHeight: 1,
+  accountCopy: { display: "flex", flexDirection: "column", minWidth: 0, textAlign: "start" },
+  subtitle: {
+    fontSize: "var(--text-xs)",
+    lineHeight: "1rem",
+    fontWeight: 450,
+    color: colors.mutedForeground,
   },
+  avatarCompact: { width: "1.5rem", height: "1.5rem" },
   nameRow: {
     display: "flex",
     minWidth: 0,
@@ -130,9 +144,6 @@ export function AccountMenu({
       ? { ...trigger.style, paddingInline: "0.375rem" }
       : { ...trigger.style, paddingInlineStart: 0, paddingInlineEnd: "0.375rem" };
   const CaretIcon = inFooter ? CaretUpIcon : CaretDownIcon;
-  const avatar = applyStyles(styles.avatar);
-  const avatarStyle = { ...avatar.style, width: "1.5rem", height: "1.5rem" };
-  const fallback = applyStyles(styles.fallback);
   const caret = applyStyles(styles.caret);
   const menu = applyStyles(styles.menu);
 
@@ -155,16 +166,19 @@ export function AccountMenu({
         }
       >
         <span {...applyStyles(styles.row, compact && styles.rowCompact)}>
-          <Avatar className={avatar.className} style={avatarStyle}>
+          <Avatar className={compact ? styles.avatarCompact : styles.avatar}>
             {user?.image ? <AvatarImage alt="" src={user.image} /> : null}
-            <AvatarFallback className={fallback.className} style={fallback.style}>
-              {initialsFromName(name)}
-            </AvatarFallback>
+            <AvatarFallback>{initialsFromName(name)}</AvatarFallback>
           </Avatar>
           {compact ? null : (
             <span {...applyStyles(styles.nameRow)}>
-              <span title={name} {...applyStyles(styles.name)}>
-                {shortName}
+              <span {...applyStyles(styles.accountCopy)}>
+                <span title={name} {...applyStyles(styles.name)}>
+                  {shortName}
+                </span>
+                {inFooter ? (
+                  <span {...applyStyles(styles.subtitle)}>{t("shell.account.myAccount")}</span>
+                ) : null}
               </span>
               <CaretIcon
                 aria-hidden="true"
@@ -178,6 +192,15 @@ export function AccountMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
+        contextLabel={
+          <>
+            <Avatar className={styles.avatarCompact} aria-hidden>
+              {user?.image ? <AvatarImage alt="" src={user.image} /> : null}
+              <AvatarFallback>{initialsFromName(name)}</AvatarFallback>
+            </Avatar>
+            {name}
+          </>
+        }
         className={menu.className}
         side={inFooter ? "top" : "bottom"}
         style={menu.style}
@@ -192,6 +215,13 @@ export function AccountMenu({
               } else dialogs.open(item.id, triggerRef.current, surface);
             }}
           >
+            {item.kind === "link" ? (
+              <BookOpenTextIcon aria-hidden />
+            ) : item.id === "profile" ? (
+              <UserCircleIcon aria-hidden />
+            ) : (
+              <GearSixIcon aria-hidden />
+            )}
             {item.label}
           </DropdownMenuItem>
         ))}
@@ -203,6 +233,7 @@ export function AccountMenu({
                 void navigate({ to: "/admin/provider-health" });
               }}
             >
+              <HeartbeatIcon aria-hidden />
               {t("shell.account.providerHealth")}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -211,18 +242,21 @@ export function AccountMenu({
                 void navigate({ to: "/admin/billing" });
               }}
             >
+              <CreditCardIcon aria-hidden />
               {t("shell.account.planAdmin")}
             </DropdownMenuItem>
           </>
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
+          destructive
           onClick={() => {
             void changeIdentity(queryClient, () => authClient.signOut()).then(() => {
               void navigate({ to: "/login", replace: true });
             });
           }}
         >
+          <SignOutIcon aria-hidden />
           {t("shell.account.signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
