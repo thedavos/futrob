@@ -1,16 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import * as stylex from "@stylexjs/stylex";
-import { applyStyles, PageHeader, PageHeaderDescription, PageHeaderTitle } from "@futrob/ui";
-import { AcceptRosterInvitationForm } from "@/modules/teams/presentation/accept-roster-invitation-form.tsx";
-import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { createFileRoute, Outlet, useChildMatches } from "@tanstack/react-router";
+import { authClient } from "@/modules/identity/auth-client.ts";
+import { RosterInvitationPage } from "@/modules/teams/presentation/roster-invitation-page.tsx";
 import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
-
-const styles = stylex.create({
-  main: {
-    width: "100%",
-    maxWidth: "36rem",
-  },
-});
 
 export const Route = createFileRoute("/_app/roster-invitations/accept")({
   head: localizedHead("rosterInvitations.accept.documentTitle"),
@@ -18,14 +9,11 @@ export const Route = createFileRoute("/_app/roster-invitations/accept")({
 });
 
 function AcceptRosterInvitationPage() {
-  const { t } = useI18n();
+  const user = authClient.useSession().data?.user;
+  const deepLink = useChildMatches({ select: (matches) => matches.length > 0 });
   return (
-    <main {...applyStyles(styles.main)}>
-      <PageHeader>
-        <PageHeaderTitle>{t("rosterInvitations.accept.title")}</PageHeaderTitle>
-        <PageHeaderDescription>{t("rosterInvitations.accept.description")}</PageHeaderDescription>
-      </PageHeader>
-      <AcceptRosterInvitationForm />
-    </main>
+    <RosterInvitationPage accountName={user?.name?.trim() || user?.email} avatar={user?.image}>
+      {deepLink ? <Outlet /> : null}
+    </RosterInvitationPage>
   );
 }

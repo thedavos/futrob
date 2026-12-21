@@ -17,16 +17,21 @@ import type {
   AcceptRosterInvitationResponse,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { Route as tokenPage } from "@/routes/_app/roster-invitations/accept.$token.tsx";
+import { Route as acceptPage } from "@/routes/_app/roster-invitations/accept.tsx";
+import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { AcceptRosterInvitationDeepLink } from "./accept-roster-invitation-deep-link.tsx";
 import {
-  forgetRosterInvitationAccept,
   loadRosterInvitationAccept,
   resetRosterInvitationAcceptOnceForTests,
   rosterInvitationAcceptFailure,
-  type RosterInvitationAcceptLoaderResult,
 } from "./accept-roster-invitation-once.ts";
+
+vi.mock("@/modules/identity/auth-client.ts", () => ({
+  authClient: { useSession: () => ({ data: { user: { name: "Leo Andes" } } }) },
+}));
 
 const accepted: AcceptRosterInvitationResponse = {
   id: "membership-1",
@@ -134,12 +139,24 @@ describe("AcceptRosterInvitationDeepLink", () => {
     expect(mocks.accept).toHaveBeenCalledTimes(1);
   });
 
+  it("re-enables retry after each failed redemption", async () => {
+    mocks.accept
+      .mockRejectedValueOnce(futrobApiError(400, "teams.roster_invitation_invalid"))
+      .mockRejectedValueOnce(futrobApiError(400, "teams.roster_invitation_invalid"));
+    render(<RosterAcceptHarness token="bad-token" />);
+    const retry = await screen.findByRole("button", { name: "Reintentar invitación" });
+    fireEvent.click(retry);
+    await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("button", { name: "Reintentar invitación" })).toBeEnabled();
+  });
+
   it("localizes roster deep-link errors in English when locale is en", async () => {
     mocks.accept.mockRejectedValueOnce(futrobApiError(400, "teams.roster_full"));
     render(<RosterAcceptHarness locale="en" token="full-token" />);
 
     expect(await screen.findByRole("heading", { name: "Join a roster" })).toBeTruthy();
-    expect(screen.getByText("The roster is already full.")).toBeTruthy();
+    expect(await screen.findByText(/The roster is already full/)).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Retry invitation" })).toBeTruthy();
   });
 
@@ -151,9 +168,9 @@ describe("AcceptRosterInvitationDeepLink", () => {
     const onRetry = vi.fn();
 
     const { rerender } = render(
-      <I18nProvider initialLocale="en">
+      <PresentationTestProvider initialLocale="en">
         <AcceptRosterInvitationDeepLink error={loaderError} onRetry={onRetry} />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     expect(screen.getByRole("button", { name: "Retry in 5s" })).toBeDisabled();
@@ -162,9 +179,9 @@ describe("AcceptRosterInvitationDeepLink", () => {
     expect(screen.getByRole("button", { name: "Retry in 3s" })).toBeDisabled();
 
     rerender(
-      <I18nProvider initialLocale="en">
+      <PresentationTestProvider initialLocale="en">
         <AcceptRosterInvitationDeepLink error={loaderError} onRetry={onRetry} retrying={false} />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     expect(screen.getByRole("button", { name: "Retry in 3s" })).toBeDisabled();
@@ -177,28 +194,20 @@ function RosterAcceptHarness({
 }: Readonly<{ locale?: Locale; token: string }>) {
   const [router] = useState(() => {
     const rootRoute = createRootRoute({ component: Outlet });
-    const acceptRoute = createRoute({
+    const pageRoute = createRoute({
       getParentRoute: () => rootRoute,
-      path: "/roster-invitations/accept/$token",
+      path: "/roster-invitations/accept",
+      component: acceptPage.options.component,
+    });
+    const acceptRoute = createRoute({
+      getParentRoute: () => pageRoute,
+      path: "$token",
       staleTime: Infinity,
       gcTime: Infinity,
       preload: false,
       pendingComponent: () => <AcceptRosterInvitationDeepLink error={null} />,
       loader: ({ params, preload }) => loadRosterInvitationAccept(params.token, preload),
-      component: function AcceptPage() {
-        const { token: routeToken } = acceptRoute.useParams();
-        const result = acceptRoute.useLoaderData() as RosterInvitationAcceptLoaderResult;
-        if (result.kind !== "error") return <AcceptRosterInvitationDeepLink error={null} />;
-        return (
-          <AcceptRosterInvitationDeepLink
-            error={result.error}
-            onRetry={() => {
-              forgetRosterInvitationAccept(routeToken);
-              void router.invalidate();
-            }}
-          />
-        );
-      },
+      component: tokenPage.options.component,
     });
     const destinationRoute = createRoute({
       getParentRoute: () => rootRoute,
@@ -206,7 +215,7 @@ function RosterAcceptHarness({
       component: () => <p>Jugador (destino)</p>,
     });
     return createRouter({
-      routeTree: rootRoute.addChildren([acceptRoute, destinationRoute]),
+      routeTree: rootRoute.addChildren([pageRoute.addChildren([acceptRoute]), destinationRoute]),
       history: createMemoryHistory({
         initialEntries: [`/roster-invitations/accept/${token}`],
       }),
@@ -214,8 +223,10 @@ function RosterAcceptHarness({
     });
   });
   return (
-    <I18nProvider initialLocale={locale}>
-      <RouterProvider router={router} />
-    </I18nProvider>
+    <PresentationTestProvider initialLocale={locale}>
+      <QueryTestProvider>
+        <RouterProvider router={router} />
+      </QueryTestProvider>
+    </PresentationTestProvider>
   );
 }

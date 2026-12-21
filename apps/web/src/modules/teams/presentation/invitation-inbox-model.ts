@@ -12,12 +12,7 @@ import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
  * Estado presentable de una invitación: una invitación `pending` cuya fecha de
  * vencimiento ya pasó se muestra como vencida sin mutar el dominio.
  */
-export type InvitationDisplayStatus = "pending" | "accepted" | "declined" | "expired" | "revoked";
-
-export type InvitationStatusBadge = {
-  readonly label: string;
-  readonly variant: "warning" | "primary" | "destructive" | "neutral";
-};
+export type InvitationDisplayStatus = RosterInvitationStatusDto;
 
 export type InvitationInboxViewItem = {
   readonly invitationId: string;
@@ -30,6 +25,7 @@ export type InvitationInboxViewItem = {
   readonly recipientLabel: string;
   readonly message: string | null;
   readonly receivedLabel: string;
+  readonly expiresAt: Date;
   readonly expiresLabel: string;
 };
 
@@ -55,6 +51,7 @@ export function toInvitationViewItem(
     recipientLabel: dto.recipientIdentifier ?? t("player.invitations.detail.recipientFallback"),
     message: dto.message,
     receivedLabel: receivedLabel(dto.createdAt, now, locale, t),
+    expiresAt: new Date(dto.expiresAt),
     expiresLabel: longDateFormatter.format(new Date(dto.expiresAt)),
   };
 }
@@ -82,28 +79,6 @@ export function displayStatusFor(
   }
 }
 
-export function statusBadgeFor(
-  status: InvitationDisplayStatus,
-  t: Translator,
-): InvitationStatusBadge {
-  switch (status) {
-    case "pending":
-      return { label: t("player.invitations.status.pending"), variant: "warning" };
-    case "accepted":
-      return { label: t("player.invitations.status.accepted"), variant: "primary" };
-    case "declined":
-      return { label: t("player.invitations.status.declined"), variant: "destructive" };
-    case "expired":
-      return { label: t("player.invitations.status.expired"), variant: "neutral" };
-    case "revoked":
-      return { label: t("player.invitations.status.revoked"), variant: "neutral" };
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
-}
-
 export function rosterRoleLabel(role: RosterMembershipRoleDto, t: Translator): string {
   switch (role) {
     case "player":
@@ -119,18 +94,11 @@ export function rosterRoleLabel(role: RosterMembershipRoleDto, t: Translator): s
   }
 }
 
-export function filterInvitations(
-  items: readonly InvitationInboxViewItem[],
-  search: string,
-  locale: Locale,
-): readonly InvitationInboxViewItem[] {
-  const query = search.trim().toLocaleLowerCase(locale);
-  if (query.length === 0) return items;
-  return items.filter(
-    (item) =>
-      item.clubName.toLocaleLowerCase(locale).includes(query) ||
-      item.invitedByName.toLocaleLowerCase(locale).includes(query),
-  );
+export function matchesInvitationSearch(search: string, locale: Locale) {
+  const normalize = (text: string) =>
+    text.toLocaleLowerCase(locale).normalize("NFD").replace(/\p{M}/gu, "");
+  const query = normalize(search.trim());
+  return (text: string) => !query || normalize(text).includes(query);
 }
 
 /** "Recibida hoy" / "ayer" / "hace N días" hasta 7; después fecha corta localizada. */

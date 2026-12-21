@@ -11,8 +11,9 @@ import {
   playerTeamsFixture,
   rosterInvitationInboxItemFixture,
 } from "./player-story-fixtures.ts";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { HistoryPanel, PlayerInvitationsPage } from "./player-invitations-page.tsx";
+import maderas from "@/modules/player-home/presentation/fixtures/maderas.svg";
+import cuervos from "@/modules/player-home/presentation/fixtures/cuervos.svg";
+import { PlayerInvitationsPage } from "./player-invitations-page.tsx";
 import { PlayerStoryShell, PlayerStoryStub, type PlayerStoryRoute } from "./player-story-shell.tsx";
 
 const SCENARIO_IDS = [
@@ -32,11 +33,17 @@ type StoryArgs = {
 
 function pendingInvitationsFixture() {
   return [
-    rosterInvitationInboxItemFixture(),
+    rosterInvitationInboxItemFixture({
+      clubName: "Maderas FC",
+      invitationId: "invitation-maderas",
+      crestUrl: maderas,
+      expiresAt: new Date(new Date().setHours(23, 59, 59, 999)).toISOString(),
+    }),
     rosterInvitationInboxItemFixture({
       invitationId: "invitation-cuervos",
       teamId: "team-cuervos",
       teamName: "Cuervos FC",
+      crestUrl: cuervos,
       clubName: "Cuervos FC",
       role: "vice_captain",
       invitedBy: { displayName: "Marta Núñez", gamertag: "martanx", role: "captain" },
@@ -231,15 +238,14 @@ export const EmptySinHistorial: Story = {
       await canvas.findByRole("heading", { name: "No tienes invitaciones pendientes" }),
     ).toBeVisible();
     await expect(
-      canvas.getByText(
-        "¿Esperabas una invitación? Confirma con el capitán que la haya enviado a tu cuenta.",
-      ),
+      canvas.getByText("Cuando te inviten a un equipo o a una competición, lo verás aquí."),
     ).toBeVisible();
-    await expect(
-      canvas.getByRole("button", { name: "Canjear un código de invitación" }),
-    ).toHaveAttribute("href", "/invitations/accept");
-    await expect(canvas.queryByRole("tab", { name: "Historial" })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("button", { name: "Ver historial" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("link", { name: "Canjear código" })).toHaveAttribute(
+      "href",
+      "/invitations/accept",
+    );
+    await expect(canvas.getByRole("tab", { name: "Historial" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Ver historial" })).toBeVisible();
   },
 };
 
@@ -254,7 +260,7 @@ export const EmptyEnglish: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "You have no pending invitations" }),
     ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Redeem an invitation code" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: "Redeem code" })).toHaveAttribute(
       "href",
       "/invitations/accept",
     );
@@ -269,7 +275,7 @@ export const EmptyConHistorial: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("No tienes invitaciones pendientes")).toBeVisible();
-    await expect(canvas.getByRole("tab", { name: "Pendientes" })).toBeVisible();
+    await expect(canvas.getByRole("tab", { name: /Pendientes/ })).toBeVisible();
     const cta = await canvas.findByRole("button", { name: "Ver historial" });
     await userEvent.click(cta);
     // The list fades in after the tab switch; wait for it instead of asserting mid-transition.
@@ -283,20 +289,19 @@ export const EmptyConHistorial: Story = {
 export const HistorialVacio: Story = {
   name: "Historial vacío",
   args: { scenario: "emptySinHistorial" },
-  render: () => (
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
-      <HistoryPanel items={[]} />
-    </I18nProvider>
-  ),
+  render: (args) => <InvitationsStoryShell key={args.scenario} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Sin invitaciones anteriores")).toBeVisible();
+    await userEvent.click(await canvas.findByRole("tab", { name: "Historial" }));
+    await waitFor(() => expect(canvas.getByText("Sin invitaciones anteriores")).toBeVisible());
     await expect(
       canvas.getByText(
         "Cuando respondas una invitación, quedará registrada aquí con su resultado.",
       ),
     ).toBeVisible();
-    await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("button", { name: "Aceptar invitación" }),
+    ).not.toBeInTheDocument();
   },
 };
 
@@ -349,65 +354,44 @@ export const ConInvitaciones: Story = {
   render: (args) => <InvitationsStoryShell key={args.scenario} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Primer item preseleccionado controla el detalle.
-    await expect(
-      await canvas.findByRole("region", { name: "Detalle de la invitación de Sirius FC" }),
-    ).toBeVisible();
-    await expect(canvas.getByText("Mensaje del capitán")).toBeVisible();
-    await expect(
-      canvas.getByText("Al aceptar, te unirás al equipo de Sirius FC en Futrob."),
-    ).toBeVisible();
-
-    // Seleccionar otro item actualiza el detalle.
+    await expect(await canvas.findByRole("heading", { name: "Maderas FC" })).toBeVisible();
+    await expect(canvas.getByText("Vence hoy")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: /Cuervos FC/ }));
-    await expect(
-      await canvas.findByRole("region", { name: "Detalle de la invitación de Cuervos FC" }),
-    ).toBeVisible();
-    // Sin mensaje: el bloque se oculta.
-    await expect(canvas.queryByText("Mensaje del capitán")).not.toBeInTheDocument();
-
-    // La búsqueda filtra por nombre del invitador.
-    const search = canvas.getByPlaceholderText("Buscar invitación");
-    await userEvent.type(search, "Luis");
-    await expect(canvas.queryByRole("button", { name: /Sirius FC/ })).not.toBeInTheDocument();
-    await expect(
-      await canvas.findByRole("region", { name: "Detalle de la invitación de Fera Enjaulada" }),
-    ).toBeVisible();
+    const dialog = within(
+      await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: /Cuervos FC/ }),
+    );
+    await expect(dialog.queryByText("Mensaje de la invitación")).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "Cerrar" }));
+    await userEvent.type(canvas.getByRole("searchbox"), "Luis");
+    await expect(await canvas.findByRole("heading", { name: "Fera Enjaulada" })).toBeVisible();
   },
 };
 
-export const Aceptar: Story = {
-  name: "Aceptar",
-  args: { scenario: "conInvitaciones" },
-  render: (args) => <InvitationsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("region", { name: "Detalle de la invitación de Sirius FC" }),
-    ).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Aceptar invitación" }));
-    // La invitación pasa al historial y aparecen los tabs.
-    await expect(await canvas.findByRole("tab", { name: "Historial" })).toBeVisible();
-    await waitFor(() => {
-      expect(canvas.queryByRole("button", { name: /Sirius FC/ })).not.toBeInTheDocument();
-    });
-  },
-};
-
-export const Rechazar: Story = {
-  name: "Rechazar",
-  args: { scenario: "conInvitaciones" },
-  render: (args) => <InvitationsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("region", { name: "Detalle de la invitación de Sirius FC" }),
-    ).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Rechazar invitación" }));
-    await expect(await canvas.findByRole("tab", { name: "Historial" })).toBeVisible();
-    await userEvent.click(canvas.getByRole("tab", { name: "Historial" }));
-    await expect((await canvas.findAllByText("Rechazada")).length).toBeGreaterThan(0);
-  },
+function responseStory(action: string, status: string): Story {
+  return {
+    args: { scenario: "conInvitaciones" },
+    render: (args) => <InvitationsStoryShell key={args.scenario} {...args} />,
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement);
+      await userEvent.click(await canvas.findByRole("button", { name: action }));
+      const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
+      await userEvent.click(dialog.getByRole("button", { name: action }));
+      await expect(await canvas.findByRole("heading", { name: "Fera Enjaulada" })).toBeVisible();
+      await userEvent.click(canvas.getByRole("tab", { name: "Historial" }));
+      await waitFor(() => expect(canvas.getByText(status)).toBeVisible());
+    },
+  };
+}
+export const Aceptar: Story = responseStory("Aceptar invitación", "Aceptada");
+export const Rechazar: Story = responseStory("Rechazar invitación", "Rechazada");
+export const EquiposYCompeticion: Story = {
+  render: (args) => (
+    <InvitationsStoryShell
+      {...args}
+      routes={ENTRY_INVITATION_ROUTES}
+      entryInvitations={[competitionInvitation("winter", "Copa de Invierno")]}
+    />
+  ),
 };
 
 export const Mobile: Story = {
@@ -436,17 +420,13 @@ export const ConInvitacionDeCompeticion: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "Invitaciones a competiciones" }),
-    ).toBeVisible();
-    await expect(
-      canvas.getByText("Al aceptar, nombras tu equipo y quedas como su capitán."),
-    ).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "Competiciones" })).toBeVisible();
+    await expect(canvas.queryByText("No tienes invitaciones pendientes")).not.toBeInTheDocument();
     await expect(canvas.getByText("Copa Interclubes")).toBeVisible();
     await expect(canvas.getByText("PlayStation")).toBeVisible();
     await expect(canvas.getByText("«Te esperamos en la copa.»")).toBeVisible();
     await expect(canvas.queryByText("Copa vencida")).toBeNull();
-    await expect(canvas.getByRole("link", { name: "Ver invitación" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: /Ver invitación/ })).toHaveAttribute(
       "href",
       "/entry-invitations/entry-inv-interclubes",
     );

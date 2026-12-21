@@ -1,7 +1,8 @@
 "use client";
 
-import { applyStyles, Button, typography, useCopyToClipboard, vis } from "@futrob/ui";
+import { applyStyles, Button, typography } from "@futrob/ui";
 import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./competition-team-actions.styles.ts";
 
@@ -13,7 +14,7 @@ export function InvitationLinkPanel({
   showDescription = false,
 }: Readonly<{ url: string; showDescription?: boolean }>) {
   const { t } = useI18n();
-  const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const { copyToClipboard, isCopied } = useCopyFeedback();
   return (
     <div {...applyStyles(styles.created)}>
       <p {...applyStyles(typography.label, styles.createdLabel)}>{t("roster.link.title")}</p>
@@ -30,11 +31,8 @@ export function InvitationLinkPanel({
         variant="outline"
       >
         {isCopied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-        {isCopied ? t("roster.link.copied") : t("roster.link.copy")}
+        {t("roster.link.copy")}
       </Button>
-      <span aria-live="polite" {...applyStyles(vis.srOnly)}>
-        {isCopied ? t("roster.link.copiedStatus") : ""}
-      </span>
     </div>
   );
 }

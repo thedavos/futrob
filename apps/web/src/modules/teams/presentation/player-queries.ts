@@ -69,6 +69,12 @@ export function useAssociateMyExternalClubMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Report a failed confirmation immediately. Never queue a club to be added on reconnect.
+    networkMode: "always",
+    onMutate: (input) => {
+      const profile = queryClient.getQueryData<GetMyPlayerProfileResponse>(queryKeys.players.me());
+      return { alreadyLinked: clubIndex(profile?.externalClubs ?? [], input) !== -1 };
+    },
     mutationFn: (input: AssociateMyPlayerExternalClubRequest) =>
       teamsBrowserClient.associateMyExternalClub(input),
     onSuccess: (data) => {
@@ -185,29 +191,28 @@ export function useRespondToRosterInvitationMutation() {
   });
 }
 
+function clubIndex(
+  clubs: GetMyPlayerProfileResponse["externalClubs"],
+  club: Pick<AssociateMyPlayerExternalClubRequest, "providerKey" | "externalClubId">,
+) {
+  return clubs.findIndex(
+    (item) => item.providerKey === club.providerKey && item.externalClubId === club.externalClubId,
+  );
+}
+
 function profileWithAssociatedClub(
   current: GetMyPlayerProfileResponse | undefined,
   data: AssociateMyPlayerExternalClubResponse,
 ): GetMyPlayerProfileResponse {
-  if (!current) {
-    return {
-      profile: data.profile,
-      gameAccounts: [],
-      externalClubs: [data.externalClub],
-    };
-  }
+  // The first club is active until the player chooses one. Replace existing entries in place.
+  const externalClubs = [...(current?.externalClubs ?? [])];
+  const index = clubIndex(externalClubs, data.externalClub);
+  if (index < 0) externalClubs.push(data.externalClub);
+  else externalClubs[index] = data.externalClub;
   return {
     ...current,
     profile: data.profile,
-    externalClubs: [
-      ...current.externalClubs.filter(
-        (item) =>
-          !(
-            item.providerKey === data.externalClub.providerKey &&
-            item.externalClubId === data.externalClub.externalClubId
-          ),
-      ),
-      data.externalClub,
-    ],
+    gameAccounts: current?.gameAccounts ?? [],
+    externalClubs,
   };
 }
