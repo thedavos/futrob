@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { EffectiveAccessDto, GetMyTeamsResponse } from "@futrob/api-contracts";
 import { TEAM_PERMISSION } from "@futrob/teams";
@@ -125,17 +126,40 @@ describe("Mi equipo", () => {
 
       expect(await screen.findByRole("heading", { level: 1, name: "Mi equipo" })).toBeTruthy();
       expect(await screen.findByText("Dani Capitán")).toBeTruthy();
-      expect(
-        screen.getByText("Consulta la plantilla y el club de tu equipo en esta competición."),
-      ).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Cuervos FC" })).toBeTruthy();
+      expect(screen.getByText("2 de 11 plazas")).toBeTruthy();
+      expect(screen.getByText("Plantilla abierta")).toBeTruthy();
+      expect(screen.getByRole("row", { name: /Dani Capitán.*Tú/ })).toBeTruthy();
       expect(screen.getByText("Vale Nueve")).toBeTruthy();
       expect(screen.getByText("Cuervos EA")).toBeTruthy();
-      expect(screen.getByText("Capitán")).toBeTruthy();
+      expect(
+        within(screen.getByRole("table", { name: "Jugadores" })).getByText("Capitán"),
+      ).toBeTruthy();
       expect(screen.queryByRole("link", { name: "Invitar jugador" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Cerrar plantilla" })).toBeNull();
       expect(screen.queryByLabelText("Rol de Vale Nueve")).toBeNull();
     },
   );
+
+  it("combines the selected role with an accent-insensitive name and resets both without changing capacity", async () => {
+    const user = userEvent.setup();
+    serve({ teams: myTeams(), granted: PLAYER });
+    renderPage("competitionPlayer.team", null);
+    const input = await screen.findByRole("searchbox", { name: "Buscar jugador" });
+    await user.type(input, "  CAPITAN ");
+    expect(screen.getByText("Dani Capitán")).toBeTruthy();
+    expect(screen.queryByText("Vale Nueve")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Jugadores" }));
+    expect(screen.getByText("No hay jugadores con esos filtros")).toBeTruthy();
+    expect(screen.getByText("2 de 11 plazas")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(document.activeElement).toBe(input);
+    expect(screen.getByText("Dani Capitán")).toBeTruthy();
+    expect(screen.getByText("Vale Nueve")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Capitanes" }));
+    expect(screen.getByText("Dani Capitán")).toBeTruthy();
+    expect(screen.queryByText("Vale Nueve")).toBeNull();
+  });
 
   it("keeps management controls when the same page is opened by a captain", async () => {
     serve({ teams: myTeams(), granted: CAPTAIN });

@@ -6,43 +6,28 @@ import type {
   ExternalClubDto,
   RosterMembershipRoleDto,
 } from "@futrob/api-contracts";
+import { applyStyles, Button } from "@futrob/ui";
 import {
-  applyStyles,
-  Button,
-  EmptyState,
-  EmptyStateCopy,
-  EmptyStateDescription,
-  EmptyStateTitle,
-  SectionTitle,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@futrob/ui";
-import { PlusIcon } from "@phosphor-icons/react";
+  LockSimpleIcon,
+  LockSimpleOpenIcon,
+  UserPlusIcon,
+  EnvelopeSimpleIcon,
+} from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { SupportError } from "@/shared/presentation/support-error-alert.tsx";
-import {
-  ConfirmAction,
-  ExternalClubDialog,
-  RosterRoleEditor,
-} from "../competition-team-actions.tsx";
-import { platformLabel } from "../platform-label.ts";
-import { RosterPlayerCell } from "../roster-player-cell.tsx";
-import { useRoleLabels } from "../roster-role-labels.ts";
-import { CaptainEntryClosedAlert } from "./captain-entry-closed-alert.tsx";
+import { ConfirmAction } from "../competition-team-actions.tsx";
+import { MyTeamRoster } from "./my-team-roster.tsx";
 import type { CaptainLinks } from "./captain-links.tsx";
 import { CaptainPageFrame } from "./captain-page-frame.tsx";
 import { styles } from "./captain-page.styles.ts";
-import { CaptainRosterStats } from "./captain-roster-stats.tsx";
 import { isRosterWritable, type CaptainTeamAccess } from "./captain-team-access.ts";
 import type { CaptainCapabilities } from "./use-captain-team.ts";
 
 export type CaptainRosterPageViewProps = {
   readonly page?: "captain.roster" | "competitionPlayer.team";
   readonly access: CaptainTeamAccess;
+  readonly membershipId?: string;
+  readonly competitionName?: string;
   readonly capabilities: CaptainCapabilities;
   readonly detail: CompetitionTeamManagementDetailResponse | null;
   readonly error: SupportError | null;
@@ -64,134 +49,79 @@ export type CaptainRosterPageViewProps = {
 export function CaptainRosterPageView(props: CaptainRosterPageViewProps) {
   const { t } = useI18n();
   const { capabilities, detail } = props;
-  const writable = detail ? isRosterWritable(detail.entry.status) : false;
+  const myTeam = props.page === "competitionPlayer.team";
+  const writable = !!detail && isRosterWritable(detail.entry.status);
+  const closed = detail?.roster.state === "closed";
+  const viewInvites = closed || (detail && detail.roster.memberCount >= detail.roster.maxSize);
+  const InviteIcon = viewInvites ? EnvelopeSimpleIcon : UserPlusIcon;
+  const Lock = closed ? LockSimpleOpenIcon : LockSimpleIcon;
+  const label = t(closed ? "captain.roster.open" : "captain.roster.close");
+  const toggle =
+    detail && capabilities.manageRoster ? (
+      <ConfirmAction
+        dense
+        confirmLabel={label}
+        description={t(
+          closed ? "captain.roster.openDescription" : "captain.roster.closeDescription",
+        )}
+        disabled={props.busy || !writable}
+        onConfirm={() => props.onSetRosterOpen(closed)}
+        triggerLabel={label}
+        triggerIcon={<Lock aria-hidden="true" />}
+        variant={myTeam ? "link" : "outline"}
+        confirmVariant="default"
+      />
+    ) : null;
+  const invite =
+    writable && capabilities.manageInvitations ? (
+      <Button
+        dense
+        render={props.links.invitations}
+        role="link"
+        variant={viewInvites ? "outline" : "default"}
+      >
+        <InviteIcon aria-hidden="true" />
+        {t(viewInvites ? "captain.team.invitations" : "captain.roster.invite")}
+      </Button>
+    ) : null;
   return (
     <CaptainPageFrame
+      competitionName={props.competitionName}
       access={props.access}
       actions={
-        writable ? (
-          <>
-            {capabilities.manageExternalClub ? (
-              <ExternalClubDialog
-                onConnectClub={props.onConnectClub}
-                onSearchClubs={props.onSearchClubs}
-              />
-            ) : null}
-            {capabilities.manageInvitations ? (
-              <Button render={props.links.invitations} role="link">
-                <PlusIcon aria-hidden="true" /> {t("captain.roster.invite")}
-              </Button>
-            ) : null}
-          </>
-        ) : null
+        myTeam ? (
+          invite
+        ) : toggle && invite ? (
+          <div {...applyStyles(styles.rosterActions)}>
+            {toggle}
+            {invite}
+          </div>
+        ) : (
+          (toggle ?? invite)
+        )
       }
       detail={detail}
       error={props.error}
-      forbiddenKey={
-        props.page === "competitionPlayer.team"
-          ? "captain.forbidden.team"
-          : "captain.forbidden.roster"
-      }
+      forbiddenKey={myTeam ? "captain.forbidden.team" : "captain.forbidden.roster"}
       links={props.links}
       onRetry={props.onRetry}
       onRetryDetail={props.onRetryDetail}
       page={props.page ?? "captain.roster"}
     >
-      {(loaded) => <RosterContent {...props} detail={loaded} writable={writable} />}
+      {(loaded) => (
+        <MyTeamRoster
+          toggle={myTeam ? toggle : null}
+          key={loaded.entry.id}
+          {...props}
+          detail={loaded}
+          writable={writable}
+        />
+      )}
     </CaptainPageFrame>
   );
 }
 
-function RosterContent({
-  detail,
-  capabilities,
-  busy,
-  writable,
-  footer,
-  onChangeRole,
-  onSetRosterOpen,
-}: CaptainRosterPageViewProps & {
+export type LoadedRosterProps = CaptainRosterPageViewProps & {
   readonly detail: CompetitionTeamManagementDetailResponse;
   readonly writable: boolean;
-}) {
-  const { t } = useI18n();
-  const roleLabel = useRoleLabels();
-  const open = detail.roster.state === "open";
-  return (
-    <>
-      {writable ? null : <CaptainEntryClosedAlert />}
-      <CaptainRosterStats detail={detail} showClub />
-      <section {...applyStyles(styles.section)}>
-        <div {...applyStyles(styles.sectionHeader)}>
-          <SectionTitle>{t("captain.roster.players")}</SectionTitle>
-          {capabilities.manageRoster ? (
-            <ConfirmAction
-              confirmLabel={open ? t("captain.roster.close") : t("captain.roster.open")}
-              description={
-                open ? t("captain.roster.closeDescription") : t("captain.roster.openDescription")
-              }
-              disabled={busy || !writable}
-              onConfirm={() => onSetRosterOpen(!open)}
-              triggerLabel={open ? t("captain.roster.close") : t("captain.roster.open")}
-            />
-          ) : null}
-        </div>
-        <Table dense>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("captain.roster.column.player")}</TableHead>
-              <TableHead>{t("captain.roster.column.role")}</TableHead>
-              <TableHead>{t("captain.roster.column.platform")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {detail.members.map((member) => {
-              const account = member.presentation.gameAccount;
-              return (
-                <TableRow key={member.membership.id}>
-                  <TableCell>
-                    <RosterPlayerCell
-                      avatarUrl={member.presentation.avatarUrl}
-                      displayName={member.presentation.displayName}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {capabilities.manageRoles ? (
-                      <RosterRoleEditor
-                        busy={busy || !writable}
-                        displayName={member.presentation.displayName}
-                        membershipId={member.membership.id}
-                        onChangeRole={onChangeRole}
-                        role={member.membership.role}
-                      />
-                    ) : (
-                      roleLabel[member.membership.role]
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {account ? (
-                      platformLabel(account.platform)
-                    ) : (
-                      <span {...applyStyles(styles.muted)}>
-                        {t("captain.roster.platform.missing")}
-                      </span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-        {detail.members.length <= 1 && capabilities.manageInvitations && writable ? (
-          <EmptyState>
-            <EmptyStateCopy>
-              <EmptyStateTitle>{t("captain.roster.alone.title")}</EmptyStateTitle>
-              <EmptyStateDescription>{t("captain.roster.alone.description")}</EmptyStateDescription>
-            </EmptyStateCopy>
-          </EmptyState>
-        ) : null}
-      </section>
-      {footer}
-    </>
-  );
-}
+};

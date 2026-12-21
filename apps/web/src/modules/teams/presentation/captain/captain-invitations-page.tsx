@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useCreateRosterInvitationMutation } from "../competition-team-queries.ts";
 import { rosterInvitationLink } from "../roster-invitation-link.ts";
@@ -20,31 +19,38 @@ export function CaptainInvitationsPage({
     organizationId,
     required: "manageInvitations",
   });
-  const { scope, detail } = useCaptainTeamDetail(access);
+  const { scope, detail, competitionName } = useCaptainTeamDetail(access);
   const createInvitation = useCreateRosterInvitationMutation(scope);
-  const [created, setCreated] = useState<{ teamId: string; url: string } | null>(null);
-  const error = detail.error ?? createInvitation.error;
+  const { data, variables, error, reset } = createInvitation;
+  const created =
+    data &&
+    data.teamId === scope.teamId &&
+    data.competitionId === scope.competitionId &&
+    data.organizationId === scope.organizationId
+      ? {
+          url: rosterInvitationLink(data.token),
+          recipient: variables?.inviteeIdentifier ?? null,
+          group: variables?.redeemPolicy === "multi",
+        }
+      : null;
 
   return (
     <CaptainInvitationsPageView
       access={access}
       busy={createInvitation.isPending}
       capabilities={capabilities}
+      competitionName={competitionName}
       detail={detail.data ?? null}
-      error={error ? teamConsoleError(error, t) : null}
-      // A link belongs to the team it was created for; never show it under another one.
-      invitationUrl={created?.teamId === scope.teamId ? created.url : null}
+      error={detail.error ? teamConsoleError(detail.error, t) : null}
+      createError={error ? teamConsoleError(error, t) : null}
+      created={created}
+      onReset={reset}
       links={captainLinks(organizationId, competitionId)}
       onCreateInvitation={async (input) => {
-        createInvitation.reset();
-        const invitation = await createInvitation.mutateAsync(input);
-        setCreated({ teamId: invitation.teamId, url: rosterInvitationLink(invitation.token) });
+        await createInvitation.mutateAsync(input);
       }}
       onRetry={retry}
-      onRetryDetail={() => {
-        createInvitation.reset();
-        void detail.refetch();
-      }}
+      onRetryDetail={() => void detail.refetch()}
     />
   );
 }

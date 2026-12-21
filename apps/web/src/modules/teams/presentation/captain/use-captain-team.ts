@@ -23,6 +23,7 @@ export type CaptainCapabilities = {
 
 export type CaptainTeam = {
   readonly access: CaptainTeamAccess;
+  readonly membershipId: string | undefined;
   readonly capabilities: CaptainCapabilities;
   readonly retry: () => void;
 };
@@ -59,6 +60,7 @@ export function useCaptainTeam(input: {
   const ready = access.kind === "ready";
   return {
     access,
+    membershipId: ready ? membership?.id : undefined,
     capabilities: {
       manageRoster: ready && caps.manageRoster,
       manageRoles: ready && caps.manageRoles,

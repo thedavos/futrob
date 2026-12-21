@@ -2,6 +2,8 @@ import type { ReactElement } from "react";
 import { Link } from "@tanstack/react-router";
 
 export type CaptainLinks = {
+  readonly competitions: ReactElement;
+  readonly competition: ReactElement;
   readonly team: ReactElement;
   readonly roster: ReactElement;
   readonly invitations: ReactElement;
@@ -15,6 +17,8 @@ export function captainLinks(organizationId: string | null, competitionId: strin
   if (organizationId !== null) {
     const params = { orgId: organizationId, competitionId };
     return {
+      competitions: <Link params={{ orgId: organizationId }} to="/orgs/$orgId/competitions" />,
+      competition: <Link params={params} to="/orgs/$orgId/competitions/$competitionId" />,
       team: <Link params={params} to="/orgs/$orgId/competitions/$competitionId/team" />,
       roster: <Link params={params} to="/orgs/$orgId/competitions/$competitionId/team/roster" />,
       invitations: (
@@ -24,6 +28,8 @@ export function captainLinks(organizationId: string | null, competitionId: strin
   }
   const params = { competitionId };
   return {
+    competitions: <Link to="/player/competitions" />,
+    competition: <Link params={params} to="/player/competitions/$competitionId" />,
     team: <Link params={params} to="/player/competitions/$competitionId/team" />,
     roster: <Link params={params} to="/player/competitions/$competitionId/team/roster" />,
     invitations: <Link params={params} to="/player/competitions/$competitionId/team/invitations" />,
