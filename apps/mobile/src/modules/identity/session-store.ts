@@ -39,9 +39,8 @@ interface StoredCredentials {
 const SIGNED_OUT: StoredCredentials = { token: null, session: null };
 
 /**
- * What SecureStore holds, so a request does not read it (#409). Null until the first read, and
- * while a write is changing it: whoever asks then waits for that write in the same queue.
- * Only operations inside `serializeWrite` assign it.
+ * What SecureStore holds, so a request does not read it (#409). Null until the first read and
+ * while a write is changing it. Only operations inside the queue assign it.
  */
 let remembered: StoredCredentials | null = null;
 let hydration: Promise<StoredCredentials> | null = null;
@@ -87,20 +86,35 @@ export function resetSessionCredentialStore(): void {
   setSessionCredentialStore(SecureStore);
 }
 
-let pendingWrites: Promise<void> = Promise.resolve();
+let queue: Promise<void> = Promise.resolve();
+/** Writes asked for and not finished: until they are, memory may hold the session they replace. */
+let unfinishedWrites = 0;
 
 /**
  * Runs credential writes, and the read that fills memory, one at a time. A conditional clear
  * compares, then deletes; without a single writer, a later sign-in could land between those
  * steps and be deleted, or a cold read could pair one account's token with another's user.
  */
-function serializeWrite<T>(write: () => Promise<T>): Promise<T> {
-  const result = pendingWrites.then(write);
-  pendingWrites = result.then(
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = queue.then(operation);
+  queue = result.then(
     () => undefined,
     () => undefined,
   );
   return result;
+}
+
+/** Reads asked for from now on wait for this write, even before its turn comes. */
+function serializeWrite<T>(write: () => Promise<T>): Promise<T> {
+  unfinishedWrites += 1;
+  hydration = null;
+  return enqueue(async () => {
+    try {
+      return await write();
+    } finally {
+      unfinishedWrites -= 1;
+    }
+  });
 }
 
 /** Records what `store` holds now, unless a test has swapped the store meanwhile. */
@@ -153,13 +167,13 @@ export function saveSession(session: Session): Promise<void> {
 
 /**
  * The signed-in session. The first call reads SecureStore once for every concurrent caller;
- * later ones answer from memory. During a sign-in, rotation or sign-out it waits for the
- * outcome instead of returning credentials that are being replaced.
+ * later ones answer from memory. Once a sign-in, rotation or sign-out has been asked for, it
+ * waits for the outcome instead of returning credentials that are being replaced.
  */
 export async function getSession(): Promise<Session | null> {
-  if (remembered) return remembered.session;
+  if (remembered && unfinishedWrites === 0) return remembered.session;
   if (!hydration) {
-    const started = serializeWrite(() => currentCredentials(credentials)).finally(() => {
+    const started = enqueue(() => currentCredentials(credentials)).finally(() => {
       // A failed read is not kept: the next call tries again.
       if (hydration === started) hydration = null;
     });

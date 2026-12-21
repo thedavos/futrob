@@ -15,18 +15,13 @@ export function shouldRetryQuery(failureCount: number, error: Error): boolean {
 /** How long a successful read stays fresh across screens before a remount refetches it. */
 export const DEFAULT_QUERY_STALE_TIME_MS = 30_000;
 
-export const SEMI_STATIC_STALE_TIME_MS = 3 * 60_000;
-
 /**
  * Freshness of data that changes rarely, and mostly through this app's own mutations, which
  * invalidate it: profile, preferences, organization metadata, catalogs, rules. Coming back to the
- * tab does not read it again. Permissions, membership lists and live views (Match Center,
- * disputes, invitations, activity, standings) keep the default or their own shorter window.
+ * tab reads it again only after this window. Permissions, membership lists and live views (Match
+ * Center, disputes, invitations, activity, standings) keep the default or their own shorter window.
  */
-export const semiStaticQuery = {
-  staleTime: SEMI_STATIC_STALE_TIME_MS,
-  refetchOnWindowFocus: false,
-} as const;
+export const SEMI_STATIC_STALE_TIME_MS = 3 * 60_000;
 
 export function createAppQueryClient(): QueryClient {
   return new QueryClient({

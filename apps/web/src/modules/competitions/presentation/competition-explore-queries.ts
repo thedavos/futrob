@@ -12,7 +12,7 @@ import {
   type ApplyToCompetitionRequest,
   type ExploreCompetitionsQueryInput,
 } from "@futrob/api-contracts";
-import { semiStaticQuery } from "@/shared/presentation/query/create-query-client.ts";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   isHttpRefusalError,
@@ -58,7 +58,7 @@ export function useExploreCompetitionsInfiniteQuery(query: ExploreCompetitionsQu
     },
     initialPageParam: undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    ...semiStaticQuery,
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
     placeholderData: scopedPlaceholderData<Pages, typeof queryKey>({
       queryClient,
       isSameScope: (previousKey) =>
@@ -73,7 +73,7 @@ export function useExploreCompetitionQuery(competitionId: string) {
   return useQuery({
     queryKey: queryKeys.competitions.exploreDetail(competitionId),
     queryFn: ({ signal }) => getExploreCompetition(competitionId, { signal }),
-    ...semiStaticQuery,
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
     enabled: competitionId.length > 0,
   });
 }
@@ -110,7 +110,7 @@ export function useOpenCompetitionsQuery(
   return useQuery({
     queryKey: queryKeys.competitions.exploreOpen(q, filters.platform),
     queryFn: ({ signal }) => listOpenCompetitions({ q, platform: filters.platform }, { signal }),
-    ...semiStaticQuery,
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
     enabled: options?.enabled ?? true,
   });
 }

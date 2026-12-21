@@ -22,7 +22,7 @@ import type {
   UpsertAccessGrantRequest,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
-import { semiStaticQuery } from "@/shared/presentation/query/create-query-client.ts";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { changeOrganizationLogo } from "./change-organization-logo.ts";
 import { grantScopeQuery } from "./member-grants-model.ts";
@@ -69,7 +69,7 @@ export function useOrganizationProfileQuery(organizationId: string) {
   return useQuery({
     queryKey: queryKeys.organizations.profile(organizationId),
     queryFn: () => organizationsBrowserClient.getProfile(organizationId),
-    ...semiStaticQuery,
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
   });
 }
 
@@ -83,7 +83,8 @@ export function useUpdateOrganizationProfileMutation(organizationId: string) {
       queryClient.setQueryData(queryKeys.organizations.profile(organizationId), profile);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.exploreDetails }),
+        // Explore cards and details name the organizer.
+        queryClient.invalidateQueries({ queryKey: [...queryKeys.competitions.all, "explore"] }),
       ]);
     },
   });
@@ -98,7 +99,8 @@ export function useChangeOrganizationLogoMutation(organizationId: string) {
       queryClient.setQueryData(queryKeys.organizations.profile(organizationId), profile);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.exploreDetails }),
+        // Explore cards and details name the organizer.
+        queryClient.invalidateQueries({ queryKey: [...queryKeys.competitions.all, "explore"] }),
       ]);
     },
   });

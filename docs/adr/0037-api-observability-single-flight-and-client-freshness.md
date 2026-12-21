@@ -54,7 +54,7 @@ transacción de ADR-0016. Se revisa si `select official_results` aparece entre l
 ### 5. Frescura en clientes
 
 - Lo **semi-estático** (perfil, preferencias, ficha de organización, reglamento, catálogos, clubes de
-  EA) queda fresco 3 min y no se relee al volver a la pestaña: `semiStaticQuery` en web y
+  EA) queda fresco 3 min: volver a la pestaña o a la app solo lo relee pasado ese plazo: `SEMI_STATIC_STALE_TIME_MS` en web y
   `SEMI_STATIC_STALE_TIME_MS` en móvil. Las mutaciones propias lo invalidan. Una negativa
   guardada (403/404) se vuelve a pedir en la siguiente visita.
 - Permisos, listas de membresía y competiciones accesibles siguen en 30 s: deciden qué se muestra y
@@ -62,7 +62,7 @@ transacción de ADR-0016. Se revisa si `select official_results` aparece entre l
   conservan su ventana corta.
 - En móvil, al volver a primer plano las pantallas retenidas comparten un solo `/me/bootstrap`.
 - La sesión móvil se lee de SecureStore una vez por proceso. La copia en memoria cambia dentro de la
-  misma cola que las escrituras; durante un cambio de sesión, quien pregunta espera el resultado.
+  misma cola que las escrituras; desde que se pide un cambio de sesión, quien pregunta espera el resultado.
 
 ## Consecuencias
 

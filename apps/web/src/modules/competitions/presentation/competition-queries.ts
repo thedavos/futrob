@@ -10,7 +10,7 @@ import type {
 import type { CoverSelection } from "@/modules/competitions/presentation/competition-profile-fields-value.ts";
 import { invalidateOrganizationCompetitions } from "@/modules/competitions/presentation/organization-competitions-cache.ts";
 import { beginOptimisticQueryPatch } from "@/shared/presentation/query/patch-query-data.ts";
-import { semiStaticQuery } from "@/shared/presentation/query/create-query-client.ts";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { readKeepingRefusal, refusalLabel } from "@/shared/presentation/query/stored-refusal.ts";
 import { applyDraftMetadataPatch } from "./competition-draft-patch.ts";
@@ -107,7 +107,7 @@ function draftScope(organizationId: string, competitionId: string) {
   return { id: `competition-draft:${organizationId}:${competitionId}` };
 }
 
-/** The catalog stays fresh for minutes: what this actor lists, opens or closes marks it stale. */
+/** The catalog stays fresh for minutes: whatever this actor changes on its cards marks it stale. */
 function invalidateExploreCatalog(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: [...queryKeys.competitions.all, "explore"] });
 }
@@ -141,6 +141,7 @@ export function useUpdateCompetitionDraftMutation(organizationId: string, compet
       void queryClient.invalidateQueries({
         queryKey: queryKeys.competitions.rules(organizationId, competitionId),
       });
+      void invalidateExploreCatalog(queryClient);
     },
   });
 }
@@ -323,7 +324,10 @@ export function useUpdateCompetitionCoverMutation(organizationId: string, compet
       } else {
         queryClient.setQueryData(draftQueryKey, draft);
       }
-      await invalidateOrganizationCompetitions(queryClient, organizationId);
+      await Promise.all([
+        invalidateOrganizationCompetitions(queryClient, organizationId),
+        invalidateExploreCatalog(queryClient),
+      ]);
     },
   });
 }
@@ -395,8 +399,7 @@ export function useCompetitionRulesQuery(organizationId: string, competitionId: 
       return { kind: "rules", draft: readResult.value };
     },
     // A refusal is asked again on the next visit or focus: access may have been granted since.
-    staleTime: ({ state }) => (state.data?.kind === "refused" ? 0 : semiStaticQuery.staleTime),
-    refetchOnWindowFocus: ({ state }) => state.data?.kind === "refused",
+    staleTime: ({ state }) => (state.data?.kind === "refused" ? 0 : SEMI_STATIC_STALE_TIME_MS),
   });
 }
 

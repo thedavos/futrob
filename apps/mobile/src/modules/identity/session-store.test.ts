@@ -215,12 +215,12 @@ describe("session-store", () => {
       reading.release();
 
       await expect(cold).resolves.toEqual(ana);
-      await expect(during).resolves.toEqual(ana);
+      await expect(during).resolves.toEqual(beto);
       await signIn;
       await expect(getSession()).resolves.toEqual(beto);
     });
 
-    it.each([
+    const changes = [
       ["a sign-in", "set", () => saveSession(beto), beto],
       ["a sign-out", "delete", () => clearSession(), null],
       ["a rejected token", "delete", () => clearSessionIfCurrent(ana.token), null],
@@ -230,7 +230,9 @@ describe("session-store", () => {
         () => replaceSessionTokenIfCurrent(ana.token, "token-ana-2"),
         { ...ana, token: "token-ana-2" },
       ],
-    ] as const)(
+    ] as const;
+
+    it.each(changes)(
       "a read during %s waits for its outcome",
       async (_name, operation, write, after) => {
         await saveSession(ana);
@@ -243,6 +245,19 @@ describe("session-store", () => {
 
         await pending;
         await expect(Promise.all(reads)).resolves.toEqual([after, after]);
+      },
+    );
+
+    it.each(changes)(
+      "a read right after asking for %s waits too",
+      async (_n, _op, write, after) => {
+        await saveSession(ana);
+
+        const pending = write();
+        const read = getSession();
+
+        await expect(read).resolves.toEqual(after);
+        await pending;
       },
     );
 

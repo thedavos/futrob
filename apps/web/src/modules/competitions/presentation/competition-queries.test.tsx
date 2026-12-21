@@ -17,11 +17,13 @@ import {
   useCompetitionRulesQuery,
   usePublishCompetitionMutation,
   useRemoveCompetitionParticipantMutation,
+  useUpdateCompetitionCoverMutation,
   useUpdateCompetitionDraftMutation,
 } from "./competition-queries.ts";
 
 const removeCompetitionParticipant = vi.fn<() => Promise<void>>();
 const updateCompetitionDraft = vi.fn<() => Promise<CompetitionDraftDto>>();
+const updateCompetitionCover = vi.fn<() => Promise<CompetitionDraftDto>>();
 const publishCompetition = vi.fn<() => Promise<CompetitionDraftDto>>();
 const getCompetitionDraft = vi.fn<() => Promise<CompetitionDraftDto>>();
 
@@ -29,6 +31,7 @@ vi.mock("./competitions-browser-client.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./competitions-browser-client.ts")>()),
   removeCompetitionParticipant: () => removeCompetitionParticipant(),
   updateCompetitionDraft: () => updateCompetitionDraft(),
+  updateCompetitionCover: () => updateCompetitionCover(),
   publishCompetition: () => publishCompetition(),
   getCompetitionDraft: () => getCompetitionDraft(),
 }));
@@ -153,6 +156,24 @@ describe("commands on a competition draft", () => {
     expect(queryClient.getQueryData<CompetitionDraftDto>(draftKey)?.competition.name).toBe(
       "Liga Sur",
     );
+  });
+
+  it("marks the explore catalog stale once a cover is saved", async () => {
+    updateCompetitionCover.mockResolvedValue(leagueDraft);
+    const queryClient = new QueryClient();
+    const catalogKey = [...queryKeys.competitions.all, "explore", {}, "actor-1"];
+    queryClient.setQueryData(catalogKey, { pages: [], pageParams: [] });
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => useUpdateCompetitionCoverMutation("org-1", "competition-1"),
+      { wrapper },
+    );
+
+    await act(() => result.current.mutateAsync({ kind: "preset", preset: "league" }));
+
+    expect(queryClient.getQueryState(catalogKey)?.isInvalidated).toBe(true);
   });
 
   it("marks the rules view stale once a draft is saved", async () => {

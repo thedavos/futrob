@@ -232,10 +232,14 @@ export function useUpdateOrganizationProfile(organizationId: string) {
       getFutrobClient().organizations.updateProfile(organizationId, input),
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKey(generation, organizationId), profile);
-      // The context selector names organizations from the workspace options.
-      return queryClient.invalidateQueries({
-        queryKey: mobileQueryKeys.workspaceOptions(generation),
-      });
+      // The context selector and the explore views name the organization.
+      return Promise.all(
+        [
+          mobileQueryKeys.workspaceOptions(generation),
+          mobileQueryKeys.playerSpace(generation, "explore"),
+          mobileQueryKeys.playerSpace(generation, "explore-competition"),
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
     },
   });
 }

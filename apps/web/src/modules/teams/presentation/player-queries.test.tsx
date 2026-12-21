@@ -248,12 +248,11 @@ describe("freshness on return to the tab", () => {
     const next = vi
       .spyOn(teamsBrowserClient, "getMyNextEncounter")
       .mockResolvedValue({ encounter: null });
-    const screenOf = () =>
-      renderHook(() => ({ profile: useMyPlayerProfileQuery(), next: useMyNextEncounterQuery() }), {
-        wrapper: wrapperFor(client),
-      });
     const client = createAppQueryClient();
-    const visit = screenOf();
+    const visit = renderHook(
+      () => ({ profile: useMyPlayerProfileQuery(), next: useMyNextEncounterQuery() }),
+      { wrapper: wrapperFor(client) },
+    );
     await waitFor(() => expect(visit.result.current.next.isSuccess).toBe(true));
     await waitFor(() => expect(visit.result.current.profile.isSuccess).toBe(true));
 
@@ -263,9 +262,8 @@ describe("freshness on return to the tab", () => {
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(profile).toHaveBeenCalledTimes(1);
 
-    visit.unmount();
     vi.setSystemTime(new Date("2026-10-01T12:04:00.000Z"));
-    screenOf();
+    act(() => focusManager.onFocus());
     await waitFor(() => expect(profile).toHaveBeenCalledTimes(2));
   });
 });
