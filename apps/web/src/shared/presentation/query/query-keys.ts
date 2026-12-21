@@ -26,6 +26,7 @@ export type MatchCenterScope = {
 };
 
 export const queryKeys = {
+  connectionProbe: (attempt: number) => ["connection-probe", attempt] as const,
   activities: {
     all: ["activities"] as const,
     organization: (organizationId: string, query: ActivityQueryKey) =>
