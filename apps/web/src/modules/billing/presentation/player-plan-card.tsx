@@ -130,13 +130,9 @@ function PlanPanel({
   const order = status?.order;
   const included = access.eligible && !access.optedIn;
   const unavailable = !!status && !status.enabled;
+  const showOffer = order === null && !access.personal;
   const canBuy =
-    !access.active &&
-    !access.eligible &&
-    !access.personal &&
-    !order &&
-    !!status?.enabled &&
-    !payment.failed;
+    !access.active && !access.eligible && showOffer && !!status?.enabled && !payment.failed;
   const pending =
     order?.phase === "pending" || order?.phase === "creating" || order?.phase === "past_due";
   const busy = updating || payment.busy;
@@ -229,14 +225,14 @@ function PlanPanel({
                 <p {...applyStyles(typography.body, styles.description)}>{t("plus.offer")}</p>
               </div>
             </div>
-            {!order && !access.personal ? preview : null}
+            {showOffer ? preview : null}
             <div {...applyStyles(styles.footer)}>
               {access.optedIn && !access.eligible ? <Caption>{t("plus.inactive")}</Caption> : null}
               {included ? (
                 <Caption className={styles.description}>{t("plus.eligible")}</Caption>
               ) : null}
               <div {...applyStyles(styles.actions)}>
-                {included || (!order && !access.personal) ? (
+                {included || showOffer ? (
                   <strong {...applyStyles(typography.body, styles.price)}>
                     {included ? t("plus.includedPrice") : price}
                   </strong>

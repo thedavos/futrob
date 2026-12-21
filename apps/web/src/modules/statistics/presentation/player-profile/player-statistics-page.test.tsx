@@ -393,7 +393,18 @@ describe("PlayerStatisticsPage", () => {
   });
   it("keeps a pending personal order manageable without offering another checkout", async () => {
     getMyGameProfile.mockResolvedValue({ status: "needs_club" });
-    playerPayment.mockResolvedValueOnce({
+    let resolvePayment!: (status: PlayerPaymentStatus) => void;
+    playerPayment.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePayment = resolve;
+      }),
+    );
+    renderPage();
+    const panel = within(await screen.findByRole("region", { name: "Player Plus" }));
+    expect(await panel.findByRole("status", { name: "Consultando la cuenta…" })).toBeVisible();
+    expect(panel.queryByText("Datos de ejemplo")).toBeNull();
+    expect(panel.queryByText("USD 3/mes")).toBeNull();
+    resolvePayment({
       ...disabledPayments,
       enabled: true,
       provider: "stripe",
@@ -408,7 +419,9 @@ describe("PlayerStatisticsPage", () => {
         url: "https://example.com/payment",
       },
     });
-    renderPage();
+    expect(await panel.findByText("Tienes un pago pendiente.")).toBeVisible();
+    expect(panel.queryByText("Datos de ejemplo")).toBeNull();
+    expect(panel.queryByText("USD 3/mes")).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: "Gestionar Player Plus" }));
     expect(await screen.findByRole("button", { name: "Continuar pago" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Contratar Player Plus/ })).toBeNull();
