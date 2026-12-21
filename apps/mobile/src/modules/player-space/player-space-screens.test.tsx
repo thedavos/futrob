@@ -8,7 +8,10 @@ import type {
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { rememberPersonalClub } from "@/modules/navigation/personal-club";
-import { createTestMobileQueryClient } from "@/modules/query/create-query-client";
+import {
+  createMobileQueryClient,
+  createTestMobileQueryClient,
+} from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import {
   getSessionGeneration,
@@ -22,6 +25,7 @@ import {
   profile,
   snapshot,
 } from "@/modules/player-home/player-home.fixtures";
+import { mockAppState } from "../../../test/app-state";
 import { currentLocation } from "../../../test/expo-router";
 import { apiError, installFakeApi } from "../../../test/fake-api";
 import { cleanupApp, renderApp } from "../../../test/render-app";
@@ -409,6 +413,32 @@ describe("Mis competiciones y Explorar", () => {
     expect(await screen.findByText("No encontramos competiciones")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Limpiar búsqueda" }));
     expect(await screen.findByRole("button", { name: /^Copa Norte/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/player/explore", "/competitions/explore"],
+    ["/player/explore/competition-copa", "/competitions/explore/competition-copa"],
+  ])("reads %s again on return to the app only once it is stale", async (href, path) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T18:00:00.000Z") });
+    const appStateChanged = mockAppState();
+    const api = playerApi();
+    const client = createMobileQueryClient();
+    const reads = () => api.requests.filter((request) => request.path === path);
+    const returnAt = async (time: string) => {
+      act(() => appStateChanged("background"));
+      vi.setSystemTime(new Date(time));
+      act(() => appStateChanged("active"));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+    };
+    renderApp(href, { queryClient: client });
+    expect((await screen.findAllByText(explored.competition.name)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    await returnAt("2026-10-01T18:01:00.000Z");
+    expect(reads()).toHaveLength(1);
+    await returnAt("2026-10-01T18:04:00.000Z");
+    expect(reads()).toHaveLength(2);
+    client.clear();
   });
 
   it("shows an explored competition and lets its organizer manage it", async () => {

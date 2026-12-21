@@ -1,5 +1,5 @@
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
@@ -24,6 +24,7 @@ import {
 } from "@/modules/navigation/personal-club";
 import { SEMI_STATIC_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
 /** A 401 ends the session here, as every other mobile read does; the caller still sees it. */
@@ -200,6 +201,9 @@ const FIRST_EXPLORE_PAGE: string | undefined = undefined;
 
 export function useExploreCompetitions(query: string) {
   const generation = useSessionGeneration();
+  useRefreshStaleOnReturn(
+    useMemo(() => mobileQueryKeys.playerSpace(generation, "explore"), [generation]),
+  );
   return useInfiniteQuery({
     queryKey: mobileQueryKeys.playerSpace(generation, "explore", query),
     queryFn: ({ signal, pageParam }) =>
@@ -218,6 +222,12 @@ export function useExploreCompetitions(query: string) {
 
 export function useExploreCompetition(competitionId: string) {
   const generation = useSessionGeneration();
+  useRefreshStaleOnReturn(
+    useMemo(
+      () => mobileQueryKeys.playerSpace(generation, "explore-competition", competitionId),
+      [generation, competitionId],
+    ),
+  );
   return useQuery({
     queryKey: mobileQueryKeys.playerSpace(generation, "explore-competition", competitionId),
     queryFn: ({ signal }) =>

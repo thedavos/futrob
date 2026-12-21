@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ChangeOrganizationRoleRequest,
@@ -12,6 +13,7 @@ import { allowedPermissionSet, MOBILE_PERMISSION } from "@/modules/authorization
 import type { SessionGeneration } from "@/modules/identity/session-store";
 import { SEMI_STATIC_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
 /**
@@ -215,6 +217,9 @@ function profileKey(generation: SessionGeneration, organizationId: string) {
 
 export function useOrganizationProfile(organizationId: string, enabled: boolean) {
   const generation = useSessionGeneration();
+  useRefreshStaleOnReturn(
+    useMemo(() => profileKey(generation, organizationId), [generation, organizationId]),
+  );
   return useQuery({
     queryKey: profileKey(generation, organizationId),
     queryFn: ({ signal }) => getFutrobClient().organizations.get(organizationId, { signal }),

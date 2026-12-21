@@ -1,13 +1,9 @@
 import { useActiveScreen } from "@/modules/query/use-active-screen";
-import { useCallback } from "react";
-import { AppState } from "react-native";
-import { useFocusEffect } from "expo-router";
-import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
+import { useMemo } from "react";
 import {
   useInfiniteQuery,
   useQueries,
   useQuery,
-  useQueryClient,
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import type {
@@ -23,6 +19,7 @@ import { getFutrobClient } from "@/modules/api/futrob-client";
 import { onProductUnauthorized } from "@/modules/identity/session-lifecycle";
 import { SEMI_STATIC_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
 export type CompetitionScope = { readonly organizationId: string; readonly competitionId: string };
@@ -283,25 +280,12 @@ export function useRankingNames(
 }
 
 /** Revalidate retained competition screens without crossing the current session's cache. */
-export function useCompetitionRefresh(scope: CompetitionScope) {
-  const client = useQueryClient();
+export function useCompetitionRefresh({ organizationId, competitionId }: CompetitionScope) {
   const generation = useSessionGeneration();
-  const { organizationId, competitionId } = scope;
-  const refresh = useCallback(() => {
-    const queryKey = mobileQueryKeys
-      .competitionRead(generation, organizationId, competitionId, "")
-      .slice(0, -1);
-    // Observers learn that data went stale from a timer, and timers stop in the background.
-    for (const query of client.getQueryCache().findAll({ queryKey, type: "active" })) {
-      for (const observer of query.observers) observer.updateResult();
-    }
-    void client.refetchQueries({ queryKey, type: "active", stale: true }, { cancelRefetch: false });
-  }, [client, generation, organizationId, competitionId]);
-  useFocusEffect(refresh);
-  useExternalSync(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
+  const queryKey = useMemo(
+    () =>
+      mobileQueryKeys.competitionRead(generation, organizationId, competitionId, "").slice(0, -1),
+    [generation, organizationId, competitionId],
+  );
+  useRefreshStaleOnReturn(queryKey);
 }
