@@ -379,7 +379,9 @@ export const Ready: Story = {
     await expect(canvas.getByText("1 sin resultado")).toBeVisible();
     await expect(canvas.getAllByText("Sin resultado")[0]).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Rating por partido" })).toBeVisible();
-    await expect(canvas.queryByRole("tab")).toBeNull();
+    await expect(
+      canvas.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ }),
+    ).toBeNull();
     const recent = canvas.queryByRole("list", { name: "Últimos 5 partidos" });
     const chart = within(canvas.getByRole("list", { name: "Rating por partido" }));
     await expect(canvas.getByText("Media")).toBeVisible();
@@ -451,7 +453,9 @@ export const UnavailableRating: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "davos282" })).toBeVisible();
     await expect(await canvas.findByText("Estos partidos no incluyen rating.")).toBeVisible();
-    await expect(canvas.queryByRole("tab")).toBeNull();
+    await expect(
+      canvas.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ }),
+    ).toBeNull();
   },
 };
 
@@ -559,11 +563,31 @@ export const PlusOffer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
+    const preview = within(await canvas.findByRole("region", { name: "Player Plus" }));
+    await userEvent.click(await preview.findByRole("button", { name: "Pase" }));
+    await expect(preview.getByText("+7 pp")).toBeVisible();
+    await userEvent.click(preview.getByRole("tab", { name: "Rendimiento" }));
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+    const pitch = within(await preview.findByRole("group", { name: "Valoración por posición" }));
+    await userEvent.click(pitch.getByRole("button", { name: /Defensa/ }));
+    await expect(preview.getByText(/En defensa, el rating/)).toBeVisible();
+    await userEvent.click(preview.getByRole("tab", { name: "Rendimiento" }));
     await userEvent.click(await canvas.findByRole("button", { name: "Obtener Player Plus" }));
     const dialog = within(await body.findByRole("dialog", { name: "Player Plus" }));
     await expect(dialog.getByRole("button", { name: /Contratar Player Plus/ })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+  },
+};
+export const PlusPreviewMobile: Story = {
+  args: { scenario: "offer" },
+  globals: { viewport: { value: "mobile1" } },
+  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} locale="en" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("tab", { name: "Positions" }));
+    await userEvent.click(canvas.getByRole("button", { name: /Midfielder ·/ }));
+    await expect(canvas.getByText(/The midfield rating/)).toBeVisible();
   },
 };
 export const PlusIncluded: Story = {

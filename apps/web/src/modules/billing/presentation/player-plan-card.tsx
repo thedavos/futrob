@@ -42,10 +42,12 @@ export function usePlayerPlan() {
 export function PlayerPlanCard({
   plan,
   children,
+  preview,
   hasComparison,
 }: {
   plan: ReturnType<typeof usePlayerPlan>;
   children: ReactNode;
+  preview: ReactNode;
   hasComparison: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -83,6 +85,7 @@ export function PlayerPlanCard({
       onHandoff={() => setOpen(false)}
       renderPlayer={(payment) => (
         <PlanPanel
+          preview={preview}
           hasComparison={hasComparison}
           access={access}
           payment={payment}
@@ -108,6 +111,7 @@ function PlanPanel({
   updating,
   failed,
   children,
+  preview,
   hasComparison,
 }: {
   access: PlayerPlan;
@@ -118,6 +122,7 @@ function PlanPanel({
   updating: boolean;
   failed: boolean;
   children: ReactNode;
+  preview: ReactNode;
   hasComparison: boolean;
 }) {
   const { t } = useI18n();
@@ -213,35 +218,42 @@ function PlanPanel({
             {showManage ? trigger : null}
           </div>
         ) : (
-          <div {...applyStyles(styles.hero)}>
-            <img alt="" src={stadium} {...applyStyles(styles.photo)} />
-            <div {...applyStyles(styles.heroCopy)}>
-              {title}
-              <Heading as="h3" className={typography.title}>
-                {t("plus.pitch")}
-              </Heading>
-              <p {...applyStyles(typography.body, styles.description)}>{t("plus.offer")}</p>
+          <div {...applyStyles(styles.offer)}>
+            <div {...applyStyles(styles.hero)}>
+              <img alt="" src={stadium} {...applyStyles(styles.photo)} />
+              <div {...applyStyles(styles.heroCopy)}>
+                {title}
+                <Heading as="h3" className={typography.title}>
+                  {t("plus.pitch")}
+                </Heading>
+                <p {...applyStyles(typography.body, styles.description)}>{t("plus.offer")}</p>
+              </div>
+            </div>
+            {!order && !access.personal ? preview : null}
+            <div {...applyStyles(styles.footer)}>
               {access.optedIn && !access.eligible ? <Caption>{t("plus.inactive")}</Caption> : null}
               {included ? (
                 <Caption className={styles.description}>{t("plus.eligible")}</Caption>
               ) : null}
               <div {...applyStyles(styles.actions)}>
-                {included ? toggleButton : null}
-                {canBuy || showManage ? trigger : null}
                 {included || (!order && !access.personal) ? (
                   <strong {...applyStyles(typography.body, styles.price)}>
                     {included ? t("plus.includedPrice") : price}
                   </strong>
                 ) : null}
+                {canBuy ? (
+                  <Caption className={styles.cancelNote}>{t("plus.monthly")}</Caption>
+                ) : null}
                 {payment.loading && !included ? (
                   <LoadingIndicator label={t("plus.loading")} />
                 ) : null}
+                <div {...applyStyles(styles.buttons)}>
+                  {included ? toggleButton : null}
+                  {canBuy || showManage ? trigger : null}
+                </div>
               </div>
               {!open && unavailable && !access.eligible && !order ? (
                 <Caption className={styles.description}>{t("plus.unavailable")}</Caption>
-              ) : null}
-              {canBuy ? (
-                <Caption className={styles.description}>{t("plus.monthly")}</Caption>
               ) : null}
             </div>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayerComparisonPreview } from "./player-comparison-preview.tsx";
 import { PlayerComparison } from "./player-comparison.tsx";
 import { PlayerPlanCard, usePlayerPlan } from "@/modules/billing/presentation/player-plan-card.tsx";
 import { lazy, Suspense } from "react";
@@ -207,7 +208,11 @@ function PlayerStatisticsPageLoaded({
     data?.status === "ready" && data.profile.sampleSize > 0 ? data.profile : null;
 
   const plusPanel = (
-    <PlayerPlanCard plan={plan} hasComparison={insights?.status === "ready"}>
+    <PlayerPlanCard
+      preview={<PlayerComparisonPreview />}
+      plan={plan}
+      hasComparison={insights?.status === "ready"}
+    >
       {insights ? (
         <PlayerComparison
           insights={insights}
