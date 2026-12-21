@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { navigationLink } from "@/shared/presentation/navigation-link.styles.ts";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
@@ -159,8 +160,8 @@ export function LoginForm() {
     isPasswordVisible ? styles.swapVisible : styles.swapHidden,
   );
   const submit = applyStyles(styles.submit);
-  const link = applyStyles(styles.link);
-  const recoveryLink = applyStyles(styles.link, styles.recoveryLink);
+  const link = applyStyles(navigationLink.target, styles.link);
+  const recoveryLink = applyStyles(navigationLink.target, styles.link, styles.recoveryLink);
 
   async function handleSubmit(formValues: LoginValues) {
     const values: LoginValues = {
@@ -214,7 +215,7 @@ export function LoginForm() {
             return key ? t(key) : null;
           }}
         >
-          <FieldLabel htmlFor="email">{t("auth.field.email.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="email"
             disabled={isSubmitting}
@@ -236,7 +237,7 @@ export function LoginForm() {
             return key ? t(key) : null;
           }}
         >
-          <FieldLabel htmlFor="password">{t("auth.field.password.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.password.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="current-password"
             disabled={isSubmitting}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { navigationLink } from "@/shared/presentation/navigation-link.styles.ts";
 import * as stylex from "@stylexjs/stylex";
 import {
   Alert,
@@ -18,14 +19,7 @@ import {
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { Link } from "@tanstack/react-router";
-import {
-  CheckCircleIcon,
-  EnvelopeSimpleIcon,
-  EyeIcon,
-  EyeSlashIcon,
-  LockIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
+import { EnvelopeSimpleIcon, EyeIcon, EyeSlashIcon, LockIcon } from "@phosphor-icons/react";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useAuthResume } from "@/modules/identity/presentation/auth-resume.tsx";
 import {
@@ -68,7 +62,6 @@ const styles = stylex.create({
     borderBottomLeftRadius: 0,
     color: { default: colors.mutedForeground, ":hover": colors.foreground },
   },
-  icon: { width: "1.25rem", height: "1.25rem" },
   actions: { display: "flex", flexDirection: "column", gap: "1.5rem" },
   submit: { width: "100%" },
   footer: {
@@ -93,7 +86,7 @@ function requestFailureKey(error: AuthClientError): ParameterlessMessageKey {
 
 function BackToLogin({ label }: { readonly label?: string }) {
   const { t } = useI18n();
-  const link = applyStyles(styles.link);
+  const link = applyStyles(navigationLink.target, styles.link);
   return (
     <p {...applyStyles(styles.footer)}>
       <Link className={link.className} style={link.style} to="/login">
@@ -140,7 +133,6 @@ export function ForgotPasswordForm() {
     return (
       <div {...applyStyles(styles.form)}>
         <Alert variant="success">
-          <CheckCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
           <AlertTitle>{t("auth.forgotPassword.sentTitle")}</AlertTitle>
           <AlertDescription>{t("auth.forgotPassword.sentDescription")}</AlertDescription>
         </Alert>
@@ -172,7 +164,7 @@ export function ForgotPasswordForm() {
             return key ? t(key) : null;
           }}
         >
-          <FieldLabel htmlFor="email">{t("auth.field.email.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="email"
             disabled={isSubmitting}
@@ -202,11 +194,10 @@ export function ForgotPasswordForm() {
 
 function InvalidResetLink() {
   const { t } = useI18n();
-  const link = applyStyles(styles.link);
+  const link = applyStyles(navigationLink.target, styles.link);
   return (
     <div {...applyStyles(styles.form)}>
       <Alert variant="destructive">
-        <WarningCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
         <AlertTitle>{t("auth.resetPassword.invalidTitle")}</AlertTitle>
         <AlertDescription>{t("auth.resetPassword.invalidDescription")}</AlertDescription>
       </Alert>
@@ -254,7 +245,6 @@ export function ResetPasswordForm({
     return (
       <div {...applyStyles(styles.form)}>
         <Alert variant="success">
-          <CheckCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
           <AlertTitle>{t("auth.resetPassword.successTitle")}</AlertTitle>
           <AlertDescription>{t("auth.resetPassword.successDescription")}</AlertDescription>
         </Alert>
@@ -322,7 +312,7 @@ export function ResetPasswordForm({
           name="password"
           validate={(value) => translateKey(validateSignupField("password", readFormString(value)))}
         >
-          <FieldLabel htmlFor="password">{t("auth.field.newPassword.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.newPassword.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="new-password"
             disabled={isSubmitting}
@@ -346,7 +336,7 @@ export function ResetPasswordForm({
             )
           }
         >
-          <FieldLabel htmlFor="confirmPassword">{t("auth.field.confirmPassword.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.confirmPassword.label")}</FieldLabel>
           <InputWithIcon
             autoComplete="new-password"
             disabled={isSubmitting}
