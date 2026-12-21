@@ -20,6 +20,21 @@ export const AUTH_DB_STATEMENT_TIMEOUT_MS = 5_000;
  */
 export const AUTH_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS = 10_000;
 
+/**
+ * pg-pool uses plain errors without SQLSTATE for these two acquisition failures.
+ * Drizzle wraps them in a query error. Never log its message (it includes parameters).
+ */
+export function authPoolTimeout(cause: unknown): "connect_timeout" | "pool_timeout" | null {
+  const error = cause instanceof Error && cause.cause instanceof Error ? cause.cause : null;
+  for (const failure of [cause, error]) {
+    if (!(failure instanceof Error)) continue;
+    if (failure.message === "Connection terminated due to connection timeout")
+      return "connect_timeout";
+    if (failure.message === "timeout exceeded when trying to connect") return "pool_timeout";
+  }
+  return null;
+}
+
 export interface AuthPoolOptions {
   readonly max?: number;
 }

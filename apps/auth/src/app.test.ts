@@ -42,6 +42,61 @@ describe("auth app", () => {
     expect(forwarded?.headers.get(PROXY_SECRET_HEADER)).toBeNull();
   });
 
+  it("recovers get-session after a pg connection timeout and preserves credentials", async () => {
+    const timeout = new Error("Failed query", {
+      cause: new Error("Connection terminated due to connection timeout"),
+    });
+    const handleAuth = vi
+      .fn<AuthAppDeps["handleAuth"]>()
+      .mockRejectedValueOnce(timeout)
+      .mockResolvedValueOnce(Response.json({ actorId: "actor-1" }));
+    const { app: server } = app({ handleAuth });
+    const response = await server.request("/api/auth/get-session?disableCookieCache=true", {
+      headers: { cookie: "session=demo", "x-real-ip": "203.0.113.4" },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ actorId: "actor-1" });
+    expect(handleAuth).toHaveBeenCalledTimes(2);
+    const second = handleAuth.mock.calls[1]?.[0];
+    expect(second?.headers.get("cookie")).toBe("session=demo");
+    expect(second?.headers.get(CLIENT_IP_HEADER)).toBe("203.0.113.4");
+    expect(second?.url).toContain("?disableCookieCache=true");
+  });
+
+  it.each([
+    ["Connection terminated due to connection timeout", 2],
+    ["timeout exceeded when trying to connect", 1],
+  ] as const)("fails closed when the database stays unavailable (%s)", async (message, calls) => {
+    const cause = new Error("Failed query with private parameters", { cause: new Error(message) });
+    const handleAuth = vi.fn<AuthAppDeps["handleAuth"]>().mockRejectedValue(cause);
+    const { app: server, deps } = app({ handleAuth });
+    const response = await server.request("/api/auth/get-session");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      code: "auth.unavailable",
+      messageKey: "errors.auth.unavailable",
+    });
+    expect(handleAuth).toHaveBeenCalledTimes(calls);
+    expect(deps.reportDefect).toHaveBeenCalledWith(cause);
+  });
+
+  it("never replays sign-in, aborted checks, or unexpected session defects", async () => {
+    const timeout = new Error("Connection terminated due to connection timeout");
+    const handleAuth = vi
+      .fn<AuthAppDeps["handleAuth"]>()
+      .mockRejectedValueOnce(timeout)
+      .mockRejectedValueOnce(timeout)
+      .mockRejectedValueOnce(new Error("unexpected failure"));
+    const { app: server } = app({ handleAuth });
+    await server.request("/api/auth/sign-in/email", { method: "POST" });
+    expect(handleAuth).toHaveBeenCalledOnce();
+    await server.request("/api/auth/get-session", { signal: AbortSignal.abort() });
+    expect(handleAuth).toHaveBeenCalledTimes(2);
+    expect((await server.request("/api/auth/get-session")).status).toBe(500);
+    expect(handleAuth).toHaveBeenCalledTimes(3);
+  });
+
   it("gzips Better Auth responses when the client accepts it", async () => {
     const session = { actorId: "actor-1", user: { name: "Jugadora ".repeat(40) } };
     const { app: server } = app({ handleAuth: async () => Response.json(session) });
