@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { PropsWithChildren } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -9,8 +9,10 @@ import type {
   CompetitionEntryDto,
   ListCompetitionParticipantsResponse,
 } from "@futrob/api-contracts";
+import { createAppQueryClient } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { leagueDraft } from "./competition-rules-fixtures.ts";
+import { CompetitionsClientError } from "./competitions-browser-client.ts";
 import {
   useCompetitionRulesQuery,
   usePublishCompetitionMutation,
@@ -153,6 +155,24 @@ describe("commands on a competition draft", () => {
     );
   });
 
+  it("marks the rules view stale once a draft is saved", async () => {
+    updateCompetitionDraft.mockResolvedValue(leagueDraft);
+    const queryClient = new QueryClient();
+    const rulesKey = queryKeys.competitions.rules("org-1", "competition-1");
+    queryClient.setQueryData(rulesKey, { kind: "rules", draft: leagueDraft });
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => useUpdateCompetitionDraftMutation("org-1", "competition-1"),
+      { wrapper },
+    );
+
+    await act(() => result.current.mutateAsync({} as never));
+
+    expect(queryClient.getQueryState(rulesKey)?.isInvalidated).toBe(true);
+  });
+
   it("lets the rules view finish its own read when a save lands meanwhile", async () => {
     let finishRead: (draft: CompetitionDraftDto) => void = () => {};
     getCompetitionDraft.mockReturnValue(
@@ -178,5 +198,30 @@ describe("commands on a competition draft", () => {
     act(() => finishRead(leagueDraft));
 
     await waitFor(() => expect(result.current.rules.data?.kind).toBe("rules"));
+  });
+});
+
+describe("rules freshness", () => {
+  it("keeps loaded rules on return to the tab but asks again after a refusal", async () => {
+    getCompetitionDraft.mockRejectedValueOnce(
+      new CompetitionsClientError(403, "authorization.forbidden"),
+    );
+    getCompetitionDraft.mockResolvedValue(leagueDraft);
+    const queryClient = createAppQueryClient();
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useCompetitionRulesQuery("org-1", "competition-1"), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.data?.kind).toBe("refused"));
+
+    act(() => focusManager.onFocus());
+    await waitFor(() => expect(result.current.data?.kind).toBe("rules"));
+    expect(getCompetitionDraft).toHaveBeenCalledTimes(2);
+
+    act(() => focusManager.onFocus());
+    expect(result.current.isFetching).toBe(false);
+    expect(getCompetitionDraft).toHaveBeenCalledTimes(2);
   });
 });

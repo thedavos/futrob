@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 
 import type { PropsWithChildren } from "react";
-import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -23,13 +28,19 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { GetMyPlayerProfileResponse } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { createAppQueryClient } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { PlayerGameAccountsPage } from "./player-game-accounts-page.tsx";
-import { useAssociateMyExternalClubMutation } from "./player-queries.ts";
+import {
+  useAssociateMyExternalClubMutation,
+  useMyNextEncounterQuery,
+  useMyPlayerProfileQuery,
+} from "./player-queries.ts";
 import { teamsBrowserClient } from "./teams-browser-client.ts";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -227,6 +238,35 @@ describe("PlayerGameAccountsPage retry recovery", () => {
       "href",
       "/player",
     );
+  });
+});
+
+describe("freshness on return to the tab", () => {
+  it("reads the next encounter again but keeps the semi-static profile for minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T12:00:00.000Z") });
+    const profile = vi.spyOn(teamsBrowserClient, "getMyProfile").mockResolvedValue(existingProfile);
+    const next = vi
+      .spyOn(teamsBrowserClient, "getMyNextEncounter")
+      .mockResolvedValue({ encounter: null });
+    const screenOf = () =>
+      renderHook(() => ({ profile: useMyPlayerProfileQuery(), next: useMyNextEncounterQuery() }), {
+        wrapper: wrapperFor(client),
+      });
+    const client = createAppQueryClient();
+    const visit = screenOf();
+    await waitFor(() => expect(visit.result.current.next.isSuccess).toBe(true));
+    await waitFor(() => expect(visit.result.current.profile.isSuccess).toBe(true));
+
+    vi.setSystemTime(new Date("2026-10-01T12:01:00.000Z"));
+    act(() => focusManager.onFocus());
+    await waitFor(() => expect(next).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(profile).toHaveBeenCalledTimes(1);
+
+    visit.unmount();
+    vi.setSystemTime(new Date("2026-10-01T12:04:00.000Z"));
+    screenOf();
+    await waitFor(() => expect(profile).toHaveBeenCalledTimes(2));
   });
 });
 

@@ -22,6 +22,7 @@ import type {
   UpsertAccessGrantRequest,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
+import { semiStaticQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { changeOrganizationLogo } from "./change-organization-logo.ts";
 import { grantScopeQuery } from "./member-grants-model.ts";
@@ -68,6 +69,7 @@ export function useOrganizationProfileQuery(organizationId: string) {
   return useQuery({
     queryKey: queryKeys.organizations.profile(organizationId),
     queryFn: () => organizationsBrowserClient.getProfile(organizationId),
+    ...semiStaticQuery,
   });
 }
 

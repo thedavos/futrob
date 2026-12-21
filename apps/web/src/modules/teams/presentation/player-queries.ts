@@ -14,6 +14,7 @@ import type {
 } from "@futrob/api-contracts";
 import { invalidateEffectiveAccessQueries } from "@/shared/presentation/query/invalidate-effective-access.ts";
 import { patchQueryData } from "@/shared/presentation/query/patch-query-data.ts";
+import { semiStaticQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { teamsBrowserClient } from "./teams-browser-client.ts";
 
@@ -21,6 +22,7 @@ export function useMyPlayerProfileQuery() {
   return useQuery({
     queryKey: queryKeys.players.me(),
     queryFn: () => teamsBrowserClient.getMyProfile(),
+    ...semiStaticQuery,
   });
 }
 

@@ -41,6 +41,7 @@ export function usePublicPlansQuery(
     queryFn: load,
     enabled,
     staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 

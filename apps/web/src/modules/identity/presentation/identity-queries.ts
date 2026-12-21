@@ -14,6 +14,7 @@ import {
   beginOptimisticQueryPatch,
   identityCacheGeneration,
 } from "@/shared/presentation/query/patch-query-data.ts";
+import { semiStaticQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { reconcileDeletionRead } from "./account/account-queries.ts";
 import { identityBrowserClient } from "./identity-browser-client.ts";
@@ -94,6 +95,7 @@ export function useActorPreferencesQuery() {
   return useQuery({
     queryKey: queryKeys.identity.preferences(),
     queryFn: () => identityBrowserClient.getActorPreferences(),
+    ...semiStaticQuery,
   });
 }
 
