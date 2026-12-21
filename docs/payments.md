@@ -73,6 +73,16 @@ WHERE (phase = 'creating' AND created_at < now() - interval '5 minutes')
 
 Una interrupción entre la creación remota y el guardado local conserva la reserva. Antes de reintentar, busca el identificador del pedido en los metadatos del proveedor. Con la organización, precio y cuenta verificados, recupera el identificador de sesión Stripe o transacción Paddle en `checkout_id`, o los identificadores de cliente y suscripción de Culqi en `customer_id` y `subscription_id`. Cambia únicamente esa reserva de `creating` a `pending` con `check_at=now()`. Si el proveedor confirma que no existe ninguna operación cobrable, se puede cerrar la reserva con `phase='closed'`. Nunca marques el plan pagado manualmente para resolver una respuesta ambigua.
 
+### Reversión después de activar Player Plus
+
+Conserva la migración `0083` y al menos una instancia de la API que concilie tanto pedidos personales como de organización. El conciliador anterior reserva el lote durante dos minutos y luego falla al leer el `organization_id` nulo de un pedido personal. Esto retrasa también los pedidos de organización del mismo lote.
+
+1. Pausa las ventas nuevas en la API compatible con `BILLING_ROUTES={}`. Incluye en `BILLING_LEGACY_PROVIDERS` todas las pasarelas con pedidos abiertos. Conserva sus credenciales, precios y webhooks. Omitir `BILLING_ROUTES` detendría la conciliación.
+2. Revierte la web por separado si es necesario. Si debes revertir la API, usa una versión que conserve la facturación de Player Plus. Retira las réplicas incompatibles de la cola antes de activar pedidos personales, incluso durante un despliegue gradual. Quitarles el tráfico HTTP no detiene su conciliador.
+3. Si una réplica antigua ya reservó un lote, retírala y deja que venza la reserva. Comprueba que la API compatible procese ambos tipos de pedido y que cese `billing.reconciliation.failed`. Restablece las rutas de venta cuando la web y la API vuelvan a ser compatibles.
+
+Para verificar el conciliador de la versión candidata, apunta `TEST_DATABASE_URL` a PostgreSQL aislado y ejecuta `npm run test -- --run --project api payments.postgres.integration.test.ts -t "while sales are paused"`. Confirma que la prueba seleccionada pase. Simula dos sesiones de Stripe vencidas y comprueba que se cierren ambos pedidos en una sola pasada, uno de Player Plus y otro de Pro.
+
 ### Validación antes de producción
 
 Prueba cada ruta con las credenciales de prueba de tu comercio. Verifica compra aprobada, rechazo inicial, abandono, cancelación, renovación, impago, recuperación, permisos de staff y facturas. Repite una notificación y comprueba que existe un solo cobro por referencia. Simula además una disputa, un reembolso, una notificación duplicada y un aviso fuera de orden. Verifica el rechazo de accesos sin permisos, el PDF y la entrega del correo con cuentas de prueba. Comprueba también la política de privacidad, el consentimiento recurrente, la configuración tributaria y el banco de destino. Solo entonces cambia a `BILLING_MODE=live` en producción con HTTPS, los precios reales y las credenciales correspondientes.

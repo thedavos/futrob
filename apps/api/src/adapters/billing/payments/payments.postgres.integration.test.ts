@@ -13,10 +13,12 @@ import {
 } from "@futrob/api-contracts";
 import {
   createIsolatedSchema,
+  insertTenant,
   migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
+import { paymentSettings } from "@/di/payment-settings.ts";
 import { buildAppWithModules, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { signedNotification } from "./transport.ts";
@@ -37,6 +39,52 @@ describe.skipIf(!db)("subscription reconciliation", () => {
   afterAll(async () => {
     await isolated?.drop();
   });
+  it("reconciles Player Plus and organization orders in one batch while sales are paused", async ({
+    onTestFinished,
+  }) => {
+    const batch = await createIsolatedSchema(db!, "paused_sales");
+    onTestFinished(() => batch.drop());
+    const { pool } = batch;
+    await migrateIsolatedSchema(pool);
+    await insertTenant(pool, "league", "cup");
+    await seedActors(pool, "player");
+    await pool.query(
+      `INSERT INTO billing_orders(id,actor_id,organization_id,provider,country,plan_key,price_id,phase,checkout_id)
+       VALUES ('personal','player',NULL,'stripe','PE','player_premium','price_plus','pending','cs_plus'),
+              ('team',NULL,'league','stripe','PE','pro','price_pro','pending','cs_pro')`,
+    );
+    const inspected: string[] = [];
+    const payments = paymentSettings(
+      {
+        BILLING_MODE: "test",
+        BILLING_ROUTES: "{}",
+        BILLING_LEGACY_PROVIDERS: "stripe",
+        STRIPE_PRICE_PRO_MONTHLY: "price_pro",
+        STRIPE_PRICE_LEAGUE_MONTHLY: "price_league",
+        STRIPE_PRICE_PLAYER_PLUS_MONTHLY: "price_plus",
+        STRIPE_SECRET_KEY: "sk_test_fake",
+        STRIPE_WEBHOOK_SECRET: "whsec_fake",
+      },
+      "https://futrob.test",
+      async (input) => {
+        inspected.push(new URL(String(input)).pathname);
+        return Response.json({ status: "expired", subscription: null });
+      },
+    );
+    const { modules } = buildAppWithModules(stubFetch, [], { pool, payments });
+    await modules.billing.payments?.reconcile(() => {
+      throw new Error("Mixed batch reconciliation failed");
+    });
+    expect(inspected.sort()).toEqual([
+      "/v1/checkout/sessions/cs_plus",
+      "/v1/checkout/sessions/cs_pro",
+    ]);
+    expect((await pool.query("SELECT id, phase FROM billing_orders ORDER BY id")).rows).toEqual([
+      { id: "personal", phase: "closed" },
+      { id: "team", phase: "closed" },
+    ]);
+  });
+
   it("serializes checkout, authenticates notifications and grants only a paid period", async () => {
     let sessions = 0;
     let submissions = 0;
