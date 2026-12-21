@@ -3,6 +3,6 @@ import { AcceptInvitationPage } from "@/modules/organizations/presentation/accep
 import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 
 export const Route = createFileRoute("/_app/invitations/accept/")({
-  head: localizedHead("invitations.accept.title"),
+  head: localizedHead("invitations.accept.pageTitle"),
   component: AcceptInvitationPage,
 });

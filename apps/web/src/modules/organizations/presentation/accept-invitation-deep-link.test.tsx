@@ -18,7 +18,7 @@ import type {
   AcceptInvitationRequest,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { AcceptInvitationDeepLink } from "./accept-invitation-deep-link.tsx";
 import {
@@ -214,9 +214,9 @@ describe("AcceptInvitationDeepLink", () => {
     const onRetry = vi.fn();
 
     const { rerender } = render(
-      <I18nProvider initialLocale="en">
+      <PresentationTestProvider initialLocale="en">
         <AcceptInvitationDeepLink error={loaderError} onRetry={onRetry} />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     expect(screen.getByRole("button", { name: "Retry in 5s" })).toBeDisabled();
@@ -225,9 +225,9 @@ describe("AcceptInvitationDeepLink", () => {
     expect(screen.getByRole("button", { name: "Retry in 3s" })).toBeDisabled();
 
     rerender(
-      <I18nProvider initialLocale="en">
+      <PresentationTestProvider initialLocale="en">
         <AcceptInvitationDeepLink error={loaderError} onRetry={onRetry} retrying={false} />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     expect(screen.getByRole("button", { name: "Retry in 3s" })).toBeDisabled();
@@ -275,8 +275,8 @@ function InvitationAcceptHarness({
     });
   });
   return (
-    <I18nProvider initialLocale={locale}>
+    <PresentationTestProvider initialLocale={locale}>
       <RouterProvider router={router} />
-    </I18nProvider>
+    </PresentationTestProvider>
   );
 }
