@@ -196,7 +196,7 @@ describe("CompetitionFixtureRoute", () => {
     expect(await screen.findByRole("button", { name: "Retirar equipo" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Regenerar calendario" })).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Editar Cuervos FC contra Sur United" }),
+      screen.getByRole("button", { name: "Acciones de Cuervos FC contra Sur United" }),
     ).toBeTruthy();
   });
 
@@ -238,7 +238,7 @@ describe("CompetitionFixtureRoute", () => {
     expect(await screen.findByRole("heading", { name: "Fase suiza" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Retirar equipo" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Regenerar calendario" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Acciones de / })).toBeNull();
     expect(server.reads).toEqual([`${API}/fixture`]);
   });
 });

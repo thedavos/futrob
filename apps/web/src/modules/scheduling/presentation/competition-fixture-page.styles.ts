@@ -139,6 +139,8 @@ export const styles = stylex.create({
       [media.md]: "repeat(3, minmax(0, 1fr))",
     },
   },
+  regenerate: { minWidth: { default: "var(--control-height-touch)", [media.sm]: "auto" } },
+  regenerateLabel: { display: { default: "none", [media.sm]: "inline" } },
   /** A linked Encounter row with the organizer's «Editar» beside it. */
   editableRow: {
     display: "grid",

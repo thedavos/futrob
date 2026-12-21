@@ -23,6 +23,34 @@ const blockedScopes = captainCreation().scopes.map((option) => ({
 }));
 
 describe("captain reschedule request", () => {
+  it("adjusts a suggested time without sending a request or overwriting it on cancel", async () => {
+    const user = userEvent.setup();
+    scheduleChangeServer({ requests: [], creation: captainCreation() });
+    mountSection();
+    await user.click(await screen.findByRole("button", { name: "Solicitar reprogramación" }));
+    const field = screen.getByLabelText<HTMLInputElement>("Nueva fecha y hora");
+    await user.type(field, "2026-10-11T15:00");
+    const trigger = screen.getByRole("button", { name: "Abrir selector de Nueva fecha y hora" });
+    await user.click(trigger);
+    const panel = within(await screen.findByRole("dialog", { name: "Nueva fecha y hora" }));
+    await user.click(panel.getByRole("button", { name: "20:30" }));
+    await user.click(panel.getByRole("button", { name: "Aumentar minutos" }));
+    await user.click(panel.getByRole("button", { name: "Reducir hora" }));
+    expect(field.value).toBe("2026-10-11T15:00");
+    await user.click(panel.getByRole("button", { name: "Aplicar" }));
+    expect(field.value).toBe("2026-10-11T19:31");
+    expect(screen.getByText("11 oct 2026, 19:31").getAttribute("datetime")).toBe(
+      "2026-10-12T00:31:00.000Z",
+    );
+    await user.click(trigger);
+    const reopened = within(await screen.findByRole("dialog", { name: "Nueva fecha y hora" }));
+    await user.clear(reopened.getByLabelText("Minutos"));
+    await user.type(reopened.getByLabelText("Minutos"), "67");
+    expect(reopened.getByRole("button", { name: "Aplicar" }).hasAttribute("disabled")).toBe(true);
+    await user.click(reopened.getByRole("button", { name: "Cancelar" }));
+    expect(field.value).toBe("2026-10-11T19:31");
+  });
+
   it("sends a Lima wall time as written and shows the stored instant back in Lima time", async () => {
     const user = userEvent.setup();
     const api = scheduleChangeServer({ requests: [], creation: captainCreation() });

@@ -6,7 +6,7 @@ import {
   shiftMonth,
   weekdayNames,
   zonedDateKey,
-} from "./fixture-calendar-dates.ts";
+} from "@/shared/presentation/date-picker/calendar-dates.ts";
 
 describe("zonedDateKey", () => {
   it("reads the calendar day in the competition's zone, not UTC", () => {

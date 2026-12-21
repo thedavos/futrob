@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/shared/presentation/date-picker/date-field.tsx";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type {
   EncounterViewDto,
@@ -17,7 +18,6 @@ import {
   FieldDescription,
   FieldError,
   FieldLabel,
-  Input,
   SectionTitle,
   Text,
   Textarea,
@@ -162,13 +162,17 @@ export function ScheduleResolutionForm({
       {outcome === "schedule_set" ? (
         <Field disabled={pending} invalid={validation === "date"}>
           <FieldLabel htmlFor={`${id}-date`}>{t("reschedule.newStart")}</FieldLabel>
-          <Input
+          <DateField
+            matchTimes
+            timeZone={view.competition.timeZone}
+            label={t("reschedule.newStart")}
+            disabled={pending}
             ref={dateInput}
             id={`${id}-date`}
             type="datetime-local"
             required
             value={localTime}
-            onChange={(event) => setLocalTime(event.target.value)}
+            onValueChange={(next) => setLocalTime(next)}
             aria-describedby={`${id}-zone`}
             aria-invalid={validation === "date"}
           />

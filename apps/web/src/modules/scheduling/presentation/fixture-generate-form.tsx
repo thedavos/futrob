@@ -1,5 +1,7 @@
 "use client";
 
+import { DateField } from "@/shared/presentation/date-picker/date-field.tsx";
+import { CalendarXIcon, BracketsSquareIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";
 import { defaultSwissRounds, type PreviewCompetitionFixtureResponse } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
@@ -9,10 +11,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   applyStyles,
   Button,
   Caption,
@@ -29,6 +27,7 @@ import {
   typography,
 } from "@futrob/ui";
 import { PlanUpsellAlert } from "@/modules/billing/presentation/plan-upsell-alert.tsx";
+import { ImpactConfirmation } from "@/shared/presentation/impact-confirmation.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./competition-fixture-page.styles.ts";
 import { FixtureGeneratePreview } from "./fixture-generate-preview.tsx";
@@ -211,11 +210,15 @@ export function FixtureGenerateForm({
           <div {...applyStyles(styles.generateFields)}>
             <Field disabled={pending} invalid={invalid.includes("startsAt")}>
               <FieldLabel htmlFor={`${id}-start`}>{t("fixture.generate.start")}</FieldLabel>
-              <Input
+              <DateField
+                matchTimes
+                timeZone={context.timeZone}
+                label={t("fixture.generate.start")}
+                disabled={pending}
                 aria-describedby={`${id}-start-zone`}
                 aria-invalid={invalid.includes("startsAt")}
                 id={`${id}-start`}
-                onChange={(event) => field("startsAt", event.target.value)}
+                onValueChange={(next) => field("startsAt", next)}
                 required
                 type="datetime-local"
                 value={values.startsAt}
@@ -288,8 +291,12 @@ export function FixtureGenerateForm({
                 <label htmlFor={`${id}-legs`} {...applyStyles(typography.label)}>
                   {t("fixture.generate.homeAndAway")}
                 </label>
-                <Caption as="p" id={`${id}-legs-hint`}>
-                  {t("fixture.generate.homeAndAwayHint")}
+                <Caption as="p" aria-live="polite" id={`${id}-legs-hint`}>
+                  {t(
+                    values.homeAndAway
+                      ? "fixture.generate.homeAndAwayHint"
+                      : "fixture.generate.singleLegHint",
+                  )}
                 </Caption>
               </div>
             </div>
@@ -333,21 +340,32 @@ export function FixtureGenerateForm({
               ) : null}
             </div>
             <AlertDialog onOpenChange={setConfirming} open={confirming}>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t("fixture.regenerate.confirmTitle")}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t("fixture.regenerate.confirmDescription")}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter className={styles.footer}>
-                  <AlertDialogCancel render={<Button variant="ghost" />}>
-                    {t("common.cancel")}
-                  </AlertDialogCancel>
-                  <Button onClick={() => generate(previewed)} type="button" variant="destructive">
-                    {t("fixture.regenerate.submit")}
-                  </Button>
-                </AlertDialogFooter>
+              <AlertDialogContent layout="impact">
+                <ImpactConfirmation
+                  icon={CalendarXIcon}
+                  title={t("fixture.regenerate.confirmTitle")}
+                  tone="danger"
+                  facts={[
+                    [BracketsSquareIcon, t("fixture.regenerate.confirmDescription")],
+                    [ProhibitIcon, t("fixture.regenerate.cancelSelections")],
+                  ]}
+                  notice={t("fixture.regenerate.irreversible")}
+                  actions={
+                    <>
+                      <AlertDialogCancel render={<Button dense variant="outline" />}>
+                        {t("common.cancel")}
+                      </AlertDialogCancel>
+                      <Button
+                        dense
+                        onClick={() => generate(previewed)}
+                        type="button"
+                        variant="destructive"
+                      >
+                        {t("fixture.regenerate.submit")}
+                      </Button>
+                    </>
+                  }
+                />
               </AlertDialogContent>
             </AlertDialog>
           </>

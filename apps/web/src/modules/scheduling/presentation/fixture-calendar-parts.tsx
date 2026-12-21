@@ -1,7 +1,9 @@
+import { MatchMarker } from "@/shared/presentation/match-score.tsx";
 import { Link } from "@tanstack/react-router";
 import { fixtureReturnSearch } from "./fixture-calendar-search.ts";
 import { CaretRightIcon } from "@phosphor-icons/react";
-import { applyStyles, Badge, Caption, Text } from "@futrob/ui";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
+import { applyStyles, Badge, Caption, Text, Heading } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   fixtureRoundLabel,
@@ -9,9 +11,13 @@ import {
   fixtureStageLabel,
 } from "./competition-fixture-labels.ts";
 import type { FixtureSide } from "./competition-fixture-view.ts";
-import { formatDateKey } from "./fixture-calendar-dates.ts";
-import type { FixtureCalendarEntry, FixtureDayUniformContext } from "./fixture-calendar-model.ts";
-import { roundStyles } from "./fixture-calendar-rounds.styles.ts";
+import { formatDateKey } from "@/shared/presentation/date-picker/calendar-dates.ts";
+import {
+  type FixtureCalendarEntry,
+  type FixtureDayUniformContext,
+  fixtureDayUniformContext,
+  type FixtureCalendarDay,
+} from "./fixture-calendar-model.ts";
 import { styles } from "./fixture-calendar.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import { EditableEncounter } from "./fixture-encounter-edit.tsx";
@@ -30,6 +36,7 @@ export type FixtureCalendarFormat = {
   readonly shortDate: (date: string) => string;
   readonly compactDate: (date: string) => string;
   /** Stage names only help when the fixture has more than one stage. */
+  readonly commonSlots: number | null;
   readonly showStage: boolean;
 };
 
@@ -38,6 +45,7 @@ export function fixtureCalendarFormat(
   timeZone: string,
   t: Translator,
   stageCount: number,
+  commonSlots: number | null,
 ): FixtureCalendarFormat {
   const time = getDateTimeFormat(locale, {
     timeZone,
@@ -45,6 +53,7 @@ export function fixtureCalendarFormat(
     minute: "2-digit",
   });
   return {
+    commonSlots,
     locale,
     t,
     time: (iso) => time.format(new Date(iso)),
@@ -57,36 +66,18 @@ export function fixtureCalendarFormat(
   };
 }
 
-/** Shared day-level summary lifted to the day heading: «Liga · Jornada 1 · 3 enfrentamientos · 1 partido». */
-export function fixtureDayMeta(
-  count: number,
-  uniform: FixtureDayUniformContext,
-  format: FixtureCalendarFormat,
-): string {
-  const { t } = format;
-  return [
-    format.showStage && uniform.stageKind ? fixtureStageLabel(uniform.stageKind, t) : null,
-    uniform.roundName ? fixtureRoundLabel(uniform.roundName, t) : null,
-    t("fixture.encounters", { count }),
-    uniform.officialMatchCount ? t("fixture.slots", { count: uniform.officialMatchCount }) : null,
-  ]
-    .filter((part): part is string => part !== null)
-    .join(" · ");
-}
-
 /**
  * Row metadata trimmed to what is NOT already stated by the day heading (`uniform`).
- * Without `uniform`, returns the complete «Grupos · Jornada 1 · Grupo A · 2 partidos» string.
  */
-export function fixtureEntryMeta(
+function fixtureEntryMeta(
   entry: FixtureCalendarEntry,
   format: FixtureCalendarFormat,
-  uniform?: FixtureDayUniformContext,
+  uniform: FixtureDayUniformContext,
 ): string {
   const { t } = format;
-  const includeStage = format.showStage && (!uniform || uniform.stageKind === null);
-  const includeRound = !uniform || uniform.roundName === null;
-  const includeSlots = !uniform || uniform.officialMatchCount === null;
+  const includeStage = format.showStage && uniform.stageKind === null;
+  const includeRound = uniform.roundName === null;
+  const includeSlots = uniform.officialMatchCount === null;
   return [
     includeStage ? fixtureStageLabel(entry.stageKind, t) : null,
     includeRound ? fixtureRoundLabel(entry.roundName, t) : null,
@@ -126,177 +117,120 @@ function encounterLinkProps({ competitionId, entry, format, organizationId }: Li
   };
 }
 
-/**
- * An Encounter row: kickoff time, aligned home vs away matchup, optional non-uniform
- * metadata and navigation chevron. `compact` is used in the month day-detail panel.
- */
-export function FixtureEncounterRow({
+export function FixtureDay({
+  day,
+  format,
   compact = false,
-  hasMetaColumn = false,
-  uniform,
-  ...props
-}: LinkProps & {
+  inRound = false,
+  isNext = false,
+  ...scope
+}: FixtureCalendarScope & {
+  readonly day: FixtureCalendarDay;
+  readonly format: FixtureCalendarFormat;
   readonly compact?: boolean;
-  readonly hasMetaColumn?: boolean;
-  readonly uniform?: FixtureDayUniformContext;
+  readonly inRound?: boolean;
+  readonly isNext?: boolean;
 }) {
-  const { away, awayOpen, home, homeOpen, label, params, time } = encounterLinkProps(props);
-  const { t } = props.format;
-  const meta = fixtureEntryMeta(props.entry, props.format, uniform);
-  const showMetaColumn = !compact && hasMetaColumn;
-
-  if (compact) {
-    return (
-      <EditableEncounter encounter={props.entry.encounter}>
-        <Link
-          aria-label={label}
-          params={params}
-          from="/orgs/$orgId/competitions/$competitionId/fixture"
-          search={fixtureReturnSearch}
-          to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-          {...applyStyles(styles.row, styles.rowCompact)}
-        >
-          <span {...applyStyles(styles.rowMain)}>
-            <span {...applyStyles(styles.compactMeta)}>
-              <Caption as="span" tone="default">
-                <time dateTime={props.entry.encounter.scheduledStartAt}>{time}</time>
-              </Caption>
-              {meta ? <Caption as="span">· {meta}</Caption> : null}
-            </span>
-            <span {...applyStyles(styles.matchupCompact)}>
-              <Text
-                className={styles.side}
-                tone={homeOpen ? "muted" : "default"}
-                weight={homeOpen ? "medium" : "semibold"}
-              >
-                {home}
-              </Text>
-              <Caption as="span" className={styles.versusInline}>
-                {t("encounter.vs")}
-              </Caption>
-              <Text
-                className={styles.side}
-                tone={awayOpen ? "muted" : "default"}
-                weight={awayOpen ? "medium" : "semibold"}
-              >
-                {away}
-              </Text>
-            </span>
-          </span>
-          <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
-        </Link>
-      </EditableEncounter>
-    );
-  }
-
+  const uniform = fixtureDayUniformContext(day.entries);
+  const headingId = `fixture-day-${day.date}`;
+  const { t } = format;
+  const context = [
+    !inRound && format.showStage && uniform.stageKind
+      ? fixtureStageLabel(uniform.stageKind, t)
+      : null,
+    !inRound && uniform.roundName ? fixtureRoundLabel(uniform.roundName, t) : null,
+    uniform.officialMatchCount && !format.commonSlots
+      ? t("fixture.perEncounter", { count: uniform.officialMatchCount })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <EditableEncounter encounter={props.entry.encounter}>
-      <Link
-        aria-label={label}
-        params={params}
-        from="/orgs/$orgId/competitions/$competitionId/fixture"
-        search={fixtureReturnSearch}
-        to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-        {...applyStyles(styles.row, showMetaColumn && styles.rowWithMeta)}
-      >
-        <Text className={styles.rowTime} weight="semibold">
-          <time dateTime={props.entry.encounter.scheduledStartAt}>{time}</time>
-        </Text>
-        <span {...applyStyles(styles.rowMain)}>
-          <span {...applyStyles(styles.matchup)}>
-            <Text
-              className={styles.sideHome}
-              tone={homeOpen ? "muted" : "default"}
-              weight={homeOpen ? "medium" : "semibold"}
-            >
-              {home}
-            </Text>
-            <span aria-hidden="true" {...applyStyles(styles.versusPill)}>
-              {t("encounter.vs")}
-            </span>
-            <Text
-              className={styles.sideAway}
-              tone={awayOpen ? "muted" : "default"}
-              weight={awayOpen ? "medium" : "semibold"}
-            >
-              {away}
-            </Text>
-          </span>
-          {meta ? (
-            <Caption as="span" className={styles.rowMetaMobile}>
-              {meta}
-            </Caption>
-          ) : null}
-        </span>
-        {showMetaColumn ? (
-          <span {...applyStyles(styles.rowMetaDesktop)}>
-            {meta ? <Badge variant="neutral">{meta}</Badge> : null}
-          </span>
-        ) : null}
-        <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
-      </Link>
-    </EditableEncounter>
+    <section aria-labelledby={headingId} {...applyStyles(styles.daySection)}>
+      <div {...applyStyles(styles.dayHeading)}>
+        <div {...applyStyles(styles.dayHeadingMain)}>
+          <Heading as={inRound ? "h3" : "h2"} className={styles.dateTitle} id={headingId}>
+            {format.longDate(day.date)}
+          </Heading>
+          <Badge appearance="inline" variant="primary">
+            {day.entries.length}
+          </Badge>
+        </div>
+        {context ? <Caption as="span">{context}</Caption> : null}
+        {isNext ? <Badge variant="primary">{t("fixture.agenda.nextDate")}</Badge> : null}
+      </div>
+      <ol {...applyStyles(styles.rows)}>
+        {day.entries.map((entry) => (
+          <li key={entry.encounter.id} {...applyStyles(styles.rowItem)}>
+            <FixtureEncounterRow
+              compact={compact}
+              entry={entry}
+              format={format}
+              uniform={uniform}
+              {...scope}
+            />
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
-/**
- * An Encounter inside a round column: omits the repeated day when the entire round falls on
- * one date (`singleDay`), and carries a right chevron so navigation is immediately legible.
- */
-export function FixtureBoardMatch({
-  singleDay = false,
+function FixtureEncounterRow({
+  compact,
+  uniform,
   ...props
-}: LinkProps & { readonly singleDay?: boolean }) {
+}: LinkProps & {
+  readonly compact: boolean;
+  readonly uniform: FixtureDayUniformContext;
+}) {
   const { away, awayOpen, home, homeOpen, label, params, time } = encounterLinkProps(props);
-  const { entry, format } = props;
-  const { t } = format;
-  const detail = [
-    entry.encounter.group ? t("fixture.group", { group: entry.encounter.group }) : null,
-    t("fixture.slots", { count: entry.encounter.officialMatchCount }),
-  ]
-    .filter((part): part is string => part !== null)
-    .join(" · ");
-
+  const { entry, format, competitionId, organizationId } = props;
+  const meta = fixtureEntryMeta(entry, format, uniform);
+  const side = (name: string, open: boolean, local: boolean) => (
+    <span {...applyStyles(styles.side, local && !compact && styles.sideHome)}>
+      {!open ? <WorkspaceClubCrest className={styles.crest} name={name} imageUrl={null} /> : null}
+      <Text tone={open ? "muted" : "default"} weight={open ? "medium" : "semibold"}>
+        {name}
+      </Text>
+    </span>
+  );
   return (
-    <EditableEncounter encounter={entry.encounter}>
+    <EditableEncounter
+      encounter={entry.encounter}
+      competitionId={competitionId}
+      organizationId={organizationId}
+    >
       <Link
         aria-label={label}
         params={params}
         from="/orgs/$orgId/competitions/$competitionId/fixture"
         search={fixtureReturnSearch}
         to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-        {...applyStyles(roundStyles.boardMatch)}
+        {...applyStyles(styles.row, !compact && styles.centeredRow)}
       >
-        <span {...applyStyles(roundStyles.boardMatchMain)}>
-          <span {...applyStyles(roundStyles.boardMeta)}>
-            <Caption as="span">
-              {singleDay ? (
-                <time dateTime={entry.encounter.scheduledStartAt}>{time}</time>
-              ) : (
-                <>
-                  {format.shortDate(entry.date)} ·{" "}
+        <span {...applyStyles(!compact && styles.stackedTime)}>
+          <MatchMarker size="fixture">
+            <time dateTime={entry.encounter.scheduledStartAt}>{time}</time>
+          </MatchMarker>
+        </span>
+        <span {...applyStyles(styles.rowMain)}>
+          <span {...applyStyles(styles.matchup, compact && styles.matchupCompact)}>
+            {side(home, homeOpen, true)}
+            {!compact ? (
+              <span {...applyStyles(styles.centerTime)}>
+                <MatchMarker size="fixture">
                   <time dateTime={entry.encounter.scheduledStartAt}>{time}</time>
-                </>
-              )}
+                </MatchMarker>
+              </span>
+            ) : null}
+            {side(away, awayOpen, false)}
+          </span>
+          {meta ? (
+            <Caption as="span" className={styles.entryMeta}>
+              {meta}
             </Caption>
-            <Caption as="span">{detail}</Caption>
-          </span>
-          <span {...applyStyles(roundStyles.boardSides)}>
-            <Text
-              className={styles.side}
-              tone={homeOpen ? "muted" : "default"}
-              weight={homeOpen ? "medium" : "semibold"}
-            >
-              {home}
-            </Text>
-            <Text
-              className={styles.side}
-              tone={awayOpen ? "muted" : "default"}
-              weight={awayOpen ? "medium" : "semibold"}
-            >
-              {away}
-            </Text>
-          </span>
+          ) : null}
         </span>
         <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
       </Link>
