@@ -84,7 +84,7 @@ export function onIdentityPurge(queryClient: QueryClient, hook: () => void): () 
 
 /**
  * Cancels the reads still in flight and drops every cached answer, so nothing read for the
- * previous session lands or renders. Active queries go back to loading and refetch under
+ * previous session lands or renders. Active queries go back to loading. Except for guarded reads, they refetch under
  * the session cookie the tab now shares. Persisted answers go first, so no refetch can be
  * written back under the previous session.
  */
@@ -92,7 +92,13 @@ export function purgeCachedIdentity(queryClient: QueryClient): void {
   for (const hook of identityPurgeHooks.get(queryClient) ?? []) hook();
   resetOptimisticQueryPatches(queryClient);
   void queryClient.cancelQueries();
-  void queryClient.resetQueries();
+  // Reset privileged reads in place without refetching them under the new cookie.
+  // Removing an observed query here could recreate it before the gate unmounts.
+  const guarded = queryClient.getQueryCache().findAll({
+    predicate: (query) => query.meta?.requiresFreshAccess === true,
+  });
+  for (const query of guarded) query.reset();
+  void queryClient.resetQueries({ predicate: (query) => query.meta?.requiresFreshAccess !== true });
 }
 
 export type IdentityTransition = {
