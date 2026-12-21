@@ -120,7 +120,7 @@ const list: ListCompetitionEncountersResponse = {
         total: 3,
         stage: { id: "stage-1", kind: "league", order: 1 },
       },
-      scheduledStartAt: "2026-10-26T01:00:00.000Z",
+      scheduledStartAt: "2099-10-26T01:00:00.000Z",
       officialMatchCount: 1,
       resolutionMode: null,
       home: { teamId: "team-2", name: "Maderas FC" },
@@ -220,8 +220,9 @@ export const Ready: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Abrir todo" }));
     const row = await canvas.findByRole("link", { name: "Abrir Cuervos FC vs Maderas FC" });
-    await expect(within(row).getByText("Resultado oficial")).toBeVisible();
+    await expect(within(row).getByText("Oficial")).toBeVisible();
     await expect(row).toHaveAccessibleDescription(/Marcador oficial 3 a 1/);
     await expect(canvas.getByText("Horarios en America/Lima")).toBeVisible();
 
@@ -258,10 +259,30 @@ export const PlayerMatches: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { name: "Partidos" })).toBeVisible();
+    const next = canvas.getByRole("link", {
+      name: "Abrir Maderas FC vs Club Atlético Halcones del Pacífico",
+    });
+    await expect(next).toHaveAccessibleDescription(/Próximo partido.*Jornada 3/);
+    await expect(canvas.getAllByRole("link", { name: /^Abrir / })).toHaveLength(
+      list.encounters.length,
+    );
     await expect(
       canvas.getByRole("link", { name: "Abrir Cuervos FC vs Maderas FC" }),
+    ).toHaveAccessibleDescription(/Marcador oficial 3 a 1/);
+    await userEvent.click(canvas.getByRole("radio", { name: /Pendientes/i }));
+    await expect(canvas.queryByText("Próximo partido")).toBeNull();
+    await expect(canvas.getAllByRole("link", { name: /^Abrir / })).toHaveLength(1);
+    await userEvent.click(canvas.getByRole("button", { name: "Limpiar filtros" }));
+    await expect(
+      canvas.getByRole("link", { name: "Abrir Maderas FC vs Club Atlético Halcones del Pacífico" }),
     ).toBeVisible();
   },
+};
+
+export const PlayerMobile: Story = {
+  name: "Partidos en móvil",
+  args: { page: "competitionPlayer.matches", narrow: true, locale: "en" },
+  parameters: { a11y: { test: "error" } },
 };
 
 export const Empty: Story = { name: "Sin calendario", args: { scenario: "empty" } };

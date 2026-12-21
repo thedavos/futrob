@@ -5,6 +5,8 @@ import {
   filterEncounters,
   groupEncountersByRound,
   NO_ENCOUNTER_FILTERS,
+  nextScheduledEncounter,
+  orderedEncounterRounds,
   validEncounterFilters,
 } from "./competition-encounters-model.ts";
 
@@ -30,7 +32,56 @@ function encounter(
   };
 }
 
+describe("nextScheduledEncounter", () => {
+  const now = new Date("2026-10-19T18:00:00Z");
+  const next = encounter("earlier", "2026-10-19T20:00:00Z", { number: 3 });
+  const later = encounter("later", "2026-10-21T20:00:00Z");
+
+  it("follows kickoff after a reschedule even when round order differs", () => {
+    expect(nextScheduledEncounter([later, next], now)).toBe(next);
+    expect(nextScheduledEncounter([next, later], new Date(next.scheduledStartAt))).toBe(later);
+  });
+
+  it("never promotes a past, pending or official encounter", () => {
+    expect(
+      nextScheduledEncounter(
+        [
+          encounter("past", "2026-10-18T18:00:00Z"),
+          { ...next, status: "awaiting_result" },
+          { ...later, status: "official" },
+        ],
+        now,
+      ),
+    ).toBeUndefined();
+  });
+});
+
 describe("groupEncountersByRound", () => {
+  it("prioritizes pending rounds and rows without changing the date range or chronological view", () => {
+    const second = { id: "second", number: 2 };
+    const groups = groupEncountersByRound(
+      [
+        encounter("first", "2026-10-01T12:00:00Z"),
+        encounter("earlier", "2026-10-02T12:00:00Z", second),
+        { ...encounter("pending", "2026-10-03T12:00:00Z", second), status: "awaiting_result" },
+        encounter("last", "2026-10-04T12:00:00Z", { id: "third", number: 3 }),
+      ],
+      "America/Lima",
+    );
+    const ids = (order: "oldest" | "newest" | undefined) =>
+      orderedEncounterRounds(groups, order).flatMap((group) =>
+        group.encounters.map((item) => item.encounterId),
+      );
+    expect(ids(undefined)).toEqual(["pending", "earlier", "first", "last"]);
+    expect(orderedEncounterRounds(groups, undefined)[0]).toMatchObject({
+      firstKickoffIso: "2026-10-02T12:00:00Z",
+      lastKickoffIso: "2026-10-03T12:00:00Z",
+      spansMultipleDays: true,
+    });
+    expect(ids("oldest")).toEqual(["first", "earlier", "pending", "last"]);
+    expect(ids("newest")).toEqual(["last", "earlier", "pending", "first"]);
+  });
+
   it("tells a round on both sides of local midnight from one that only crosses UTC midnight", () => {
     // America/Lima is UTC−5: 04:30Z is 23:30 on the 19th, 05:30Z is 00:30 on the 20th.
     const acrossLocalMidnight = groupEncountersByRound(

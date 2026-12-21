@@ -14,6 +14,7 @@ import {
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import {
   captainCreation,
+  noCreation,
   openScheduleChange,
 } from "@/modules/scheduling/presentation/schedule-changes.fixtures.ts";
 import {
@@ -343,11 +344,67 @@ describe("Encounter page", () => {
       [CANDIDATES_PATH]: () => Response.json({ code: "authorization.forbidden" }, { status: 403 }),
     });
     renderEncounter();
-    expect(await screen.findByText("Candidatos restringidos")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Estado del partido" })).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    const ea = screen.getByRole("button", { name: /Partidos EA.*Acceso restringido/ });
+    const user = userEvent.setup();
+    await user.click(ea);
+    expect(screen.getByText(/Solo los equipos del enfrentamiento/)).toBeTruthy();
+    await user.click(ea);
+    expect(screen.queryByText(/Solo los equipos del enfrentamiento/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Reprogramación.*Acceso restringido/ }));
+    expect(screen.getByText("No tienes acceso al historial de reprogramaciones.")).toBeTruthy();
     expect(
       screen.getByRole("heading", { level: 1, name: "Cuervos FC vs Maderas FC" }),
     ).toBeTruthy();
   });
+
+  it("distinguishes the active slot time from an unapproved proposal for a reader", async () => {
+    const change = openScheduleChange({
+      scope: { type: "official_match", officialSlot: 2 },
+      allowedActions: [],
+    });
+    serve({
+      [VIEW_PATH]: () => Response.json(encounterView()),
+      [SCHEDULE_CHANGES_PATH]: () => Response.json({ requests: [change], creation: noCreation }),
+    });
+    renderEncounter();
+    const trigger = await screen.findByRole("button", {
+      name: /Reprogramación.*1 cambio pendiente/,
+    });
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Horario actual")).toBeTruthy();
+    expect(screen.getByText("Propuesta")).toBeTruthy();
+    expect(screen.getByText(/El horario actual se mantiene/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Solicitar reprogramación" })).toBeNull();
+    await userEvent.setup().click(trigger);
+    expect(screen.queryByText("Propuesta")).toBeNull();
+  });
+
+  it.each(["aggregate_score", "independent_matches"] as const)(
+    "shows the approved %s and keeps each slot visible",
+    async (resolutionMode) => {
+      serve({
+        [VIEW_PATH]: () =>
+          Response.json(
+            encounterView({
+              resolutionMode,
+              approvedResultId: "result-1",
+              score: [
+                { homeGoals: 2, awayGoals: 0 },
+                { homeGoals: 1, awayGoals: 1 },
+              ],
+            }),
+          ),
+      });
+      renderEncounter();
+      expect(await screen.findByText("Resultado aprobado")).toBeTruthy();
+      expect(screen.getAllByText("2–0").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("1–1").length).toBeGreaterThan(0);
+      expect(Boolean(screen.queryByText("3–1"))).toBe(resolutionMode === "aggregate_score");
+      expect(screen.queryByText("Hora de inicio")).toBeNull();
+    },
+  );
 
   it("shows a retryable error instead of forbidden when candidates return unavailable (#406)", async () => {
     serve({
@@ -396,7 +453,9 @@ describe("Encounter page", () => {
     });
     await user.click(screen.getByRole("button", { name: "Actualizar candidatos" }));
 
-    expect(await screen.findByText("Candidatos restringidos")).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: /Partidos EA.*Acceso restringido/ }),
+    ).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Partidos EA candidatos" })).toBeNull();
     expect(screen.queryByText("Cuervos EA")).toBeNull();
   });
@@ -597,6 +656,31 @@ describe("Encounter page", () => {
 
     expect(await screen.findByRole("button", { name: "Sincronizando con EA" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Ver plan y uso" })).toBeTruthy();
+  });
+
+  it("keeps the stored list available during cooldown and explains the two actions without requesting a sync", async () => {
+    const user = userEvent.setup();
+    serve({
+      [VIEW_PATH]: () => Response.json(encounterView()),
+      [CANDIDATES_PATH]: () => Response.json(ready([m1])),
+      [SYNC_PATH]: () =>
+        Response.json({
+          state: "succeeded",
+          lastCompletedAt: "2026-09-17T03:00:00.000Z",
+          cooldownUntil: "2026-09-17T03:05:00.000Z",
+        }),
+    });
+    renderEncounter();
+    expect(
+      await screen.findByRole("button", { name: "Sincronizar desde las 22:05" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Actualizar candidatos" })).toBeEnabled();
+    expect(candidateRow(/^Cuervos EA contra Maderas EA/)).toBeTruthy();
+    await user.click(screen.getByText("¿Qué actualiza cada acción?"));
+    expect(screen.getByText(/sin gastar cupo/)).toBeVisible();
+    expect(sent.some((request) => request.method === "POST" && request.path === SYNC_PATH)).toBe(
+      false,
+    );
   });
 
   it("points to Plan y uso when the quota is spent and keeps «Actualizar candidatos» a plain reread", async () => {

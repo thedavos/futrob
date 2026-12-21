@@ -148,6 +148,14 @@ describe("Competition encounters list", () => {
     serve(() => Response.json(fixtureEncounters));
     renderRoute();
 
+    const user = userEvent.setup();
+    const pending = await screen.findByRole("link", {
+      name: "Abrir Sobrenaturales vs Cóndores FC",
+    });
+    expect(screen.getAllByRole("link")).toEqual([pending]);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "33");
+    await user.click(screen.getByRole("button", { name: "Abrir todo" }));
+    expect(screen.getAllByRole("link")).toHaveLength(3);
     const first = await screen.findByRole("link", { name: "Abrir Pijadores FC vs Sobrenaturales" });
     expect(first.getAttribute("href")).toBe(
       "/orgs/org-1/competitions/competition-1/encounters/competition-1%3Aencounter%3A1",
@@ -171,7 +179,7 @@ describe("Competition encounters list", () => {
     expect(screen.getByRole("heading", { name: "Jornada 2 de 3" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Jornada 3 de 3" })).toBeTruthy();
     expect(screen.getByText("1/1 oficiales")).toBeTruthy();
-    expect(screen.getByText("1 pendiente · 0/1 oficiales")).toBeTruthy();
+    expect(screen.getByText("1 pendiente")).toBeTruthy();
     expect(screen.getByText("Programada")).toBeTruthy();
     expect(screen.getByText("Horarios en America/Lima")).toBeTruthy();
   });
@@ -284,12 +292,14 @@ describe("Competition encounters list", () => {
       within(heading.closest("section")!)
         .getAllByRole("link")
         .map((link) => link.getAttribute("aria-label"));
+    await user.click(within(playoffsHeading).getByRole("button"));
     expect(groupLinks(leagueHeading)).toEqual([
-      "Abrir Pijadores FC vs Sobrenaturales",
       "Abrir Sobrenaturales vs Cóndores FC",
+      "Abrir Pijadores FC vs Sobrenaturales",
     ]);
     expect(groupLinks(playoffsHeading)).toEqual(["Abrir Cóndores FC vs Pijadores FC"]);
 
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
     await user.click(screen.getByLabelText("Jornada"));
     await user.click(await screen.findByRole("option", { name: "Playoffs · Jornada 1 de 1" }));
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
@@ -300,18 +310,46 @@ describe("Competition encounters list", () => {
     await user.click(screen.getByLabelText("Jornada"));
     await user.click(await screen.findByRole("option", { name: "Liga · Jornada 1 de 1" }));
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
-      "Abrir Pijadores FC vs Sobrenaturales",
       "Abrir Sobrenaturales vs Cóndores FC",
+      "Abrir Pijadores FC vs Sobrenaturales",
     ]);
     expect(screen.queryByRole("heading", { name: "Playoffs · Jornada 1 de 1" })).toBeNull();
+  });
+
+  it("reorders rounds, opens a quick view and scopes the indicators to a team", async () => {
+    vi.stubGlobal("PointerEvent", MouseEvent);
+    const user = userEvent.setup();
+    serve(() => Response.json(fixtureEncounters));
+    renderRoute();
+    await user.click(await screen.findByRole("combobox", { name: "Orden de las jornadas" }));
+    await user.click(await screen.findByRole("option", { name: "Desde la primera" }));
+    const actions = () =>
+      screen.getByRole("button", { name: "Acciones de Pijadores FC contra Sobrenaturales" });
+    const href = screen
+      .getByRole("link", { name: "Abrir Pijadores FC vs Sobrenaturales" })
+      .getAttribute("href");
+    await user.click(actions());
+    await user.click(await screen.findByRole("menuitem", { name: "Ver ficha" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Global · 2–1 · 1–0")).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "Ver enfrentamiento" })).toHaveAttribute(
+      "href",
+      href,
+    );
+    await user.keyboard("{Escape}");
+    await user.click(actions());
+    await user.click(await screen.findByRole("menuitem", { name: "Filtrar por Sobrenaturales" }));
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+    expect(screen.getByRole("radio", { name: /Todos/ })).toHaveTextContent("2");
   });
 
   it("speaks English when the session locale is English", async () => {
     serve(() => Response.json(fixtureEncounters));
     renderRoute("en");
+    await userEvent.click(await screen.findByRole("button", { name: "Expand all" }));
 
     const row = await screen.findByRole("link", { name: "Open Pijadores FC vs Sobrenaturales" });
-    expect(within(row).getByText("Official result")).toBeTruthy();
+    expect(row).toHaveAccessibleDescription(/Official result/);
     expect(row).toHaveAccessibleDescription(/Aggregate score 3 to 1, matches 2–1 · 1–0/);
     expect(screen.getByRole("heading", { name: "Matchday 1 of 3" })).toBeTruthy();
   });
@@ -343,7 +381,7 @@ describe("Competition encounters list", () => {
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
 
     expect(
-      await screen.findByRole("link", { name: "Abrir Pijadores FC vs Sobrenaturales" }),
+      await screen.findByRole("link", { name: "Abrir Sobrenaturales vs Cóndores FC" }),
     ).toBeTruthy();
   });
 });
