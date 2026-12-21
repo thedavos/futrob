@@ -116,7 +116,8 @@ try {
     bursts.push({
       path: path.replace(portal, "{portal}"),
       requests: BURST,
-      connectionsUsed: (registry.snapshot().pools[0]?.acquisitions ?? 0) - before,
+      // Every borrow counts, also when the pool hands out the same connection again.
+      poolAcquisitions: (registry.snapshot().pools[0]?.acquisitions ?? 0) - before,
       wallMs: Number((performance.now() - startedAt).toFixed(1)),
     });
   }

@@ -29,13 +29,16 @@ que las 15 conexiones del pool: la espera sumada llega a 59 ms y 35,5 ms (p95). 
 
 ## Ráfaga de 25 peticiones iguales
 
-| Sección    | Conexiones antes | Después | Tiempo antes | Después |
-| ---------- | ---------------: | ------: | -----------: | ------: |
-| Portada    |              625 |      79 |   129–133 ms |   27 ms |
-| Calendario |              225 |      57 |     61–63 ms |   20 ms |
-| Bracket    |              200 |      56 |     47–51 ms |   11 ms |
+| Sección    | Adquisiciones del pool antes | Después | Tiempo antes |  Después |
+| ---------- | ---------------------------: | ------: | -----------: | -------: |
+| Portada    |                          625 |  79–106 |   129–133 ms | 27–34 ms |
+| Calendario |                          225 |      57 |     61–63 ms | 20–21 ms |
+| Bracket    |                          200 |      56 |     47–51 ms | 11–13 ms |
 
-Las conexiones que quedan son sobre todo la puerta de publicación, que cada petición comprueba.
+Cada préstamo del pool cuenta, también cuando reutiliza una conexión: no son conexiones distintas ni
+simultáneas, que nunca pasan de 15. Las que quedan son sobre todo la puerta de publicación, que cada
+petición comprueba. «Después» varía entre ejecuciones (cuatro, el mismo día) porque solo se comparten
+las lecturas que coinciden en el tiempo; en otro equipo la portada llegó a 225.
 
 ## Presupuestos de `statement_timeout`
 

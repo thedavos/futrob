@@ -69,7 +69,7 @@ transacción de ADR-0016. Se revisa si `select official_results` aparece entre l
 
 ## Consecuencias
 
-- Una ráfaga sobre la misma sección del portal ocupa menos conexiones; con varias réplicas hay una
+- Una ráfaga sobre la misma sección del portal toma menos veces una conexión del pool; con varias réplicas hay una
   carga por réplica.
 - Quien se une a una carga puede recibir datos leídos hasta un instante antes de su petición.
 - Un cambio hecho por otra persona en datos semi-estáticos puede tardar 3 min en verse.
