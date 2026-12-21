@@ -31,10 +31,21 @@ const styles = stylex.create({
     width: "100%",
     minWidth: 0,
     flexDirection: "column",
-    gap: "1rem",
+    gap: "1.5rem",
+    containerType: "inline-size",
   },
   header: {
     marginBottom: 0,
+    rowGap: "0.25rem",
+    columnGap: "0.5rem",
+    gridTemplateColumns: "minmax(0,1fr) auto",
+  },
+  actions: { alignSelf: "center", gridRowEnd: "span 2" },
+  description: {
+    fontSize: {
+      default: "var(--typo-body-size)",
+      "@container (max-width: 30rem)": "var(--typo-caption-size)",
+    },
   },
   titleSkeleton: {
     width: "16rem",
@@ -74,9 +85,6 @@ export function OrganizationHomePage({ organizationId }: { readonly organization
 
   return (
     <main {...applyStyles(styles.main)}>
-      <LoadingStatus
-        message={competitionsQuery.isPending ? t("org.home.competitions.loading") : ""}
-      />
       <PageHeader className={styles.header}>
         {profileQuery.isPending ? (
           <Skeleton {...applyStyles(styles.titleSkeleton)} />
@@ -85,13 +93,18 @@ export function OrganizationHomePage({ organizationId }: { readonly organization
             {profileQuery.data?.name ?? t("shell.workspace.organizationFallback")}
           </PageHeaderTitle>
         )}
-        <PageHeaderDescription>{t("org.home.description")}</PageHeaderDescription>
+        <PageHeaderDescription className={styles.description}>
+          {t("org.home.description")}
+        </PageHeaderDescription>
         {showHeaderCta ? (
-          <PageHeaderActions>
-            <CreateCompetitionButton organizationId={organizationId} />
+          <PageHeaderActions className={styles.actions}>
+            <CreateCompetitionButton compact organizationId={organizationId} />
           </PageHeaderActions>
         ) : null}
       </PageHeader>
+      <LoadingStatus
+        message={competitionsQuery.isPending ? t("org.home.competitions.loading") : ""}
+      />
 
       {profileQuery.isError ? (
         <OrganizationHomeLoadError
@@ -103,6 +116,8 @@ export function OrganizationHomePage({ organizationId }: { readonly organization
       ) : null}
 
       <OrganizationHomeKpis
+        organizationId={organizationId}
+        interactive={hasCompetitions}
         active={competitionMetric(countActiveCompetitions(competitions))}
         drafts={competitionMetric(countDraftCompetitions(competitions))}
         teams={teamsMetric}

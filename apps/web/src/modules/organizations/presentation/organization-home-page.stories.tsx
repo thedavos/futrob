@@ -1,4 +1,7 @@
 import { useMemo } from "react";
+import { organizationActivityFixture } from "@/modules/notifications/presentation/activity.fixtures.ts";
+import { RECENT_ACTIVITY_LIMIT } from "@/modules/notifications/presentation/activity-sources.ts";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -18,6 +21,7 @@ import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
+import { organizationHomeSearchSchema } from "./organization-home-model.ts";
 import { OrganizationHomePage } from "./organization-home-page.tsx";
 import {
   configureOrganizationsStory,
@@ -143,6 +147,18 @@ function OrganizationHomeStoryShell({ scenario }: { readonly scenario: ScenarioI
         mutations: { retry: false },
       },
     });
+    queryClient.setQueryData(
+      queryKeys.activities.organization(ORG_ID, { limit: RECENT_ACTIVITY_LIMIT }),
+      {
+        activities:
+          scenario === "ready"
+            ? organizationActivityFixture
+                .slice(0, 3)
+                .map((entry) => ({ ...entry, organizationId: ORG_ID }))
+            : [],
+        nextCursor: null,
+      },
+    );
     const canCreate = scenario !== "forbidden" && scenario !== "forbiddenEmpty";
     queryClient.setQueryData(
       effectiveAccessQueryKey({ organizationId: ORG_ID }, [COMPETITION_PERMISSION.update]),
@@ -167,6 +183,7 @@ function OrganizationHomeStoryShell({ scenario }: { readonly scenario: ScenarioI
     const homeRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: "/orgs/$orgId",
+      validateSearch: organizationHomeSearchSchema,
       component: () => <OrganizationHomePage organizationId={ORG_ID} />,
     });
     const destination = (path: string, label: string) =>
@@ -248,7 +265,7 @@ export const Ready = story("Con datos", "ready", async ({ canvasElement }) => {
   const league = canvas.getByRole("row", { name: /Liga Metropolitana/ });
   await expect(within(league).getByText("Competición oficial")).toBeVisible();
   await expect(within(league).getByText("1")).toBeVisible();
-  await expect(canvas.getByRole("row", { name: /Copa de otoño/ })).toHaveTextContent("—");
+  await expect(canvas.getByRole("row", { name: /Copa de otoño/ })).toHaveTextContent("Sin fecha");
   await userEvent.click(canvas.getByRole("button", { name: "Acciones de Liga Metropolitana" }));
   const body = within(canvasElement.ownerDocument.body);
   await waitFor(() => {
@@ -260,6 +277,22 @@ export const Ready = story("Con datos", "ready", async ({ canvasElement }) => {
   await expect(await canvas.findByText("Nueva competición")).toBeVisible();
 });
 
+export const Filters = story("Filtros de la organización", "ready", async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole("tab", { name: "Activas" }));
+  await canvas.findByRole("tab", { name: "Activas", selected: true });
+  await expect(canvas.queryByRole("row", { name: /Copa de otoño/ })).toBeNull();
+  await userEvent.click(canvas.getByRole("link", { name: /Borradores 1/ }));
+  await canvas.findByRole("tab", { name: "Borradores", selected: true });
+  await expect(canvas.getByRole("link", { name: "Copa de otoño" })).toHaveAttribute(
+    "href",
+    "/orgs/org-story/competitions/cup/setup",
+  );
+  await userEvent.click(canvas.getByRole("link", { name: "Ver todas" }));
+  await canvas.findByRole("tab", { name: "Todas", selected: true });
+  await userEvent.click(canvas.getByRole("link", { name: "Ver recientes" }));
+  await canvas.findByRole("tab", { name: "Recientes", selected: true });
+});
 export const Empty = story("Sin competiciones", "empty", async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   const header = await pageHeader(canvas);
@@ -278,11 +311,15 @@ export const Empty = story("Sin competiciones", "empty", async ({ canvasElement 
 
 export const ZeroTeams = story("Ceros reales", "zeroTeams", async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  const summary = await canvas.findByRole("region", { name: "Resumen" });
+  const summary = await canvas.findByRole("region", { name: "Resumen", busy: false });
   await expect(within(summary).getAllByText("0")).toHaveLength(2);
   await expect(within(summary).getByText("1")).toBeVisible();
   await expect(canvas.getByRole("heading", { name: "Competiciones" })).toBeVisible();
   await expect(canvas.queryByText("Cuervos FC")).toBeNull();
+  await userEvent.click(canvas.getByRole("tab", { name: "Borradores" }));
+  await expect(await canvas.findByText("No hay borradores.")).toBeVisible();
+  await userEvent.click(canvas.getByRole("tab", { name: "Recientes" }));
+  await expect(await canvas.findByRole("row", { name: /Liga Metropolitana/ })).toBeVisible();
 });
 
 export const Loading = story("Cargando", "loading", async ({ canvasElement }) => {
@@ -331,8 +368,9 @@ export const CompetitionsError = story(
 
 export const TeamsError = story("Equipos sin datos", "teamsError", async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  const summary = await canvas.findByRole("region", { name: "Resumen" });
+  const summary = await canvas.findByRole("region", { name: "Resumen", busy: false });
   await expect(within(summary).getByText("Sin datos")).toBeVisible();
+  await expect(within(summary).queryByRole("link", { name: /Equipos/ })).toBeNull();
   await expect(canvas.getByRole("heading", { name: "Competiciones" })).toBeVisible();
 });
 
@@ -357,6 +395,20 @@ export const ForbiddenEmpty = story(
 export const Mobile: Story = {
   name: "Mobile",
   args: { scenario: "ready" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const summary = within(await canvas.findByRole("region", { name: "Resumen", busy: false }));
+    await expect(summary.getByRole("link", { name: "Equipos 1" })).toHaveAttribute(
+      "href",
+      "/orgs/org-story/teams",
+    );
+    await userEvent.click(summary.getByRole("link", { name: /activas 1/i }));
+    await canvas.findByRole("tab", { name: "Activas", selected: true });
+    await userEvent.click(summary.getByRole("link", { name: "Borradores 1" }));
+    await canvas.findByRole("tab", { name: "Borradores", selected: true });
+    await userEvent.click(canvas.getByRole("tab", { name: "Recientes" }));
+    await canvas.findByRole("tab", { name: "Recientes", selected: true });
+  },
   globals: { viewport: { value: "mobile1" } },
   render: (args) => <OrganizationHomeStoryShell key={args.scenario} scenario={args.scenario} />,
 };

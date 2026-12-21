@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
 /** Shared geometry for organization home data layout and its loading skeleton. */
+const mobile = "@container (max-width: 41rem)";
 export const organizationHomeLayout = stylex.create({
   stack: {
     display: "flex",
@@ -8,48 +9,32 @@ export const organizationHomeLayout = stylex.create({
     flexDirection: "column",
     gap: "1rem",
   },
+  tabs: {
+    marginTop: "0.5rem",
+    width: { default: "fit-content", "@container (max-width: 24rem)": "100%" },
+  },
+  panel: { paddingTop: 0, minWidth: 0 },
+  empty: { paddingBlock: "1rem" },
+  desktop: { display: { default: "block", [mobile]: "none" } },
+  list: {
+    display: { default: "none", [mobile]: "block" },
+    margin: 0,
+    padding: 0,
+    listStyle: "none",
+  },
   card: {
     display: "flex",
     minWidth: 0,
     flexDirection: "column",
   },
-  header: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.75rem",
-    padding: "1.25rem",
-  },
-  action: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "0.25rem",
-    flexShrink: 0,
-    textDecorationLine: "none",
-    fontWeight: "var(--font-weight-medium)",
-  },
-  chevron: {
-    width: "1rem",
-    height: "1rem",
-  },
-  tableContent: {
-    padding: 0,
-  },
-  activityContent: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.75rem",
-    paddingTop: 0,
-    paddingInline: "1.25rem",
-    paddingBottom: "1.25rem",
-  },
   bodyCell: {
     height: "auto",
-    paddingBlock: "1rem",
+    paddingBlock: "0.625rem",
+    paddingInline: "0.5rem",
   },
   alignCenter: {
     textAlign: "center",
+    width: "3rem",
   },
   identity: {
     display: "flex",
@@ -59,8 +44,8 @@ export const organizationHomeLayout = stylex.create({
   },
   cover: {
     display: "block",
-    width: "2.5rem",
-    height: "2.5rem",
+    width: { default: "2.5rem", [mobile]: "2.125rem" },
+    height: { default: "2.5rem", [mobile]: "2.125rem" },
     flexShrink: 0,
     objectFit: "contain",
   },

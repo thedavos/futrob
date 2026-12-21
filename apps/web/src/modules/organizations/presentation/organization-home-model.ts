@@ -1,18 +1,26 @@
 import type { CompetitionDto, CompetitionStatusDto, TeamDto } from "@futrob/api-contracts";
 import { compareByTime, TIME_SORT_DIRECTION } from "@futrob/shared-kernel";
+import { z } from "zod";
+import { matchesCompetitionTab } from "@/modules/competitions/presentation/organization-competitions-search.ts";
 
-/** Operational competitions. Drafts are a separate count; finished and archived are not active. */
-const ACTIVE_STATUSES = new Set<CompetitionStatusDto>(["registration", "published", "paused"]);
+export const organizationHomeSearchSchema = z.object({
+  homeTab: z.enum(["active", "drafts", "all"]).optional().catch(undefined),
+});
+export type HomeTab =
+  | NonNullable<z.infer<typeof organizationHomeSearchSchema>["homeTab"]>
+  | "recent";
 
 export const ORGANIZATION_HOME_LIST_LIMIT = 5;
 export const ORGANIZATION_HOME_ACTIVITY_LIMIT = 6;
 
 export function countActiveCompetitions(competitions: readonly CompetitionDto[]): number {
-  return competitions.filter((competition) => ACTIVE_STATUSES.has(competition.status)).length;
+  return competitions.filter((competition) => matchesCompetitionTab(competition.status, "active"))
+    .length;
 }
 
 export function countDraftCompetitions(competitions: readonly CompetitionDto[]): number {
-  return competitions.filter((competition) => competition.status === "draft").length;
+  return competitions.filter((competition) => matchesCompetitionTab(competition.status, "drafts"))
+    .length;
 }
 
 export type OrganizationHomeActivity =
@@ -37,6 +45,14 @@ export function recentOrganizationCompetitions(
   return [...competitions]
     .sort(compareByTime((competition) => new Date(competition.updatedAt), TIME_SORT_DIRECTION.desc))
     .slice(0, limit);
+}
+
+export function homeCompetitions(competitions: readonly CompetitionDto[], tab: HomeTab) {
+  if (tab === "recent") return recentOrganizationCompetitions(competitions);
+  return recentOrganizationCompetitions(
+    competitions.filter((c) => matchesCompetitionTab(c.status, tab)),
+    competitions.length,
+  );
 }
 
 /** Competitions use `updatedAt`; teams use `createdAt`. There is no activity log to attribute an actor. */

@@ -75,6 +75,7 @@ export type OrganizationsStoryState = {
   readonly logo: OrganizationsLogoStoryState;
   readonly acceptInvitation: OrganizationsInvitationStoryState;
   readonly createOrganization: OrganizationsCreateStoryState;
+  readonly membershipsLoad: "success" | "pending" | "error" | "forbidden";
   readonly memberships: ListMyMembershipsResponse;
   readonly changeRole: "success" | "pending" | "lastOrganizer";
   readonly grants: ListMemberAccessGrantsResponse["grants"];
@@ -108,6 +109,7 @@ const DEFAULT_STATE: OrganizationsStoryState = {
   logo: "success",
   acceptInvitation: "success",
   createOrganization: "success",
+  membershipsLoad: "success",
   memberships: { memberships: [] },
   changeRole: "success",
   grants: [],
@@ -204,6 +206,11 @@ export const organizationsBrowserClient = {
     }
   },
   listMine(): Promise<ListMyMembershipsResponse> {
+    if (state.membershipsLoad === "pending") return hang();
+    if (state.membershipsLoad === "error")
+      return Promise.reject(new Error("Could not load memberships"));
+    if (state.membershipsLoad === "forbidden")
+      return Promise.reject(futrobApiError(403, "authorization.forbidden"));
     return Promise.resolve(state.memberships);
   },
 
