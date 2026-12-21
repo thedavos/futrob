@@ -1,32 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
+import { OrganizationTeamsToolbar } from "./organization-teams-toolbar.tsx";
 import { useQueries } from "@tanstack/react-query";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import {
-  Alert,
-  AlertDescription,
-  applyStyles,
-  Button,
-  Caption,
-  Card,
-  CardContent,
-  CardHeader,
-  ChoiceGroup,
-  ChoiceGroupItem,
-  Field,
-  Heading,
-  InputWithIcon,
-  PageHeader,
-  PageHeaderDescription,
-  PageHeaderTitle,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  typography,
-} from "@futrob/ui";
+import { Alert, AlertDescription, applyStyles, Button, Caption, PageHeaderTitle } from "@futrob/ui";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import {
@@ -44,13 +20,12 @@ import {
   buildTeamParticipationIndex,
   filterOrganizationTeams,
   getParticipationFilterReadiness,
-  summarizeOrganizationTeams,
+  groupOrganizationTeams,
+  type TeamsSearch,
   type CompetitionParticipantsResult,
   type CompetitionsListState,
   type OrganizationTeamsFilter,
-  type TeamStatusFilter,
 } from "./organization-teams-model.ts";
-import { OrganizationTeamsKpis, type OrganizationTeamsMetric } from "./organization-teams-kpis.tsx";
 import {
   OrganizationTeamsEmpty,
   OrganizationTeamsError,
@@ -60,15 +35,13 @@ import {
   OrganizationTeamsLoading,
   OrganizationTeamsNoMatches,
 } from "./organization-teams-states.tsx";
-import { OrganizationTeamsTable } from "./organization-teams-table.tsx";
+import { OrganizationTeamsDirectory } from "./organization-teams-directory.tsx";
 import { pageStyles as styles } from "./organization-teams.styles.ts";
 
 const CAPABILITIES = {
   readTeams: TEAM_PERMISSION.read,
   createCompetition: COMPETITION_PERMISSION.update,
 } as const;
-
-const STATUS_OPTIONS: readonly TeamStatusFilter[] = ["all", "pending", "none"];
 
 function isForbidden(error: Error | null): boolean {
   return error instanceof CompetitionsClientError && error.status === 403;
@@ -81,29 +54,27 @@ function isForbidden(error: Error | null): boolean {
  */
 export function OrganizationTeamsPage({
   organizationId,
-  query,
-  status: controlledStatus,
-  competitionId: controlledCompetitionId,
-  onFiltersChange,
+  organizationName,
+  search,
+  onSearchChange,
 }: {
   readonly organizationId: string;
-  readonly query: string;
-  readonly status?: TeamStatusFilter;
-  readonly competitionId?: string;
-  readonly onFiltersChange: (next: OrganizationTeamsFilter) => void;
+  readonly organizationName?: string;
+  readonly search: TeamsSearch;
+  readonly onSearchChange: (search: TeamsSearch) => void;
 }) {
   const { t } = useI18n();
-  const headingId = useId();
-  const [uncontrolledStatus, setUncontrolledStatus] = useState<TeamStatusFilter>("all");
-  const [uncontrolledCompetitionId, setUncontrolledCompetitionId] = useState<string>("all");
-
-  const statusFilter = controlledStatus ?? uncontrolledStatus;
-  const competitionFilter = controlledCompetitionId ?? uncontrolledCompetitionId;
-
+  const {
+    q: query = "",
+    status: requestedStatus = "all",
+    competition: competitionFilter = "all",
+  } = search;
   function applyFilters(next: OrganizationTeamsFilter) {
-    if (controlledStatus === undefined) setUncontrolledStatus(next.status);
-    if (controlledCompetitionId === undefined) setUncontrolledCompetitionId(next.competitionId);
-    onFiltersChange(next);
+    onSearchChange({
+      q: next.query || undefined,
+      status: next.status === "all" ? undefined : next.status,
+      competition: next.competitionId === "all" ? undefined : next.competitionId,
+    });
   }
 
   const caps = useCapabilities({ organizationId }, CAPABILITIES);
@@ -159,7 +130,11 @@ export function OrganizationTeamsPage({
               ? { kind: "error" }
               : { kind: "loading" },
       );
-  const index = buildTeamParticipationIndex(competitions, participantResults, competitionsKnown);
+  const index = buildTeamParticipationIndex(
+    competitions,
+    participantResults,
+    competitionsState === "ready",
+  );
   const participationLoading =
     competitionsState === "loading" ||
     participantResults.some((result) => result.kind === "loading");
@@ -179,17 +154,26 @@ export function OrganizationTeamsPage({
     applyFilters({ query: "", status: "all", competitionId: "all" });
   }
 
-  const header = (
-    <PageHeader className={styles.header}>
-      <PageHeaderTitle>{t("pages.organization.teams.title")}</PageHeaderTitle>
-      <PageHeaderDescription>{t("pages.organization.teams.subtitle")}</PageHeaderDescription>
-    </PageHeader>
-  );
+  function header(count?: string) {
+    return (
+      <header {...applyStyles(styles.header)}>
+        <div {...applyStyles(styles.identity)}>
+          <PageHeaderTitle>{t("pages.organization.teams.title")}</PageHeaderTitle>
+          <Caption as="p">{organizationName ?? t("org.teams.directory.title")}</Caption>
+        </div>
+        {count ? (
+          <Caption role="status" aria-live="polite">
+            {count}
+          </Caption>
+        ) : null}
+      </header>
+    );
+  }
 
   if (denied || isForbidden(teamsQuery.error)) {
     return (
       <main {...applyStyles(styles.main)}>
-        {header}
+        {header()}
         <OrganizationTeamsForbidden organizationId={organizationId} />
       </main>
     );
@@ -198,7 +182,7 @@ export function OrganizationTeamsPage({
   if (caps.loading || teamsQuery.isPending) {
     return (
       <main {...applyStyles(styles.main)}>
-        {header}
+        {header()}
         <OrganizationTeamsLoading />
       </main>
     );
@@ -207,7 +191,7 @@ export function OrganizationTeamsPage({
   if (!teamsQuery.data) {
     return (
       <main {...applyStyles(styles.main)}>
-        {header}
+        {header()}
         <OrganizationTeamsError
           onRetry={() => {
             void teamsQuery.refetch();
@@ -220,7 +204,7 @@ export function OrganizationTeamsPage({
   if (teams.length === 0) {
     return (
       <main {...applyStyles(styles.main)}>
-        {header}
+        {header()}
         <OrganizationTeamsEmpty
           organizationId={organizationId}
           showCreateCompetition={
@@ -238,6 +222,8 @@ export function OrganizationTeamsPage({
         competitions.some((competition) => competition.id === competitionFilter)
       ? competitionFilter
       : "all";
+  const statusFilter =
+    effectiveCompetition !== "all" && requestedStatus === "none" ? "all" : requestedStatus;
   const activeFilter: OrganizationTeamsFilter = {
     query,
     status: statusFilter,
@@ -249,23 +235,19 @@ export function OrganizationTeamsPage({
     participantResults,
     competitionsState,
   );
-  const summary = summarizeOrganizationTeams(teams, index);
-  const activeMetric: OrganizationTeamsMetric = participationLoading
-    ? "loading"
-    : summary.activeTeams === null
-      ? "unavailable"
-      : summary.activeTeams;
-  const pendingMetric: OrganizationTeamsMetric = participationLoading
-    ? "loading"
-    : summary.pendingEntries === null
-      ? "unavailable"
-      : summary.pendingEntries;
-
   const visible = filterOrganizationTeams(teams, activeFilter, index);
   const hasSearch = query.trim().length > 0;
   const hasFacetFilter = statusFilter !== "all" || effectiveCompetition !== "all";
   const filtering = hasSearch || hasFacetFilter;
 
+  const complete = effectiveCompetition === "all" ? index.complete : filterReadiness === "ready";
+  const { groups, pendingEntries } = groupOrganizationTeams(
+    visible,
+    index,
+    effectiveCompetition,
+    complete,
+  );
+  const collapsed = search.collapsed ?? (!filtering && groups.length > 1 ? ["none"] : []);
   const countLabel =
     filterReadiness === "loading"
       ? t("org.teams.filterLoadingCount")
@@ -275,25 +257,12 @@ export function OrganizationTeamsPage({
           ? t("org.teams.countFiltered", { shown: visible.length, total: teams.length })
           : t("org.teams.count", { count: teams.length });
 
-  const competitionItems = [
-    { value: "all", label: t("org.teams.filter.allCompetitions") },
-    ...competitions.map((competition) => ({
-      value: competition.id,
-      label: competition.name,
-    })),
-  ];
-
   const showFilterUnavailable =
     visible.length === 0 && (filterReadiness === "error" || filterReadiness === "forbidden");
 
   return (
     <main {...applyStyles(styles.main)}>
-      {header}
-      <OrganizationTeamsKpis
-        active={activeMetric}
-        pending={pendingMetric}
-        total={summary.totalTeams}
-      />
+      {header(countLabel)}
       {teamsQuery.isError ? (
         <Alert variant="warning">
           <AlertDescription>{t("org.teams.refreshFailed")}</AlertDescription>
@@ -317,108 +286,46 @@ export function OrganizationTeamsPage({
           </Button>
         </div>
       ) : null}
-      <Card aria-labelledby={headingId}>
-        <CardHeader className={styles.cardHeader}>
-          <div {...applyStyles(styles.cardHeading)}>
-            <Heading className={typography.title} id={headingId}>
-              {t("org.teams.directory.title")}
-            </Heading>
-            <Caption aria-live="polite" role="status">
-              {countLabel}
-            </Caption>
-          </div>
-          {competitions.length > 0 ? (
-            <ChoiceGroup
-              aria-label={t("org.teams.filter.statusLabel")}
-              className={styles.statusGroup}
-              onValueChange={(value) => {
-                if (value === "all" || value === "pending" || value === "none") {
-                  applyFilters({ ...activeFilter, status: value });
-                }
-              }}
-              value={statusFilter}
-            >
-              {STATUS_OPTIONS.map((option) => (
-                <ChoiceGroupItem
-                  appearance="pill"
-                  dense
-                  disabled={option === "none" && !index.complete}
-                  key={option}
-                  value={option}
-                >
-                  {option === "pending" && (summary.pendingEntries ?? 0) > 0 ? (
-                    <span aria-hidden="true" {...applyStyles(styles.statusDot)} />
-                  ) : null}
-                  {t(`org.teams.filter.${option}`)}
-                </ChoiceGroupItem>
-              ))}
-            </ChoiceGroup>
-          ) : null}
-        </CardHeader>
-        <CardContent className={styles.content}>
-          <div
-            role="search"
-            {...applyStyles(competitions.length > 0 ? styles.toolbar : styles.toolbarSingle)}
-          >
-            <Field name="teams-search">
-              <InputWithIcon
-                aria-label={t("org.teams.search")}
-                autoComplete="off"
-                dense
-                onChange={(event) => applyFilters({ ...activeFilter, query: event.target.value })}
-                placeholder={t("org.teams.search")}
-                startIcon={MagnifyingGlassIcon}
-                type="search"
-                value={query}
-              />
-            </Field>
-            {competitions.length > 0 ? (
-              <Field name="teams-competition-filter">
-                <Select
-                  items={competitionItems}
-                  onValueChange={(value) => {
-                    if (value !== null) applyFilters({ ...activeFilter, competitionId: value });
-                  }}
-                  value={effectiveCompetition}
-                >
-                  <SelectTrigger aria-label={t("org.teams.filter.competitionLabel")} dense>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {competitionItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            ) : null}
-          </div>
-          {visible.length === 0 && filterReadiness === "loading" ? (
-            <OrganizationTeamsFilterLoading />
-          ) : showFilterUnavailable ? (
-            <OrganizationTeamsFilterUnavailable
-              kind={filterReadiness}
-              onClear={clearAllFilters}
-              onRetry={filterReadiness === "error" ? retryParticipation : undefined}
-            />
-          ) : visible.length === 0 ? (
-            <OrganizationTeamsNoMatches
-              hasFacetFilter={hasFacetFilter}
-              onClear={clearAllFilters}
-              query={query}
-            />
-          ) : (
-            <OrganizationTeamsTable
-              labelledBy={headingId}
-              organizationId={organizationId}
-              participation={{ index, loading: participationLoading }}
-              teams={visible}
-            />
-          )}
-        </CardContent>
-      </Card>
+      <OrganizationTeamsToolbar
+        activeFilter={activeFilter}
+        applyFilters={applyFilters}
+        competitions={competitions}
+        complete={index.complete}
+        showFilters={competitions.length > 0 || hasFacetFilter}
+      />
+      {visible.length === 0 && filterReadiness === "loading" ? (
+        <OrganizationTeamsFilterLoading />
+      ) : showFilterUnavailable ? (
+        <OrganizationTeamsFilterUnavailable
+          kind={filterReadiness}
+          onClear={clearAllFilters}
+          onRetry={filterReadiness === "error" ? retryParticipation : undefined}
+        />
+      ) : visible.length === 0 ? (
+        <OrganizationTeamsNoMatches
+          hasFacetFilter={hasFacetFilter}
+          onClear={clearAllFilters}
+          query={query}
+        />
+      ) : (
+        <OrganizationTeamsDirectory
+          organizationId={organizationId}
+          groups={groups}
+          pendingEntries={pendingEntries}
+          loading={participationLoading && !complete}
+          expanded={search.expanded}
+          onExpand={(id) => onSearchChange({ ...search, expanded: id })}
+          collapsed={collapsed}
+          onToggle={(group) =>
+            onSearchChange({
+              ...search,
+              collapsed: collapsed.includes(group)
+                ? collapsed.filter((key) => key !== group)
+                : [...collapsed, group],
+            })
+          }
+        />
+      )}
     </main>
   );
 }

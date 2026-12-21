@@ -6,9 +6,8 @@ import {
   filterTeamsByName,
   formatTeamCreatedAt,
   getParticipationFilterReadiness,
-  summarizeOrganizationTeams,
+  groupOrganizationTeams,
   summarizeTeamStatus,
-  teamInitials,
 } from "./organization-teams-model.ts";
 
 function team(id: string, name: string): TeamDto {
@@ -172,7 +171,7 @@ describe("filterOrganizationTeams", () => {
   });
 });
 
-describe("summarizeOrganizationTeams", () => {
+describe("groupOrganizationTeams", () => {
   const teams = [team("a", "A"), team("b", "B"), team("c", "C")];
   const competitions = [competition("liga", "Liga"), competition("copa", "Copa")];
 
@@ -187,11 +186,48 @@ describe("summarizeOrganizationTeams", () => {
         participants: [entry("copa", "b", "pending")],
       },
     ]);
-    expect(summarizeOrganizationTeams(teams, index)).toEqual({
-      totalTeams: 3,
-      activeTeams: 2,
-      pendingEntries: 2,
-    });
+    const result = groupOrganizationTeams(teams, index, "all", true);
+    expect(result.pendingEntries).toBe(2);
+    expect(result.groups.map((g) => [g.group, g.items.map((row) => row.team.id)])).toEqual([
+      ["pending", ["b"]],
+      ["approved", ["a"]],
+      ["none", ["c"]],
+    ]);
+  });
+
+  it("keeps a mixed team in one group and scopes the summary to the selected competition", () => {
+    const index = buildTeamParticipationIndex(competitions, [
+      {
+        kind: "data",
+        participants: [entry("liga", "a", "pending"), entry("liga", "b", "rejected")],
+      },
+      { kind: "data", participants: [entry("copa", "a", "approved")] },
+    ]);
+    expect(groupOrganizationTeams(teams, index, "all", true).groups.map((g) => g.group)).toEqual([
+      "pending",
+      "rejected",
+      "none",
+    ]);
+    const visible = filterOrganizationTeams(
+      teams,
+      { query: "", status: "approved", competitionId: "copa" },
+      index,
+    );
+    const result = groupOrganizationTeams(visible, index, "copa", true);
+    expect(result.pendingEntries).toBe(0);
+    expect(result.groups).toMatchObject([
+      {
+        group: "approved",
+        items: [{ team: { id: "a" }, summary: { count: 1 }, entries: [{ competitionId: "copa" }] }],
+      },
+    ]);
+    expect(
+      filterOrganizationTeams(
+        teams,
+        { query: "", status: "rejected", competitionId: "all" },
+        index,
+      ).map((t) => t.id),
+    ).toEqual(["b"]);
   });
 
   it("returns null for derived counts when participation is incomplete", () => {
@@ -199,11 +235,9 @@ describe("summarizeOrganizationTeams", () => {
       { kind: "data", participants: [entry("liga", "a", "approved")] },
       { kind: "error" },
     ]);
-    expect(summarizeOrganizationTeams(teams, index)).toEqual({
-      totalTeams: 3,
-      activeTeams: null,
-      pendingEntries: null,
-    });
+    const result = groupOrganizationTeams(teams, index, "all", false);
+    expect(result.pendingEntries).toBeNull();
+    expect(result.groups.map((group) => group.group)).toEqual(["unavailable"]);
   });
 });
 
@@ -232,14 +266,6 @@ describe("summarizeTeamStatus", () => {
     ).toEqual({ kind: "rejected", count: 1 });
     expect(summarizeTeamStatus([], true)).toEqual({ kind: "none" });
     expect(summarizeTeamStatus([], false)).toEqual({ kind: "unavailable" });
-  });
-});
-
-describe("teamInitials", () => {
-  it("builds two-letter initials for multi-word and single-word names", () => {
-    expect(teamInitials("Atlético Pumas")).toBe("AP");
-    expect(teamInitials("Lobos")).toBe("LO");
-    expect(teamInitials("   ")).toBe("?");
   });
 });
 

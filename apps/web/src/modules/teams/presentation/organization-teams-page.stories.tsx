@@ -9,7 +9,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { z } from "zod";
+import { teamsSearchSchema } from "./organization-teams-model.ts";
 import type {
   CompetitionDto,
   CompetitionEntryDto,
@@ -242,12 +242,6 @@ function seedScenarioAccess(queryClient: QueryClient, scenario: ScenarioId) {
   }
 }
 
-const teamsSearchSchema = z.object({
-  q: z.string().optional(),
-  status: z.enum(["pending", "none"]).optional(),
-  competition: z.string().optional(),
-});
-
 function createStoryRouter(initialSearch = "") {
   const rootRoute = createRootRoute({ component: Outlet });
   const teamsRoute = createRoute({
@@ -255,27 +249,14 @@ function createStoryRouter(initialSearch = "") {
     path: "/orgs/$orgId/teams",
     validateSearch: teamsSearchSchema,
     component: function OrganizationTeamsRoute() {
-      const { q, status, competition: competitionParam } = teamsRoute.useSearch();
+      const search = teamsRoute.useSearch();
       const navigate = teamsRoute.useNavigate();
       return (
         <OrganizationTeamsPage
-          competitionId={competitionParam ?? "all"}
-          onFiltersChange={(next) =>
-            void navigate({
-              replace: true,
-              search: {
-                q: next.query.length > 0 ? next.query : undefined,
-                status: next.status === "all" ? undefined : next.status,
-                competition:
-                  next.competitionId.length > 0 && next.competitionId !== "all"
-                    ? next.competitionId
-                    : undefined,
-              },
-            })
-          }
           organizationId={ORG_ID}
-          query={q ?? ""}
-          status={status ?? "all"}
+          organizationName="Liga Andina"
+          search={search}
+          onSearchChange={(next) => void navigate({ replace: true, search: next })}
         />
       );
     },
@@ -431,37 +412,32 @@ export const Ready = story("Con datos", "ready", async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(await canvas.findByRole("heading", { level: 1, name: "Equipos" })).toBeVisible();
   await expect(await canvas.findByText("4 equipos")).toBeVisible();
-  await expect(canvas.getByRole("columnheader", { name: "Equipo" })).toBeVisible();
-  await expect(canvas.getByRole("columnheader", { name: "Competiciones" })).toBeVisible();
-  await expect(canvas.getByRole("columnheader", { name: "Estado" })).toBeVisible();
-  await expect(canvas.getByRole("columnheader", { name: "Creado" })).toBeVisible();
-
-  const cuervos = canvas.getByRole("row", { name: /Cuervos FC/ });
-  // Pending entries come first; each chip surfaces its own status text without relying on color or hover.
+  const pending = await canvas.findByRole("button", { name: /Con pendientes/ });
+  await expect(pending).toHaveTextContent("2 inscripciones");
+  await userEvent.click(pending);
+  await expect(canvas.queryByText("Cuervos FC")).toBeNull();
+  await userEvent.click(pending);
+  const cuervos = await canvas.findByRole("button", { name: /Cuervos FC/ });
   await expect(within(cuervos).getByText("1 pendiente")).toBeVisible();
-  const copaChip = await within(cuervos).findByRole("link", {
+  await userEvent.click(cuervos);
+  const copa = await canvas.findByRole("link", {
     name: "Copa de otoño (Pendiente): ver Cuervos FC",
   });
-  await expect(copaChip).toBeVisible();
-  await expect(within(copaChip).getByText("Pendiente")).toBeVisible();
-  const relampagoChip = within(cuervos).getByRole("link", {
-    name: "Copa Relámpago (Aprobado): ver Cuervos FC",
-  });
-  await expect(within(relampagoChip).getByText("Aprobado")).toBeVisible();
-
-  const more = within(cuervos).getByRole("button", { name: "+2 más" });
-  await userEvent.click(more);
-  const ligaLink = await within(cuervos).findByRole("link", {
-    name: "Liga Metropolitana (Aprobado): ver Cuervos FC",
+  await expect(within(copa).getByText("Pendiente")).toBeVisible();
+  await expect(
+    await canvas.findByRole("link", { name: "Copa Relámpago (Aprobada): ver Cuervos FC" }),
+  ).toBeVisible();
+  const none = canvas.getByRole("button", { name: /Sin competiciones/ });
+  await expect(none).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(none);
+  await expect(await canvas.findByText("Sin Liga CF")).toBeVisible();
+  const ligaLink = await canvas.findByRole("link", {
+    name: "Liga Metropolitana (Aprobada): ver Cuervos FC",
   });
   await expect(ligaLink).toHaveAttribute(
     "href",
     "/orgs/org-story/competitions/liga/teams?teamId=cuervos",
   );
-  await expect(
-    within(canvas.getByRole("row", { name: /Sin Liga CF/ })).getByText("Sin competiciones"),
-  ).toBeVisible();
-
   await userEvent.click(ligaLink);
   await expect(await canvas.findByText("Equipos de la competición")).toBeVisible();
 });
@@ -471,13 +447,18 @@ export const Search = story("Búsqueda y filtros", "ready", async ({ canvasEleme
   const search = await canvas.findByRole("searchbox", { name: "Buscar equipo por nombre" });
   await userEvent.type(search, "aguilas");
   await expect(await canvas.findByText("1 de 4 equipos")).toBeVisible();
-  await expect(canvas.queryByRole("row", { name: /Cuervos FC/ })).toBeNull();
+  await expect(canvas.queryByRole("button", { name: /Cuervos FC/ })).toBeNull();
   await userEvent.clear(search);
 
-  await userEvent.click(canvas.getByRole("radio", { name: "Pendientes" }));
+  await userEvent.click(
+    canvas.getByRole("combobox", { name: "Filtrar por estado de inscripción" }),
+  );
+  await userEvent.click(
+    await within(canvasElement.ownerDocument.body).findByRole("option", { name: "Pendientes" }),
+  );
   await expect(await canvas.findByText("2 de 4 equipos")).toBeVisible();
-  await expect(canvas.getByRole("row", { name: /Cuervos FC/ })).toBeVisible();
-  await expect(canvas.queryByRole("row", { name: /Sin Liga CF/ })).toBeNull();
+  await expect(canvas.getByRole("button", { name: /Cuervos FC/ })).toBeVisible();
+  await expect(canvas.queryByText("Sin Liga CF")).toBeNull();
 
   await userEvent.type(search, "zzz");
   await expect(
@@ -501,12 +482,14 @@ export const ClearFiltersFromUrl = story(
     await userEvent.click(canvas.getByRole("button", { name: "Limpiar filtros" }));
     await expect(await canvas.findByText("4 equipos")).toBeVisible();
     await expect(search).toHaveValue("");
-    await expect(canvas.getByRole("radio", { name: "Todos" })).toHaveAttribute(
-      "aria-checked",
-      "true",
+    await expect(
+      canvas.getByRole("combobox", { name: "Filtrar por estado de inscripción" }),
+    ).toHaveTextContent("Todos los estados");
+    await expect(canvas.getByRole("button", { name: /Cuervos FC/ })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /Sin competiciones/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
     );
-    await expect(canvas.getByRole("row", { name: /Cuervos FC/ })).toBeVisible();
-    await expect(canvas.getByRole("row", { name: /Sin Liga CF/ })).toBeVisible();
   },
   { initialSearch: "?q=zzz&status=pending&competition=liga" },
 );
@@ -546,7 +529,7 @@ export const PendingDeepLinkErrorRetry = story(
     });
     await userEvent.click(canvas.getByRole("button", { name: "Reintentar" }));
     await expect(await canvas.findByText("1 de 4 equipos")).toBeVisible();
-    await expect(canvas.getByRole("row", { name: /Águilas del Sur/ })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /Águilas del Sur/ })).toBeVisible();
   },
   { initialSearch: "?status=pending" },
 );
@@ -556,10 +539,10 @@ export const ZeroPending = story(
   "zeroPending",
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const summary = await canvas.findByRole("region", { name: "Resumen de equipos" });
-    await expect(within(summary).getByText("4")).toBeVisible();
-    await expect(within(summary).getByText("3")).toBeVisible();
-    await expect(within(summary).getByText("0")).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: /Sin pendientes/ })).toHaveTextContent(
+      "3",
+    );
+    await expect(canvas.queryByRole("button", { name: /Con pendientes/ })).toBeNull();
   },
 );
 
@@ -569,12 +552,13 @@ export const English = story(
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { level: 1, name: "Teams" })).toBeVisible();
-    await expect(await canvas.findByText("Team directory")).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: /With pending entries/ })).toBeVisible();
     await expect(canvas.getByText("4 teams")).toBeVisible();
-    const cuervos = canvas.getByRole("row", { name: /Cuervos FC/ });
+    const cuervos = canvas.getByRole("button", { name: /Cuervos FC/ });
     await expect(within(cuervos).getByText("1 pending")).toBeVisible();
+    await userEvent.click(cuervos);
     await expect(
-      within(cuervos).getByRole("link", {
+      await canvas.findByRole("link", {
         name: "Copa de otoño (Pending): view Cuervos FC",
       }),
     ).toBeVisible();
@@ -585,7 +569,7 @@ export const English = story(
 export const Loading = story("Cargando", "loading", async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   await expect(await canvas.findByText("Cargando equipos…")).toBeVisible();
-  await expect(canvas.queryByRole("table")).toBeNull();
+  await expect(canvas.queryByRole("search")).toBeNull();
 });
 
 export const Empty = story("Sin equipos", "empty", async ({ canvasElement }) => {
@@ -626,7 +610,7 @@ export const TeamsError = story("Error de equipos", "teamsError", async ({ canva
     await canvas.findByText("No pudimos cargar los equipos de la organización."),
   ).toBeVisible();
   await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-  await expect(canvas.queryByRole("table")).toBeNull();
+  await expect(canvas.queryByRole("search")).toBeNull();
 });
 
 export const ParticipationError = story(
@@ -640,14 +624,14 @@ export const ParticipationError = story(
       ),
     ).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-    // Teams stay listed; a team without a known entry is "unavailable", never "no competitions".
     await expect(
-      within(await canvas.findByRole("row", { name: /Sin Liga CF/ })).getByText("No disponible"),
+      await canvas.findByRole("button", { name: /Inscripciones sin verificar/ }),
     ).toBeVisible();
+    await expect(canvas.getByText("Sin Liga CF")).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /Sin competiciones/ })).toBeNull();
+    await userEvent.click(await canvas.findByRole("button", { name: /Cuervos FC/ }));
     await expect(
-      within(canvas.getByRole("row", { name: /Cuervos FC/ })).getByRole("link", {
-        name: "Copa de otoño (Pendiente): ver Cuervos FC",
-      }),
+      await canvas.findByRole("link", { name: "Copa de otoño (Pendiente): ver Cuervos FC" }),
     ).toBeVisible();
   },
 );
@@ -657,7 +641,7 @@ export const Forbidden = story("Sin permiso", "forbidden", async ({ canvasElemen
   await expect(
     await canvas.findByRole("heading", { name: "No tienes acceso a los equipos" }),
   ).toBeVisible();
-  await expect(canvas.queryByRole("table")).toBeNull();
+  await expect(canvas.queryByRole("search")).toBeNull();
   const back = canvas.getByRole("button", { name: "Volver al inicio de la organización" });
   await expect(back).toHaveAttribute("href", "/orgs/org-story");
   await userEvent.click(back);
@@ -666,19 +650,19 @@ export const Forbidden = story("Sin permiso", "forbidden", async ({ canvasElemen
 
 export const LinksDenied = story("Sin enlaces", "linksDenied", async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  const cuervos = await canvas.findByRole("row", { name: /Cuervos FC/ });
-  // Copa: roster denied in the team scope. Unlinked chip still exposes its status text visibly.
-  await expect(within(cuervos).getByText("Copa de otoño")).toBeVisible();
-  await expect(within(cuervos).getByText("Pendiente")).toBeVisible();
-  await expect(within(cuervos).queryByRole("link", { name: /Copa de otoño/ })).toBeNull();
-
-  const lobos = canvas.getByRole("row", { name: /Lobos de la Costa/ });
-  await expect(within(lobos).queryByRole("link", { name: /Liga Metropolitana/ })).toBeNull();
+  const cuervos = await canvas.findByRole("button", { name: /Cuervos FC/ });
+  await userEvent.click(cuervos);
+  const entries = within(await canvas.findByRole("list", { name: "Inscripciones" }));
+  await expect(entries.getByText("Copa de otoño")).toBeVisible();
+  await expect(entries.getByText("Pendiente")).toBeVisible();
+  await expect(entries.queryByRole("link", { name: /Copa de otoño/ })).toBeNull();
+  await userEvent.click(canvas.getByRole("button", { name: /Lobos de la Costa/ }));
   await expect(
-    within(lobos).getByRole("link", {
-      name: "Copa de otoño (Rechazado): ver Lobos de la Costa Atlántica Unidos",
+    await canvas.findByRole("link", {
+      name: "Copa de otoño (Rechazada): ver Lobos de la Costa Atlántica Unidos",
     }),
   ).toHaveAttribute("href", "/orgs/org-story/competitions/copa/teams?teamId=lobos");
+  await expect(canvas.queryByRole("link", { name: /Liga Metropolitana/ })).toBeNull();
 });
 
 export const CompetitionsError = story(
@@ -692,20 +676,16 @@ export const CompetitionsError = story(
       ),
     ).toBeVisible();
     // An unknown competition list is never reported as "no competitions".
-    const table = canvas.getByRole("table");
-    await expect(within(table).queryByText("Sin competiciones")).toBeNull();
-    await expect(within(table).getAllByText("No disponible")).toHaveLength(TEAMS.length);
+    await expect(canvas.queryByRole("button", { name: /Sin competiciones/ })).toBeNull();
+    await expect(canvas.getAllByText("No disponible")).toHaveLength(TEAMS.length);
     configureCompetitionsStory({ organizationCompetitions: { competitions: COMPETITIONS } });
     await userEvent.click(canvas.getByRole("button", { name: "Reintentar" }));
-    const cuervos = await canvas.findByRole("row", { name: /Cuervos FC/ });
+    await userEvent.click(await canvas.findByRole("button", { name: /Cuervos FC/ }));
     await expect(
-      await within(cuervos).findByRole("link", {
-        name: "Copa de otoño (Pendiente): ver Cuervos FC",
-      }),
+      await canvas.findByRole("link", { name: "Copa de otoño (Pendiente): ver Cuervos FC" }),
     ).toBeVisible();
-    await expect(
-      within(canvas.getByRole("row", { name: /Sin Liga CF/ })).getByText("Sin competiciones"),
-    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: /Sin competiciones/ }));
+    await expect(await canvas.findByText("Sin Liga CF")).toBeVisible();
   },
 );
 
@@ -733,8 +713,9 @@ export const Mobile: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const aguilas = await canvas.findByRole("row", { name: /Águilas del Sur/ });
-    const chip = await within(aguilas).findByRole("link", {
+    const aguilas = await canvas.findByRole("button", { name: /Águilas del Sur/ });
+    await userEvent.click(aguilas);
+    const chip = await canvas.findByRole("link", {
       name: `${LONG_COMPETITION_NAME} (Pendiente): ver Águilas del Sur`,
     });
     const nameEl = within(chip).getByText(LONG_COMPETITION_NAME);
@@ -743,11 +724,7 @@ export const Mobile: Story = {
     await expect(nameEl).toBeVisible();
     await expect(statusEl).toBeVisible();
 
-    const tableContainer = chip.closest('[data-slot="table-container"]');
-    if (!(tableContainer instanceof HTMLElement)) {
-      throw new Error("Expected table scroll container");
-    }
-    const containerRect = tableContainer.getBoundingClientRect();
+    const containerRect = canvas.getByRole("main").getBoundingClientRect();
     await expectTextInsideContainer(nameEl, containerRect);
     await expectTextInsideContainer(statusEl, containerRect);
   },

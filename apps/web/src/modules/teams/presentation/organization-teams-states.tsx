@@ -1,19 +1,11 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
-import {
-  LockSimpleIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
-  UsersThreeIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
+import { LockSimpleIcon, PlusIcon, UsersThreeIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import {
   applyStyles,
   Button,
-  Caption,
-  Card,
-  CardContent,
+  LoadingIndicator,
   EmptyState,
   EmptyStateActions,
   EmptyStateCopy,
@@ -24,7 +16,6 @@ import {
   Skeleton,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { OrganizationTeamsKpis } from "./organization-teams-kpis.tsx";
 import { pageStyles } from "./organization-teams.styles.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
@@ -57,21 +48,15 @@ export function OrganizationTeamsForbidden({
   );
 }
 
-function TableRowsSkeleton({ count }: { readonly count: number }) {
+function DirectoryRowsSkeleton({ count }: { readonly count: number }) {
   return (
-    <div aria-hidden="true" {...applyStyles(pageStyles.loadingRows)}>
+    <div aria-hidden="true">
+      <Skeleton {...applyStyles(pageStyles.loadingTitle)} />
       {Array.from({ length: count }, (_, row) => (
         <div key={row} {...applyStyles(pageStyles.loadingRow)}>
-          <div {...applyStyles(pageStyles.loadingTeamCell)}>
-            <Skeleton {...applyStyles(pageStyles.loadingAvatar)} />
-            <Skeleton {...applyStyles(pageStyles.loadingText)} />
-          </div>
-          <div {...applyStyles(pageStyles.loadingChips)}>
-            <Skeleton {...applyStyles(pageStyles.loadingChip)} />
-            <Skeleton {...applyStyles(pageStyles.loadingChip)} />
-          </div>
+          <Skeleton {...applyStyles(pageStyles.loadingAvatar)} />
+          <Skeleton {...applyStyles(pageStyles.loadingText)} />
           <Skeleton {...applyStyles(pageStyles.loadingBadge)} />
-          <Skeleton {...applyStyles(pageStyles.loadingDate)} />
         </div>
       ))}
     </div>
@@ -82,27 +67,15 @@ export function OrganizationTeamsLoading() {
   const { t } = useI18n();
   return (
     <>
-      <OrganizationTeamsKpis active="loading" pending="loading" total="loading" />
-      <Card aria-busy="true">
-        <div {...applyStyles(pageStyles.loadingHeader)}>
-          <div {...applyStyles(pageStyles.loadingHeaderCopy)}>
-            <Skeleton aria-hidden="true" {...applyStyles(pageStyles.loadingTitle)} />
-            <Caption role="status">{t("org.teams.loading")}</Caption>
-          </div>
-          <div aria-hidden="true" {...applyStyles(pageStyles.loadingPills)}>
-            <Skeleton {...applyStyles(pageStyles.loadingPill)} />
-            <Skeleton {...applyStyles(pageStyles.loadingPill)} />
-            <Skeleton {...applyStyles(pageStyles.loadingPill)} />
-          </div>
+      <LoadingIndicator label={t("org.teams.loading")} />
+      <div aria-busy="true">
+        <div {...applyStyles(pageStyles.toolbar)}>
+          <Skeleton {...applyStyles(pageStyles.search, pageStyles.loadingControl)} />
+          <Skeleton {...applyStyles(pageStyles.loadingControl)} />
+          <Skeleton {...applyStyles(pageStyles.loadingControl)} />
         </div>
-        <CardContent className={pageStyles.content}>
-          <div aria-hidden="true" {...applyStyles(pageStyles.toolbar)}>
-            <Skeleton {...applyStyles(pageStyles.loadingSearch)} />
-            <Skeleton {...applyStyles(pageStyles.loadingSelect)} />
-          </div>
-          <TableRowsSkeleton count={5} />
-        </CardContent>
-      </Card>
+        <DirectoryRowsSkeleton count={5} />
+      </div>
     </>
   );
 }
@@ -111,8 +84,8 @@ export function OrganizationTeamsFilterLoading() {
   const { t } = useI18n();
   return (
     <div aria-busy="true" {...applyStyles(pageStyles.loadingRows)}>
-      <Caption role="status">{t("org.teams.filterLoading")}</Caption>
-      <TableRowsSkeleton count={3} />
+      <LoadingIndicator label={t("org.teams.filterLoading")} />
+      <DirectoryRowsSkeleton count={3} />
     </div>
   );
 }
@@ -181,12 +154,7 @@ export function OrganizationTeamsEmpty({
 }) {
   const { t } = useI18n();
   return (
-    <EmptyState fill>
-      <EmptyStateIcon>
-        <span {...applyStyles(pageStyles.emptyIconIsland)}>
-          <UsersThreeIcon aria-hidden="true" {...applyStyles(pageStyles.emptyIconGlyph)} />
-        </span>
-      </EmptyStateIcon>
+    <EmptyState visual={UsersThreeIcon} fill>
       <EmptyStateCopy>
         <EmptyStateTitle>{t("org.teams.empty.title")}</EmptyStateTitle>
         <EmptyStateDescription>{t("org.teams.empty.description")}</EmptyStateDescription>
@@ -194,6 +162,7 @@ export function OrganizationTeamsEmpty({
       <EmptyStateActions>
         {showCreateCompetition ? (
           <Button
+            dense
             render={<Link params={{ orgId: organizationId }} to="/orgs/$orgId/competitions/new" />}
           >
             <PlusIcon aria-hidden="true" />
@@ -201,6 +170,7 @@ export function OrganizationTeamsEmpty({
           </Button>
         ) : null}
         <Button
+          dense
           render={<Link params={{ orgId: organizationId }} to="/orgs/$orgId/competitions" />}
           variant={showCreateCompetition ? "outline" : "default"}
         >
@@ -225,12 +195,7 @@ export function OrganizationTeamsNoMatches({
   const trimmed = query.trim();
   return (
     <div {...applyStyles(pageStyles.noMatches)}>
-      <EmptyState>
-        <EmptyStateIcon>
-          <span {...applyStyles(pageStyles.emptyIconIsland)}>
-            <MagnifyingGlassIcon aria-hidden="true" {...applyStyles(pageStyles.emptyIconGlyph)} />
-          </span>
-        </EmptyStateIcon>
+      <EmptyState visual="filtered">
         <EmptyStateCopy>
           <EmptyStateTitle>{t("org.teams.noMatches.title")}</EmptyStateTitle>
           <EmptyStateDescription>
@@ -240,7 +205,7 @@ export function OrganizationTeamsNoMatches({
           </EmptyStateDescription>
         </EmptyStateCopy>
         <EmptyStateActions>
-          <Button onClick={onClear} type="button" variant="outline">
+          <Button dense onClick={onClear} type="button" variant="outline">
             {hasFacetFilter
               ? t("org.teams.noMatches.clearFilters")
               : t("org.teams.noMatches.clear")}
