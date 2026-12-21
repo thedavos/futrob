@@ -21,11 +21,14 @@ type AuditNarrativeParams = {
 };
 
 export interface MessageParamsByKey extends AuditNarrativeParams {
+  readonly "competitions.entryInvitation.organizer": { readonly name: string };
+  readonly "competitions.entryInvitation.deadline": { readonly date: string };
   readonly "competitions.entryInvitation.shareText": { readonly name: string };
   readonly "competitions.entryInvitation.accept.alreadyEntered": { readonly name: string };
   readonly "competitions.entryInvitation.dialog.description": { readonly name: string };
   readonly "competitions.entryInvitation.candidate.captain": { readonly gamertag: string };
   readonly "competitions.entryInvitation.futrob.sent": { readonly name: string };
+  readonly "competitions.entryInvitation.futrob.searchHint": { readonly min: number };
   readonly "competitions.entryInvitation.futrob.characters": {
     readonly count: number;
     readonly max: number;
@@ -76,14 +79,26 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "audit.detail.position": { readonly index: number; readonly total: number };
   readonly "audit.detail.unnamedObject": { readonly type: string };
   readonly "audit.narrative.unknown": { readonly actor: string; readonly action: string };
+  readonly "audit.view.count": { readonly count: number };
   readonly "audit.showing": { readonly count: number };
-  readonly "audit.showingPage": { readonly count: number; readonly page: number };
+  readonly "pagination.page": { readonly page: number };
+  readonly "pagination.competitions": { readonly count: number; readonly total: number };
+  readonly "pagination.matches": { readonly count: number; readonly total: number };
+  readonly "pagination.events": { readonly count: number };
+  readonly "pagination.teams": { readonly count: number };
+  readonly "pagination.invitations": { readonly count: number };
+  readonly "filters.count": { readonly count: number };
   readonly "filters.chip": { readonly name: string; readonly value: string };
   readonly "filters.remove": { readonly filter: string };
   readonly "audit.filter.dateRangeSummary": { readonly from: string; readonly to: string };
   readonly "audit.filter.dateFromSummary": { readonly from: string };
   readonly "audit.filter.dateToSummary": { readonly to: string };
   readonly "audit.filter.actorIdTooLong": { readonly max: number };
+  readonly "bracket.progress": { readonly count: number; readonly total: number };
+  readonly "bracket.semiWinner": { readonly number: number };
+  readonly "bracket.tie.rival": { readonly team: string };
+  readonly "bracket.tie.teams": { readonly teams: string };
+  readonly "bracket.next": { readonly round: string };
   readonly "bracket.rounds.other": { readonly count: number };
   readonly "bracket.encounters.other": { readonly count: number };
   readonly "bracket.byes.other": { readonly count: number };
@@ -110,6 +125,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "billing.plan.status.trialing": { readonly date: string };
   readonly "billing.plan.status.lapsed": { readonly plan: string };
   readonly "billing.pay.via": { readonly provider: string };
+  readonly "pricing.plus.price": { readonly price: number };
   readonly "billing.pay.buy": { readonly plan: string; readonly price: number };
   readonly "billing.request.action": { readonly plan: string };
   readonly "billing.request.pending": {
@@ -117,6 +133,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly date: string;
     readonly plan: string;
   };
+  readonly "billing.admin.review.different": { readonly plan: string };
   readonly "billing.admin.queue.assign": {
     readonly organization: string;
     readonly plan: string;
@@ -128,7 +145,10 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "billing.usage.value": { readonly limit: number; readonly used: number };
   readonly "billing.usage.unlimited": { readonly used: number };
   readonly "billing.usage.resets": { readonly date: string };
+  readonly "billing.features.formatCount": { readonly count: number };
   readonly "billing.features.formats": { readonly formats: string };
+  readonly "providerHealth.cache.rate": { readonly rate: string };
+  readonly "providerHealth.window.observedAt": { readonly time: string };
   readonly "billing.features.teamsPerCompetition": { readonly count: number };
   readonly "billing.features.notifications": { readonly channels: string };
   readonly "billing.changes.assigned": { readonly plan: string; readonly status: string };
@@ -157,6 +177,20 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "competition.overview.pending.applications": { readonly count: number };
   readonly "competition.overview.pending.awaiting": { readonly count: number };
   readonly "competition.overview.teams.roster": { readonly count: number; readonly max: number };
+  readonly "competition.rankings.select": { readonly slot: string; readonly player: string };
+  readonly "competition.rankings.nextSlot": { readonly slot: string };
+  readonly "competition.rankings.switch": { readonly slot: string };
+  readonly "competition.rankings.add": {
+    readonly slot: string;
+    readonly player: string;
+    readonly position: string;
+  };
+  readonly "competition.rankings.field": { readonly players: string; readonly teams: string };
+  readonly "competition.rankings.range": {
+    readonly start: string;
+    readonly end: string;
+    readonly total: string;
+  };
   readonly "competition.rankings.eligibility": {
     readonly matches: number;
     readonly percent: string;
@@ -178,10 +212,13 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "competition.rankings.detail.per90": { readonly rate: string };
   readonly "competitionRules.format.teamsRange": { readonly min: number; readonly max: number };
   readonly "competitionRules.format.teamsAtLeast": { readonly min: number };
+  readonly "competitionRules.value.points": { readonly count: number };
+  readonly "competitionRules.roster.limit": { readonly players: string };
   readonly "competitionRules.value.matches": { readonly count: number };
   readonly "competitionRules.value.hours": { readonly count: number };
   readonly "competitionRules.value.players": { readonly count: number };
-  readonly "competitionRules.roster.default": { readonly count: number };
+  readonly "competitionRules.roster.default": { readonly players: string };
+  readonly "organizations.members.accessCount": { readonly count: number };
   readonly "organizations.members.actionsFor": { readonly name: string };
   readonly "organizations.members.list.noMatchesFor": { readonly query: string };
   readonly "org.teams.count": { readonly count: number };
@@ -190,7 +227,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "org.teams.status.approved": { readonly count: number };
   readonly "org.teams.status.pending": { readonly count: number };
   readonly "org.teams.status.rejected": { readonly count: number };
-  readonly "org.teams.more": { readonly count: number };
+  readonly "org.teams.entriesCount": { readonly count: number };
   readonly "org.teams.link": {
     readonly competition: string;
     readonly status: string;
@@ -227,6 +264,11 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "encounter.round": { readonly number: number };
   readonly "encounter.roundOf": { readonly number: number; readonly total: number };
   readonly "encounter.timeZone": { readonly zone: string };
+  readonly "encounters.manage.summary": { readonly count: number; readonly rounds: number };
+  readonly "encounters.manage.progress": { readonly count: number; readonly total: number };
+  readonly "encounters.manage.awaiting": { readonly count: number };
+  readonly "encounters.manage.showRound": { readonly round: string };
+  readonly "encounters.manage.showTeam": { readonly team: string };
   readonly "encounters.list.timeZone": { readonly zone: string };
   readonly "encounters.list.open": { readonly home: string; readonly away: string };
   readonly "encounters.list.stageRound": { readonly stage: string; readonly round: string };
@@ -253,10 +295,15 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   };
   readonly "encounters.list.score.aggregateMeta": { readonly legs: string };
   readonly "encounters.list.score.seriesAria": { readonly legs: string };
+  readonly "disputes.list.pending": { readonly count: number };
   readonly "disputes.list.timeZone": { readonly zone: string };
   readonly "disputes.list.open": { readonly home: string; readonly away: string };
-  readonly "disputes.list.kickoff": { readonly when: string };
+  readonly "disputes.list.since": { readonly since: string };
   readonly "disputes.list.waiting": { readonly since: string };
+  readonly "sanctions.group.count": { readonly count: number };
+  readonly "sanctions.group.active": { readonly count: number };
+  readonly "sanctions.group.revoked": { readonly count: number };
+  readonly "sanctions.detail.summary": { readonly target: string; readonly date: string };
   readonly "sanctions.detail.points": { readonly count: number };
   readonly "sanctions.detail.matches": { readonly count: number };
   readonly "sanctions.impose.encounterOption": {
@@ -265,6 +312,17 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly away: string;
   };
   readonly "sanctions.revoke.description": { readonly type: string; readonly target: string };
+  readonly "teamPerformance.pick": { readonly slot: string; readonly team: string };
+  readonly "teamPerformance.choose": { readonly slot: string };
+  readonly "teamPerformance.replace": { readonly team: string; readonly slot: string };
+  readonly "teamPerformance.target": { readonly slot: string };
+  readonly "teamPerformance.selected": { readonly slot: string };
+  readonly "teamPerformance.place": { readonly position: string; readonly count: number };
+  readonly "teamPerformance.draw": { readonly score: string };
+  readonly "teamPerformance.lead": { readonly team: string; readonly gap: number };
+  readonly "teamPerformance.advantage": { readonly metric: string };
+  readonly "teamPerformance.approved": { readonly count: number };
+  readonly "teamPerformance.fallback": { readonly position: string };
   readonly "teamPerformance.unmatched": { readonly count: number };
   readonly "teamPerformance.criteria.windowValue": { readonly recent: number };
   readonly "teamPerformance.criteria.eligibilityValue": { readonly minimum: number };
@@ -391,18 +449,22 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "encounter.selection.conflict": { readonly from: number; readonly to: number };
   readonly "encounter.selection.conflictStale": { readonly from: number };
   readonly "encounter.selection.history.selected": { readonly proposal: string };
+  readonly "encounter.review.by": { readonly team: string };
+  readonly "encounter.review.actionCount": { readonly count: number };
   readonly "encounter.selection.history.winner": { readonly team: string };
   readonly "encounter.administrative.slot.label": { readonly slot: number };
   readonly "encounter.administrative.slot.goals": { readonly team: string };
   readonly "encounter.administrative.badge": { readonly kind: string };
   readonly "encounter.selection.history.acknowledged": { readonly count: number };
   readonly "common.seconds": { readonly seconds: number };
+  readonly "legal.sections": { readonly count: number };
   readonly "legal.updated": { readonly date: string };
   readonly "gameData.clubSearch.retryIn": { readonly seconds: number };
   readonly "landing.cup.lost": { readonly score: string };
   readonly "landing.cup.champion": { readonly club: string };
   readonly "landing.cup.finalAgainst": { readonly score: string; readonly opponent: string };
   readonly "landing.cup.won": { readonly score: string };
+  readonly "organizations.settings.preview.savedSlugHint": { readonly path: string };
   readonly "organizations.profile.slug.useSuggestion": { readonly slug: string };
   readonly "organizations.profile.logo.alt": { readonly name: string };
   readonly "competitions.setup.step": { readonly step: number; readonly total: number };
@@ -420,9 +482,13 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly total: number;
   };
   readonly "player.gameData.clubs.meta": { readonly id: string };
-  readonly "player.eaClubs.associatedOn": { readonly date: string };
+  readonly "player.gameData.clubs.associatedOn": { readonly date: string };
   readonly "player.competitions.teamLabel": { readonly name: string };
   readonly "invitations.accept.retryIn": { readonly seconds: number };
+  readonly "player.invitations.offer": { readonly name: string; readonly role: string };
+  readonly "player.invitations.expires": { readonly date: string };
+  readonly "player.invitations.confirmAccept": { readonly club: string };
+  readonly "player.invitations.confirmDecline": { readonly club: string };
   readonly "player.invitations.detail.ariaLabel": { readonly club: string };
   readonly "player.invitations.detail.acceptNote": { readonly club: string };
   readonly "player.invitations.received.daysAgo": { readonly days: number };
@@ -434,25 +500,38 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "onboarding.invitation.retry": { readonly seconds: number };
   readonly "onboarding.review.edit": { readonly label: string };
   readonly "onboarding.review.retry": { readonly seconds: number };
+  readonly "player.home.greeting": { readonly name: string };
+  readonly "player.home.invitation.title": { readonly team: string };
+  readonly "player.home.shortcuts.gameData": { readonly id: string };
+  readonly "player.home.respondBy": { readonly time: string };
   readonly "player.home.formSample": { readonly count: number };
-  readonly "player.home.subtitle.activity": { readonly club: string };
+  readonly "player.home.firstMatch.title": { readonly club: string };
+  readonly "player.home.firstMatch.copy": { readonly id: string };
   readonly "player.home.hero.next.round": {
     readonly competition: string;
     readonly matchday: number;
   };
   readonly "player.home.invitations.pendingCount": { readonly count: number };
   readonly "player.home.updatedAgo": { readonly time: string };
+  readonly "picker.open": { readonly label: string };
+  readonly "picker.days": { readonly count: number };
   readonly "player.statistics.period.summary": { readonly from: string; readonly to: string };
   readonly "player.matches.period.sample": { readonly total: number; readonly played: number };
   readonly "player.statistics.matchesCount": { readonly count: number };
+  readonly "captain.invitations.recipient": { readonly name: string };
+  readonly "captain.team.capacity": { readonly used: number; readonly max: number };
   readonly "captain.stats.spotsLeft": { readonly count: number };
   readonly "roster.role.aria": { readonly name: string };
+  readonly "roster.role.transferOther": { readonly name: string };
   readonly "roster.role.confirmDescription": {
     readonly name: string;
     readonly role: string;
   };
   readonly "player.statistics.record.hint": { readonly percent: string };
   readonly "player.statistics.assists.hint": { readonly average: string };
+  readonly "player.competitionStats.fraction": { readonly made: string; readonly attempts: string };
+  readonly "player.competitionStats.total": { readonly value: string };
+  readonly "player.competitionStats.matches": { readonly count: number };
   readonly "player.statistics.goals.hint": { readonly average: string };
   readonly "player.statistics.form.winShare": { readonly percent: string };
   readonly "player.statistics.form.winShare.percent": { readonly percent: string };
@@ -463,7 +542,9 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "player.statistics.component.points": { readonly points: number };
   readonly "player.statistics.component.confidence": { readonly percent: number };
   readonly "player.statistics.component.weightedMatches": { readonly count: number };
+  readonly "player.matches.playedCount": { readonly count: number };
   readonly "player.matches.results.count": { readonly count: number };
+  readonly "player.competitions.apply.description": { readonly organizer: string };
   readonly "player.competitions.explore.count": { readonly count: number };
   readonly "player.competitions.explore.card.teams": { readonly count: number };
   readonly "player.competitions.explore.card.teamsOf": {
@@ -484,7 +565,6 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly away: string;
   };
   readonly "player.matches.mvp.named": { readonly name: string };
-  readonly "player.matches.feat.scorer": { readonly name: string };
   readonly "player.matches.appearance.goalsUnit": { readonly count: number };
   readonly "player.matches.appearance.assistsUnit": { readonly count: number };
   readonly "player.matches.record.balanceHint": {
@@ -551,13 +631,19 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   };
   readonly "player.matchDetail.rosters.registered": { readonly count: number };
   readonly "player.matchDetail.rosters.playerCount": { readonly count: number };
+  readonly "activity.personal.today": { readonly time: string };
+  readonly "activity.personal.tomorrow": { readonly time: string };
+  readonly "activity.personal.deadline": { readonly date: string; readonly time: string };
+  readonly "activity.personal.updated": { readonly time: string };
   readonly "org.home.activity.team": { readonly time: string };
   readonly "org.home.activity.competition": { readonly status: string; readonly time: string };
+  readonly "activity.recent.more": { readonly count: number };
   readonly "org.home.actions.menu": { readonly name: string };
+  readonly "competition.teamStats.teams": { readonly count: number };
+  readonly "competition.teamStats.record": { readonly matches: number; readonly minutes: string };
   readonly "competition.teamStats.summary.updated": { readonly date: string };
-  readonly "competition.teamStats.leader.tied": { readonly team: string; readonly count: number };
-  readonly "competition.teamStats.leader.partial": { readonly teams: string };
   readonly "competition.teamStats.table.label": { readonly view: string };
+  readonly "connection.lastRead": { readonly time: string };
   readonly "standings.table.updated": { readonly time: string };
   readonly "standings.table.formula": { readonly version: string };
   readonly "standings.sanction.deducted": { readonly points: string };
@@ -567,7 +653,9 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "standings.summary.perMatch": { readonly rate: string };
   readonly "standings.summary.tiedTeams": { readonly team: string; readonly count: number };
   readonly "standings.summary.join": { readonly first: string; readonly second: string };
-  readonly "standings.summary.results.hint": { readonly teams: string; readonly time: string };
+  readonly "standings.summary.counts": { readonly teams: number; readonly results: number };
+  readonly "standings.detail.team": { readonly team: string };
+  readonly "standings.summary.gap": { readonly points: number };
   readonly "standings.playoffCut": { readonly count: number };
   readonly "standings.groupCut": { readonly count: number };
   readonly "standings.group.title": { readonly label: string };
@@ -624,7 +712,11 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly first: string;
     readonly last: string;
   };
-  readonly "fixture.edit.trigger": { readonly home: string; readonly away: string };
+  readonly "fixture.rounds.position": { readonly round: string; readonly total: number };
+  readonly "fixture.rounds.open": { readonly round: string };
+  readonly "fixture.rounds.short": { readonly number: number };
+  readonly "fixture.perEncounter": { readonly count: number };
+  readonly "fixture.actions.for": { readonly home: string; readonly away: string };
   readonly "fixture.edit.description": { readonly home: string; readonly away: string };
   readonly "fixture.generate.roundsHint": { readonly recommended: number; readonly max: number };
   readonly "fixture.generate.roundsInvalid": { readonly max: number };
@@ -637,9 +729,14 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "fixture.tie.encounter": { readonly round: string; readonly number: string };
   readonly "fixture.tie.done": { readonly team: string };
   readonly "fixture.side.pendingTie": { readonly place: string };
+  readonly "settings.lengthRule": { readonly min: number; readonly max: number };
   readonly "settings.emailCurrent": { readonly email: string };
   readonly "settings.emailSent": { readonly email: string };
-  readonly "settings.sessionActivity": { readonly signedIn: string; readonly lastActive: string };
+  readonly "settings.lastActivity": { readonly lastActive: string };
+  readonly "settings.confirmSession": { readonly device: string };
+  readonly "settings.confirmOtherSessions": { readonly count: number };
+  readonly "settings.sessionClosed": { readonly device: string };
+  readonly "encounter.detail.changes": { readonly count: number };
   readonly "encounter.hero.officialMeta": { readonly outcome: string };
   readonly "encounter.hero.officialAggregate": { readonly outcome: string };
   readonly "encounter.hero.seriesAggregate": { readonly count: number };
@@ -660,6 +757,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "settings.deviceOn": { readonly client: string; readonly os: string };
   readonly "settings.deleteBlockerOrganizer": { readonly organization: string };
   readonly "settings.deleteBlockerCaptain": { readonly team: string; readonly competition: string };
+  readonly "settings.deleteGraceTitle": { readonly days: number };
   readonly "settings.deleteScheduled": { readonly date: string };
   readonly "settings.deleteConfirmDescription": { readonly date: string };
   readonly "accountDeletion.title": { readonly date: string };
@@ -753,14 +851,8 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "portal.rules.rescheduling.limited": { readonly count: number; readonly hours: number };
   readonly "portal.rules.rescheduling.unlimited": { readonly hours: number };
   readonly "competition.teams.kpi.partialScope": { readonly count: number };
-  readonly "competition.teams.filter.all": { readonly count: number };
-  readonly "competition.teams.filter.pending": { readonly count: number };
-  readonly "competition.teams.filter.noClub": { readonly count: number };
-  readonly "competition.teams.list.rosterMeta": {
-    readonly count: number;
-    readonly max: number;
-    readonly state: string;
-  };
+  readonly "competition.teams.registered": { readonly count: number };
+  readonly "competition.teams.players": { readonly count: number };
   readonly "competition.teams.detail.stat.spotsLeft": { readonly count: number };
   readonly "competition.teams.detail.stat.captaincyMany": { readonly count: number };
   readonly "competition.teams.detail.rosterHeading": { readonly count: number };
