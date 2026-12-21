@@ -5,7 +5,11 @@ import {
 } from "@/shared/presentation/shell/workspace-selection.ts";
 
 export type ActivityFeedSource =
-  | { readonly kind: "organization"; readonly organizationId: string }
+  | {
+      readonly kind: "organization";
+      readonly organizationId: string;
+      readonly competitionId?: string;
+    }
   | { readonly kind: "mine" };
 
 export const RECENT_ACTIVITY_LIMIT = 10;

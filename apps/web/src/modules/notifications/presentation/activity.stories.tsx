@@ -1,4 +1,9 @@
-import type { ActivityFilter, OrganizationActivityFilter } from "./activity-filters.ts";
+import { CompetitionActivityPageView } from "./competition-activity-page.tsx";
+import type {
+  CompetitionActivitySearch,
+  ActivityFilter,
+  OrganizationActivityFilter,
+} from "./activity-filters.ts";
 import { useMemo, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -8,7 +13,7 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import type { UnsubscribeEmailResponse } from "@futrob/api-contracts";
 import { applyProps } from "@futrob/ui";
@@ -19,11 +24,10 @@ import {
   manyActivities,
   organizationActivityFixture,
   personalPendingFixture,
+  personalTimelineFixture,
 } from "./activity.fixtures.ts";
-import {
-  OrganizationActivityPageView,
-  type OrganizationActivityPageState,
-} from "./organization-activity-page.tsx";
+import { PlayerActivityPageView } from "./player-activity-page.tsx";
+import type { ActivityFeedState } from "./activity-queries.ts";
 import {
   OrganizationRecentActivityView,
   PlayerRecentActivityView,
@@ -105,7 +109,7 @@ function FeedPage({
   narrow = false,
   initialOrgFilter = "all",
 }: {
-  readonly state: OrganizationActivityPageState;
+  readonly state: ActivityFeedState;
   readonly personal?: boolean;
   readonly locale?: "es" | "en";
   readonly narrow?: boolean;
@@ -125,22 +129,33 @@ function FeedContent({
   personal,
   initialOrgFilter,
 }: {
-  readonly state: OrganizationActivityPageState;
+  readonly state: ActivityFeedState;
   readonly personal: boolean;
   readonly initialOrgFilter: OrganizationActivityFilter;
 }) {
   const [filter, onFilterChange] = useState<ActivityFilter>("all");
   const [orgFilter, onOrgFilterChange] = useState<OrganizationActivityFilter>(initialOrgFilter);
+  const [grouped, onGroup] = useState(false);
+  const [competitionId, onSelect] = useState<string>();
+  if (personal)
+    return (
+      <PlayerActivityPageView
+        player={{ filter, onFilterChange }}
+        now={ACTIVITY_STORY_NOW}
+        state={state}
+      />
+    );
   return (
-    <OrganizationActivityPageView
-      organization={
-        personal
-          ? undefined
-          : { organizationId: "org-1", filter: orgFilter, onFilterChange: onOrgFilterChange }
-      }
-      player={personal ? { filter, onFilterChange } : undefined}
+    <CompetitionActivityPageView
+      organizationId="org-1"
+      name="Liga Andina"
+      competitionId={competitionId}
+      search={{ filter: orgFilter }}
+      onChange={(v) => onOrgFilterChange(v.filter ?? "all")}
+      organization={{ competitions: [], grouped, onGroup, onSelect }}
       now={ACTIVITY_STORY_NOW}
-      state={state}
+      feed={state}
+      pending={state}
     />
   );
 }
@@ -163,6 +178,71 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+function CompetitionContent({ loadingHistory = false }: { readonly loadingHistory?: boolean }) {
+  const [search, onChange] = useState<CompetitionActivitySearch>({});
+  const feed = {
+    status: "success",
+    activities: organizationActivityFixture.filter(
+      (row) => row.subject.competitionName === "Liga Nocturna",
+    ),
+    hasMore: false,
+    loadingMore: false,
+    loadMore: noop,
+  } as const;
+  return (
+    <CompetitionActivityPageView
+      organizationId="org-1"
+      competitionId="cmp-1"
+      name="Liga Nocturna"
+      search={search}
+      onChange={onChange}
+      now={ACTIVITY_STORY_NOW}
+      feed={loadingHistory && search.filter !== "action" ? { status: "pending" } : feed}
+      pending={feed}
+    />
+  );
+}
+
+export const CompetitionActivity: Story = {
+  render: () => (
+    <Harness>
+      <div {...applyProps(undefined, undefined, styles.page)}>
+        <CompetitionContent />
+      </div>
+    </Harness>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: /Resolver disputa/ }));
+    await expect(canvas.getByRole("link", { name: "Ver disputa" })).toHaveAttribute(
+      "href",
+      "/orgs/org-1/competitions/cmp-1/disputes?focus=enc-1",
+    );
+    await userEvent.click(canvas.getByRole("tab", { name: "Inscripciones" }));
+    await expect(canvas.getByRole("heading", { name: "Revisar inscripción" })).toBeVisible();
+  },
+};
+
+export const CompetitionActivityPartial: Story = {
+  render: () => (
+    <Harness>
+      <div {...applyProps(undefined, undefined, styles.page)}>
+        <CompetitionContent loadingHistory />
+      </div>
+    </Harness>
+  ),
+};
+
+export const CompetitionActivityNarrow: Story = {
+  render: () => (
+    <Harness locale="en">
+      <div {...applyProps(undefined, undefined, styles.page, styles.narrow)}>
+        <CompetitionContent />
+      </div>
+    </Harness>
+  ),
+};
+
 export const RecentActivityAllKinds: Story = {
   name: "Recent activity / All kinds",
   parameters: { a11y: { test: "error" } },
@@ -172,6 +252,7 @@ export const RecentActivityAllKinds: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Competición publicada")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: /Mostrar .* más/ }));
     await expect(canvas.getByText("Resolver disputa")).toBeVisible();
     await expect(canvas.getByRole("link", { name: "Ver toda la actividad" })).toBeVisible();
   },
@@ -182,6 +263,8 @@ export const RecentActivityCapped: Story = {
   render: () => <RecentActivity state={{ status: "success", activities: manyActivities(14) }} />,
   play: async ({ canvasElement }) => {
     const list = await within(canvasElement).findByRole("list", { name: "Actividad reciente" });
+    await expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Mostrar 6 más" }));
     await expect(within(list).getAllByRole("listitem")).toHaveLength(10);
   },
 };
@@ -191,7 +274,7 @@ export const RecentActivityEmpty: Story = {
   render: () => <RecentActivity state={{ status: "success", activities: [] }} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(/Todavía no hay actividad/)).toBeVisible();
+    await expect(await canvas.findByText(/Sin novedades/)).toBeVisible();
     await expect(canvas.queryByRole("link", { name: "Ver toda la actividad" })).toBeNull();
   },
 };
@@ -222,18 +305,20 @@ export const FeedWithMore: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("tab", { name: "Requieren acción" })).toBeVisible();
+    await expect(await canvas.findByRole("tab", { name: /^Pendientes/ })).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Hoy" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Ayer" })).toBeVisible();
-    await userEvent.click(canvas.getByRole("tab", { name: "Requieren acción" }));
-    await expect(canvas.getByRole("tab", { name: "Requieren acción" })).toHaveAttribute(
+    await userEvent.click(canvas.getByRole("button", { name: "Por competición" }));
+    await expect(canvas.getByRole("button", { name: /^Copa Primavera/ })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Cronología" }));
+    await userEvent.click(canvas.getByRole("tab", { name: /^Pendientes/ }));
+    await expect(canvas.getByRole("tab", { name: /^Pendientes/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await expect(await canvas.findByText("Resolver disputa")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Resolver disputa")).toBeVisible());
     await expect(canvas.queryByText("Competición publicada")).toBeNull();
     await userEvent.click(canvas.getByRole("tab", { name: "Inscripciones" }));
-    await expect(await canvas.findByText("Revisar inscripción")).toBeVisible();
+    await waitFor(() => expect(canvas.getByText("Revisar inscripción")).toBeVisible());
   },
 };
 
@@ -385,19 +470,47 @@ function Unsubscribe({
   return (
     <QueryClientProvider client={client}>
       <Harness>
-        <div {...applyProps(styles.card)}>
-          <EmailUnsubscribePage token={token} unsubscribe={unsubscribe} />
-        </div>
+        <EmailUnsubscribePage token={token} unsubscribe={unsubscribe} />
       </Harness>
     </QueryClientProvider>
   );
 }
 
 export const EmailUnsubscribeConfirm: Story = {
+  parameters: { layout: "fullscreen" },
   render: () => <Unsubscribe token="tok-story" unsubscribe={unsubscribed} />,
 };
 
+export const EmailUnsubscribeSuccess: Story = {
+  ...EmailUnsubscribeConfirm,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Desactivar avisos" }));
+    await expect(await canvas.findByRole("status")).toHaveTextContent(
+      "Avisos informativos desactivados",
+    );
+  },
+};
+
+export const EmailUnsubscribeError: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <Unsubscribe
+      token="tok-story"
+      unsubscribe={async () => {
+        throw new Error("Offline");
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Desactivar avisos" }));
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible());
+  },
+};
+
 export const EmailUnsubscribeInvalidLink: Story = {
+  parameters: { layout: "fullscreen" },
   render: () => <Unsubscribe token={null} unsubscribe={unsubscribed} />,
 };
 
@@ -445,7 +558,7 @@ export const PlayerActivityFull: Story = {
       personal
       state={{
         status: "success",
-        activities: personalPendingFixture,
+        activities: personalTimelineFixture,
         hasMore: true,
         loadingMore: false,
         loadMore: noop,
@@ -456,19 +569,28 @@ export const PlayerActivityFull: Story = {
     const canvas = within(canvasElement);
     const all = await canvas.findByRole("tab", { name: "Todas" });
     await expect(canvas.getByRole("heading", { name: "Hoy" })).toBeVisible();
+    await expect(canvas.getByText("Resultado oficial")).toBeVisible();
     all.focus();
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+    await expect(canvas.getByRole("tab", { name: "Pendientes" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(canvas.queryByText("Resultado oficial")).toBeNull();
     await userEvent.keyboard("{ArrowRight}{Enter}");
     await expect(canvas.getByRole("tab", { name: "Partidos" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await expect(canvas.queryByText("Responder invitación")).toBeNull();
-    await expect(canvas.getByRole("link", { name: /Confirmar selección/ })).toHaveAttribute(
+    await expect(canvas.queryByText("Invitación de equipo")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: /Confirmar selección/ }));
+    await expect(canvas.getByRole("link", { name: "Revisar selección" })).toHaveAttribute(
       "href",
       "/orgs/org-1/competitions/cmp-1/encounters/enc-1?from=player-matches",
     );
     await userEvent.click(canvas.getByRole("tab", { name: "Invitaciones" }));
-    await expect(canvas.getByRole("link", { name: /Responder invitación/ })).toHaveAttribute(
+    await userEvent.click(canvas.getByRole("button", { name: /Invitación de equipo/ }));
+    await expect(canvas.getByRole("link", { name: "Ver invitación" })).toHaveAttribute(
       "href",
       "/invitations",
     );

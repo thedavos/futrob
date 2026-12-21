@@ -1,5 +1,12 @@
-import { useInfiniteQuery, useQuery, type InfiniteData } from "@tanstack/react-query";
-import type { ListActivitiesResponse } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
+import {
+  infiniteQueryOptions,
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+} from "@tanstack/react-query";
+import type { ActivityEntryDto, ListActivitiesResponse } from "@futrob/api-contracts";
+import type { ConnectionRead } from "@/shared/presentation/connection/connection-scope.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { activityBrowserClient } from "./activity-browser-client.ts";
 import {
@@ -12,15 +19,21 @@ import {
 
 const openActions = { status: "open", requiresAction: true } as const;
 
-function feedKey(source: ActivityFeedSource, onlyPending: boolean) {
+function feedFilters(source: ActivityFeedSource, onlyPending: boolean) {
   const filters = onlyPending ? openActions : {};
+  return source.kind === "organization" && source.competitionId !== undefined
+    ? { ...filters, competitionId: source.competitionId }
+    : filters;
+}
+
+function feedKey(source: ActivityFeedSource, filters: ReturnType<typeof feedFilters>) {
   return source.kind === "organization"
     ? queryKeys.activities.organizationFeed(source.organizationId, filters)
     : queryKeys.activities.mineFeed(filters);
 }
 
 export function useRecentActivityQuery(source: ActivityFeedSource) {
-  const query = { limit: RECENT_ACTIVITY_LIMIT };
+  const query = { ...feedFilters(source, false), limit: RECENT_ACTIVITY_LIMIT };
   return useQuery({
     queryKey:
       source.kind === "organization"
@@ -34,18 +47,18 @@ export function useRecentActivityQuery(source: ActivityFeedSource) {
   });
 }
 
-export function useActivityFeedQuery(source: ActivityFeedSource, onlyPending = false) {
-  return useInfiniteQuery<
+export function activityFeedOptions(source: ActivityFeedSource, onlyPending: boolean) {
+  const filters = feedFilters(source, onlyPending);
+  return infiniteQueryOptions<
     ListActivitiesResponse,
     Error,
     InfiniteData<ListActivitiesResponse>,
     ReturnType<typeof feedKey>,
     string | undefined
   >({
-    queryKey: feedKey(source, onlyPending),
+    queryKey: feedKey(source, filters),
     queryFn: ({ pageParam }) => {
-      const base = { limit: ACTIVITY_FEED_PAGE_SIZE, cursor: pageParam };
-      const query = onlyPending ? { ...base, ...openActions } : base;
+      const query = { ...filters, limit: ACTIVITY_FEED_PAGE_SIZE, cursor: pageParam };
       return source.kind === "organization"
         ? activityBrowserClient.listForOrganization(source.organizationId, query)
         : activityBrowserClient.listMine(query);
@@ -54,6 +67,14 @@ export function useActivityFeedQuery(source: ActivityFeedSource, onlyPending = f
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     retry: false,
   });
+}
+
+export function useActivityFeedQuery(
+  source: ActivityFeedSource,
+  onlyPending = false,
+  enabled = true,
+) {
+  return useInfiniteQuery({ ...activityFeedOptions(source, onlyPending), enabled });
 }
 
 /**
@@ -85,4 +106,71 @@ export function usePendingActivitiesQuery(source: PendingActivitySource) {
           }),
     staleTime: 30_000,
   });
+}
+
+export type ActivityFeedState =
+  | { readonly status: "pending" }
+  | { readonly status: "forbidden" }
+  | { readonly status: "error"; readonly retry: () => void }
+  | {
+      readonly status: "success";
+      readonly updatedAt?: number;
+      readonly fetching?: boolean;
+      readonly activities: readonly ActivityEntryDto[];
+      readonly hasMore: boolean;
+      readonly hasLoadedMore?: boolean;
+      readonly loadingMore: boolean;
+      readonly retryRefresh?: () => void;
+      readonly retry?: () => void;
+      readonly loadMore: () => void;
+    };
+
+/** Keep pagination errors with their cursor at the bottom of the timeline. */
+export function activityConnectionRead(
+  state: ActivityFeedState,
+  message: string,
+): ConnectionRead | undefined {
+  switch (state.status) {
+    case "success":
+      return {
+        updatedAt: state.updatedAt,
+        fetching: state.fetching,
+        failure: state.retryRefresh ? { retry: state.retryRefresh } : undefined,
+      };
+    case "pending":
+      return { fetching: true };
+    case "error":
+      return { failure: { message, retry: state.retry } };
+    case "forbidden":
+      return undefined;
+  }
+}
+
+export function useActivityFeedState(
+  source: ActivityFeedSource,
+  onlyPending: boolean,
+  enabled = true,
+): ActivityFeedState {
+  const query = useActivityFeedQuery(source, onlyPending, enabled);
+  if (query.isPending) {
+    return { status: "pending" };
+  }
+  if (query.error instanceof FutrobApiError && [401, 403].includes(query.error.status)) {
+    return { status: "forbidden" };
+  }
+  if (!query.data) {
+    return { status: "error", retry: () => void query.refetch() };
+  }
+  return {
+    status: "success",
+    updatedAt: query.dataUpdatedAt,
+    fetching: query.isFetching,
+    retryRefresh: query.isRefetchError ? () => void query.refetch() : undefined,
+    retry: query.isFetchNextPageError ? () => void query.fetchNextPage() : undefined,
+    activities: query.data.pages.flatMap((page) => page.activities),
+    hasMore: query.hasNextPage,
+    hasLoadedMore: query.data.pages.length > 1,
+    loadingMore: query.isFetchingNextPage,
+    loadMore: () => void query.fetchNextPage(),
+  };
 }

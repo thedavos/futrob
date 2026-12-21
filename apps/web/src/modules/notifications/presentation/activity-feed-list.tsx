@@ -27,7 +27,7 @@ const styles = stylex.create({
   detail: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" },
   interactive: {
     paddingInline: "0.5rem",
-    marginInline: "-0.5rem",
+
     backgroundColor: { default: null, ":hover": colors.muted },
     transitionProperty: "background-color",
     transitionDuration: "var(--duration-fast)",
@@ -47,11 +47,7 @@ const styles = stylex.create({
     color: colors.foreground,
     textDecorationLine: "none",
     borderRadius: "var(--corner-md)",
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
+    outlineOffset: -2,
   },
   icon: {
     display: "flex",

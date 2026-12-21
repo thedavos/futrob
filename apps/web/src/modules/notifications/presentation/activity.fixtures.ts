@@ -30,11 +30,12 @@ function activity(overrides: Partial<ActivityEntryDto> & Pick<ActivityEntryDto, 
 export const organizationActivityFixture: readonly ActivityEntryDto[] = [
   activity({
     id: "published",
+    competitionId: "cmp-2",
     kind: "competition_published",
     status: "closed",
     requiresAction: false,
     resourceType: "competition",
-    resourceId: "cmp-1",
+    resourceId: "cmp-2",
     subject: {
       competitionName: "Copa Primavera",
       encounterLabel: null,
@@ -169,6 +170,21 @@ export const personalPendingFixture: readonly ActivityEntryDto[] = [
     openedAt: "2026-10-04T12:00:00.000Z",
     lastEventAt: "2026-10-04T12:00:00.000Z",
   }),
+];
+
+export const personalTimelineFixture: readonly ActivityEntryDto[] = [
+  ...personalPendingFixture.slice(0, 2),
+  activity({
+    id: "official",
+    audience: "team",
+    kind: "official_result",
+    requiresAction: false,
+    status: "closed",
+    closedAt: "2026-10-06T16:00:00.000Z",
+    lastEventAt: "2026-10-06T16:00:00.000Z",
+    openedAt: "2026-10-06T16:00:00.000Z",
+  }),
+  ...personalPendingFixture.slice(2),
 ];
 
 export function manyActivities(count: number): readonly ActivityEntryDto[] {
