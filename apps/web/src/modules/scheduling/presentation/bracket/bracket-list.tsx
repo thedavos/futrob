@@ -1,3 +1,4 @@
+import { MatchDigit, MatchMarker } from "@/shared/presentation/match-score.tsx";
 import { Link } from "@tanstack/react-router";
 import type { ComponentProps } from "react";
 import { applyStyles, Badge, Caption, Heading, Text, vis } from "@futrob/ui";
@@ -77,7 +78,7 @@ export function BracketList({
           </section>
         );
       })}
-      {stage.champion ? (
+      {stage.nodes.some((node) => node.isFinal) ? (
         <section aria-labelledby={championHeadingId} {...applyStyles(styles.listRound)}>
           <Heading as="h3" id={championHeadingId}>
             {t("bracket.champion.title")}
@@ -140,13 +141,15 @@ function BracketListRow({
         {homeScore && awayScore ? (
           <>
             <span aria-hidden="true" {...applyStyles(styles.scoreCell)}>
-              <span {...applyStyles(winner === "home" && styles.scoreLeader)}>
-                {homeScore.goals}
-              </span>
-              <span {...applyStyles(styles.scoreLegs)}>–</span>
-              <span {...applyStyles(winner === "away" && styles.scoreLeader)}>
-                {awayScore.goals}
-              </span>
+              <MatchMarker size="inline">
+                <MatchDigit side="home" lead={winner === "home"}>
+                  {homeScore.goals}
+                </MatchDigit>
+                <span {...applyStyles(styles.scoreLegs)}>–</span>
+                <MatchDigit side="away" lead={winner === "away"}>
+                  {awayScore.goals}
+                </MatchDigit>
+              </MatchMarker>
             </span>
             {spokenScore ? <span {...applyStyles(vis.srOnly)}>{spokenScore}</span> : null}
           </>

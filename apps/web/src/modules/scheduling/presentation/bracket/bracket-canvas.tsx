@@ -1,7 +1,12 @@
+import { MatchDigit } from "@/shared/presentation/match-score.tsx";
+import { useState, useRef } from "react";
+import trophy from "@/assets/trophy-cup.webp";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
 import { Link } from "@tanstack/react-router";
 import {
   CalendarBlankIcon,
-  CaretRightIcon,
+  CheckIcon,
+  ArrowRightIcon,
   ClockIcon,
   HourglassIcon,
   MinusCircleIcon,
@@ -28,6 +33,7 @@ import {
   type StageProps,
 } from "./bracket-page-shared.ts";
 import {
+  bracketInitialRound,
   bracketNodeStatus,
   bracketSideScore,
   bracketWinner,
@@ -54,108 +60,174 @@ export function BracketCanvas({
   t,
   teamId,
 }: StageProps & { readonly championName: string | null }) {
-  const { nodeWidth, championWidth } = BRACKET_GEOMETRY;
+  const { nodeWidth } = BRACKET_GEOMETRY;
+  const [choice, setChoice] = useState<string | null>(null);
+  const roundButtons = useRef<HTMLDivElement>(null);
+  const active = stage.columns.findIndex((col) => col.round.id === choice);
+  const selected = active >= 0 ? active : bracketInitialRound(stage, results, teamId);
+  const next = stage.columns[selected + 1];
+  // With only a final or two semifinals, the trophy fits below the card.
+  const short = stage.columns.length <= 2;
+  const width = (value: number) => `${(value / stage.width) * 100}%`;
   const nodesById = new Map(stage.nodes.map((node) => [node.encounter.id, node]));
   return (
-    <div
-      {...applyStyles(
-        styles.canvas,
-        styles.canvasSize(px(stage.width), px(stage.height + BRACKET_HEADINGS_HEIGHT)),
-      )}
-    >
-      <svg
-        aria-hidden="true"
-        height={stage.height}
-        viewBox={`0 0 ${stage.width} ${stage.height}`}
-        width={stage.width}
-        {...applyStyles(styles.wires, styles.at("0px", px(BRACKET_HEADINGS_HEIGHT)))}
+    <>
+      <div
+        ref={roundButtons}
+        role="group"
+        aria-label={t("bracket.roundPicker")}
+        {...applyStyles(styles.rounds)}
       >
-        {stage.wires.map((wire) => (
-          <path
-            key={wire.id}
-            d={wire.path}
-            data-slot="bracket-wire"
-            data-state={wire.state}
-            {...applyStyles(...wireStyles(wire, nodesById, teamId))}
-          />
-        ))}
-        {stage.champion ? (
-          <path
-            d={stage.champion.path}
-            {...applyStyles(styles.wire, !championName && styles.wirePending)}
-          />
-        ) : null}
-      </svg>
-      {stage.columns.map((column, columnIndex) => {
-        const headingId = `${stage.id}:column:${columnIndex}`;
-        const nodes = stage.nodes.filter((node) => node.columnIndex === columnIndex);
-        return (
-          <section key={column.round.id} aria-labelledby={headingId}>
-            <div
-              {...applyStyles(
-                styles.columnHeading,
-                styles.nodeWidth(px(nodeWidth)),
-                styles.at(px(column.x), "0px"),
-              )}
-            >
-              <Heading as="h3" id={headingId}>
-                {fixtureRoundLabel(column.round.name, t)}
-              </Heading>
-              <Caption as="p">
-                <time dateTime={column.round.scheduledStartAt}>
-                  {formatters.day.format(new Date(column.round.scheduledStartAt))}
-                </time>
-              </Caption>
-            </div>
-            <ol {...applyStyles(styles.column)}>
-              {nodes.map((node) => (
-                <li
-                  key={node.encounter.id}
-                  {...applyStyles(
-                    styles.node,
-                    styles.nodeWidth(px(nodeWidth)),
-                    styles.at(px(node.x), px(node.y + BRACKET_HEADINGS_HEIGHT)),
-                  )}
-                >
-                  <BracketCard
-                    formatters={formatters}
-                    node={node}
-                    result={results?.get(node.encounter.id)}
-                    scope={scope}
-                    t={t}
-                    teamId={teamId}
-                  />
-                </li>
-              ))}
-            </ol>
-          </section>
-        );
-      })}
-      {stage.champion ? (
-        <div
-          {...applyStyles(
-            styles.champion,
-            styles.nodeWidth(px(championWidth)),
-            styles.at(px(stage.champion.x), px(stage.champion.y + BRACKET_HEADINGS_HEIGHT)),
-          )}
-        >
-          <TrophyIcon
-            aria-hidden="true"
-            weight={championName ? "fill" : "regular"}
-            {...applyStyles(styles.championIcon, championName !== null && styles.championIconWon)}
-          />
-          <Caption as="p">{t("bracket.champion.title")}</Caption>
-          <Text
-            as="p"
-            className={styles.championName}
-            tone={championName ? "default" : "muted"}
-            weight={championName ? "semibold" : "medium"}
+        {stage.columns.map(({ round }, index) => (
+          <button
+            type="button"
+            key={round.id}
+            aria-pressed={index === selected}
+            aria-label={fixtureRoundLabel(round.name, t)}
+            onClick={() => setChoice(round.id)}
+            {...applyStyles(
+              typography.label,
+              styles.roundButton,
+              index === selected && styles.currentRound,
+            )}
           >
-            {championName ?? t("bracket.champion.pending")}
-          </Text>
-        </div>
-      ) : null}
-    </div>
+            {round.name.kind === "quarterfinal"
+              ? t("bracket.quarters")
+              : round.name.kind === "roundOf16"
+                ? t("bracket.octavos")
+                : fixtureRoundLabel(round.name, t)}
+            <Caption as="span" className={index === selected ? styles.currentDate : undefined}>
+              {formatters.day.format(new Date(round.scheduledStartAt))}
+            </Caption>
+          </button>
+        ))}
+      </div>
+      <div
+        {...applyStyles(
+          styles.canvas,
+          styles.canvasSize(
+            px(stage.width),
+            px(stage.height + BRACKET_HEADINGS_HEIGHT + (short ? 130 : 0)),
+            px(stage.width * 1.6),
+          ),
+        )}
+      >
+        <svg
+          aria-hidden="true"
+          height={stage.height}
+          viewBox={`0 0 ${stage.width} ${stage.height}`}
+          width="100%"
+          preserveAspectRatio="none"
+          {...applyStyles(styles.wires, styles.at("0px", px(BRACKET_HEADINGS_HEIGHT)))}
+        >
+          {stage.wires.map((wire) => (
+            <path
+              key={wire.id}
+              d={wire.path}
+              vectorEffect="non-scaling-stroke"
+              data-slot="bracket-wire"
+              data-state={wire.state}
+              {...applyStyles(...wireStyles(wire, nodesById, teamId))}
+            />
+          ))}
+        </svg>
+        {stage.columns.map((column, columnIndex) => {
+          const headingId = `${stage.id}:column:${columnIndex}`;
+          const nodes = stage.nodes
+            .filter((node) => node.columnIndex === columnIndex)
+            .sort((a, b) => a.y - b.y);
+          return (
+            <section
+              key={column.round.id}
+              aria-labelledby={headingId}
+              {...applyStyles(columnIndex !== selected && styles.inactive)}
+            >
+              <div
+                {...applyStyles(
+                  styles.columnHeading,
+                  styles.nodeWidth(width(nodeWidth)),
+                  styles.at(width(column.x), "0px"),
+                )}
+              >
+                <Heading as="h3" className={styles.roundHeading} id={headingId}>
+                  {nodes[0]?.isFinal && <TrophyIcon aria-hidden size={15} />}
+                  {fixtureRoundLabel(column.round.name, t)}
+                </Heading>
+                <Caption as="p">
+                  <time dateTime={column.round.scheduledStartAt}>
+                    {formatters.day.format(new Date(column.round.scheduledStartAt))}
+                  </time>
+                </Caption>
+              </div>
+              <ol {...applyStyles(styles.column)}>
+                {nodes.map((node) => (
+                  <li
+                    key={node.encounter.id}
+                    {...applyStyles(
+                      styles.node,
+                      styles.nodeWidth(width(nodeWidth)),
+                      styles.at(width(node.x), px(node.y + BRACKET_HEADINGS_HEIGHT)),
+                    )}
+                  >
+                    {node.isFinal && (
+                      <div {...applyStyles(styles.champion, short && styles.shortChampion)}>
+                        <img
+                          src={trophy}
+                          alt=""
+                          data-outline="none"
+                          {...applyStyles(styles.championIcon)}
+                        />
+                        <div {...applyStyles(styles.prize)}>
+                          <Caption as="span">{t("bracket.champion.title")}</Caption>
+                          <Text
+                            as="span"
+                            look="caption"
+                            tone={championName ? "default" : "muted"}
+                            truncate
+                          >
+                            {championName ?? t("bracket.champion.pending")}
+                          </Text>
+                        </div>
+                      </div>
+                    )}
+                    <BracketCard
+                      formatters={formatters}
+                      node={node}
+                      result={results?.get(node.encounter.id)}
+                      scope={scope}
+                      t={t}
+                      teamId={teamId}
+                    />
+                    {node.isFinal && (
+                      <span {...applyStyles(typography.caption, styles.finalDate)}>
+                        <time dateTime={node.encounter.scheduledStartAt}>
+                          {formatters.kickoff.format(new Date(node.encounter.scheduledStartAt))}
+                        </time>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          );
+        })}
+      </div>
+      {next && (
+        <button
+          type="button"
+          {...applyStyles(typography.label, styles.nextRound)}
+          onClick={() => {
+            setChoice(next.round.id);
+            roundButtons.current?.querySelectorAll("button")[selected + 1]?.focus();
+          }}
+        >
+          {t("bracket.next", {
+            round: fixtureRoundLabel(next.round.name, t).toLocaleLowerCase(t.locale),
+          })}
+          <ArrowRightIcon aria-hidden size={16} />
+        </button>
+      )}
+    </>
   );
 }
 
@@ -174,7 +246,12 @@ function wireStyles(
       matchesTeam(target.encounter, teamId);
     return [styles.wire, followed ? styles.wireFollowed : styles.wireQuiet];
   }
-  return [styles.wire, wire.state === "pending" && styles.wirePending];
+  const target = nodesById.get(wire.targetId)?.encounter[wire.side];
+  return [
+    styles.wire,
+    wire.state === "pending" && styles.wirePending,
+    target && "pendingTie" in target && target.pendingTie !== null && styles.wireTie,
+  ];
 }
 
 function BracketCard({
@@ -211,11 +288,15 @@ function BracketCard({
     home,
     away,
     kickoff,
-    status: spokenStatus,
+    status:
+      encounter.officialMatchCount === 2
+        ? `${t("bracket.twoLegs")}. ${spokenStatus}`
+        : spokenStatus,
   });
   const StatusIcon = STATUS_ICON[status];
   return (
     <Link
+      title={label}
       aria-label={dimmed ? `${label} ${t("bracket.node.outsideFilter")}` : label}
       params={{
         orgId: scope.organizationId,
@@ -223,32 +304,16 @@ function BracketCard({
         encounterId: encounter.id,
       }}
       to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-      {...applyStyles(styles.card, dimmed && styles.cardDimmed)}
+      {...applyStyles(
+        styles.card,
+        node.isFinal && styles.finalCard,
+        status === "tie" && styles.tieCard,
+        teamId !== null && !dimmed && styles.followedCard,
+        dimmed && styles.cardDimmed,
+      )}
     >
-      <span {...applyStyles(styles.cardMeta)}>
-        <Caption as="span">
-          {encounter.officialMatchCount === 2
-            ? `${t("bracket.node.number", { number: node.position })} · ${t("bracket.twoLegs")}`
-            : t("bracket.node.number", { number: node.position })}
-        </Caption>
-        <Caption as="span">
-          <time dateTime={encounter.scheduledStartAt}>
-            {formatters.day.format(new Date(encounter.scheduledStartAt))}
-          </time>
-        </Caption>
-      </span>
-      {(["home", "away"] as const).map((side) => (
-        <SideRow
-          key={side}
-          label={side === "home" ? home : away}
-          node={node}
-          score={side === "home" ? homeScore : awayScore}
-          side={side}
-          teamId={teamId}
-          winner={winner}
-        />
-      ))}
-      <span {...applyStyles(styles.cardFooter)}>
+      <span {...applyStyles(styles.cardMeta, status === "tie" && styles.tieMeta)}>
+        <Caption as="span">{t("bracket.node.number", { number: node.position })}</Caption>
         <span
           {...applyStyles(
             typography.caption,
@@ -260,8 +325,19 @@ function BracketCard({
           <StatusIcon aria-hidden="true" {...applyStyles(styles.statusIcon)} />
           {statusLabel}
         </span>
-        <CaretRightIcon aria-hidden="true" {...applyStyles(styles.openIcon)} />
       </span>
+      {(["home", "away"] as const).map((side) => (
+        <SideRow
+          key={side}
+          label={side === "home" ? home : away}
+          node={node}
+          score={side === "home" ? homeScore : awayScore}
+          side={side}
+          teamId={teamId}
+          winner={winner}
+          t={t}
+        />
+      ))}
     </Link>
   );
 }
@@ -273,7 +349,9 @@ function SideRow({
   side,
   teamId,
   winner,
+  t,
 }: {
+  readonly t: Translator;
   readonly label: string;
   readonly node: BracketNode;
   readonly score: ReturnType<typeof bracketSideScore>;
@@ -287,19 +365,34 @@ function SideRow({
   const out = winner !== null && winner !== side;
   return (
     <span {...applyStyles(styles.sideRow, followed && styles.sideRowFollowed)}>
+      {known ? (
+        <WorkspaceClubCrest imageUrl={null} name={label} className={styles.crest} />
+      ) : (
+        <span aria-hidden {...applyStyles(styles.unknown)}>
+          {slot.kind === "bye" ? "–" : "?"}
+        </span>
+      )}
       <Text
         as="span"
         tone={out ? "tertiary" : known ? "default" : "muted"}
         truncate
         weight={followed || winner === side ? "bold" : known ? "semibold" : "medium"}
       >
-        {label}
+        {"pendingTie" in slot && slot.pendingTie
+          ? t("bracket.tie.slot")
+          : slot.kind === "winner" && slot.from?.round.kind === "semifinal"
+            ? t("bracket.semiWinner", { number: slot.from.order })
+            : label}
       </Text>
       {/* Byes and unplayed Encounters keep the cell empty: no invented score. */}
       <span aria-hidden="true" {...applyStyles(styles.scoreCell, out && styles.scoreOut)}>
         {score?.legs ? <span {...applyStyles(styles.scoreLegs)}>({score.legs})</span> : null}
         {score ? (
-          <span {...applyStyles(winner === side && styles.scoreLeader)}>{score.goals}</span>
+          <MatchDigit side={side} lead={winner === side} bracket>
+            {score.goals}
+          </MatchDigit>
+        ) : winner === side ? (
+          <CheckIcon aria-hidden size={14} {...applyStyles(styles.scoreLeader)} />
         ) : null}
       </span>
     </span>

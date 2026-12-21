@@ -13,15 +13,12 @@ const BRACKET_STAGE_KINDS: ReadonlySet<FixtureStageKind> = new Set(["knockout", 
 
 /** Canvas units in CSS pixels. Wires and nodes share them, so lines meet the cards exactly. */
 export const BRACKET_GEOMETRY = {
-  nodeWidth: 224,
-  nodeHeight: 136,
-  rowGap: 40,
-  columnGap: 64,
-  /** Lines enter a card at its home or away row, this far above or below its centre. */
-  sideOffset: 18,
-  /** The champion slot after the final. */
-  championWidth: 168,
-  championGap: 48,
+  nodeWidth: 208,
+  nodeHeight: 96,
+  rowGap: 12,
+  columnGap: 40,
+  /** Offset from the middle of a card to the two incoming lines. */
+  sideOffset: 16,
 } as const;
 
 export type BracketSideKey = "home" | "away";
@@ -54,14 +51,6 @@ export type BracketWire = {
   readonly path: string;
 };
 
-/** Where the final's winner lands, to the right of the final. */
-export type BracketChampion = {
-  readonly finalId: string;
-  readonly x: number;
-  readonly y: number;
-  readonly path: string;
-};
-
 export type BracketColumn = {
   readonly round: FixtureRoundView;
   readonly x: number;
@@ -73,7 +62,7 @@ export type BracketStageLayout = {
   readonly columns: readonly BracketColumn[];
   readonly nodes: readonly BracketNode[];
   readonly wires: readonly BracketWire[];
-  readonly champion: BracketChampion | null;
+
   readonly width: number;
   readonly height: number;
   readonly encounterCount: number;
@@ -136,7 +125,7 @@ export function layoutBracketStage(
   });
   const byId = new Map(placed.map((node) => [node.encounter.id, node]));
 
-  const wires: BracketWire[] = [];
+  const connections: Connection[] = [];
   const advanced = new Map<string, BracketSideKey>();
   let unlinkedWinnerCount = 0;
   for (const target of placed) {
@@ -147,7 +136,7 @@ export function layoutBracketStage(
         const source = teamSource(slot.teamId, target.columnIndex, placed);
         if (!source) continue;
         advanced.set(source.node.encounter.id, source.side);
-        wires.push(wire(source.node, target, side, "advanced"));
+        connections.push({ source: source.node, target, side, state: "advanced" });
         continue;
       }
       if (slot.kind !== "winner") continue;
@@ -157,25 +146,33 @@ export function layoutBracketStage(
         unlinkedWinnerCount += 1;
         continue;
       }
-      wires.push(wire(source, target, side, "pending"));
+      connections.push({ source, target, side, state: "pending" });
     }
   }
 
+  // Walk backwards so each branch stays together even when the fixture seeds
+  // non-adjacent winners. The list and encounter numbers retain fixture order.
+  const destinations = new Map(connections.map((c) => [c.source.encounter.id, c]));
+  for (let index = lastColumn - 1; index >= 0; index--) {
+    const column = placed.filter((n) => n.columnIndex === index);
+    const slots = column.map((n) => n.y);
+    const order = (node: PlacedNode) => {
+      const link = destinations.get(node.encounter.id);
+      return link ? link.target.y + (link.side === "home" ? -1 : 1) : node.y;
+    };
+    column
+      .sort((a, b) => order(a) - order(b))
+      .forEach((node, j) => {
+        node.y = slots[j]!;
+      });
+  }
+  const wires = connections.map(({ source, target, side, state }) =>
+    wire(source, target, side, state),
+  );
   const nodes: BracketNode[] = placed.map((node) => ({
     ...node,
     advanced: advanced.get(node.encounter.id) ?? null,
   }));
-  const final = nodes.find((node) => node.isFinal);
-  const drawWidth = columns.length * nodeWidth + (columns.length - 1) * columnGap;
-  const champion: BracketChampion | null = final
-    ? {
-        finalId: final.encounter.id,
-        x: drawWidth + BRACKET_GEOMETRY.championGap,
-        y: final.y,
-        path: `M${drawWidth} ${final.y} H${drawWidth + BRACKET_GEOMETRY.championGap}`,
-      }
-    : null;
-
   const encounters = nodes.map((node) => node.encounter);
   return {
     id: stage.id,
@@ -183,8 +180,7 @@ export function layoutBracketStage(
     columns,
     nodes,
     wires,
-    champion,
-    width: champion ? champion.x + BRACKET_GEOMETRY.championWidth : drawWidth,
+    width: columns.length * nodeWidth + (columns.length - 1) * columnGap,
     height,
     encounterCount: encounters.length,
     byeCount: encounters.filter((e) => isBye(e.home) || isBye(e.away)).length,
@@ -244,6 +240,11 @@ function teamSource(
   }
   return null;
 }
+
+type Connection = Pick<BracketWire, "side" | "state"> & {
+  readonly source: PlacedNode;
+  readonly target: PlacedNode;
+};
 
 function wire(
   source: PlacedNode,

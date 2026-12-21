@@ -6,6 +6,7 @@ import {
 import type { FixtureEncounterView } from "../competition-fixture-view.ts";
 import {
   isEncounterOpen,
+  matchesTeam,
   isEncounterWithBye,
   type BracketNode,
   type BracketSideKey,
@@ -84,7 +85,7 @@ export function bracketChampionName(
   stage: BracketStageLayout,
   results: BracketResults,
 ): string | null {
-  const final = stage.nodes.find((node) => node.encounter.id === stage.champion?.finalId);
+  const final = stage.nodes.find((node) => node.isFinal);
   if (!final) return null;
   const winner = bracketWinner(final, results?.get(final.encounter.id));
   const side = winner ? final.encounter[winner] : null;
@@ -142,6 +143,27 @@ export function bracketStatusCounts(
     else if (status !== "bye") upcoming += 1;
   }
   return { official, awaiting_result: awaiting, upcoming };
+}
+
+/** A selected club opens at its latest appearance. Otherwise prioritise unresolved ties. */
+export function bracketInitialRound(
+  stage: BracketStageLayout,
+  results: BracketResults,
+  teamId: string | null,
+): number {
+  if (teamId) {
+    const followed = stage.nodes.filter((node) => matchesTeam(node.encounter, teamId)).at(-1);
+    if (followed) return followed.columnIndex;
+  }
+  const pending = stage.nodes.find((node) => hasPendingTie(node.encounter));
+  if (pending) return pending.columnIndex;
+  const unfinished = stage.nodes.find(
+    (node) =>
+      !node.advanced &&
+      !isEncounterWithBye(node.encounter) &&
+      results?.get(node.encounter.id)?.status !== "official",
+  );
+  return unfinished?.columnIndex ?? stage.columns.length - 1;
 }
 
 function hasPendingTie({ home, away }: FixtureEncounterView): boolean {
