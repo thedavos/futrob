@@ -283,6 +283,25 @@ export const Pro: Story = {
   },
 };
 
+export const InspectUsage: Story = {
+  name: "Pro · Comparar cupos",
+  args: { scenario: "pro" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "5 formatos de competición" }));
+    const dialog = await within(document.body).findByRole("dialog", {
+      name: "5 formatos de competición",
+    });
+    await waitFor(() => expect(within(dialog).getByText("Sistema suizo")).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+    await userEvent.click(canvas.getByRole("button", { name: "Competiciones activas" }));
+    const comparison = canvas.getByRole("region", { name: "Competiciones activas" });
+    await expect(within(comparison).getByText("Sin límite")).toBeVisible();
+  },
+};
+
 export const ProEnglishNarrow: Story = {
   name: "Pro · EN 360",
   args: { scenario: "pro", locale: "en", narrow: true },

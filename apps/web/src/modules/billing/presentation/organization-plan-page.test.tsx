@@ -198,9 +198,9 @@ describe("organization plan page", () => {
     expect(within(comparison).queryByRole("button", { name: /Solicitar/ })).toBeNull();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const country = screen.getByLabelText(/País de facturación/);
-    await user.clear(country);
-    await user.type(country, "br");
+    await user.click(screen.getByRole("combobox", { name: /País de facturación/ }));
+    await user.type(await screen.findByPlaceholderText("Buscar país"), "brasil");
+    await user.click(screen.getByRole("option", { name: "Brasil" }));
     await user.click(await screen.findByRole("button", { name: "Comparar y solicitar plan" }));
     const manual = await screen.findByRole("dialog", { name: "Comparar planes" });
     expect(await within(manual).findByRole("button", { name: "Solicitar Pro" })).toBeTruthy();
@@ -299,6 +299,80 @@ describe("organization plan page", () => {
       .getByRole("progressbar", { name: "Competiciones activas" })
       .querySelector("[data-slot='progress-indicator']");
     expect(compsIndicator?.getAttribute("data-tone")).toBe("danger");
+  });
+
+  it("compares the selected allowance against published plans and keeps the effective quota for the current plan", async () => {
+    const user = userEvent.setup();
+    serve({
+      allowed: true,
+      plan: () =>
+        Response.json({
+          ...proPlanFixture,
+          quotas: [{ ...proPlanFixture.quotas[0]!, limit: 415 }],
+        }),
+    });
+    renderRoute();
+    const competitions = await screen.findByRole("button", { name: "Competiciones activas" });
+    await user.click(competitions);
+    const region = await screen.findByRole("region", { name: "Competiciones activas" });
+    expect(await within(region).findByText("Sin límite")).toBeTruthy();
+    expect(within(region).getByText("1")).toBeTruthy();
+    expect(within(region).getByText("5")).toBeTruthy();
+    const sync = screen.getByRole("button", { name: "Sincronizaciones con EA este mes" });
+    await user.click(sync);
+    expect(competitions.getAttribute("aria-expanded")).toBe("false");
+    const comparison = within(
+      screen.getByRole("region", { name: "Sincronizaciones con EA este mes" }),
+    );
+    expect(comparison.getByText("415")).toBeTruthy();
+    expect(comparison.queryByText("600")).toBeNull();
+    expect(comparison.getByText(/Uso justo/)).toBeTruthy();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("region", { name: "Sincronizaciones con EA este mes" })).toBeNull();
+    expect(document.activeElement).toBe(sync);
+  });
+
+  it("keeps the usage visible and retries a failed public comparison in place", async () => {
+    const user = userEvent.setup();
+    let ready = false;
+    serve({
+      allowed: true,
+      plan: () => Response.json(proPlanFixture),
+      publicPlans: () =>
+        ready
+          ? Response.json({ plans: publicPlansFixture })
+          : Response.json({ code: "api.unavailable" }, { status: 503 }),
+    });
+    renderRoute();
+    await user.click(await screen.findByRole("button", { name: "Staff" }));
+    const region = within(screen.getByRole("region", { name: "Staff" }));
+    const retry = await region.findByRole("button", { name: "Reintentar" });
+    expect(screen.getByText("3 de 10")).toBeTruthy();
+    ready = true;
+    await user.click(retry);
+    expect(await region.findByText("Sin límite")).toBeTruthy();
+    expect(region.getByText("10")).toBeTruthy();
+    expect(region.getByText("2")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /solicitar/i })).toBeNull();
+  });
+
+  it("shows unlimited allowances without meters and keeps monthly EA syncs metered", async () => {
+    serve({
+      allowed: true,
+      plan: () =>
+        Response.json({
+          ...proPlanFixture,
+          plan: publicPlansFixture[2],
+          subscription: { ...proPlanFixture.subscription, planKey: "league" },
+          quotas: [{ ...proPlanFixture.quotas[0]!, limit: 5000, fairUse: true }],
+        }),
+    });
+    renderRoute();
+    expect(await screen.findByText("2 · sin límite")).toBeTruthy();
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+    expect(
+      screen.getByRole("progressbar", { name: "Sincronizaciones con EA este mes" }),
+    ).toBeTruthy();
   });
 
   it("never reads the plan without billing.read", async () => {
@@ -553,7 +627,9 @@ describe("organization plan page", () => {
 
     const row = (pattern: RegExp) => screen.getByText(pattern).closest("li")!;
     expect(row(/Sincronización automática con EA/).textContent).toContain("Incluido");
-    expect(row(/Analíticas premium de equipo y jugador/).textContent).toContain("Próximamente");
+    expect(row(/Analíticas de competición por equipo y jugador/).textContent).toContain(
+      "Próximamente",
+    );
     expect(row(/Analítica de organizador completa/).textContent).toContain("Próximamente");
     expect(row(/Portal público con branding avanzado/).textContent).toContain("Próximamente");
     expect(row(/Notificaciones:/).textContent).toContain("web, email");

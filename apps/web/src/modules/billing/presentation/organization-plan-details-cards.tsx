@@ -1,17 +1,24 @@
-import { Fragment, useId } from "react";
-import { CheckCircleIcon, ClockIcon, MinusCircleIcon } from "@phosphor-icons/react";
+import * as stylex from "@stylexjs/stylex";
+import { useId } from "react";
+import {
+  CaretRightIcon,
+  CaretDownIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  MinusCircleIcon,
+} from "@phosphor-icons/react";
 import type { GetOrganizationPlanResponse, PlanChange } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
   Body,
+  AdaptiveDialog,
+  AdaptiveDialogBody,
+  AdaptiveDialogContent,
+  AdaptiveDialogHeader,
+  AdaptiveDialogTitle,
+  AdaptiveDialogTrigger,
   Caption,
-  Card,
-  CardContent,
-  CardHeader,
   Heading,
-  SectionTitle,
-  Separator,
   Table,
   TableBody,
   TableCell,
@@ -77,6 +84,40 @@ function Feature({ status, label }: { readonly status: FeatureStatus; readonly l
   );
 }
 
+function PlanFormats({
+  formats,
+  title,
+}: {
+  readonly formats: readonly string[];
+  readonly title: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <li {...applyStyles(styles.feature)}>
+      <CheckCircleIcon aria-hidden {...applyStyles(styles.featureIcon, styles.included)} />
+      <AdaptiveDialog>
+        <AdaptiveDialogTrigger {...applyStyles(typography.body, styles.formatButton)}>
+          {title}
+          <CaretRightIcon aria-hidden size={14} />
+        </AdaptiveDialogTrigger>
+        <AdaptiveDialogContent closeLabel={t("billing.compare.close")}>
+          <AdaptiveDialogHeader>
+            <AdaptiveDialogTitle>{title}</AdaptiveDialogTitle>
+          </AdaptiveDialogHeader>
+          <AdaptiveDialogBody>
+            <ul {...applyStyles(styles.formats)}>
+              {formats.map((format) => {
+                const key = PLAN_FORMAT_LABEL.get(format);
+                return <Feature key={format} status="included" label={key ? t(key) : format} />;
+              })}
+            </ul>
+          </AdaptiveDialogBody>
+        </AdaptiveDialogContent>
+      </AdaptiveDialog>
+    </li>
+  );
+}
+
 function deliveredStatus(granted: boolean): FeatureStatus {
   return granted ? "included" : "excluded";
 }
@@ -105,9 +146,7 @@ export function PlanFeaturesCard({ plan }: { readonly plan: Plan }) {
     {
       id: "formats",
       status: "included",
-      label: t("billing.features.formats", {
-        formats: list(features.competitionFormats, PLAN_FORMAT_LABEL),
-      }),
+      label: t("billing.features.formatCount", { count: features.competitionFormats.length }),
     },
     {
       id: "teamsPerCompetition",
@@ -176,35 +215,51 @@ export function PlanFeaturesCard({ plan }: { readonly plan: Plan }) {
   ).filter((group) => group.items.length > 0);
 
   return (
-    <Card aria-labelledby={headingId} {...applyStyles(styles.panel)}>
-      <CardHeader className={styles.header}>
-        <Heading className={typography.title} id={headingId}>
-          {t("billing.features.title")}
-        </Heading>
-      </CardHeader>
-      <CardContent className={styles.content}>
-        <div {...applyStyles(styles.featureGroups)}>
-          {groups.map((group, index) => (
-            <Fragment key={group.key}>
-              {index > 0 ? <Separator /> : null}
-              <div {...applyStyles(styles.featureGroup)}>
-                <div {...applyStyles(styles.featureGroupHeader)}>
-                  <SectionTitle as="h3">{t(group.titleKey)}</SectionTitle>
-                  {group.key === "soon" ? (
-                    <Badge variant="neutral">{t("pricing.comingSoon")}</Badge>
-                  ) : null}
-                </div>
-                <ul {...applyStyles(styles.featureList)}>
-                  {group.items.map((item) => (
-                    <Feature key={item.id} label={item.label} status={item.status} />
-                  ))}
-                </ul>
-              </div>
-            </Fragment>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+    <section aria-labelledby={headingId} {...applyStyles(styles.panel)}>
+      <Heading className={typography.title} id={headingId}>
+        {t("billing.features.title")}
+      </Heading>
+      {groups.map((group) => {
+        const list = (
+          <ul {...applyStyles(styles.featureList)}>
+            {group.items.map((item) =>
+              item.id === "formats" ? (
+                <PlanFormats
+                  key={item.id}
+                  title={item.label}
+                  formats={features.competitionFormats}
+                />
+              ) : (
+                <Feature key={item.id} label={item.label} status={item.status} />
+              ),
+            )}
+          </ul>
+        );
+        return group.key === "included" ? (
+          <div key={group.key}>
+            <Heading as="h3" className={vis.srOnly}>
+              {t(group.titleKey)}
+            </Heading>
+            {list}
+          </div>
+        ) : (
+          <details key={group.key} {...applyStyles(styles.fold, stylex.defaultMarker())}>
+            <summary {...applyStyles(styles.foldTrigger)}>
+              <Heading as="h3" className={[typography.label, styles.foldLine]}>
+                {group.key === "soon" ? (
+                  <ClockIcon aria-hidden size={16} />
+                ) : (
+                  <MinusCircleIcon aria-hidden size={16} />
+                )}
+                {t(group.titleKey)}{" "}
+                <CaretDownIcon size={16} aria-hidden {...applyStyles(styles.caret)} />
+              </Heading>
+            </summary>
+            {list}
+          </details>
+        );
+      })}
+    </section>
   );
 }
 
@@ -220,43 +275,46 @@ export function PlanChangesCard({ changes }: { readonly changes: readonly PlanCh
       status: t(`billing.changes.status.${snapshot.state.status}`),
     });
   return (
-    <Card aria-labelledby={headingId} {...applyStyles(styles.panel, !isEmpty && styles.wide)}>
-      <CardHeader className={isEmpty ? styles.compactHeader : styles.header}>
-        <Heading className={typography.title} id={headingId}>
-          {t("billing.changes.title")}
-        </Heading>
-      </CardHeader>
-      <CardContent className={isEmpty ? styles.compactContent : styles.content}>
-        {isEmpty ? (
-          <Caption {...applyStyles(styles.muted)}>{t("billing.changes.empty")}</Caption>
-        ) : (
-          <Table containerLabelledBy={headingId} dense>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">{t("billing.changes.change")}</TableHead>
-                <TableHead scope="col">{t("billing.changes.reason")}</TableHead>
-                <TableHead scope="col">{t("billing.changes.date")}</TableHead>
+    <section aria-labelledby={headingId} {...applyStyles(styles.panel)}>
+      <Heading className={typography.title} id={headingId}>
+        {t("billing.changes.title")}
+      </Heading>
+
+      {isEmpty ? (
+        <Caption {...applyStyles(styles.muted)}>{t("billing.changes.empty")}</Caption>
+      ) : (
+        <Table containerLabelledBy={headingId} className={styles.history} dense>
+          <TableHeader className={styles.historyHead}>
+            <TableRow>
+              <TableHead scope="col">{t("billing.changes.change")}</TableHead>
+              <TableHead scope="col">{t("billing.changes.reason")}</TableHead>
+              <TableHead align="end" scope="col">
+                {t("billing.changes.date")}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className={styles.history}>
+            {changes.map((change) => (
+              <TableRow key={change.id} className={styles.changeRow}>
+                <TableCell className={styles.changeCell}>
+                  {change.before
+                    ? t("billing.changes.from", {
+                        before: describe(change.before),
+                        after: describe(change.after),
+                      })
+                    : describe(change.after)}
+                </TableCell>
+                <TableCell className={[styles.changeCell, styles.reason]}>
+                  {change.reason}
+                </TableCell>
+                <TableCell align="end" className={[styles.changeCell, styles.date]}>
+                  {formatPlanDate(change.occurredAt, locale)}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {changes.map((change) => (
-                <TableRow key={change.id}>
-                  <TableCell>
-                    {change.before
-                      ? t("billing.changes.from", {
-                          before: describe(change.before),
-                          after: describe(change.after),
-                        })
-                      : describe(change.after)}
-                  </TableCell>
-                  <TableCell>{change.reason}</TableCell>
-                  <TableCell>{formatPlanDate(change.occurredAt, locale)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
   );
 }
