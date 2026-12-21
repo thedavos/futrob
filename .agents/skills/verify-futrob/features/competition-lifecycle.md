@@ -1,10 +1,10 @@
 # Competition lifecycle
 
-An organizer with `competitions.publish` pauses, resumes, finishes and archives a competition, and deletes a never-published draft, from the `Ciclo de vida` card on the competition overview (issue #355). Finishing or deleting a draft frees an active competition slot of the plan; pausing keeps it. Every change writes an `organization_operation_audit` entry in the same transaction.
+An organizer with `competitions.publish` pauses, resumes, finishes and archives a competition, and deletes a never-published draft, from `Gestionar` on the competition overview (issue #355). Finishing or deleting a draft frees an active competition slot of the plan; pausing keeps it. Every change writes an `organization_operation_audit` entry in the same transaction.
 
 ## Sub-features
 
-- `lifecycle-card` is the `Ciclo de vida` card in the overview's right column. Its caption explains the current status, its plan slot and its portal visibility. Buttons by status: `draft` → `Eliminar borrador`; `published` → `Pausar`, `Finalizar`; `paused` → `Reanudar`, `Finalizar`; `finished` → `Archivar`; `registration` and `archived` → none.
+- `lifecycle-card` is the `Ciclo de vida` section in the overview’s `Gestionar` popover. Opening a confirmation closes the popover. Verify that only the alert remains, Cancel has focus, and Escape or Cancel returns focus to `Gestionar`. Its caption explains the current status, its plan slot and its portal visibility. Buttons by status: `draft` → `Eliminar borrador`; `published` → `Pausar`, `Finalizar`; `paused` → `Reanudar`, `Finalizar`; `finished` → `Archivar`; `registration` and `archived` → none.
 - `lifecycle-pause` is `Pausar` → dialog `¿Pausar la competición?` (keeps the slot, stays on the portal, no new entries or reschedule requests).
 - `lifecycle-resume` is `Reanudar`, without a dialog.
 - `lifecycle-finish` is `Finalizar` → dialog `¿Finalizar la competición?` with the count of unofficial encounters (`Quedan N enfrentamientos sin resultado oficial…`) and an optional `Motivo (opcional)` that lands in the audit.
@@ -16,7 +16,7 @@ An organizer with `competitions.publish` pauses, resumes, finishes and archives 
 
 ## How to get to it (user POV)
 
-- Operator: competition sidebar `Resumen`, or `/orgs/$orgId/competitions/$competitionId`. The card needs `competitions.publish` (organizer, organization staff, competition staff); without it the card is absent.
+- Operator: competition sidebar `Resumen`, or `/orgs/$orgId/competitions/$competitionId`. The lifecycle section needs `competitions.publish` (organizer, organization staff, competition staff); without it the lifecycle actions are absent.
 - BFF under `/api/v1/organizations/$organizationId/competitions/$competitionId`: `POST pause`, `POST resume`, `POST finish` (`{ confirmUnofficialEncounters?, reason? }`), `POST archive`, `DELETE` (draft only).
 - CLI: `comp-pause`, `comp-resume`, `comp-finish [--confirm-unofficial] [--reason]`, `comp-archive`, `comp-delete-draft`.
 

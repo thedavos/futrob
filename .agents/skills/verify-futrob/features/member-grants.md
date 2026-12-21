@@ -11,7 +11,7 @@ An organizer delegates single permissions to a staff member on one competition o
 
 ## How to get to it (user POV)
 
-- Org shell `Miembros y roles`, or `/orgs/$orgId/settings/members`; select a member row. The section only renders with `authorization.grants.manage` (organizers); without it the detail shows no grants, no controls and makes no grants request.
+- Org shell `Miembros y roles`, or `/orgs/$orgId/settings/members`; open the role group and expand a member with click, Enter or Space. The detail opens below that person. Collapse the row or group to close it. The section only renders with `authorization.grants.manage` (organizers); without it the detail shows no grants, no controls and makes no grants request.
 - BFF: `GET /api/v1/organizations/$organizationId/members/$actorId/grants`, `PUT /api/v1/authorization/grants`, `DELETE /api/v1/authorization/grants/$grantId?organizationId=…&competitionId=…`.
 - No CLI command drives grants yet.
 
@@ -24,10 +24,10 @@ Preconditions:
 
 Steps:
 
-1. **Empty.** Select the staff member: `Sin permisos delegados`. `Ámbito` shows competition A.
-2. **Grant on A.** `Permiso` = `Aprobar resultados y resolver disputas`, `Otorgar permiso`. Read `Permiso otorgado`; the row appears under A's heading.
+1. **Empty.** Expand the staff member and check for `Sin permisos delegados`. Choose `Otorgar permiso` and check that `Ámbito` shows competition A.
+2. **Grant on A.** `Permiso` = `Aprobar resultados y resolver disputas`, `Otorgar permiso`. Read the `Permiso otorgado` toast in `Notificaciones`; the row appears under A's heading.
 3. **Scope check.** As the staff member, resolve a dispute in A (allowed) and in B (403).
-4. **Revoke.** As the organizer, `Revocar «Aprobar resultados y resolver disputas» en <A>`, confirm `Revocar permiso`. Read `Permiso revocado`. As the staff member, A answers 403 again.
+4. **Revoke.** As the organizer, `Revocar «Aprobar resultados y resolver disputas» en <A>`, confirm `Revocar permiso`. Read the `Permiso revocado` toast in `Notificaciones`. As the staff member, A answers 403 again.
 5. **Audit.** Open `Ver auditoría`: `Permiso concedido` and `Permiso revocado` rows for that staff member.
 6. **Locale.** Switch to English: headings read `Organization` / competition names, rows read `Approve results and resolve disputes`, no dotted key anywhere in the section.
 7. **Denied.** As a captain, `PUT`/`DELETE` on the BFF answer 403; the members page shows no grants section.

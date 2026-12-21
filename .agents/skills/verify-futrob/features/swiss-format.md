@@ -10,7 +10,7 @@ An organizer on Pro or Liga runs a Swiss competition: rounds pair themselves aft
 - `swiss-rows` covers heading `Fase suiza`, rounds named `Ronda N`, the summary `Rondas emparejadas: X de Y`, an unpaired round (`Se empareja cuando se oficialice la ronda N`, `Fecha prevista: …`), a bye (`{equipo} descansa`) and a closed encounter (`No disputado`). Neither of the last two is a link.
 - `swiss-withdraw` covers `Retirar equipo`: dialog with `Equipo`, `Motivo`, `Confirmar retirada`.
 - `swiss-close` covers `Cerrar ronda sin resultado`: dialog with `Motivo`, `Confirmar cierre`.
-- `swiss-standings` covers `Ronda X de Y`, the `Buch.` column titled `Buchholz: suma de los puntos de los rivales`, `N descanso(s)`, `Retirado`, the caption `Empates: primero Buchholz…` and `Clasificación final`.
+- `swiss-standings` covers `Ronda X de Y`, the `Buch.` column titled `Buchholz: suma de los puntos de los rivales`, `N descanso(s)`, `Retirado`, the caption `Empates: primero Buchholz…` inside `Criterios de desempate` and `Clasificación final`.
 
 ## How to get to it (user POV)
 
@@ -35,7 +35,7 @@ Steps:
 4. **Rows.** Confirm the rest row is not a link and `Ronda 2` reads `Se empareja cuando se oficialice la ronda 1`.
 5. **Withdraw.** On `Ronda 1`, choose `Retirar equipo`. Submit empty: read `Selecciona el equipo.` and `Escribe el motivo.`. Select a Team with a match, write a reason, choose `Confirmar retirada`. Read `{equipo} queda retirado.`, `Retirados: {equipo}` and a new `{rival} descansa`. Read back `withdrawnTeamIds` with `fixture-current`.
 6. **Close.** Choose `Cerrar ronda sin resultado`, read the consequences, write a reason, choose `Confirmar cierre`. Read `Ronda 1 cerrada sin resultado.`, `No disputado` on the open rows and a paired `Ronda 2`. Read back `closedWithoutResult` with `fixture-current`. The closed encounters must be gone from `Enfrentamientos`.
-7. **Standings.** Approve one result in `Ronda 2` through `results-match-center`, then open `Clasificación`. Read `Ronda 2 de 3`, the `Buch.` column, `1 descanso` and `Retirado`. Settle every round (approve or close) and read `Clasificación final`. Confirm at a 360 px viewport that `Pts` stays visible and the page does not scroll sideways.
+7. **Standings.** Approve one result in `Ronda 2` through `results-match-center`, then open `Clasificación`. Read `Ronda 2 de 3`, the `Buch.` column, `1 descanso` and `Retirado`. Settle every round (approve or close) and read `Clasificación final`. At 360 px, expand a team and check that `Pts` stays visible and the page does not scroll sideways. Use `Ver todas las columnas` to scroll the full table locally, then `Ver menos columnas` to return to the compact view.
 8. **Permissions.** As a roster player, open the calendar: no `Retirar equipo`, no `Cerrar ronda sin resultado`, no generate form, no `Editar`. Manual POSTs to the BFF paths answer 403.
 
 Faster start for steps 5 to 7: `npm run cli -- e2e-golden-path --format swiss --superuser <superuser> --actor <actorId>` builds a Pro organization with four Teams, published with a fixture, and prints its ids. It has an even field, so it shows no bye until a withdrawal.
