@@ -11,12 +11,12 @@ import {
   FieldLabel,
   Input,
   typography,
-  useCopyToClipboard,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { CheckIcon, WarningCircleIcon, CopyIcon, LinkSimpleIcon } from "@phosphor-icons/react";
+import { CheckIcon, CopyIcon, LinkSimpleIcon } from "@phosphor-icons/react";
 import { buildInvitationShareUrl } from "@/modules/organizations/presentation/invitation-share-url.ts";
 import { useCreateCompetitionInvitationMutation } from "@/modules/organizations/presentation/organization-queries.ts";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const styles = stylex.create({
@@ -65,7 +65,7 @@ export function CreateCompetitionInvitationPanel({
 }: Readonly<{ organizationId: string; competitionId: string }>) {
   const { t } = useI18n();
   const createInvitation = useCreateCompetitionInvitationMutation(organizationId, competitionId);
-  const { isCopied, copyToClipboard, reset: resetCopied } = useCopyToClipboard();
+  const { isCopied, copyToClipboard, reset: resetCopied } = useCopyFeedback({ failure: "inline" });
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,9 +86,7 @@ export function CreateCompetitionInvitationPanel({
   async function handleCopy() {
     if (!shareUrl) return;
     const copied = await copyToClipboard(shareUrl);
-    if (!copied) {
-      setError(t("invitations.create.copyError"));
-    }
+    setError(copied ? null : t("invitations.create.copyError"));
   }
 
   return (
@@ -104,7 +102,6 @@ export function CreateCompetitionInvitationPanel({
 
       {error ? (
         <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -132,7 +129,7 @@ export function CreateCompetitionInvitationPanel({
             ) : (
               <CopyIcon aria-hidden="true" className={icon.className} style={icon.style} />
             )}
-            {isCopied ? t("invitations.create.copied") : t("invitations.create.copy")}
+            {t("invitations.create.copy")}
           </Button>
         </div>
       ) : null}

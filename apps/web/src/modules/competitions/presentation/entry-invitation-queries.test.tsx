@@ -11,7 +11,7 @@ import type {
   SentEntryInvitationDto,
 } from "@futrob/api-contracts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { CompetitionsClientError } from "./competitions-browser-client.ts";
 import { useCompetitionEntryInvitations } from "./entry-invitations/use-competition-entry-invitations.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -220,11 +220,11 @@ describe("revoking a sent entry invitation", () => {
       return <>{sentInvitations}</>;
     }
     render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <QueryTestProvider>
           <SentListHost />
         </QueryTestProvider>
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     const revokeButton = await screen.findByRole("button", {
@@ -273,11 +273,11 @@ it("retries the invitation link query after showing the competition error", asyn
       link: { id: "link-1", code: "share-1", createdAt: "2026-10-20T00:00:00.000Z" },
     });
   render(
-    <I18nProvider initialLocale="es">
+    <PresentationTestProvider initialLocale="es">
       <QueryTestProvider>
         <InviteTeam />
       </QueryTestProvider>
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
 
   await user.click(screen.getByRole("button", { name: "Invitar equipo" }));

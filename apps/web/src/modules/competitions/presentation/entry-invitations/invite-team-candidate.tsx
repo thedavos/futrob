@@ -73,10 +73,6 @@ const styles = stylex.create({
     width: "2.5rem",
     height: "2.5rem",
   },
-  crestFallback: {
-    fontSize: "0.75rem",
-    lineHeight: "1rem",
-  },
   identity: {
     display: "grid",
     minWidth: 0,
@@ -105,7 +101,6 @@ const styles = stylex.create({
 });
 
 const crest = applyStyles(styles.crest);
-const crestFallback = applyStyles(styles.crestFallback);
 
 export function InviteeSearchResults({
   id,
@@ -198,8 +193,6 @@ export function InviteeCandidateCard({
     <>
       <ClubCrestAvatar
         className={crest.className}
-        fallbackClassName={crestFallback.className}
-        framed={!candidate.club?.imageUrl}
         imageUrl={candidate.club?.imageUrl ?? null}
         name={title}
         style={crest.style}

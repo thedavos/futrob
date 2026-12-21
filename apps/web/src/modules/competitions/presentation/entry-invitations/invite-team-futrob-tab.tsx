@@ -6,11 +6,14 @@ import { useQuery } from "@tanstack/react-query";
 import * as stylex from "@stylexjs/stylex";
 import type { EntryInviteeCandidateDto, GamePlatformDto } from "@futrob/api-contracts";
 import {
+  useToast,
   Alert,
   AlertDescription,
   applyStyles,
   Button,
   DialogClose,
+  DialogBody,
+  DialogFooter,
   Field,
   FieldDescription,
   FieldLabel,
@@ -22,10 +25,8 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import {
   ArrowRightIcon,
-  CheckCircleIcon,
   EnvelopeSimpleIcon,
   MagnifyingGlassIcon,
-  WarningCircleIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import {
@@ -54,7 +55,7 @@ export interface InviteTeamCaptainInput {
 const styles = stylex.create({
   body: {
     display: "grid",
-    gap: "1.25rem",
+    gap: { default: "0.75rem", [media.sm]: "1.25rem" },
   },
   muted: {
     margin: 0,
@@ -66,22 +67,7 @@ const styles = stylex.create({
     justifyContent: "space-between",
     gap: "0.5rem",
   },
-  footer: {
-    display: "flex",
-    flexDirection: {
-      default: "column-reverse",
-      [media.sm]: "row",
-    },
-    alignItems: {
-      default: "stretch",
-      [media.sm]: "center",
-    },
-    gap: "0.75rem",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.borderSubtle,
-    paddingTop: "1rem",
-  },
+  footer: { justifyContent: "space-between", gap: "0.5rem" },
   footerStatus: {
     flexGrow: 1,
     margin: 0,
@@ -89,12 +75,12 @@ const styles = stylex.create({
   },
   footerActions: {
     display: "flex",
-    flexDirection: {
-      default: "column-reverse",
-      [media.sm]: "row",
-    },
-    gap: "0.5rem",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: "0.375rem",
+    flexGrow: 1,
   },
+  footerButton: { paddingInline: "0.625rem" },
 });
 
 /**
@@ -118,6 +104,7 @@ export function InviteTeamFutrobTab({
   readonly onInvite: (input: InviteTeamCaptainInput) => Promise<void>;
 }) {
   const { t } = useI18n();
+  const toast = useToast();
   const ids = {
     search: useId(),
     searchHint: useId(),
@@ -134,7 +121,6 @@ export function InviteTeamFutrobTab({
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<EntryInvitationErrorCopy | null>(null);
-  const [sentTo, setSentTo] = useState<string | null>(null);
   const canSearch = debouncedQuery.length >= ENTRY_INVITEE_SEARCH_MIN_LENGTH;
   const playersQuery = useQuery({
     queryKey: queryKeys.competitions.entryInviteeSearch(
@@ -153,11 +139,6 @@ export function InviteTeamFutrobTab({
         ? { kind: "ready", players: playersQuery.data }
         : { kind: "loading" };
 
-  function changeQuery(value: string) {
-    setQuery(value);
-    setSentTo(null);
-  }
-
   async function send() {
     if (!selected || sending) return;
     setSending(true);
@@ -168,7 +149,11 @@ export function InviteTeamFutrobTab({
         inviteeLabel: selected.gamertag,
         message: message.trim() || null,
       });
-      setSentTo(selected.gamertag);
+      toast.show({
+        id: "competition-invitation-sent",
+        variant: "success",
+        title: t("competitions.entryInvitation.futrob.sent", { name: selected.gamertag }),
+      });
       setSelected(null);
       setMessage("");
       setQuery("");
@@ -184,123 +169,118 @@ export function InviteTeamFutrobTab({
   }
 
   return (
-    <div {...applyStyles(styles.body)}>
-      {sentTo ? (
-        <Alert variant="success">
-          <CheckCircleIcon aria-hidden="true" />
-          <AlertDescription>
-            {t("competitions.entryInvitation.futrob.sent", { name: sentTo })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {selected ? (
-        <InviteeCandidateCard
-          action={
-            <Button
-              aria-label={t("competitions.entryInvitation.futrob.changePlayer")}
-              onClick={() => {
-                setSelected(null);
-                setError(null);
-              }}
-              type="button"
-              variant="ghost"
-            >
-              {t("competitions.entryInvitation.futrob.change")}
-            </Button>
-          }
-          candidate={selected}
-          platformLabel={platformLabel}
-          selected
-        />
-      ) : (
-        <Field>
-          <FieldLabel htmlFor={ids.search}>
-            {t("competitions.entryInvitation.futrob.search")}
-          </FieldLabel>
-          <InputWithIcon
-            aria-controls={ids.results}
-            aria-describedby={ids.searchHint}
-            autoComplete="off"
-            endAction={
-              query ? (
+    <>
+      <DialogBody>
+        <div {...applyStyles(styles.body)}>
+          {selected ? (
+            <InviteeCandidateCard
+              action={
                 <Button
-                  aria-label={t("competitions.entryInvitation.futrob.clearSearch")}
-                  onClick={() => changeQuery("")}
-                  size="icon"
+                  aria-label={t("competitions.entryInvitation.futrob.changePlayer")}
+                  onClick={() => {
+                    setSelected(null);
+                    setError(null);
+                  }}
                   type="button"
                   variant="ghost"
                 >
-                  <XIcon aria-hidden="true" />
+                  {t("competitions.entryInvitation.futrob.change")}
                 </Button>
-              ) : undefined
-            }
-            id={ids.search}
-            onChange={(event) => changeQuery(event.target.value)}
-            placeholder={t("competitions.entryInvitation.futrob.searchPlaceholder")}
-            startIcon={MagnifyingGlassIcon}
-            type="search"
-            value={query}
-          />
-          <FieldDescription id={ids.searchHint}>
-            Busca por gamertag a un jugador registrado en Futrob. Escribe al menos{" "}
-            {ENTRY_INVITEE_SEARCH_MIN_LENGTH} caracteres.
-          </FieldDescription>
-        </Field>
-      )}
-      {selected ? null : (
-        <InviteeSearchResults
-          id={ids.results}
-          onSelect={(candidate) => {
-            // The picked result unmounts; without a target the dialog takes focus back.
-            flushSync(() => {
-              setSelected(candidate);
-              setError(null);
-            });
-            messageField.current?.focus();
-          }}
-          platformLabel={platformLabel}
-          state={search}
-        />
-      )}
-      {selected ? (
-        <Field>
-          <div {...applyStyles(styles.labelRow)}>
-            <FieldLabel htmlFor={ids.message}>
-              {t("competitions.entryInvitation.futrob.message")}
-            </FieldLabel>
-            <span {...applyStyles(typography.caption, styles.muted)}>
-              {t("competitions.entryInvitation.futrob.optional")}
-            </span>
-          </div>
-          <Textarea
-            aria-describedby={ids.messageHint}
-            id={ids.message}
-            maxLength={ENTRY_INVITATION_MESSAGE_MAX_LENGTH}
-            onChange={(event) => setMessage(event.target.value)}
-            ref={messageField}
-            placeholder={t("competitions.entryInvitation.futrob.messagePlaceholder")}
-            rows={3}
-            value={message}
-          />
-          <FieldDescription id={ids.messageHint}>
-            {t("competitions.entryInvitation.futrob.characters", {
-              count: message.length,
-              max: ENTRY_INVITATION_MESSAGE_MAX_LENGTH,
-            })}
-          </FieldDescription>
-        </Field>
-      ) : null}
-      <Alert>
-        <EnvelopeSimpleIcon aria-hidden="true" />
-        <AlertDescription>{t("competitions.entryInvitation.futrob.notice")}</AlertDescription>
-      </Alert>
-      {error ? (
-        <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" />
-          <AlertDescription>{entryInvitationErrorText(t, error)}</AlertDescription>
-        </Alert>
-      ) : null}
-      <div {...applyStyles(styles.footer)}>
+              }
+              candidate={selected}
+              platformLabel={platformLabel}
+              selected
+            />
+          ) : (
+            <Field>
+              <FieldLabel htmlFor={ids.search}>
+                {t("competitions.entryInvitation.futrob.search")}
+              </FieldLabel>
+              <InputWithIcon
+                aria-controls={ids.results}
+                aria-describedby={ids.searchHint}
+                autoComplete="off"
+                endAction={
+                  query ? (
+                    <Button
+                      aria-label={t("competitions.entryInvitation.futrob.clearSearch")}
+                      onClick={() => setQuery("")}
+                      size="icon"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <XIcon aria-hidden="true" />
+                    </Button>
+                  ) : undefined
+                }
+                id={ids.search}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("competitions.entryInvitation.futrob.searchPlaceholder")}
+                startIcon={MagnifyingGlassIcon}
+                type="search"
+                value={query}
+              />
+              <FieldDescription id={ids.searchHint}>
+                {t("competitions.entryInvitation.futrob.searchHint", {
+                  min: ENTRY_INVITEE_SEARCH_MIN_LENGTH,
+                })}
+              </FieldDescription>
+            </Field>
+          )}
+          {selected ? null : (
+            <InviteeSearchResults
+              id={ids.results}
+              onSelect={(candidate) => {
+                // The picked result unmounts; without a target the dialog takes focus back.
+                flushSync(() => {
+                  setSelected(candidate);
+                  setError(null);
+                });
+                messageField.current?.focus();
+              }}
+              platformLabel={platformLabel}
+              state={search}
+            />
+          )}
+          {selected ? (
+            <Field>
+              <div {...applyStyles(styles.labelRow)}>
+                <FieldLabel htmlFor={ids.message}>
+                  {t("competitions.entryInvitation.futrob.message")}
+                </FieldLabel>
+                <span {...applyStyles(typography.caption, styles.muted)}>
+                  {t("competitions.entryInvitation.futrob.optional")}
+                </span>
+              </div>
+              <Textarea
+                aria-describedby={ids.messageHint}
+                id={ids.message}
+                maxLength={ENTRY_INVITATION_MESSAGE_MAX_LENGTH}
+                onChange={(event) => setMessage(event.target.value)}
+                ref={messageField}
+                placeholder={t("competitions.entryInvitation.futrob.messagePlaceholder")}
+                rows={3}
+                value={message}
+              />
+              <FieldDescription id={ids.messageHint}>
+                {t("competitions.entryInvitation.futrob.characters", {
+                  count: message.length,
+                  max: ENTRY_INVITATION_MESSAGE_MAX_LENGTH,
+                })}
+              </FieldDescription>
+            </Field>
+          ) : null}
+          <Alert icon={EnvelopeSimpleIcon}>
+            <AlertDescription>{t("competitions.entryInvitation.futrob.notice")}</AlertDescription>
+          </Alert>
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{entryInvitationErrorText(t, error)}</AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
+      </DialogBody>
+      <DialogFooter className={styles.footer}>
         <p aria-live="polite" {...applyStyles(typography.caption, styles.footerStatus)}>
           {t(
             selected
@@ -309,10 +289,13 @@ export function InviteTeamFutrobTab({
           )}
         </p>
         <div {...applyStyles(styles.footerActions)}>
-          <DialogClose render={<Button type="button" variant="outline" />}>
+          <DialogClose
+            render={<Button type="button" className={styles.footerButton} variant="ghost" />}
+          >
             {t("competitions.entryInvitation.link.cancel")}
           </DialogClose>
           <Button
+            className={styles.footerButton}
             aria-busy={sending || undefined}
             disabled={!selected || sending}
             onClick={() => void send()}
@@ -326,7 +309,7 @@ export function InviteTeamFutrobTab({
             <ArrowRightIcon aria-hidden="true" />
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogFooter>
+    </>
   );
 }

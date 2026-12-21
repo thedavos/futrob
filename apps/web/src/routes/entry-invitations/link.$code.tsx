@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Logo, PageHeader, PageHeaderDescription, PageHeaderTitle } from "@futrob/ui";
-import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { applyStyles, Logo } from "@futrob/ui";
 import { localizedHead } from "@/shared/presentation/i18n/localized-head.ts";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { NOINDEX_META } from "@/shared/infrastructure/seo/crawl-policy.ts";
@@ -12,7 +11,7 @@ const styles = stylex.create({
     display: "grid",
     marginInline: "auto",
     width: "100%",
-    maxWidth: "36rem",
+    maxWidth: "56.25rem",
     gap: "1.5rem",
     paddingInline: {
       default: "1.25rem",
@@ -21,7 +20,6 @@ const styles = stylex.create({
     paddingBlock: "2.5rem",
   },
   brand: {
-    marginBottom: "1rem",
     display: "flex",
     alignItems: "center",
     gap: "0.625rem",
@@ -49,7 +47,6 @@ export const Route = createFileRoute("/entry-invitations/link/$code")({
 
 function EntryInvitationLinkRoute() {
   const { code } = Route.useParams();
-  const { t } = useI18n();
   const logo = applyStyles(styles.logo);
   return (
     <main {...applyStyles(styles.main)}>
@@ -57,12 +54,6 @@ function EntryInvitationLinkRoute() {
         <Logo className={logo.className} style={logo.style} />
         <span {...applyStyles(styles.wordmark)}>Futrob</span>
       </header>
-      <PageHeader>
-        <PageHeaderTitle>{t("competitions.entryInvitation.route.link.title")}</PageHeaderTitle>
-        <PageHeaderDescription>
-          {t("competitions.entryInvitation.route.link.description")}
-        </PageHeaderDescription>
-      </PageHeader>
       <EntryInvitationLinkPage code={code} />
     </main>
   );

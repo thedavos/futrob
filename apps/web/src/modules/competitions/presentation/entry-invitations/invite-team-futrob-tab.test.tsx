@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { EntryInviteeCandidateDto } from "@futrob/api-contracts";
 import { Dialog, DialogContent } from "@futrob/ui";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { InviteTeamFutrobTab } from "./invite-team-futrob-tab.tsx";
 
 const candidateA: EntryInviteeCandidateDto = {
@@ -43,7 +43,7 @@ describe("InviteTeamFutrobTab", () => {
     const searchB = vi.fn(async () => [candidateB]);
 
     const view = render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <QueryClientProvider client={queryClient}>
           <Dialog open>
             <DialogContent>
@@ -57,7 +57,7 @@ describe("InviteTeamFutrobTab", () => {
             </DialogContent>
           </Dialog>
         </QueryClientProvider>
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     await user.type(screen.getByRole("searchbox", { name: "Buscar capitán" }), "con");
@@ -65,7 +65,7 @@ describe("InviteTeamFutrobTab", () => {
     expect(searchA).toHaveBeenCalledTimes(1);
 
     view.rerender(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <QueryClientProvider client={queryClient}>
           <Dialog open>
             <DialogContent>
@@ -79,7 +79,7 @@ describe("InviteTeamFutrobTab", () => {
             </DialogContent>
           </Dialog>
         </QueryClientProvider>
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     expect(await screen.findByText("Halcones FC")).toBeTruthy();
@@ -100,7 +100,7 @@ describe("InviteTeamFutrobTab", () => {
     });
 
     render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <QueryClientProvider client={queryClient}>
           <Dialog open>
             <DialogContent>
@@ -114,7 +114,7 @@ describe("InviteTeamFutrobTab", () => {
             </DialogContent>
           </Dialog>
         </QueryClientProvider>
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     const input = screen.getByRole("searchbox", { name: "Buscar capitán" });
