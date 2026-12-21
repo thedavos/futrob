@@ -1,3 +1,4 @@
+import { TrophyIcon } from "@phosphor-icons/react";
 import { useId } from "react";
 import {
   Button,
@@ -5,10 +6,8 @@ import {
   EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
 } from "@futrob/ui";
-import trophyUrl from "@/assets/trophy.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 export function ExploreCompetitionsEmpty({
@@ -21,10 +20,7 @@ export function ExploreCompetitionsEmpty({
   const { t } = useI18n();
   const titleId = useId();
   return (
-    <EmptyState aria-labelledby={titleId} fill>
-      <EmptyStateIcon>
-        <img alt="" data-outline="none" decoding="async" loading="lazy" src={trophyUrl} />
-      </EmptyStateIcon>
+    <EmptyState visual={filtered ? "filtered" : TrophyIcon} aria-labelledby={titleId} fill>
       <EmptyStateCopy>
         <EmptyStateTitle id={titleId}>
           {filtered
@@ -39,7 +35,7 @@ export function ExploreCompetitionsEmpty({
       </EmptyStateCopy>
       {filtered ? (
         <EmptyStateActions>
-          <Button onClick={onClear} variant="outline">
+          <Button dense onClick={onClear} variant="outline">
             {t("player.competitions.explore.empty.filtered.cta")}
           </Button>
         </EmptyStateActions>

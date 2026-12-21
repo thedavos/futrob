@@ -56,6 +56,8 @@ export function explorePageFixture(
         id: "competition-copa-invierno",
         organizationId: "org-fera",
         name: "Copa Invierno",
+        teams: { min: 4, max: null },
+        cover: { kind: "preset", preset: "supercup" },
         status: "paused",
         format: "knockout",
         platform: "xbox",

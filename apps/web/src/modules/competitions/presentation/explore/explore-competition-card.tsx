@@ -1,31 +1,34 @@
 "use client";
 
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
+
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ExploreCompetitionDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Button,
-  Caption,
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
+  Heading,
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
   TextLink,
   typography,
-  useCopyToClipboard,
-  useToast,
 } from "@futrob/ui";
-import type { ReactNode } from "react";
 import {
+  ArrowRightIcon,
   CalendarBlankIcon,
   CheckIcon,
   GameControllerIcon,
   GlobeHemisphereWestIcon,
   type Icon,
   ShareNetworkIcon,
+  ShieldCheckIcon,
+  TrophyIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
+import pitch from "@/assets/background-match.webp";
+import trophy from "@/assets/trophy-cup.webp";
 import {
   competitionPlatformLabel,
   competitionRegionLabel,
@@ -48,116 +51,134 @@ export function ExploreCompetitionCard({
   readonly relation: ExploreViewerRelation;
 }) {
   const { locale, t } = useI18n();
-  const { copyToClipboard, isCopied } = useCopyToClipboard();
-  const toast = useToast();
+  const { copyToClipboard, isCopied } = useCopyFeedback({
+    failure: { message: t("player.competitions.detail.copyError") },
+  });
+  const titleId = useId();
   const actions = EXPLORE_ACTIONS[relation];
   const { competition, organization, approvedTeamCount } = item;
-  const shareUrl = exploreCompetitionShareUrl(competition.id);
+  const cover = competitionCoverSrc(competition.cover);
+  const [failed, setFailed] = useState<string>();
+  const schedule = competitionScheduleLabel(competition.schedule, locale, t);
+  const max = competition.teams.max;
+  const capacity = competitionTeamsLabel(approvedTeamCount, max, t);
 
   async function share() {
-    // The region announces the toast; the icon swap is the visual echo on the button.
-    if (await copyToClipboard(shareUrl)) {
-      toast.show({
-        id: "explore-share-link",
-        title: t("player.competitions.explore.card.shareCopied"),
-        variant: "success",
-      });
-    }
+    await copyToClipboard(exploreCompetitionShareUrl(competition.id));
   }
-  const scheduleLabel = competitionScheduleLabel(competition.schedule, locale, t);
 
   return (
-    <Card className={styles.card} variant="flat">
-      <CardHeader>
-        <div {...applyStyles(styles.cardHeader)}>
-          <img
-            alt=""
-            loading="lazy"
-            src={competitionCoverSrc(competition.cover)}
-            {...applyStyles(styles.mark)}
-          />
-          <div {...applyStyles(styles.cardCopy)}>
-            <CardTitle className={styles.name} title={competition.name}>
-              {competition.name}
-            </CardTitle>
-            <Caption {...applyStyles(typography.caption, styles.org)}>
-              {t("player.competitions.explore.card.organizer", { name: organization.name })}
-            </Caption>
-          </div>
+    <article aria-labelledby={titleId} {...applyStyles(styles.card)}>
+      <img src={pitch} alt="" data-outline="none" {...applyStyles(styles.texture)} />
+      <div {...applyStyles(styles.cardHeader)}>
+        <div {...applyStyles(styles.cardCopy)}>
           <StatusBadge
             domain="competition"
-            label={competitionStatusLabel(competition.status, t)}
             status={competition.status}
+            label={competitionStatusLabel(competition.status, t)}
+            className={styles.badge}
           />
+          <Heading id={titleId} as="h2" className={typography.title}>
+            {competition.name}
+          </Heading>
+          <span {...applyStyles(typography.caption, styles.org)}>
+            {t("player.competitions.explore.card.organizer", { name: organization.name })}
+          </span>
         </div>
-      </CardHeader>
-      <CardContent>
-        <ul {...applyStyles(styles.facts)}>
-          <CardFact icon={GlobeHemisphereWestIcon}>
-            {competitionRegionLabel(competition.region, t)}
-          </CardFact>
-          <CardFact icon={GameControllerIcon}>
-            {competitionPlatformLabel(competition.platform)}
-          </CardFact>
-          <CardFact icon={UsersThreeIcon}>
-            {competitionTeamsLabel(approvedTeamCount, competition.teams.max, t)}
-          </CardFact>
-          {scheduleLabel ? <CardFact icon={CalendarBlankIcon}>{scheduleLabel}</CardFact> : null}
-        </ul>
-      </CardContent>
-      <CardFooter className={styles.footer}>
-        {actions.view ? (
-          <Button
-            render={
-              <Link
-                params={{ competitionId: competition.id }}
-                to="/player/competitions/$competitionId"
-              />
-            }
-            className={styles.view}
-            variant="outline"
-          >
-            {t("player.competitions.explore.card.view")}
-          </Button>
-        ) : null}
-        {actions.share ? (
-          <Button
-            aria-label={t("player.competitions.explore.card.share")}
-            onClick={() => void share()}
-            size="icon"
-            variant="outline"
-          >
-            {isCopied ? <CheckIcon aria-hidden /> : <ShareNetworkIcon aria-hidden />}
-          </Button>
+        <img
+          alt=""
+          data-outline="none"
+          loading="lazy"
+          src={failed === cover ? trophy : cover}
+          onError={() => setFailed(cover)}
+          {...applyStyles(styles.mark)}
+        />
+      </div>
+      <div {...applyStyles(styles.facts)}>
+        <CardFact icon={TrophyIcon}>{t(`competitionRules.format.${competition.format}`)}</CardFact>
+        <CardFact icon={GameControllerIcon}>
+          {competitionPlatformLabel(competition.platform)}
+        </CardFact>
+        <CardFact icon={GlobeHemisphereWestIcon}>
+          {competitionRegionLabel(competition.region, t)}
+        </CardFact>
+      </div>
+      <div {...applyStyles(styles.facts, styles.details)}>
+        {schedule ? <CardFact icon={CalendarBlankIcon}>{schedule}</CardFact> : null}
+        <CardFact icon={UsersThreeIcon}>
+          {capacity}
+          {max ? (
+            <Progress
+              className={styles.meter}
+              aria-label={t("player.competitions.detail.meta.teams")}
+              aria-valuetext={capacity}
+              value={Math.min(approvedTeamCount, max)}
+              max={max}
+            >
+              <ProgressTrack className={styles.track}>
+                <ProgressIndicator />
+              </ProgressTrack>
+            </Progress>
+          ) : null}
+        </CardFact>
+      </div>
+      <footer {...applyStyles(styles.footer)}>
+        {actions.participating ? (
+          <span {...applyStyles(typography.caption, styles.participating)}>
+            <ShieldCheckIcon aria-hidden size={16} />
+            {t("player.competitions.explore.card.participating")}
+          </span>
         ) : null}
         {actions.manage ? (
           <TextLink
+            className={styles.action}
             render={
               <Link
                 params={{ orgId: organization.id, competitionId: competition.id }}
                 to="/orgs/$orgId/competitions/$competitionId"
               />
             }
-            text="caption"
           >
             {t("player.competitions.explore.card.manage")}
           </TextLink>
         ) : null}
-        {actions.participating ? (
-          <Caption {...applyStyles(typography.caption, styles.participating)}>
-            {t("player.competitions.explore.card.participating")}
-          </Caption>
-        ) : null}
-      </CardFooter>
-    </Card>
+        <div {...applyStyles(styles.actions)}>
+          {actions.view ? (
+            <TextLink
+              text="label"
+              className={styles.action}
+              render={
+                <Link
+                  params={{ competitionId: competition.id }}
+                  to="/player/competitions/$competitionId"
+                />
+              }
+            >
+              {t("player.competitions.explore.card.view")}
+              <ArrowRightIcon aria-hidden size={16} />
+            </TextLink>
+          ) : null}
+          {actions.share ? (
+            <Button
+              aria-label={t("player.competitions.explore.card.share")}
+              onClick={() => void share()}
+              size="icon"
+              variant="ghost"
+            >
+              {isCopied ? <CheckIcon aria-hidden /> : <ShareNetworkIcon aria-hidden />}
+            </Button>
+          ) : null}
+        </div>
+      </footer>
+    </article>
   );
 }
 
 function CardFact({ children, icon: Icon }: { readonly children: ReactNode; readonly icon: Icon }) {
   return (
-    <li {...applyStyles(typography.caption, styles.fact)}>
+    <div {...applyStyles(typography.caption, styles.fact)}>
       <Icon aria-hidden size={16} {...applyStyles(styles.factIcon)} />
-      <span>{children}</span>
-    </li>
+      {children}
+    </div>
   );
 }

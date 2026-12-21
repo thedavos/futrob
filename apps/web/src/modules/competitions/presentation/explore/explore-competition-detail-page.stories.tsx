@@ -72,7 +72,10 @@ const visitorOrganization = {
   logo: { kind: "upload", key: "organization-logos/org-cuervos/crest.webp" },
 } as const;
 const registrationFixture = {
-  ...exploreCompetitionFixture({ competition: { status: "registration" }, approvedTeamCount: 3 }),
+  ...exploreCompetitionFixture({
+    competition: { status: "registration", schedule: { startsOn: "2026-08-15", endsOn: null } },
+    approvedTeamCount: 3,
+  }),
   organization: visitorOrganization,
 };
 
@@ -353,6 +356,13 @@ export const RegistrationOpen: Story = {
     await expect(await canvas.findByText("Inscripciones abiertas")).toBeVisible();
     const submit = await canvas.findByRole("button", { name: "Enviar solicitud" });
     await expect(submit).toBeDisabled();
+    await expect(canvas.getByText("Fecha de inicio")).toBeVisible();
+    await expect(canvas.getByText("America/Lima")).toBeVisible();
+    await expect(canvas.getByRole("progressbar", { name: "Equipos inscritos" })).toHaveAttribute(
+      "aria-valuetext",
+      "3 de 12 equipos",
+    );
+    await expect(canvas.getByText(/Liga Cuervos revisará tu solicitud/)).toBeVisible();
     await userEvent.type(canvas.getByLabelText("Nombre del equipo"), "Los Postulantes");
     await userEvent.click(submit);
     await expect(await canvas.findByText("Solicitud enviada")).toBeVisible();
@@ -412,6 +422,8 @@ export const Participant: Story = {
     );
     await expect(c.getByRole("button", { name: "Copiar enlace público" })).toBeVisible();
     await expect(c.getByRole("progressbar")).toBeVisible();
+    await expect(c.getByText("Fechas")).toBeVisible();
+    await expect(c.getAllByText("Victoria").length).toBeGreaterThan(0);
   },
 };
 export const VisitorPortal: Story = {

@@ -258,12 +258,44 @@ export const Ready: Story = {
     ).toBeVisible();
     await expect(await canvas.findByText("Liga Nocturna")).toBeVisible();
     await expect(canvas.getByText("4 competiciones")).toBeVisible();
-    await expect(canvas.getAllByRole("button", { name: "Ver competición" })).toHaveLength(4);
-    const covers = canvasElement.querySelectorAll<HTMLImageElement>("section img");
-    await expect(covers[3]?.getAttribute("src")).toBe(
-      "/media/competition-covers/org-atlas/super-final.png",
+    await expect(canvas.getAllByRole("link", { name: "Ver competición" })).toHaveLength(4);
+    const league = within(canvas.getByRole("article", { name: "Liga Nocturna" }));
+    await expect(league.getByRole("link", { name: "Ver competición" })).toHaveAttribute(
+      "href",
+      "/player/competitions/competition-liga-nocturna",
     );
-    await expect(covers[0]?.getAttribute("src")).toContain("trophy-league");
+    await expect(league.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuetext",
+      "8 de 12 equipos",
+    );
+    const cup = within(canvas.getByRole("article", { name: "Copa Invierno" }));
+    await expect(cup.getByText("Eliminación directa")).toBeVisible();
+    await expect(cup.queryByRole("progressbar")).toBeNull();
+    await expect(canvas.getByText("Cupo completo (12 equipos)")).toBeVisible();
+  },
+};
+
+export const Filters: Story = {
+  render: renderExplore,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("tab", { name: "En curso" }));
+    await expect(
+      await canvas.findByRole("tab", { name: "En curso", selected: true }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Filtros" }));
+    const body = within(document.body);
+    const dialog = within(await body.findByRole("dialog", { name: "Filtros" }));
+    await userEvent.click(dialog.getByRole("combobox", { name: "Formato" }));
+    await userEvent.click(await body.findByRole("option", { name: "Liga" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Aplicar filtros" }));
+    const remove = await canvas.findByRole("button", { name: /Quitar filtro Formato.*Liga/ });
+    await userEvent.click(remove);
+    await expect(
+      await canvas.findByRole("tab", { name: "En curso", selected: true }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Limpiar filtros" }));
+    await expect(await canvas.findByRole("tab", { name: "Todas", selected: true })).toBeVisible();
   },
 };
 
@@ -372,7 +404,7 @@ export const MoreResults: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Liga Nocturna")).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Mostrar más" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Cargar más" }));
     await expect(await canvas.findByText("Liga Segunda")).toBeVisible();
   },
 };

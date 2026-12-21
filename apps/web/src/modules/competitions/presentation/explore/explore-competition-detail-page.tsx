@@ -1,5 +1,8 @@
 "use client";
 
+import { PageTrail } from "@/shared/presentation/page-trail.tsx";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
+
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -7,15 +10,8 @@ import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import type { GetExploreCompetitionResponse, GetPublicRulesResponse } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
   Button,
-  Card,
-  CardContent,
+  typography,
   Caption,
   EmptyState,
   EmptyStateActions,
@@ -24,12 +20,10 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
   Heading,
-  Separator,
   Skeleton,
-  useCopyToClipboard,
-  useToast,
 } from "@futrob/ui";
 import {
+  ArrowRightIcon,
   ArrowUpRightIcon,
   CheckIcon,
   LinkSimpleIcon,
@@ -53,7 +47,7 @@ import { useEffectivePermissions } from "@/shared/presentation/query/use-effecti
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { ExploreCompetitionApplication } from "./explore-competition-application.tsx";
-import { CompetitionFacts, CompetitionIdentity, RulesSummary } from "./explore-detail-info.tsx";
+import { CompetitionIdentity, RulesSummary } from "./explore-detail-info.tsx";
 import { detailStyles as styles } from "./explore-detail.styles.ts";
 import { exploreCompetitionShareUrl } from "./explore-search.ts";
 import { exploreDetailContext } from "./explore-viewer-relation.ts";
@@ -85,33 +79,23 @@ export function ExploreCompetitionDetailPage({
       : t("player.competitions.detail.notFound.title");
   return (
     <main {...applyStyles(styles.main)}>
-      <Breadcrumb aria-label={t("common.breadcrumb")}>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink className={styles.link} render={<Link to="/player/competitions" />}>
-              {t("player.competitions.explore.breadcrumb.competitions")}
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbLink
-              className={styles.link}
-              render={<Link to="/player/competitions/explore" />}
-            >
-              {t("player.competitions.explore.breadcrumb.explore")}
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{item?.competition.name ?? label}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+      <PageTrail
+        items={[
+          {
+            label: t("player.competitions.explore.breadcrumb.competitions"),
+            link: <Link to="/player/competitions" />,
+          },
+          {
+            label: t("player.competitions.explore.breadcrumb.explore"),
+            link: <Link to="/player/competitions/explore" />,
+          },
+          { label: item?.competition.name ?? label },
+        ]}
+      />
       {notice}
       {query.isPending ? (
         <div aria-busy="true" aria-label={label} role="status" {...applyStyles(styles.grid)}>
           <Skeleton className={styles.loadingHero} />
-          <Skeleton className={styles.loadingBody} />
           <Skeleton className={styles.loadingBody} />
         </div>
       ) : null}
@@ -202,88 +186,89 @@ function CompetitionDetail({
   return (
     <div {...applyStyles(styles.grid)}>
       <CompetitionIdentity item={item} logo={logo} />
-      <aside aria-label={t("player.competitions.detail.actions")} {...applyStyles(styles.action)}>
-        <Card>
-          <CardContent className={styles.card}>
-            {accessFailed ? (
-              <RetryAlert
-                message={t("competition.overview.accessError")}
-                retry={() => {
-                  if (access.query.isError) void access.query.refetch();
-                  if (accessible.isError) void accessible.refetch();
-                }}
-                t={t}
-              />
-            ) : checking ? (
-              <Skeleton
-                role="status"
-                aria-label={t("player.competitions.detail.actionLoading")}
-                className={styles.loadingBody}
-              />
-            ) : manager ? (
-              <>
-                <Heading>{t("player.competitions.detail.management")}</Heading>
-                <Button
-                  role="link"
-                  className={styles.button}
-                  render={
-                    <Link
-                      params={{ orgId: organizationId, competitionId }}
-                      to="/orgs/$orgId/competitions/$competitionId"
-                    />
-                  }
-                >
-                  {t("player.competitions.detail.manage")}
-                </Button>
-              </>
-            ) : (
-              <ExploreCompetitionApplication
-                competitionId={competitionId}
-                prefill={application}
-                status={status}
-                participating={relation === "participant"}
-              />
-            )}
-            <Separator />
-            <div {...applyStyles(styles.actions)}>
-              {portalHref ? (
-                <Button
-                  variant="outline"
-                  role="link"
-                  className={styles.button}
-                  render={<a href={portalHref} />}
-                >
-                  {t("competition.overview.viewPortal")}
-                  <ArrowUpRightIcon aria-hidden />
-                </Button>
-              ) : null}
-              {sharePublic && portalHref && rules.isSuccess ? (
-                <ShareLink path={portalHref} audience="public" />
-              ) : null}
-              <ShareLink path={exploreCompetitionShareUrl(competitionId)} audience="player" />
-            </div>
-          </CardContent>
-        </Card>
-      </aside>
-      <div {...applyStyles(styles.stack)}>
-        <CompetitionFacts item={item} />
-        {portal && rules.isLoading ? (
-          <Skeleton
-            className={styles.loadingBody}
-            role="status"
-            aria-label={t("portal.rules.competitionTitle")}
-          />
-        ) : null}
-        {portal && rules.isSuccess && rules.data ? (
-          <RulesSummary rules={rules.data} portal={portal} />
-        ) : null}
-        {portal && rules.isError ? (
+      <aside
+        aria-label={t("player.competitions.detail.actions")}
+        {...applyStyles(styles.panel, styles.action)}
+      >
+        {accessFailed ? (
           <RetryAlert
-            message={t("player.competitions.detail.rulesError")}
-            retry={() => void rules.refetch()}
+            message={t("competition.overview.accessError")}
+            retry={() => {
+              if (access.query.isError) void access.query.refetch();
+              if (accessible.isError) void accessible.refetch();
+            }}
             t={t}
           />
+        ) : checking ? (
+          <Skeleton
+            role="status"
+            aria-label={t("player.competitions.detail.actionLoading")}
+            className={styles.loadingBody}
+          />
+        ) : manager ? (
+          <>
+            <Heading className={[typography.title, styles.actionCopy]}>
+              {t("player.competitions.detail.management")}
+            </Heading>
+            <Button
+              role="link"
+              className={styles.button}
+              render={
+                <Link
+                  params={{ orgId: organizationId, competitionId }}
+                  to="/orgs/$orgId/competitions/$competitionId"
+                />
+              }
+            >
+              {t("player.competitions.detail.manage")}
+              <ArrowRightIcon aria-hidden />
+            </Button>
+          </>
+        ) : (
+          <ExploreCompetitionApplication
+            competitionId={competitionId}
+            organizer={item.organization.name}
+            prefill={application}
+            status={status}
+            participating={relation === "participant"}
+          />
+        )}
+        {portalHref ? (
+          <div {...applyStyles(styles.actions)}>
+            <Button
+              variant="outline"
+              role="link"
+              className={styles.button}
+              render={<a href={portalHref} />}
+            >
+              {t("competition.overview.viewPortal")}
+              <ArrowUpRightIcon aria-hidden />
+            </Button>
+            {sharePublic && rules.isSuccess ? (
+              <ShareLink path={portalHref} audience="public" />
+            ) : null}
+          </div>
         ) : null}
+      </aside>
+      {portal && rules.isLoading ? (
+        <Skeleton
+          className={styles.loadingBody}
+          role="status"
+          aria-label={t("portal.rules.competitionTitle")}
+        />
+      ) : null}
+      {portal && rules.isSuccess && rules.data ? (
+        <RulesSummary rules={rules.data} portal={portal} />
+      ) : null}
+      {portal && rules.isError ? (
+        <RetryAlert
+          message={t("player.competitions.detail.rulesError")}
+          retry={() => void rules.refetch()}
+          t={t}
+        />
+      ) : null}
+      <div {...applyStyles(styles.playerLink)}>
+        <ShareLink path={exploreCompetitionShareUrl(competitionId)} audience="player" />
       </div>
     </div>
   );
@@ -297,24 +282,17 @@ function ShareLink({
   readonly audience: "public" | "player";
 }) {
   const { t } = useI18n();
-  const { copyToClipboard, isCopied } = useCopyToClipboard();
-  const toast = useToast();
+  const { copyToClipboard, isCopied } = useCopyFeedback({ failure: "inline" });
   const [failed, setFailed] = useState(false);
   const Icon = isCopied ? CheckIcon : audience === "public" ? ShareNetworkIcon : LinkSimpleIcon;
   async function copy() {
     const copied = await copyToClipboard(new URL(path, window.location.origin).href);
     setFailed(!copied);
-    if (copied)
-      toast.show({
-        id: "explore-share-link",
-        title: t("player.competitions.detail.shareCopied"),
-        variant: "success",
-      });
   }
   return (
     <>
       <Button
-        className={styles.button}
+        className={audience === "player" ? styles.share : styles.button}
         onClick={() => void copy()}
         variant={audience === "public" ? "outline" : "ghost"}
       >
