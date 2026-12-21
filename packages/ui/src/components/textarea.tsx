@@ -14,7 +14,9 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: {
-      default: colors.input,
+      default: "color-mix(in oklab, var(--input) 64%, var(--surface))",
+      ":hover": colors.input,
+      ":focus": colors.ring,
       ":focus-visible": colors.ring,
       ':is([aria-invalid="true"])': colors.danger,
       ':is([aria-invalid="true"]):focus-visible': colors.danger,
@@ -35,16 +37,16 @@ const styles = stylex.create({
       ":disabled": colors.textTertiary,
     },
     transitionProperty: "background-color, border-color, box-shadow",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: "var(--duration-fast)",
     transitionTimingFunction: "var(--ease-emphasized)",
-    outlineWidth: 0,
-    outlineStyle: "none",
+    outlineOffset: 2,
+    outlineColor: colors.danger,
+    outlineWidth: 2,
+    outlineStyle: { default: "none", ':is([aria-invalid="true"]):focus-visible': "solid" },
     boxShadow: {
       default: null,
       ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
       ':is([aria-invalid="true"])': "0 0 0 2px color-mix(in oklab, var(--danger) 15%, transparent)",
-      ':is([aria-invalid="true"]):focus-visible':
-        "0 0 0 2px color-mix(in oklab, var(--danger) 25%, transparent)",
     },
     cursor: {
       default: null,

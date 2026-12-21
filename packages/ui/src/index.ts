@@ -72,6 +72,7 @@ export {
   DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuSeparator,
+  DropdownMenuActionsTrigger,
   DropdownMenuTrigger,
 } from "./components/dropdown-menu";
 export {
@@ -158,10 +159,12 @@ export {
   ProgressValue,
 } from "./components/progress";
 export { ScrollArea, ScrollAreaContent, ScrollBar } from "./components/scroll-area";
+export { SearchableSelect, hasOptionSearch } from "./components/searchable-select";
 export {
   Select,
   SelectContent,
   SelectGroup,
+  SelectGroupLabel,
   SelectItem,
   SelectLabel,
   SelectSeparator,

@@ -1,7 +1,25 @@
+import { expect, waitFor, within } from "storybook/test";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ArrowUpRightIcon, PlusIcon, MagnifyingGlassIcon, GearIcon } from "@phosphor-icons/react";
+import {
+  ArrowClockwiseIcon,
+  DownloadSimpleIcon,
+  FloppyDiskIcon,
+  TrashIcon,
+  ArrowUpRightIcon,
+  PlusIcon,
+  MagnifyingGlassIcon,
+  GearIcon,
+} from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { applyProps, typography } from "@futrob/ui";
+import {
+  applyProps,
+  typography,
+  TextLink,
+  DropdownMenu,
+  DropdownMenuActionsTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@futrob/ui";
 import { colors } from "#styles/tokens.stylex";
 
 import { Button } from "../components/button";
@@ -13,13 +31,13 @@ const styles = stylex.create({
     maxWidth: "42rem",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: "0.75rem",
+    gap: "0.5rem",
     borderRadius: "var(--corner-xl)",
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    padding: "1.5rem",
+    padding: "1rem",
   },
   stack: {
     display: "grid",
@@ -80,17 +98,87 @@ export const Playground: Story = {};
 export const ClosedVariants: Story = {
   render: () => (
     <div {...applyProps(undefined, undefined, styles.panel)}>
-      <Button>
-        <PlusIcon />
+      <Button dense>
+        <PlusIcon size={16} aria-hidden />
         Crear competición
       </Button>
-      <Button variant="secondary">Guardar borrador</Button>
-      <Button variant="outline">Exportar</Button>
-      <Button variant="ghost">Cancelar</Button>
-      <Button variant="destructive">Eliminar</Button>
-      <Button variant="link">Ver reglamento</Button>
-      <Button aria-label="Buscar" size="icon" variant="outline">
-        <MagnifyingGlassIcon />
+      <Button dense variant="secondary">
+        <FloppyDiskIcon size={16} aria-hidden />
+        Guardar borrador
+      </Button>
+      <Button dense variant="outline">
+        <DownloadSimpleIcon size={16} aria-hidden />
+        Exportar
+      </Button>
+      <Button dense variant="ghost">
+        Cancelar
+      </Button>
+      <Button dense aria-label="Buscar" size="icon" variant="outline">
+        <MagnifyingGlassIcon size={16} aria-hidden />
+      </Button>
+      <TextLink standalone href="#reglamento">
+        Ver reglamento
+      </TextLink>
+      <Button dense variant="link">
+        <ArrowClockwiseIcon size={16} aria-hidden />
+        Reintentar
+      </Button>
+      <Button dense destructiveTrigger variant="destructive">
+        <TrashIcon size={16} aria-hidden />
+        Eliminar
+      </Button>
+    </div>
+  ),
+};
+
+export const GroupedActions: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: "Más acciones" });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    const page = within(canvasElement.ownerDocument.body);
+    const menu = await page.findByRole("menu", { name: "Borrador" });
+    await waitFor(() => expect(menu).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+  },
+  render: () => (
+    <div {...applyProps(undefined, undefined, styles.panel)}>
+      <Button dense>
+        <PlusIcon size={16} aria-hidden /> Crear competición
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuActionsTrigger label="Más acciones" />
+        <DropdownMenuContent align="end" contextLabel="Borrador">
+          <DropdownMenuItem>
+            <FloppyDiskIcon size={16} aria-hidden />
+            Guardar borrador
+          </DropdownMenuItem>
+          <DropdownMenuItem>
+            <DownloadSimpleIcon size={16} aria-hidden />
+            Exportar
+          </DropdownMenuItem>
+          <DropdownMenuItem destructive>
+            <TrashIcon size={16} aria-hidden />
+            Eliminar
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  ),
+};
+
+export const States: Story = {
+  render: () => (
+    <div {...applyProps(undefined, undefined, styles.panel)}>
+      <Button dense disabled>
+        Crear competición
+      </Button>
+      <Button dense disabled aria-busy>
+        Creando…
+      </Button>
+      <Button dense variant="destructive">
+        Confirmar eliminación
       </Button>
     </div>
   ),

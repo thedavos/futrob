@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import { WarningCircleIcon } from "@phosphor-icons/react";
+
 import * as stylex from "@stylexjs/stylex";
 import { applyProps, typography } from "@futrob/ui";
 import { colors } from "#styles/tokens.stylex";
@@ -172,7 +172,6 @@ export const ValidationAndStatus: Story = {
         <FieldError match>Usa entre 3 y 12 letras o números.</FieldError>
       </Field>
       <Alert variant="warning">
-        <WarningCircleIcon />
         <AlertTitle>Datos incompletos</AlertTitle>
         <AlertDescription>Dos jugadores todavía no vincularon su cuenta de EA.</AlertDescription>
       </Alert>

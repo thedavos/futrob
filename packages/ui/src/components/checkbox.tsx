@@ -1,16 +1,18 @@
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { CheckIcon, MinusIcon } from "@phosphor-icons/react";
+import { media } from "#styles/media.stylex";
 import * as stylex from "@stylexjs/stylex";
 
 import { applyProps, type HostClassName } from "#styles/apply";
 import { colors } from "#styles/tokens.stylex";
+import { focusRing } from "./focus-ring.styles";
 
 const styles = stylex.create({
   root: {
     position: "relative",
     display: "flex",
-    width: "1.25rem",
-    height: "1.25rem",
+    width: "1.125rem",
+    height: "1.125rem",
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
@@ -45,16 +47,12 @@ const styles = stylex.create({
       ":is([data-checked][data-disabled])": colors.textDisabled,
       ":is([data-indeterminate][data-disabled])": colors.textDisabled,
     },
+    transitionTimingFunction: "var(--ease-emphasized)",
     transitionProperty: "background-color, border-color, box-shadow",
-    transitionDuration: "var(--duration-normal)",
-    outlineWidth: 0,
-    outlineStyle: "none",
+    transitionDuration: { default: "var(--duration-fast)", [media.reduceMotion]: "0ms" },
     boxShadow: {
       default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
       ':is([aria-invalid="true"])': "0 0 0 2px color-mix(in oklab, var(--danger) 15%, transparent)",
-      ':is([aria-invalid="true"]):focus-visible':
-        "0 0 0 2px color-mix(in oklab, var(--danger) 25%, transparent)",
     },
     cursor: {
       default: null,
@@ -65,7 +63,7 @@ const styles = stylex.create({
     "::after": {
       content: '""',
       position: "absolute",
-      inset: "-0.75rem",
+      inset: "-0.875rem",
     },
   },
   indicator: {
@@ -99,7 +97,7 @@ function Checkbox({ className, style, ...props }: CheckboxProps) {
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
-      {...applyProps(className, style, styles.root)}
+      {...applyProps(className, style, styles.root, focusRing.outset)}
       {...props}
     >
       <CheckboxPrimitive.Indicator

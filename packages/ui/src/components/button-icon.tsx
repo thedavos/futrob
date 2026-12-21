@@ -14,7 +14,7 @@ const styles = stylex.create({
     borderRadius: "var(--corner-full)",
     backgroundColor: "color-mix(in oklab, currentColor 10%, transparent)",
     transitionProperty: "opacity, translate, scale",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: "var(--duration-fast)",
     transitionTimingFunction: "var(--ease-emphasized)",
     translate: {
       default: "0 0",
