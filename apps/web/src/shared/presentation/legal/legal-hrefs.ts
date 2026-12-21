@@ -1,3 +1,4 @@
+import { CHECKOUT_VERSION } from "@futrob/billing";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -10,16 +11,22 @@ export const LEGAL_DOCUMENT_ID = {
 
 export type LegalDocumentId = (typeof LEGAL_DOCUMENT_ID)[keyof typeof LEGAL_DOCUMENT_ID];
 
+export const LEGAL_ANCHOR = {
+  accountDeletion: "account-deletion",
+  eaData: "ea-data",
+  cancellations: "cancellations",
+} as const;
+
 export const LEGAL_HREFS = {
   terms: "/terms",
   privacy: "/privacy",
   refunds: "/refunds",
-  accountDeletion: "/privacy#account-deletion",
+  accountDeletion: `/privacy#${LEGAL_ANCHOR.accountDeletion}`,
 } as const;
 
 export const LEGAL_PUBLIC_ORIGIN = "https://futrob.app";
 
-export const LEGAL_UPDATED_ON = "2026-12-12";
+export const LEGAL_UPDATED_ON = CHECKOUT_VERSION;
 
 export type LegalNavItem = {
   readonly id: LegalDocumentId;

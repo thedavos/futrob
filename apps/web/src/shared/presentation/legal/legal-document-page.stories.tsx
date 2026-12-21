@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -66,7 +66,10 @@ export const Privacy: Story = {
     const view = within(canvasElement);
     await expect(view.getByRole("heading", { name: "Política de privacidad" })).toBeTruthy();
     const deletion = view.getByRole("heading", { name: "Eliminación de la cuenta" });
-    await expect(deletion.closest("section")?.id).toBe("account-deletion");
+    await userEvent.click(deletion);
+    await expect(await view.findByText(/Abre Cuenta/)).toBeVisible();
+    await userEvent.click(view.getByRole("button", { name: "Expandir todo" }));
+    await expect(view.getByText(/Cloudflare/)).toBeVisible();
   },
 };
 
