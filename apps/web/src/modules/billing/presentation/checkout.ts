@@ -1,4 +1,4 @@
-import type { PaymentStatus } from "@futrob/api-contracts";
+import type { PaymentStatus, PlayerPaymentStatus } from "@futrob/api-contracts";
 import { MONTHLY_PRICE_USD } from "@futrob/billing";
 
 interface CheckoutWindow extends Window {
@@ -37,7 +37,7 @@ function script(src: string) {
   });
 }
 let initialized = false;
-export async function openHostedPayment(status: PaymentStatus, url: string) {
+export async function openHostedPayment(status: PaymentStatus | PlayerPaymentStatus, url: string) {
   if (status.provider === "stripe") {
     window.location.assign(url);
     return;
@@ -60,7 +60,7 @@ export async function openHostedPayment(status: PaymentStatus, url: string) {
 
 export async function tokenize(
   publicKey: string,
-  plan: "pro" | "league",
+  plan: "pro" | "league" | "player_premium",
   done: (token: string | null) => void,
 ) {
   const sdk: CheckoutWindow = window;

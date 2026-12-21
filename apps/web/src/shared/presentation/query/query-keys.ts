@@ -113,6 +113,7 @@ export const queryKeys = {
   billing: {
     all: ["billing"] as const,
     playerPlus: (actorId: string) => [...queryKeys.billing.all, "player-plus", actorId] as const,
+    playerPayments: () => [...queryKeys.billing.all, "player-payments"] as const,
     playerPlan: () => [...queryKeys.billing.all, "player-plan"] as const,
     plan: (organizationId: string) => [...queryKeys.billing.all, "plan", organizationId] as const,
     payments: (organizationId: string) =>
