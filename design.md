@@ -1109,6 +1109,11 @@ Debajo va la franja de identidad y cuatro indicadores de la
   precios o Plan y uso (`?plus=manage`) la coloca al principio y conserva esa ubicación
   al cambiar de periodo. Sin acceso, la portada de estadio presenta la comparativa,
   el precio de USD 3 al mes sin prueba o la activación voluntaria del beneficio incluido.
+  Antes de la activación, mostrar una demostración local rotulada «Datos de ejemplo»
+  bajo la portada, salvo si ya hay un pedido o una suscripción personal. «Rendimiento»
+  alterna entre rating, goles, asistencias y pase. En «Posiciones», el campo y la lista
+  comparten la selección. La demostración nunca solicita datos premium y se sustituye
+  por la comparación real al activar el acceso.
   La contratación requiere confirmación explícita. Gestión, pagos y comprobantes se
   abren en un diálogo, presentado como panel inferior en móvil.
 - La suscripción muestra el precio mensual junto al título. En Player Plus y en Plan y uso,

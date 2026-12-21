@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { focusManager } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -234,6 +234,34 @@ describe("PlayerStatisticsPage", () => {
     );
   });
 
+  it("explores sample metrics and positions without requesting Plus data or starting checkout", async () => {
+    getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
+    playerPayment.mockResolvedValueOnce({ ...disabledPayments, enabled: true, provider: "stripe" });
+    const user = userEvent.setup();
+    renderPage();
+    const preview = within(await screen.findByRole("region", { name: "Player Plus" }));
+    expect(await preview.findByText("Datos de ejemplo")).toBeVisible();
+    await user.click(preview.getByRole("button", { name: "Asistencias" }));
+    expect(preview.getByText("-0,2")).toBeVisible();
+    await user.click(preview.getByRole("button", { name: "Pase" }));
+    expect(preview.getByText("+7 pp")).toBeVisible();
+    await user.click(preview.getByRole("tab", { name: "Posiciones" }));
+    const pitch = within(preview.getByRole("group", { name: "Valoración por posición" }));
+    await user.click(pitch.getByRole("button", { name: /Defensa/ }));
+    expect(
+      preview.getByRole("button", { name: /Defensa.*2 partidos/, pressed: true }),
+    ).toBeVisible();
+    await user.click(preview.getByRole("button", { name: /Centrocampista.*3 partidos/ }));
+    expect(pitch.getByRole("button", { name: /Centrocampista/, pressed: true })).toBeVisible();
+    await user.click(preview.getByRole("tab", { name: "Rendimiento" }));
+    expect(preview.getByRole("button", { name: "Pase", pressed: true })).toBeVisible();
+    expect(preview.getByRole("button", { name: "Obtener Player Plus" })).toBeEnabled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(optIn).not.toHaveBeenCalled();
+    expect(getMyGameProfile.mock.calls.some(([query]) => query?.includeInsights)).toBe(false);
+    expect(playerPayment).toHaveBeenCalledTimes(1);
+  });
+
   it("shows unavailable billing without offering free access", async () => {
     getMyGameProfile.mockResolvedValue({ status: "needs_club" });
     renderPage();
@@ -365,7 +393,18 @@ describe("PlayerStatisticsPage", () => {
   });
   it("keeps a pending personal order manageable without offering another checkout", async () => {
     getMyGameProfile.mockResolvedValue({ status: "needs_club" });
-    playerPayment.mockResolvedValueOnce({
+    let resolvePayment!: (status: PlayerPaymentStatus) => void;
+    playerPayment.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePayment = resolve;
+      }),
+    );
+    renderPage();
+    const panel = within(await screen.findByRole("region", { name: "Player Plus" }));
+    expect(await panel.findByRole("status", { name: "Consultando la cuenta…" })).toBeVisible();
+    expect(panel.queryByText("Datos de ejemplo")).toBeNull();
+    expect(panel.queryByText("USD 3/mes")).toBeNull();
+    resolvePayment({
       ...disabledPayments,
       enabled: true,
       provider: "stripe",
@@ -380,7 +419,9 @@ describe("PlayerStatisticsPage", () => {
         url: "https://example.com/payment",
       },
     });
-    renderPage();
+    expect(await panel.findByText("Tienes un pago pendiente.")).toBeVisible();
+    expect(panel.queryByText("Datos de ejemplo")).toBeNull();
+    expect(panel.queryByText("USD 3/mes")).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: "Gestionar Player Plus" }));
     expect(await screen.findByRole("button", { name: "Continuar pago" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Contratar Player Plus/ })).toBeNull();
@@ -445,9 +486,11 @@ describe("PlayerStatisticsPage", () => {
     });
     const user = userEvent.setup();
     renderPage();
+    expect(await screen.findByText("Datos de ejemplo")).toBeVisible();
     await user.click(await screen.findByRole("button", { name: "Activar Player Plus incluido" }));
     expect(optIn).toHaveBeenCalledWith(true);
     expect(await screen.findByText(/Tu valoración media subió/)).toBeTruthy();
+    expect(screen.queryByText("Datos de ejemplo")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Gestionar Player Plus" }));
     expect(
       await screen.findByRole("button", { name: "Desactivar beneficio incluido" }),
@@ -745,7 +788,7 @@ describe("PlayerStatisticsPage", () => {
     ).toBeTruthy();
     expect(screen.getByText("1 sin resultado")).toBeTruthy();
     expect(screen.getAllByText("Sin resultado").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ })).toBeNull();
     expect(screen.getByRole("heading", { name: "Últimos 5 partidos" })).toBeTruthy();
     expect(screen.getByText("16 victorias")).toBeTruthy();
     expect(screen.getByText("4 empates")).toBeTruthy();
