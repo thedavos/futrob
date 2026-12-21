@@ -1,14 +1,10 @@
 import { TShirtIcon } from "@phosphor-icons/react";
 import { applyStyles, Caption, Heading, typography } from "@futrob/ui";
-import type { GetMyGameProfileResponse } from "@futrob/api-contracts";
+import type { Ready } from "./player-comparison-values.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 import { profileLayout } from "./player-profile-layout.ts";
 import { styles } from "./player-comparison.styles.ts";
-type Ready = Extract<
-  NonNullable<Extract<GetMyGameProfileResponse, { status: "ready" }>["insights"]>,
-  { status: "ready" }
->;
 const positions = {
   attack: ["player.matchDetail.position.forward", "player.matchDetail.position.short.forward", 32],
   midfield: [
@@ -48,28 +44,7 @@ export function RoleRatings({ roles }: { roles: Ready["roles"] }) {
             viewBox={half ? "0 0 200 128" : "0 0 200 200"}
             {...applyStyles(styles.field, half && styles.half)}
           >
-            <rect width="200" height="100%" rx="10" fill="currentColor" />
-            {[0, 40, 80, 120, 160].map((y) => (
-              <rect
-                key={y}
-                y={y}
-                width="200"
-                height="20"
-                fill="currentColor"
-                {...applyStyles(styles.stripe)}
-              />
-            ))}
-            <g stroke="currentColor" fill="none" {...applyStyles(styles.lines)}>
-              <path
-                d={
-                  half
-                    ? "M10 118V10H190V118ZM70 118a30 30 0 0 1 60 0"
-                    : "M10 190V10H190V190ZM10 100H190M49 190V155H151V190M79 190V176H121V190M82 155Q100 136 118 155"
-                }
-              />
-              {!half ? <circle cx="100" cy="100" r="24" /> : null}
-              <path d="M49 10V45H151V10M79 10V24H121V10M82 45Q100 64 118 45" />
-            </g>
+            <PitchLines half={half} />
             {known.map(({ role, rating }) => {
               const x = role === "midfield" ? 132 : role === "defense" ? 64 : 100;
               const y = half ? (role === "attack" ? 40 : 91) : (positions[role][2] ?? 0);
@@ -119,5 +94,34 @@ export function RoleRatings({ roles }: { roles: Ready["roles"] }) {
         </div>
       </div>
     </section>
+  );
+}
+
+export function PitchLines({ half }: { half: boolean }) {
+  return (
+    <>
+      <rect width="200" height="100%" rx="10" fill="currentColor" />
+      {[0, 40, 80, 120, 160].map((y) => (
+        <rect
+          key={y}
+          y={y}
+          width="200"
+          height="20"
+          fill="currentColor"
+          {...applyStyles(styles.stripe)}
+        />
+      ))}
+      <g stroke="currentColor" fill="none" {...applyStyles(styles.lines)}>
+        <path
+          d={
+            half
+              ? "M10 118V10H190V118ZM70 118a30 30 0 0 1 60 0"
+              : "M10 190V10H190V190ZM10 100H190M49 190V155H151V190M79 190V176H121V190M82 155Q100 136 118 155"
+          }
+        />
+        {!half ? <circle cx="100" cy="100" r="24" /> : null}
+        <path d="M49 10V45H151V10M79 10V24H121V10M82 45Q100 64 118 45" />
+      </g>
+    </>
   );
 }
