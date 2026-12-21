@@ -9,7 +9,7 @@ import type {
   OrganizationNameAvailabilityResponse,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { CreateOrganizationForm } from "./create-organization-form.tsx";
 
@@ -55,11 +55,11 @@ function renderForm(
   onCreated?: NonNullable<Parameters<typeof CreateOrganizationForm>[0]>["onCreated"],
 ) {
   return render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+    <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
         <CreateOrganizationForm onCreated={onCreated} />
       </QueryTestProvider>
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
 }
 
@@ -136,9 +136,7 @@ describe("CreateOrganizationForm", () => {
     submit("Liga Norte");
 
     expect(await screen.findByText("Ese nombre ya está en uso. Elige otro.")).toBeVisible();
-    expect(
-      screen.queryByText("No pudimos crear la organización. Inténtalo nuevamente."),
-    ).toBeNull();
+    expect(screen.queryByText("No pudimos crear la organización. Inténtalo de nuevo.")).toBeNull();
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
@@ -163,8 +161,9 @@ describe("CreateOrganizationForm", () => {
     submit("Liga Norte");
 
     expect(
-      await screen.findByText("No pudimos verificar el nombre. Inténtalo nuevamente."),
+      await screen.findByText("No pudimos verificar el nombre. Inténtalo de nuevo."),
     ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Código de soporte", expanded: false }));
     expect(screen.getByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible();
     expect(nameInput()).toHaveValue("Liga Norte");
     expect(mocks.create).not.toHaveBeenCalled();
@@ -178,7 +177,7 @@ describe("CreateOrganizationForm", () => {
     submit("Liga Norte");
 
     expect(
-      await screen.findByText("No pudimos crear la organización. Inténtalo nuevamente."),
+      await screen.findByText("No pudimos crear la organización. Inténtalo de nuevo."),
     ).toBeVisible();
     expect(nameInput()).toHaveValue("Liga Norte");
     expect(nameInput()).not.toHaveAttribute("aria-invalid", "true");

@@ -132,9 +132,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByLabelText("Nombre de la organización")).toBeVisible();
-    await expect(
-      canvas.getByText("Es el nombre público de tu organización. Debe ser único."),
-    ).toBeVisible();
+    await expect(canvas.getByText("El nombre debe ser único.")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Crear organización" })).toBeVisible();
   },
 };
@@ -151,10 +149,43 @@ export const English: Story = {
 export const RequiredName: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "Crear organización" }));
-    await waitFor(() => {
-      expect(canvas.getByText("Escribe el nombre de la organización.")).toBeVisible();
-    });
+    const submit = await canvas.findByRole("button", { name: "Crear organización" });
+    await expect(submit).toBeDisabled();
+    await userEvent.type(canvas.getByLabelText("Nombre de la organización"), "   ");
+    await expect(submit).toBeDisabled();
+  },
+};
+
+export const MobilePreview: Story = {
+  name: "Vista previa · 390",
+  globals: { viewport: { value: "phone390", isRotated: false } },
+  parameters: {
+    a11y: { test: "error" },
+    viewport: {
+      options: {
+        phone390: {
+          name: "Phone 390",
+          styles: { width: "390px", height: "844px" },
+          type: "mobile",
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(
+      await canvas.findByLabelText("Nombre de la organización"),
+      "Liga del Pacífico",
+    );
+    const preview = within(canvas.getByRole("region", { name: "Vista previa pública" }));
+    await expect(preview.getByRole("heading", { name: "Liga del Pacífico" })).toBeVisible();
+    await expect(preview.getByText("/liga-del-pacifico")).toBeVisible();
+    const zone = canvas.getByRole("button", { name: /Zona horaria/ });
+    await userEvent.click(zone);
+    await userEvent.click(canvas.getByRole("combobox", { name: "Zona horaria" }));
+    await userEvent.click(await within(document.body).findByRole("option", { name: /Madrid/ }));
+    await userEvent.click(zone);
+    await expect(zone).toHaveTextContent("Madrid");
   },
 };
 
@@ -183,7 +214,7 @@ export const CheckFailed: Story = {
     const canvas = within(canvasElement);
     await submitName(canvas);
     await expect(
-      await canvas.findByText("No pudimos verificar el nombre. Inténtalo nuevamente."),
+      await canvas.findByText("No pudimos verificar el nombre. Inténtalo de nuevo."),
     ).toBeVisible();
     await expect(canvas.getByLabelText("Nombre de la organización")).toHaveValue("Liga Norte");
   },
@@ -204,7 +235,7 @@ export const ServerError: Story = {
     const canvas = within(canvasElement);
     await submitName(canvas);
     await expect(
-      await canvas.findByText("No pudimos crear la organización. Inténtalo nuevamente."),
+      await canvas.findByText("No pudimos crear la organización. Inténtalo de nuevo."),
     ).toBeVisible();
     await expect(canvas.getByLabelText("Nombre de la organización")).toHaveValue("Liga Norte");
   },
@@ -232,7 +263,10 @@ export const SlugProposedFromName: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(await canvas.findByLabelText("Nombre de la organización"), "Liga Ñandú");
-    await expect(canvas.getByLabelText("Slug")).toHaveValue("liga-nandu");
+    const address = canvas.getByRole("button", { name: /Dirección pública/ });
+    await expect(address).toHaveTextContent("/liga-nandu");
+    await userEvent.click(address);
+    await expect(canvas.getByLabelText("Dirección pública")).toHaveValue("liga-nandu");
   },
 };
 
@@ -241,9 +275,9 @@ export const SlugTaken: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await submitName(canvas);
-    await expect(await canvas.findByText("Ese slug ya está en uso.")).toBeVisible();
+    await expect(await canvas.findByText("Esa dirección ya está en uso.")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Usar «liga-norte-2»" }));
-    await expect(canvas.getByLabelText("Slug")).toHaveValue("liga-norte-2");
+    await expect(canvas.getByLabelText("Dirección pública")).toHaveValue("liga-norte-2");
     await userEvent.click(canvas.getByRole("button", { name: "Crear organización" }));
     await expect(
       await canvas.findByText("Competiciones de la organización (stub de Storybook)"),
@@ -255,7 +289,8 @@ export const SlugInvalid: Story = {
   args: { slugCheck: "invalid" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(await canvas.findByLabelText("Slug"), "admin");
+    await userEvent.click(await canvas.findByRole("button", { name: /Dirección pública/ }));
+    await userEvent.type(canvas.getByLabelText("Dirección pública"), "admin");
     await userEvent.tab();
     await expect(
       await canvas.findByText(
