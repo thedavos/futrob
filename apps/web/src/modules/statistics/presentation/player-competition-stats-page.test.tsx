@@ -92,7 +92,7 @@ describe("PlayerCompetitionStatsPage", () => {
     getMyStatistics.mockResolvedValue({ statistics: playerCompetitionStatsFixture() });
     renderPage();
     const summary = await screen.findByRole("region", { name: "Resumen" });
-    expect(statValue(summary, "Partidos")?.textContent).toBe("6");
+    expect(summary.textContent).toContain("6 partidos");
     expect(summary.textContent).toContain("540 min");
     expect(statValue(summary, "Rating")?.textContent).toBe("7,5");
     expect(summary.textContent).toContain("Promedio por partido");
@@ -125,6 +125,73 @@ describe("PlayerCompetitionStatsPage", () => {
     );
   });
 
+  it("keeps efficiency on the full sample while switching units and facets", async () => {
+    getMyStatistics.mockResolvedValue({
+      statistics: playerCompetitionStatsFixture({
+        totals: { shots: 30, passesMade: 19, passAttempts: 25 },
+        averages: { shots: 5, passesMade: 3.17, passAttempts: 4.17 },
+      }),
+    });
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText(/40\s*%/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Pases/ }));
+    expect(screen.getByText(/76\s*%/)).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: "Por 90 min" }));
+    expect(screen.getByText("3,17")).toBeTruthy();
+    expect(screen.getByText(/76\s*%/)).toBeTruthy();
+    expect(getMyStatistics).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps other sections open and updates the collapsed summary when the unit changes", async () => {
+    getMyStatistics.mockResolvedValue({ statistics: playerCompetitionStatsFixture() });
+    const user = userEvent.setup();
+    renderPage();
+    const attack = await screen.findByRole("button", { name: "Ataque" });
+    const passes = screen.getByRole("button", { name: /^Pases/ });
+    await user.click(passes);
+    expect(attack.getAttribute("aria-expanded")).toBe("true");
+    await user.click(attack);
+    expect(passes.getAttribute("aria-expanded")).toBe("true");
+    expect(attack.textContent).toContain("Goles · 12");
+    await user.click(screen.getByRole("radio", { name: "Por partido" }));
+    expect(attack.textContent).toContain("Goles · 2");
+    expect(getMyStatistics).toHaveBeenCalledTimes(1);
+  });
+
+  it("avoids misleading efficiency for incomplete attempts or missing observations", async () => {
+    getMyStatistics.mockResolvedValue({
+      statistics: playerCompetitionStatsFixture({
+        totals: { shots: 20 },
+        partial: { shots: true },
+        averages: { passesMade: null },
+      }),
+    });
+    renderPage();
+    await screen.findByRole("region", { name: "Resumen" });
+    expect(screen.queryByText(/60\s*%/)).toBeNull();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Pases/ }));
+    expect(screen.getAllByText("Sin datos").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/0\s*%/)).toBeNull();
+  });
+
+  it("distinguishes no attempts from attempts without a success", async () => {
+    getMyStatistics.mockResolvedValue({
+      statistics: playerCompetitionStatsFixture({
+        totals: { goals: 0, shots: 0, tacklesMade: 0 },
+        averages: { goals: 0, shots: 0, tacklesMade: 0 },
+      }),
+    });
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText("Sin intentos")).toBeTruthy();
+    expect(screen.queryByText("0%")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Defensa/ }));
+    expect(screen.getByText("0%")).toBeTruthy();
+    expect(screen.getByText("0 de 24")).toBeTruthy();
+  });
+
   it("offers a retry when the first load fails", async () => {
     getMyStatistics.mockRejectedValue(new Error("offline"));
     const user = userEvent.setup();
@@ -140,7 +207,9 @@ describe("PlayerCompetitionStatsPage", () => {
     const client = createTestQueryClient();
     getMyStatistics.mockResolvedValueOnce({ statistics: playerCompetitionStatsFixture() });
     renderPage("es", client);
-    expect(await screen.findByText("12")).toBeTruthy();
+    expect(
+      statValue(await screen.findByRole("region", { name: "Resumen" }), "Goles")?.textContent,
+    ).toBe("12");
 
     getMyStatistics.mockRejectedValueOnce(new Error("offline"));
     await client.refetchQueries({
@@ -150,7 +219,9 @@ describe("PlayerCompetitionStatsPage", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "No pudimos actualizar tus estadísticas. Se muestran las últimas que cargamos.",
     );
-    expect(screen.getByText("12")).toBeTruthy();
+    expect(statValue(screen.getByRole("region", { name: "Resumen" }), "Goles")?.textContent).toBe(
+      "12",
+    );
     expect(screen.queryByText("Aún no hay estadísticas oficiales")).toBeNull();
   });
 });

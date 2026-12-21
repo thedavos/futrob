@@ -1,3 +1,9 @@
+import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
+import {
+  accessibleCompetitionFixture,
+  nextEncounterFixture,
+} from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
+import type { PlayerCompetitionsSearch } from "./player-competitions-model.ts";
 import { useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -5,6 +11,7 @@ import { PlayerCompetitionsExplorePage } from "@/modules/competitions/presentati
 import type { ExploreCompetitionsSearch } from "@/modules/competitions/presentation/explore/explore-search.ts";
 import type { PlayerStoryState } from "./player-story-client.ts";
 import {
+  playerTeamMembershipFixture,
   playerProfileFixture,
   playerTeamsFixture,
   readyPlayerProfileFixture,
@@ -35,7 +42,36 @@ function scenarioState(id: ScenarioId): PlayerStoryState {
   };
   switch (id) {
     case "ready":
-      return { ...rest, profile: playerProfileFixture(), teams: playerTeamsFixture() };
+      return {
+        ...rest,
+        profile: playerProfileFixture(),
+        teams: playerTeamsFixture({
+          teams: [
+            ...playerTeamsFixture().teams,
+            playerTeamMembershipFixture({
+              active: false,
+              competitionName: "Supercopa Andina",
+              membership: { competitionId: "supercopa", id: "m3" },
+            }),
+            playerTeamMembershipFixture({
+              active: false,
+              competitionName: "Copa del Pacífico",
+              membership: { competitionId: "pacifico", id: "m4" },
+            }),
+          ],
+        }),
+        nextEncounter: {
+          encounter: nextEncounterFixture({
+            competition: {
+              id: "liga-nocturna",
+              organizationId: "org-liga-nocturna",
+              name: "Liga Nocturna",
+              timeZone: "America/Lima",
+            },
+            home: { teamId: "team-cuervos", name: "Cuervos FC", externalClub: null },
+          }),
+        },
+      };
     case "empty":
       return {
         ...rest,
@@ -59,8 +95,12 @@ function scenarioState(id: ScenarioId): PlayerStoryState {
   }
 }
 
+function MineStoryRoute() {
+  const [search, setSearch] = useState<PlayerCompetitionsSearch>({});
+  return <PlayerCompetitionsPage search={search} onSearchChange={setSearch} />;
+}
 const COMPETITION_ROUTES: readonly PlayerStoryRoute[] = [
-  { path: "/player/competitions", component: PlayerCompetitionsPage },
+  { path: "/player/competitions", component: MineStoryRoute },
   { path: "/player/competitions/explore", component: ExploreStoryRoute },
   {
     path: "/player/game-accounts",
@@ -75,7 +115,28 @@ function CompetitionsStoryShell({
   readonly initialPath?: string;
   readonly scenario: ScenarioId;
 }) {
-  const state = useMemo(() => scenarioState(scenario), [scenario]);
+  const state = useMemo(() => {
+    const next = scenarioState(scenario);
+    const presets = ["cup", "league", "supercup", "groups"] as const;
+    configureCompetitionsStory({
+      competitions: {
+        competitions:
+          scenario === "ready" && typeof next.teams === "object"
+            ? next.teams.teams.map(({ team, membership, competitionName }, index) =>
+                accessibleCompetitionFixture({
+                  id: membership.competitionId,
+                  organizationId: team.organizationId,
+                  name: competitionName ?? undefined,
+                  status: index < 2 ? "published" : "finished",
+                  format: index === 1 ? "league" : "knockout",
+                  cover: { kind: "preset", preset: presets[index] ?? "cup" },
+                }),
+              )
+            : [],
+      },
+    });
+    return next;
+  }, [scenario]);
   return (
     <PlayerStoryShell
       initialPath={initialPath}
@@ -118,10 +179,20 @@ export const Ready: Story = {
       "href",
       "/player/competitions/explore",
     );
-    await expect(canvas.getByText("Copa Invierno")).toBeVisible();
-    await expect(canvas.getByText("Equipo Fera Enjaulada")).toBeVisible();
+    await expect(await canvas.findByText("Copa Invierno")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /Copa Invierno.*Fera Enjaulada/ })).toBeVisible();
     await expect(canvas.getByText("Liga Nocturna")).toBeVisible();
-    await expect(canvas.getByText("Equipo Cuervos FC")).toBeVisible();
+    await expect(
+      canvas.getByRole("link", { name: /Liga Nocturna.*Cuervos FC.*Capitán/ }),
+    ).toHaveAttribute("href", "/player/competitions/liga-nocturna/matches");
+    const query = canvas.getByRole("searchbox");
+    await userEvent.type(query, "pacifico");
+    await expect(canvas.getByText("Copa del Pacífico")).toBeVisible();
+    await expect(canvas.queryByText("Ver partido")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Limpiar filtros" }));
+    await userEvent.click(canvas.getByRole("tab", { name: /Finalizadas/ }));
+    await expect(canvas.queryByText("Copa Invierno")).toBeNull();
+    await expect(canvas.getByText("Supercopa Andina")).toBeVisible();
     await expect(canvas.queryByText(/copa-invierno/)).toBeNull();
     await expect(canvas.queryByText(/liga-nocturna/)).toBeNull();
   },
@@ -134,7 +205,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByRole("heading", { name: "Tu club aún no participa en competiciones" }),
+      await canvas.findByRole("heading", { name: "Encuentra tu primera competición" }),
     ).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Explorar competiciones" })).toHaveAttribute(
       "href",
@@ -152,11 +223,13 @@ export const EmptyMultipleClubs: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByRole("heading", { name: "Tu club aún no participa en competiciones" }),
+      await canvas.findByRole("heading", { name: "Encuentra tu primera competición" }),
     ).toBeVisible();
     const switchClub = await canvas.findByRole("link", { name: "Cambiar club" });
     await expect(switchClub).toHaveAttribute("href", "/player/game-accounts");
-    await expect(canvas.getByText("¿Buscas otro club?", { exact: false })).toBeVisible();
+    await expect(
+      canvas.getByText("Elige otro club en Datos de juego.", { exact: false }),
+    ).toBeVisible();
   },
 };
 
@@ -274,7 +347,7 @@ export const ErrorState: Story = {
     ).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
     await expect(
-      canvas.queryByRole("heading", { name: "Tu club aún no participa en competiciones" }),
+      canvas.queryByRole("heading", { name: "Encuentra tu primera competición" }),
     ).toBeNull();
   },
 };
@@ -308,9 +381,8 @@ export const Explore: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "Explorar competiciones" }),
     ).toBeVisible();
-    await expect(
-      canvas.getByText("Descubre torneos para seguir y compartir con tu club."),
-    ).toBeVisible();
+    await expect(canvas.getByText("0 competiciones")).toBeVisible();
+    await expect(canvas.getByRole("searchbox", { name: "Buscar por nombre" })).toBeVisible();
     await expect(canvas.getByText("Competiciones")).toBeVisible();
     await expect(canvas.getByText("Explorar")).toBeVisible();
   },

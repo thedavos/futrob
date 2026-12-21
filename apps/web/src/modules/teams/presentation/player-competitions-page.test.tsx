@@ -10,14 +10,29 @@ import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { PlayerCompetitionsPage } from "./player-competitions-page.tsx";
-import { playerExternalClubFixture, playerProfileFixture } from "./player-story-fixtures.ts";
+import { accessibleCompetitionFixture } from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
+import {
+  filterPlayerCompetitions,
+  playerCompetitions,
+  playerCompetitionsSearchSchema,
+} from "./player-competitions-model.ts";
+import {
+  playerTeamMembershipFixture,
+  playerExternalClubFixture,
+  playerProfileFixture,
+} from "./player-story-fixtures.ts";
 
+vi.mock("@/modules/competitions/presentation/competitions-browser-client.ts", () => ({
+  listMyAccessibleCompetitions: () => catalog(),
+}));
+const catalog = vi.fn(async () => ({ competitions: [] }));
 const getMyTeams = vi.fn<() => Promise<GetMyTeamsResponse>>();
 const getMyProfile = vi.fn<() => Promise<GetMyPlayerProfileResponse>>();
 
 vi.mock("./teams-browser-client.ts", () => ({
   teamsBrowserClient: {
     getMyTeams: () => getMyTeams(),
+    getMyNextEncounter: async () => ({ encounter: null }),
     getMyProfile: () => getMyProfile(),
   },
 }));
@@ -44,7 +59,7 @@ function renderPage(locale: Locale = "es") {
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <LiveStatusRegion />
       <QueryTestProvider>
-        <PlayerCompetitionsPage />
+        <PlayerCompetitionsPage search={{}} onSearchChange={vi.fn()} />
       </QueryTestProvider>
     </I18nProvider>,
   );
@@ -56,7 +71,7 @@ describe("PlayerCompetitionsPage", () => {
     vi.clearAllMocks();
   });
 
-  it("shows a centered empty section when the player has no competitions", async () => {
+  it("shows discovery and invitations when the player has no competitions", async () => {
     getMyTeams.mockResolvedValue({
       activeRosterMembershipId: null,
       teams: [],
@@ -67,7 +82,7 @@ describe("PlayerCompetitionsPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Tu club aún no participa en competiciones" }),
+        screen.getByRole("heading", { name: "Encuentra tu primera competición" }),
       ).toBeTruthy();
     });
     expect(screen.getByRole("heading", { name: "Mis competiciones" })).toBeTruthy();
@@ -76,12 +91,39 @@ describe("PlayerCompetitionsPage", () => {
       "/player/competitions/explore",
     );
     expect(screen.queryByRole("button", { name: "Aceptar invitación" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Invitaciones/ })).toHaveAttribute(
+      "href",
+      "/invitations",
+    );
     await waitFor(() => {
       expect(getMyProfile).toHaveBeenCalled();
     });
     expect(screen.queryByRole("link", { name: "Cambiar club" })).toBeNull();
   });
 
+  it("does not offer setup or load the list when roster access is denied", async () => {
+    getMyTeams.mockRejectedValueOnce(futrobApiError(403, "authorization.forbidden"));
+    renderPage();
+    expect(await screen.findByText("No tienes acceso a esta página")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Explorar competiciones" })).toBeNull();
+    expect(getMyProfile).not.toHaveBeenCalled();
+  });
+  it("keeps team access during a catalog failure and retries the failed read only", async () => {
+    getMyTeams.mockResolvedValue({
+      activeRosterMembershipId: null,
+      teams: [playerTeamMembershipFixture()],
+    });
+    catalog.mockRejectedValueOnce(futrobApiError(500, "api.internal_error"));
+    renderPage();
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(screen.getByText("Copa Invierno")).toBeVisible();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull());
+    expect(getMyTeams).toHaveBeenCalledTimes(1);
+    expect(catalog).toHaveBeenCalledTimes(2);
+  });
   it("hides the switch-club line when the player has a single club", async () => {
     getMyTeams.mockResolvedValue({
       activeRosterMembershipId: null,
@@ -97,7 +139,7 @@ describe("PlayerCompetitionsPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Tu club aún no participa en competiciones" }),
+        screen.getByRole("heading", { name: "Encuentra tu primera competición" }),
       ).toBeTruthy();
     });
     await waitFor(() => {
@@ -131,7 +173,7 @@ describe("PlayerCompetitionsPage", () => {
         "/player/game-accounts",
       );
     });
-    expect(screen.getByText("¿Buscas otro club?", { exact: false })).toBeTruthy();
+    expect(screen.getByText("Elige otro club en Datos de juego.", { exact: false })).toBeTruthy();
   });
 
   it("reserves the competition list layout and announces loading once through the layout's live region", async () => {
@@ -158,9 +200,7 @@ describe("PlayerCompetitionsPage", () => {
     );
     expect(document.querySelectorAll("[data-slot='skeleton']")).toHaveLength(6);
     expect(screen.queryByRole("link", { name: /Competición/ })).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: "Tu club aún no participa en competiciones" }),
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Encuentra tu primera competición" })).toBeNull();
 
     await waitFor(() => {
       expect(status).toHaveTextContent("Cargando competiciones…");
@@ -235,7 +275,7 @@ describe("PlayerCompetitionsPage", () => {
     await waitFor(() => {
       expect(screen.getByText("Liga Apertura 2026")).toBeTruthy();
     });
-    expect(screen.getByText("Equipo Alpha FC")).toBeTruthy();
+    expect(screen.getByText("Alpha FC")).toBeTruthy();
     expect(screen.queryByText(rawUuid, { exact: false })).toBeNull();
     expect(screen.getByRole("link", { name: /^Liga Apertura 2026/ }).getAttribute("href")).toBe(
       `/orgs/o1/competitions/${rawUuid}/matches`,
@@ -300,17 +340,15 @@ describe("PlayerCompetitionsPage", () => {
         "No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.",
       ),
     ).toBeVisible();
-    expect(
-      screen.queryByRole("heading", { name: "Tu club aún no participa en competiciones" }),
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Encuentra tu primera competición" })).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
 
     expect(await screen.findByText("Copa Invierno 2026")).toBeVisible();
     expect(screen.getByText("Competición sin nombre")).toBeVisible();
-    expect(screen.getByText("Equipo Alpha FC")).toBeVisible();
-    expect(screen.getByText("Equipo Beta FC")).toBeVisible();
+    expect(screen.getByText("Alpha FC")).toBeVisible();
+    expect(screen.getByText("Beta FC")).toBeVisible();
     expect(screen.queryByText(namedUuid, { exact: false })).toBeNull();
     expect(screen.queryByText(missingUuid, { exact: false })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
@@ -347,7 +385,76 @@ describe("PlayerCompetitionsPage", () => {
     renderPage("en");
 
     expect(await screen.findByText("Unnamed competition")).toBeVisible();
-    expect(screen.getByText("Team Alpha FC")).toBeVisible();
+    expect(screen.getByText("Alpha FC")).toBeVisible();
     expect(screen.queryByText("00000000-0000-4000-8000-000000000001", { exact: false })).toBeNull();
+  });
+});
+
+describe("Personal competition filters", () => {
+  const memberships = ["Apertura", "Copa del Pacífico", "Copa de Invierno", "Liga juvenil"].map(
+    (competitionName, i) =>
+      playerTeamMembershipFixture({
+        competitionName,
+        team: {
+          id: i < 2 ? "a" : "b",
+          name: i < 2 ? "Águilas" : "Cuervos FC",
+          organizationId: "org",
+        },
+        membership: { competitionId: String(i), id: "m" + i },
+      }),
+  );
+  const catalogEntries = memberships.map((item, i) =>
+    accessibleCompetitionFixture({
+      name: item.competitionName ?? "",
+      id: item.membership.competitionId,
+      organizationId: "org",
+      status: i === 3 ? "archived" : i === 1 ? "finished" : "published",
+    }),
+  );
+  const rows = playerCompetitions(memberships, catalogEntries, "Sin nombre");
+
+  it("uses memberships as the source of truth and never borrows another organization's metadata", () => {
+    const list = playerCompetitions(
+      [
+        playerTeamMembershipFixture({
+          competitionName: null,
+          membership: { competitionId: "0" },
+          team: { organizationId: "org" },
+        }),
+        ...memberships,
+      ],
+      [
+        accessibleCompetitionFixture(),
+        accessibleCompetitionFixture({ id: "0", name: "Another organization" }),
+      ],
+      "Sin nombre",
+    );
+    expect(list.map((row) => row.name)).toEqual([
+      "Apertura",
+      "Copa del Pacífico",
+      "Copa de Invierno",
+      "Liga juvenil",
+    ]);
+    expect(list[0]?.competition).toBeUndefined();
+  });
+  it("matches accents, case and team names and computes tab counts after filtering", () => {
+    expect(filterPlayerCompetitions(rows, { q: "  PACIFICO " }).visible).toEqual([rows[1]]);
+    const byTeam = filterPlayerCompetitions(rows, { q: "aguilas", tab: "active" });
+    expect(byTeam.groups.all).toHaveLength(2);
+    expect(byTeam.visible).toEqual([rows[0]]);
+    expect(byTeam.groups.finished).toEqual([rows[1]]);
+    expect(filterPlayerCompetitions(rows, { team: "b", tab: "finished" }).visible).toEqual([
+      rows[3],
+    ]);
+    expect(filterPlayerCompetitions(rows, { team: "b", q: "aguilas" }).visible).toHaveLength(0);
+  });
+  it("ignores invalid URL parameters, stale teams and filters on a single card", () => {
+    const search = playerCompetitionsSearchSchema.parse({ q: 123, tab: "random", team: "old" });
+    expect(filterPlayerCompetitions(rows, search).visible).toEqual(rows);
+    expect(
+      filterPlayerCompetitions(rows.slice(0, 1), { q: "none", tab: "finished", team: "b" }).visible,
+    ).toEqual([rows[0]]);
+    expect(filterPlayerCompetitions(rows.slice(0, 3), {}).showSearch).toBe(false);
+    expect(filterPlayerCompetitions(rows, {}).showSearch).toBe(true);
   });
 });
