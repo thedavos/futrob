@@ -186,7 +186,7 @@ export const FutrobInvite: Story = {
         message: "¡Hola! Nos gustaría contar con Cóndor FC.",
       }),
     );
-    await expect(await body.findByText(/Invitación enviada a condor10/)).toBeVisible();
+    await waitFor(() => expect(body.getByText(/Invitación enviada a condor10/)).toBeVisible());
     await expect(body.getByText("Ningún jugador seleccionado")).toBeVisible();
   },
 };
