@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  activeStatsFacet,
+  FACET_COLUMNS,
+  TEAM_STATS_METRIC_COLUMNS,
   hasPartialTeamStats,
   latestTeamStatsUpdate,
   sortTeamStats,
@@ -17,6 +20,16 @@ const nameOf = (teamId: string) => TEAM_NAMES[teamId] ?? teamId;
 const compare = (a: string, b: string) => a.localeCompare(b, "es");
 
 describe("competition team statistics model", () => {
+  it("routes every metric to one facet and retains the facet when sorting shared columns", () => {
+    const columns = Object.values(FACET_COLUMNS).flat();
+    expect([...columns].sort()).toEqual(TEAM_STATS_METRIC_COLUMNS.slice(2).sort());
+    for (const column of columns) {
+      const facet = activeStatsFacet({ column, direction: "desc", facet: "attack" });
+      expect(FACET_COLUMNS[facet]).toContain(column);
+      expect(activeStatsFacet({ column: "team", direction: "asc", facet })).toBe(facet);
+    }
+  });
+
   it("keeps a real zero and marks never-observed totals as unavailable", () => {
     expect(teamStatsCell(lobos!, "totals", "goals")).toEqual({ value: 0, partial: false });
     expect(teamStatsCell(lobos!, "totals", "saves")).toEqual({ value: null, partial: false });

@@ -1,84 +1,125 @@
 import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
-import { HandshakeIcon, ShieldIcon, SoccerBallIcon, StarIcon } from "@phosphor-icons/react";
-import { StatHint, type Icon } from "@futrob/ui";
+import { HandshakeIcon, SoccerBallIcon, StarIcon } from "@phosphor-icons/react";
+import * as stylex from "@stylexjs/stylex";
+import { applyStyles, Stat, StatLabel, StatValue, StatHint, type Icon } from "@futrob/ui";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
+import { ShellPitch } from "@/shared/presentation/shell/shell-pitch.tsx";
 import {
-  latestTeamStatsUpdate,
   teamStatsLeader,
-  type TeamStatsLeader,
+  isCountCell,
   type TeamStatsMetricColumn,
+  type TeamStatsView,
 } from "./competition-team-stats-model.ts";
-import type { TeamStatsFormats } from "./competition-team-stats-table.tsx";
+import type { TeamStatsFormats } from "./competition-team-stats-metric.tsx";
 import type { TeamNamesState } from "./competition-team-stats-state.ts";
 
+const styles = stylex.create({
+  band: {
+    position: "relative",
+    display: "grid",
+    gridTemplateColumns: "repeat(3,minmax(0,1fr))",
+    overflow: "hidden",
+    backgroundColor: colors.surface,
+    borderRadius: "var(--corner-xl)",
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderStyle: "solid",
+    paddingBlock: { default: "1rem", "@container (width < 36rem)": "0.75rem" },
+  },
+  pitch: {
+    position: "absolute",
+    right: "-4rem",
+    top: "50%",
+    width: "15rem",
+    transform: "translateY(-50%) rotate(-18deg)",
+    opacity: 0.55,
+    color: colors.primary,
+    pointerEvents: "none",
+  },
+  item: {
+    position: "relative",
+    display: "flex",
+    flexDirection: { default: "row", "@container (width < 36rem)": "column" },
+    alignItems: { default: "center", "@container (width < 36rem)": "start" },
+    gap: { default: "0.75rem", "@container (width < 36rem)": "0.375rem" },
+    paddingInline: "clamp(0.375rem,2cqi,1.125rem)",
+    borderInlineStartColor: colors.border,
+    borderInlineStartStyle: "solid",
+    borderInlineStartWidth: { default: 1, ":first-of-type": 0 },
+    minWidth: 0,
+  },
+  icon: {
+    color: colors.mutedForeground,
+    flexShrink: 0,
+    width: { default: "1.625rem", "@container (width < 36rem)": "1.125rem" },
+    height: "auto",
+  },
+  label: {
+    letterSpacing: "normal",
+    minHeight: { default: 0, "@container (width < 20rem)": "2rem" },
+  },
+  info: { minWidth: 0, maxWidth: "100%" },
+  hint: {
+    color: colors.foreground,
+    display: "block",
+    width: "100%",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
+  value: { fontSize: "clamp(1.25rem, 5cqi, 1.75rem)", lineHeight: 1.1 },
+});
 export function CompetitionTeamStatsSummary({
-  dateFormat,
   formats,
   names,
   t,
   teams,
+  view,
 }: {
-  readonly dateFormat: Intl.DateTimeFormat;
   readonly formats: TeamStatsFormats;
   readonly names: TeamNamesState;
   readonly t: Translator;
   readonly teams: readonly TeamCompetitionStatsDto[];
+  readonly view: TeamStatsView;
 }) {
-  const updatedAt = latestTeamStatsUpdate(teams);
-  const leaderTile = (column: TeamStatsMetricColumn, label: string, icon: Icon) => {
-    const leader = teamStatsLeader(teams, "totals", column);
-    const format = column === "rating" ? formats.rate : formats.count;
+  const leaderTile = (column: TeamStatsMetricColumn, label: string, Glyph: Icon) => {
+    const leader = teamStatsLeader(teams, view, column);
+    const format = isCountCell(view, column) ? formats.count : formats.rate;
+    const id = leader?.teamIds[0];
+    const hint =
+      leader && leader.teamIds.length > 1
+        ? t("competition.teamStats.teams", { count: leader.teamIds.length })
+        : id && names.kind === "ready"
+          ? names.names[id]
+          : undefined;
     return (
-      <ProfileKpiStat
-        emptyLabel={t("competition.teamStats.unavailable")}
-        hint={
-          leader && names.kind !== "loading" ? (
-            <StatHint>{leaderHint(leader, names, t)}</StatHint>
-          ) : null
-        }
-        icon={icon}
-        label={label}
-        value={leader ? format.format(leader.value) : null}
-      />
+      <div {...applyStyles(styles.item)}>
+        <Glyph aria-hidden {...applyStyles(styles.icon)} />
+        <Stat className={styles.info}>
+          <StatLabel className={styles.label}>{label}</StatLabel>
+          <StatValue
+            className={styles.value}
+            aria-label={leader ? undefined : t("competition.teamStats.unavailable")}
+          >
+            {leader ? format.format(leader.value) : "—"}
+            {leader?.partial ? "*" : null}
+          </StatValue>
+          {hint ? (
+            <StatHint className={styles.hint} title={hint}>
+              {hint}
+            </StatHint>
+          ) : null}
+        </Stat>
+      </div>
     );
   };
-
   return (
-    <section aria-label={t("competition.teamStats.summary.label")}>
-      <ProfileKpiGroup>
-        <ProfileKpiStat
-          emptyLabel={t("competition.teamStats.unavailable")}
-          hint={
-            updatedAt ? (
-              <StatHint>
-                {t("competition.teamStats.summary.updated", {
-                  date: dateFormat.format(new Date(updatedAt)),
-                })}
-              </StatHint>
-            ) : null
-          }
-          icon={ShieldIcon}
-          label={t("competition.teamStats.summary.teams")}
-          value={formats.count.format(teams.length)}
-        />
-        {leaderTile("goals", t("competition.teamStats.summary.goals"), SoccerBallIcon)}
-        {leaderTile("assists", t("competition.teamStats.summary.assists"), HandshakeIcon)}
-        {leaderTile("rating", t("competition.teamStats.summary.rating"), StarIcon)}
-      </ProfileKpiGroup>
+    <section aria-label={t("competition.teamStats.summary.label")} {...applyStyles(styles.band)}>
+      <ShellPitch {...applyStyles(styles.pitch)} />
+      {leaderTile("goals", t("competition.teamStats.summary.goals"), SoccerBallIcon)}
+      {leaderTile("assists", t("competition.teamStats.summary.assists"), HandshakeIcon)}
+      {leaderTile("rating", t("competition.teamStats.summary.rating"), StarIcon)}
     </section>
   );
-}
-
-function leaderHint(leader: TeamStatsLeader, names: TeamNamesState, t: Translator): string {
-  const nameOf = (teamId: string) =>
-    names.kind === "ready"
-      ? (names.names[teamId] ?? t("competition.teamStats.teamName.unavailable"))
-      : t("competition.teamStats.teamName.unavailable");
-  const [first, ...rest] = leader.teamIds;
-  const teams =
-    rest.length === 0
-      ? nameOf(first!)
-      : t("competition.teamStats.leader.tied", { team: nameOf(first!), count: rest.length });
-  return leader.partial ? t("competition.teamStats.leader.partial", { teams }) : teams;
 }

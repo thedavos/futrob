@@ -124,7 +124,7 @@ describe("CompetitionTeamStatsRoute", () => {
 
     const table = await screen.findByRole("table");
     expect(await within(table).findByRole("rowheader", { name: "Cuervos FC" })).toBeTruthy();
-    expect(screen.getByText("Equipos con estadísticas")).toBeTruthy();
+    expect(screen.getByText(/Resultados oficiales.*equipos/)).toBeTruthy();
     expect(paths(fetch)).toEqual(expect.arrayContaining([ACCESS_PATH, STATS_PATH, TEAMS_PATH]));
   });
 

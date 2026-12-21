@@ -47,6 +47,7 @@ const noop = () => undefined;
 const SCENARIOS = [
   "ready",
   "partial",
+  "single",
   "namesLoading",
   "namesError",
   "namesDenied",
@@ -73,6 +74,8 @@ function scenario(id: Scenario): { state: CompetitionTeamStatsState; names: Team
   switch (id) {
     case "ready":
       return { state: ready(completeTeamStatsFixture), names: READY_NAMES };
+    case "single":
+      return { state: ready(completeTeamStatsFixture.slice(0, 1)), names: READY_NAMES };
     case "partial":
       return { state: ready(), names: READY_NAMES };
     case "namesLoading":
@@ -204,7 +207,8 @@ export const Ready: StoryObject = {
     ).toBeVisible();
     const goals = canvas.getByRole("columnheader", { name: /^Goles/ });
     await expect(goals).toHaveAttribute("aria-sort", "descending");
-    const rows = () => canvas.getAllByRole("rowheader").map((cell) => cell.textContent);
+    const rows = () =>
+      canvas.getAllByRole("rowheader").map((cell) => cell.getAttribute("aria-label"));
     await expect(rows()[0]).toBe("Club Atlético Halcones del Pacífico");
 
     await userEvent.click(within(goals).getByRole("button"));
@@ -217,6 +221,49 @@ export const Ready: StoryObject = {
   },
 };
 
+export const Compare: StoryObject = {
+  name: "Cara a cara",
+  args: { scenario: "partial" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = (name: string | RegExp) => canvas.getByRole("button", { name });
+    await userEvent.click(await canvas.findByRole("button", { name: "Defensa" }));
+    await expect(button("Defensa")).toHaveAttribute("aria-pressed", "true");
+    const team = within(canvas.getAllByRole("rowheader")[0]!).getByRole("button");
+    await userEvent.click(team);
+    await expect(team).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getByText("MVP")).toBeVisible();
+    await userEvent.click(team);
+    await userEvent.click(button("Cara a cara"));
+    const first = button(/^Cambiar equipo A/).getAttribute("aria-label")!;
+    await userEvent.click(button("Intercambiar equipos"));
+    await expect(button(/^Cambiar equipo B/)).toHaveAttribute(
+      "aria-label",
+      first.replace("equipo A", "equipo B"),
+    );
+    await userEvent.click(button("Ver todas las métricas"));
+    await expect(canvas.getByText("MVP")).toBeVisible();
+    await userEvent.click(canvas.getByRole("radio", { name: "Por 90 min" }));
+    await expect(button(/^Cambiar equipo B/)).toHaveAttribute(
+      "aria-label",
+      first.replace("equipo A", "equipo B"),
+    );
+    await userEvent.click(button("Volver a la tabla"));
+    await expect(button("Defensa")).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.getByRole("radio", { name: "Por 90 min" })).toBeChecked();
+    await userEvent.click(button("Cara a cara"));
+  },
+};
+export const Single: StoryObject = {
+  name: "Un solo equipo",
+  args: { scenario: "single" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("rowheader")).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Cara a cara" })).toBeNull();
+  },
+};
 export const Partial: StoryObject = {
   name: "Datos parciales y sin dato",
   args: { scenario: "partial" },

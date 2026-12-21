@@ -1,30 +1,38 @@
-import { useId } from "react";
+import { dataRows } from "@/shared/presentation/data-view/data-rows.styles.ts";
+import { Fragment, useId, useState } from "react";
 import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
-import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
-import * as stylex from "@stylexjs/stylex";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  TargetIcon,
+  ArrowRightIcon,
+  ShieldIcon,
+  CardsIcon,
+  StarIcon,
+} from "@phosphor-icons/react";
+import { SortHeader } from "./competition-team-stats-sort.tsx";
 import {
   applyStyles,
+  typography,
   Caption,
-  ChoiceGroup,
-  ChoiceGroupItem,
   Skeleton,
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
-  vis,
 } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
-import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
+import { styles } from "./competition-team-stats-table.styles.ts";
+import { VIEW_LABEL } from "../stat-view-selector.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
-  isCountCell,
+  activeStatsFacet,
+  TEAM_STATS_FACETS,
+  FACET_COLUMNS,
+  teamStatsLeader,
   sortTeamStats,
   TEAM_STATS_METRIC_COLUMNS,
-  TEAM_STATS_VIEWS,
   teamStatsCell,
   type TeamStatsMetricColumn,
   type TeamStatsSort,
@@ -33,150 +41,18 @@ import {
 } from "./competition-team-stats-model.ts";
 import type { TeamNamesState } from "./competition-team-stats-state.ts";
 
-const styles = stylex.create({
-  views: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "0.5rem",
-  },
-  numeric: {
-    textAlign: "end",
-    whiteSpace: "nowrap",
-  },
-  teamCell: {
-    position: "sticky",
-    left: 0,
-    zIndex: 1,
-    backgroundColor: colors.surface,
-    minWidth: { default: "9rem", [media.sm]: "12rem" },
-    maxWidth: "16rem",
-    paddingInline: "0.75rem",
-    textAlign: "start",
-    fontWeight: 600,
-    color: colors.foreground,
-  },
-  teamHead: {
-    position: "sticky",
-    left: 0,
-    zIndex: 2,
-    // Opaque equivalent of the header row tint so scrolled cells do not show through.
-    backgroundColor: "color-mix(in oklab, var(--muted) 60%, var(--background))",
-  },
-  sortButton: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "0.25rem",
-    width: "100%",
-    minHeight: {
-      default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
-    },
-    paddingInline: 0,
-    borderWidth: 0,
-    backgroundColor: "transparent",
-    color: "inherit",
-    font: "inherit",
-    whiteSpace: "nowrap",
-    cursor: "pointer",
-    borderRadius: "var(--corner-sm)",
-  },
-  // The caret leads in numeric columns so the label shares the right edge with the figures.
-  sortEnd: {
-    flexDirection: "row-reverse",
-    justifyContent: "flex-start",
-  },
-  sortActive: {
-    color: colors.foreground,
-  },
-  sortIcon: {
-    width: "0.875rem",
-    height: "0.875rem",
-    flexShrink: 0,
-  },
-  sortIconIdle: {
-    opacity: 0,
-  },
-  muted: {
-    color: colors.mutedForeground,
-  },
-  partialMark: {
-    color: colors.warning,
-    marginInlineStart: "0.125rem",
-  },
-  unnamed: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.125rem",
-    fontWeight: 500,
-    overflowWrap: "anywhere",
-  },
-  nameSkeleton: {
-    display: "inline-block",
-    width: "7rem",
-    height: "1rem",
-    verticalAlign: "middle",
-  },
-});
-
-const VIEW_LABEL = {
-  totals: "competition.teamStats.view.totals",
-  averages: "competition.teamStats.view.averages",
-  per90: "competition.teamStats.view.per90",
-} as const satisfies Record<TeamStatsView, ParameterlessMessageKey>;
-
-const COLUMN_LABEL = {
-  matchesPlayed: "player.metric.matches",
-  minutes: "player.metric.minutes",
-  goals: "player.metric.goals",
-  assists: "player.metric.assists",
-  shots: "player.metric.shots",
-  passesMade: "player.metric.passesMade",
-  passAttempts: "player.metric.passAttempts",
-  tacklesMade: "player.metric.tacklesMade",
-  tackleAttempts: "player.metric.tackleAttempts",
-  saves: "player.metric.saves",
-  yellowCards: "player.metric.yellowCards",
-  redCards: "player.metric.redCards",
-  mvpAwards: "competition.teamStats.column.mvpAwards",
-  rating: "competition.teamStats.column.rating",
-} as const satisfies Record<TeamStatsMetricColumn, ParameterlessMessageKey>;
-
-export type TeamStatsFormats = {
-  readonly count: Intl.NumberFormat;
-  readonly rate: Intl.NumberFormat;
+import {
+  MetricCell,
+  COLUMN_LABEL,
+  type TeamStatsFormats,
+} from "./competition-team-stats-metric.tsx";
+const ICONS = {
+  attack: TargetIcon,
+  passing: ArrowRightIcon,
+  defense: ShieldIcon,
+  discipline: CardsIcon,
+  awards: StarIcon,
 };
-
-export function TeamStatsViewSelector({
-  onViewChange,
-  t,
-  view,
-}: {
-  readonly onViewChange: (view: TeamStatsView) => void;
-  readonly t: Translator;
-  readonly view: TeamStatsView;
-}) {
-  const labelId = useId();
-  return (
-    <div>
-      <span id={labelId} {...applyStyles(vis.srOnly)}>
-        {t("competition.teamStats.view.label")}
-      </span>
-      <ChoiceGroup<TeamStatsView>
-        aria-labelledby={labelId}
-        className={styles.views}
-        onValueChange={(next) => onViewChange(next)}
-        value={view}
-      >
-        {TEAM_STATS_VIEWS.map((option) => (
-          <ChoiceGroupItem appearance="pill" dense key={option} value={option}>
-            {t(VIEW_LABEL[option])}
-          </ChoiceGroupItem>
-        ))}
-      </ChoiceGroup>
-    </div>
-  );
-}
-
 export function CompetitionTeamStatsTable({
   compareText,
   formats,
@@ -204,108 +80,167 @@ export function CompetitionTeamStatsTable({
       : teamId;
   const rows = sortTeamStats(teams, view, sort, nameOf, compareText);
 
+  const panelId = useId();
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const facet = activeStatsFacet(sort);
+  const columns: readonly TeamStatsMetricColumn[] = [
+    "matchesPlayed",
+    "minutes",
+    ...FACET_COLUMNS[facet],
+  ];
+  const max = sort.column === "team" ? null : teamStatsLeader(teams, view, sort.column)?.value;
   const toggle = (column: TeamStatsSortColumn) =>
     onSortChange(
       sort.column === column
-        ? { column, direction: sort.direction === "desc" ? "asc" : "desc" }
-        : { column, direction: column === "team" ? "asc" : "desc" },
+        ? { column, facet, direction: sort.direction === "desc" ? "asc" : "desc" }
+        : { column, facet, direction: column === "team" ? "asc" : "desc" },
     );
 
   return (
-    <Table
-      aria-label={t("competition.teamStats.table.label", { view: t(VIEW_LABEL[view]) })}
-      containerLabelledBy={labelledBy}
-      dense
-    >
-      <TableHeader>
-        <TableRow>
-          <SortHeader
-            active={sort}
-            className={styles.teamHead}
-            column="team"
-            label={t("competition.teamStats.column.team")}
-            onToggle={toggle}
-            t={t}
-          />
-          {TEAM_STATS_METRIC_COLUMNS.map((column) => (
+    <>
+      <div
+        role="group"
+        aria-label={t("competition.teamStats.facet")}
+        {...applyStyles(styles.facets)}
+      >
+        {TEAM_STATS_FACETS.map((option) => {
+          const Icon = ICONS[option];
+          return (
+            <button
+              type="button"
+              key={option}
+              aria-pressed={facet === option}
+              onClick={() => {
+                if (facet !== option)
+                  onSortChange({ column: FACET_COLUMNS[option][0], direction: "desc" });
+              }}
+              {...applyStyles(typography.label, styles.tab, facet === option && styles.current)}
+            >
+              <Icon aria-hidden size={16} {...applyStyles(styles.wide)} />
+              {t(`competition.teamStats.${option}`)}
+            </button>
+          );
+        })}
+      </div>
+      <Table
+        aria-label={t("competition.teamStats.table.label", { view: t(VIEW_LABEL[view]) })}
+        containerLabelledBy={labelledBy}
+        dense
+      >
+        <TableHeader>
+          <TableRow>
             <SortHeader
               active={sort}
-              column={column}
-              key={column}
-              label={t(COLUMN_LABEL[column])}
-              numeric
+              className={styles.teamCell}
+              column="team"
+              label={t("competition.teamStats.column.team")}
               onToggle={toggle}
               t={t}
             />
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((team) => (
-          <TableRow key={team.teamId}>
-            <th scope="row" data-slot="table-cell" {...applyStyles(styles.teamCell)}>
-              <TeamName names={names} t={t} teamId={team.teamId} />
-            </th>
-            {TEAM_STATS_METRIC_COLUMNS.map((column) => (
-              <TableCell key={column} {...applyStyles(styles.numeric)}>
-                <MetricCell column={column} formats={formats} t={t} team={team} view={view} />
-              </TableCell>
+            {columns.map((column) => (
+              <SortHeader
+                active={sort}
+                column={column}
+                key={column}
+                label={t(COLUMN_LABEL[column])}
+                numeric
+                onToggle={toggle}
+                t={t}
+              />
             ))}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
+        </TableHeader>
+        <TableBody>
+          {rows.map((team) => {
+            const open = expanded === team.teamId;
+            const name = names.kind === "ready" ? names.names[team.teamId] : undefined;
+            const Chevron = open ? CaretDownIcon : CaretRightIcon;
+            const metric = (column: TeamStatsMetricColumn) => (
+              <MetricCell column={column} formats={formats} t={t} team={team} view={view} />
+            );
+            return (
+              <Fragment key={team.teamId}>
+                <TableRow className={open ? dataRows.expanded : undefined}>
+                  <th
+                    scope="row"
+                    aria-label={name}
 
-function SortHeader({
-  active,
-  className,
-  column,
-  label,
-  numeric = false,
-  onToggle,
-  t,
-}: {
-  readonly active: TeamStatsSort;
-  readonly className?: stylex.StyleXStyles;
-  readonly column: TeamStatsSortColumn;
-  readonly label: string;
-  readonly numeric?: boolean;
-  readonly onToggle: (column: TeamStatsSortColumn) => void;
-  readonly t: Translator;
-}) {
-  const isActive = active.column === column;
-  const ascending = active.direction === "asc";
-  const Glyph = isActive && ascending ? CaretUpIcon : CaretDownIcon;
-  return (
-    <TableHead
-      aria-sort={isActive ? (ascending ? "ascending" : "descending") : "none"}
-      scope="col"
-      {...applyStyles(numeric && styles.numeric, className)}
-    >
-      <button
-        onClick={() => onToggle(column)}
-        type="button"
-        {...applyStyles(
-          styles.sortButton,
-          numeric && styles.sortEnd,
-          isActive && styles.sortActive,
-        )}
-      >
-        {label}
-        {isActive ? (
-          <span {...applyStyles(vis.srOnly)}>
-            {t(
-              ascending
-                ? "competition.teamStats.sort.ascending"
-                : "competition.teamStats.sort.descending",
-            )}
-          </span>
-        ) : null}
-        <Glyph aria-hidden {...applyStyles(styles.sortIcon, !isActive && styles.sortIconIdle)} />
-      </button>
-    </TableHead>
+                    {...applyStyles(styles.cell, styles.teamCell)}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-controls={open ? panelId : undefined}
+                      aria-label={name}
+                      onClick={() => setExpanded(open ? null : team.teamId)}
+                      {...applyStyles(styles.identity)}
+                    >
+                      <Chevron
+                        aria-hidden
+                        size={12}
+                        {...applyStyles(styles.chevron, open && dataRows.accent)}
+                      />
+                      {name ? (
+                        <WorkspaceClubCrest name={name} imageUrl={null} className={styles.crest} />
+                      ) : null}
+                      <span {...applyStyles(styles.name)}>
+                        <TeamName names={names} t={t} teamId={team.teamId} />
+                        <Caption as="span" className={styles.narrow}>
+                          {t("competition.teamStats.record", {
+                            matches: team.matchesPlayed,
+                            minutes: formats.count.format(team.minutes),
+                          })}
+                          {team.partial.minutes ? "*" : null}
+                        </Caption>
+                      </span>
+                    </button>
+                  </th>
+                  {columns.map((column) => {
+                    const active = sort.column === column;
+                    const value = active ? teamStatsCell(team, view, column).value : null;
+                    return (
+                      <TableCell
+                        key={column}
+                        align="end"
+                        className={[
+                          styles.cell,
+                          styles.figure,
+                          (column === "minutes" || column === "matchesPlayed") && styles.common,
+                          active && styles.sortActive,
+                        ]}
+                      >
+                        {metric(column)}
+                        {value !== null && max != null ? (
+                          <span aria-hidden {...applyStyles(styles.track)}>
+                            <span {...applyStyles(styles.bar(max > 0 ? value / max : 0))} />
+                          </span>
+                        ) : null}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+                {open ? (
+                  <TableRow className={dataRows.detail}>
+                    <TableCell colSpan={columns.length + 1} className={styles.cell}>
+                      <dl id={panelId} {...applyStyles(styles.detail)}>
+                        {TEAM_STATS_METRIC_COLUMNS.map((column) => (
+                          <div key={column} {...applyStyles(styles.datum)}>
+                            <dt {...applyStyles(typography.caption, styles.muted)}>
+                              {t(COLUMN_LABEL[column])}
+                            </dt>
+                            <dd>{metric(column)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+              </Fragment>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </>
   );
 }
 
@@ -334,47 +269,5 @@ function TeamName({
       <span {...applyStyles(styles.muted)}>{t("competition.teamStats.teamName.unavailable")}</span>
       <Caption as="span">{teamId}</Caption>
     </span>
-  );
-}
-
-function MetricCell({
-  column,
-  formats,
-  t,
-  team,
-  view,
-}: {
-  readonly column: TeamStatsMetricColumn;
-  readonly formats: TeamStatsFormats;
-  readonly t: Translator;
-  readonly team: TeamCompetitionStatsDto;
-  readonly view: TeamStatsView;
-}) {
-  const cell = teamStatsCell(team, view, column);
-  if (cell.value === null) {
-    return (
-      <>
-        <span aria-hidden {...applyStyles(styles.muted)}>
-          —
-        </span>
-        <span {...applyStyles(vis.srOnly)}>{t("competition.teamStats.unavailable")}</span>
-      </>
-    );
-  }
-  const format = isCountCell(view, column) ? formats.count : formats.rate;
-  return (
-    <>
-      {format.format(cell.value)}
-      {cell.partial ? (
-        <>
-          <span aria-hidden {...applyStyles(styles.partialMark)}>
-            *
-          </span>
-          <span
-            {...applyStyles(vis.srOnly)}
-          >{`, ${t("competition.teamStats.partial.marker")}`}</span>
-        </>
-      ) : null}
-    </>
   );
 }

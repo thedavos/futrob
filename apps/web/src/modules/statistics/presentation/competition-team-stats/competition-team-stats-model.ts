@@ -1,8 +1,8 @@
 import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
 
-/** Table readings of the same DTO: totals, `averages` (per match) and `per90`. */
-export const TEAM_STATS_VIEWS = ["totals", "averages", "per90"] as const;
-export type TeamStatsView = (typeof TEAM_STATS_VIEWS)[number];
+import { competitionMetric, STAT_VIEWS, type StatView } from "../competition-statistics.ts";
+export const TEAM_STATS_VIEWS = STAT_VIEWS;
+export type TeamStatsView = StatView;
 
 export const TEAM_STATS_METRIC_COLUMNS = [
   "matchesPlayed",
@@ -25,7 +25,27 @@ export type TeamStatsMetricColumn = (typeof TEAM_STATS_METRIC_COLUMNS)[number];
 export const TEAM_STATS_SORT_COLUMNS = ["team", ...TEAM_STATS_METRIC_COLUMNS] as const;
 export type TeamStatsSortColumn = (typeof TEAM_STATS_SORT_COLUMNS)[number];
 export type TeamStatsSortDirection = "asc" | "desc";
+export const TEAM_STATS_FACETS = ["attack", "passing", "defense", "discipline", "awards"] as const;
+export type TeamStatsFacet = (typeof TEAM_STATS_FACETS)[number];
+export const FACET_COLUMNS = {
+  attack: ["goals", "assists", "shots"],
+  passing: ["passesMade", "passAttempts"],
+  defense: ["tacklesMade", "tackleAttempts", "saves"],
+  discipline: ["yellowCards", "redCards"],
+  awards: ["rating", "mvpAwards"],
+} as const satisfies Record<TeamStatsFacet, readonly TeamStatsMetricColumn[]>;
+
+export function activeStatsFacet(sort: TeamStatsSort): TeamStatsFacet {
+  // Metric deep links select their own facet. Shared columns retain the current one.
+  return (
+    TEAM_STATS_FACETS.find((facet) => FACET_COLUMNS[facet].some((c) => c === sort.column)) ??
+    sort.facet ??
+    "attack"
+  );
+}
+
 export type TeamStatsSort = {
+  readonly facet?: TeamStatsFacet | undefined;
   readonly column: TeamStatsSortColumn;
   readonly direction: TeamStatsSortDirection;
 };
@@ -39,8 +59,6 @@ export const DEFAULT_TEAM_STATS_SORT: TeamStatsSort = { column: "goals", directi
  */
 export type TeamStatsCell = { readonly value: number | null; readonly partial: boolean };
 
-type RateMetric = Exclude<TeamStatsMetricColumn, "matchesPlayed" | "minutes">;
-
 /**
  * Reads one cell from the DTO without new formulas. Totals default to 0 for metrics that
  * were never observed, so a null per-match average marks the total as unavailable too.
@@ -53,39 +71,7 @@ export function teamStatsCell(
 ): TeamStatsCell {
   if (column === "matchesPlayed") return { value: team.matchesPlayed, partial: false };
   if (column === "minutes") return { value: team.minutes, partial: team.partial.minutes };
-  const value = rateValue(team, view, column);
-  if (value === null) return { value, partial: false };
-  return { value, partial: team.partial[column] || dependsOnMinutes(view, column, team) };
-}
-
-/** Per-90 rates divide by minutes, so an incomplete minutes sample makes the rate partial too. */
-function dependsOnMinutes(
-  view: TeamStatsView,
-  metric: RateMetric,
-  team: TeamCompetitionStatsDto,
-): boolean {
-  return view === "per90" && metric !== "rating" && team.partial.minutes;
-}
-
-function rateValue(
-  team: TeamCompetitionStatsDto,
-  view: TeamStatsView,
-  metric: RateMetric,
-): number | null {
-  const average = team.averages[metric];
-  if (metric === "rating") return average;
-  switch (view) {
-    case "totals":
-      return average === null ? null : team.totals[metric];
-    case "averages":
-      return average;
-    case "per90":
-      return team.per90[metric];
-    default: {
-      const exhaustive: never = view;
-      return exhaustive;
-    }
-  }
+  return competitionMetric(team, view, column);
 }
 
 /** Whether a view shows a column as a count (integer) rather than a rate. */
