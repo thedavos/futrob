@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { futrobApiError } from "@futrob/sdk/testing";
 import {
@@ -73,7 +73,9 @@ export const ExpiredError: Story = {
     await userEvent.click(
       canvas.getByRole("button", { name: "Código de soporte", expanded: false }),
     );
-    await expect(await canvas.findByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.getByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible(),
+    );
   },
 };
 
