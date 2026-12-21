@@ -107,6 +107,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   cleanupApp();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   await clearSession();
   await SecureStore.deleteItemAsync("futrob.mobile.language");
   vi.unstubAllGlobals();

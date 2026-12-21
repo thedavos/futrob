@@ -34,7 +34,8 @@ export function OrganizationSettingsScreen({ organizationId }: { organizationId:
   if (isUnauthorized(access.error) || isUnauthorized(profile.error)) return <LoginRedirect />;
 
   function body() {
-    const failed = access.isError ? access : profile.isError ? profile : null;
+    // A failed re-read keeps the form, and the edits in it, over the profile already loaded.
+    const failed = access.isError ? access : profile.isLoadingError ? profile : null;
     if (failed) {
       return (
         <ErrorState
@@ -86,6 +87,8 @@ function saveError(code: string | undefined, copy: TeamOrganizationCopy): string
   return copy.settings.saveFailed;
 }
 
+type SettingsDraft = Partial<Pick<OrganizationProfileDto, "name" | "slug">>;
+
 function SettingsForm({
   organizationId,
   profile,
@@ -96,9 +99,17 @@ function SettingsForm({
   copy: TeamOrganizationCopy;
 }) {
   const save = useUpdateOrganizationProfile(organizationId);
-  const [name, setName] = useState(profile.name);
-  const [slug, setSlug] = useState(profile.slug);
+  // Only local edits override the profile, which a re-read may change under the form.
+  const [draft, setDraft] = useState<SettingsDraft>({});
+  const { name, slug } = { name: profile.name, slug: profile.slug, ...draft };
   const [message, setMessage] = useState<{ text: string; problem: boolean } | null>(null);
+
+  /** A field typed back to its stored value is no longer an edit. */
+  function edit(field: keyof SettingsDraft, value: string) {
+    setDraft(({ [field]: _previous, ...rest }) =>
+      value === profile[field] ? rest : { ...rest, [field]: value },
+    );
+  }
 
   function submit() {
     const next = { name: name.trim(), slug: slug.trim() };
@@ -115,6 +126,7 @@ function SettingsForm({
     }
     setMessage(null);
     save.mutate(patch, {
+      onSuccess: () => setDraft({}),
       onError: (error) => {
         if (!isUnauthorized(error)) {
           setMessage({ text: saveError(errorCode(error), copy), problem: true });
@@ -128,7 +140,7 @@ function SettingsForm({
       <Input
         label={copy.settings.name}
         value={name}
-        onChangeText={setName}
+        onChangeText={(value) => edit("name", value)}
         maxLength={120}
         editable={!save.isPending}
       />
@@ -136,7 +148,7 @@ function SettingsForm({
         <Input
           label={copy.settings.slug}
           value={slug}
-          onChangeText={setSlug}
+          onChangeText={(value) => edit("slug", value)}
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={100}
