@@ -16,6 +16,8 @@ describe.skipIf(!databaseUrl)("instrumented product pool on Postgres", () => {
   const registry = new PerformanceRegistry({ now: () => new Date() });
   const slow: SlowQuery[] = [];
   let pool: Pool;
+  /** The instrumentation's clock: only the test moves it. */
+  let elapsedMs = 0;
 
   beforeAll(() => {
     const created = createPostgresPool(databaseUrl, () => undefined, {
@@ -28,6 +30,7 @@ describe.skipIf(!databaseUrl)("instrumented product pool on Postgres", () => {
       name: "product",
       registry,
       onSlowQuery: (query) => slow.push(query),
+      monotonicNow: () => elapsedMs,
     });
   });
 
@@ -38,19 +41,22 @@ describe.skipIf(!databaseUrl)("instrumented product pool on Postgres", () => {
   it("counts the round trips of a request and names its slow statement", async () => {
     const spent = await runWithRequestPerformance("/api/v1/slow", async () => {
       await createTransactionPort(pool).runInTransaction(async () => {
-        await getPgExecutor(pool).query(
-          "SELECT pg_sleep(0.15), $1::text FROM pg_database LIMIT 1",
-          ["ana@club.mx"],
-        );
+        const statement = getPgExecutor(pool).query("SELECT $1::text FROM pg_database LIMIT 1", [
+          "ana@club.mx",
+        ]);
+        // Sent, and its answer cannot arrive before this function yields.
+        elapsedMs += 150;
+        await statement;
       });
       return currentRequestPerformance();
     });
 
     expect(spent?.queries).toBe(3);
-    expect(spent?.dbMs).toBeGreaterThan(150);
+    expect(spent?.dbMs).toBe(150);
     expect(slow).toEqual([
       expect.objectContaining({
         operation: "select pg_database",
+        durationMs: 150,
         route: "/api/v1/slow",
         failed: false,
       }),
