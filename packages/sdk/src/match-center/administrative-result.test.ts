@@ -73,6 +73,20 @@ describe("administrative result draft (#356)", () => {
     });
   });
 
+  it("identifies the missing side in the second match without changing the submitted request", () => {
+    const draft = run(series, [
+      { type: "choose_kind", kind: "manual_result" },
+      { type: "edit_slot", officialSlot: 1, change: { homeGoals: "1", awayGoals: "0" } },
+      { type: "edit_slot", officialSlot: 2, change: { homeGoals: "1" } },
+    ]);
+    expect(buildAdministrativeIntent(draft.input, series)).toEqual({
+      ok: false,
+      missing: "score",
+      officialSlot: 2,
+      side: "away",
+    });
+  });
+
   it("names the first missing input in the order the dialog asks for it", () => {
     const missing = (events: AdministrativeDraftEvent[], encounter = single) => {
       const check = buildAdministrativeIntent(run(encounter, events).input, encounter);

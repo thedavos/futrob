@@ -71,6 +71,7 @@ export function AdministrativeResultDialog({
   const form = useRef<HTMLDivElement>(null);
   const [reported, setReported] = useState<AdministrativeMissing | null>(null);
   const missing = !checked.ok && checked.missing === reported ? reported : null;
+  const errorId = missing ? `${id}-${missing}` : undefined;
   const { input, submission } = draft;
   const pending = submission.status === "pending";
   const decisive = input.kind !== null && input.kind !== "manual_result";
@@ -80,7 +81,7 @@ export function AdministrativeResultDialog({
     teams.find((team) => team.teamId === teamId)?.name ?? t("encounter.selection.team.unknown");
   const alert = (keys: readonly AdministrativeMissing[]) =>
     missing && keys.includes(missing) && missing !== "reason" ? (
-      <Text id={`${id}-${missing}`} role="alert" className={styles.danger}>
+      <Text id={errorId} role="alert" className={styles.danger}>
         {t(MISSING_COPY[missing])}
       </Text>
     ) : null;
@@ -105,7 +106,7 @@ export function AdministrativeResultDialog({
         else
           form.current
             ?.querySelector<HTMLElement>(
-              `[data-missing~="${checked.missing}"] :is(input, [role=radio])`,
+              `[data-missing~="${checked.missing}"] :is([role=checkbox], [role=radio], input[type=number])`,
             )
             ?.focus();
       }}
@@ -126,6 +127,8 @@ export function AdministrativeResultDialog({
             {t("encounter.administrative.kind.label")}
           </legend>
           <ChoiceGroup
+            aria-label={t("encounter.administrative.kind.label")}
+            aria-describedby={missing === "kind" ? errorId : undefined}
             aria-invalid={missing === "kind"}
             disabled={pending}
             value={input.kind}
@@ -152,6 +155,8 @@ export function AdministrativeResultDialog({
               {t("encounter.administrative.winner.label")}
             </legend>
             <ChoiceGroup
+              aria-label={t("encounter.administrative.winner.label")}
+              aria-describedby={missing === "winner" ? errorId : undefined}
               aria-invalid={missing === "winner"}
               className={styles.sides}
               disabled={pending}
@@ -175,7 +180,15 @@ export function AdministrativeResultDialog({
             disabled={pending}
             dispatch={dispatch}
             encounter={encounter}
-            invalid={missing}
+            issue={
+              !checked.ok &&
+              ("officialSlot" in checked
+                ? checked.officialSlot === slot.officialSlot
+                : checked.missing === "administrative_slot")
+                ? checked
+                : null
+            }
+            errorId={errorId}
             key={slot.officialSlot}
             slot={slot}
             t={t}
@@ -187,6 +200,7 @@ export function AdministrativeResultDialog({
         {acknowledgement ? (
           <div data-missing="acknowledgement" {...applyStyles(styles.check)}>
             <Checkbox
+              aria-describedby={missing === "acknowledgement" ? errorId : undefined}
               aria-invalid={missing === "acknowledgement"}
               checked={input.acknowledged}
               disabled={pending}
@@ -210,6 +224,7 @@ export function AdministrativeResultDialog({
         />
         <div data-missing="confirmation" {...applyStyles(styles.check)}>
           <Checkbox
+            aria-describedby={missing === "confirmation" ? errorId : undefined}
             aria-invalid={missing === "confirmation"}
             checked={input.confirmed}
             disabled={pending}
@@ -231,7 +246,8 @@ function SlotFields({
   disabled,
   dispatch,
   encounter,
-  invalid,
+  issue,
+  errorId,
   slot,
   t,
   teamName,
@@ -240,7 +256,8 @@ function SlotFields({
   readonly disabled: boolean;
   readonly dispatch: Dispatch<AdministrativeDraftEvent>;
   readonly encounter: EncounterViewDto;
-  readonly invalid: AdministrativeMissing | null;
+  readonly issue: Extract<AdministrativeIntentCheck, { ok: false }> | null;
+  readonly errorId: string | undefined;
   readonly slot: AdministrativeSlotDraft;
   readonly t: Translator;
   readonly teamName: (teamId: string) => string;
@@ -248,10 +265,15 @@ function SlotFields({
   const id = useId();
   const edit = (change: Partial<Omit<AdministrativeSlotDraft, "officialSlot">>) =>
     dispatch({ type: "edit_slot", officialSlot: slot.officialSlot, change });
-  const scoreInvalid = invalid === "score" || invalid === "contradiction";
+  const sourceIssue =
+    issue?.missing === "administrative_slot" ||
+    (issue?.missing === "provider_match" && !candidates.length);
+  const matchIssue = issue?.missing === "provider_match" && candidates.length > 0;
+  const scoreIssue = (side: "home" | "away") =>
+    issue?.missing === "contradiction" || (issue?.missing === "score" && issue.side === side);
   return (
     <fieldset
-      data-missing={slot.source === "provider" ? "provider_match" : "score contradiction"}
+      data-missing={sourceIssue ? issue.missing : undefined}
       {...applyStyles(styles.fieldset)}
     >
       <legend {...applyStyles(typography.label)}>
@@ -259,6 +281,8 @@ function SlotFields({
       </legend>
       <ChoiceGroup
         aria-label={t("encounter.administrative.slot.source")}
+        aria-describedby={sourceIssue ? errorId : undefined}
+        aria-invalid={sourceIssue && !!errorId}
         className={styles.sides}
         disabled={disabled}
         value={slot.source}
@@ -275,14 +299,21 @@ function SlotFields({
       {slot.source === "administrative" ? (
         <div {...applyStyles(styles.scores)}>
           {(["home", "away"] as const).map((side) => (
-            <Field disabled={disabled} invalid={scoreInvalid} key={side}>
-              <FieldLabel htmlFor={`${id}-${side}`}>
+            <Field
+              data-missing={scoreIssue(side) ? issue?.missing : undefined}
+              disabled={disabled}
+              invalid={scoreIssue(side) && !!errorId}
+              key={side}
+            >
+              <FieldLabel>
                 {t("encounter.administrative.slot.goals", {
                   team: teamName(encounter[side].teamId),
                 })}
               </FieldLabel>
               <Input
-                aria-invalid={scoreInvalid}
+                aria-required="true"
+                aria-describedby={scoreIssue(side) ? errorId : undefined}
+                aria-invalid={scoreIssue(side) && !!errorId}
                 id={`${id}-${side}`}
                 inputMode="numeric"
                 max={99}
@@ -304,7 +335,9 @@ function SlotFields({
         <Caption>{t("encounter.administrative.slot.matchEmpty")}</Caption>
       ) : (
         <ChoiceGroup
-          aria-invalid={invalid === "provider_match"}
+          data-missing={matchIssue ? "provider_match" : undefined}
+          aria-describedby={matchIssue ? errorId : undefined}
+          aria-invalid={matchIssue && !!errorId}
           aria-label={t("encounter.administrative.slot.match")}
           disabled={disabled}
           value={slot.providerExternalId}
