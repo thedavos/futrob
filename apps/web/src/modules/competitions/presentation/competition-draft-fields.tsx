@@ -181,8 +181,9 @@ export function CompetitionDraftFields({
         name="name"
         style={fieldGap.style}
       >
-        <FieldLabel htmlFor={`${idPrefix}-name`}>{copy.nameLabel}</FieldLabel>
+        <FieldLabel>{copy.nameLabel}</FieldLabel>
         <Input
+          aria-required="true"
           dense
           aria-describedby={fieldError?.field === "name" ? errorId : undefined}
           aria-invalid={fieldError?.field === "name"}

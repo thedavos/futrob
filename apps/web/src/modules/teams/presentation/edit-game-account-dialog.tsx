@@ -203,10 +203,9 @@ export function EditGameAccountDialog({
               invalid={invalidField === "identifier"}
               style={fieldGap.style}
             >
-              <FieldLabel htmlFor={identifierId}>
-                {t("onboarding.account.identifier.label")}
-              </FieldLabel>
+              <FieldLabel>{t("onboarding.account.identifier.label")}</FieldLabel>
               <Input
+                aria-required="true"
                 aria-describedby={invalidField === "identifier" ? validationErrorId : undefined}
                 aria-invalid={invalidField === "identifier"}
                 autoComplete="off"

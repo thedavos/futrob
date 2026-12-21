@@ -273,7 +273,7 @@ export function ScheduleChangeResponses({
             <>
               <Text>{t("reschedule.reject.body", { date: at(currentStart) })}</Text>
               <Field disabled={pending}>
-                <FieldLabel htmlFor={`${id}-reason`}>{t("reschedule.reject.reason")}</FieldLabel>
+                <FieldLabel>{t("reschedule.reject.reason")}</FieldLabel>
                 <Textarea
                   ref={reasonInput}
                   id={`${id}-reason`}
@@ -300,7 +300,7 @@ export function ScheduleChangeResponses({
                 inputRef={dateInput}
               />
               <Field disabled={pending} invalid={invalid === "reason"}>
-                <FieldLabel htmlFor={`${id}-reason`}>{t("reschedule.counter.reason")}</FieldLabel>
+                <FieldLabel>{t("reschedule.counter.reason")}</FieldLabel>
                 <Textarea
                   ref={reasonInput}
                   id={`${id}-reason`}

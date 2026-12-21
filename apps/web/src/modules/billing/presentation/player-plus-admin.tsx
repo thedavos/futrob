@@ -49,7 +49,7 @@ export function PlayerPlusAdmin() {
         >
           <div {...applyStyles(styles.grow)}>
             <Field>
-              <FieldLabel htmlFor={id}>{t("plus.id")}</FieldLabel>
+              <FieldLabel>{t("plus.id")}</FieldLabel>
               <Input
                 dense
                 id={id}
@@ -174,7 +174,7 @@ function PlayerSubscription({ actorId }: { actorId: string }) {
         >
           <div {...applyStyles(styles.grow)}>
             <Field>
-              <FieldLabel htmlFor={id}>{t("plus.reason")}</FieldLabel>
+              <FieldLabel>{t("plus.reason")}</FieldLabel>
               <Input
                 dense
                 id={id}

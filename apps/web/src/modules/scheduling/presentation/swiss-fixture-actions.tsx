@@ -244,7 +244,7 @@ function SwissActionForm({
           </Field>
         ) : null}
         <Field disabled={pending} invalid={invalid.includes("reason")}>
-          <FieldLabel htmlFor={`${id}-reason`}>{t("fixture.action.reason")}</FieldLabel>
+          <FieldLabel>{t("fixture.action.reason")}</FieldLabel>
           <Textarea
             aria-invalid={invalid.includes("reason")}
             id={`${id}-reason`}

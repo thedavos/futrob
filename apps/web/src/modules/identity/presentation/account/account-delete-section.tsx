@@ -326,10 +326,9 @@ function ConfirmDeletion({
               }
             >
               <Field invalid={failure === "wrong-password"}>
-                <FieldLabel htmlFor="settings-delete-password">
-                  {t("settings.deletePassword")}
-                </FieldLabel>
+                <FieldLabel>{t("settings.deletePassword")}</FieldLabel>
                 <Input
+                  aria-required="true"
                   aria-describedby={failure ? "settings-delete-error" : undefined}
                   aria-invalid={failure === "wrong-password"}
                   autoComplete="current-password"

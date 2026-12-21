@@ -107,7 +107,7 @@ export function NumberField({
   const fieldId = id ?? `rule-${label.toLowerCase().replaceAll(" ", "-")}`;
   return (
     <Field invalid={Boolean(error)}>
-      <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
+      <FieldLabel>{label}</FieldLabel>
       <Input
         dense
         disabled={disabled}

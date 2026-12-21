@@ -303,7 +303,7 @@ export function EaClubLinkForm({
           </div>
         ) : (
           <Field className={fieldGap.className} style={fieldGap.style}>
-            <FieldLabel htmlFor={clubNameId}>{t("onboarding.club.name.label")}</FieldLabel>
+            <FieldLabel>{t("onboarding.club.name.label")}</FieldLabel>
             {input}
           </Field>
         )}

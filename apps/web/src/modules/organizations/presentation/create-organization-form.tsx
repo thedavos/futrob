@@ -138,8 +138,9 @@ export function CreateOrganizationForm({
           return null;
         }}
       >
-        <FieldLabel htmlFor="organization-name">{t("organizations.create.name.label")}</FieldLabel>
+        <FieldLabel>{t("organizations.create.name.label")}</FieldLabel>
         <Input
+          aria-required="true"
           dense={dense}
           autoComplete="organization"
           disabled={submitting}

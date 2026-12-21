@@ -148,7 +148,10 @@ describe("accessible names before hydration", () => {
     );
     const body = document.createElement("div");
     body.innerHTML = html;
-    for (const label of labels)
-      expect(within(body).getByLabelText(label)).toHaveAccessibleName(label);
+    for (const label of labels) {
+      const field = within(body).getByLabelText(label);
+      expect(field).toHaveAccessibleName(label);
+      expect(field).toBeRequired();
+    }
   });
 });

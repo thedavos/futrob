@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   CreateOrganizationRequest,
@@ -90,15 +91,27 @@ afterEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
 });
 
-function renderForm() {
-  return render(
+function form() {
+  return (
     <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
         <CreateOrganizationProfileForm />
       </QueryTestProvider>
-    </PresentationTestProvider>,
+    </PresentationTestProvider>
   );
 }
+
+function renderForm() {
+  return render(form());
+}
+
+it("labels the organization name before hydration", () => {
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(form());
+  expect(
+    within(container).getByRole("textbox", { name: "Nombre de la organización" }),
+  ).toBeTruthy();
+});
 
 const nameField = () => screen.getByRole("textbox", { name: "Nombre de la organización" });
 const slugField = () => screen.getByRole("textbox", { name: "Dirección pública" });

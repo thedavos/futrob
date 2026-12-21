@@ -193,9 +193,7 @@ export function InviteTeamFutrobTab({
             />
           ) : (
             <Field>
-              <FieldLabel htmlFor={ids.search}>
-                {t("competitions.entryInvitation.futrob.search")}
-              </FieldLabel>
+              <FieldLabel>{t("competitions.entryInvitation.futrob.search")}</FieldLabel>
               <InputWithIcon
                 aria-controls={ids.results}
                 aria-describedby={ids.searchHint}
@@ -245,9 +243,7 @@ export function InviteTeamFutrobTab({
           {selected ? (
             <Field>
               <div {...applyStyles(styles.labelRow)}>
-                <FieldLabel htmlFor={ids.message}>
-                  {t("competitions.entryInvitation.futrob.message")}
-                </FieldLabel>
+                <FieldLabel>{t("competitions.entryInvitation.futrob.message")}</FieldLabel>
                 <span {...applyStyles(typography.caption, styles.muted)}>
                   {t("competitions.entryInvitation.futrob.optional")}
                 </span>

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { renderToString } from "react-dom/server";
+import { BillingCountrySelect } from "./billing-country-select.tsx";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -635,4 +637,14 @@ describe("organization plan page", () => {
     expect(row(/Notificaciones:/).textContent).toContain("web, email");
     expect(row(/Notificaciones:/).textContent).not.toContain("anuncios");
   });
+});
+
+it("names the billing country selector before hydration", () => {
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(
+    <I18nProvider initialLocale="es">
+      <BillingCountrySelect id="country" value="PE" disabled={false} onChange={vi.fn()} />
+    </I18nProvider>,
+  );
+  expect(within(container).getByRole("combobox", { name: /País de facturación/ })).toBeTruthy();
 });

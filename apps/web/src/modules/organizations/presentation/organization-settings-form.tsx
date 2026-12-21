@@ -277,8 +277,9 @@ export function OrganizationSettingsForm({
         </Heading>
         <div {...applyStyles(styles.columns)}>
           <Field invalid={Boolean(errors.name)}>
-            <FieldLabel htmlFor={nameId}>{t("organizations.create.name.label")}</FieldLabel>
+            <FieldLabel>{t("organizations.create.name.label")}</FieldLabel>
             <Input
+              aria-required="true"
               dense
               aria-describedby={errors.name ? `${nameId}-error` : undefined}
               aria-invalid={Boolean(errors.name)}
@@ -300,7 +301,7 @@ export function OrganizationSettingsForm({
           </Field>
 
           <Field invalid={Boolean(errors.slug)}>
-            <FieldLabel htmlFor={slugId}>{t("organizations.settings.address")}</FieldLabel>
+            <FieldLabel>{t("organizations.settings.address")}</FieldLabel>
             <div {...applyStyles(styles.address)}>
               <span aria-hidden {...applyStyles(typography.body, styles.prefix)}>
                 <LinkSimpleIcon size={16} />/

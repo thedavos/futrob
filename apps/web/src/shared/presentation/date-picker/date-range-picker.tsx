@@ -85,7 +85,7 @@ export function DateRangePicker({
     const name = id + key;
     return (
       <Field>
-        <FieldLabel htmlFor={name}>
+        <FieldLabel>
           {key === "from"
             ? t(audit ? "audit.filter.from" : "player.statistics.period.from")
             : t(audit ? "audit.filter.to" : "player.statistics.period.to")}

@@ -106,7 +106,7 @@ function RevokeSanctionForm({
           </Alert>
         ) : null}
         <Field disabled={pending} invalid={invalid}>
-          <FieldLabel htmlFor={`${id}-reason`}>{t("sanctions.reason")}</FieldLabel>
+          <FieldLabel>{t("sanctions.reason")}</FieldLabel>
           <Textarea
             aria-invalid={invalid}
             id={`${id}-reason`}

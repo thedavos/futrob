@@ -55,10 +55,9 @@ export function OrganizationStep() {
       title={t("onboarding.organization.title")}
     >
       <Field invalid={Boolean(validationError)}>
-        <FieldLabel htmlFor="organization-name">
-          {t("onboarding.organization.name.label")}
-        </FieldLabel>
+        <FieldLabel>{t("onboarding.organization.name.label")}</FieldLabel>
         <InputWithIcon
+          aria-required="true"
           startIcon={TrophyIcon}
           aria-describedby={validationError ? "organization-name-error" : undefined}
           aria-invalid={Boolean(validationError)}

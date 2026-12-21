@@ -118,9 +118,7 @@ export function CreateCompetitionInvitationPanel({
       {shareUrl ? (
         <div {...applyStyles(styles.share)}>
           <Field name="shareUrl">
-            <FieldLabel htmlFor="invitation-share-url">
-              {t("invitations.create.shareUrlLabel")}
-            </FieldLabel>
+            <FieldLabel>{t("invitations.create.shareUrlLabel")}</FieldLabel>
             <Input id="invitation-share-url" name="shareUrl" readOnly value={shareUrl} />
           </Field>
           <Button onClick={() => void handleCopy()} type="button" variant="outline">

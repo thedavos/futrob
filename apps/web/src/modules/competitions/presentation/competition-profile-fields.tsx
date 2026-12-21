@@ -198,7 +198,7 @@ export function CompetitionTeamCapacityFields({
         className={dense ? styles.field : undefined}
         invalid={fieldError?.field === "min-teams"}
       >
-        <FieldLabel htmlFor={`${idPrefix}-min-teams`}>{t("competitions.form.minTeams")}</FieldLabel>
+        <FieldLabel>{t("competitions.form.minTeams")}</FieldLabel>
         <Input
           dense={dense}
           {...invalidProps("min-teams")}
@@ -218,7 +218,7 @@ export function CompetitionTeamCapacityFields({
         className={dense ? styles.field : undefined}
         invalid={fieldError?.field === "max-teams"}
       >
-        <FieldLabel htmlFor={`${idPrefix}-max-teams`}>{t("competitions.form.maxTeams")}</FieldLabel>
+        <FieldLabel>{t("competitions.form.maxTeams")}</FieldLabel>
         <Input
           dense={dense}
           {...invalidProps("max-teams")}
@@ -256,7 +256,7 @@ export function CompetitionScheduleFields({
         className={dense ? styles.field : undefined}
         invalid={fieldError?.field === "start-date"}
       >
-        <FieldLabel htmlFor={`${idPrefix}-starts-on`}>{t("competitions.form.startsOn")}</FieldLabel>
+        <FieldLabel>{t("competitions.form.startsOn")}</FieldLabel>
         <DateField
           label={t("competitions.form.startsOn")}
           dense={dense}
@@ -274,7 +274,7 @@ export function CompetitionScheduleFields({
         className={dense ? styles.field : undefined}
         invalid={fieldError?.field === "end-date"}
       >
-        <FieldLabel htmlFor={`${idPrefix}-ends-on`}>{t("competitions.form.endsOn")}</FieldLabel>
+        <FieldLabel>{t("competitions.form.endsOn")}</FieldLabel>
         {/* In the collapsible form, let the submit handler reveal an invalid date before focusing it. */}
         <DateField
           label={t("competitions.form.endsOn")}

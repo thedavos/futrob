@@ -166,6 +166,7 @@ export function ForgotPasswordForm() {
         >
           <FieldLabel>{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="email"
             disabled={isSubmitting}
             id="email"
@@ -314,6 +315,7 @@ export function ResetPasswordForm({
         >
           <FieldLabel>{t("auth.field.newPassword.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="new-password"
             disabled={isSubmitting}
             endAction={visibility}
@@ -338,6 +340,7 @@ export function ResetPasswordForm({
         >
           <FieldLabel>{t("auth.field.confirmPassword.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="new-password"
             disabled={isSubmitting}
             id="confirmPassword"

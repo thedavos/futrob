@@ -279,7 +279,7 @@ function AuditActorIdFilter({
         }}
       >
         <Field invalid={tooLong}>
-          <FieldLabel htmlFor={`${id}-actor`}>{t("audit.filter.actorIdInput")}</FieldLabel>
+          <FieldLabel>{t("audit.filter.actorIdInput")}</FieldLabel>
           <div {...applyStyles(styles.advancedForm)}>
             <div {...applyStyles(styles.advancedField)}>
               <Input

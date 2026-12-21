@@ -79,8 +79,9 @@ export function InformationStep({
         <div {...applyStyles(styles.subsection)}>
           <StepHeading title={t("competitions.setup.info.title")} />
           <Field>
-            <FieldLabel htmlFor="competition-name">{t("competitions.form.name")}</FieldLabel>
+            <FieldLabel>{t("competitions.form.name")}</FieldLabel>
             <Input
+              aria-required="true"
               dense
               disabled={disabled}
               id="competition-name"

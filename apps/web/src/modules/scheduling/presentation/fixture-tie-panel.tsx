@@ -293,7 +293,7 @@ function TieForm({
           disabled={pending !== null || uncertain !== null}
           invalid={invalid.includes("reason")}
         >
-          <FieldLabel htmlFor={`${id}-reason`}>{t("fixture.action.reason")}</FieldLabel>
+          <FieldLabel>{t("fixture.action.reason")}</FieldLabel>
           <Textarea
             aria-invalid={invalid.includes("reason")}
             id={`${id}-reason`}

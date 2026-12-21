@@ -328,7 +328,7 @@ export function PaymentControls({
             <>
               {fields.map((name) => (
                 <Field key={name}>
-                  <FieldLabel htmlFor={id + name}>{t(`billing.pay.${name}`)}</FieldLabel>
+                  <FieldLabel>{t(`billing.pay.${name}`)}</FieldLabel>
                   <Input
                     id={id + name}
                     type={name === "email" ? "email" : "text"}
@@ -356,10 +356,7 @@ export function PaymentControls({
           </div>
           <Field className={player ? playerStyles.consent : styles.planLine}>
             <Checkbox id={id + "terms"} checked={accepted} onCheckedChange={setAccepted} />
-            <FieldLabel
-              className={player ? playerStyles.consentCopy : undefined}
-              htmlFor={id + "terms"}
-            >
+            <FieldLabel className={player ? playerStyles.consentCopy : undefined}>
               {CHECKOUT_CONSENT[locale]}
             </FieldLabel>
           </Field>

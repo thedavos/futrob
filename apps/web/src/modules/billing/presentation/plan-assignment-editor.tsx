@@ -167,9 +167,7 @@ export function AssignmentEditor({
           <div {...applyStyles(styles.fields)}>
             {!request && (
               <Field>
-                <FieldLabel htmlFor={id + "-org"}>
-                  {t("billing.admin.form.organizationId")}
-                </FieldLabel>
+                <FieldLabel>{t("billing.admin.form.organizationId")}</FieldLabel>
                 <Input
                   dense
                   autoComplete="off"
@@ -207,7 +205,7 @@ export function AssignmentEditor({
               </ChoiceGroup>
             </fieldset>
             <Field>
-              <FieldLabel htmlFor={id + "-reason"}>{t("billing.admin.form.reason")}</FieldLabel>
+              <FieldLabel>{t("billing.admin.form.reason")}</FieldLabel>
               <Input
                 dense
                 autoComplete="off"

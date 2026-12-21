@@ -207,9 +207,7 @@ export function InviteTeamLinkTab({
               ) : (
                 <>
                   <Field>
-                    <FieldLabel htmlFor={ids.url}>
-                      {t("competitions.entryInvitation.link.label")}
-                    </FieldLabel>
+                    <FieldLabel>{t("competitions.entryInvitation.link.label")}</FieldLabel>
                     <InputWithIcon
                       aria-describedby={ids.urlHint}
                       endAction={

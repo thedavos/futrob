@@ -72,10 +72,9 @@ export function PasswordFields({
               className={[styles.field, key === "current" && styles.full]}
               invalid={invalid}
             >
-              <FieldLabel className={styles.label} htmlFor={id}>
-                {t(label)}
-              </FieldLabel>
+              <FieldLabel className={styles.label}>{t(label)}</FieldLabel>
               <InputWithIcon
+                aria-required="true"
                 aria-describedby={
                   key !== "current"
                     ? "settings-password-rules"

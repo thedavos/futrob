@@ -128,7 +128,7 @@ export function Report({ row, expired }: { row: DisputeRow; expired: boolean }) 
               checked={approval === report.digest}
               onCheckedChange={(checked) => setApproval(checked ? report.digest : "")}
             />
-            <FieldLabel htmlFor={id + "-confirm"}>{t("billing.disputes.approve")}</FieldLabel>
+            <FieldLabel>{t("billing.disputes.approve")}</FieldLabel>
           </Field>
           <div {...applyStyles(styles.footer)}>
             <Button dense variant="ghost" onClick={goBack} disabled={write.isPending}>
@@ -158,7 +158,7 @@ export function Report({ row, expired }: { row: DisputeRow; expired: boolean }) 
       ) : note !== null ? (
         <>
           <Field>
-            <FieldLabel htmlFor={id + "-note"}>{t("billing.disputes.note")}</FieldLabel>
+            <FieldLabel>{t("billing.disputes.note")}</FieldLabel>
             <Textarea
               id={id + "-note"}
               maxLength={1000}

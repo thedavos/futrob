@@ -76,8 +76,9 @@ export function InvitationStep() {
       title={t("onboarding.invitation.title")}
     >
       <Field invalid={Boolean(validationError || previewError)}>
-        <FieldLabel htmlFor="invitation-token">{t("onboarding.invitation.token.label")}</FieldLabel>
+        <FieldLabel>{t("onboarding.invitation.token.label")}</FieldLabel>
         <InputWithIcon
+          aria-required="true"
           startIcon={TicketIcon}
           aria-describedby={
             validationError

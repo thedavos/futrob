@@ -286,10 +286,9 @@ export function GameDataSetupSection({
               invalid={Boolean(validationError && !draft.identifier.trim())}
               style={setupFieldGap.style}
             >
-              <FieldLabel htmlFor="game-data-identifier">
-                {t("onboarding.account.identifier.label")}
-              </FieldLabel>
+              <FieldLabel>{t("onboarding.account.identifier.label")}</FieldLabel>
               <Input
+                aria-required="true"
                 aria-describedby={invalidField === "identifier" ? validationErrorId : undefined}
                 aria-invalid={Boolean(validationError && !draft.identifier.trim())}
                 autoComplete="off"

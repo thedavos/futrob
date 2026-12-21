@@ -144,10 +144,9 @@ function EmailForm({ auth, active }: FormProps) {
         ) : null}
       </div>
       <Field invalid={failure !== null} className={styles.field}>
-        <FieldLabel className={styles.label} htmlFor="settings-new-email">
-          {t("settings.emailNew")}
-        </FieldLabel>
+        <FieldLabel className={styles.label}>{t("settings.emailNew")}</FieldLabel>
         <Input
+          aria-required="true"
           className={styles.input}
           aria-describedby={failure ? "settings-email-error" : "settings-email-hint"}
           aria-invalid={failure !== null}

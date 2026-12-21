@@ -212,9 +212,7 @@ function StructureBand({
       <div {...applyStyles(showLegs ? styles.controls : styles.controlsWithoutLegs)}>
         {showExpectedTeams ? (
           <Field invalid={invalidEstimate}>
-            <FieldLabel htmlFor="expected-teams">
-              {t("competitions.setup.format.expectedTeams")}
-            </FieldLabel>
+            <FieldLabel>{t("competitions.setup.format.expectedTeams")}</FieldLabel>
             <Input
               dense
               max={256}

@@ -159,7 +159,7 @@ export function ReasonField({
   const id = useId();
   return (
     <Field disabled={disabled} invalid={invalid}>
-      <FieldLabel htmlFor={`${id}-reason`}>{t("encounter.selection.reason.label")}</FieldLabel>
+      <FieldLabel>{t("encounter.selection.reason.label")}</FieldLabel>
       <Textarea
         ref={inputRef}
         id={`${id}-reason`}

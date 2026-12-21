@@ -104,10 +104,9 @@ export function GameAccountStep() {
     >
       <div {...applyStyles(styles.body)}>
         <Field invalid={Boolean(validationError && !draft.gameAccountIdentifier.trim())}>
-          <FieldLabel htmlFor="game-account-identifier">
-            {t("onboarding.account.identifier.label")}
-          </FieldLabel>
+          <FieldLabel>{t("onboarding.account.identifier.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             startIcon={UserIcon}
             aria-describedby={invalidField === "identifier" ? validationErrorId : undefined}
             aria-invalid={Boolean(validationError && !draft.gameAccountIdentifier.trim())}

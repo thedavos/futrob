@@ -30,7 +30,7 @@ export function ScheduleChangeDateField({
   const instant = resolutionInstant(value, timeZone);
   return (
     <Field disabled={disabled} invalid={error !== null}>
-      <FieldLabel htmlFor={id}>{t("reschedule.newStart")}</FieldLabel>
+      <FieldLabel>{t("reschedule.newStart")}</FieldLabel>
       <DateField
         matchTimes
         timeZone={timeZone}

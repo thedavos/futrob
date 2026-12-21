@@ -217,6 +217,7 @@ export function LoginForm() {
         >
           <FieldLabel>{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="email"
             disabled={isSubmitting}
             id="email"
@@ -239,6 +240,7 @@ export function LoginForm() {
         >
           <FieldLabel>{t("auth.field.password.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="current-password"
             disabled={isSubmitting}
             endAction={

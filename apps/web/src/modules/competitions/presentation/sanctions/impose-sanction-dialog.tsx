@@ -311,12 +311,13 @@ function ImposeSanctionForm({
             disabled={pending}
             invalid={invalid.includes("points") || invalid.includes("matches")}
           >
-            <FieldLabel htmlFor={`${id}-amount`}>
+            <FieldLabel>
               {type === "points_deduction"
                 ? t("sanctions.impose.points")
                 : t("sanctions.impose.matches")}
             </FieldLabel>
             <Input
+              aria-required="true"
               aria-invalid={invalid.includes("points") || invalid.includes("matches")}
               id={`${id}-amount`}
               inputMode="numeric"
@@ -360,7 +361,7 @@ function ImposeSanctionForm({
           />
         ) : null}
         <Field disabled={pending} invalid={invalid.includes("reason")}>
-          <FieldLabel htmlFor={`${id}-reason`}>{t("sanctions.reason")}</FieldLabel>
+          <FieldLabel>{t("sanctions.reason")}</FieldLabel>
           <Textarea
             aria-invalid={invalid.includes("reason")}
             id={`${id}-reason`}

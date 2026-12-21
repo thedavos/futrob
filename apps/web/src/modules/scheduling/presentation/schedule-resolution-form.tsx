@@ -161,7 +161,7 @@ export function ScheduleResolutionForm({
       </div>
       {outcome === "schedule_set" ? (
         <Field disabled={pending} invalid={validation === "date"}>
-          <FieldLabel htmlFor={`${id}-date`}>{t("reschedule.newStart")}</FieldLabel>
+          <FieldLabel>{t("reschedule.newStart")}</FieldLabel>
           <DateField
             matchTimes
             timeZone={view.competition.timeZone}
@@ -214,7 +214,7 @@ export function ScheduleResolutionForm({
         </div>
       ) : null}
       <Field disabled={pending} invalid={validation === "reason"}>
-        <FieldLabel htmlFor={`${id}-reason`}>{t("reschedule.reason")}</FieldLabel>
+        <FieldLabel>{t("reschedule.reason")}</FieldLabel>
         <Textarea
           ref={reasonInput}
           id={`${id}-reason`}

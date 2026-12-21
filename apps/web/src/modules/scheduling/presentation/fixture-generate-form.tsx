@@ -156,7 +156,7 @@ export function FixtureGenerateForm({
     max?: number,
   ) => (
     <Field disabled={pending} invalid={invalid.includes(name)}>
-      <FieldLabel htmlFor={`${id}-${name}`}>{label}</FieldLabel>
+      <FieldLabel>{label}</FieldLabel>
       <Input
         aria-describedby={hint ? `${id}-${name}-hint` : undefined}
         aria-invalid={invalid.includes(name)}
@@ -209,7 +209,7 @@ export function FixtureGenerateForm({
           ) : null}
           <div {...applyStyles(styles.generateFields)}>
             <Field disabled={pending} invalid={invalid.includes("startsAt")}>
-              <FieldLabel htmlFor={`${id}-start`}>{t("fixture.generate.start")}</FieldLabel>
+              <FieldLabel>{t("fixture.generate.start")}</FieldLabel>
               <DateField
                 matchTimes
                 timeZone={context.timeZone}

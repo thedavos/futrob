@@ -141,9 +141,7 @@ function ApplicationForm({
       </div>
       <form onSubmit={submit} {...applyStyles(detailStyles.applyForm)}>
         <Field {...applyStyles(detailStyles.applyField)}>
-          <FieldLabel htmlFor="competition-apply-team-name">
-            {t("player.competitions.apply.teamName")}
-          </FieldLabel>
+          <FieldLabel>{t("player.competitions.apply.teamName")}</FieldLabel>
           <InputWithIcon
             startIcon={ShieldIcon}
             autoComplete="off"

@@ -157,7 +157,7 @@ export function ManualEntry({ close }: { close: () => void }) {
               (name) =>
                 refund && name === "deadline" ? null : (
                   <Field key={name}>
-                    <FieldLabel htmlFor={id + name}>
+                    <FieldLabel>
                       {name === "externalId" ? idLabel : t(`billing.disputes.${name}`)}
                     </FieldLabel>
                     {name === "deadline" ? (

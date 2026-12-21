@@ -141,9 +141,7 @@ export function ParticipantsStep({
         {participants.length === 0 ? null : (
           <div {...applyStyles(styles.filters)}>
             <Field>
-              <FieldLabel htmlFor="participant-search">
-                {t("competitions.setup.participants.search")}
-              </FieldLabel>
+              <FieldLabel>{t("competitions.setup.participants.search")}</FieldLabel>
               <Input
                 dense
                 id="participant-search"

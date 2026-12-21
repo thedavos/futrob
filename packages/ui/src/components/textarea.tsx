@@ -1,3 +1,4 @@
+import { Field as FieldPrimitive } from "@base-ui/react/field";
 import * as React from "react";
 import * as stylex from "@stylexjs/stylex";
 
@@ -73,9 +74,27 @@ type TextareaProps = Omit<React.ComponentProps<"textarea">, "className"> & {
   dense?: boolean;
 };
 
-function Textarea({ className, style, dense = false, ...props }: TextareaProps) {
+function Textarea({
+  className,
+  style,
+  dense = false,
+  id,
+  name,
+  value,
+  defaultValue,
+  disabled,
+  "aria-describedby": describedBy,
+  ...props
+}: TextareaProps) {
   return (
-    <textarea
+    <FieldPrimitive.Control
+      render={<textarea {...props} />}
+      id={id}
+      name={name}
+      value={value}
+      defaultValue={defaultValue}
+      disabled={disabled}
+      aria-describedby={describedBy}
       data-slot="textarea"
       data-density={dense ? "dense" : "default"}
       {...applyProps(
@@ -84,7 +103,6 @@ function Textarea({ className, style, dense = false, ...props }: TextareaProps) 
         styles.base,
         dense ? styles.paddingDense : styles.paddingDefault,
       )}
-      {...props}
     />
   );
 }

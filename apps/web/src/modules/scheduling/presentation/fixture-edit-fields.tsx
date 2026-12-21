@@ -59,7 +59,7 @@ export function FixtureEditFields({
         <div {...applyStyles(editStyles.dateRow)}>
           {(["date", "time"] as const).map((kind) => (
             <Field key={kind} invalid={invalid.includes("startsAt")}>
-              <FieldLabel htmlFor={id + kind}>
+              <FieldLabel>
                 {kind === "date" ? t("fixture.edit.date") : t("fixture.edit.time")}
               </FieldLabel>
               <DateField
@@ -90,7 +90,7 @@ export function FixtureEditFields({
       </div>
       {!teamItems ? <Caption as="p">{t("fixture.edit.pairingLocked")}</Caption> : null}
       <Field invalid={invalid.includes("reason")}>
-        <FieldLabel htmlFor={`${id}-reason`}>{t("fixture.action.reason")}</FieldLabel>
+        <FieldLabel>{t("fixture.action.reason")}</FieldLabel>
         <Textarea
           aria-invalid={invalid.includes("reason")}
           id={`${id}-reason`}

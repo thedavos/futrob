@@ -159,8 +159,9 @@ export function OrganizationProfileFields({
   return (
     <div {...applyStyles(styles.fields)}>
       <Field invalid={Boolean(errors.name)}>
-        <FieldLabel htmlFor={nameId}>{t("organizations.create.name.label")}</FieldLabel>
+        <FieldLabel>{t("organizations.create.name.label")}</FieldLabel>
         <InputWithIcon
+          aria-required="true"
           startIcon={TrophyIcon}
           aria-describedby={errors.name ? `${nameId}-error` : undefined}
           aria-invalid={Boolean(errors.name)}
@@ -192,9 +193,7 @@ export function OrganizationProfileFields({
           )}
           {expanded === "slug" ? (
             <Field className={styles.editor} invalid={Boolean(errors.slug)}>
-              <FieldLabel className={vis.srOnly} htmlFor={slugId}>
-                {address}
-              </FieldLabel>
+              <FieldLabel className={vis.srOnly}>{address}</FieldLabel>
               <InputWithIcon
                 startIcon={LinkSimpleIcon}
                 aria-invalid={Boolean(errors.slug)}

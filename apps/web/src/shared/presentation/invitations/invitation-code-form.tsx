@@ -124,9 +124,10 @@ export function InvitationCodeForm({
           if (!event.currentTarget.contains(event.relatedTarget) && filled) setTouched(true);
         }}
       >
-        <FieldLabel htmlFor="invitation-token">{t(`${prefix}.inputLabel`)}</FieldLabel>
+        <FieldLabel>{t(`${prefix}.inputLabel`)}</FieldLabel>
         <div {...applyStyles(styles.control)}>
           <InputWithIcon
+            aria-required="true"
             ref={input}
             startIcon={roster ? TShirtIcon : TicketIcon}
             autoComplete="off"

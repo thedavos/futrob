@@ -334,9 +334,7 @@ function LifecycleConfirmForm({
       ) : null}
       {action === "finish" ? (
         <Field disabled={pending}>
-          <FieldLabel htmlFor={reasonId}>
-            {t("competition.overview.lifecycle.finishReason")}
-          </FieldLabel>
+          <FieldLabel>{t("competition.overview.lifecycle.finishReason")}</FieldLabel>
           <Textarea
             id={reasonId}
             maxLength={REASON_MAX_LENGTH}

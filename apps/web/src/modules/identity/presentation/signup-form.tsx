@@ -250,6 +250,7 @@ export function SignupForm() {
         >
           <FieldLabel>{t("auth.field.name.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="name"
             disabled={isSubmitting}
             id="name"
@@ -268,6 +269,7 @@ export function SignupForm() {
         >
           <FieldLabel>{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="email"
             disabled={isSubmitting}
             id="email"
@@ -287,6 +289,7 @@ export function SignupForm() {
         >
           <FieldLabel>{t("auth.field.password.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="new-password"
             disabled={isSubmitting}
             endAction={
@@ -339,6 +342,7 @@ export function SignupForm() {
         >
           <FieldLabel>{t("auth.field.confirmPassword.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="new-password"
             disabled={isSubmitting}
             endAction={
