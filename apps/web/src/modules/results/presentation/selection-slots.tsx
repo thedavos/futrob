@@ -32,18 +32,22 @@ export type SlotLine = {
 };
 
 /** Each slot resolved to its persisted official or candidate score; the provider reference when gone. */
-export function proposalSlotLines({
+export function proposalPreview({
   approved = false,
   candidates,
   encounter,
   slots,
   t,
-}: ProposalSlotsProps): SlotLine[] {
+}: ProposalSlotsProps) {
   const assignments = assignmentsOf(slots);
   const preview =
     (approved ? previewApprovedEncounter(encounter, candidates, assignments) : null) ??
     previewEncounter(encounter, candidates, assignments);
-  return preview.slots.map((slotPreview) => slotLine(slotPreview, slots, encounter, t));
+  const lines = preview.slots.map((slotPreview) => slotLine(slotPreview, slots, encounter, t));
+  return { preview, lines };
+}
+export function proposalSlotLines(props: ProposalSlotsProps): SlotLine[] {
+  return proposalPreview(props).lines;
 }
 
 export function ProposalSlots(props: ProposalSlotsProps) {

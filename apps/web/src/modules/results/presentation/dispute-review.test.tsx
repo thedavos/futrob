@@ -101,6 +101,7 @@ let approverAsked: boolean;
  */
 function serve(config: {
   readonly approves: boolean;
+  readonly encounter?: ReturnType<typeof encounterView>;
   readonly dossier: { current: OfficialSelectionViewDto | Response };
   readonly commands?: Partial<Record<"/review" | "/resolve", Handler>>;
 }) {
@@ -116,7 +117,11 @@ function serve(config: {
         approverAsked = true;
         if (config.approves) dossierReads += 1;
         return Response.json(
-          matchCenterPayload({ approves: config.approves, dossier: config.dossier.current }),
+          matchCenterPayload({
+            encounter: config.encounter,
+            approves: config.approves,
+            dossier: config.dossier.current,
+          }),
         );
       }
       if (url.pathname.startsWith(`${DOSSIER}/`) && method === "POST") {
@@ -230,6 +235,23 @@ describe("Operator dispute review in the Match Center", () => {
     expect(screen.queryByText(warning)).toBeNull();
   });
 
+  it.each(["aggregate_score", "independent_matches"] as const)(
+    "keeps proposed totals separate from official scores for %s",
+    async (resolutionMode) => {
+      serve({
+        approves: true,
+        encounter: encounterView({ resolutionMode }),
+        dossier: { current: reviewCase() },
+      });
+      renderEncounter();
+      const panel = await findReview();
+      const first = within(await panel.findByRole("listitem", { name: X_Y }));
+      expect(first.getByText(SLOT_2_OF_X_Y)).toBeTruthy();
+      expect(!!first.queryByText("Global propuesto")).toBe(resolutionMode === "aggregate_score");
+      expect(panel.queryByText("Global oficial")).toBeNull();
+    },
+  );
+
   it("shows proposals X/Y and X/Z; approving X/Z makes X/Z's slots official, not X/Y's", async () => {
     const user = userEvent.setup();
     const dossier = { current: reviewCase() as OfficialSelectionViewDto | Response };
@@ -304,8 +326,18 @@ describe("Operator dispute review in the Match Center", () => {
     const panel = await findReview();
     const M2 = "Partido EA m-2 · jugado mié, 16 sept, 20:40";
     const M5 = "Partido EA m-5 · jugado mié, 16 sept, 21:40";
-    expect(within(await panel.findByRole("listitem", { name: X_Y })).getByText(M2)).toBeTruthy();
-    expect(within(panel.getByRole("listitem", { name: X_Z })).getByText(M5)).toBeTruthy();
+    for (const [name, reference] of [
+      [X_Y, M2],
+      [X_Z, M5],
+    ] as const) {
+      const proposal = within(await panel.findByRole("listitem", { name }));
+      const toggle = proposal.getByRole("button", { name: /^Partido 2/ });
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await user.click(toggle);
+      expect(proposal.getByText(reference)).toBeTruthy();
+      await user.click(toggle);
+      expect(proposal.queryByText(reference)).toBeNull();
+    }
 
     await user.click(panel.getByRole("button", { name: "Aprobar una propuesta" }));
     const approve = dialog("Aprobar una propuesta");
@@ -369,11 +401,18 @@ describe("Operator dispute review in the Match Center", () => {
     expect(decision.getByText(returnReason)).toBeTruthy();
     expect(review().queryByText("Resultado oficial aprobado")).toBeNull();
 
-    await user.click(review().getByRole("tab", { name: "Historial" }));
     const history = within(review().getByRole("list", { name: "Historial de la selección" }));
     const rejection = within(history.getByText("Propuesta rechazada").closest("li")!);
+    expect(rejection.queryByText(disputeReason)).toBeNull();
+    await user.click(rejection.getByRole("button"));
     expect(rejection.getByText(disputeReason)).toBeTruthy();
+    expect(rejection.getByText(SLOT_2_OF_X_Z)).toBeTruthy();
+    expect(rejection.queryByText(SLOT_2_OF_X_Y)).toBeNull();
+    await user.click(rejection.getByRole("button"));
+    expect(rejection.queryByText(SLOT_2_OF_X_Z)).toBeNull();
+    expect(posts).toHaveLength(1);
     const resolution = within(history.getByText("Devuelta a selección").closest("li")!);
+    await user.click(resolution.getByRole("button"));
     expect(resolution.getByText(returnReason)).toBeTruthy();
     expect(resolution.getByText(/^Organización/)).toBeTruthy();
   });
@@ -637,7 +676,7 @@ describe("Operator dispute review in the Match Center", () => {
       screen.queryByText("No puedes ver ni operar la selección oficial de este enfrentamiento."),
     ).toBeNull();
 
-    await user.click(screen.getByRole("tab", { name: /^Selección y candidatos EA/ }));
+    await user.click(screen.getByRole("tab", { name: /^Partidos EA/ }));
     expect(screen.queryByRole("radiogroup", { name: "Actúas por" })).toBeNull();
     expect(
       screen.queryByText("No puedes ver ni operar la selección oficial de este enfrentamiento."),
@@ -700,7 +739,7 @@ describe("Operator dispute review in the Match Center", () => {
     expect(await overviewTable.findByText("Partido EA m-1")).toBeTruthy();
     expect(overviewTable.getByText("Partido EA m-3")).toBeTruthy();
 
-    await user.click(screen.getByRole("tab", { name: /^Selección y candidatos EA/ }));
+    await user.click(screen.getByRole("tab", { name: /^Partidos EA/ }));
     expect(
       within(screen.getByRole("listitem", { name: "Partido 1" })).getByText("1–0"),
     ).toBeTruthy();

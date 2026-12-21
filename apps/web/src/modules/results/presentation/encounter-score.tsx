@@ -1,32 +1,15 @@
-import { Fragment } from "react";
 import type { EncounterMatchScoreDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Score, vis } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { applyStyles, vis } from "@futrob/ui";
+import { MatchScore } from "@/shared/presentation/match-score.tsx";
 
 const styles = stylex.create({
-  pill: {
+  series: {
     display: "inline-flex",
     alignItems: "center",
-    gap: "0.375rem",
-    flexShrink: 0,
-    paddingBlock: "0.25rem",
-    paddingInline: "0.625rem",
-    borderRadius: "var(--corner-md)",
-    backgroundColor: colors.muted,
-    color: colors.foreground,
-    whiteSpace: "nowrap",
-  },
-  match: {
-    display: "inline-flex",
-    alignItems: "baseline",
-    gap: "0.1875rem",
-  },
-  lead: {
-    color: colors.primary,
-  },
-  separator: {
-    color: colors.mutedForeground,
+    justifyContent: "center",
+    flexWrap: "wrap",
+    gap: "0.25rem",
   },
 });
 
@@ -50,26 +33,13 @@ export function EncounterScorePill({
   readonly score: readonly EncounterMatchScoreDto[];
 }) {
   return (
-    <Score as="span" className={styles.pill} id={id} size="table">
+    <span id={id}>
       <span {...applyStyles(vis.srOnly)}>{label}</span>
-      {score.map((match, index) => {
-        const homeLeads = match.homeGoals > match.awayGoals;
-        const awayLeads = match.awayGoals > match.homeGoals;
-        return (
-          <Fragment key={index}>
-            {index > 0 ? (
-              <span aria-hidden="true" {...applyStyles(styles.separator)}>
-                ·
-              </span>
-            ) : null}
-            <span aria-hidden="true" {...applyStyles(styles.match)}>
-              <span {...applyStyles(homeLeads && styles.lead)}>{match.homeGoals}</span>
-              <span>–</span>
-              <span {...applyStyles(awayLeads && styles.lead)}>{match.awayGoals}</span>
-            </span>
-          </Fragment>
-        );
-      })}
-    </Score>
+      <span aria-hidden="true" {...applyStyles(styles.series)}>
+        {score.map((match, index) => (
+          <MatchScore key={index} home={match.homeGoals} away={match.awayGoals} size="inline" />
+        ))}
+      </span>
+    </span>
   );
 }
