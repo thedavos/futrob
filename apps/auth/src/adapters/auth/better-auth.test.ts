@@ -114,19 +114,51 @@ describe("createAuthErrorHandler", () => {
 
 describe("HTTP session reads through Better Auth", () => {
   const timeout = "Connection terminated due to connection timeout";
+  const poolTimeout = "timeout exceeded when trying to connect";
 
   it.each([
-    [timeout, false, 200, 2, false],
-    [timeout, true, 503, 1, true],
-    [timeout, true, 503, 2, false],
-    ["timeout exceeded when trying to connect", true, 503, 1, false],
-    ["unexpected database failure", true, 500, 1, false],
-  ] as const)(
-    "handles %s (persistent %s) with status %i (%i reads, aborted %s)",
-    async (message, persistent, status, calls, aborted) => {
+    { failureAt: "session", status: 200, reads: 2, limits: 1 },
+    { failureAt: "session", status: 503, reads: 1, limits: 1, aborted: true },
+    { failureAt: "session", status: 503, reads: 2, limits: 1, persistent: true },
+    { failureAt: "session", status: 503, reads: 1, limits: 1, message: poolTimeout },
+    {
+      failureAt: "session",
+      status: 500,
+      reads: 1,
+      limits: 1,
+      message: "unexpected database failure",
+    },
+    { failureAt: "limiter", status: 200, reads: 1, limits: 2 },
+    { failureAt: "limiter", status: 503, reads: 0, limits: 2, persistent: true },
+    { failureAt: "limiter", status: 503, reads: 0, limits: 1, aborted: true },
+    { failureAt: "limiter", status: 503, reads: 0, limits: 1, message: poolTimeout },
+    { failureAt: "both", status: 503, reads: 1, limits: 2 },
+  ])(
+    "$failureAt failure returns $status after $limits limiter and $reads session reads (case %#)",
+    async ({
+      failureAt,
+      status,
+      reads,
+      limits,
+      message = timeout,
+      persistent = false,
+      aborted = false,
+    }) => {
       const reportDefect = vi.fn();
+      let limiterReads = 0;
+      let limiterWrites = 0;
       const client = {
-        query: async () => ({ rows: [], fields: [], rowCount: 0 }),
+        query: async ({ text }: { text: string }) => {
+          if (text.includes("auth_rate_limits")) {
+            if (text.startsWith("select")) {
+              limiterReads++;
+              if (failureAt !== "session" && (persistent || limiterReads === 1))
+                throw new Error(message);
+            } else limiterWrites++;
+          }
+          const rows = text.includes("identity_subjects") ? [["actor-1"]] : [];
+          return { rows, fields: [], rowCount: rows.length };
+        },
       } as unknown as Client;
       const auth = createAuth({
         db: createAuthDb(client),
@@ -141,7 +173,8 @@ describe("HTTP session reads through Better Auth", () => {
       });
       const adapter = (await auth.$context).internalAdapter;
       const failure = new Error("Failed query", { cause: new Error(message) });
-      const read = vi.spyOn(adapter, "findSession").mockRejectedValueOnce(failure);
+      const read = vi.spyOn(adapter, "findSession");
+      if (failureAt !== "limiter") read.mockRejectedValueOnce(failure);
       if (persistent) read.mockRejectedValue(failure);
       else {
         const now = new Date("2026-01-01T00:00:00Z");
@@ -176,7 +209,9 @@ describe("HTTP session reads through Better Auth", () => {
         signal: aborted ? AbortSignal.abort() : undefined,
       });
       expect(response.status).toBe(status);
-      expect(read).toHaveBeenCalledTimes(calls);
+      expect(limiterReads).toBe(limits);
+      expect(limiterWrites).toBe(reads ? 1 : 0);
+      expect(read).toHaveBeenCalledTimes(reads);
       expect(handleAuth).toHaveBeenCalledOnce();
       if (status === 503) {
         expect(reportDefect).toHaveBeenCalledOnce();
@@ -187,8 +222,8 @@ describe("HTTP session reads through Better Auth", () => {
         });
       }
       if (status === 200) {
-        expect(await response.json()).toMatchObject({ user: { id: "user-1" } });
-        expect(read.mock.calls[1]).toEqual(read.mock.calls[0]);
+        expect(await response.json()).toMatchObject({ user: { id: "user-1" }, actorId: "actor-1" });
+        if (reads === 2) expect(read.mock.calls[1]).toEqual(read.mock.calls[0]);
       }
       expect(adapter.findSession).toBe(read);
     },

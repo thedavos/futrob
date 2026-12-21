@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -114,35 +115,65 @@ export function createAuthErrorHandler(
   };
 }
 
+// The database rate limiter runs before endpoint hooks. Both stages share
+// one retry per HTTP request, without replaying the rate-limit increment,
+// session renewal, or any other writes.
+const sessionCheck = new AsyncLocalStorage<{ signal: AbortSignal; retried: boolean }>();
+
+async function retrySessionRead<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (cause) {
+    const check = sessionCheck.getStore();
+    if (
+      !check ||
+      check.retried ||
+      check.signal.aborted ||
+      authPoolTimeout(cause) !== "connect_timeout"
+    ) {
+      throw cause;
+    }
+    check.retried = true;
+    console.warn(JSON.stringify({ event: "auth.session.retry", reason: "connect_timeout" }));
+    return read();
+  }
+}
+
+function createAuthAdapter(db: AuthDb) {
+  const createAdapter = drizzleAdapter(db, { provider: "pg", schema: authSchema });
+  return (options: BetterAuthOptions) => {
+    const adapter = createAdapter(options);
+    return {
+      ...adapter,
+      findMany<T>(query: Parameters<typeof adapter.findMany>[0]) {
+        const read = () => adapter.findMany<T>(query);
+        return query.model === "rateLimit" ? retrySessionRead(read) : read();
+      },
+    };
+  };
+}
+
 // Better Auth converts a failed lookup into FAILED_TO_GET_SESSION before Hono
-// sees the error. Wrap only this request's read, never the shared adapter or
-// the rest of the endpoint (rate limiting, cookie renewal and session writes).
+// sees the error. Map terminal timeouts here, on the request-local adapter.
 function createSessionReadHandler(reportDefect: (cause: Error) => void) {
   return createAuthMiddleware(async (ctx) => {
-    const request = ctx.request;
-    if (request?.method !== "GET") return;
+    if (ctx.request?.method !== "GET") return;
     const adapter = ctx.context.internalAdapter;
     ctx.context.internalAdapter = {
       ...adapter,
       async findSession(...args) {
-        for (let attempt = 0; ; attempt++) {
-          try {
-            return await adapter.findSession(...args);
-          } catch (cause) {
-            const reason = authPoolTimeout(cause);
-            if (!reason || !(cause instanceof Error)) throw cause;
-            if (attempt === 0 && reason === "connect_timeout" && !request.signal.aborted) {
-              console.warn(JSON.stringify({ event: "auth.session.retry", reason }));
-              continue;
-            }
-            console.error(JSON.stringify({ event: "auth.session.unavailable", reason }));
-            reportDefect(cause);
-            throw new APIError(
-              "SERVICE_UNAVAILABLE",
-              { code: "auth.unavailable", messageKey: "errors.auth.unavailable", cause },
-              { "Cache-Control": "no-store" },
-            );
-          }
+        try {
+          return await retrySessionRead(() => adapter.findSession(...args));
+        } catch (cause) {
+          const reason = authPoolTimeout(cause);
+          if (!reason || !(cause instanceof Error)) throw cause;
+          console.error(JSON.stringify({ event: "auth.session.unavailable", reason }));
+          reportDefect(cause);
+          throw new APIError(
+            "SERVICE_UNAVAILABLE",
+            { code: "auth.unavailable", messageKey: "errors.auth.unavailable", cause },
+            { "Cache-Control": "no-store" },
+          );
         }
       },
     };
@@ -190,10 +221,7 @@ export function createAuth(input: {
     baseURL: input.env.BETTER_AUTH_URL,
     secret: input.env.BETTER_AUTH_SECRET,
     trustedOrigins: [...input.env.BETTER_AUTH_TRUSTED_ORIGINS, PASSWORD_RESET_APP_CALLBACK],
-    database: drizzleAdapter(input.db, {
-      provider: "pg",
-      schema: authSchema,
-    }),
+    database: createAuthAdapter(input.db),
     session: {
       expiresIn: SESSION_EXPIRES_IN_SECONDS,
       updateAge: SESSION_UPDATE_AGE_SECONDS,
@@ -312,7 +340,15 @@ export function createAuth(input: {
     ],
   });
   isSignedIn = async (headers) => (await auth.api.getSession({ headers })) !== null;
-  return auth;
+  const handler = (request: Request) => {
+    if (request.method !== "GET" || new URL(request.url).pathname !== "/api/auth/get-session") {
+      return auth.handler(request);
+    }
+    return sessionCheck.run({ signal: request.signal, retried: false }, () =>
+      auth.handler(request),
+    );
+  };
+  return { ...auth, handler, fetch: handler };
 }
 
 export type FutrobAuth = ReturnType<typeof createAuth>;
