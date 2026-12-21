@@ -22,6 +22,7 @@ export function PlayerCompetitionMatchesRoute({
     return (
       <CompetitionEncountersRoute
         competitionId={competitionId}
+        cover={access.competition.cover}
         filters={filters}
         onFiltersChange={onFiltersChange}
         organizationId={access.competition.organizationId}
