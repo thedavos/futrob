@@ -1,5 +1,11 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
+import {
+  CalendarDotsIcon,
+  CaretDownIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckIcon,
+} from "@phosphor-icons/react";
 import {
   applyStyles,
   Caption,
@@ -305,6 +311,7 @@ export function CalendarPicker({
   };
   return (
     <Popover
+      mobileSheet
       open={open}
       onOpenChange={(next) => {
         if (next) jumping.current = false;
@@ -318,12 +325,16 @@ export function CalendarPicker({
       <PopoverContent
         align="start"
         aria-label={label}
+        header={{
+          title: label,
+          icon: <CalendarDotsIcon size={18} aria-hidden />,
+          closeLabel: t("common.close"),
+        }}
+        bodyClassName={[styles.calendarPopup, sections.kind === "agenda" && styles.dayPopup]}
         className={[
-          styles.calendarPopup,
           sections.kind === "rounds" &&
             sections.groups.length < MAX_COLUMNS &&
             styles.shortPopup(sections.groups.length),
-          sections.kind === "agenda" && styles.dayPopup,
         ]}
         initialFocus={initialFocus}
         // Native fragment navigation focuses the heading. Only restore the trigger on dismissal.

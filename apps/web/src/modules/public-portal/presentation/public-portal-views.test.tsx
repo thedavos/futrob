@@ -27,7 +27,7 @@ import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { standingsCaption } from "./result-summary.ts";
 import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
 import * as timeZones from "@/shared/presentation/time-zone-options.ts";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import {
   portalRefFixture,
   publicBracketFixture,
@@ -92,9 +92,9 @@ async function renderIn(
   });
   await router.load();
   return render(
-    <I18nProvider initialLocale={locale}>
+    <PresentationTestProvider initialLocale={locale}>
       <RouterProvider router={router} />
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
 }
 
@@ -112,7 +112,7 @@ describe("PublicPortalLayout", () => {
       const path = section ?? `teams/${publicTeamFixture.ref}`;
       const container = document.createElement("div");
       container.innerHTML = renderToStaticMarkup(
-        <I18nProvider initialLocale="es">
+        <PresentationTestProvider initialLocale="es">
           <StubRouterProvider initialPath={`/liga-norte/cmp_apertura/${path}`}>
             <PublicPortalLayout
               competition={publicCompetitionFixture}
@@ -123,7 +123,7 @@ describe("PublicPortalLayout", () => {
               <p>Contenido</p>
             </PublicPortalLayout>
           </StubRouterProvider>
-        </I18nProvider>,
+        </PresentationTestProvider>,
       );
       const banner = within(within(container).getByRole("banner"));
       const toggle = banner.getByLabelText("Detalles de la competición");
@@ -138,7 +138,7 @@ describe("PublicPortalLayout", () => {
     const container = document.createElement("div");
     const path = "/liga-norte/cmp_apertura/bracket?team=Real+Sur&view=list";
     container.innerHTML = renderToStaticMarkup(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <StubRouterProvider initialPath={path + "&extra=discard#fragment"}>
           <PublicPortalLayout
             competition={publicCompetitionFixture}
@@ -150,7 +150,7 @@ describe("PublicPortalLayout", () => {
             <p>Cuadro</p>
           </PublicPortalLayout>
         </StubRouterProvider>
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
     const banner = within(within(container).getByRole("banner"));
     fireEvent.click(banner.getByText("Compartir"));
@@ -162,7 +162,7 @@ describe("PublicPortalLayout", () => {
   it("offers the current section and applicable links before JavaScript loads", () => {
     const container = document.createElement("div");
     container.innerHTML = renderToStaticMarkup(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <StubRouterProvider initialPath="/liga-norte/cmp_apertura/rules">
           <PublicPortalLayout
             competition={{ ...publicCompetitionFixture, format: "league" }}
@@ -173,7 +173,7 @@ describe("PublicPortalLayout", () => {
             <p>Reglas</p>
           </PublicPortalLayout>
         </StubRouterProvider>
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
     const initial = within(container);
     expect(initial.getByRole("progressbar", { name: /Partidos publicados/ })).toBeTruthy();
@@ -210,7 +210,7 @@ describe("PublicPortalLayout", () => {
     expect(nav.getByRole("list").getAttribute("tabindex")).toBeNull();
     expect(screen.getByText("Finalizada")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Compartir" })).toBeTruthy();
-    const trigger = nav.getByRole("button", { name: "Ver todas las secciones" });
+    const trigger = nav.getByRole("button", { name: "Más secciones" });
     fireEvent.click(trigger);
     const picker = within(
       await screen.findByRole("dialog", { name: "Secciones de la competición" }),
@@ -236,7 +236,7 @@ describe("PublicPortalLayout", () => {
       </PublicPortalLayout>,
       "/liga-norte/cmp_apertura/teams/Zk3pQ9wX1aB2",
     );
-    fireEvent.click(screen.getByRole("button", { name: "View all sections" }));
+    fireEvent.click(screen.getByRole("button", { name: "More sections" }));
     const picker = within(await screen.findByRole("dialog", { name: "Competition sections" }));
     expect(
       picker.getByRole("link", { name: "Teams", current: "location" }).getAttribute("href"),
@@ -295,7 +295,7 @@ describe("PublicPortalLayout", () => {
     await expect(share.mock.results[0]?.value).rejects.toMatchObject({ name: "AbortError" });
     expect(writeText).not.toHaveBeenCalled();
     fireEvent.click(button);
-    expect(await screen.findByRole("button", { name: "Link copied" })).toBeTruthy();
+    expect(await screen.findByText("Link copied")).toBeTruthy();
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(writeText).toHaveBeenCalledWith(window.location.origin + path);
   });
@@ -531,9 +531,9 @@ describe("loading skeletons", () => {
     });
 
     render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <RouterProvider router={router} />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     try {
@@ -594,9 +594,9 @@ describe("loading skeletons", () => {
     });
 
     render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <RouterProvider router={router} />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     try {
@@ -689,10 +689,10 @@ describe("sharing public portal graphics", () => {
     );
     expect(writeText).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Copy link" }));
-    expect(await dialog.findByText("Link copied.")).toBeTruthy();
+    expect(await screen.findByText("Link copied")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(corrected.url);
     fireEvent.click(dialog.getByRole("button", { name: "Copy caption" }));
-    expect(await dialog.findByText("Caption copied.")).toBeTruthy();
+    expect(await screen.findByText("Caption copied.")).toBeTruthy();
     const caption = writeText.mock.lastCall?.[0];
     expect(caption).toContain("Liga Norte Apertura · Playoffs · Round 2");
     expect(caption).toContain("Atlético Norte 4–2 Real Sur");
@@ -791,9 +791,9 @@ describe("sharing public portal graphics", () => {
     );
     fireEvent.click(copy);
     fireEvent.click(copy);
-    expect(dialog.queryByText("Imagen copiada.")).toBeNull();
+    expect(screen.queryByText("Imagen copiada.")).toBeNull();
     await act(async () => finishWrite());
-    await dialog.findByText("Imagen copiada.");
+    await screen.findByText("Imagen copiada.");
     expect(write).toHaveBeenCalledTimes(2);
     expect(write.mock.lastCall?.[0]).toEqual([
       expect.objectContaining({
@@ -876,8 +876,10 @@ describe("sharing public portal graphics", () => {
       }),
     );
     fireEvent.click(dialog.getByRole("button", { name: "Copiar texto" }));
-    await dialog.findByText("Texto copiado.");
+    await screen.findByText("Texto copiado.");
     expect(writeText.mock.lastCall?.[0]).toContain("Partido 2 · Atlético Norte 0–3 Real Sur");
+    fireEvent.click(dialog.getByRole("button", { name: "Copiar enlace" }));
+    await screen.findByText("Enlace copiado");
     let finishCopy!: () => void;
     writeText.mockReturnValueOnce(
       new Promise<void>((resolve) => {
@@ -888,7 +890,7 @@ describe("sharing public portal graphics", () => {
     fireEvent.click(dialog.getByRole("tab", { name: /Publicación/ }));
     await dialog.findByRole("img", { name: /Partido 1/ });
     await act(async () => finishCopy());
-    expect(dialog.queryByText("Texto copiado.")).toBeNull();
+    expect(screen.queryByText("Texto copiado.")).toBeNull();
   });
 
   it("waits for an explicit champion action and shares the title from the cover, not a standings guess", async () => {
@@ -932,10 +934,10 @@ describe("sharing public portal graphics", () => {
       expect.anything(),
     );
     fireEvent.click(dialog.getByRole("button", { name: "Copiar enlace" }));
-    expect(await dialog.findByText("Enlace copiado.")).toBeTruthy();
+    expect(await screen.findByText("Enlace copiado")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(graphic.url);
     fireEvent.click(dialog.getByRole("button", { name: "Copiar texto" }));
-    expect(await dialog.findByText("Texto copiado.")).toBeTruthy();
+    expect(await screen.findByText("Texto copiado.")).toBeTruthy();
     expect(writeText).toHaveBeenLastCalledWith("Campeón: Real Sur · Liga Norte\n\n" + graphic.url);
     expect(png).toHaveBeenCalledTimes(1);
   });
@@ -1048,7 +1050,7 @@ describe("sharing public portal graphics", () => {
       expect.anything(),
     );
     fireEvent.click(dialog.getByRole("button", { name: "Copiar texto" }));
-    expect(await dialog.findByText("Texto copiado.")).toBeTruthy();
+    expect(await screen.findByText("Texto copiado.")).toBeTruthy();
     const caption = writeText.mock.lastCall?.[0];
     expect(caption).toContain("Grupo A");
     expect(caption).toContain("Pts -3 · 3 puntos descontados");
@@ -1108,13 +1110,13 @@ describe("sharing public portal graphics", () => {
     expect(document.activeElement).toBe(field);
     expect([field.selectionStart, field.selectionEnd]).toEqual([0, caption.length]);
     fireEvent.click(copy);
-    await archive.findByText("Tabla copiada.");
+    await screen.findByText("Tabla copiada.");
     expect(archive.queryByRole("textbox")).toBeNull();
     expect(writeText).toHaveBeenLastCalledWith(caption);
     expect(png).toHaveBeenCalledTimes(3);
     fireEvent.click(archive.getByRole("button", { name: "Cerrar" }));
     fireEvent.click(await dialog.findByRole("button", { name: "Copiar texto" }));
-    await dialog.findByText("Texto copiado.");
+    await screen.findByText("Texto copiado.");
     expect(writeText.mock.lastCall?.[0]).not.toContain("Club 6");
   });
 
@@ -1235,7 +1237,7 @@ describe("sharing public portal graphics", () => {
     expect(share).toHaveBeenCalledWith({ files: [expect.objectContaining({ type: "image/png" })] });
     expect(writeText).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Copiar enlace" }));
-    await dialog.findByText("Enlace copiado.");
+    await screen.findByText("Enlace copiado");
     expect(writeText).toHaveBeenCalledWith(graphic.url);
   });
 
@@ -1350,7 +1352,7 @@ describe("sharing public portal graphics", () => {
     });
     expect(render.mock.calls[0]![0]).toMatchObject({ format: "story", table: standings.tables[0] });
     fireEvent.click(full.getByRole("button", { name: "Copiar texto" }));
-    await full.findByText("Texto copiado.");
+    await screen.findByText("Texto copiado.");
     const caption = writeText.mock.lastCall?.[0];
     expect(caption).toContain("11. Club 11");
     expect(caption).not.toContain("Grupo B");
@@ -1522,7 +1524,7 @@ describe("sharing public portal graphics", () => {
     expect(await dialog.findByRole("tab", { name: /Historia/, selected: true })).toBeTruthy();
     expect(dialog.getByRole("combobox").textContent).toContain("Posiciones 6");
     fireEvent.click(dialog.getByRole("button", { name: "Copiar texto" }));
-    await dialog.findByText("Texto copiado.");
+    await screen.findByText("Texto copiado.");
     expect(writeText.mock.lastCall?.[0]).toContain("Club 6");
     expect(writeText.mock.lastCall?.[0]).not.toContain("Club 5");
     expect(png).toHaveBeenCalledTimes(3);
@@ -1609,10 +1611,10 @@ describe("sharing public portal graphics", () => {
       expect.anything(),
     );
     fireEvent.click(dialog.getByRole("button", { name: "Copy link" }));
-    expect(await dialog.findByText("Link copied.")).toBeTruthy();
+    expect(await screen.findByText("Link copied")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(fixture.url);
     fireEvent.click(dialog.getByRole("button", { name: "Copy caption" }));
-    expect(await dialog.findByText("Caption copied.")).toBeTruthy();
+    expect(await screen.findByText("Caption copied.")).toBeTruthy();
     const caption = writeText.mock.lastCall?.[0];
     expect(caption).toContain("Atlético Norte against Real Sur");
     expect(caption).toMatch(/August 1, 2099.*22:30.*GMT-05:00/);
@@ -1649,7 +1651,7 @@ describe("sharing public portal graphics", () => {
     await dialog.findByText("Espera 37 s antes de volver a preparar la imagen.");
     expect(dialog.queryByRole("button", { name: /Compartir imagen|Descargar PNG/ })).toBeNull();
     fireEvent.click(dialog.getByRole("button", { name: "Copiar enlace" }));
-    await dialog.findByText("Enlace copiado.");
+    await screen.findByText("Enlace copiado");
     expect(writeText).toHaveBeenCalledWith(publicResultFixture.url);
     expect(png).toHaveBeenCalledTimes(1);
     fireEvent.click(dialog.getByRole("button", { name: "Reintentar" }));
@@ -2456,7 +2458,7 @@ describe("calendar and cover", () => {
       expect(selection()).toBe(preview);
       writeText.mockResolvedValueOnce(undefined);
       fireEvent.click(dialog.getByRole("button", { name: "Copiar enlace" }));
-      await dialog.findByText("Enlace copiado.");
+      await screen.findByText("Enlace copiado");
       expect(writeText).toHaveBeenLastCalledWith(url);
     } finally {
       vi.unstubAllGlobals();
@@ -2528,10 +2530,10 @@ describe("calendar and cover", () => {
       );
       expect(writeText).not.toHaveBeenCalled();
       fireEvent.click(dialog.getByRole("button", { name: "Copiar texto" }));
-      await dialog.findByText("Texto copiado.");
+      await screen.findByText("Texto copiado.");
       expect(writeText).toHaveBeenCalledWith(caption.value);
       fireEvent.click(dialog.getByRole("button", { name: "Copiar enlace" }));
-      await dialog.findByText("Enlace copiado.");
+      await screen.findByText("Enlace copiado");
       expect(writeText).toHaveBeenLastCalledWith(calendarUrl + "#round-1");
       expect(read).toHaveBeenCalledTimes(1);
     } finally {
@@ -2984,12 +2986,15 @@ describe("calendar and cover", () => {
     await user.click(agenda.getByRole("button", { name: /9 de noviembre de 2026/ }));
     const dates = within(await screen.findByRole("dialog", { name: "Ir a otra fecha" }));
     expect(dates.getByText("Noviembre de 2026")).toBeTruthy();
-    expect(dates.queryByRole("button")).toBeNull();
+    expect(dates.queryByRole("button", { name: "Mes anterior con partidos" })).toBeNull();
+    expect(dates.queryByRole("button", { name: "Siguiente mes con partidos" })).toBeNull();
     expect(
       dates
         .getByRole("link", { current: "location", name: /9 de noviembre de 2026.*1 partido/ })
         .getAttribute("href"),
     ).toBe("#calendar-day-2026-11-09");
+    await user.click(dates.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog", { name: "Ir a otra fecha" })).toBeNull();
   });
 
   it("links the calendar summary to the exact scored and scheduled rows in both views", async () => {
@@ -4259,7 +4264,7 @@ describe("tables", () => {
   it("offers the statistics for every group before JavaScript loads", () => {
     const container = document.createElement("div");
     container.innerHTML = renderToStaticMarkup(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <PortalStandingsView
           share={{
             origin: "https://futrob.app",
@@ -4268,7 +4273,7 @@ describe("tables", () => {
           }}
           standings={publicGroupStandingsFixture}
         />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
     const initial = within(container);
     const index = initial.getByRole("navigation", { name: "Grupos" });
@@ -4709,7 +4714,7 @@ describe("structure", () => {
     function initialBracket(team?: string, view?: "list") {
       const container = document.createElement("div");
       container.innerHTML = renderToStaticMarkup(
-        <I18nProvider initialLocale="es">
+        <PresentationTestProvider initialLocale="es">
           <StubRouterProvider
             initialPath={
               path + (view ? "?view=list&team=Real+Sur&unrelated=discard" : "?team=Desconocido")
@@ -4721,7 +4726,7 @@ describe("structure", () => {
               selection={{ team, view }}
             />
           </StubRouterProvider>
-        </I18nProvider>,
+        </PresentationTestProvider>,
       );
       return within(container);
     }
@@ -5774,9 +5779,9 @@ describe("organization page", () => {
     const router = createRouter({ routeTree: root.addChildren([directory, destination]), history });
     await router.load();
     render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <RouterProvider router={router} />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
     const query = "  CÓPA ";
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: query } });
@@ -5947,15 +5952,16 @@ describe("organization page", () => {
 
   it("falls back when an upload has already failed before hydration", async () => {
     const failed = "https://futrob.app/missing.webp";
+    const failedLogo = "https://futrob.app/missing-logo.webp";
     vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockImplementation(function (
       this: HTMLImageElement,
     ) {
-      return this.src === failed;
+      return this.src === failed || this.src === failedLogo;
     });
     vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(0);
     await renderEs(
       <PortalOrganizationView
-        organization={{ ...publicOrganizationFixture.organization, logoUrl: failed }}
+        organization={{ ...publicOrganizationFixture.organization, logoUrl: failedLogo }}
         competitions={publicOrganizationFixture.competitions.map((c) => ({
           ...c,
           coverImageUrl: failed,
@@ -5963,7 +5969,9 @@ describe("organization page", () => {
       />,
     );
     expect(screen.getByText("LN")).toBeTruthy();
+    // Covers switch to their preset. The avatar keeps the failed source mounted but hidden.
     expect([...document.images].some((image) => image.src === failed)).toBe(false);
+    expect(screen.queryByRole("img", { name: "Escudo de Liga Norte" })).toBeNull();
   });
 
   it("shows the uploaded logo, or the monogram without one", async () => {
@@ -5975,6 +5983,10 @@ describe("organization page", () => {
       />,
       "/liga-norte/x/y",
     );
+    // jsdom does not load images. A pending upload must not replace the monogram yet.
+    expect(screen.getByText("LN")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Escudo de Liga Norte" })).toBeNull();
+    fireEvent.load(screen.getByAltText("Escudo de Liga Norte"));
     expect(screen.getByRole("img", { name: "Escudo de Liga Norte" }).getAttribute("src")).toBe(
       logoUrl,
     );

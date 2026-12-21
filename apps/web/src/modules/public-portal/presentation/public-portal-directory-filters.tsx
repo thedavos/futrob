@@ -1,19 +1,9 @@
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { type ReactNode, type RefObject, useId, useState } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import { MagnifyingGlassIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react";
-import {
-  applyStyles,
-  Button,
-  Field,
-  InputWithIcon,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  Text,
-  useExternalSync,
-} from "@futrob/ui";
+import { applyStyles, Button, Field, InputWithIcon, Text, useExternalSync } from "@futrob/ui";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -182,25 +172,19 @@ export function PortalDirectoryFilters({
         </Field>
       </div>
       {hasFilter ? (
-        <Select
+        <OptionSelect
           disabled={!hydrated}
           items={items}
           value={value}
           onValueChange={(next) => onValueChange(next ?? "")}
+          aria-label={filterLabel}
+          className={[styles.filter, styles.segment]}
+          align="end"
         >
-          <SelectTrigger aria-label={filterLabel} className={[styles.filter, styles.segment]}>
-            <Text truncate className={selected ? styles.active : undefined}>
-              {selected || filterLabel}
-            </Text>
-          </SelectTrigger>
-          <SelectContent align="end" className={styles.menu}>
-            {items.map((item) => (
-              <SelectItem className={styles.option} key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <Text truncate className={selected ? styles.active : undefined}>
+            {selected || filterLabel}
+          </Text>
+        </OptionSelect>
       ) : null}
     </div>
   );
@@ -308,6 +292,4 @@ const styles = stylex.create({
     },
   },
   active: { color: colors.primary },
-  menu: { maxWidth: "min(22rem, 100vw - 2rem)" },
-  option: { minHeight: "var(--control-height-touch)", overflowWrap: "anywhere" },
 });

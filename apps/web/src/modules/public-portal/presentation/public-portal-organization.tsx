@@ -89,7 +89,6 @@ export function PortalStandaloneFrame({
             <div {...applyStyles(layoutStyles.container, layoutStyles.hero)}>
               <div {...applyStyles(layoutStyles.heroMain)}>
                 <OrganizationAvatar
-                  bare
                   name={organization.name}
                   previewUrl={organization.logoUrl}
                   size="lg"

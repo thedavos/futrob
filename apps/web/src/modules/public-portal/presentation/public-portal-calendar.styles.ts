@@ -227,12 +227,6 @@ export const calendarStyles = stylex.create({
     minWidth: 0,
   },
   selected: { color: colors.primary },
-  menu: {
-    maxWidth: "min(22rem, 100vw - 2rem)",
-    maxHeight: "var(--available-height)",
-    overflowY: "auto",
-  },
-  option: { minHeight: "var(--control-height-touch)", overflowWrap: "anywhere" },
   actions: {
     gridColumn: { default: "1 / -1", [media.md]: "3" },
     gridRow: { default: "auto", [media.md]: "2" },

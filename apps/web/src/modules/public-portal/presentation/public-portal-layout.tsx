@@ -29,6 +29,7 @@ import {
   competitionScheduleLabel,
 } from "@/modules/competitions/presentation/competition-labels.ts";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   portalOrganizationLink,
@@ -51,12 +52,6 @@ export const PORTAL_STATUS_LABELS = {
   paused: "portal.status.paused",
   finished: "portal.status.finished",
 } as const satisfies Record<PublicCompetitionStatusDto, ParameterlessMessageKey>;
-
-export const PORTAL_STATUS_BADGES = {
-  published: "primary",
-  paused: "warning",
-  finished: "neutral",
-} as const satisfies Record<PublicCompetitionStatusDto, "primary" | "warning" | "neutral">;
 
 export function CompetitionArtwork({
   className,
@@ -314,13 +309,11 @@ export function PublicPortalLayout({
                         >
                           {competition.name}
                         </PageHeaderTitle>
-                        <Badge
-                          className={layoutStyles.statusBadge}
-                          variant={PORTAL_STATUS_BADGES[competition.status]}
-                        >
-                          <span aria-hidden="true" {...applyStyles(layoutStyles.statusDot)} />
-                          {t(PORTAL_STATUS_LABELS[competition.status])}
-                        </Badge>
+                        <StatusBadge
+                          domain="competition"
+                          status={competition.status}
+                          label={t(PORTAL_STATUS_LABELS[competition.status])}
+                        />
                         {competition.status === "finished" && championName ? (
                           <Badge
                             className={[

@@ -24,8 +24,6 @@ export const groupNavigationStyles = stylex.create({
   },
   caret: { color: colors.primary, flexShrink: 0 },
   calendarPopup: {
-    width: "min(20rem, calc(100vw - 3.5rem))",
-    maxHeight: "var(--available-height)",
     overflowY: "auto",
     overscrollBehavior: "contain",
     padding: space.s2,
@@ -85,7 +83,7 @@ export const groupNavigationStyles = stylex.create({
     textAlign: "end",
   },
   shortPopup: (count: number) => ({
-    width: `min(calc(100vw - 3.5rem), ${1 + count * 3.75}rem)`,
+    width: `max(16rem, ${1 + count * 3.75}rem)`,
   }),
   blockHeader: {
     minHeight: "var(--control-height-touch)",

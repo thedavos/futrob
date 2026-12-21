@@ -33,12 +33,7 @@ export function BracketSide({
   return (
     <div {...applyStyles(styles.team, home && styles.home, stacked && styles.stackedTeam)}>
       {known ? (
-        <ClubCrestAvatar
-          name={side.name}
-          imageUrl={null}
-          className={styles.crest}
-          fallbackClassName={styles.initials}
-        />
+        <ClubCrestAvatar name={side.name} imageUrl={null} className={styles.crest} />
       ) : stacked && side.kind === "winner" ? (
         <span aria-hidden="true" {...applyStyles(styles.crest, styles.unknownCrest)}>
           ?

@@ -27,10 +27,10 @@ import {
   ProgressTrack,
   ProgressValue,
   Text,
-  useCopyToClipboard,
   useObjectUrl,
 } from "@futrob/ui";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { PortalRef } from "./public-portal-model.ts";
 import { ManualCaption } from "./result-share-panel.tsx";
@@ -138,7 +138,7 @@ function ArchiveContent({
     },
   });
   const file = query.data?.zip ?? null;
-  const { copyToClipboard } = useCopyToClipboard({ timeout: 0 });
+  const { copyToClipboard } = useCopyFeedback({ timeout: 0, failure: "inline" });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ message: string } | { manual: string } | null>(null);
   const payload = useMemo(() => {
@@ -171,8 +171,8 @@ function ArchiveContent({
     setBusy(true);
     setNotice(null);
     const caption = getCaption();
-    const copied = await copyToClipboard(caption);
-    setNotice(copied ? { message: t("portal.standingsShare.tableCopied") } : { manual: caption });
+    const copied = await copyToClipboard(caption, t("portal.standingsShare.tableCopied"));
+    if (!copied) setNotice({ manual: caption });
     setBusy(false);
   }
   const url = useObjectUrl(file);
@@ -231,6 +231,7 @@ function ArchiveContent({
           <>
             {payload && (
               <Button
+                dense
                 className={[styles.action, styles.share]}
                 disabled={busy}
                 focusableWhenDisabled
@@ -241,6 +242,7 @@ function ArchiveContent({
               </Button>
             )}
             <Button
+              dense
               variant={payload ? "outline" : "default"}
               className={styles.action}
               nativeButton={false}
@@ -250,6 +252,7 @@ function ArchiveContent({
               {t("portal.standingsShare.downloadZip")}
             </Button>
             <Button
+              dense
               variant="outline"
               className={styles.action}
               disabled={busy}
@@ -262,11 +265,13 @@ function ArchiveContent({
           </>
         ) : (
           <>
-            <AdaptiveDialogClose render={<Button className={styles.action} variant="outline" />}>
+            <AdaptiveDialogClose
+              render={<Button dense className={styles.action} variant="outline" />}
+            >
               {t("common.cancel")}
             </AdaptiveDialogClose>
             {!checking && query.isError && (
-              <Button className={styles.action} onClick={() => void query.refetch()}>
+              <Button dense className={styles.action} onClick={() => void query.refetch()}>
                 {t("portal.standingsShare.resumeZip")}
               </Button>
             )}

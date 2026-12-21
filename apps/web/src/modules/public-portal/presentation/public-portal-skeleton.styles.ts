@@ -14,8 +14,8 @@ export const boneStyles = stylex.create({
   },
   badgeBone: {
     width: "5rem",
-    height: "1.5rem",
-    borderRadius: "var(--corner-full)",
+    height: "1.375rem",
+    borderRadius: "var(--corner-sm)",
   },
   factsBone: {
     width: "22rem",

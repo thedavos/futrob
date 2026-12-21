@@ -518,10 +518,10 @@ export const Cover: Story = {
     const standings = within(canvas.getByRole("table"));
     await expect(standings.getByText("1 equipo intermedio")).toBeVisible();
     await expect(standings.getByText("2 equipos intermedios")).toBeVisible();
-    // Only the spectator share action and, on phones, the section picker (UX-PUB-001).
+    // Only the spectator share action and, when links overflow, the section picker (UX-PUB-001).
     await expect(canvas.getByRole("button", { name: "Compartir" })).toBeVisible();
     for (const button of canvas.getAllByRole("button")) {
-      await expect(button).toHaveAccessibleName(/^(Compartir|Ver todas las secciones)$/);
+      await expect(button).toHaveAccessibleName(/^(Compartir|Más secciones)$/);
     }
   },
 };
