@@ -12,7 +12,7 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { OnboardingPathDto } from "@futrob/api-contracts";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { OnboardingFlowProvider } from "./onboarding-flow.tsx";
 import { storyResumeDraftStore } from "./onboarding-story-draft.ts";
@@ -90,7 +90,7 @@ function renderCompletion({
 
   const root = createRootRoute({
     component: () => (
-      <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+      <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
         <QueryClientProvider client={client}>
           <OnboardingFlowProvider
             gateway={gateway}
@@ -101,7 +101,7 @@ function renderCompletion({
             <Outlet />
           </OnboardingFlowProvider>
         </QueryClientProvider>
-      </I18nProvider>
+      </PresentationTestProvider>
     ),
   });
   const review = createRoute({

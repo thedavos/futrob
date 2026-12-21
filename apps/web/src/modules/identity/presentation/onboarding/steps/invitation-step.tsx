@@ -1,16 +1,9 @@
 "use client";
 
+import { TicketIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
-import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Field, FieldDescription, FieldError, FieldLabel, Input } from "@futrob/ui";
+import { Field, FieldDescription, FieldError, FieldLabel, InputWithIcon } from "@futrob/ui";
 
-const styles = stylex.create({
-  body: {
-    marginInline: "auto",
-    width: "100%",
-    maxWidth: "36rem",
-  },
-});
 import { FutrobApiError } from "@futrob/sdk";
 import {
   SupportErrorAlert,
@@ -76,66 +69,64 @@ export function InvitationStep() {
     <OnboardingShell
       currentStepId="invitation"
       description={t("onboarding.invitation.description")}
+      onBack={() => void flow.goTo("intention", "invitation")}
+      saving={flow.saving}
       error={flow.error}
       steps={stepsForPath(t, "invitation")}
       title={t("onboarding.invitation.title")}
     >
-      <div {...applyStyles(styles.body)}>
-        <Field invalid={Boolean(validationError || previewError)}>
-          <FieldLabel htmlFor="invitation-token">
-            {t("onboarding.invitation.token.label")}
-          </FieldLabel>
-          <Input
-            aria-describedby={
-              validationError
-                ? "invitation-token-error"
-                : previewError
-                  ? "invitation-preview-error"
-                  : "invitation-token-description"
-            }
-            aria-invalid={Boolean(validationError || previewError)}
-            autoComplete="off"
-            id="invitation-token"
-            onChange={(event) => {
-              flow.updateDraft({ invitationToken: event.target.value });
-              setValidationErrorKey(null);
-              setPreviewError(null);
-            }}
-            placeholder={t("onboarding.invitation.token.placeholder")}
-            ref={inputRef}
-            value={flow.draft.invitationToken}
-          />
-          {validationError ? (
-            <FieldError id="invitation-token-error" match>
-              {validationError}
-            </FieldError>
-          ) : (
-            <FieldDescription id="invitation-token-description">
-              {t("onboarding.invitation.token.description")}
-            </FieldDescription>
-          )}
-          {previewError ? (
-            <div id="invitation-preview-error">
-              <SupportErrorAlert
-                copy={supportCopy}
-                error={buildOnboardingFlowErrorDisplay({
-                  message: t(previewError.messageKey),
-                  requestId: previewError.requestId,
-                  retryAfterSeconds: previewError.retryAfterSeconds
-                    ? retry.remainingSeconds || undefined
-                    : undefined,
-                })}
-              />
-            </div>
-          ) : null}
-        </Field>
-      </div>
+      <Field invalid={Boolean(validationError || previewError)}>
+        <FieldLabel htmlFor="invitation-token">{t("onboarding.invitation.token.label")}</FieldLabel>
+        <InputWithIcon
+          startIcon={TicketIcon}
+          aria-describedby={
+            validationError
+              ? "invitation-token-error"
+              : previewError
+                ? "invitation-preview-error"
+                : "invitation-token-description"
+          }
+          aria-invalid={Boolean(validationError || previewError)}
+          autoComplete="off"
+          id="invitation-token"
+          onChange={(event) => {
+            flow.updateDraft({ invitationToken: event.target.value });
+            setValidationErrorKey(null);
+            setPreviewError(null);
+          }}
+          placeholder={t("onboarding.invitation.token.placeholder")}
+          ref={inputRef}
+          value={flow.draft.invitationToken}
+        />
+        {validationError ? (
+          <FieldError id="invitation-token-error" match>
+            {validationError}
+          </FieldError>
+        ) : (
+          <FieldDescription id="invitation-token-description">
+            {t("onboarding.invitation.token.description")}
+          </FieldDescription>
+        )}
+        {previewError ? (
+          <div id="invitation-preview-error">
+            <SupportErrorAlert
+              copy={supportCopy}
+              error={buildOnboardingFlowErrorDisplay({
+                message: t(previewError.messageKey),
+                requestId: previewError.requestId,
+                retryAfterSeconds: previewError.retryAfterSeconds
+                  ? retry.remainingSeconds || undefined
+                  : undefined,
+              })}
+            />
+          </div>
+        ) : null}
+      </Field>
       <OnboardingActions
         loading={flow.saving}
-        onBack={() => void flow.goTo("intention", "invitation")}
         disabled={retry.blocked}
         onPrimary={() => void continueToReview()}
-        onSkip={() => {
+        onSecondary={() => {
           flow.updateDraft({ invitationToken: "" });
           void flow.goTo("game-account", "player");
         }}
@@ -144,7 +135,7 @@ export function InvitationStep() {
             ? t("onboarding.invitation.retry", { seconds: retry.remainingSeconds })
             : t("onboarding.invitation.review")
         }
-        skipLabel={t("onboarding.invitation.continuePlayer")}
+        secondaryLabel={t("onboarding.invitation.continuePlayer")}
       />
     </OnboardingShell>
   );

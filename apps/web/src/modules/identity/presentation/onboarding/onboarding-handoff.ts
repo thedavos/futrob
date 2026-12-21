@@ -10,11 +10,12 @@ import { createEmptyDraft, type SelectedExternalClubDraft } from "./onboarding-d
 /**
  * A link that starts onboarding with something already chosen: an invitation code, an EA club
  * picked on the landing before signing up, an open competition to join (with that club, if
- * one was picked), or the intent to organize a competition.
+ * one was picked), or the intent to try Player Plus or organize a competition.
  */
 export type OnboardingHandoff =
   | Readonly<{ kind: "invitation"; code: string }>
   | Readonly<{ kind: "organizer" }>
+  | Readonly<{ kind: "player-plus" }>
   | Readonly<{ kind: "club"; locator: PlayerExternalClubSelectionInputDto }>
   | Readonly<{
       kind: "competition";
@@ -24,7 +25,7 @@ export type OnboardingHandoff =
 
 /** The handoff after its club was looked up for the signed-in actor; `null` when it failed. */
 export type ResolvedOnboardingHandoff =
-  | Extract<OnboardingHandoff, { kind: "invitation" | "organizer" }>
+  | Extract<OnboardingHandoff, { kind: "invitation" | "organizer" | "player-plus" }>
   | Readonly<{ kind: "club"; club: SelectedExternalClubDraft | null }>
   | Readonly<{
       kind: "competition";
@@ -44,7 +45,7 @@ const searchText = (max = Number.MAX_SAFE_INTEGER) =>
 /** Search params of every onboarding route. A malformed value is dropped, never an error. */
 export const onboardingHandoffSearchSchema = z.object({
   invitation: searchText(),
-  intent: z.literal("organizer").optional().catch(undefined),
+  intent: z.enum(["organizer", "player-plus"]).optional().catch(undefined),
   competition: searchText(80),
   club: searchText(80),
   platform: searchText(40),
@@ -58,7 +59,7 @@ export function onboardingHandoffFromSearch(
 ): OnboardingHandoff | null {
   const { invitation, intent, competition, club, platform } = search;
   if (invitation) return { kind: "invitation", code: invitation };
-  if (intent === "organizer") return { kind: "organizer" };
+  if (intent) return { kind: intent };
   const locator =
     club && platform
       ? ({
@@ -83,6 +84,8 @@ export function onboardingHandoffLocation(handoff: OnboardingHandoff) {
   switch (handoff.kind) {
     case "invitation":
       return { to: "/onboarding/invitation", search: { invitation: handoff.code } } as const;
+    case "player-plus":
+      return { to: "/onboarding/review", search: { intent: "player-plus" } } as const;
     case "organizer":
       return { to: "/onboarding/organization", search: { intent: "organizer" } } as const;
     case "club":
@@ -109,6 +112,7 @@ export async function resolveOnboardingHandoff(
   switch (handoff.kind) {
     case "invitation":
     case "organizer":
+    case "player-plus":
       return handoff;
     case "club":
       return { kind: "club", club: await lookupSelectedClub(handoff.locator, lookupClub) };
@@ -170,12 +174,25 @@ export function onboardingStateForHandoff(
       const draft = stored?.path === "organization" ? stored.draft : createEmptyDraft();
       return { path: "organization", step: "organization", draft };
     }
+    case "player-plus": {
+      const draft = stored?.path === "player" ? stored.draft : createEmptyDraft();
+      return {
+        path: "player",
+        step: "review",
+        draft: { ...draft, joiningCompetitionId: null, playerPlus: true },
+      };
+    }
     case "club": {
       const draft = stored?.path === "player" ? stored.draft : createEmptyDraft();
       return {
         path: "player",
         step: handoff.club ? "review" : "club",
-        draft: { ...draft, selectedExternalClub: handoff.club, joiningCompetitionId: null },
+        draft: {
+          ...draft,
+          selectedExternalClub: handoff.club,
+          joiningCompetitionId: null,
+          playerPlus: false,
+        },
       };
     }
     case "competition": {
@@ -187,6 +204,7 @@ export function onboardingStateForHandoff(
           ...draft,
           selectedExternalClub: handoff.club ?? draft.selectedExternalClub,
           joiningCompetitionId: handoff.competitionId,
+          playerPlus: false,
         },
       };
     }

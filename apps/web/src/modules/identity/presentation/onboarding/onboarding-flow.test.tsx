@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Activity, StrictMode } from "react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ExternalClubDto } from "@futrob/api-contracts";
@@ -15,6 +15,8 @@ import { futrobApiError } from "@futrob/sdk/testing";
 import { GameDataClientError } from "@/modules/game-data/presentation/game-data-browser-client.ts";
 import { memoryOnboardingDraftStore } from "./onboarding-draft-storage.ts";
 
+import { renderWithFeedback as render } from "@/shared/presentation/presentation-test-provider.tsx";
+
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 });
@@ -25,6 +27,62 @@ afterEach(() => {
 });
 
 describe("OnboardingFlowProvider initialization", () => {
+  it("does not refocus the step heading when a hidden tab reopens", async () => {
+    const flow = (
+      <OnboardingStoryRouter
+        gateway={createFakeOnboardingGateway()}
+        initialPath="/onboarding/intention"
+      />
+    );
+    const view = render(<Activity mode="visible">{flow}</Activity>);
+    const title = await screen.findByRole("heading", { name: "¿Cómo quieres empezar?" });
+    expect(title).toHaveFocus();
+    const choice = screen.getByRole("button", { name: /Usar una invitación/ });
+    act(() => choice.focus());
+    view.rerender(<Activity mode="hidden">{flow}</Activity>);
+    view.rerender(<Activity mode="visible">{flow}</Activity>);
+    expect(choice).toHaveFocus();
+  });
+
+  it("opens the chosen path from the keyboard and only shows its progress after the choice", async () => {
+    const user = userEvent.setup();
+    render(
+      <OnboardingStoryRouter
+        gateway={createFakeOnboardingGateway()}
+        initialPath="/onboarding/intention"
+      />,
+    );
+    const choice = await screen.findByRole("button", { name: /Usar una invitación/ });
+    expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Progreso del onboarding" })).toBeNull();
+    act(() => choice.focus());
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "¿Tienes una invitación?" })).toHaveFocus();
+    expect(screen.getByRole("navigation", { name: "Progreso del onboarding" })).toBeVisible();
+  });
+
+  it("keeps the draft on re-entry and clears it when switching paths", async () => {
+    const user = userEvent.setup();
+    render(
+      <OnboardingStoryRouter
+        gateway={createFakeOnboardingGateway()}
+        initialPath="/onboarding/intention"
+      />,
+    );
+    const choose = async (name: RegExp) => user.click(await screen.findByRole("button", { name }));
+    const orgName = () => screen.findByRole("textbox", { name: "Nombre de la organización" });
+    await choose(/Organizar torneos/);
+    await user.type(await orgName(), "Liga Norte");
+    await choose(/^Volver$/);
+    await choose(/Organizar torneos/);
+    expect(await orgName()).toHaveValue("Liga Norte");
+    await choose(/^Volver$/);
+    await choose(/Usar una invitación/);
+    await choose(/^Volver$/);
+    await choose(/Organizar torneos/);
+    expect(await orgName()).toHaveValue("");
+  });
+
   it("renders the player path in English", async () => {
     render(
       <OnboardingStoryRouter
@@ -34,11 +92,10 @@ describe("OnboardingFlowProvider initialization", () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole("radio", { name: /Start as a player/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "Set up your game details" });
+    fireEvent.click(await screen.findByRole("button", { name: /Start as a player/ }));
+    await screen.findByRole("heading", { name: "Which account do you play with?" });
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
-    await screen.findByRole("heading", { name: "Link your EA club" });
+    await screen.findByRole("heading", { name: "Which club do you play for?" });
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
 
     expect(await screen.findByRole("heading", { name: "Confirm your setup" })).toBeTruthy();
@@ -63,7 +120,9 @@ describe("OnboardingFlowProvider initialization", () => {
     await user.click(localeSelect);
     await user.click(await screen.findByRole("option", { name: "Inglés" }));
 
-    expect(await screen.findByRole("heading", { name: "Set up your game details" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Which account do you play with?" }),
+    ).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "EA identifier" })).toHaveValue("gamer23");
     expect(screen.getByRole("radio", { name: "PlayStation" }).getAttribute("aria-checked")).toBe(
       "true",
@@ -107,9 +166,7 @@ describe("OnboardingFlowProvider initialization", () => {
       </StrictMode>,
     );
 
-    expect(
-      await screen.findByRole("heading", { name: "¿Qué quieres hacer primero?" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Cómo quieres empezar?" })).toBeTruthy();
     expect(screen.queryByText("Preparando tu cuenta…")).toBeNull();
   });
 
@@ -125,9 +182,7 @@ describe("OnboardingFlowProvider initialization", () => {
       </StrictMode>,
     );
 
-    expect(
-      await screen.findByRole("heading", { name: "Configura tus datos de juego" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" })).toBeTruthy();
   });
 
   it("restores the draft after a reload and resumes where the actor left", async () => {
@@ -139,12 +194,12 @@ describe("OnboardingFlowProvider initialization", () => {
         initialPath="/onboarding/intention"
       />,
     );
-    fireEvent.click(await screen.findByRole("radio", { name: /Organizar/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Organizar torneos/ }));
     const name = await screen.findByRole("textbox", { name: "Nombre de la organización" });
     fireEvent.change(name, { target: { value: "Liga Norte" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     await screen.findByRole("heading", { name: "Confirma tu configuración" });
+    expect(screen.getByText("Puedes editar tus datos antes de confirmar.")).toBeVisible();
     first.unmount();
 
     render(
@@ -170,15 +225,14 @@ describe("OnboardingFlowProvider initialization", () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole("radio", { name: /Empezar como jugador/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    await screen.findByRole("heading", { name: "Configura tus datos de juego" });
+    fireEvent.click(await screen.findByRole("button", { name: /Empezar como jugador/ }));
+    await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" });
     const account = await screen.findByRole("textbox", { name: "Identificador de EA" });
     fireEvent.change(account, { target: { value: "gamer23" } });
     expect(screen.queryByText("Edición del juego")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Nintendo Switch 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar y continuar" }));
-    await screen.findByRole("heading", { name: "Asocia tu club EA" });
+    await screen.findByRole("heading", { name: "¿Cuál es tu club?" });
     const platformTrigger = screen.getByRole("combobox", {
       name: "Plataforma EA para la búsqueda",
     });
@@ -189,9 +243,7 @@ describe("OnboardingFlowProvider initialization", () => {
     await screen.findByRole("heading", { name: "Confirma tu configuración" });
     fireEvent.click(screen.getByRole("button", { name: "Editar cuenta de juego" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Configura tus datos de juego" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" })).toBeTruthy();
   });
 
   it("keeps the draft after a reload when progress writes failed and the server has no path", async () => {
@@ -204,8 +256,7 @@ describe("OnboardingFlowProvider initialization", () => {
         initialPath="/onboarding/intention"
       />,
     );
-    fireEvent.click(await screen.findByRole("radio", { name: /Organizar/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Organizar torneos/ }));
     const name = await screen.findByRole("textbox", { name: "Nombre de la organización" });
     fireEvent.change(name, { target: { value: "Liga Norte" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
@@ -236,12 +287,10 @@ describe("OnboardingFlowProvider initialization", () => {
       />,
     );
 
-    expect(await screen.findByRole("heading", { name: "Únete a una competición" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Tienes una invitación?" })).toBeTruthy();
     expect(screen.getByLabelText("Código de invitación")).toHaveProperty("value", "invite-token");
     fireEvent.click(screen.getByRole("button", { name: "Revisar invitación" }));
-    expect(
-      await screen.findByRole("heading", { name: "Configura tus datos de juego" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" })).toBeTruthy();
   });
 
   it("sends an advanced resume without draft back to the first step missing data", async () => {
@@ -253,7 +302,9 @@ describe("OnboardingFlowProvider initialization", () => {
       />,
     );
 
-    expect(await screen.findByRole("heading", { name: "Crea tu organización" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Dale nombre a tu organización" }),
+    ).toBeTruthy();
   });
 
   it("navigates optimistically before saveProgress resolves", async () => {
@@ -272,12 +323,9 @@ describe("OnboardingFlowProvider initialization", () => {
 
     render(<OnboardingStoryRouter gateway={gateway} initialPath="/onboarding/intention" />);
 
-    fireEvent.click(await screen.findByRole("radio", { name: /Empezar como jugador/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Empezar como jugador/ }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Configura tus datos de juego" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" })).toBeTruthy();
     resolveSave?.();
   });
 
@@ -291,12 +339,9 @@ describe("OnboardingFlowProvider initialization", () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole("radio", { name: /Empezar como jugador/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Empezar como jugador/ }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Configura tus datos de juego" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -320,11 +365,12 @@ describe("OnboardingFlowProvider initialization", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(
-      await screen.findByText("No pudimos verificar el nombre. Inténtalo nuevamente."),
+      await screen.findByText("No pudimos verificar el nombre. Inténtalo de nuevo."),
     ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Código de soporte" }));
     expect(screen.getByText(requestId)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copiar código de soporte" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Crea tu organización" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Dale nombre a tu organización" })).toBeTruthy();
   });
 
   it("retranslates a visible error when the locale changes", async () => {
@@ -346,7 +392,7 @@ describe("OnboardingFlowProvider initialization", () => {
     );
     await user.click(screen.getByRole("button", { name: "Continuar" }));
     expect(
-      await screen.findByText("No pudimos verificar el nombre. Inténtalo nuevamente."),
+      await screen.findByText("No pudimos verificar el nombre. Inténtalo de nuevo."),
     ).toBeTruthy();
 
     await user.click(screen.getByRole("combobox", { name: "Idioma" }));
@@ -368,13 +414,13 @@ describe("OnboardingFlowProvider initialization", () => {
 
     expect(await screen.findByRole("heading", { name: "Espacio personal" })).toBeTruthy();
     expect(completePlayer).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("heading", { name: "¿Qué quieres hacer primero?" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "¿Cómo quieres empezar?" })).toBeNull();
   });
 
   it.each([
     [
       "organizations.invitation_not_found",
-      "No encontramos esa invitación. Revisa el código e inténtalo nuevamente.",
+      "No encontramos esa invitación. Revisa el código e inténtalo de nuevo.",
     ],
     [
       "organizations.invitation_expired",
@@ -398,18 +444,18 @@ describe("OnboardingFlowProvider initialization", () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole("radio", { name: /Unirme/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    await screen.findByRole("heading", { name: "Únete a una competición" });
+    fireEvent.click(await screen.findByRole("button", { name: /Usar una invitación/ }));
+    await screen.findByRole("heading", { name: "¿Tienes una invitación?" });
     await user.type(screen.getByLabelText("Código de invitación"), "invite-token");
     fireEvent.click(screen.getByRole("button", { name: "Revisar invitación" }));
-    await screen.findByRole("heading", { name: "Configura tus datos de juego" });
+    await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" });
     fireEvent.click(screen.getByRole("button", { name: "Omitir por ahora" }));
     await screen.findByRole("heading", { name: "Confirma tu configuración" });
 
     fireEvent.click(screen.getByRole("button", { name: "Aceptar invitación" }));
 
     expect(await screen.findByText(message)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Código de soporte" }));
     expect(screen.getByText(requestId)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copiar código de soporte" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Confirma tu configuración" })).toBeTruthy();
@@ -424,14 +470,13 @@ describe("OnboardingFlowProvider initialization", () => {
     });
     render(<OnboardingStoryRouter gateway={gateway} initialPath="/onboarding/intention" />);
 
-    fireEvent.click(await screen.findByRole("radio", { name: /Unirme/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    await screen.findByRole("heading", { name: "Únete a una competición" });
+    fireEvent.click(await screen.findByRole("button", { name: /Usar una invitación/ }));
+    await screen.findByRole("heading", { name: "¿Tienes una invitación?" });
     fireEvent.change(screen.getByLabelText("Código de invitación"), {
       target: { value: "invite-token" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Revisar invitación" }));
-    await screen.findByRole("heading", { name: "Configura tus datos de juego" });
+    await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" });
     fireEvent.click(screen.getByRole("button", { name: "Omitir por ahora" }));
     await screen.findByRole("heading", { name: "Confirma tu configuración" });
 
@@ -460,13 +505,12 @@ describe("OnboardingFlowProvider initialization", () => {
         initialPath="/onboarding/intention"
       />,
     );
-    fireEvent.click(await screen.findByRole("radio", { name: /Unirme/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    await screen.findByRole("heading", { name: "Únete a una competición" });
+    fireEvent.click(await screen.findByRole("button", { name: /Usar una invitación/ }));
+    await screen.findByRole("heading", { name: "¿Tienes una invitación?" });
     fireEvent.click(screen.getByRole("button", { name: "Continuar como jugador" }));
-    await screen.findByRole("heading", { name: "Configura tus datos de juego" });
+    await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" });
     fireEvent.click(screen.getByRole("button", { name: "Omitir por ahora" }));
-    await screen.findByRole("heading", { name: "Asocia tu club EA" });
+    await screen.findByRole("heading", { name: "¿Cuál es tu club?" });
     fireEvent.click(screen.getByRole("button", { name: "Omitir por ahora" }));
     await screen.findByRole("heading", { name: "Confirma tu configuración" });
 
@@ -503,7 +547,7 @@ describe("OnboardingFlowProvider initialization", () => {
     await screen.findByRole("heading", { name: "Confirma tu configuración" });
     expect(screen.getByText(/Fera Enjaulada/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Editar club ea" }));
-    expect(await screen.findByRole("heading", { name: "Asocia tu club EA" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Cuál es tu club?" })).toBeTruthy();
   });
 
   it("opens the review with the club a landing link handed off, and associates it", async () => {
@@ -544,7 +588,7 @@ describe("OnboardingFlowProvider initialization", () => {
       />,
     );
 
-    expect(await screen.findByRole("heading", { name: "Asocia tu club EA" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "¿Cuál es tu club?" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Nombre del club" })).toHaveProperty("value", "");
   });
 
@@ -571,8 +615,8 @@ describe("OnboardingFlowProvider initialization", () => {
 
     expect(await screen.findByRole("heading", { name: "Espacio personal" })).toBeTruthy();
     expect(screen.getByText("Tu club quedó sin asociar")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Ir a Clubes EA" }).getAttribute("href")).toBe(
-      "/player/ea-clubs",
+    expect(screen.getByRole("link", { name: "Ir a Datos de juego" }).getAttribute("href")).toBe(
+      "/player/game-accounts",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Cerrar aviso" }));
@@ -629,7 +673,7 @@ describe("OnboardingFlowProvider initialization", () => {
     await user.click(screen.getByRole("radio", { name: "PlayStation" }));
     await user.click(screen.getByRole("button", { name: "Guardar y continuar" }));
 
-    await screen.findByRole("heading", { name: "Asocia tu club EA" });
+    await screen.findByRole("heading", { name: "¿Cuál es tu club?" });
     await user.type(screen.getByRole("textbox", { name: "Nombre del club" }), "Fera");
     await user.click(screen.getByRole("button", { name: "Buscar club" }));
 
@@ -692,7 +736,7 @@ describe("OnboardingFlowProvider initialization", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Buscar club" }));
 
-    expect(await screen.findByText("No pudimos buscar clubs. Inténtalo nuevamente.")).toBeTruthy();
+    expect(await screen.findByText("No pudimos buscar clubs. Inténtalo de nuevo.")).toBeTruthy();
   });
 
   it("does not advance while the organization name is already in use", async () => {
@@ -712,7 +756,7 @@ describe("OnboardingFlowProvider initialization", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(await screen.findByText("Ese nombre ya está en uso. Elige otro.")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Crea tu organización" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Dale nombre a tu organización" })).toBeTruthy();
     expect(document.activeElement).toBe(input);
   });
 
@@ -785,10 +829,11 @@ describe("OnboardingFlowProvider initialization", () => {
         initialPath="/onboarding/intention"
       />,
     );
-    fireEvent.click(await screen.findByRole("radio", { name: /Organizar/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Organizar torneos/ }));
 
-    expect(await screen.findByRole("heading", { name: "Crea tu organización" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Dale nombre a tu organización" }),
+    ).toBeTruthy();
     expect(screen.queryByText("Guardando…")).toBeNull();
   });
 });

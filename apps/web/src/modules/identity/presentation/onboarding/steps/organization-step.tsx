@@ -1,16 +1,9 @@
 "use client";
 
+import { TrophyIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
-import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Field, FieldError, FieldLabel, Input } from "@futrob/ui";
+import { Field, FieldError, FieldLabel, InputWithIcon } from "@futrob/ui";
 
-const styles = stylex.create({
-  body: {
-    marginInline: "auto",
-    width: "100%",
-    maxWidth: "36rem",
-  },
-});
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { OnboardingActions } from "../onboarding-actions.tsx";
@@ -55,39 +48,39 @@ export function OrganizationStep() {
     <OnboardingShell
       currentStepId="organization"
       description={t("onboarding.organization.description")}
+      onBack={() => void flow.goTo("intention", "organization")}
+      saving={flow.saving}
       error={flow.error}
       steps={stepsForPath(t, "organization", flow.draft.organizationAccountStep)}
       title={t("onboarding.organization.title")}
     >
-      <div {...applyStyles(styles.body)}>
-        <Field invalid={Boolean(validationError)}>
-          <FieldLabel htmlFor="organization-name">
-            {t("onboarding.organization.name.label")}
-          </FieldLabel>
-          <Input
-            aria-describedby={validationError ? "organization-name-error" : undefined}
-            aria-invalid={Boolean(validationError)}
-            autoComplete="organization"
-            id="organization-name"
-            maxLength={120}
-            onChange={(event) => {
-              flow.updateDraft({ organizationName: event.target.value });
-              setValidationErrorKey(null);
-            }}
-            placeholder={t("onboarding.organization.name.placeholder")}
-            ref={inputRef}
-            value={name}
-          />
-          {validationError ? (
-            <FieldError id="organization-name-error" match>
-              {validationError}
-            </FieldError>
-          ) : null}
-        </Field>
-      </div>
+      <Field invalid={Boolean(validationError)}>
+        <FieldLabel htmlFor="organization-name">
+          {t("onboarding.organization.name.label")}
+        </FieldLabel>
+        <InputWithIcon
+          startIcon={TrophyIcon}
+          aria-describedby={validationError ? "organization-name-error" : undefined}
+          aria-invalid={Boolean(validationError)}
+          autoComplete="organization"
+          id="organization-name"
+          maxLength={120}
+          onChange={(event) => {
+            flow.updateDraft({ organizationName: event.target.value });
+            setValidationErrorKey(null);
+          }}
+          placeholder={t("onboarding.organization.name.placeholder")}
+          ref={inputRef}
+          value={name}
+        />
+        {validationError ? (
+          <FieldError id="organization-name-error" match>
+            {validationError}
+          </FieldError>
+        ) : null}
+      </Field>
       <OnboardingActions
         loading={flow.saving}
-        onBack={() => void flow.goTo("intention", "organization")}
         onPrimary={() => void continueToReview()}
         primaryLabel={t("onboarding.organization.continue")}
         onSecondary={() => void continueToReview(true)}

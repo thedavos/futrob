@@ -4,85 +4,8 @@ import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Badge, Button, Card, CardContent, typography, type Icon } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
-const styles = stylex.create({
-  card: {
-    marginInline: "auto",
-    width: "100%",
-    maxWidth: "42rem",
-  },
-  content: {
-    paddingInline: 0,
-    paddingBottom: 0,
-  },
-  row: {
-    display: "grid",
-    minHeight: "4rem",
-    gap: "0.25rem",
-    borderTopWidth: {
-      default: 1,
-      ":first-child": 0,
-    },
-    borderTopStyle: "solid",
-    borderTopColor: colors.borderSubtle,
-    paddingInline: {
-      default: "1.25rem",
-      [media.sm]: "1.5rem",
-    },
-    paddingBlock: "1rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "minmax(0, 1fr) auto",
-    },
-    alignItems: {
-      default: "start",
-      [media.sm]: "center",
-    },
-    columnGap: {
-      default: null,
-      [media.sm]: "1.5rem",
-    },
-  },
-  term: {
-    display: "flex",
-    alignItems: "center",
-    gap: "0.75rem",
-    fontWeight: 600,
-  },
-  icon: {
-    width: "1.25rem",
-    height: "1.25rem",
-  },
-  detail: {
-    display: {
-      default: "grid",
-      [media.sm]: "flex",
-    },
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr) auto",
-      [media.sm]: null,
-    },
-    alignItems: "center",
-    gap: "0.75rem",
-    paddingLeft: {
-      default: "2rem",
-      [media.sm]: 0,
-    },
-    justifyContent: {
-      default: null,
-      [media.sm]: "flex-end",
-    },
-    textAlign: {
-      default: "left",
-      [media.sm]: "right",
-    },
-  },
-  incomplete: {
-    marginTop: "1rem",
-    textAlign: "center",
-    color: colors.mutedForeground,
-  },
-});
 import {
+  PencilSimpleIcon,
   ShieldIcon,
   SignpostIcon,
   TicketIcon,
@@ -102,6 +25,58 @@ import { useOnboardingFlow } from "../onboarding-flow.tsx";
 import { OnboardingShell } from "../onboarding-shell.tsx";
 import { eaPlatformLabel, platformLabel, stepsForPath } from "../onboarding-step-meta.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+
+const styles = stylex.create({
+  content: {
+    paddingInline: { default: "0.875rem", [media.sm]: "1.25rem" },
+    paddingBottom: 0,
+  },
+  row: {
+    display: "grid",
+    gap: "0.125rem",
+    borderTopWidth: { default: 1, ":first-child": 0 },
+    borderTopStyle: "solid",
+    borderTopColor: colors.border,
+    paddingBlock: "0.75rem",
+  },
+  term: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.75rem",
+    color: colors.mutedForeground,
+  },
+  icon: {
+    width: "1.25rem",
+    height: "1.25rem",
+    flexShrink: 0,
+    position: "relative",
+    top: "0.75rem",
+  },
+  detail: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.5rem",
+    paddingLeft: "2rem",
+    justifyContent: "space-between",
+    overflowWrap: "anywhere",
+  },
+  value: { fontWeight: 600 },
+  edit: {
+    marginBlock: "-0.5rem",
+    position: "relative",
+    top: "-0.5rem",
+    minWidth: "var(--control-height-touch)",
+    paddingLeft: "0.375rem",
+    paddingRight: "0.375rem",
+    color: colors.mutedForeground,
+  },
+  editLabel: { display: { default: "none", [media.sm]: "inline" } },
+  incomplete: {
+    marginTop: "1rem",
+    textAlign: "center",
+    color: colors.mutedForeground,
+  },
+});
 
 export function OnboardingReview() {
   const flow = useOnboardingFlow();
@@ -133,21 +108,24 @@ export function OnboardingReview() {
   return (
     <OnboardingShell
       currentStepId="review"
-      description={t("onboarding.review.description")}
+      reviewPath={path}
+      description={
+        path === "invitation"
+          ? t("onboarding.review.invitationDescription")
+          : t("onboarding.review.description")
+      }
+      onBack={() => void flow.goTo(previous, path)}
+      saving={flow.saving}
       error={flow.error}
       steps={stepsForPath(t, path, flow.draft.organizationAccountStep)}
       title={t("onboarding.review.title")}
     >
-      <Card
-        className={applyStyles(styles.card).className}
-        style={applyStyles(styles.card).style}
-        variant="elevated"
-      >
+      <Card>
         <CardContent className={styles.content}>
           <dl>
             {rows.map((row) => (
               <div key={row.label} {...applyStyles(styles.row)}>
-                <dt {...applyStyles(styles.term)}>
+                <dt {...applyStyles(typography.caption, styles.term)}>
                   <row.icon
                     aria-hidden="true"
                     className={applyStyles(styles.icon).className}
@@ -157,7 +135,7 @@ export function OnboardingReview() {
                 </dt>
                 <dd {...applyStyles(styles.detail)}>
                   {row.value ? (
-                    <span>{row.value}</span>
+                    <span {...applyStyles(typography.body, styles.value)}>{row.value}</span>
                   ) : (
                     <Badge variant="neutral">{t("common.pending")}</Badge>
                   )}
@@ -165,9 +143,12 @@ export function OnboardingReview() {
                     <Button
                       aria-label={t("onboarding.review.edit", { label: row.label })}
                       onClick={() => void flow.goTo(row.editStep!, path)}
-                      variant="link"
+                      className={styles.edit}
+                      disabled={flow.saving}
+                      variant="ghost"
                     >
-                      {t("common.edit")}
+                      <PencilSimpleIcon aria-hidden="true" />
+                      <span {...applyStyles(styles.editLabel)}>{t("common.edit")}</span>
                     </Button>
                   ) : null}
                 </dd>
@@ -184,7 +165,6 @@ export function OnboardingReview() {
       <OnboardingActions
         disabled={!canFinish || flow.retryBlocked}
         loading={flow.saving}
-        onBack={() => void flow.goTo(previous, path)}
         onPrimary={() => void flow.finish()}
         primaryLabel={primaryLabel}
       />

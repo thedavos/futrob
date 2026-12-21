@@ -70,7 +70,10 @@ export const ExpiredError: Story = {
     await expect(
       await canvas.findByText("La invitación ha caducado. Solicita una nueva al organizador."),
     ).toBeVisible();
-    await expect(canvas.getByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Código de soporte", expanded: false }),
+    );
+    await expect(await canvas.findByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible();
   },
 };
 
@@ -109,7 +112,7 @@ export const ValidPreview: Story = {
     await userEvent.type(await canvas.findByLabelText("Código de invitación"), "valid-token");
     await userEvent.click(canvas.getByRole("button", { name: "Revisar invitación" }));
     await expect(
-      await canvas.findByRole("heading", { name: "Configura tus datos de juego" }),
+      await canvas.findByRole("heading", { name: "¿Con qué cuenta juegas?" }),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Omitir por ahora" }));
     await expect(
@@ -132,7 +135,7 @@ export const FromInvitationLink: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByRole("heading", { name: "Únete a una competición" }),
+      await canvas.findByRole("heading", { name: "¿Tienes una invitación?" }),
     ).toBeVisible();
     await expect(canvas.getByLabelText("Código de invitación")).toHaveValue("invite-token");
   },

@@ -65,9 +65,9 @@ export const OptionalAccount: Story = {
       await canvas.findByRole("textbox", { name: "Nombre de la organización" }),
       "Liga Lima",
     );
-    await userEvent.click(canvas.getByRole("button", { name: "Crea tu cuenta" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Añadir cuenta de juego" }));
     await expect(
-      await canvas.findByRole("heading", { name: "Configura tus datos de juego" }),
+      await canvas.findByRole("heading", { name: "¿Con qué cuenta juegas?" }),
     ).toBeVisible();
     await expect(canvas.getAllByRole("listitem")).toHaveLength(4);
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Cuenta");
