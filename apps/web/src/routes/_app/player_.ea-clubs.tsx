@@ -1,10 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PlayerEaClubsPage } from "@/modules/teams/presentation/player-ea-clubs-page.tsx";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// Keep existing bookmarks and shared links inside the authenticated player area.
 export const Route = createFileRoute("/_app/player_/ea-clubs")({
-  component: ProtectedPlayerEaClubs,
+  beforeLoad: () => {
+    throw redirect({ to: "/player/game-accounts", replace: true });
+  },
 });
-
-function ProtectedPlayerEaClubs() {
-  return <PlayerEaClubsPage />;
-}
