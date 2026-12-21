@@ -323,6 +323,8 @@ export const FilterAndOrder = story(
     await expect(canvas.getByRole("combobox", { name: "Ordenar competiciones" })).toHaveTextContent(
       "Nombre A–Z",
     );
+    // The accessibility check runs next; the menu's focus guards fail it while it fades out.
+    await waitFor(() => expect(popup.queryByRole("listbox")).toBeNull());
   },
 );
 
