@@ -43,8 +43,7 @@ About 200 hardcoded Spanish strings in 57 files. Largest groups:
   `invitation-accept-errors`, `invitation-detail-card`, `invitation-list-card`,
   `invitation-inbox-model`, `create-competition-invitation-panel`.
 - Shared: `support-error-alert`, `client-bootstrap`, `forms/game-edition-field` (default
-  copy), landing (`cup-bracket.model`, `roles-section`), `player-home-model`,
-  `player-ea-clubs-page`.
+  copy), landing (`cup-bracket.model`, `roles-section`), `player-home-model`.
 
 Follow wave 5 (#350): keys in both catalogs, copy helpers take a `Translator`, validators
 return message keys, errors kept as data and translated at render.
