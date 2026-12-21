@@ -1,6 +1,14 @@
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { ClubAssociationFeedback } from "@/modules/teams/presentation/club-association-feedback.tsx";
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, SidebarInset, SidebarProvider, SidebarRail } from "@futrob/ui";
+import {
+  animatePageEntry,
+  applyStyles,
+  SidebarInset,
+  SidebarProvider,
+  SidebarRail,
+  useExternalSync,
+} from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { type ReactNode, useRef, useState } from "react";
@@ -10,12 +18,13 @@ import {
 } from "@/shared/presentation/shell/command-palette.tsx";
 import {
   ShellActionBarHost,
+  useCompactActionBar,
+  MobilePageMenu,
   ShellActionBarProvider,
 } from "@/shared/presentation/shell/shell-action-bar.tsx";
 import { ShellAccountDialogsProvider } from "@/shared/presentation/shell/shell-account-dialogs.tsx";
 import { useShellChromeCollapsed } from "@/shared/presentation/shell/shell-chrome-store.ts";
 import { commandsFor } from "@/shared/presentation/shell/shell-commands.ts";
-import { selectionAfterAssociatingClub } from "@/shared/presentation/shell/workspace-selection.ts";
 import {
   WorkspaceSelectionProvider,
   useWorkspaceSelection,
@@ -30,8 +39,6 @@ import {
   commandBarIdentityLabel,
   commandBarWorkspace,
   commandBarWorkspaceLabel,
-  type CommandBarIdentity,
-  type CommandBarWorkspace,
 } from "@/shared/presentation/shell/command-bar-identity.ts";
 import {
   CommandBarIdentityMark,
@@ -42,8 +49,11 @@ import {
   ShellCommandButtons,
   useShellCommandActions,
 } from "@/shared/presentation/shell/shell-command-buttons.tsx";
-import type { ShellBarAction } from "@/shared/presentation/shell/shell-bar-actions.ts";
-import { DesktopSidebar, MobileNav } from "@/shared/presentation/shell/shell-sidebar-nav.tsx";
+import { WorkspaceSelector } from "./workspace-selector.tsx";
+import { AccountMenu } from "./shell-account-menu.tsx";
+import { ConnectionScope } from "../connection/connection-scope.tsx";
+import { MobileNav } from "./mobile-navigation.tsx";
+import { DesktopSidebar } from "@/shared/presentation/shell/shell-sidebar-nav.tsx";
 import { EmailVerificationNotice } from "@/modules/identity/presentation/email-verification.tsx";
 
 const styles = stylex.create({
@@ -61,10 +71,7 @@ const styles = stylex.create({
     zIndex: { default: null, ":focus": 50 },
     borderRadius: { default: null, ":focus": "var(--corner-lg)" },
     backgroundColor: { default: null, ":focus": colors.surface },
-    boxShadow: {
-      default: null,
-      ":focus": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
+    outlineOffset: 2,
   },
   main: {
     display: "flex",
@@ -73,13 +80,26 @@ const styles = stylex.create({
     flexShrink: 1,
     flexBasis: "0%",
     flexDirection: "column",
+    outlineOffset: -2,
     overflowY: "auto",
     // The page scrolls here, below the command bar: `cqb` gives sticky panels this height.
     containerType: "size",
     paddingInline: { default: "1.5rem", ":has([data-shell-bleed])": 0 },
     paddingBlock: { default: "1.5rem", ":has([data-shell-bleed])": 0 },
   },
+  mobileBar: {
+    backgroundColor: colors.sidebar,
+    paddingInline: "0.375rem",
+    gap: "0.125rem",
+    "--control-height-dense": "var(--control-height-touch)",
+  },
   commandBar: {
+    backgroundColor: colors.sidebar,
+    containerType: "inline-size",
+    "--control-height-dense": {
+      default: null,
+      "@media (any-pointer: coarse)": "var(--control-height-touch)",
+    },
     display: {
       default: "none",
       [media.md]: "flex",
@@ -91,7 +111,7 @@ const styles = stylex.create({
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: colors.border,
-    paddingInline: "1.25rem",
+    paddingInline: "1.5rem",
   },
   identity: {
     display: "flex",
@@ -109,12 +129,15 @@ const styles = stylex.create({
   },
 });
 
-export { DesktopSidebar, MobileNav } from "@/shared/presentation/shell/shell-sidebar-nav.tsx";
+export { MobileNav } from "./mobile-navigation.tsx";
+export { DesktopSidebar } from "@/shared/presentation/shell/shell-sidebar-nav.tsx";
 
 export function AuthenticatedShell({ children }: { readonly children: ReactNode }) {
   return (
     <WorkspaceSelectionProvider>
-      <AuthenticatedShellFrame>{children}</AuthenticatedShellFrame>
+      <ClubAssociationFeedback>
+        <AuthenticatedShellFrame>{children}</AuthenticatedShellFrame>
+      </ClubAssociationFeedback>
     </WorkspaceSelectionProvider>
   );
 }
@@ -123,14 +146,50 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
   const { t } = useI18n();
   const selectionState = useWorkspaceSelection();
   const navigate = useNavigate();
+  const router = useRouter();
+  const content = useRef<HTMLDivElement>(null);
+  useExternalSync(() => {
+    let entry: Animation | undefined;
+    const unsubscribe = router.subscribe("onRendered", ({ pathChanged, fromLocation }) => {
+      if (!pathChanged || !fromLocation || !content.current) return;
+      entry?.cancel();
+      entry = animatePageEntry(content.current);
+    });
+    return () => {
+      unsubscribe();
+      entry?.cancel();
+    };
+  }, [router]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // During navigation the URL can change before the previous page unmounts.
+  const homeShowsVerification = useRouterState({
+    select: (state) => state.matches.some((match) => match.routeId === "/_app/player"),
+  });
   const workspace = commandBarWorkspace(selectionState.selection, selectionState.selectorModel);
   const workspaceRoleLabel = workspace?.role ? t(workspaceRoleMessageKey(workspace.role)) : null;
+  const emptyLabel = t("shell.identity.empty");
   const identityLabel = workspace
-    ? commandBarWorkspaceLabel(workspace, workspaceRoleLabel, t("shell.identity.empty"))
+    ? commandBarWorkspaceLabel(workspace, workspaceRoleLabel, emptyLabel)
     : selectionState.playerIdentityReady
-      ? commandBarIdentityLabel(selectionState.playerIdentity, t("shell.identity.empty"))
+      ? commandBarIdentityLabel(selectionState.playerIdentity, emptyLabel)
       : t("shell.identity.loading");
+  function renderIdentity(showClubCrest: boolean) {
+    return workspace ? (
+      <CommandBarWorkspaceMark
+        emptyLabel={emptyLabel}
+        workspace={workspace}
+        roleLabel={workspaceRoleLabel}
+      />
+    ) : (
+      <CommandBarIdentityMark
+        emptyLabel={emptyLabel}
+        identity={selectionState.playerIdentity}
+        loadingLabel={t("shell.identity.loading")}
+        ready={selectionState.playerIdentityReady}
+        showClubCrest={showClubCrest}
+      />
+    );
+  }
   const commands = commandsFor(
     pathname,
     selectionState.selection,
@@ -145,11 +204,20 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
       trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setPaletteOpen(true);
   }
-  const commandActions = useShellCommandActions(commands, {
-    onAddClub: () => setAddClubOpen(true),
-  });
+  const commandActions = useShellCommandActions(commands);
   const preferences = useActorPreferencesQuery();
   const sidebarLayout = preferences.data?.sidebarLayout ?? DEFAULT_SIDEBAR_LAYOUT;
+  const compactViewport = useCompactActionBar();
+  const [mobileSpacesOpen, setMobileSpacesOpen] = useState(false);
+  const mobileProps = {
+    allowedPermissions: selectionState.allowedPermissions,
+    navPending: selectionState.navPending,
+    selection: selectionState.selection,
+    pathname,
+    sidebarLayout,
+    onSwitch: () => setMobileSpacesOpen(true),
+    onSearch: openCommandPalette,
+  };
 
   return (
     <SidebarProvider
@@ -174,39 +242,54 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
             sidebarLayout={sidebarLayout}
           />
           <SidebarInset>
-            <SidebarRail>
-              <MobileNav
-                allowedPermissions={selectionState.allowedPermissions}
-                model={selectionState.selectorModel}
-                navPending={selectionState.navPending}
-                onRequestAddClub={() => setAddClubOpen(true)}
-                onSelect={selectionState.select}
-                onPrefetchWorkspace={selectionState.prefetchOptionAccess}
-                pathname={pathname}
-                selection={selectionState.selection}
-                sidebarLayout={sidebarLayout}
-                title={identityLabel}
-              />
+            <SidebarRail className={styles.mobileBar}>
+              {compactViewport ? (
+                <MobilePageMenu>
+                  <MobileNav {...mobileProps} menuOnly />
+                </MobilePageMenu>
+              ) : null}
+              <div {...applyStyles(styles.identity)}>
+                {compactViewport ? (
+                  <WorkspaceSelector
+                    borderless
+                    model={selectionState.selectorModel}
+                    onRequestAddClub={() => setAddClubOpen(true)}
+                    onSelect={selectionState.select}
+                    onPrefetchOption={selectionState.prefetchOptionAccess}
+                    selection={selectionState.selection}
+                    control={{ open: mobileSpacesOpen, onOpenChange: setMobileSpacesOpen }}
+                    triggerContent={renderIdentity(true)}
+                  />
+                ) : (
+                  renderIdentity(true)
+                )}
+              </div>
               <CommandPaletteTrigger onOpen={openCommandPalette} variant="icon" />
+              {compactViewport ? <AccountMenu compact surface="rail" /> : null}
             </SidebarRail>
-            <CommandBar
-              actions={commandActions}
-              identity={selectionState.playerIdentity}
-              identityReady={selectionState.playerIdentityReady}
-              onOpenCommandPalette={openCommandPalette}
-              workspace={workspace}
-              workspaceRoleLabel={workspaceRoleLabel}
-            />
-            <EmailVerificationNotice />
-            <div id="app-main" {...applyStyles(styles.main)}>
-              {children}
+            <header {...applyStyles(styles.commandBar)}>
+              <div {...applyStyles(styles.identity)}>{renderIdentity(collapsed)}</div>
+              <div {...applyStyles(styles.commands)}>
+                <CommandPaletteTrigger onOpen={openCommandPalette} variant="bar" />
+                <ShellCommandButtons actions={commandActions} />
+              </div>
+            </header>
+            {!homeShowsVerification && <EmailVerificationNotice />}
+            <div ref={content} id="app-main" tabIndex={0} {...applyStyles(styles.main)}>
+              <ConnectionScope>{children}</ConnectionScope>
             </div>
-            <ShellActionBarHost shellActions={commandActions} />
+            <ShellActionBarHost
+              shellActions={commandActions}
+              mobileNavigation={
+                compactViewport ? (
+                  <MobileNav {...mobileProps} menuOnly={commandActions.length > 0} />
+                ) : null
+              }
+            />
           </SidebarInset>
           <AddClubDialog
             onAssociated={() => {
-              selectionState.select(selectionAfterAssociatingClub(selectionState.selection));
-              void navigate({ to: "/player/ea-clubs" });
+              void navigate({ to: "/player/game-accounts" });
             }}
             onOpenChange={setAddClubOpen}
             open={addClubOpen}
@@ -220,49 +303,5 @@ function AuthenticatedShellFrame({ children }: { readonly children: ReactNode })
         </ShellAccountDialogsProvider>
       </ShellActionBarProvider>
     </SidebarProvider>
-  );
-}
-
-function CommandBar({
-  actions,
-  identity,
-  identityReady,
-  onOpenCommandPalette,
-  workspace,
-  workspaceRoleLabel,
-}: {
-  readonly actions: readonly ShellBarAction[];
-  readonly identity: CommandBarIdentity;
-  readonly identityReady: boolean;
-  readonly onOpenCommandPalette: (trigger?: HTMLElement | null) => void;
-  readonly workspace: CommandBarWorkspace | null;
-  readonly workspaceRoleLabel: string | null;
-}) {
-  const { t } = useI18n();
-  const emptyLabel = t("shell.identity.empty");
-
-  return (
-    <header {...applyStyles(styles.commandBar)}>
-      <div {...applyStyles(styles.identity)}>
-        {workspace ? (
-          <CommandBarWorkspaceMark
-            emptyLabel={emptyLabel}
-            roleLabel={workspaceRoleLabel}
-            workspace={workspace}
-          />
-        ) : (
-          <CommandBarIdentityMark
-            emptyLabel={emptyLabel}
-            identity={identity}
-            loadingLabel={t("shell.identity.loading")}
-            ready={identityReady}
-          />
-        )}
-      </div>
-      <div {...applyStyles(styles.commands)}>
-        <CommandPaletteTrigger onOpen={onOpenCommandPalette} variant="bar" />
-        {actions.length > 0 ? <ShellCommandButtons actions={actions} /> : null}
-      </div>
-    </header>
   );
 }

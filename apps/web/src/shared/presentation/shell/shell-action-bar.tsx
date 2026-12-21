@@ -13,6 +13,7 @@ import {
   applyStyles,
   Button,
 } from "@futrob/ui";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -25,6 +26,14 @@ const styles = stylex.create({
   hidden: { display: "none" },
   // Shell commands live in the top command bar from `md`, so the bar shows only below it.
   belowMd: { display: { default: "contents", [media.md]: "none" } },
+  navigationBar: {
+    backgroundColor: colors.sidebar,
+    paddingInline: "0.25rem",
+    paddingBlock: "0.25rem",
+    paddingBottom: "calc(0.375rem + env(safe-area-inset-bottom))",
+    gap: 0,
+  },
+  full: { width: "100%" },
   slot: { display: "contents" },
   shellActions: {
     display: { default: "flex", [media.md]: "none" },
@@ -88,6 +97,27 @@ function useShellActionBarContext(component: string): ShellActionBarContextValue
   return context;
 }
 
+/** During editing, keep navigation in the header so page controls have the entire bar. */
+export function MobilePageMenu({ children }: { readonly children: ReactNode }) {
+  const { pageActions } = useShellActionBarContext("MobilePageMenu");
+  return pageActions > 0 ? children : null;
+}
+
+// The toast portal lives outside the shell. Observe the bar itself so wrapping,
+// its responsive display and the safe area are all reflected in the same inset.
+function reserveToastSpace(bar: HTMLDivElement | null) {
+  if (!bar || !globalThis.ResizeObserver) return;
+  const root = bar.ownerDocument.documentElement;
+  const observer = new ResizeObserver(() => {
+    root.style.setProperty("--toast-bottom-inset", `${bar.offsetHeight}px`);
+  });
+  observer.observe(bar, { box: "border-box" });
+  return () => {
+    observer.disconnect();
+    root.style.removeProperty("--toast-bottom-inset");
+  };
+}
+
 /**
  * The bottom action bar, placed where it belongs in the shell layout. Page actions take
  * priority: while a page registers them, every shell command moves into `⋯`. Without page
@@ -96,29 +126,35 @@ function useShellActionBarContext(component: string): ShellActionBarContextValue
  */
 export function ShellActionBarHost({
   shellActions = [],
+  mobileNavigation,
 }: {
+  readonly mobileNavigation?: ReactNode;
   /** The shell's contextual commands, the same ones the desktop command bar shows. */
   readonly shellActions?: readonly ShellBarAction[];
 }) {
   const { setStart, setEnd, pageActions } = useShellActionBarContext("ShellActionBarHost");
   const hasPageActions = pageActions > 0;
   const { primary, secondary } = splitShellBarActions(shellActions, hasPageActions);
+  const showNavigation = !!mobileNavigation && !hasPageActions && shellActions.length === 0;
   const visibility = hasPageActions
     ? styles.visible
-    : shellActions.length > 0
+    : shellActions.length > 0 || mobileNavigation
       ? styles.belowMd
       : styles.hidden;
 
   return (
     <div data-slot="shell-action-bar-host" {...applyStyles(visibility)}>
-      <ActionBar>
-        <ActionBarStart ref={setStart} />
-        <ActionBarEnd>
+      <ActionBar ref={reserveToastSpace} className={showNavigation && styles.navigationBar}>
+        <ActionBarStart ref={setStart} className={showNavigation && styles.full}>
+          {!hasPageActions ? mobileNavigation : null}
+        </ActionBarStart>
+        <ActionBarEnd className={showNavigation && styles.hidden}>
           <div ref={setEnd} {...applyStyles(styles.slot)} />
           {primary || secondary.length > 0 ? (
             <div data-slot="shell-action-bar-commands" {...applyStyles(styles.shellActions)}>
               {primary ? (
                 <Button
+                  dense
                   disabled={primary.disabled}
                   onClick={primary.onSelect}
                   type="button"
@@ -144,7 +180,7 @@ export function ShellActionOverflow({ actions }: { readonly actions: readonly Sh
     <AdaptiveDialog onOpenChange={setOpen} open={open}>
       <AdaptiveDialogTrigger
         aria-label={t("shell.actions.more")}
-        render={<Button size="icon" type="button" variant="outline" />}
+        render={<Button dense size="icon" type="button" variant="secondary" />}
       >
         <DotsThreeIcon aria-hidden="true" size={20} />
       </AdaptiveDialogTrigger>
@@ -212,13 +248,17 @@ function subscribeToBarWidth(notify: () => void) {
   return () => mediaQuery.removeEventListener("change", notify);
 }
 
-/** One focusable command, inline on desktop or when there is no shell host. */
-export function MobileShellAction({ children }: { readonly children: ReactNode }) {
-  const context = useContext(ShellActionBarContext);
-  const narrow = useSyncExternalStore(
+export function useCompactActionBar() {
+  return useSyncExternalStore(
     subscribeToBarWidth,
     () => window.matchMedia?.(BELOW_MD).matches ?? false,
     () => false,
   );
+}
+
+/** One focusable command, inline on desktop or when there is no shell host. */
+export function MobileShellAction({ children }: { readonly children: ReactNode }) {
+  const context = useContext(ShellActionBarContext);
+  const narrow = useCompactActionBar();
   return narrow && context?.slots.end ? <ShellActionBarPortal end={children} /> : children;
 }

@@ -61,9 +61,11 @@ export type ShellNavSection = {
   readonly items: readonly ShellNavItem[];
 };
 
+const PLAYER_HOME = "/player";
+
 function personalGeneralNav(t: Translator): readonly ShellNavItem[] {
   return [
-    { id: "home", label: t("shell.nav.home"), href: "/player", icon: "home" },
+    { id: "home", label: t("shell.nav.home"), href: PLAYER_HOME, icon: "home" },
     {
       id: "competitions",
       label: t("shell.nav.competitions"),
@@ -162,7 +164,7 @@ function teamPerformanceItem(competitionBase: string, t: Translator): ShellNavIt
     id: "team-performance",
     label: t("pages.competition.teamPerformance.title"),
     href: `${competitionBase}/team-performance`,
-    icon: "statistics",
+    icon: "analytics",
     requiredPermission: STATISTICS_PERMISSION.read,
   };
 }
@@ -175,20 +177,12 @@ function personalCompetitionContext(
   const base = organizationId
     ? `/orgs/${organizationId}/competitions/${competitionId}`
     : `/player/competitions/${competitionId}`;
-  const statsItem: ShellNavItem = organizationId
-    ? {
-        id: "stats",
-        label: t("pages.competitionPlayer.stats.title"),
-        href: `${base}/stats`,
-        icon: "statistics",
-        requiredPermission: STATISTICS_PERMISSION.read,
-      }
-    : {
-        id: "stats",
-        label: t("pages.competitionPlayer.stats.title"),
-        href: `${base}/stats`,
-        icon: "statistics",
-      };
+  const statsItem: ShellNavItem = {
+    id: "stats",
+    label: t("pages.competitionPlayer.stats.title"),
+    href: `${base}/stats`,
+    icon: "statistics",
+  };
   return [
     { id: "overview", label: t("shell.nav.competition.overview"), href: base, icon: "overview" },
     {
@@ -197,7 +191,7 @@ function personalCompetitionContext(
       href: `${base}/matches`,
       icon: "matches",
     },
-    statsItem,
+    organizationId ? { ...statsItem, requiredPermission: STATISTICS_PERMISSION.read } : statsItem,
     // The ranking page only exists under the organization route.
     ...(organizationId ? [teamPerformanceItem(base, t)] : []),
     {
@@ -273,6 +267,13 @@ function organizationCompetitionContext(
       icon: "rankings",
       requiredPermission: COMPETITION_PERMISSION.read,
     },
+    {
+      id: "stats",
+      label: t("pages.competition.stats.title"),
+      href: `${base}/stats`,
+      icon: "statistics",
+      requiredPermission: STATISTICS_PERMISSION.read,
+    },
     teamPerformanceItem(base, t),
     {
       id: "teams",
@@ -289,10 +290,9 @@ function organizationCompetitionContext(
       requiredPermission: RESULT_PERMISSION.resultApprove,
     },
     {
-      // The organization feed, which lists only the competitions where the actor reviews results.
       id: "activity",
       label: t("shell.nav.activity"),
-      href: `/orgs/${organizationId}/activity`,
+      href: `${base}/activity`,
       icon: "activity",
       requiredPermission: RESULT_PERMISSION.resultApprove,
     },
@@ -402,8 +402,9 @@ export function accountNavItems(t: Translator = createTranslator("es")): readonl
 
 export function isNavItemActive(pathname: string, href: string): boolean {
   if (pathname === href) return true;
-  if (href !== "/" && pathname.startsWith(`${href}/`)) return true;
-  return false;
+  // Personal pages such as Profile have no sidebar entry of their own.
+  if (href === PLAYER_HOME) return pathname === `${href}/`;
+  return href !== "/" && pathname.startsWith(`${href}/`);
 }
 
 /** Among sibling items that match the path, prefer the longest (most specific) href. */

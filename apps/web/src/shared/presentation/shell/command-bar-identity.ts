@@ -28,6 +28,7 @@ export function commandBarIdentityLabel(identity: CommandBarIdentity, emptyLabel
 }
 
 export type CommandBarWorkspace = {
+  readonly kind: "competition" | "organization";
   readonly name: string | null;
   readonly role: WorkspaceDisplayRole | null;
 };
@@ -45,6 +46,7 @@ export function commandBarWorkspace(
         (item) => item.organizationId === selection.organizationId,
       );
       return {
+        kind: selection.kind,
         name: match?.name.trim() || selection.label?.trim() || null,
         role: match?.role ?? null,
       };
@@ -54,6 +56,7 @@ export function commandBarWorkspace(
         (item) => item.competitionId === selection.competitionId,
       );
       return {
+        kind: selection.kind,
         name: match?.name.trim() || selection.label?.trim() || null,
         role: match?.role ?? null,
       };

@@ -16,8 +16,8 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingInline: "1.25rem",
+    backgroundColor: colors.sidebar,
+    paddingInline: "1.5rem",
   },
   slot: {
     display: "flex",
@@ -113,6 +113,18 @@ export const States: Story = {
       </div>
       <div {...applyProps(undefined, undefined, styles.group)}>
         <p {...applyProps(undefined, undefined, typography.caption, styles.muted)}>
+          Barra contraída o móvil
+        </p>
+        <Chrome>
+          <CommandBarIdentityMark
+            emptyLabel="Sin organización"
+            showClubCrest
+            identity={{ gamertag: "davos282", clubName: "Fera Enjaulada", imageUrl: null }}
+          />
+        </Chrome>
+      </div>
+      <div {...applyProps(undefined, undefined, styles.group)}>
+        <p {...applyProps(undefined, undefined, typography.caption, styles.muted)}>
           Solo identificador
         </p>
         <Chrome>
@@ -128,7 +140,7 @@ export const States: Story = {
           <CommandBarWorkspaceMark
             emptyLabel="Sin organización"
             roleLabel="Miembro"
-            workspace={{ name: "Orga interclubes", role: "member" }}
+            workspace={{ kind: "organization", name: "Orga interclubes", role: "member" }}
           />
         </Chrome>
       </div>
@@ -138,7 +150,7 @@ export const States: Story = {
           <CommandBarWorkspaceMark
             emptyLabel="Sin organización"
             roleLabel="Capitán"
-            workspace={{ name: "Liga Futrob", role: "captain" }}
+            workspace={{ kind: "competition", name: "Liga Futrob", role: "captain" }}
           />
         </Chrome>
       </div>

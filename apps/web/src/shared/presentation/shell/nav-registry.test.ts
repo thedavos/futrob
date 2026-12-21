@@ -131,7 +131,36 @@ describe("contextNavFor", () => {
     expect(section.items.map((item) => item.id)).not.toContain("analytics");
   });
 
-  it("links a competition's reviewers to the activity feed, even without organization access", () => {
+  it("keeps operator team stats between rankings and performance with statistics access", () => {
+    const competition = {
+      kind: WORKSPACE_SELECTION_KIND.competition,
+      organizationId: "org-1",
+      competitionId: "c1",
+    } as const;
+    const permissions = new Set([COMPETITION_PERMISSION.read, COMPETITION_PERMISSION.update]);
+    expect(contextNavFor(competition, permissions).items.map((item) => item.id)).not.toContain(
+      "stats",
+    );
+    const { items } = contextNavFor(
+      competition,
+      new Set([...permissions, STATISTICS_PERMISSION.read]),
+    );
+    const index = items.findIndex((item) => item.id === "stats");
+    expect(items.slice(index - 1, index + 2).map((item) => item.id)).toEqual([
+      "rankings",
+      "stats",
+      "team-performance",
+    ]);
+    const href = "/orgs/org-1/competitions/c1/stats";
+    expect(items[index]).toMatchObject({
+      href,
+      label: "Estadísticas de equipos",
+      icon: "statistics",
+    });
+    expect(resolveActiveNavHref(href, items)).toBe(href);
+  });
+
+  it("links a competition's reviewers to its own activity feed, even without organization access", () => {
     const competition = {
       kind: WORKSPACE_SELECTION_KIND.competition,
       competitionId: "c1",
@@ -146,7 +175,7 @@ describe("contextNavFor", () => {
       ]),
     );
     expect(reviewer.items.find((item) => item.id === "activity")).toMatchObject({
-      href: "/orgs/org-1/activity",
+      href: "/orgs/org-1/competitions/c1/activity",
       icon: "activity",
     });
     const viewer = contextNavFor(

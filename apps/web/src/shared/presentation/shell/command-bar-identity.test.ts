@@ -83,6 +83,7 @@ describe("commandBarWorkspace", () => {
 
   it("uses the organization name and membership role", () => {
     expect(commandBarWorkspace({ kind: "organization", organizationId: "org-1" }, model)).toEqual({
+      kind: "organization",
       name: "Orga interclubes",
       role: "member",
     });
@@ -94,7 +95,7 @@ describe("commandBarWorkspace", () => {
         { kind: "competition", competitionId: "comp-1", organizationId: "org-1" },
         model,
       ),
-    ).toEqual({ name: "Liga Futrob", role: "captain" });
+    ).toEqual({ kind: "competition", name: "Liga Futrob", role: "captain" });
   });
 
   it("falls back to the selection label without a role when the model has no match", () => {
@@ -103,18 +104,24 @@ describe("commandBarWorkspace", () => {
         { kind: "competition", competitionId: "comp-2", organizationId: null, label: "Copa" },
         model,
       ),
-    ).toEqual({ name: "Copa", role: null });
+    ).toEqual({ kind: "competition", name: "Copa", role: null });
   });
 });
 
 describe("commandBarWorkspaceLabel", () => {
   it("joins name and role with a slash, then falls back", () => {
-    expect(commandBarWorkspaceLabel({ name: "Liga Futrob", role: "captain" }, "Capitán", "x")).toBe(
-      "Liga Futrob / Capitán",
-    );
-    expect(commandBarWorkspaceLabel({ name: "Liga Futrob", role: null }, null, "x")).toBe(
-      "Liga Futrob",
-    );
-    expect(commandBarWorkspaceLabel({ name: null, role: null }, null, "x")).toBe("x");
+    expect(
+      commandBarWorkspaceLabel(
+        { kind: "competition", name: "Liga Futrob", role: "captain" },
+        "Capitán",
+        "x",
+      ),
+    ).toBe("Liga Futrob / Capitán");
+    expect(
+      commandBarWorkspaceLabel({ kind: "competition", name: "Liga Futrob", role: null }, null, "x"),
+    ).toBe("Liga Futrob");
+    expect(
+      commandBarWorkspaceLabel({ kind: "organization", name: null, role: null }, null, "x"),
+    ).toBe("x");
   });
 });
