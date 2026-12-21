@@ -6,15 +6,25 @@ import type { GetMyRecentMatchesResponse } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
+  LoadingIndicator,
   Button,
   PageHeader,
-  PageHeaderDescription,
+  PageHeaderActions,
+  TextLink,
+  typography,
+  vis,
   PageHeaderTitle,
   TooltipProvider,
 } from "@futrob/ui";
+import {
+  PlusIcon,
+  GameControllerIcon,
+  ShieldPlusIcon,
+  CaretRightIcon,
+} from "@phosphor-icons/react";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { usePlayerMatchContext } from "./player-matches-context.ts";
 import { AddClubDialog } from "@/modules/teams/presentation/add-club-dialog.tsx";
-import clubFinderUrl from "@/assets/club-finder.svg";
-import gamepadUrl from "@/assets/gamepad.svg";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
@@ -33,7 +43,27 @@ import type { SectionStatus } from "./player-matches-list.tsx";
 import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
 const styles = stylex.create({
+  header: { alignItems: "center", marginBottom: "0.875rem", rowGap: 0 },
+  title: { display: "flex", gap: "0.875rem", alignItems: "center", flexWrap: "wrap" },
+  window: {
+    display: { default: "none", "@container (min-width: 32rem)": "block" },
+    paddingInlineStart: "0.875rem",
+    borderInlineStartWidth: 1,
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: colors.border,
+    color: colors.mutedForeground,
+  },
+  actions: { gridRowEnd: "span 1" },
+  stats: {
+    display: "inline-flex",
+    minHeight: "var(--control-height-touch)",
+    alignItems: "center",
+    gap: "0.25rem",
+    fontWeight: 600,
+    textDecorationLine: "none",
+  },
   main: {
+    containerType: "inline-size",
     display: "flex",
     width: "100%",
     minHeight: 0,
@@ -49,12 +79,7 @@ const styles = stylex.create({
   pending: {
     display: "flex",
     flexDirection: "column",
-    gap: "2rem",
-  },
-  pendingBody: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1.5rem",
+    gap: "1rem",
   },
 });
 
@@ -167,6 +192,7 @@ function PlayerMatchesPageLoaded({
     month: "long",
     year: "numeric",
   });
+  const context = usePlayerMatchContext();
   const status = sectionStatus(recentQuery);
   const result = recentQuery.data;
 
@@ -189,9 +215,27 @@ function PlayerMatchesPageLoaded({
   return (
     <main {...applyStyles(styles.main)}>
       <TooltipProvider>
-        <PageHeader>
-          <PageHeaderTitle>{t("player.matches.title")}</PageHeaderTitle>
-          <PageHeaderDescription>{t("player.matches.description")}</PageHeaderDescription>
+        <PageHeader className={styles.header}>
+          <div {...applyStyles(styles.title)}>
+            <PageHeaderTitle>{t("player.matches.title")}</PageHeaderTitle>
+            <span aria-hidden {...applyStyles(typography.caption, styles.window)}>
+              {t("player.matches.window")}
+            </span>
+            <span {...applyStyles(vis.srOnly)}>{t("player.matches.description")}</span>
+          </div>
+          <PageHeaderActions className={styles.actions}>
+            {recentQuery.isRefetching && result ? (
+              <LoadingIndicator label={t("player.home.updating")} />
+            ) : null}
+            <TextLink
+              text="caption"
+              className={styles.stats}
+              render={<Link to="/player/statistics" search={context} />}
+            >
+              {t("player.statistics.title")}
+              <CaretRightIcon size={14} aria-hidden />
+            </TextLink>
+          </PageHeaderActions>
         </PageHeader>
 
         <div {...applyStyles(styles.body)}>
@@ -250,17 +294,15 @@ function MatchesBody({
   if (status === "pending") {
     return (
       <div {...applyStyles(styles.pending)}>
+        <MatchesToolbar
+          activeView={activeView}
+          onSortChange={onSortChange}
+          onViewChange={onViewChange}
+          sortOrder={sortOrder}
+          t={t}
+        />
         <RecordLoading />
-        <div {...applyStyles(styles.pendingBody)}>
-          <MatchesToolbar
-            activeView={activeView}
-            onSortChange={onSortChange}
-            onViewChange={onViewChange}
-            sortOrder={sortOrder}
-            t={t}
-          />
-          <MatchesLoading label={t("player.matches.loading")} />
-        </div>
+        <MatchesLoading label={t("player.matches.loading")} />
       </div>
     );
   }
@@ -275,12 +317,15 @@ function MatchesBody({
     case "needs_club":
       return (
         <MatchesEmpty
-          actions={<Button onClick={onAddClub}>{t("shell.workspace.addClub")}</Button>}
+          actions={
+            <Button dense onClick={onAddClub}>
+              <PlusIcon size={16} aria-hidden />
+              {t("shell.workspace.addClub")}
+            </Button>
+          }
           description={t("player.matches.recent.needsClub.description")}
           fill
-          illustration={
-            <img alt="" data-outline="none" decoding="async" loading="lazy" src={clubFinderUrl} />
-          }
+          visual={ShieldPlusIcon}
           title={t("player.matches.recent.needsClub.title")}
         />
       );
@@ -288,15 +333,13 @@ function MatchesBody({
       return (
         <MatchesEmpty
           actions={
-            <Button render={<Link to="/player/game-accounts" />}>
+            <Button dense render={<Link to="/player/game-accounts" />}>
               {t("player.gameData.review")}
             </Button>
           }
           description={t("player.matches.recent.needsGameAccount.description")}
           fill
-          illustration={
-            <img alt="" data-outline="none" decoding="async" loading="lazy" src={gamepadUrl} />
-          }
+          visual={GameControllerIcon}
           title={t("player.matches.recent.needsGameAccount.title")}
         />
       );

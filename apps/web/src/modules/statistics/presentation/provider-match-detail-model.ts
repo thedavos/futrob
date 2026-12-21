@@ -277,10 +277,11 @@ export interface ComparisonBarShares {
 export function comparisonBarShares(
   selected: TeamStatValue,
   opponent: TeamStatValue,
+  format: TeamComparisonMetricFormat,
 ): ComparisonBarShares {
   const selectedValue = selected.kind === "ready" ? selected.value : 0;
   const opponentValue = opponent.kind === "ready" ? opponent.value : 0;
-  const max = Math.max(selectedValue, opponentValue);
+  const max = format === "percent" ? 1 : Math.max(selectedValue, opponentValue);
   if (max === 0) {
     const empty: ComparisonBarShares = { selected: 0, opponent: 0 };
     return empty;

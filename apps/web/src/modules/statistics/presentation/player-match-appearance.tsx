@@ -2,84 +2,30 @@
 
 import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Badge, typography, type Icon, type IconWeight } from "@futrob/ui";
+import { applyStyles, Badge, typography, vis, type Icon, type IconWeight } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { HandshakeIcon, RectangleIcon, SoccerBallIcon, StarIcon } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { playedAppearance, showsYellowCards } from "./player-match-view.ts";
 
 const styles = stylex.create({
-  wrap: {
-    position: "relative",
-    zIndex: 10,
-    display: "flex",
-    justifyContent: "center",
-    paddingInline: "1rem",
-    paddingBottom: {
-      default: "0.75rem",
-      "@container (min-width: 32rem)": "1rem",
-    },
-  },
   strip: {
     display: "flex",
+    minWidth: 0,
     maxWidth: "100%",
     flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "center",
-    columnGap: {
-      default: "0.625rem",
-      "@container (min-width: 32rem)": "0.75rem",
-    },
-    rowGap: {
-      default: "0.25rem",
-      "@container (min-width: 32rem)": "0.5rem",
-    },
-    borderRadius: {
-      default: null,
-      "@container (min-width: 32rem)": "var(--corner-full)",
-    },
-    backgroundColor: {
-      default: null,
-      "@container (min-width: 32rem)": colors.surface,
-    },
-    paddingInline: {
-      default: null,
-      "@container (min-width: 32rem)": "1rem",
-    },
-    paddingBlock: {
-      default: null,
-      "@container (min-width: 32rem)": "0.625rem",
-    },
-    boxShadow: {
-      default: null,
-      "@container (min-width: 32rem)": "var(--elevation-shadow-sm)",
-    },
+    justifyContent: "flex-start",
+    columnGap: { default: "0.5rem", "@container (min-width: 37rem)": "1rem" },
+    rowGap: "0.25rem",
   },
-  name: {
-    display: "inline-flex",
-    minWidth: 0,
-    maxWidth: "9rem",
-    alignItems: "center",
-    gap: "0.25rem",
-  },
-  nameIcon: {
-    width: "0.875rem",
-    height: "0.875rem",
-    flexShrink: 0,
-    color: colors.mutedForeground,
-  },
-  nameText: {
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  nameStrong: {
-    fontWeight: 600,
-  },
+  mvp: { minWidth: 0, maxWidth: "100%" },
+  mvpText: { overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
   badgeStrong: {
     fontWeight: 600,
+    borderRadius: "var(--corner-md)",
   },
+  rated: { color: colors.primary },
   icon: {
     width: "0.875rem",
     height: "0.875rem",
@@ -87,32 +33,32 @@ const styles = stylex.create({
   cqSrOnly: {
     position: {
       default: "absolute",
-      "@container (min-width: 32rem)": "static",
+      "@container (min-width: 37rem)": "static",
     },
     width: {
       default: 1,
-      "@container (min-width: 32rem)": "auto",
+      "@container (min-width: 37rem)": "auto",
     },
     height: {
       default: 1,
-      "@container (min-width: 32rem)": "auto",
+      "@container (min-width: 37rem)": "auto",
     },
     padding: 0,
     margin: {
       default: -1,
-      "@container (min-width: 32rem)": 0,
+      "@container (min-width: 37rem)": 0,
     },
     overflow: {
       default: "hidden",
-      "@container (min-width: 32rem)": "visible",
+      "@container (min-width: 37rem)": "visible",
     },
     clip: {
       default: "rect(0, 0, 0, 0)",
-      "@container (min-width: 32rem)": "auto",
+      "@container (min-width: 37rem)": "auto",
     },
     whiteSpace: {
       default: "nowrap",
-      "@container (min-width: 32rem)": "normal",
+      "@container (min-width: 37rem)": "normal",
     },
     borderWidth: 0,
   },
@@ -160,81 +106,86 @@ export function MatchAppearanceStrip({
   const appearance = playedAppearance(item);
   if (!appearance) return null;
   const showYellow = showsYellowCards(appearance.yellowCards);
-  const name = appearance.displayName.trim();
+
   return (
-    <div {...applyStyles(styles.wrap)}>
-      <div {...applyStyles(styles.strip)}>
-        {mvpLabel ? <MatchMvpBadge label={mvpLabel} /> : null}
-        {mvpLabel === null && name !== "" ? (
-          <span {...applyStyles(styles.name)}>
-            <StarIcon aria-hidden="true" weight="fill" {...applyStyles(styles.nameIcon)} />
-            <span {...applyStyles(typography.caption, styles.nameText)}>
-              <span {...applyStyles(styles.nameStrong)}>{name}</span>
-            </span>
-          </span>
-        ) : null}
+    <div {...applyStyles(styles.strip)}>
+      {mvpLabel ? (
+        <MatchMvpBadge
+          label={mvpLabel}
+          text={
+            appearance.isMvp && appearance.displayName === item.listedMvpDisplayName
+              ? t("player.matches.mvp")
+              : mvpLabel
+          }
+        />
+      ) : null}
+      <AppearanceStripStat
+        icon={SoccerBallIcon}
+        metric="recent-goals"
+        numberFormat={numberFormat}
+        t={t}
+        unitKey="player.matches.appearance.goalsUnit"
+        value={appearance.goals}
+      />
+      <AppearanceStripStat
+        icon={HandshakeIcon}
+        metric="recent-assists"
+        numberFormat={numberFormat}
+        t={t}
+        unitKey="player.matches.appearance.assistsUnit"
+        value={appearance.assists}
+      />
+      {showYellow ? (
         <AppearanceStripStat
-          icon={SoccerBallIcon}
-          metric="recent-goals"
+          icon={RectangleIcon}
+          iconStyle="yellow"
+          iconWeight="fill"
+          metric="recent-yellow"
           numberFormat={numberFormat}
           t={t}
-          unitKey="player.matches.appearance.goalsUnit"
-          value={appearance.goals}
+          unitKey={null}
+          value={appearance.yellowCards}
         />
-        <AppearanceStripStat
-          icon={HandshakeIcon}
-          metric="recent-assists"
-          numberFormat={numberFormat}
-          t={t}
-          unitKey="player.matches.appearance.assistsUnit"
-          value={appearance.assists}
+      ) : null}
+      <Badge
+        variant={ratingBadgeVariant(appearance.rating)}
+        className={[
+          styles.badgeStrong,
+          appearance.rating !== null && appearance.rating >= 7 && styles.rated,
+        ]}
+      >
+        <StarIcon
+          aria-hidden="true"
+          data-metric-icon="recent-rating"
+          weight="fill"
+          {...applyStyles(styles.icon)}
         />
-        {showYellow ? (
-          <AppearanceStripStat
-            icon={RectangleIcon}
-            iconStyle="yellow"
-            iconWeight="fill"
-            metric="recent-yellow"
-            numberFormat={numberFormat}
-            t={t}
-            unitKey={null}
-            value={appearance.yellowCards}
-          />
-        ) : null}
-        <Badge variant={ratingBadgeVariant(appearance.rating)} {...applyStyles(styles.badgeStrong)}>
-          <StarIcon
-            aria-hidden="true"
-            data-metric-icon="recent-rating"
-            weight="fill"
-            {...applyStyles(styles.icon)}
-          />
-          <span {...applyStyles(typography.caption, styles.cqSrOnly)}>
-            <span {...applyStyles(styles.medium)}>{t("player.metric.rating")}</span>
+        <span {...applyStyles(vis.srOnly)}>
+          <span {...applyStyles(styles.medium)}>{t("player.metric.rating")}</span>
+        </span>
+        {appearance.rating === null ? (
+          <span data-size="empty" {...applyStyles(typography.caption)}>
+            <span data-metric="recent-rating" {...applyStyles(styles.medium)}>
+              {t("player.noData")}
+            </span>
           </span>
-          {appearance.rating === null ? (
-            <span data-size="empty" {...applyStyles(typography.caption)}>
-              <span data-metric="recent-rating" {...applyStyles(styles.medium)}>
-                {t("player.noData")}
-              </span>
+        ) : (
+          <span {...applyStyles(typography.subtitle)}>
+            <span data-metric="recent-rating" {...applyStyles(styles.valueStrong)}>
+              {numberFormat.format(appearance.rating)}
             </span>
-          ) : (
-            <span {...applyStyles(typography.caption, styles.value)}>
-              <span data-metric="recent-rating" {...applyStyles(styles.medium)}>
-                {numberFormat.format(appearance.rating)}
-              </span>
-            </span>
-          )}
-        </Badge>
-      </div>
+          </span>
+        )}
+      </Badge>
     </div>
   );
 }
 
-function MatchMvpBadge({ label }: { readonly label: string }) {
+function MatchMvpBadge({ label, text }: { readonly label: string; readonly text: string }) {
   return (
-    <Badge data-mvp="" variant="warning">
+    <Badge data-mvp="" variant="warning" title={label} className={styles.mvp}>
       <StarIcon aria-hidden="true" weight="fill" {...applyStyles(styles.mvpIcon)} />
-      <span {...applyStyles(styles.mvpLabel)}>{label}</span>
+      <span {...applyStyles(styles.mvpLabel, styles.mvpText)}>{text}</span>
     </Badge>
   );
 }
@@ -261,8 +212,18 @@ function AppearanceStripStat({
     | null;
   readonly value: number | null;
 }) {
+  const unit =
+    unitKey === null
+      ? t("player.matches.metric.yellowCards")
+      : value !== null
+        ? t(unitKey, { count: value })
+        : t(
+            unitKey === "player.matches.appearance.goalsUnit"
+              ? "player.metric.goals"
+              : "player.metric.assists",
+          );
   return (
-    <span {...applyStyles(styles.stat)}>
+    <span title={unit} {...applyStyles(styles.stat)}>
       <MetricIcon
         aria-hidden="true"
         data-metric-icon={metric}
@@ -271,6 +232,7 @@ function AppearanceStripStat({
       />
       {value === null ? (
         <span data-size="empty" {...applyStyles(typography.caption)}>
+          <span {...applyStyles(vis.srOnly)}>{unit} </span>
           <span data-metric={metric} {...applyStyles(styles.medium)}>
             {t("player.noData")}
           </span>
@@ -282,9 +244,11 @@ function AppearanceStripStat({
               {numberFormat.format(value)}
             </span>
           </span>
-          {unitKey === null ? null : (
+          {unitKey === null ? (
+            <span {...applyStyles(vis.srOnly)}>{unit}</span>
+          ) : (
             <span {...applyStyles(typography.caption, styles.cqSrOnly)}>
-              <span {...applyStyles(styles.medium)}>{t(unitKey, { count: value })}</span>
+              <span {...applyStyles(styles.medium)}>{unit}</span>
             </span>
           )}
         </>

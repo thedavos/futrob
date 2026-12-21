@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { elevation, typography } from "@futrob/ui";
+import { typography } from "@futrob/ui";
+import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 export const styles = stylex.create({
   item: {
@@ -19,29 +20,23 @@ export const styles = stylex.create({
   },
   body: {
     position: "relative",
-    display: "flex",
-    minHeight: "13rem",
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "0%",
-    flexDirection: "column",
-    paddingInline: {
-      default: "1rem",
-      "@container (min-width: 32rem)": "1.5rem",
-    },
-    paddingBlock: {
-      default: "1rem",
-      "@container (min-width: 32rem)": "1.5rem",
-    },
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr) auto",
+    alignItems: "center",
+    paddingInline: { default: "0.875rem", "@container (min-width: 36rem)": "1.25rem" },
+    paddingTop: "0.75rem",
+    paddingBottom: "1.125rem",
+    gap: "0.75rem",
+    backgroundColor: "color-mix(in oklab, var(--surface) 32%, transparent)",
   },
   header: {
     display: "flex",
-    alignItems: "flex-start",
+    alignItems: "center",
+    flexWrap: "wrap",
     gap: "0.5rem",
+    minWidth: 0,
   },
-  headerOpen: {
-    justifyContent: "space-between",
-  },
+  badges: { display: "flex", alignItems: "center", gap: "0.375rem", flexWrap: "wrap" },
   onPitchSurface: {
     backgroundColor: colors.surface,
   },
@@ -72,6 +67,9 @@ export const styles = stylex.create({
     height: "0.875rem",
   },
   status: {
+    gridRowStart: 1,
+    gridColumnStart: -2,
+    justifySelf: "end",
     fontWeight: 600,
     color: colors.foreground,
     backgroundColor: colors.muted,
@@ -83,110 +81,36 @@ export const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
     color: colors.mutedForeground,
   },
-  chevron: {
-    minWidth: "var(--control-height-touch)",
-    minHeight: "var(--control-height-touch)",
-    flexShrink: 0,
-  },
-  center: {
-    display: "flex",
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "0%",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "0.5rem",
-  },
+  alignScore: { alignItems: "center" },
   scoreRow: {
-    marginInline: "auto",
-    display: "flex",
-    width: "fit-content",
-    maxWidth: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: {
-      default: "1rem",
-      "@container (min-width: 32rem)": "4rem",
-    },
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)",
+    gridColumn: "1 / -1",
+    justifySelf: "center",
+    width: "100%",
+    maxWidth: "42rem",
+    gap: { default: "0.5rem", "@container (min-width: 36rem)": "1.25rem" },
   },
-  scoreStack: {
-    display: "flex",
+  meta: { minWidth: 0, textWrap: "pretty", color: colors.mutedForeground, order: -1 },
+  club: { display: "flex", minWidth: 0, alignItems: "center" },
+  detailClub: {
     flexDirection: "column",
-    alignItems: "center",
-    gap: "0.5rem",
+    gap: "0.375rem",
   },
-  score: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "0.625rem",
-    borderRadius: "var(--corner-lg)",
-    backgroundColor: colors.muted,
-    paddingInline: "0.875rem",
-    paddingBlock: "0.625rem",
-    color: colors.foreground,
+  crest: { flexShrink: 0 },
+  detailCrest: {
+    width: { default: "2.75rem", "@container (min-width: 49rem)": "3.5rem" },
+    height: { default: "2.75rem", "@container (min-width: 49rem)": "3.5rem" },
   },
-  scoreDigit: {
-    fontVariantNumeric: "tabular-nums",
-  },
-  /** Bold backs the lima hue so the leading digit does not rely on color alone. */
-  scoreLead: {
-    fontWeight: "var(--font-weight-bold)",
-    color: {
-      default: colors.primary,
-      ":is(.dark *)": colors.primary,
-      ':is([data-theme="dark"] *)': colors.primary,
+  detailName: {
+    fontSize: {
+      default: "var(--text-sm)",
+      "@container (max-width: 19rem)": "var(--text-xs)",
+      "@container (min-width: 60rem)": "var(--text-base)",
     },
-  },
-  scoreTrail: {
-    color: colors.foreground,
-  },
-  vs: {
-    paddingInline: "0.125rem",
-    lineHeight: 1,
-  },
-  featRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "0.5rem",
-  },
-  meta: {
-    display: "flex",
-    minWidth: 0,
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: "0.5rem",
-    rowGap: "0.25rem",
-  },
-  club: {
-    display: "flex",
-    width: {
-      default: "6rem",
-      "@container (min-width: 32rem)": "9rem",
-    },
-    minWidth: 0,
-    flexDirection: "column",
-    alignItems: "center",
-    gap: "0.25rem",
-  },
-  crest: {
-    width: {
-      default: "4rem",
-      "@container (min-width: 32rem)": "6rem",
-    },
-    height: {
-      default: "4rem",
-      "@container (min-width: 32rem)": "6rem",
-    },
-    flexShrink: 0,
-  },
-  crestFallback: {
-    fontSize: "1rem",
   },
   clubMeta: {
+    maxWidth: "100%",
     display: "flex",
     minWidth: 0,
     flexDirection: "column",
@@ -199,14 +123,12 @@ export const styles = stylex.create({
     width: "100%",
     maxWidth: "100%",
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    textWrap: "nowrap",
-    textAlign: "center",
-    color: colors.mutedForeground,
-    whiteSpace: "nowrap",
-  },
-  clubNameText: {
     fontWeight: 600,
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    textWrap: "pretty",
+    textAlign: "center",
+    color: colors.foreground,
   },
   red: {
     display: "inline-flex",
@@ -222,6 +144,13 @@ export const styles = stylex.create({
     color: colors.danger,
   },
   featTrigger: {
+    cursor: "help",
+    alignItems: "center",
+    minHeight: {
+      default: "var(--control-height-dense)",
+      [media.denseTouch]: "var(--control-height-touch)",
+    },
+    borderRadius: "var(--corner-md)",
     display: "inline-flex",
     maxWidth: "100%",
   },
@@ -230,9 +159,4 @@ export const styles = stylex.create({
 export const rowTypography = {
   caption: typography.caption,
   subtitle: typography.subtitle,
-  score: typography.score,
-};
-
-export const rowElevation = {
-  score: elevation.md,
 };
