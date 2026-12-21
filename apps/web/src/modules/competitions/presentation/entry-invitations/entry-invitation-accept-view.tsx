@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { EntryInvitationPreviewDto, GamePlatformDto } from "@futrob/api-contracts";
 import {
@@ -128,7 +128,9 @@ function ReadyInvitation({
   readonly onOpenCompetition: (competitionId: string) => void;
 }) {
   const { t } = useI18n();
-  const ids = { legend: useId(), name: useId(), hint: useId() };
+  const ids = { legend: useId(), name: useId(), hint: useId(), error: useId() };
+  const nameInput = useRef<HTMLInputElement>(null);
+  const firstClub = useRef<HTMLElement>(null);
   const { competition, invitation, existing } = preview;
   const clubs = preview.suggestedTeamNames;
   // With several declared clubs the player picks one (or another name); none is preselected.
@@ -140,6 +142,9 @@ function ReadyInvitation({
   const [pending, setPending] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<EntryInvitationErrorCopy | null>(null);
   const [declined, setDeclined] = useState(false);
+
+  const invalidChoice = error?.kind === "message" && !typing;
+  const invalidName = error?.kind === "message" && typing;
 
   async function run(kind: "accept" | "decline", action: () => Promise<void>) {
     setPending(kind);
@@ -162,6 +167,7 @@ function ReadyInvitation({
     event.preventDefault();
     const name = teamName.trim();
     if (!name) {
+      (typing ? nameInput : firstClub).current?.focus();
       setError({
         kind: "message",
         key:
@@ -216,7 +222,8 @@ function ReadyInvitation({
             </legend>
             <ChoiceGroup
               disabled={pending !== null}
-              aria-invalid={error !== null && choice === null ? true : undefined}
+              aria-invalid={invalidChoice || undefined}
+              aria-describedby={invalidChoice ? ids.error : undefined}
               aria-labelledby={ids.legend}
               className={styles.clubs}
               onValueChange={(next: string) => {
@@ -225,8 +232,9 @@ function ReadyInvitation({
               }}
               value={choice ?? ""}
             >
-              {[...clubs, OTHER_NAME].map((value) => (
+              {[...clubs, OTHER_NAME].map((value, index) => (
                 <ChoiceGroupItem
+                  ref={index === 0 ? firstClub : undefined}
                   appearance="pill"
                   className={styles.option}
                   key={value}
@@ -254,7 +262,7 @@ function ReadyInvitation({
         )}
         {typing && (
           <Field>
-            <FieldLabel htmlFor={ids.name}>
+            <FieldLabel>
               {t(
                 choosing
                   ? "competitions.entryInvitation.accept.otherName"
@@ -262,8 +270,9 @@ function ReadyInvitation({
               )}
             </FieldLabel>
             <Input
-              aria-describedby={ids.hint}
-              aria-invalid={error !== null && !teamName.trim() ? true : undefined}
+              ref={nameInput}
+              aria-describedby={invalidName ? `${ids.error} ${ids.hint}` : ids.hint}
+              aria-invalid={invalidName || undefined}
               autoComplete="off"
               disabled={pending !== null}
               id={ids.name}
@@ -280,7 +289,7 @@ function ReadyInvitation({
         <TeamPreview name={teamName.trim()} />
         {error ? (
           <Alert variant="destructive">
-            <AlertDescription>{entryInvitationErrorText(t, error)}</AlertDescription>
+            <AlertDescription id={ids.error}>{entryInvitationErrorText(t, error)}</AlertDescription>
           </Alert>
         ) : null}
         <div {...applyStyles(styles.actions)}>

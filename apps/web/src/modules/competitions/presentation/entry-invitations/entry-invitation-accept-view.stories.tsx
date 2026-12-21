@@ -79,6 +79,8 @@ export const AcceptDirected: Story = {
     await userEvent.clear(name);
     await userEvent.click(canvas.getByRole("button", { name: "Aceptar e inscribir equipo" }));
     await expect(canvas.getByText("Escribe el nombre de tu equipo.")).toBeVisible();
+    await expect(name).toHaveFocus();
+    await expect(name).toHaveAccessibleDescription(/Escribe el nombre de tu equipo/);
     await expect(args.onAccept).not.toHaveBeenCalled();
     await userEvent.type(name, "  Los Cóndores  ");
     await expect(canvas.getByRole("status")).toHaveTextContent("Los Cóndores");
@@ -106,6 +108,10 @@ export const SeveralClubs: Story = {
     await expect(canvas.getByRole("status")).toHaveTextContent("Nombre por elegir");
     await userEvent.click(accept);
     await expect(canvas.getByText("Elige uno de tus clubes o escribe otro nombre.")).toBeVisible();
+    await expect(canvas.getByRole("radio", { name: "Cóndor FC" })).toHaveFocus();
+    await expect(canvas.getByRole("radiogroup")).toHaveAccessibleDescription(
+      /Elige uno de tus clubes/,
+    );
     await expect(args.onAccept).not.toHaveBeenCalled();
 
     await userEvent.click(canvas.getByRole("radio", { name: "Otro nombre" }));
