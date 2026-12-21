@@ -1,6 +1,7 @@
 import {
   infiniteQueryOptions,
   type InfiniteData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -17,6 +18,7 @@ import type {
   ListOrganizationInvitationsResponse,
   OrganizationInvitationStatusDto,
   OrganizationNameAvailabilityRequest,
+  OrganizationProfileDto,
   OrganizationSlugAvailabilityRequest,
   UpdateOrganizationProfileRequest,
   UpsertAccessGrantRequest,
@@ -73,20 +75,29 @@ export function useOrganizationProfileQuery(organizationId: string) {
   });
 }
 
+async function storeSavedProfile(
+  queryClient: QueryClient,
+  organizationId: string,
+  profile: OrganizationProfileDto,
+): Promise<void> {
+  const queryKey = queryKeys.organizations.profile(organizationId);
+  // A read started before the save would bring the old profile back.
+  await queryClient.cancelQueries({ queryKey, exact: true });
+  queryClient.setQueryData(queryKey, profile);
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
+    // Explore cards and details name the organizer.
+    queryClient.invalidateQueries({ queryKey: [...queryKeys.competitions.all, "explore"] }),
+  ]);
+}
+
 export function useUpdateOrganizationProfileMutation(organizationId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (input: UpdateOrganizationProfileRequest) =>
       organizationsBrowserClient.updateProfile(organizationId, input),
-    onSuccess: async (profile) => {
-      queryClient.setQueryData(queryKeys.organizations.profile(organizationId), profile);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
-        // Explore cards and details name the organizer.
-        queryClient.invalidateQueries({ queryKey: [...queryKeys.competitions.all, "explore"] }),
-      ]);
-    },
+    onSuccess: (profile) => storeSavedProfile(queryClient, organizationId, profile),
   });
 }
 
@@ -95,14 +106,7 @@ export function useChangeOrganizationLogoMutation(organizationId: string) {
 
   return useMutation({
     mutationFn: (file: File | null) => changeOrganizationLogo(organizationId, file),
-    onSuccess: async (profile) => {
-      queryClient.setQueryData(queryKeys.organizations.profile(organizationId), profile);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
-        // Explore cards and details name the organizer.
-        queryClient.invalidateQueries({ queryKey: [...queryKeys.competitions.all, "explore"] }),
-      ]);
-    },
+    onSuccess: (profile) => storeSavedProfile(queryClient, organizationId, profile),
   });
 }
 

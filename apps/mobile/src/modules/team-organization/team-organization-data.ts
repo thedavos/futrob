@@ -235,10 +235,13 @@ export function useUpdateOrganizationProfile(organizationId: string) {
   return useMutation({
     mutationFn: (input: UpdateOrganizationProfileRequest) =>
       getFutrobClient().organizations.updateProfile(organizationId, input),
-    onSuccess: (profile) => {
-      queryClient.setQueryData(profileKey(generation, organizationId), profile);
+    onSuccess: async (profile) => {
+      const queryKey = profileKey(generation, organizationId);
+      // A read started before the save would bring the old profile back.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, profile);
       // The context selector and the explore views name the organization.
-      return Promise.all(
+      await Promise.all(
         [
           mobileQueryKeys.workspaceOptions(generation),
           mobileQueryKeys.playerSpace(generation, "explore"),

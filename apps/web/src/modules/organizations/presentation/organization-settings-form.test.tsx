@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createBrowserHistory,
   createMemoryHistory,
@@ -10,7 +10,16 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   CompetitionDto,
@@ -30,6 +39,11 @@ import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import {
+  useChangeOrganizationLogoMutation,
+  useOrganizationProfileQuery,
+  useUpdateOrganizationProfileMutation,
+} from "./organization-queries.ts";
 import { OrganizationSettingsForm } from "./organization-settings-form.tsx";
 import { OrganizationSettingsPage } from "./organization-settings-page.tsx";
 
@@ -497,6 +511,47 @@ function settingsRouter(
     history,
   });
 }
+
+describe("organization profile writes", () => {
+  it.each(["profile", "logo"] as const)(
+    "keep the saved %s when a read started before the save answers late",
+    async (kind) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      let answerLate = (_stored: OrganizationProfileDto) => {};
+      const lateRead = new Promise<OrganizationProfileDto>((resolve) => {
+        answerLate = resolve;
+      });
+      const saved = kind === "logo" ? profile : { ...withCrest, name: "Liga Sur" };
+      mocks.getProfile.mockResolvedValueOnce(withCrest).mockReturnValueOnce(lateRead);
+      mocks.updateProfile.mockResolvedValue(saved);
+      mocks.setLogo.mockResolvedValue(saved);
+      const { result } = renderHook(
+        () => ({
+          stored: useOrganizationProfileQuery("org-1"),
+          update: useUpdateOrganizationProfileMutation("org-1"),
+          changeLogo: useChangeOrganizationLogoMutation("org-1"),
+        }),
+        {
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={client}>{children}</QueryClientProvider>
+          ),
+        },
+      );
+      await waitFor(() => expect(result.current.stored.data).toEqual(withCrest));
+
+      const reread = client.refetchQueries({ queryKey: queryKeys.organizations.profile("org-1") });
+      await act(async () => {
+        if (kind === "logo") await result.current.changeLogo.mutateAsync(null);
+        else await result.current.update.mutateAsync({ name: "Liga Sur" });
+        answerLate(withCrest);
+        await reread;
+      });
+
+      expect(mocks.getProfile).toHaveBeenCalledTimes(2);
+      expect(client.getQueryData(queryKeys.organizations.profile("org-1"))).toEqual(saved);
+    },
+  );
+});
 
 describe("OrganizationSettingsPage", () => {
   it("offers a safe exit instead of retrying a forbidden profile or showing management links", async () => {

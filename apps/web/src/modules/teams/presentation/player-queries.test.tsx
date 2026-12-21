@@ -170,6 +170,57 @@ describe("useAssociateMyExternalClubMutation", () => {
   });
 });
 
+describe("a profile read started before a club is associated", () => {
+  const associated = {
+    ...existingProfile.externalClubs[0]!,
+    externalClubId: "22110",
+    externalClubName: "Cuervos FC1",
+  };
+  const complete = {
+    ...existingProfile,
+    externalClubs: [...existingProfile.externalClubs, associated],
+  };
+
+  it.each([
+    { state: "a loaded profile", loaded: true },
+    { state: "no profile yet", loaded: false },
+  ])("does not hide the club when it answers late, with $state", async ({ loaded }) => {
+    let answerLate = (_stored: GetMyPlayerProfileResponse) => {};
+    const lateRead = new Promise<GetMyPlayerProfileResponse>((resolve) => {
+      answerLate = resolve;
+    });
+    const read = vi.spyOn(teamsBrowserClient, "getMyProfile").mockResolvedValue(complete);
+    if (loaded) read.mockResolvedValueOnce(existingProfile);
+    read.mockReturnValueOnce(lateRead);
+    vi.spyOn(teamsBrowserClient, "associateMyExternalClub").mockResolvedValue({
+      profile: existingProfile.profile!,
+      externalClub: associated,
+    });
+    const client = createClient();
+    const { result } = renderHook(
+      () => ({
+        profile: useMyPlayerProfileQuery(),
+        associate: useAssociateMyExternalClubMutation(),
+      }),
+      { wrapper: wrapperFor(client) },
+    );
+    if (loaded) {
+      await waitFor(() => expect(result.current.profile.data).toEqual(existingProfile));
+      void client.refetchQueries({ queryKey: queryKeys.players.me() });
+    }
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(loaded ? 2 : 1));
+
+    await act(async () => {
+      await result.current.associate.mutateAsync(newClubInput);
+      answerLate(existingProfile);
+      await lateRead;
+    });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(result.current.profile.data).toEqual(complete);
+  });
+});
+
 describe("PlayerGameAccountsPage retry recovery", () => {
   it("shows RetryAlert on load failure without empty setup and recovers on retry", async () => {
     const profile = vi

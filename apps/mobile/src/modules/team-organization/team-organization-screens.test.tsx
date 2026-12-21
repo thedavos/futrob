@@ -624,6 +624,41 @@ describe("Organization settings", () => {
     client.clear();
   });
 
+  it("keeps the saved profile when a read started before the save answers late", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T18:00:00.000Z") });
+    const appStateChanged = mockAppState();
+    const client = createMobileQueryClient();
+    const lateRead = Promise.withResolvers<Response>();
+    let reads = 0;
+    api(
+      { org: [MOBILE_PERMISSION.organizationsUpdate] },
+      {
+        [profilePath]: (_url, init) => {
+          if (init?.method === "PATCH") return Response.json({ ...stored, name: "Liga Sur" });
+          reads += 1;
+          return reads === 1 ? Response.json(stored) : lateRead.promise;
+        },
+      },
+    );
+    const user = userEvent.setup();
+    renderApp("/orgs/org-1/settings", { queryClient: client });
+    const name = await screen.findByLabelText("Nombre");
+    await user.clear(name);
+    await user.type(name, "Liga Sur");
+
+    act(() => appStateChanged("background"));
+    vi.setSystemTime(new Date("2026-10-01T18:04:00.000Z"));
+    act(() => appStateChanged("active"));
+    await waitFor(() => expect(reads).toBe(2));
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("Cambios guardados.")).toBeInTheDocument();
+    lateRead.resolve(Response.json(stored));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Liga Sur");
+    client.clear();
+  });
+
   it("explains a taken address", async () => {
     api(
       { org: [MOBILE_PERMISSION.organizationsUpdate] },

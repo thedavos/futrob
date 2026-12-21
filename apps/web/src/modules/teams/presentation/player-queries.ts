@@ -79,10 +79,14 @@ export function useAssociateMyExternalClubMutation() {
     },
     mutationFn: (input: AssociateMyPlayerExternalClubRequest) =>
       teamsBrowserClient.associateMyExternalClub(input),
-    onSuccess: (data) => {
-      queryClient.setQueryData<GetMyPlayerProfileResponse>(queryKeys.players.me(), (current) =>
-        profileWithAssociatedClub(current, data),
-      );
+    onSuccess: async (data) => {
+      const queryKey = queryKeys.players.me();
+      // A read started before the association would hide the new club.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      const loaded = queryClient.getQueryData<GetMyPlayerProfileResponse>(queryKey);
+      queryClient.setQueryData(queryKey, profileWithAssociatedClub(loaded, data));
+      // Without a loaded profile the answer lacks its accounts and other clubs.
+      if (!loaded) void queryClient.invalidateQueries({ queryKey, exact: true });
       void queryClient.invalidateQueries({ queryKey: queryKeys.gameData.meRecentMatches() });
     },
   });
