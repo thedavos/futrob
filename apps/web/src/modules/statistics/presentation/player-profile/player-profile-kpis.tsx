@@ -23,8 +23,9 @@ export function PlayerProfileKpis({
 
   return (
     <section aria-label={t("player.statistics.summary")}>
-      <ProfileKpiGroup>
+      <ProfileKpiGroup integrated>
         <ProfileKpiStat
+          integrated
           emptyLabel={t("player.noData")}
           icon={ChartPieIcon}
           label={t("player.statistics.record")}
@@ -36,6 +37,7 @@ export function PlayerProfileKpis({
           }
         />
         <ProfileKpiStat
+          integrated
           emptyLabel={t("player.noData")}
           icon={StarIcon}
           label={t("player.metric.rating")}
@@ -47,6 +49,7 @@ export function PlayerProfileKpis({
           hint={<StatHint>{t("player.statistics.rating.hint")}</StatHint>}
         />
         <ProfileKpiStat
+          integrated
           emptyLabel={t("player.noData")}
           icon={SoccerBallIcon}
           label={t("player.metric.goals")}
@@ -60,6 +63,7 @@ export function PlayerProfileKpis({
           }
         />
         <ProfileKpiStat
+          integrated
           emptyLabel={t("player.noData")}
           icon={HandshakeIcon}
           label={t("player.metric.assists")}

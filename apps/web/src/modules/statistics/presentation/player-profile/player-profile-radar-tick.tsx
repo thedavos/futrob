@@ -5,52 +5,30 @@ import { chartCoordSchema } from "./player-profile-chart-coord.ts";
 
 const styles = stylex.create({
   axisTick: {
-    fill: colors.foreground,
-    fontSize: "var(--text-xs)",
-  },
-  axisTickScore: {
+    cursor: "pointer",
     fill: colors.mutedForeground,
     fontSize: "var(--text-xs)",
-    fontVariantNumeric: "tabular-nums",
   },
+  vertex: { cursor: "pointer", fill: colors.primary },
+  active: { fill: colors.primary, fontWeight: 700 },
 });
 
 export type RadarPoint = {
   readonly category: string;
-  readonly score: number;
+  readonly selected: boolean;
+  readonly select: () => void;
 };
-
-type RadarAxisTickVerticalAnchor = "start" | "middle" | "end";
-
-function radarAxisTickStartDy(verticalAnchor: RadarAxisTickVerticalAnchor | undefined): number {
-  switch (verticalAnchor) {
-    case "end":
-      return -16;
-    case "start":
-      return 12;
-    case "middle":
-      return -7;
-    case undefined:
-      return 0;
-    default: {
-      const _exhaustive: never = verticalAnchor;
-      return _exhaustive;
-    }
-  }
-}
 
 export function RadarAxisTick({
   payload,
   points,
   textAnchor = "middle",
-  verticalAnchor,
   x = 0,
   y = 0,
 }: {
   readonly payload?: { readonly index?: number };
   readonly points: readonly RadarPoint[];
   readonly textAnchor?: "start" | "middle" | "end";
-  readonly verticalAnchor?: RadarAxisTickVerticalAnchor;
   readonly x?: number | string;
   readonly y?: number | string;
 }) {
@@ -61,23 +39,36 @@ export function RadarAxisTick({
   if (!parsedX.success || !parsedY.success) return null;
   const tickX = parsedX.data;
   const tickY = parsedY.data;
-  const label = applyStyles(styles.axisTick);
-  const score = applyStyles(styles.axisTickScore);
   return (
     <text
-      className={label.className}
-      data-slot="player-radar-axis-tick"
-      style={label.style}
+      onPointerUp={point.select}
       textAnchor={textAnchor}
       x={tickX}
       y={tickY}
+      dominantBaseline="central"
+      {...applyStyles(styles.axisTick, point.selected && styles.active)}
     >
-      <tspan dy={radarAxisTickStartDy(verticalAnchor)} x={tickX}>
-        {point.category}
-      </tspan>
-      <tspan className={score.className} dy={14} style={score.style} x={tickX}>
-        {point.score}
-      </tspan>
+      {point.category}
     </text>
+  );
+}
+
+// The list beside the chart provides the equivalent keyboard and screen-reader controls.
+export function RadarVertex({
+  payload: point,
+  cx,
+  cy,
+}: {
+  readonly payload?: RadarPoint;
+  readonly cx?: number;
+  readonly cy?: number;
+}) {
+  if (!point || cx === undefined || cy === undefined) return null;
+  return (
+    <g {...applyStyles(styles.vertex)} onPointerUp={point.select}>
+      {point.selected && <circle cx={cx} cy={cy} r={9} opacity={0.25} />}
+      <circle cx={cx} cy={cy} r={point.selected ? 4.5 : 3} />
+      <circle cx={cx} cy={cy} r={22} fill="transparent" />
+    </g>
   );
 }

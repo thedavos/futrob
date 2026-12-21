@@ -56,10 +56,9 @@ export const SelectedCategory: Story = {
   render: () => <AttributesShell />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { name: "Disciplina · 88" })).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "Ataque 72 / 100" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Pase 68" }));
-    await expect(canvas.getByRole("heading", { name: "Pase · 68" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Pase 68 / 100" })).toBeVisible();
     await expect(canvas.getByText("Punto fuerte")).toBeVisible();
-    await expect(canvas.getByText("A mejorar")).toBeVisible();
   },
 };

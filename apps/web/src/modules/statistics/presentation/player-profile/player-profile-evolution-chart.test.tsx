@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { createTranslator } from "@/shared/presentation/i18n/translate.ts";
 import { PlayerProfileEvolutionChart } from "./player-profile-evolution-chart.tsx";
@@ -12,53 +12,69 @@ import {
   gameProfileUnavailableRatingFixture,
 } from "./player-statistics-page.fixtures.ts";
 
-vi.mock("recharts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("recharts")>();
-  return {
-    ...actual,
-    ResponsiveContainer: ({ children }: { children?: ReactNode }) => (
-      <actual.ResponsiveContainer height={240} width={640}>
-        {children}
-      </actual.ResponsiveContainer>
-    ),
-  };
-});
-
 const esNumber = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
-
-class ResizeObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-}
-
 describe("PlayerProfileEvolutionChart", () => {
   afterEach(() => {
     cleanup();
   });
-
-  it("shows the rating number on every point that has one", () => {
-    stubResizeObserver();
-    const { container } = renderChart(gameProfileReadyFixture());
-
-    expect(screen.getByRole("heading", { name: "Rating por partido" })).toBeTruthy();
-    expect(screen.queryByRole("tab")).toBeNull();
-    expect(pointLabelTexts(container)).toEqual(["6,4", "7,1", "7,8", "7,2"]);
+  it("synchronizes the most recent five matches with the chronological chart and keyboard selection", async () => {
+    const user = userEvent.setup();
+    const sample = gameProfileReadyFixture();
+    renderChart({
+      ...sample,
+      evolution: [
+        { occurredAt: "2026-07-15T22:10:00.000Z", rating: 0, outcome: "draw" },
+        ...sample.evolution,
+      ],
+    });
+    const chart = within(screen.getByRole("list", { name: "Rating por partido" }));
+    const recent = within(screen.getByRole("list", { name: "Últimos 5 partidos" }));
+    expect(recent.getAllByRole("button")).toHaveLength(5);
+    expect(recent.getAllByRole("button")[0]?.getAttribute("aria-label")).toContain("7,2");
+    expect(chart.getByRole("button", { pressed: true }).textContent).toContain("7,2");
+    await user.click(recent.getByRole("button", { name: /Victoria.*7,8/ }));
+    expect(chart.getByRole("button", { pressed: true }).textContent).toContain("7,8");
+    await user.click(chart.getByRole("button", { name: /Empate.*Sin datos/ }));
+    expect(recent.getByRole("button", { pressed: true }).textContent).toContain("Sin datos");
+    expect(screen.getByRole("status").textContent).toContain("Empate");
+    await user.keyboard("{Home}");
+    expect(chart.getByRole("button", { name: /Empate.*Rating 0/, pressed: true })).toBe(
+      document.activeElement,
+    );
+    expect(recent.queryByRole("button", { pressed: true })).toBeNull();
+    await user.keyboard("{ArrowRight}");
+    expect(recent.getByRole("button", { pressed: true }).textContent).toContain("6,4");
+    await user.keyboard("{End}");
+    expect(recent.getByRole("button", { pressed: true }).textContent).toContain("7,2");
+  });
+  it("steps through dated results without skipping a missing rating and stops at each end", async () => {
+    const user = userEvent.setup();
+    renderChart(gameProfileReadyFixture());
+    const previous = screen.getByRole("button", { name: "Partido anterior" });
+    const next = screen.getByRole("button", { name: "Partido siguiente" });
+    expect(screen.getByText("Media")).toBeTruthy();
+    expect(next.hasAttribute("disabled")).toBe(true);
+    await user.click(previous);
+    expect(screen.getByRole("status").textContent).toContain("7,8");
+    await user.click(previous);
+    expect(screen.getByRole("status").textContent).toContain("Sin datos");
+    await user.click(previous);
+    await user.click(previous);
+    expect(previous.hasAttribute("disabled")).toBe(true);
+    await user.click(next);
+    expect(screen.getByRole("status").textContent).toContain("7,1");
   });
 
-  it("keeps date and outcome in the accessible list when a rating is missing", () => {
-    stubResizeObserver();
-    renderChart(gameProfileReadyFixture());
-
-    const items = [...screen.getByRole("list").querySelectorAll("li")].map(
-      (node) => node.textContent ?? "",
-    );
-    expect(items.some((item) => item.includes("Sin datos"))).toBe(true);
-    expect(items).toHaveLength(5);
+  it("omits the reference for incomplete period ratings", () => {
+    const sample = gameProfileReadyFixture();
+    renderChart({
+      ...sample,
+      summary: { ...sample.summary, partial: { ...sample.summary.partial, rating: true } },
+    });
+    expect(screen.queryByText("Media")).toBeNull();
   });
 
   it("shows the empty copy when there are no evolution points", () => {
-    stubResizeObserver();
     renderChart(gameProfileEmptyEvolutionFixture());
 
     expect(screen.getByText("Aún no hay partidos para trazar tu rating.")).toBeTruthy();
@@ -66,21 +82,12 @@ describe("PlayerProfileEvolutionChart", () => {
   });
 
   it("shows the unavailable copy when every rating is missing", () => {
-    stubResizeObserver();
     renderChart(gameProfileUnavailableRatingFixture());
 
     expect(screen.getByText("Estos partidos no incluyen rating.")).toBeTruthy();
-    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.getByRole("list", { name: "Últimos 5 partidos" })).toBeTruthy();
   });
 });
-
-function stubResizeObserver(): void {
-  Object.defineProperty(window, "ResizeObserver", {
-    writable: true,
-    configurable: true,
-    value: ResizeObserverStub,
-  });
-}
 
 function renderChart(profile: ReturnType<typeof gameProfileReadyFixture>) {
   return render(
@@ -92,11 +99,5 @@ function renderChart(profile: ReturnType<typeof gameProfileReadyFixture>) {
         t={createTranslator("es")}
       />
     </I18nProvider>,
-  );
-}
-
-function pointLabelTexts(container: HTMLElement): readonly string[] {
-  return [...container.querySelectorAll("[data-slot='evolution-point-value']")].map(
-    (node) => node.textContent ?? "",
   );
 }

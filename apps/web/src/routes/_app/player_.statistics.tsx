@@ -20,10 +20,11 @@ function ProtectedPlayerStatistics() {
       onPeriodChange={(next) => {
         void navigate({
           to: "/player/statistics",
-          search: { ...next, club: search.club },
+          search: { ...next, club: search.club, plus: search.plus },
           replace: true,
         });
       }}
+      showPlusFirst={!!search.plus}
       period={period}
     />
   );

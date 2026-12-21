@@ -69,11 +69,9 @@ export function identityDescription(
   t: Translator,
   clubName?: string,
 ): string {
-  const parts = [
-    positionLabel(profile.identity, t),
-    clubName ?? primaryClubName(profile),
-    t("player.statistics.matchesCount", { count: profile.sampleSize }),
-  ].filter((part): part is string => part !== null && part.length > 0);
+  const parts = [positionLabel(profile.identity, t), clubName ?? primaryClubName(profile)].filter(
+    (part): part is string => part !== null && part.length > 0,
+  );
   return parts.join(" · ");
 }
 

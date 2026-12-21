@@ -1,31 +1,21 @@
-import { useState } from "react";
+import { SectionHeading } from "@/shared/presentation/section-heading.tsx";
+import { useId, useRef, useState } from "react";
 import type { PlayerGameProfileDto } from "@futrob/api-contracts";
-import {
-  LightningIcon,
-  PersonSimpleThrowIcon,
-  ScalesIcon,
-  ShieldIcon,
-  SwordIcon,
-} from "@phosphor-icons/react";
+import { ChartPolarIcon, TrendUpIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  applyProps,
   applyStyles,
-  Body,
   Caption,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
   Heading,
+  motion,
   Progress,
   ProgressIndicator,
   ProgressTrack,
-  Separator,
-  type Icon,
+  typography,
+  vis,
 } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import {
   PolarAngleAxis,
   PolarGrid,
@@ -35,12 +25,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import {
-  CATEGORY_KEYS,
-  COMPONENT_KEYS,
-  categoryLabel,
-  formatComponentRaw,
-} from "./player-profile-copy.ts";
+import { COMPONENT_KEYS, categoryLabel, formatComponentRaw } from "./player-profile-copy.ts";
 import { preventChartMouseFocus } from "./player-profile-chart-focus.ts";
 import {
   CHART_COLORS,
@@ -48,174 +33,87 @@ import {
   defaultAttributeCategory,
   type AttributeCategory,
 } from "./player-profile-model.ts";
-import { RadarAxisTick } from "./player-profile-radar-tick.tsx";
-
-const CATEGORY_ICONS = {
-  attack: SwordIcon,
-  pass: PersonSimpleThrowIcon,
-  defense: ShieldIcon,
-  impact: LightningIcon,
-  discipline: ScalesIcon,
-} as const satisfies Record<AttributeCategory["category"], Icon>;
+import { profileLayout } from "./player-profile-layout.ts";
+import { RadarAxisTick, RadarVertex } from "./player-profile-radar-tick.tsx";
 
 const styles = stylex.create({
-  header: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    width: "100%",
-  },
-  heading: {
-    display: "inline-block",
-  },
-  description: {
-    display: "inline-block",
-  },
+  panel: { containerType: "inline-size", padding: "0.75rem" },
+  strength: { display: "flex", alignItems: "center", gap: "0.5rem", color: colors.mutedForeground },
+  accent: { color: colors.primary },
   layout: {
+    marginTop: "0.5rem",
     display: "grid",
-    gap: "1.5rem",
-    alignItems: "start",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr)",
-    },
-  },
-  columnDivider: {
-    display: {
-      default: "none",
-      [media.lg]: "block",
-    },
-    alignSelf: "stretch",
-    height: "auto",
-  },
-  rowDivider: {
-    display: {
-      default: "block",
-      [media.lg]: "none",
-    },
-  },
-  radar: {
-    width: "100%",
-    height: "17rem",
-    overflow: "visible",
-    alignSelf: {
-      default: null,
-      [media.lg]: "center",
-    },
-  },
-  categories: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.5rem",
-    margin: 0,
-    padding: 0,
-    listStyleType: "none",
-  },
-  category: {
-    display: "flex",
-    width: "100%",
-    minHeight: "2.75rem",
-    alignItems: "center",
     gap: "0.75rem",
-    borderRadius: "var(--corner-lg)",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: {
-      default: colors.border,
-      ":hover": colors.borderStrong,
+    alignItems: "center",
+    gridTemplateColumns: {
+      default: "minmax(0,1fr)",
+      "@container (36rem <= width < 54rem)": "repeat(2,minmax(0,1fr))",
+      "@container (min-width: 54rem)": "minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr)",
     },
-    backgroundColor: {
-      default: colors.surface,
-      ":hover": colors.muted,
+  },
+  short: {
+    gridTemplateColumns: {
+      default: "minmax(0,1fr)",
+      "@container (min-width: 36rem)": "repeat(2,minmax(0,1fr))",
     },
-    paddingBlock: "0.5rem",
-    paddingInline: "0.75rem",
+  },
+  radar: { width: "100%", height: "12.5rem" },
+  list: { listStyleType: "none", padding: 0, margin: 0 },
+  category: {
+    transitionProperty: "background-color, color",
+    transitionDuration: "var(--duration-fast)",
+    transitionTimingFunction: "var(--ease-emphasized)",
+    display: "grid",
+    alignItems: "center",
+    gridTemplateColumns: "4.125rem minmax(0,1fr) 2rem",
+    gap: "0.5rem",
+    width: "100%",
+    minHeight: { default: "2.5rem", [media.denseTouch]: "var(--control-height-touch)" },
+    paddingInline: "0.625rem",
+    paddingBlock: 0,
+    borderWidth: 0,
+    borderRadius: "var(--corner-md)",
     textAlign: "start",
     cursor: "pointer",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
+    color: colors.foreground,
+    fontWeight: 600,
+    backgroundColor: { default: "transparent", ":hover": colors.muted },
   },
-  categorySelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.accent,
+  selected: {
+    backgroundColor: "color-mix(in oklab, var(--primary) 9%, var(--surface))",
+    color: colors.primary,
   },
-  categoryLead: {
-    display: "flex",
-    alignItems: "center",
-    flexShrink: 0,
-    gap: "var(--space-1)",
-  },
-  categoryIcon: {
-    width: "1.25rem",
-    height: "1.25rem",
-    flexShrink: 0,
-    color: colors.mutedForeground,
-  },
-  progress: {
-    display: "block",
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "0%",
-    minWidth: 0,
-    width: "auto",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    columnGap: 0,
-    rowGap: 0,
-  },
-  categoryValue: {
-    flexShrink: 0,
+  track: { height: "0.375rem", backgroundColor: colors.border },
+  inactive: { backgroundColor: colors.mutedForeground },
+  value: {
     fontVariantNumeric: "tabular-nums",
+    textAlign: "end",
+    fontSize: "var(--text-sm)",
+    fontWeight: 700,
   },
   detail: {
     display: "flex",
     flexDirection: "column",
-    gap: "1rem",
-    minWidth: 0,
+    gap: "0.625rem",
+    alignSelf: "stretch",
+    padding: "0.75rem",
+    backgroundColor: "color-mix(in oklab, var(--background) 45%, var(--surface))",
+    borderRadius: "var(--corner-lg)",
+    gridColumn: { default: null, "@container (36rem <= width < 54rem)": "1/-1" },
   },
-  components: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.75rem",
-    margin: 0,
-    padding: 0,
-    listStyleType: "none",
-  },
-  component: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: "0.5rem",
-  },
-  componentValue: {
+  shortDetail: { gridColumn: "auto" },
+  score: {
+    fontSize: "var(--text-xl)",
+    fontWeight: 700,
+    color: colors.primary,
     fontVariantNumeric: "tabular-nums",
   },
-  highlights: {
-    display: "grid",
-    gap: "0.75rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-      [media.lg]: "minmax(0, 1fr)",
-    },
-  },
-  highlight: {
+  components: { display: "grid", gap: "0.5rem" },
+  component: {
     display: "flex",
-    flexDirection: "column",
-    gap: "0.25rem",
-    borderRadius: "var(--corner-md)",
-    paddingBlock: "0.75rem",
-    paddingInline: "0.75rem",
-  },
-  strength: {
-    backgroundColor: "color-mix(in oklab, var(--success) 12%, transparent)",
-  },
-  improve: {
-    backgroundColor: "color-mix(in oklab, var(--warning) 12%, transparent)",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    gap: "0.5rem",
   },
 });
 
@@ -230,35 +128,41 @@ export function PlayerProfileAttributes({
   readonly profile: PlayerGameProfileDto;
   readonly t: Translator;
 }) {
-  const [selectedKey, setSelectedKey] = useState<AttributeCategory["category"] | null>(
-    defaultAttributeCategory(profile.attributes)?.category ?? null,
-  );
+  const id = useId();
+  const list = useRef<HTMLUListElement>(null);
+  const [selectedKey, setSelectedKey] = useState<AttributeCategory["category"] | null>(null);
+  const { attributes } = profile;
   const selected =
-    profile.attributes.find((category) => category.category === selectedKey) ??
-    defaultAttributeCategory(profile.attributes);
-  const extremes = attributeExtremes(profile.attributes);
-  const radarData = profile.attributes.map((category) => ({
-    category: categoryLabel(category.category, t),
-    score: category.score,
+    attributes.find((c) => c.category === selectedKey) ?? defaultAttributeCategory(attributes);
+  if (!selected) return null;
+  const extremes = attributeExtremes(attributes);
+  const radarData = attributes.map((c) => ({
+    category: categoryLabel(c.category, t),
+    score: c.score,
+    selected: c === selected,
+    select: () => setSelectedKey(c.category),
   }));
-
-  if (profile.attributes.length === 0) return null;
-
-  const columnDivider = applyStyles(styles.columnDivider);
-  const rowDivider = applyStyles(styles.rowDivider);
-
+  const showRadar = attributes.length >= 3;
+  const name = categoryLabel(selected.category, t);
   return (
-    <Card>
-      <CardHeader className={styles.header}>
-        <Heading as="h2" {...applyProps(undefined, undefined, styles.heading)}>
-          {t("player.statistics.attributes")}
-        </Heading>
-        <CardDescription className={styles.description}>
-          {t("player.statistics.attributes.description")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div {...applyStyles(styles.layout)}>
+    <section {...applyStyles(profileLayout.panel, styles.panel)}>
+      <SectionHeading
+        icon={ChartPolarIcon}
+        title={t("player.statistics.attributes")}
+        end={
+          extremes && (
+            <div {...applyStyles(typography.caption, styles.strength)}>
+              <TrendUpIcon size={16} aria-hidden {...applyStyles(styles.accent)} />
+              <span>{t("player.statistics.strength")}</span>
+              <strong {...applyStyles(styles.accent)}>
+                {categoryLabel(extremes.strength.category, t)}
+              </strong>
+            </div>
+          )
+        }
+      />
+      <div {...applyStyles(styles.layout, !showRadar && styles.short)}>
+        {showRadar && (
           <div
             aria-hidden
             data-slot="player-chart"
@@ -268,12 +172,9 @@ export function PlayerProfileAttributes({
             <ResponsiveContainer height="100%" width="100%">
               <RadarChart
                 accessibilityLayer={false}
-                cx="50%"
-                cy="50%"
                 data={radarData}
-                margin={{ left: 48, right: 48, top: 8, bottom: 8 }}
-                outerRadius="82%"
-                style={{ outline: "none" }}
+                margin={{ left: 62, right: 62, top: 16, bottom: 10 }}
+                outerRadius="86%"
               >
                 <PolarGrid stroke={CHART_COLORS.grid} />
                 <PolarAngleAxis
@@ -289,105 +190,86 @@ export function PlayerProfileAttributes({
                   isAnimationActive={false}
                   stroke={CHART_COLORS.radarStroke}
                   strokeWidth={2}
+                  dot={<RadarVertex />}
                 />
               </RadarChart>
             </ResponsiveContainer>
           </div>
-          <Separator
-            className={columnDivider.className}
-            orientation="vertical"
-            style={columnDivider.style}
-          />
-          <Separator className={rowDivider.className} style={rowDivider.style} />
-          <ul
-            aria-label={t("player.statistics.attributes.select")}
-            {...applyStyles(styles.categories)}
-          >
-            {profile.attributes.map((category) => {
-              const selectedCategory = category.category === selected?.category;
-              const CategoryIcon = CATEGORY_ICONS[category.category];
+        )}
+        <ul
+          ref={list}
+          aria-label={t("player.statistics.attributes.select")}
+          {...applyStyles(styles.list)}
+        >
+          {attributes.map((category, index) => {
+            const active = category === selected;
+            const label = categoryLabel(category.category, t);
+            return (
+              <li key={category.category}>
+                <button
+                  aria-controls={id}
+                  aria-pressed={active}
+                  aria-label={label + " " + category.score}
+                  onClick={() => setSelectedKey(category.category)}
+                  onKeyDown={(event) => {
+                    const next = {
+                      ArrowUp: index - 1,
+                      ArrowLeft: index - 1,
+                      ArrowDown: index + 1,
+                      ArrowRight: index + 1,
+                      Home: 0,
+                      End: attributes.length - 1,
+                    }[event.key];
+                    if (next === undefined) return;
+                    event.preventDefault();
+                    const target = attributes[next];
+                    if (!target) return;
+                    setSelectedKey(target.category);
+                    list.current?.children[next]?.querySelector("button")?.focus();
+                  }}
+                  type="button"
+                  {...applyStyles(typography.caption, styles.category, active && styles.selected)}
+                >
+                  <span>{label}</span>
+                  <Progress aria-hidden value={category.score}>
+                    <ProgressTrack className={styles.track}>
+                      <ProgressIndicator className={active ? undefined : styles.inactive} />
+                    </ProgressTrack>
+                  </Progress>
+                  <span {...applyStyles(styles.value)}>{category.score}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div
+          key={selected.category}
+          id={id}
+          {...applyStyles(motion.reveal, styles.detail, !showRadar && styles.shortDetail)}
+        >
+          <Heading as="h3" className={[profileLayout.header, profileLayout.title]}>
+            <span>{name}</span>{" "}
+            <span>
+              <strong {...applyStyles(styles.score)}>{selected.score}</strong>{" "}
+              <Caption as="span">/ 100</Caption>
+            </span>
+          </Heading>
+          <ul {...applyStyles(styles.list, styles.components)}>
+            {selected.components.map((component) => {
+              const points = t("player.statistics.component.points", { points: component.points });
               return (
-                <li key={category.category}>
-                  <button
-                    aria-controls="player-profile-attribute-detail"
-                    aria-label={`${t(CATEGORY_KEYS[category.category])} ${category.score}`}
-                    aria-pressed={selectedCategory}
-                    onClick={() => setSelectedKey(category.category)}
-                    type="button"
-                    {...applyStyles(styles.category, selectedCategory && styles.categorySelected)}
-                  >
-                    <div {...applyStyles(styles.categoryLead)}>
-                      <CategoryIcon
-                        aria-hidden
-                        size={20}
-                        weight="regular"
-                        {...applyStyles(styles.categoryIcon)}
-                      />
-                      <Caption as="span" tone="default">
-                        {t(CATEGORY_KEYS[category.category])}
-                      </Caption>
-                    </div>
-                    <Progress
-                      aria-hidden
-                      value={category.score}
-                      {...applyProps(undefined, undefined, styles.progress)}
-                    >
-                      <ProgressTrack>
-                        <ProgressIndicator />
-                      </ProgressTrack>
-                    </Progress>
-                    <Caption as="span" {...applyProps(undefined, undefined, styles.categoryValue)}>
-                      {category.score}
-                    </Caption>
-                  </button>
+                <li key={component.key} {...applyStyles(typography.caption, styles.component)}>
+                  <span>{t(COMPONENT_KEYS[component.key])}</span>
+                  <strong title={points} {...applyStyles(styles.value)}>
+                    {formatComponentRaw(component, numberFormat, percentFormat, t)}
+                    <span {...applyStyles(vis.srOnly)}> · {points}</span>
+                  </strong>
                 </li>
               );
             })}
           </ul>
-          <Separator
-            className={columnDivider.className}
-            orientation="vertical"
-            style={columnDivider.style}
-          />
-          <Separator className={rowDivider.className} style={rowDivider.style} />
-          {selected === null ? null : (
-            <div id="player-profile-attribute-detail" {...applyStyles(styles.detail)}>
-              <Heading as="h4">
-                {`${categoryLabel(selected.category, t)} · ${selected.score}`}
-              </Heading>
-              <ul {...applyStyles(styles.components)}>
-                {selected.components.map((component) => (
-                  <li key={component.key} {...applyStyles(styles.component)}>
-                    <Caption as="span">{t(COMPONENT_KEYS[component.key])}</Caption>
-                    <Body as="span" {...applyStyles(styles.componentValue)}>
-                      {`${formatComponentRaw(component, numberFormat, percentFormat, t)} · ${t(
-                        "player.statistics.component.points",
-                        { points: component.points },
-                      )}`}
-                    </Body>
-                  </li>
-                ))}
-              </ul>
-              {extremes === null ? null : (
-                <div {...applyStyles(styles.highlights)}>
-                  <div {...applyStyles(styles.highlight, styles.strength)}>
-                    <Caption>{t("player.statistics.strength")}</Caption>
-                    <Body as="span" weight="medium">
-                      {categoryLabel(extremes.strength.category, t)}
-                    </Body>
-                  </div>
-                  <div {...applyStyles(styles.highlight, styles.improve)}>
-                    <Caption>{t("player.statistics.toImprove")}</Caption>
-                    <Body as="span" weight="medium">
-                      {categoryLabel(extremes.toImprove.category, t)}
-                    </Body>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

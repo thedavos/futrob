@@ -3,7 +3,12 @@
 import { PlayerComparison } from "./player-comparison.tsx";
 import { PlayerPlanCard, usePlayerPlan } from "@/modules/billing/presentation/player-plan-card.tsx";
 import { lazy, Suspense } from "react";
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import {
+  GameControllerIcon,
+  ChartBarIcon,
+  ShieldPlusIcon,
+  ArrowRightIcon,
+} from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { PlayerGameProfileDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
@@ -14,28 +19,24 @@ import {
   Button,
   Caption,
   EmptyState,
+  type Icon,
   EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
   PageHeader,
   TextLink,
   PageHeaderTitle,
-  Skeleton,
+  LoadingIndicator,
 } from "@futrob/ui";
 
-import { ProfileKpiGroup } from "@/shared/presentation/stats/profile-kpi.tsx";
-import { profileLayout } from "./player-profile-layout.ts";
-import clubFinderUrl from "@/assets/club-finder.svg";
-import gamepadUrl from "@/assets/gamepad.svg";
-import myStatsUrl from "@/assets/illustration-my-stats.webp";
+import { ChartSectionFallback } from "./player-profile-skeleton.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
 import { playerDataScope, usePlayerStatisticsProfile } from "../statistics-queries.ts";
-import { PlayerProfileIdentity, type PlayerStatsIdentity } from "./player-profile-identity.tsx";
-import { PlayerProfileKpis } from "./player-profile-kpis.tsx";
+import { PlayerProfileSummary, type PlayerStatsIdentity } from "./player-profile-identity.tsx";
+
 import { PlayerProfilePeriodFilter } from "./player-profile-period-filter.tsx";
 import {
   gameProfileQueryFromRange,
@@ -53,78 +54,102 @@ const PlayerProfileCharts = lazy(() =>
 const styles = stylex.create({
   main: {
     width: "100%",
-  },
-  identityRow: {
+    containerType: "inline-size",
     display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
+    flexDirection: "column",
     gap: "1rem",
-    justifyContent: "space-between",
-    marginBottom: "0.75rem",
   },
-  sample: {
-    display: "flex",
-    flexWrap: "wrap",
+  header: {
+    display: "grid",
     alignItems: "center",
-    justifyContent: "space-between",
-    columnGap: "1rem",
-    marginBottom: "1rem",
-    minHeight: "var(--control-height-touch)",
+    marginBottom: 0,
+    columnGap: { default: "0.375rem", "@container (min-width: 44rem)": "1rem" },
+    rowGap: 0,
+    gridTemplateColumns: {
+      default: "minmax(0,1fr) auto",
+      "@container (min-width: 44rem)": "auto minmax(0,1fr) auto auto",
+    },
+  },
+  title: { gridColumn: { default: "1 / -1", "@container (min-width: 24rem)": "1" } },
+  sample: {
+    gridColumn: {
+      default: "1 / -1",
+      "@container (min-width: 24rem)": "1",
+      "@container (min-width: 44rem)": "2",
+    },
+    gridRow: { default: "2", "@container (min-width: 44rem)": "1" },
+  },
+  filter: {
+    maxWidth: { default: "9.25rem", "@container (min-width: 30rem)": "16rem" },
+    gridRow: { default: "3", "@container (min-width: 24rem)": "1" },
+    gridColumn: {
+      default: "1",
+      "@container (min-width: 24rem)": "2",
+      "@container (min-width: 44rem)": "3",
+    },
+    justifySelf: { default: "start", "@container (min-width: 24rem)": "end" },
+    marginTop: { default: "0.5rem", "@container (min-width: 24rem)": 0 },
+  },
+  action: {
+    minWidth: 0,
+    marginTop: { default: "0.5rem", "@container (min-width: 24rem)": 0 },
+    justifySelf: "end",
+    textAlign: "end",
+    maxWidth: {
+      default: "7rem",
+      "@container (min-width: 19rem)": "9.25rem",
+      "@container (min-width: 44rem)": "17rem",
+    },
+    gridColumn: { default: "2", "@container (min-width: 44rem)": "4" },
+    gridRow: {
+      default: "3",
+      "@container (min-width: 24rem)": "2",
+      "@container (min-width: 44rem)": "1",
+    },
+  },
+  loading: {
+    containerType: { default: "inline-size", "@container (min-width: 44rem)": "normal" },
+    width: { default: "3.5rem", "@container (min-width: 44rem)": "auto" },
   },
   link: {
     display: "inline-flex",
     alignItems: "center",
     minHeight: "var(--control-height-touch)",
     gap: "0.375rem",
+    fontSize: "var(--text-xs)",
+    fontWeight: 600,
   },
-  identitySkeleton: { height: "3.5rem", width: "min(16rem, 100%)" },
-  filter: { marginInlineStart: "auto", maxWidth: "100%" },
-  ready: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "2rem",
-  },
-  skeletonStat: { height: "6.75rem", borderRadius: "var(--corner-lg)" },
-  skeletonChart: { height: "25rem", borderRadius: "var(--corner-lg)" },
-  skeletonAttributes: { height: "27rem", borderRadius: "var(--corner-lg)" },
 });
 
-export function PlayerStatisticsPage({
-  externalClubId: clubIdProp,
-  identity,
-  scope,
-  onPeriodChange,
-  period,
-}: {
+interface StatisticsView {
+  readonly showPlusFirst?: boolean;
+  readonly onPeriodChange: (next: PlayerStatisticsCalendarRange) => void;
+  readonly period: PlayerStatisticsCalendarRange;
+}
+interface StatisticsIdentity {
   readonly externalClubId?: string;
   readonly identity?: PlayerStatsIdentity;
   readonly scope?: string;
-  readonly onPeriodChange: (next: PlayerStatisticsCalendarRange) => void;
-  readonly period: PlayerStatisticsCalendarRange;
-}) {
-  if (clubIdProp !== undefined) {
-    return (
-      <PlayerStatisticsPageLoaded
-        key={JSON.stringify([scope, clubIdProp])}
-        identity={identity}
-        scope={scope}
-        externalClubId={clubIdProp}
-        onPeriodChange={onPeriodChange}
-        period={period}
-        profileReady
-      />
-    );
-  }
-  return <PlayerStatisticsFromWorkspace onPeriodChange={onPeriodChange} period={period} />;
 }
-
-function PlayerStatisticsFromWorkspace({
-  onPeriodChange,
-  period,
-}: {
-  readonly onPeriodChange: (next: PlayerStatisticsCalendarRange) => void;
-  readonly period: PlayerStatisticsCalendarRange;
-}) {
+export function PlayerStatisticsPage({
+  externalClubId,
+  identity,
+  scope,
+  ...view
+}: StatisticsView & StatisticsIdentity) {
+  if (externalClubId === undefined) return <PlayerStatisticsFromWorkspace {...view} />;
+  return (
+    <PlayerStatisticsPageLoaded
+      key={JSON.stringify([scope, externalClubId])}
+      identity={identity}
+      scope={scope}
+      externalClubId={externalClubId}
+      {...view}
+      profileReady
+    />
+  );
+}
+function PlayerStatisticsFromWorkspace(view: StatisticsView) {
   const selectedClub = useWorkspaceSelectedClubId();
   const { player, externalClubId } = selectedClub;
   const club = player?.externalClubs.find((c) => c.externalClubId === externalClubId);
@@ -142,8 +167,7 @@ function PlayerStatisticsFromWorkspace({
       identity={identity}
       scope={scope}
       externalClubId={externalClubId}
-      onPeriodChange={onPeriodChange}
-      period={period}
+      {...view}
       profileReady={selectedClub.profileReady}
     />
   );
@@ -154,16 +178,10 @@ function PlayerStatisticsPageLoaded({
   identity,
   scope,
   onPeriodChange,
+  showPlusFirst,
   period,
   profileReady,
-}: {
-  readonly externalClubId: string | undefined;
-  readonly identity?: PlayerStatsIdentity;
-  readonly scope?: string;
-  readonly onPeriodChange: (next: PlayerStatisticsCalendarRange) => void;
-  readonly period: PlayerStatisticsCalendarRange;
-  readonly profileReady: boolean;
-}) {
+}: StatisticsView & StatisticsIdentity & { readonly profileReady: boolean }) {
   const { t, locale } = useI18n();
   const plan = usePlayerPlan();
   const active = plan.isSuccess && plan.data.active;
@@ -188,17 +206,38 @@ function PlayerStatisticsPageLoaded({
   const readyProfile =
     data?.status === "ready" && data.profile.sampleSize > 0 ? data.profile : null;
 
+  const plusPanel = (
+    <PlayerPlanCard plan={plan} hasComparison={insights?.status === "ready"}>
+      {insights ? (
+        <PlayerComparison
+          insights={insights}
+          periodFilter={
+            <PlayerProfilePeriodFilter
+              dateFormat={dateFormat}
+              onApply={onPeriodChange}
+              range={period}
+              t={t}
+              label={t("plus.expand")}
+            />
+          }
+        />
+      ) : null}
+      {comparisonFailure ? (
+        <RetryAlert
+          message={t("plus.comparisonError")}
+          variant="warning"
+          retry={() => void comparisonFailure.refetch()}
+          t={t}
+        />
+      ) : null}
+    </PlayerPlanCard>
+  );
+
   return (
     <main {...applyStyles(styles.main)}>
-      <PageHeader>
-        <PageHeaderTitle>{t("player.statistics.title")}</PageHeaderTitle>
-      </PageHeader>
-      <div {...applyStyles(styles.identityRow)}>
-        {profileQuery.isPending && !identity ? (
-          <Skeleton className={styles.identitySkeleton} />
-        ) : (
-          <PlayerProfileIdentity profile={readyProfile} identity={identity} t={t} />
-        )}
+      <PageHeader className={styles.header}>
+        <PageHeaderTitle className={styles.title}>{t("player.statistics.title")}</PageHeaderTitle>
+        <Caption className={styles.sample}>{t("player.statistics.window")}</Caption>
         <div {...applyStyles(styles.filter)}>
           <PlayerProfilePeriodFilter
             dateFormat={dateFormat}
@@ -207,24 +246,31 @@ function PlayerStatisticsPageLoaded({
             t={t}
           />
         </div>
-      </div>
-      <div {...applyStyles(styles.sample)}>
-        <Caption>{t("player.statistics.window")}</Caption>
-        {profileQuery.isPending ? (
-          <Caption role="status">{t("player.statistics.loading")}</Caption>
-        ) : null}
-        {profileQuery.isPlaceholderData ? (
-          <span role="status">{t("player.statistics.updating")}</span>
-        ) : readyProfile || insights?.status === "partial" ? (
-          <TextLink
-            render={<Link to="/player/matches" search={matchSearch} />}
-            className={styles.link}
-          >
-            {t("player.statistics.viewMatches")} <ArrowRightIcon size={17} aria-hidden />
-          </TextLink>
-        ) : null}
-      </div>
-      {profileQuery.isPending ? <ProfileLoading t={t} /> : null}
+        <div {...applyStyles(styles.action, profileQuery.isPending && styles.loading)}>
+          {profileQuery.isPending ? (
+            <LoadingIndicator compact label={t("player.statistics.loading")} />
+          ) : profileQuery.isPlaceholderData ? (
+            <LoadingIndicator label={t("player.statistics.updating")} />
+          ) : readyProfile || insights?.status === "partial" ? (
+            <TextLink
+              render={<Link to="/player/matches" search={matchSearch} />}
+              className={styles.link}
+            >
+              {t("player.statistics.viewMatches")} <ArrowRightIcon size={17} aria-hidden />
+            </TextLink>
+          ) : null}
+        </div>
+      </PageHeader>
+      {showPlusFirst ? plusPanel : null}
+      <PlayerProfileSummary
+        pending={profileQuery.isPending}
+        profile={readyProfile}
+        identity={identity}
+        t={t}
+        numberFormat={numberFormat}
+        percentFormat={percentFormat}
+      />
+      {profileQuery.isPending ? <ChartSectionFallback t={t} /> : null}
       {profileQuery.isError ? (
         <RetryAlert
           message={data ? t("player.competitionStats.refreshFailed") : t("player.statistics.error")}
@@ -235,10 +281,10 @@ function PlayerStatisticsPageLoaded({
       ) : null}
       {data?.status === "needs_club" ? (
         <ProfileEmpty
-          actionHref="/player/ea-clubs"
+          actionHref="/player/game-accounts"
           actionLabel={t("shell.workspace.addClub")}
           description={t("player.statistics.needsClub.description")}
-          illustrationSrc={clubFinderUrl}
+          icon={ShieldPlusIcon}
           title={t("player.statistics.needsClub.title")}
         />
       ) : null}
@@ -247,7 +293,7 @@ function PlayerStatisticsPageLoaded({
           actionHref="/player/game-accounts"
           actionLabel={t("player.gameData.review")}
           description={t("player.statistics.needsGameAccount.description")}
-          illustrationSrc={gamepadUrl}
+          icon={GameControllerIcon}
           title={t("player.statistics.needsGameAccount.title")}
         />
       ) : null}
@@ -259,7 +305,7 @@ function PlayerStatisticsPageLoaded({
           matchSearch={matchSearch}
           actionLabel={t("player.statistics.viewMatches")}
           description={t("player.statistics.emptyDescription")}
-          illustrationSrc={myStatsUrl}
+          icon={ChartBarIcon}
           title={t("player.statistics.emptyTitle")}
         />
       ) : null}
@@ -272,16 +318,7 @@ function PlayerStatisticsPageLoaded({
           t={t}
         />
       ) : null}
-      {insights ? <PlayerComparison insights={insights} /> : null}
-      {comparisonFailure ? (
-        <RetryAlert
-          message={t("plus.comparisonError")}
-          variant="warning"
-          retry={() => void comparisonFailure.refetch()}
-          t={t}
-        />
-      ) : null}
-      <PlayerPlanCard plan={plan} />
+      {!showPlusFirst ? plusPanel : null}
     </main>
   );
 }
@@ -302,13 +339,7 @@ function ProfileReady({
   const hasPartial = Object.values(profile.summary.partial).some(Boolean);
 
   return (
-    <div {...applyStyles(styles.ready)}>
-      <PlayerProfileKpis
-        numberFormat={numberFormat}
-        percentFormat={percentFormat}
-        profile={profile}
-        t={t}
-      />
+    <>
       {hasPartial ? (
         <Alert>
           <AlertDescription>{t("player.partialData.description")}</AlertDescription>
@@ -323,46 +354,7 @@ function ProfileReady({
           t={t}
         />
       </Suspense>
-    </div>
-  );
-}
-
-/**
- * Holds the charts' height while Recharts (lazy, kept out of the initial bundle by
- * `bundle:budget`) downloads, so the attributes below never jump.
- */
-function ChartSectionFallback({ t }: { readonly t: Translator }) {
-  return (
-    <>
-      <div
-        aria-busy="true"
-        aria-label={t("player.statistics.loading")}
-        role="group"
-        {...applyStyles(profileLayout.charts)}
-      >
-        <Skeleton className={styles.skeletonChart} />
-        <Skeleton className={styles.skeletonChart} />
-      </div>
-      <Skeleton className={styles.skeletonAttributes} />
     </>
-  );
-}
-
-function ProfileLoading({ t }: { readonly t: Translator }) {
-  return (
-    <section
-      aria-busy="true"
-      aria-label={t("player.statistics.loading")}
-      {...applyStyles(styles.ready)}
-    >
-      <ProfileKpiGroup>
-        <Skeleton className={styles.skeletonStat} />
-        <Skeleton className={styles.skeletonStat} />
-        <Skeleton className={styles.skeletonStat} />
-        <Skeleton className={styles.skeletonStat} />
-      </ProfileKpiGroup>
-      <ChartSectionFallback t={t} />
-    </section>
   );
 }
 
@@ -371,27 +363,25 @@ function ProfileEmpty({
   matchSearch,
   actionLabel,
   description,
-  illustrationSrc,
+  icon,
   title,
 }: {
   readonly matchSearch?: PlayerStatisticsCalendarRange & { readonly club?: string };
-  readonly actionHref: "/player/ea-clubs" | "/player/game-accounts" | "/player/matches";
+  readonly actionHref: "/player/game-accounts" | "/player/matches";
   readonly actionLabel: string;
   readonly description: string;
-  readonly illustrationSrc: string;
+  readonly icon: Icon;
   readonly title: string;
 }) {
   return (
-    <EmptyState>
-      <EmptyStateIcon>
-        <img alt="" data-outline="none" decoding="async" loading="lazy" src={illustrationSrc} />
-      </EmptyStateIcon>
+    <EmptyState visual={icon}>
       <EmptyStateCopy>
         <EmptyStateTitle>{title}</EmptyStateTitle>
         <EmptyStateDescription>{description}</EmptyStateDescription>
       </EmptyStateCopy>
       <EmptyStateActions>
         <Button
+          dense
           render={
             actionHref === "/player/matches" ? (
               <Link to="/player/matches" search={matchSearch} />
