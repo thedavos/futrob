@@ -125,17 +125,27 @@ export function rankingNamesFromSnapshots(
 /** Teams whose roster read was refused: their rows stay unnamed. */
 export type RankingNamesRestriction = "none" | "some" | "all";
 
+const NO_PENDING_TEAMS: ReadonlySet<string> = new Set();
+
 /**
- * Names of the visible rows: `loading` while rosters resolve, `failed` when a roster read
- * failed and can be retried. Each Team's roster read is authorized on its own, so
- * `restricted` tells how many Teams refused it.
+ * Names of the visible rows. Each Team's roster read settles on its own: `names` holds every
+ * roster already read and `pendingTeams` the Teams still loading, so a Team that joins the
+ * ranking only blanks its own rows. `loading` while any roster is pending, `failed` when a
+ * roster read failed and can be retried (which outranks pending reads). Each roster read is
+ * authorized on its own, so `restricted` tells how many settled Teams refused it.
  */
 export type RankingNamesState =
-  | { readonly status: "loading" }
+  | {
+      readonly status: "loading";
+      readonly names: RankingNames;
+      readonly restricted: RankingNamesRestriction;
+      readonly pendingTeams: ReadonlySet<string>;
+    }
   | {
       readonly status: "failed";
       readonly names: RankingNames;
       readonly restricted: RankingNamesRestriction;
+      readonly pendingTeams: ReadonlySet<string>;
       readonly retry: () => void;
     }
   | {
@@ -153,7 +163,27 @@ export function rankingNamesRestriction(
 }
 
 export function rankingNamesOf(state: RankingNamesState): RankingNames {
-  return state.status === "loading" ? NO_RANKING_NAMES : state.names;
+  return state.names;
+}
+
+function pendingTeamsOf(state: RankingNamesState): ReadonlySet<string> {
+  return state.status === "ready" ? NO_PENDING_TEAMS : state.pendingTeams;
+}
+
+/** Whether any roster read is still pending, so a name search cannot yet tell who is missing. */
+export function rankingNamesPending(state: RankingNamesState): boolean {
+  return pendingTeamsOf(state).size > 0;
+}
+
+/**
+ * Whether a row's name is still loading: a row with a Team waits only for that Team's roster;
+ * a row without one waits for every roster unless a read roster already names it.
+ */
+export function rankingRowNamePending(state: RankingNamesState, row: RankingRowDto): boolean {
+  const pending = pendingTeamsOf(state);
+  if (pending.size === 0) return false;
+  if (row.teamId !== null) return pending.has(row.teamId);
+  return rankingPlayerName(state.names, row) === undefined;
 }
 
 export type RankingFormatters = {

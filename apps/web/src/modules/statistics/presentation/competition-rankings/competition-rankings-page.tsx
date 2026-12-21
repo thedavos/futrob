@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { RankingUnavailable } from "./competition-rankings-unavailable.tsx";
 import type {
   GetCompetitionRankingsResponse,
   RankingKindDto,
@@ -12,31 +12,37 @@ import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import {
   applyStyles,
   EmptyState,
-  EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
   Tabs,
   TabsContent,
   TabsIndicator,
   TabsList,
   TabsTrigger,
-  TextLink,
 } from "@futrob/ui";
-import emptyRankingsUrl from "@/assets/illustration-empty-standings.webp";
-import accessUrl from "@/assets/illustration-permissions.webp";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
+import {
+  RankingIcon,
+  SoccerBallIcon,
+  TargetIcon,
+  StarIcon,
+  MedalIcon,
+  HandPalmIcon,
+} from "@phosphor-icons/react";
+import {
+  RankingComparison,
+  useRankingComparison,
+  type RankingComparisonControls,
+} from "./competition-rankings-comparison.tsx";
 import { useEffectivePermissions } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { styles } from "./competition-rankings-page.styles.ts";
 import { useCompetitionRankingsQuery, useRankingNames } from "./competition-rankings-queries.ts";
 import { RankingPlayerDetail } from "./competition-rankings-player-detail.tsx";
-import { RankingSummary } from "./competition-rankings-summary.tsx";
+import { RankingHeader, RankingMeta } from "./competition-rankings-summary.tsx";
 import {
-  RankingMeta,
   RankingTable,
   type RankingFilterControls,
   type RankingSelection,
@@ -126,11 +132,17 @@ export function CompetitionRankingsPageView({
   state,
 }: Scope & KindSelection & { readonly state: CompetitionRankingsState }) {
   const { locale, t } = useI18n();
+  const formatters = rankingFormatters(locale);
   const isLoading = state.kind === "loading";
   const loadingMessage = isLoading ? t("competition.rankings.loading") : "";
 
   return (
-    <PageScaffold page="competition.rankings" width="wide">
+    <main {...applyStyles(styles.content)}>
+      <RankingHeader
+        snapshot={state.kind === "ready" ? selectRankingSnapshot(state.data, rankingKind) : null}
+        formatters={formatters}
+        t={t}
+      />
       <LoadingStatus message={loadingMessage} />
       <div aria-busy={isLoading || undefined} {...applyStyles(styles.content)}>
         {(() => {
@@ -142,58 +154,14 @@ export function CompetitionRankingsPageView({
                 <RetryAlert message={t("competition.rankings.error")} retry={state.retry} t={t} />
               );
             case "forbidden":
-              return (
-                <EmptyState>
-                  <EmptyStateIcon>
-                    <img
-                      alt=""
-                      data-outline="none"
-                      decoding="async"
-                      loading="lazy"
-                      src={accessUrl}
-                    />
-                  </EmptyStateIcon>
-                  <EmptyStateCopy>
-                    <EmptyStateTitle>{t("competition.rankings.forbidden.title")}</EmptyStateTitle>
-                    <EmptyStateDescription>
-                      {t("competition.rankings.forbidden.description")}
-                    </EmptyStateDescription>
-                  </EmptyStateCopy>
-                  <EmptyStateActions>
-                    <TextLink
-                      className={styles.exitLink}
-                      render={
-                        <Link
-                          params={{ orgId: organizationId, competitionId }}
-                          to="/orgs/$orgId/competitions/$competitionId"
-                        />
-                      }
-                      text="label"
-                    >
-                      {t("competition.rankings.forbidden.back")}
-                    </TextLink>
-                  </EmptyStateActions>
-                </EmptyState>
-              );
             case "not_found":
               return (
-                <EmptyState>
-                  <EmptyStateIcon>
-                    <img
-                      alt=""
-                      data-outline="none"
-                      decoding="async"
-                      loading="lazy"
-                      src={accessUrl}
-                    />
-                  </EmptyStateIcon>
-                  <EmptyStateCopy>
-                    <EmptyStateTitle>{t("competition.rankings.notFound.title")}</EmptyStateTitle>
-                    <EmptyStateDescription>
-                      {t("competition.rankings.notFound.description")}
-                    </EmptyStateDescription>
-                  </EmptyStateCopy>
-                </EmptyState>
+                <RankingUnavailable
+                  reason={state.kind}
+                  organizationId={organizationId}
+                  competitionId={competitionId}
+                  t={t}
+                />
               );
             case "ready":
               return (
@@ -206,11 +174,12 @@ export function CompetitionRankingsPageView({
                     />
                   ) : null}
                   {state.data.rankings.length === 0 ? (
-                    <NotComputed t={t} />
+                    <RankingEmpty computed={false} t={t} />
                   ) : (
                     <RankingTabs
+                      key={competitionId}
                       data={state.data}
-                      formatters={rankingFormatters(locale)}
+                      formatters={formatters}
                       names={state.names}
                       onRankingKindChange={onRankingKindChange}
                       rankingKind={rankingKind}
@@ -226,10 +195,17 @@ export function CompetitionRankingsPageView({
           }
         })()}
       </div>
-    </PageScaffold>
+    </main>
   );
 }
 
+const icons = {
+  scorer: SoccerBallIcon,
+  assister: TargetIcon,
+  rating: StarIcon,
+  mvp: MedalIcon,
+  goalkeeper: HandPalmIcon,
+};
 function RankingTabs({
   data,
   formatters,
@@ -247,7 +223,17 @@ function RankingTabs({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filters, setFilters] = useState<RankingRowFilters>({ query: "", teamId: null });
   const host = useRankingDetailHost();
-  const selection: RankingSelection = { selectedId, onSelect: setSelectedId };
+  const comparison = useRankingComparison(data, rankingKind);
+  const selection: RankingSelection = {
+    selectedId:
+      selectedId &&
+      data.rankings.some((snapshot) =>
+        snapshot.rows.some((row) => row.playerProfileId === selectedId),
+      )
+        ? selectedId
+        : null,
+    onSelect: setSelectedId,
+  };
   const filterControls: RankingFilterControls = {
     filters,
     onFiltersChange: setFilters,
@@ -265,17 +251,26 @@ function RankingTabs({
         }}
         value={rankingKind}
       >
-        <TabsList aria-label={t("competition.rankings.kinds")} className={styles.tabList}>
-          {RANKING_KINDS.map((kind) => (
-            <TabsTrigger key={kind} value={kind}>
-              {t(RANKING_KIND_COPY[kind].tab)}
-            </TabsTrigger>
-          ))}
+        <TabsList
+          moreLabel={t("common.more")}
+          aria-label={t("competition.rankings.kinds")}
+          className={styles.tabList}
+        >
+          {RANKING_KINDS.map((kind) => {
+            const Icon = icons[kind];
+            return (
+              <TabsTrigger className={styles.tab} key={kind} value={kind}>
+                <Icon aria-hidden size={16} {...applyStyles(styles.tabIcon)} />
+                {t(RANKING_KIND_COPY[kind].tab)}
+              </TabsTrigger>
+            );
+          })}
           <TabsIndicator />
         </TabsList>
         {RANKING_KINDS.map((kind) => (
           <TabsContent className={styles.panel} key={kind} value={kind}>
             <KindPanel
+              comparison={comparison}
               data={data}
               filterControls={filterControls}
               formatters={formatters}
@@ -306,6 +301,7 @@ function RankingTabs({
 }
 
 function KindPanel({
+  comparison,
   data,
   filterControls,
   formatters,
@@ -317,6 +313,7 @@ function KindPanel({
   t,
 }: {
   readonly data: GetCompetitionRankingsResponse;
+  readonly comparison: RankingComparisonControls;
   readonly filterControls: RankingFilterControls;
   readonly formatters: RankingFormatters;
   readonly host: RankingDetailHost;
@@ -330,43 +327,25 @@ function KindPanel({
   // On wide screens the detail stays beside any kind while a player is selected: an empty or
   // not yet computed kind still shows where the player stands in the others.
   const aside =
-    host === "aside" && (rows > 0 || selection.selectedId !== null) ? (
+    host === "aside" && selection.selectedId !== null ? (
       <RankingPlayerDetail
         data={data}
         formatters={formatters}
         host="aside"
         kind={kind}
         names={names}
-        onClose={() => undefined}
+        onClose={() => selection.onSelect(null)}
         selectedId={selection.selectedId}
         t={t}
       />
     ) : null;
   const main = (() => {
-    if (!snapshot) return <NotComputed t={t} />;
-    if (rows === 0) {
-      return (
-        <EmptyState>
-          <EmptyStateIcon>
-            <img
-              alt=""
-              data-outline="none"
-              decoding="async"
-              loading="lazy"
-              src={emptyRankingsUrl}
-            />
-          </EmptyStateIcon>
-          <EmptyStateCopy>
-            <EmptyStateTitle>{t("competition.rankings.empty.title")}</EmptyStateTitle>
-            <EmptyStateDescription>
-              {t("competition.rankings.empty.description")}
-            </EmptyStateDescription>
-          </EmptyStateCopy>
-        </EmptyState>
-      );
-    }
+    if (!snapshot) return <RankingEmpty computed={false} t={t} />;
+    if (rows === 0) return <RankingEmpty computed t={t} />;
     return (
       <RankingTable
+        comparison={comparison && comparison.players.size > 2 ? comparison : null}
+        key={kind}
         filterControls={filterControls}
         formatters={formatters}
         kind={kind}
@@ -379,11 +358,18 @@ function KindPanel({
   })();
   return (
     <>
-      {snapshot && rows > 0 ? (
-        <RankingSummary formatters={formatters} names={names} snapshot={snapshot} t={t} />
+      {snapshot && rows > 0 && comparison ? (
+        <RankingComparison
+          comparison={comparison}
+          data={data}
+          kind={kind}
+          formatters={formatters}
+          names={names}
+          t={t}
+        />
       ) : null}
       {snapshot ? (
-        <RankingMeta formatters={formatters} kind={kind} snapshot={snapshot} t={t} />
+        <RankingMeta formatters={formatters} snapshot={snapshot} names={names} t={t} />
       ) : null}
       {aside ? (
         <div {...applyStyles(styles.workspace)}>
@@ -397,16 +383,23 @@ function KindPanel({
   );
 }
 
-function NotComputed({ t }: { readonly t: Translator }) {
+function RankingEmpty({ computed, t }: { readonly computed: boolean; readonly t: Translator }) {
   return (
-    <EmptyState>
-      <EmptyStateIcon>
-        <img alt="" data-outline="none" decoding="async" loading="lazy" src={emptyRankingsUrl} />
-      </EmptyStateIcon>
+    <EmptyState visual={RankingIcon}>
       <EmptyStateCopy>
-        <EmptyStateTitle>{t("competition.rankings.notComputed.title")}</EmptyStateTitle>
+        <EmptyStateTitle>
+          {t(
+            computed
+              ? "competition.rankings.empty.title"
+              : "competition.rankings.notComputed.title",
+          )}
+        </EmptyStateTitle>
         <EmptyStateDescription>
-          {t("competition.rankings.notComputed.description")}
+          {t(
+            computed
+              ? "competition.rankings.empty.description"
+              : "competition.rankings.notComputed.description",
+          )}
         </EmptyStateDescription>
       </EmptyStateCopy>
     </EmptyState>

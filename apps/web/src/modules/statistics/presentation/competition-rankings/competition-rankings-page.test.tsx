@@ -8,7 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { RankingKindDto } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { CompetitionRankingsRoute } from "./competition-rankings-page.tsx";
-import { rankingsFixture, teamDetailFixture } from "./competition-rankings.fixtures.ts";
+import {
+  rankingsFixture,
+  rankingsWithArrivingTeamFixture,
+  teamDetailFixture,
+} from "./competition-rankings.fixtures.ts";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
@@ -92,6 +96,30 @@ function renderRoute(locale: "es" | "en" = "es", initialKind: RankingKindDto = "
   return queryClient;
 }
 
+/** A roster read that waits until `release` is called. */
+function heldRoster() {
+  let release = () => undefined as void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { released, release };
+}
+
+/** "Player · Team" of each visible row, in order; a pending name reads as its loading label. */
+function nameCells() {
+  return within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => {
+      const cell = within(row).getAllByRole("cell")[1]!;
+      const loading = within(cell).queryByRole("img")?.getAttribute("aria-label");
+      if (loading) return loading;
+      // The identity block (player name, then Team) follows the optional crest.
+      const identity = cell.firstElementChild?.lastElementChild;
+      return [...(identity?.children ?? [])].map((part) => part.textContent).join(" · ");
+    });
+}
+
 /** Refetches every active query and lets the result render. */
 async function refetchAll(queryClient: QueryClient) {
   await act(async () => {
@@ -145,7 +173,7 @@ describe("Competition player rankings", () => {
     serve();
     renderRoute();
 
-    expect(await screen.findByText("Lucía Pérez")).toBeTruthy();
+    expect(await screen.findByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Goleadores" }).getAttribute("aria-selected")).toBe(
       "true",
     );
@@ -162,15 +190,78 @@ describe("Competition player rankings", () => {
       "3",
     ]);
     expect(within(rows[0]!).getByText("Cuervos FC")).toBeTruthy();
-    expect(within(rows[0]!).getAllByRole("cell").at(-1)?.textContent).toBe("9");
+    expect(within(rows[0]!).getAllByRole("cell").at(-2)?.textContent).toBe("9");
     expect(within(rows[2]!).getByText("Sin equipo")).toBeTruthy();
     expect(within(rows[2]!).getByText("Jugador sin nombre visible")).toBeTruthy();
+  });
+
+  it("changes the comparison independently from the detail, search and category", async () => {
+    const user = userEvent.setup();
+    serve();
+    renderRoute();
+    const panel = () => within(screen.getByRole("region", { name: "Cara a cara" }));
+    const table = within(await screen.findByRole("table"));
+    await table.findByText("Lucía Pérez");
+    expect(panel().getByText("Mateo Fernández de la Torre")).toBeTruthy();
+    await user.click(table.getByRole("button", { name: /Comparar como B/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(panel().getByText("Jugador sin nombre visible")).toBeTruthy();
+    expect(panel().getByText(/Sin posición/)).toBeTruthy();
+    await user.type(screen.getByRole("searchbox"), "Mateo");
+    await user.click(screen.getByRole("tab", { name: "Asistencias" }));
+    expect(panel().getByText("Lucía Pérez")).toBeTruthy();
+    expect(panel().getByText("Jugador sin nombre visible")).toBeTruthy();
+    await user.click(
+      within(screen.getByRole("table")).getByRole("button", { name: /Comparar como A/ }),
+    );
+    expect(panel().getByText("Mateo Fernández de la Torre")).toBeTruthy();
+    expect(panel().queryByText("Lucía Pérez")).toBeNull();
+  });
+
+  it("resets the page on a new search and keeps the official positions", async () => {
+    const user = userEvent.setup();
+    const ranking = rankingsFixture.rankings[0]!;
+    const rows = Array.from({ length: 81 }, (_, index) => ({
+      ...ranking.rows[0]!,
+      playerProfileId: index === 0 ? "profile-lucia" : `other-${index}`,
+      position: index + 1,
+      value: 81 - index,
+    }));
+    serve({ rankings: () => Response.json({ rankings: [{ ...ranking, rows }] }) });
+    renderRoute();
+    const table = within(await screen.findByRole("table"));
+    await table.findByText("Lucía Pérez");
+    await user.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByText("11–20 de 81 jugadores")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Página 9" }));
+    expect(screen.getByText("81–81 de 81 jugadores")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Siguiente" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Página 1" }));
+    expect(table.getByText("Lucía Pérez")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Página 3" }));
+    expect(table.queryByText("Lucía Pérez")).toBeNull();
+    await user.type(screen.getByRole("searchbox"), "Lucía");
+    expect(await table.findByText("Lucía Pérez")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Siguiente" })).toBeNull();
+  });
+
+  it("shows an individual ranking without comparison controls for a single player", async () => {
+    const ranking = rankingsFixture.rankings[0]!;
+    serve({
+      rankings: () => Response.json({ rankings: [{ ...ranking, rows: ranking.rows.slice(0, 1) }] }),
+    });
+    renderRoute();
+    const table = within(await screen.findByRole("table"));
+    expect(await table.findByText("Lucía Pérez")).toBeTruthy();
+    expect(table.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Cara a cara" })).toBeNull();
   });
 
   it("summarizes the leader, the margin and the field of the open kind", async () => {
     serve();
     renderRoute();
 
+    await userEvent.click(await screen.findByText("Cómo se calcula"));
     const summary = await screen.findByRole("region", { name: "Resumen del ranking" });
     // Leader and best per-90 rate (9 goals in 450 minutes = 1,8).
     await waitFor(() =>
@@ -193,8 +284,8 @@ describe("Competition player rankings", () => {
     serve();
     renderRoute();
 
-    await screen.findByText("Lucía Pérez");
-    await user.click(screen.getByText("Lucía Pérez"));
+    await screen.findByText("Lucía Pérez", { selector: "td *" });
+    await user.click(screen.getByText("Lucía Pérez", { selector: "td *" }));
 
     const sheet = await screen.findByRole("dialog", { name: "Lucía Pérez" });
     const standings = within(sheet).getAllByRole("listitem");
@@ -214,7 +305,7 @@ describe("Competition player rankings", () => {
 
     await user.click(within(sheet).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const row = screen.getByText("Lucía Pérez").closest("tr");
+    const row = screen.getByText("Lucía Pérez", { selector: "td *" }).closest("tr");
     expect(row?.getAttribute("aria-selected")).toBe("false");
   });
 
@@ -224,9 +315,9 @@ describe("Competition player rankings", () => {
     serve();
     renderRoute();
 
-    await screen.findByText("Mateo Fernández de la Torre");
+    await screen.findByText("Mateo Fernández de la Torre", { selector: "td *" });
     expect(screen.queryByRole("complementary")).toBeNull();
-    await user.click(screen.getByText("Mateo Fernández de la Torre"));
+    await user.click(screen.getByText("Mateo Fernández de la Torre", { selector: "td *" }));
     const dialog = await screen.findByRole("dialog", { name: "Mateo Fernández de la Torre" });
     expect(within(dialog).getByText("Club Atlético Halcones del Pacífico")).toBeTruthy();
     expect(within(dialog).getByText("1.º de 2")).toBeTruthy();
@@ -244,11 +335,9 @@ describe("Competition player rankings", () => {
     });
     renderRoute();
 
-    const prompt = await screen.findByRole("complementary", { name: "Detalle del jugador" });
-    expect(within(prompt).getByText("Selecciona un jugador")).toBeTruthy();
-
-    await screen.findByText("Lucía Pérez");
-    await user.click(screen.getByText("Lucía Pérez"));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await screen.findByText("Lucía Pérez", { selector: "td *" });
+    await user.click(screen.getByText("Lucía Pérez", { selector: "td *" }));
     expect(screen.getByRole("complementary", { name: "Lucía Pérez" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
 
@@ -267,6 +356,8 @@ describe("Competition player rankings", () => {
     await user.click(screen.getByRole("tab", { name: "Porteros" }));
     expect(screen.getByText("Aún no hay rankings")).toBeTruthy();
     expect(within(currentKind()!).getByText("Sin calcular")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
   });
 
   it("waits for names before searching instead of announcing no matches", async () => {
@@ -304,6 +395,7 @@ describe("Competition player rankings", () => {
     serve();
     renderRoute("es", "goalkeeper");
 
+    await userEvent.click(await screen.findByText("Cómo se calcula"));
     const summary = await screen.findByRole("region", { name: "Resumen del ranking" });
     expect(within(summary).getByText("No aplica")).toBeTruthy();
     expect(
@@ -316,7 +408,7 @@ describe("Competition player rankings", () => {
     serve();
     renderRoute();
 
-    await screen.findByText("Lucía Pérez");
+    await screen.findByText("Lucía Pérez", { selector: "td *" });
     const search = screen.getByRole("searchbox", { name: "Buscar jugador" });
     await user.type(search, "mateo");
     const table = screen.getByRole("table", { name: "Ranking de goleadores" });
@@ -339,7 +431,7 @@ describe("Competition player rankings", () => {
     renderRoute("en");
 
     const scorers = await screen.findByRole("tab", { name: "Top scorers" });
-    await screen.findByText("Lucía Pérez");
+    await screen.findByText("Lucía Pérez", { selector: "td *" });
     scorers.focus();
     await user.keyboard("{ArrowRight}{ArrowRight}{Enter}");
 
@@ -388,8 +480,10 @@ describe("Competition player rankings", () => {
     const fetch = serve({ allowed: ["statistics.read"] });
     renderRoute();
 
-    expect(await screen.findByText("Lucía Pérez")).toBeTruthy();
-    expect(screen.getByText("Club Atlético Halcones del Pacífico")).toBeTruthy();
+    expect(await screen.findByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
+    expect(
+      screen.getByText("Club Atlético Halcones del Pacífico", { selector: "td *" }),
+    ).toBeTruthy();
     const rosterPaths = fetch.mock.calls
       .map(([input]) => new URL(String(input), "https://web.test").pathname)
       .filter((path) => path.includes("team-management"))
@@ -415,8 +509,8 @@ describe("Competition player rankings", () => {
     });
     const queryClient = renderRoute();
 
-    expect(await screen.findByText("Lucía Pérez")).toBeTruthy();
-    expect(screen.getByText("Cuervos FC")).toBeTruthy();
+    expect(await screen.findByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
+    expect(screen.getByText("Cuervos FC", { selector: "td *" })).toBeTruthy();
     expect(
       screen.getByText(
         "Tu acceso no incluye algunas plantillas, así que no mostramos los nombres de esos equipos ni de sus jugadores.",
@@ -450,7 +544,9 @@ describe("Competition player rankings", () => {
         "Tu acceso no incluye las plantillas, así que no mostramos nombres de jugadores ni equipos.",
       ),
     ).toBeTruthy();
-    expect(screen.getAllByText("Jugador sin nombre visible")).toHaveLength(3);
+    expect(
+      within(screen.getByRole("table")).getAllByText("Jugador sin nombre visible"),
+    ).toHaveLength(3);
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 
@@ -475,14 +571,14 @@ describe("Competition player rankings", () => {
     ).toBeTruthy();
     rosterFails = false;
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Lucía Pérez")).toBeTruthy();
+    expect(await screen.findByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
   });
 
   it("never brings back denied rankings when a refusal is followed by a failure", async () => {
     let next: () => Response = () => Response.json(rankingsFixture);
     serve({ rankings: () => next() });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Lucía Pérez")).toBeTruthy();
+    expect(await screen.findByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
 
     next = () => failure(403, "statistics.read_forbidden");
     await refetchAll(queryClient);
@@ -505,7 +601,7 @@ describe("Competition player rankings", () => {
     let next: () => Response = () => Response.json(rankingsFixture);
     serve({ rankings: () => next() });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Lucía Pérez")).toBeTruthy();
+    expect(await screen.findByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
 
     next = () => failure(503, "api.unavailable");
     await refetchAll(queryClient);
@@ -514,7 +610,7 @@ describe("Competition player rankings", () => {
         "No pudimos actualizar los rankings. Mostramos los últimos datos cargados.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText("Lucía Pérez")).toBeTruthy();
+    expect(screen.getByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
 
     next = () => Response.json(rankingsFixture);
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
@@ -525,7 +621,7 @@ describe("Competition player rankings", () => {
         ),
       ).toBeNull(),
     );
-    expect(screen.getByText("Lucía Pérez")).toBeTruthy();
+    expect(screen.getByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
   });
 
   it("keeps a cached empty result only with an explicit refresh failure", async () => {
@@ -548,7 +644,7 @@ describe("Competition player rankings", () => {
     let roster: (teamId: string) => Response = (teamId) => Response.json(teamDetailFixture(teamId));
     serve({ roster: (teamId) => roster(teamId) });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Lucía Pérez")).toBeTruthy();
+    expect(await screen.findByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
 
     roster = () => failure(403, "teams.roster_forbidden");
     await refetchAll(queryClient);
@@ -560,6 +656,162 @@ describe("Competition player rankings", () => {
     await refetchAll(queryClient);
     expect(screen.queryByText("Lucía Pérez")).toBeNull();
     expect(screen.queryByText("Cuervos FC")).toBeNull();
-    expect(screen.getAllByText("Jugador sin nombre visible")).toHaveLength(3);
+    expect(
+      within(screen.getByRole("table")).getAllByText("Jugador sin nombre visible"),
+    ).toHaveLength(3);
+  });
+  it("keeps resolved names while only a newly ranked Team's roster loads", async () => {
+    const lobos = heldRoster();
+    let rankings = rankingsFixture;
+    serve({
+      rankings: () => Response.json(rankings),
+      roster: async (teamId) => {
+        if (teamId === "team-lobos") await lobos.released;
+        return Response.json(teamDetailFixture(teamId));
+      },
+    });
+    const queryClient = renderRoute();
+    expect(await screen.findByText("Lucía Pérez", { selector: "td *" })).toBeTruthy();
+
+    rankings = rankingsWithArrivingTeamFixture;
+    await refetchAll(queryClient);
+
+    // Resolved Teams keep their names; the new Team's row and the row without a Team (any
+    // roster could still name it) wait, and nothing is named from an id.
+    await waitFor(() => expect(nameCells()).toHaveLength(4));
+    expect(nameCells()).toEqual([
+      "Lucía Pérez · Cuervos FC",
+      "Mateo Fernández de la Torre · Club Atlético Halcones del Pacífico",
+      "Cargando nombre",
+      "Cargando nombre",
+    ]);
+    // The summary keeps naming the resolved leader, runner-up and best per-90 rate.
+    const summary = screen.getByRole("region", { name: "Resumen del ranking" });
+    expect(within(summary).getAllByText("Lucía Pérez · Cuervos FC")).toHaveLength(2);
+    expect(
+      within(summary).getByText(
+        "Sobre Mateo Fernández de la Torre · Club Atlético Halcones del Pacífico",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/team-lobos|profile-tomas/)).toBeNull();
+    expect(screen.queryByText("Equipo sin nombre visible")).toBeNull();
+
+    const user = userEvent.setup();
+    const pending = within(screen.getByRole("table")).getAllByRole("img", {
+      name: "Cargando nombre",
+    });
+    await user.click(pending[1]!);
+    expect(await screen.findByRole("dialog", { name: "Cargando nombre" })).toBeTruthy();
+    lobos.release();
+    expect(await screen.findByRole("dialog", { name: "Tomás Rivas" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText("Tomás Rivas", { selector: "td *" })).toBeTruthy();
+    expect(nameCells()).toEqual([
+      "Lucía Pérez · Cuervos FC",
+      "Mateo Fernández de la Torre · Club Atlético Halcones del Pacífico",
+      "Jugador sin nombre visible · Sin equipo",
+      "Tomás Rivas · Lobos del Sur",
+    ]);
+  });
+
+  it("keeps other Teams' names while a missing roster read loads again", async () => {
+    let halcones: ReturnType<typeof heldRoster> | null = null;
+    serve({
+      roster: async (teamId) => {
+        if (teamId === "team-halcones" && halcones) await halcones.released;
+        return Response.json(teamDetailFixture(teamId));
+      },
+    });
+    const queryClient = renderRoute();
+    expect(
+      await screen.findByText("Mateo Fernández de la Torre", { selector: "td *" }),
+    ).toBeTruthy();
+
+    halcones = heldRoster();
+    await act(async () => {
+      void queryClient.resetQueries({
+        queryKey: [
+          "statistics",
+          "competition-rankings",
+          "org-1",
+          "competition-1",
+          "roster",
+          "team-halcones",
+        ],
+      });
+    });
+
+    await waitFor(() =>
+      expect(nameCells()).toEqual([
+        "Lucía Pérez · Cuervos FC",
+        "Cargando nombre",
+        "Cargando nombre",
+      ]),
+    );
+    expect(screen.queryByText("Club Atlético Halcones del Pacífico")).toBeNull();
+
+    halcones.release();
+    expect(
+      await screen.findByText("Mateo Fernández de la Torre", { selector: "td *" }),
+    ).toBeTruthy();
+  });
+
+  it("never names rows from a roster answered for another Team or competition", async () => {
+    serve({
+      roster: (teamId) => {
+        const detail = teamDetailFixture(teamId);
+        if (teamId === "team-halcones") {
+          return Response.json({
+            ...detail,
+            entry: { ...detail.entry, competitionId: "competition-2" },
+          });
+        }
+        if (teamId === "team-cuervos") return Response.json(teamDetailFixture("team-lobos"));
+        return Response.json(detail);
+      },
+    });
+    renderRoute();
+
+    await waitFor(() =>
+      expect(nameCells()).toEqual([
+        "Jugador sin nombre visible · Equipo sin nombre visible",
+        "Jugador sin nombre visible · Equipo sin nombre visible",
+        "Jugador sin nombre visible · Sin equipo",
+      ]),
+    );
+    expect(screen.queryByText(/Mateo|Halcones|Lobos|Tomás/)).toBeNull();
+  });
+
+  it("keeps a failed roster's retry and the resolved names while a new Team loads", async () => {
+    const lobos = heldRoster();
+    let rankings = rankingsFixture;
+    serve({
+      rankings: () => Response.json(rankings),
+      roster: async (teamId) => {
+        if (teamId === "team-halcones") return failure(503, "api.unavailable");
+        if (teamId === "team-lobos") await lobos.released;
+        return Response.json(teamDetailFixture(teamId));
+      },
+    });
+    const queryClient = renderRoute();
+    expect(
+      await screen.findByText("No pudimos cargar los nombres de jugadores y equipos."),
+    ).toBeTruthy();
+
+    rankings = rankingsWithArrivingTeamFixture;
+    await refetchAll(queryClient);
+
+    await waitFor(() => expect(nameCells()).toHaveLength(4));
+    expect(nameCells()).toEqual([
+      "Lucía Pérez · Cuervos FC",
+      "Jugador sin nombre visible · Equipo sin nombre visible",
+      "Cargando nombre",
+      "Cargando nombre",
+    ]);
+    expect(screen.getByText("No pudimos cargar los nombres de jugadores y equipos.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+    lobos.release();
+    expect(await screen.findByText("Tomás Rivas", { selector: "td *" })).toBeTruthy();
   });
 });

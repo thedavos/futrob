@@ -110,11 +110,13 @@ const MEMBERS = new Map<string, readonly FixtureMember[]>([
     ],
   ],
   ["team-halcones", [{ id: "profile-mateo", name: "Mateo Fernández de la Torre" }]],
+  ["team-lobos", [{ id: "profile-tomas", name: "Tomás Rivas" }]],
 ]);
 
 const TEAM_NAMES = new Map<string, string>([
   ["team-cuervos", "Cuervos FC"],
   ["team-halcones", "Club Atlético Halcones del Pacífico"],
+  ["team-lobos", "Lobos del Sur"],
 ]);
 
 export function teamDetailFixture(teamId: string): CompetitionTeamManagementDetailResponse {
@@ -157,9 +159,32 @@ export function teamDetailFixture(teamId: string): CompetitionTeamManagementDeta
   };
 }
 
-export const rankingNamesFixture: RankingNames = rankingNamesFromTeams(
-  [...TEAM_NAMES.keys()].map((teamId) => teamDetailFixture(teamId)),
-);
+export const rankingNamesFixture: RankingNames = rankingNamesFromTeams([
+  teamDetailFixture("team-cuervos"),
+  teamDetailFixture("team-halcones"),
+]);
+
+/** The scorer ranking after a refresh adds `team-lobos`, a Team no roster read has seen yet. */
+export const rankingsWithArrivingTeamFixture: GetCompetitionRankingsResponse = {
+  rankings: rankingsFixture.rankings.map((ranking) =>
+    ranking.kind === "scorer"
+      ? {
+          ...ranking,
+          rows: [
+            ...ranking.rows,
+            {
+              position: 4,
+              playerProfileId: "profile-tomas",
+              teamId: "team-lobos",
+              value: 3,
+              matchesPlayed: 4,
+              minutes: 360,
+            },
+          ],
+        }
+      : ranking,
+  ),
+};
 
 /** Only Cuervos' roster resolved: Halcones refused its roster read. */
 export const rankingNamesCuervosOnlyFixture: RankingNames = rankingNamesFromTeams([

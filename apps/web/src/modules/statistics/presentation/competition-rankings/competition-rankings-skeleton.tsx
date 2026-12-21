@@ -16,7 +16,7 @@ import { RANKING_KIND_COPY, RANKING_KINDS } from "./competition-rankings-view.ts
 
 const SKELETON_ROWS = Array.from({ length: 6 }, (_, index) => index);
 
-/** Layout-matched bones for the rankings page: kind tabs, KPI summary, criterion meta and rows. */
+/** Layout-matched bones for the rankings page: kind tabs, comparison, criterion meta and rows. */
 export function CompetitionRankingsSkeleton({
   rankingKind,
   t,
@@ -34,7 +34,7 @@ export function CompetitionRankingsSkeleton({
         ))}
       </div>
       <div {...applyStyles(styles.panel)}>
-        <Skeleton {...applyStyles(styles.skeletonKpis)} />
+        <Skeleton {...applyStyles(styles.skeletonComparison)} />
         <div {...applyStyles(styles.meta)}>
           <Skeleton {...applyStyles(styles.skeletonBadge)} />
           <span {...applyStyles(typography.caption, styles.metaStrong)}>
@@ -43,10 +43,10 @@ export function CompetitionRankingsSkeleton({
           <Skeleton {...applyStyles(styles.skeletonMetaValue)} />
         </div>
         <div {...applyStyles(styles.tableSection)}>
-          <Table containerTabIndex={-1} dense {...applyStyles(styles.table)}>
+          <Table containerTabIndex={-1} dense className={styles.table}>
             <TableHeader>
               <TableRow>
-                <TableHead align="end" scope="col" {...applyStyles(styles.position)}>
+                <TableHead align="end" scope="col" className={styles.position}>
                   <abbr
                     {...applyStyles(styles.abbr)}
                     title={t("competition.rankings.column.positionTitle")}
@@ -55,7 +55,7 @@ export function CompetitionRankingsSkeleton({
                   </abbr>
                 </TableHead>
                 <TableHead scope="col">{t("competition.rankings.column.player")}</TableHead>
-                <TableHead align="end" scope="col" {...applyStyles(styles.secondaryHead)}>
+                <TableHead align="end" scope="col" className={styles.secondaryHead}>
                   <abbr
                     {...applyStyles(styles.abbr)}
                     title={t("competition.rankings.column.matchesTitle")}
@@ -63,7 +63,7 @@ export function CompetitionRankingsSkeleton({
                     {t("competition.rankings.column.matches")}
                   </abbr>
                 </TableHead>
-                <TableHead align="end" scope="col" {...applyStyles(styles.secondaryHead)}>
+                <TableHead align="end" scope="col" className={[styles.secondaryHead, styles.extra]}>
                   <abbr
                     {...applyStyles(styles.abbr)}
                     title={t("competition.rankings.column.minutesTitle")}
@@ -71,7 +71,7 @@ export function CompetitionRankingsSkeleton({
                     {t("competition.rankings.column.minutes")}
                   </abbr>
                 </TableHead>
-                <TableHead align="end" scope="col" {...applyStyles(styles.metricHead)}>
+                <TableHead align="end" scope="col" className={styles.metricHead}>
                   {t(RANKING_KIND_COPY[rankingKind].metric)}
                 </TableHead>
               </TableRow>
@@ -79,7 +79,7 @@ export function CompetitionRankingsSkeleton({
             <TableBody>
               {SKELETON_ROWS.map((index) => (
                 <TableRow key={index}>
-                  <TableCell align="end" {...applyStyles(styles.position)}>
+                  <TableCell align="end" className={styles.position}>
                     <Skeleton {...applyStyles(styles.skeletonPosition)} />
                   </TableCell>
                   <TableCell>
@@ -88,13 +88,13 @@ export function CompetitionRankingsSkeleton({
                       <Skeleton {...applyStyles(styles.skeletonTeam)} />
                     </div>
                   </TableCell>
-                  <TableCell align="end" {...applyStyles(styles.secondary)}>
+                  <TableCell align="end" className={styles.secondary}>
                     <Skeleton {...applyStyles(styles.skeletonNumeric)} />
                   </TableCell>
-                  <TableCell align="end" {...applyStyles(styles.secondary)}>
+                  <TableCell align="end" className={[styles.secondary, styles.extra]}>
                     <Skeleton {...applyStyles(styles.skeletonNumeric)} />
                   </TableCell>
-                  <TableCell align="end" {...applyStyles(styles.metric)}>
+                  <TableCell align="end" className={styles.metric}>
                     <Skeleton {...applyStyles(styles.skeletonMetric)} />
                   </TableCell>
                 </TableRow>

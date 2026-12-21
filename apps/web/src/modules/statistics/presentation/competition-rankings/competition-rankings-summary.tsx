@@ -1,13 +1,24 @@
 import type { RankingRowDto, RankingSnapshotDto } from "@futrob/api-contracts";
 import { rankingBestPer90, rankingHasPer90, rankingLeader } from "@futrob/sdk";
-import { CrownSimpleIcon, GaugeIcon, TrendUpIcon, UsersThreeIcon } from "@phosphor-icons/react";
-import { StatHint } from "@futrob/ui";
+import {
+  ClockIcon,
+  SealCheckIcon,
+  CaretDownIcon,
+  CrownSimpleIcon,
+  GaugeIcon,
+  TrendUpIcon,
+  UsersThreeIcon,
+} from "@phosphor-icons/react";
+import { applyStyles, PageHeaderTitle, typography, StatHint } from "@futrob/ui";
+import { styles } from "./competition-rankings-page.styles.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
 import {
+  RANKING_KIND_COPY,
   formatRankingValue,
   rankingNamesOf,
   rankingPlayerName,
+  rankingRowNamePending,
   rankingTeamIds,
   type RankingFormatters,
   type RankingNamesState,
@@ -17,7 +28,7 @@ import {
  * Leader, margin, field and best per-90 rate of the selected kind, in the profile stat
  * composition (`design.md` §Composición Stat perfil: muted icon + value + context hint).
  */
-export function RankingSummary({
+function RankingSummary({
   formatters,
   names,
   snapshot,
@@ -112,8 +123,8 @@ function playerWithTeam(
   row: RankingRowDto,
   t: Translator,
 ): string | null {
-  // While rosters load the hint waits instead of flashing the unnamed copy.
-  if (names.status === "loading") return null;
+  // While the row's roster loads the hint waits instead of flashing the unnamed copy.
+  if (rankingRowNamePending(names, row)) return null;
   const resolved = rankingNamesOf(names);
   const player = rankingPlayerName(resolved, row) ?? t("competition.rankings.player.unnamed");
   const team =
@@ -121,4 +132,87 @@ function playerWithTeam(
       ? t("competition.rankings.team.none")
       : (resolved.teams.get(row.teamId) ?? t("competition.rankings.team.unnamed"));
   return t("competition.rankings.summary.join", { first: player, second: team });
+}
+
+type MetaProps = {
+  readonly snapshot: RankingSnapshotDto;
+  readonly formatters: RankingFormatters;
+  readonly t: Translator;
+};
+
+export function RankingHeader({
+  snapshot,
+  formatters,
+  t,
+}: Omit<MetaProps, "snapshot"> & { readonly snapshot: RankingSnapshotDto | null }) {
+  return (
+    <header {...applyStyles(styles.header)}>
+      <div>
+        <div {...applyStyles(styles.title)}>
+          <PageHeaderTitle>{t("pages.competition.rankings.title")}</PageHeaderTitle>
+          {snapshot ? (
+            <span {...applyStyles(typography.caption, styles.official)}>
+              <SealCheckIcon size={16} aria-hidden />
+              {t("competition.rankings.officialBadge")}
+            </span>
+          ) : null}
+        </div>
+        {snapshot?.rows.length ? (
+          <div {...applyStyles(typography.caption, styles.subtle)}>
+            {t("competition.rankings.field", {
+              players: formatters.integer.format(snapshot.rows.length),
+              teams: formatters.integer.format(rankingTeamIds(snapshot).length),
+            })}
+          </div>
+        ) : null}
+      </div>
+      {snapshot ? (
+        <time {...applyStyles(typography.caption, styles.time)} dateTime={snapshot.updatedAt}>
+          <ClockIcon size={14} aria-hidden />
+          {t("competition.rankings.meta.updated", {
+            time: formatters.updatedAt.format(new Date(snapshot.updatedAt)),
+          })}
+        </time>
+      ) : null}
+    </header>
+  );
+}
+
+export function RankingMeta(props: MetaProps & { readonly names: RankingNamesState }) {
+  const { snapshot, t, formatters } = props;
+  return (
+    <div
+      role="group"
+      aria-label={t("competition.rankings.meta.label")}
+      {...applyStyles(styles.criteria)}
+    >
+      <span {...applyStyles(typography.caption, styles.rule)}>
+        <UsersThreeIcon size={16} aria-hidden {...applyStyles(styles.users)} />
+        {t("competition.rankings.eligibility", {
+          matches: snapshot.eligibility.minimumMatches,
+          percent: formatters.percent.format(snapshot.eligibility.minimumTeamMinutesRatio),
+        })}
+      </span>
+      <details {...applyStyles(styles.details)}>
+        <summary {...applyStyles(typography.caption, styles.disclosure)}>
+          {t("competition.rankings.how")}
+          <CaretDownIcon aria-hidden size={14} />
+        </summary>
+        <div {...applyStyles(styles.expanded)}>
+          <span {...applyStyles(typography.body, styles.metaStrong)}>
+            {t(RANKING_KIND_COPY[snapshot.kind].criterion)}
+          </span>
+          <time
+            {...applyStyles(typography.caption, styles.mobileTime)}
+            dateTime={snapshot.updatedAt}
+          >
+            {t("competition.rankings.meta.updated", {
+              time: formatters.updatedAt.format(new Date(snapshot.updatedAt)),
+            })}
+          </time>
+          {snapshot.rows.length ? <RankingSummary {...props} /> : null}
+        </div>
+      </details>
+    </div>
+  );
 }
