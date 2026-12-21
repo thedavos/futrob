@@ -1,5 +1,5 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
-import { isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, customSession } from "better-auth/plugins";
 import type { ActorProvisionerPort } from "@futrob/identity";
@@ -7,7 +7,7 @@ import type { ClockPort, IdGeneratorPort } from "@futrob/shared-kernel";
 import type { AuthEnv } from "../../auth-env.ts";
 import { CLIENT_IP_HEADER } from "../../client-ip.ts";
 import { authSchema } from "./drizzle-schema.ts";
-import type { AuthDb } from "./database.ts";
+import { authPoolTimeout, type AuthDb } from "./database.ts";
 import {
   betterAuthSubject,
   createPostgresActorProvisioner,
@@ -114,11 +114,45 @@ export function createAuthErrorHandler(
   };
 }
 
+// Better Auth converts a failed lookup into FAILED_TO_GET_SESSION before Hono
+// sees the error. Wrap only this request's read, never the shared adapter or
+// the rest of the endpoint (rate limiting, cookie renewal and session writes).
+function createSessionReadHandler(reportDefect: (cause: Error) => void) {
+  return createAuthMiddleware(async (ctx) => {
+    const request = ctx.request;
+    if (request?.method !== "GET") return;
+    const adapter = ctx.context.internalAdapter;
+    ctx.context.internalAdapter = {
+      ...adapter,
+      async findSession(...args) {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await adapter.findSession(...args);
+          } catch (cause) {
+            const reason = authPoolTimeout(cause);
+            if (!reason || !(cause instanceof Error)) throw cause;
+            if (attempt === 0 && reason === "connect_timeout" && !request.signal.aborted) {
+              console.warn(JSON.stringify({ event: "auth.session.retry", reason }));
+              continue;
+            }
+            console.error(JSON.stringify({ event: "auth.session.unavailable", reason }));
+            reportDefect(cause);
+            throw new APIError(
+              "SERVICE_UNAVAILABLE",
+              { code: "auth.unavailable", messageKey: "errors.auth.unavailable", cause },
+              { "Cache-Control": "no-store" },
+            );
+          }
+        }
+      },
+    };
+  });
+}
+
 /**
  * Better Auth instance bound to the product Postgres (ADR-0021). The server
  * builds one per process over a shared pool.
  *
- * The server hands Better Auth plain fetch requests, so only `bearer()` is enabled.
  * Cookies are set/read by Better Auth core on the Request/Response.
  *
  * `get-session` also returns the resolved `actorId` so web/BFF never query
@@ -256,6 +290,17 @@ export function createAuth(input: {
       input.reportDefect,
     ),
     plugins: [
+      {
+        id: "futrob-session-read",
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => ctx.path === "/get-session",
+              handler: createSessionReadHandler(input.reportDefect),
+            },
+          ],
+        },
+      },
       // `bearer()` lets native clients (apps/mobile) present the session token
       // via `Authorization: Bearer <token>`; browsers keep using cookies.
       bearer(),

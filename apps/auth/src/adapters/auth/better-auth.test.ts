@@ -6,6 +6,7 @@ import type { ActorProvisionerPort } from "@futrob/identity";
 import { CREDENTIAL_IDENTITY_PROVIDER } from "@futrob/identity";
 import { applySentryEventPolicy, sentryV10DataCollection } from "@futrob/logger";
 import { asActorId } from "@futrob/shared-kernel";
+import { createAuthApp } from "../../app.ts";
 import {
   createActorProvisioningHooks,
   createAuth,
@@ -109,6 +110,89 @@ describe("createAuthErrorHandler", () => {
     handler.onError(new APIError("TOO_MANY_REQUESTS"));
     expect(reportDefect).not.toHaveBeenCalled();
   });
+});
+
+describe("HTTP session reads through Better Auth", () => {
+  const timeout = "Connection terminated due to connection timeout";
+
+  it.each([
+    [timeout, false, 200, 2, false],
+    [timeout, true, 503, 1, true],
+    [timeout, true, 503, 2, false],
+    ["timeout exceeded when trying to connect", true, 503, 1, false],
+    ["unexpected database failure", true, 500, 1, false],
+  ] as const)(
+    "handles %s (persistent %s) with status %i (%i reads, aborted %s)",
+    async (message, persistent, status, calls, aborted) => {
+      const reportDefect = vi.fn();
+      const client = {
+        query: async () => ({ rows: [], fields: [], rowCount: 0 }),
+      } as unknown as Client;
+      const auth = createAuth({
+        db: createAuthDb(client),
+        env: {
+          BETTER_AUTH_SECRET: "synthetic-secret-with-at-least-32-characters",
+          BETTER_AUTH_URL: "http://localhost:8788",
+          BETTER_AUTH_TRUSTED_ORIGINS: ["http://localhost:3000"],
+        },
+        clock: { now: () => new Date("2026-01-01T00:00:00Z") },
+        ids: { generate: () => "id-1" },
+        reportDefect,
+      });
+      const adapter = (await auth.$context).internalAdapter;
+      const failure = new Error("Failed query", { cause: new Error(message) });
+      const read = vi.spyOn(adapter, "findSession").mockRejectedValueOnce(failure);
+      if (persistent) read.mockRejectedValue(failure);
+      else {
+        const now = new Date("2026-01-01T00:00:00Z");
+        read.mockResolvedValue({
+          session: {
+            id: "session-1",
+            userId: "user-1",
+            token: "synthetic-session",
+            createdAt: now,
+            updatedAt: now,
+            expiresAt: new Date("2099-01-01T00:00:00Z"),
+          },
+          user: {
+            id: "user-1",
+            name: "Player",
+            email: "player@example.test",
+            emailVerified: true,
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
+      }
+      const handleAuth = vi.fn((request: Request) => auth.handler(request));
+      const app = createAuthApp({
+        handleAuth,
+        checkHealth: async () => true,
+        clientIp: { trustedHeader: "x-real-ip" },
+        reportDefect,
+      });
+      const response = await app.request("http://localhost:8788/api/auth/get-session", {
+        headers: { authorization: "Bearer synthetic-session" },
+        signal: aborted ? AbortSignal.abort() : undefined,
+      });
+      expect(response.status).toBe(status);
+      expect(read).toHaveBeenCalledTimes(calls);
+      expect(handleAuth).toHaveBeenCalledOnce();
+      if (status === 503) {
+        expect(reportDefect).toHaveBeenCalledOnce();
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        expect(await response.json()).toEqual({
+          code: "auth.unavailable",
+          messageKey: "errors.auth.unavailable",
+        });
+      }
+      if (status === 200) {
+        expect(await response.json()).toMatchObject({ user: { id: "user-1" } });
+        expect(read.mock.calls[1]).toEqual(read.mock.calls[0]);
+      }
+      expect(adapter.findSession).toBe(read);
+    },
+  );
 });
 
 describe("sign-in query defects", () => {

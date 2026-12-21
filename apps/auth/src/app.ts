@@ -212,18 +212,7 @@ export function createAuthApp(deps: AuthAppDeps) {
       c.env?.incoming?.socket.remoteAddress,
       deps.clientIp,
     );
-    const forwarded = withClientIp(request, ip);
-    if (!isSessionCheck(c.req)) {
-      return deps.handleAuth(forwarded);
-    }
-    try {
-      return await deps.handleAuth(forwarded);
-    } catch (cause) {
-      // One fresh session check if opening a socket failed. A full pool needs less load.
-      if (forwarded.signal.aborted || authPoolTimeout(cause) !== "connect_timeout") throw cause;
-      console.warn(JSON.stringify({ event: "auth.session.retry", reason: "connect_timeout" }));
-      return deps.handleAuth(forwarded);
-    }
+    return deps.handleAuth(withClientIp(request, ip));
   });
 
   app.notFound(() => new Response(null, { status: 404 }));
