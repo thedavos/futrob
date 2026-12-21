@@ -213,7 +213,7 @@ function ExampleCard({
   readonly children: ReactNode;
 }) {
   return (
-    <Card aria-label={label} role="figure" {...applyStyles(styles.example)}>
+    <Card aria-label={label} {...applyStyles(styles.example)}>
       {children}
     </Card>
   );

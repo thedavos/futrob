@@ -12,7 +12,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import {
   onboardingHandoffFromSearch,
@@ -116,11 +116,11 @@ function renderSection() {
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   return render(
-    <I18nProvider initialLocale="es">
+    <PresentationTestProvider initialLocale="es">
       <QueryTestProvider>
         <RouterProvider router={router} />
       </QueryTestProvider>
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
 }
 

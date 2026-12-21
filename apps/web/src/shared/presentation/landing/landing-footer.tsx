@@ -1,5 +1,6 @@
 "use client";
 
+import { navigationLink } from "@/shared/presentation/navigation-link.styles.ts";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Caption, Logo, TextLink } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
@@ -71,7 +72,7 @@ const styles = stylex.create({
     padding: 0,
     display: "flex",
     flexDirection: "column",
-    rowGap: "0.5rem",
+    rowGap: 0,
   },
   legal: {
     minWidth: 0,
@@ -99,7 +100,7 @@ const styles = stylex.create({
       [media.sm]: "flex-end",
     },
     columnGap: "1rem",
-    rowGap: "0.5rem",
+    rowGap: 0,
   },
 });
 
@@ -132,13 +133,21 @@ export function LandingFooter() {
           <ul {...applyStyles(styles.navList)}>
             {PRODUCT_LINKS.map((item) => (
               <li key={item.id}>
-                <TextLink render={<Link hash={item.hash} to="/" />} text="caption">
+                <TextLink
+                  className={navigationLink.target}
+                  render={<Link hash={item.hash} to="/" />}
+                  text="caption"
+                >
                   {t(item.label)}
                 </TextLink>
               </li>
             ))}
             <li>
-              <TextLink render={<Link to="/pricing" />} text="caption">
+              <TextLink
+                className={navigationLink.target}
+                render={<Link to="/pricing" />}
+                text="caption"
+              >
                 {t("landing.nav.pricing")}
               </TextLink>
             </li>
@@ -147,7 +156,12 @@ export function LandingFooter() {
         <div {...applyStyles(styles.legal)}>
           <nav aria-label={t("legal.nav.aria")} {...applyStyles(styles.legalNav)}>
             {legalNavItems(t).map((item) => (
-              <TextLink key={item.id} render={<Link to={item.href} />} text="caption">
+              <TextLink
+                className={navigationLink.target}
+                key={item.id}
+                render={<Link to={item.href} />}
+                text="caption"
+              >
                 {item.label}
               </TextLink>
             ))}

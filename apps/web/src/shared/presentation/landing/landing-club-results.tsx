@@ -110,7 +110,6 @@ function ClubRow({ club }: { readonly club: ExternalClubDto }) {
     >
       <ClubCrestAvatar
         className={crest.className}
-        framed={!club.imageUrl}
         imageUrl={club.imageUrl}
         name={club.name}
         style={crest.style}

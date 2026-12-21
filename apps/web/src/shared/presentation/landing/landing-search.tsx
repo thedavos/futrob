@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
+import { navigationLink } from "@/shared/presentation/navigation-link.styles.ts";
 import * as stylex from "@stylexjs/stylex";
 import {
   asEaSearchPlatform,
@@ -411,7 +412,11 @@ export function LandingSearch() {
 
       <div {...applyStyles(styles.organizer)}>
         <Caption>{t("landing.search.organizerPrompt")}</Caption>
-        <TextLink render={<Link search={ORGANIZER_SIGNUP_SEARCH} to="/signup" />} text="caption">
+        <TextLink
+          className={navigationLink.target}
+          render={<Link search={ORGANIZER_SIGNUP_SEARCH} to="/signup" />}
+          text="caption"
+        >
           {t("landing.search.organizerCta")}
         </TextLink>
       </div>

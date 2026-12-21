@@ -10,6 +10,7 @@ import type { ParameterlessMessageKey as MessageKey } from "@/shared/presentatio
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LandingActions, LandingSection } from "@/shared/presentation/landing/landing-section.tsx";
 import { PricingPlanGrid } from "./pricing-plan-grid.tsx";
+import { PricingPlayerPlus } from "./pricing-player-plus.tsx";
 
 const INTEGRITY_ITEMS = [
   "pricing.integrity.selection",
@@ -47,7 +48,7 @@ const styles = stylex.create({
   },
 });
 
-/** Public pricing from the catalog data; no purchase until payments exist (ADR-0025). */
+/** Public organization plans and the separate personal beta. */
 export function PricingPage({ plans }: { readonly plans: readonly OrganizationPlan[] | null }) {
   const { t } = useI18n();
   return (
@@ -59,11 +60,7 @@ export function PricingPage({ plans }: { readonly plans: readonly OrganizationPl
         title={t("pricing.title")}
       >
         <PricingPlanGrid label={t("pricing.title")} plans={plans} />
-      </LandingSection>
-      <LandingSection title={t("plus.title")} subtitle={t("plus.offer")} layout="stacked">
-        <LandingActions>
-          <Button render={<Link to="/player/statistics" />}>{t("plus.request")}</Button>
-        </LandingActions>
+        <PricingPlayerPlus />
       </LandingSection>
       <LandingSection
         copy={
