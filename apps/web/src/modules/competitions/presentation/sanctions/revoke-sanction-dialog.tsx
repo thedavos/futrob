@@ -1,5 +1,6 @@
 "use client";
 
+import { GavelIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import {
   Alert,
@@ -36,7 +37,7 @@ export function RevokeSanctionDialog({
   const [open, setOpen] = useState(false);
   return (
     <AlertDialog onOpenChange={setOpen} open={open}>
-      <AlertDialogTrigger render={<Button variant="outline" />}>
+      <AlertDialogTrigger render={<Button dense variant="outline" />}>
         {t("sanctions.revoke.trigger")}
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -94,7 +95,7 @@ function RevokeSanctionForm({
         void submit();
       }}
     >
-      <AlertDialogHeader>
+      <AlertDialogHeader icon={<GavelIcon size={21} />} tone="danger">
         <AlertDialogTitle>{t("sanctions.revoke.title")}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
       </AlertDialogHeader>
@@ -122,10 +123,10 @@ function RevokeSanctionForm({
         </Field>
       </div>
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={pending} render={<Button variant="ghost" />}>
+        <AlertDialogCancel disabled={pending} render={<Button dense variant="ghost" />}>
           {t("common.cancel")}
         </AlertDialogCancel>
-        <Button disabled={pending} type="submit" variant="destructive">
+        <Button dense disabled={pending} type="submit" variant="destructive">
           {t("sanctions.revoke.confirm")}
         </Button>
       </AlertDialogFooter>

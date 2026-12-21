@@ -3,6 +3,22 @@ import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 
 export const styles = stylex.create({
+  emptyTeam: {
+    display: "grid",
+    alignItems: "center",
+    gap: "0.25rem 0.75rem",
+    gridTemplateColumns: {
+      default: "auto auto 1fr",
+      "@container (max-width: 38rem)": "auto minmax(0,1fr)",
+    },
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.border,
+    borderRadius: "var(--corner-lg)",
+    padding: "0.875rem 1rem",
+  },
+  emptyMessage: { gridColumn: { default: "auto", "@container (max-width: 38rem)": "2" } },
   section: {
     display: "grid",
     minWidth: 0,
@@ -61,14 +77,8 @@ export const styles = stylex.create({
   },
   boneBadge: {
     width: "4.5rem",
-    height: "1.5rem",
-    borderRadius: "var(--corner-full)",
-  },
-  boneAction: {
-    width: "4.75rem",
-    height: "var(--control-height)",
-    borderRadius: "var(--corner-md)",
-    marginInlineStart: "auto",
+    height: "1.25rem",
+    borderRadius: "var(--corner-sm)",
   },
   stack: {
     display: "grid",
@@ -87,9 +97,6 @@ export const styles = stylex.create({
   reason: {
     maxWidth: "28rem",
     overflowWrap: "anywhere",
-  },
-  muted: {
-    color: colors.mutedForeground,
   },
   dialogFields: {
     display: "grid",

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import type { CompetitionSanctionDto } from "@futrob/api-contracts";
 import { applyProps } from "@futrob/ui";
@@ -55,8 +55,8 @@ const sanctions: readonly CompetitionSanctionDto[] = [
     id: "sanction-2",
     competitionId: "competition-1",
     targetType: "player",
-    teamId: "team-2",
-    teamName: "Club Atlético Halcones del Pacífico",
+    teamId: "team-1",
+    teamName: "Cuervos FC",
     playerProfileId: "player-1",
     playerName: "Diego Ramírez",
     type: "match_suspension",
@@ -65,6 +65,23 @@ const sanctions: readonly CompetitionSanctionDto[] = [
     encounterId: null,
     reason: "Conducta antideportiva reiterada en el chat del partido.",
     imposedAt: "2026-10-12T20:30:00.000Z",
+    revocation: null,
+    ...audit,
+  },
+  {
+    id: "sanction-4",
+    competitionId: "competition-1",
+    targetType: "team",
+    teamId: "team-2",
+    teamName: "Club Atlético Halcones del Pacífico",
+    playerProfileId: null,
+    playerName: null,
+    type: "administrative_defeat",
+    pointsDeducted: null,
+    suspensionMatches: null,
+    encounterId: "encounter-1",
+    reason: "El equipo no se presentó a la hora acordada.",
+    imposedAt: "2026-10-11T18:00:00.000Z",
     revocation: null,
     ...audit,
   },
@@ -86,6 +103,28 @@ const sanctions: readonly CompetitionSanctionDto[] = [
       actorId: "actor-organizer",
       revokedAt: "2026-10-11T15:00:00.000Z",
       reason: "El retraso fue del servidor.",
+      requestId: "req-2",
+    },
+    ...audit,
+  },
+  {
+    id: "sanction-5",
+    competitionId: "competition-1",
+    targetType: "team",
+    teamId: "team-1",
+    teamName: "Cuervos FC",
+    playerProfileId: null,
+    playerName: null,
+    type: "warning",
+    pointsDeducted: null,
+    suspensionMatches: null,
+    encounterId: null,
+    reason: "El equipo no confirmó su asistencia.",
+    imposedAt: "2026-10-09T01:00:00.000Z",
+    revocation: {
+      actorId: "actor-organizer",
+      revokedAt: "2026-10-10T15:00:00.000Z",
+      reason: "El capitán presentó el comprobante de confirmación.",
       requestId: "req-2",
     },
     ...audit,
@@ -191,11 +230,18 @@ export const Ready: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const table = await canvas.findByRole("table", { name: "Sanciones de la competición" });
-    await expect(within(table).getByText("−3 puntos")).toBeVisible();
-    await expect(within(table).getByText("Revocada")).toBeVisible();
-    // Revoked rows keep their audit trail but offer no second revoke.
-    await expect(within(table).getAllByRole("button", { name: "Revocar" })).toHaveLength(2);
+    const groups = await canvas.findByRole("region", { name: "Sanciones de la competición" });
+    await expect(within(groups).getByText("−3 puntos")).toBeVisible();
+    await expect(within(groups).getByText("Diego Ramírez")).toBeVisible();
+    await userEvent.click(canvas.getByRole("tab", { name: /Revocadas/ }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Advertencia/ }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
+    await waitFor(() => expect(dialog.getByText("El retraso fue del servidor.")).toBeVisible());
+    await expect(dialog.queryByRole("button", { name: "Revocar" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(within(canvasElement.ownerDocument.body).queryByRole("dialog")).toBeNull(),
+    );
     await expect(canvas.getByRole("button", { name: "Sancionar" })).toBeVisible();
   },
 };
@@ -211,9 +257,11 @@ export const ReadOnly: Story = {
   args: { scenario: "readOnly" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole("table", { name: "Sanciones de la competición" });
+    await canvas.findByRole("region", { name: "Sanciones de la competición" });
     await expect(canvas.queryByRole("button", { name: "Sancionar" })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Revocar" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: /Descuento de puntos/ }));
+    const detail = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
+    await expect(detail.queryByRole("button", { name: "Revocar" })).toBeNull();
   },
 };
 
@@ -227,16 +275,7 @@ export const Loading: Story = {
     const status = await canvas.findByRole("status", { name: "Cargando sanciones" });
     await expect(status).toHaveTextContent("Cargando sanciones");
     await expect(status.closest("[aria-busy='true']")).toBeNull();
-    await expect(canvas.findByRole("columnheader", { name: "Sanción" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Sancionado" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Motivo" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Impuesta" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Estado" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Acciones" })).resolves.toBeVisible();
-    const table = canvasElement.querySelector("[data-slot='table-container']");
-    await expect(table).toHaveAttribute("tabindex", "-1");
-    await userEvent.tab();
-    await expect(table).not.toHaveFocus();
+    await expect(canvas.queryByRole("searchbox")).toBeNull();
     await expect(canvas.queryByText("Sin sanciones")).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Sancionar" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Revocar" })).toBeNull();
@@ -252,7 +291,7 @@ export const LoadingNarrow: Story = {
     const canvas = within(canvasElement);
     const status = await canvas.findByRole("status", { name: "Cargando sanciones" });
     await expect(status.closest("[aria-busy='true']")).toBeNull();
-    await expect(canvas.findByRole("columnheader", { name: "Sanción" })).resolves.toBeVisible();
+    await expect(canvas.queryByRole("searchbox")).toBeNull();
   },
 };
 
@@ -297,7 +336,7 @@ const TEAM_STATES: Record<
 > = {
   ready: {
     kind: "ready",
-    data: { sanctions: sanctions.filter((sanction) => sanction.targetType === "team") },
+    data: { sanctions: sanctions.filter((sanction) => sanction.teamId === "team-1") },
   },
   empty: { kind: "ready", data: { sanctions: [] } },
   forbidden: { kind: "forbidden" },
