@@ -6,6 +6,7 @@ import {
   onlineManager,
   QueryClient,
   QueryClientProvider,
+  useQuery,
 } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -27,6 +28,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { GetMyPlayerProfileResponse } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
+import { useMeBootstrapQuery } from "@/modules/identity/presentation/identity-queries.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { createAppQueryClient } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -42,6 +44,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const existingProfile: GetMyPlayerProfileResponse = {
@@ -218,6 +221,82 @@ describe("a profile read started before a club is associated", () => {
     await waitFor(() => expect(client.isFetching()).toBe(0));
 
     expect(result.current.profile.data).toEqual(complete);
+  });
+});
+
+describe("a shell bootstrap that left before a change", () => {
+  it("answers late without undoing it, and still fills what did not change", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T12:00:00.000Z") });
+    const associated = { ...existingProfile.externalClubs[0]!, externalClubId: "22110" };
+    const bootstrap = {
+      deletion: { deletion: { status: "active" }, blockers: [] },
+      onboarding: {
+        completed: true,
+        completedAt: "2026-09-01T00:00:00.000Z",
+        version: 1,
+        path: "player",
+        currentStep: null,
+      },
+      preferences: { sidebarLayout: "navigation" },
+      postAuthDestination: { kind: "personal" },
+      memberships: [],
+      accessibleCompetitions: [],
+      organizationCompetitions: [],
+      player: existingProfile,
+      teams: { teams: [], activeRosterMembershipId: null },
+    };
+    let answerLate = (_response: Response) => {};
+    const fetchBootstrap = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(Response.json(bootstrap))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerLate = resolve;
+        }),
+      );
+    vi.stubGlobal("fetch", fetchBootstrap);
+    vi.spyOn(teamsBrowserClient, "associateMyExternalClub").mockResolvedValue({
+      profile: existingProfile.profile!,
+      externalClub: associated,
+    });
+    const client = createAppQueryClient();
+    const { result } = renderHook(
+      () => {
+        const shell = useMeBootstrapQuery(true);
+        return {
+          shell,
+          profile: useQuery({
+            queryKey: queryKeys.players.me(),
+            queryFn: () => teamsBrowserClient.getMyProfile(),
+            enabled: shell.isSuccess,
+            staleTime: Infinity,
+          }),
+          associate: useAssociateMyExternalClubMutation(),
+        };
+      },
+      { wrapper: wrapperFor(client) },
+    );
+    await waitFor(() => expect(result.current.profile.data).toEqual(existingProfile));
+
+    vi.setSystemTime(new Date("2026-10-01T12:01:00.000Z"));
+    act(() => focusManager.onFocus());
+    await waitFor(() => expect(fetchBootstrap).toHaveBeenCalledTimes(2));
+    await act(() => result.current.associate.mutateAsync(newClubInput));
+    await client.invalidateQueries({ queryKey: queryKeys.organizations.mine() });
+    answerLate(
+      Response.json({ ...bootstrap, teams: { teams: [], activeRosterMembershipId: "roster-1" } }),
+    );
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(result.current.profile.data?.externalClubs).toEqual([
+      ...existingProfile.externalClubs,
+      associated,
+    ]);
+    expect(client.getQueryState(queryKeys.organizations.mine())?.isInvalidated).toBe(true);
+    expect(client.getQueryData(queryKeys.players.meTeams())).toEqual({
+      teams: [],
+      activeRosterMembershipId: "roster-1",
+    });
   });
 });
 

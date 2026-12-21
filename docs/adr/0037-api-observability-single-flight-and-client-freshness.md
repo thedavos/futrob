@@ -60,6 +60,9 @@ transacción de ADR-0016. Se revisa si `select official_results` aparece entre l
 - Permisos, listas de membresía y competiciones accesibles siguen en 30 s: deciden qué se muestra y
   alimentan la guarda de precarga (#410). Match Center, disputas, invitaciones, actividad y tabla
   conservan su ventana corta.
+- Una lectura que salió antes de un guardado no puede deshacerlo: la mutación cancela la lectura en
+  curso antes de escribir su respuesta, y `/me/bootstrap` solo rellena las cachés que no cambiaron
+  ni se invalidaron desde que salió (`seedUnchangedQueries`, en web y móvil).
 - En móvil, al volver a primer plano las pantallas retenidas comparten un solo `/me/bootstrap`.
 - La sesión móvil se lee de SecureStore una vez por proceso. La copia en memoria cambia dentro de la
   misma cola que las escrituras; desde que se pide un cambio de sesión, quien pregunta espera el resultado.

@@ -16,6 +16,7 @@ import {
 } from "@/shared/presentation/query/patch-query-data.ts";
 import { SEMI_STATIC_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { seedUnchangedQueries } from "@/shared/presentation/query/seed-query-data.ts";
 import { reconcileDeletionRead } from "./account/account-queries.ts";
 import { identityBrowserClient } from "./identity-browser-client.ts";
 
@@ -46,6 +47,7 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
     enabled,
     queryFn: async ({ signal }): Promise<GetMeBootstrapResponse> => {
       const deletionKey = queryKeys.identity.accountDeletion();
+      const seed = seedUnchangedQueries(queryClient);
       const deletionVersion = queryClient.getQueryState(deletionKey)?.dataUpdateCount;
       const data = await browserSdkClient().identity.getBootstrap(
         {
@@ -63,22 +65,21 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
       );
       await reconcileDeletionRead(queryClient, data.deletion, deletionVersion, signal);
       if (signal.aborted) return data;
-      queryClient.setQueryData(queryKeys.identity.onboardingStatus(), data.onboarding);
-      queryClient.setQueryData(queryKeys.identity.preferences(), data.preferences);
-      queryClient.setQueryData(queryKeys.organizations.mine(), { memberships: data.memberships });
-      queryClient.setQueryData(queryKeys.competitions.mine(), {
+      seed(queryKeys.identity.onboardingStatus(), data.onboarding);
+      seed(queryKeys.identity.preferences(), data.preferences);
+      seed(queryKeys.organizations.mine(), { memberships: data.memberships });
+      seed(queryKeys.competitions.mine(), {
         competitions: data.accessibleCompetitions,
       });
-      queryClient.setQueryData(queryKeys.players.me(), data.player);
-      queryClient.setQueryData(queryKeys.players.meTeams(), data.teams);
+      seed(queryKeys.players.me(), data.player);
+      seed(queryKeys.players.meTeams(), data.teams);
       for (const group of data.organizationCompetitions) {
-        queryClient.setQueryData(
-          queryKeys.competitions.byOrganizationSelector(group.organizationId),
-          { competitions: group.competitions },
-        );
+        seed(queryKeys.competitions.byOrganizationSelector(group.organizationId), {
+          competitions: group.competitions,
+        });
       }
       if (data.initialAccess) {
-        queryClient.setQueryData(
+        seed(
           queryKeys.authorization.effectiveAccess(
             normalizeAuthorizationScope(data.initialAccess.scope),
             SHELL_PERMISSIONS,
