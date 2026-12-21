@@ -8,6 +8,7 @@ import { typography } from "#styles/typography";
 const styles = stylex.create({
   root: {
     position: "relative",
+    containerType: "inline-size",
     display: "flex",
     width: "2.5rem",
     height: "2.5rem",
@@ -16,9 +17,9 @@ const styles = stylex.create({
     borderRadius: "var(--corner-full)",
     borderWidth: 1,
     borderStyle: "solid",
-    borderColor: colors.border,
-    backgroundColor: colors.muted,
-    color: colors.mutedForeground,
+    borderColor: "color-mix(in oklab, var(--muted-foreground) 45%, var(--muted))",
+    backgroundColor: "color-mix(in oklab, var(--muted), var(--foreground) 5%)",
+    color: colors.foreground,
   },
   image: {
     aspectRatio: 1,
@@ -32,8 +33,10 @@ const styles = stylex.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: "var(--corner-full)",
-    fontWeight: 500,
+    borderRadius: "inherit",
+    fontSize: "clamp(0.625rem, 35cqi, 1.5rem)",
+    lineHeight: 1,
+    fontWeight: 600,
   },
 });
 
@@ -60,6 +63,7 @@ function AvatarImage({
 }) {
   return (
     <AvatarPrimitive.Image
+      data-outline="none"
       data-slot="avatar-image"
       {...applyProps(className, style, styles.image)}
       {...props}

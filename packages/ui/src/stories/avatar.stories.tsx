@@ -5,6 +5,8 @@ import { colors } from "#styles/tokens.stylex";
 
 import { Avatar, AvatarFallback, AvatarImage } from "../components/avatar";
 
+const portrait = new URL("./avatar-portrait.svg", import.meta.url).href;
+
 const styles = stylex.create({
   row: {
     display: "flex",
@@ -44,11 +46,8 @@ type Story = StoryObj<typeof meta>;
 export const WithImage: Story = {
   render: () => (
     <Avatar>
-      <AvatarImage
-        alt="Fera Enjaulada"
-        src="https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160122.png"
-      />
-      <AvatarFallback>FE</AvatarFallback>
+      <AvatarImage alt="David Vargas" src={portrait} />
+      <AvatarFallback>DV</AvatarFallback>
     </Avatar>
   ),
 };
@@ -56,7 +55,7 @@ export const WithImage: Story = {
 export const FallbackOnly: Story = {
   render: () => (
     <Avatar>
-      <AvatarFallback>NO</AvatarFallback>
+      <AvatarFallback>SL</AvatarFallback>
     </Avatar>
   ),
 };
@@ -64,8 +63,8 @@ export const FallbackOnly: Story = {
 export const ImageErrorFallsBack: Story = {
   render: () => (
     <Avatar>
-      <AvatarImage alt="Broken crest" src="https://example.invalid/crest.png" />
-      <AvatarFallback>BC</AvatarFallback>
+      <AvatarImage alt="Sofía Lara" src="data:image/png;base64,AA==" />
+      <AvatarFallback>SL</AvatarFallback>
     </Avatar>
   ),
 };
@@ -73,17 +72,14 @@ export const ImageErrorFallsBack: Story = {
 export const DenseRow: Story = {
   render: () => (
     <div {...applyProps(undefined, undefined, styles.row)}>
-      <Avatar {...applyProps(undefined, undefined, styles.avatar)}>
-        <AvatarImage
-          alt="Fera Enjaulada"
-          src="https://eafc26.content.easports.com/fc/fltOnlineAssets/26E4D4D6-8DBB-4A9A-BD99-9C47D3AA341D/2026/fcweb/crests/256x256/l99160122.png"
-        />
-        <AvatarFallback>FE</AvatarFallback>
+      <Avatar aria-hidden="true" className={styles.avatar}>
+        <AvatarImage alt="David Vargas" src={portrait} />
+        <AvatarFallback>DV</AvatarFallback>
       </Avatar>
       <div {...applyProps(undefined, undefined, styles.copy)}>
-        <span {...applyProps(undefined, undefined, styles.name)}>Fera Enjaulada</span>
+        <span {...applyProps(undefined, undefined, styles.name)}>David Vargas</span>
         <span {...applyProps(undefined, undefined, typography.caption, styles.muted)}>
-          Cross-gen · fc26
+          Delantero · Cuervos FC
         </span>
       </div>
     </div>
